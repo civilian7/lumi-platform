@@ -29,9 +29,6 @@ unit System.Generics.Collections;
 {$MODE DELPHI}{$H+}
 {$MACRO ON}
 {$COPERATORS ON}
-{$DEFINE CUSTOM_DICTIONARY_CONSTRAINTS := TKey, TValue, THashFactory}
-{$DEFINE OPEN_ADDRESSING_CONSTRAINTS := TKey, TValue, THashFactory, TProbeSequence}
-{$DEFINE CUCKOO_CONSTRAINTS := TKey, TValue, THashFactory, TCuckooCfg}
 {$DEFINE TREE_CONSTRAINTS := TKey, TValue, TInfo}
 {$WARNINGS OFF}
 {$HINTS OFF}
@@ -650,378 +647,103 @@ type
     class function Create(AKey: TKey; AValue: TValue): TPair<TKey, TValue>; static;
   end;
 
-  { TCustomDictionary }
+  { TDictionary }
 
-  // bug #24283 and #24097 (forward declaration) - should be:
-  // TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS> = class(TEnumerable<TPair<TKey, TValue> >);
-  TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS> = class abstract
+  TDictionaryOwnerships = set of (doOwnsKeys, doOwnsValues);
+
+  { One class, Delphi's shape. The FPC library's dictionary was six classes deep (TCustomDictionary, TOpenAddressing,
+    two TOpenAddressingLP, TOpenAddressingLinearLP, TDictionary), each with its own enumerators and collections, and a
+    unit that specializes a generic stores every class of it: 266 KB of ppu per dictionary, read by each unit that
+    uses that one. Open addressing with linear probing; Remove closes the gap by moving the probe chain back, so there
+    are no tombstones. The flat path (FFlat) looks up ordinal, pointer, class and string keys without the comparer's
+    interface calls when the comparer is the default one. }
+  TDictionary<TKey, TValue> = class(TEnumerable<TPair<TKey, TValue>>)
   public type
-    //  workaround... no generics types in generics types
     TDictionaryPair = TPair<TKey, TValue>;
     PDictionaryPair = ^TDictionaryPair;
     PKey = ^TKey;
     PValue = ^TValue;
-    THashFactoryClass = THashFactory;
-  protected
-    FEqualityComparer: IEqualityComparer<TKey>;
-    FKeys: TEnumerable<TKey>;
-    FValues: TEnumerable<TValue>;
-    FMaxLoadFactor: single;
-  protected
-    procedure SetCapacity(ACapacity: SizeInt); virtual; abstract;
-    // bug #24283. workaround for this class because can't inherit from TEnumerable
-    function DoGetEnumerator: TEnumerator<TDictionaryPair>; virtual; abstract; {override;}
-
-    procedure SetMaxLoadFactor(AValue: single); virtual; abstract;
-    function GetLoadFactor: single; virtual; abstract;
-    function GetCapacity: SizeInt; virtual; abstract;
-  public
-    property MaxLoadFactor: single read FMaxLoadFactor write SetMaxLoadFactor;
-    property LoadFactor: single read GetLoadFactor;
-    property Capacity: SizeInt read GetCapacity write SetCapacity;
-
-    procedure Clear; virtual; abstract;
-    procedure Add(const APair: TPair<TKey, TValue>); virtual; abstract;
-  strict private // bug #24283. workaround for this class because can't inherit from TEnumerable
-    function GetIsEmpty: Boolean; inline;
-    function ToArray(ACount: SizeInt): TArray<TDictionaryPair>; overload;
-  public
-    function ToArray: TArray<TDictionaryPair>; virtual; final; {override; final; // bug #24283} overload;
-
-    constructor Create; virtual; overload;
-    constructor Create(ACapacity: SizeInt); virtual; overload;
-    constructor Create(ACapacity: SizeInt; const AComparer: IEqualityComparer<TKey>); virtual; overload;
-    constructor Create(const AComparer: IEqualityComparer<TKey>); overload;
-    constructor Create(ACollection: TEnumerable<TDictionaryPair>); virtual; overload;
-    constructor Create(ACollection: TEnumerable<TDictionaryPair>; const AComparer: IEqualityComparer<TKey>); virtual; overload;
-    {$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-    constructor Create(ACollection: TEnumerableWithPointers<TDictionaryPair>); virtual; overload;
-    constructor Create(ACollection: TEnumerableWithPointers<TDictionaryPair>; const AComparer: IEqualityComparer<TKey>); virtual; overload;
-    {$ENDIF}
-    constructor Create(const AItems: array of TDictionaryPair); overload;
-    constructor Create(const AItems: array of TDictionaryPair; const AComparer: IEqualityComparer<TKey>); overload;
-    { Delphi's Create(Collection) with another dictionary: this class is not a
-      TEnumerable (see above), so the TEnumerable overload does not take one }
-    constructor Create(ASource: TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>); overload;
-
-    destructor Destroy; override;
-  private
-    FOnKeyNotify: TCollectionNotifyEvent<TKey>;
-    FOnValueNotify: TCollectionNotifyEvent<TValue>;
-    { Notifications have an effect only when a handler is assigned, a
-      descendant overrides KeyNotify/ValueNotify (TObjectDictionary) or both;
-      FNotify caches that, so the hot paths skip the two virtual calls per
-      operation that a plain TDictionary otherwise pays for nothing. }
-    FNotify: Boolean;
-    FNotifyOverride: Boolean;
-  private type
-    TKeyNotifyProc = procedure(const AKey: TKey; ACollectionNotification: TCollectionNotification) of object;
-    TValueNotifyProc = procedure(const AValue: TValue; ACollectionNotification: TCollectionNotification) of object;
-    TNotifyBase = TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>;
-  private
-    procedure SetOnKeyNotify(const AValue: TCollectionNotifyEvent<TKey>);
-    procedure SetOnValueNotify(const AValue: TCollectionNotifyEvent<TValue>);
-    procedure UpdateNotify; inline;
-  protected
-    procedure UpdateItemsThreshold(ASize: SizeInt); virtual; abstract;
-    { the copy constructors merge their source like Delphi's: a repeated key
-      keeps the last value instead of raising }
-    procedure AddOrSetPair(const APair: TDictionaryPair); virtual; abstract;
-
-    procedure KeyNotify(const AKey: TKey; ACollectionNotification: TCollectionNotification); virtual;
-    procedure ValueNotify(const AValue: TValue; ACollectionNotification: TCollectionNotification); virtual;
-    procedure PairNotify(const APair: TDictionaryPair; ACollectionNotification: TCollectionNotification); inline;
-    procedure SetValue(var AValue: TValue; const ANewValue: TValue);
-    property NotifyActive: Boolean read FNotify;
-  public
-    property OnKeyNotify: TCollectionNotifyEvent<TKey> read FOnKeyNotify write SetOnKeyNotify;
-    property OnValueNotify: TCollectionNotifyEvent<TValue> read FOnValueNotify write SetOnValueNotify;
-  protected // FItemsLength must be declared at the end of TCustomDictionary
-    FItemsLength: SizeInt;
-  public
-    property Count: SizeInt read FItemsLength;
-    property IsEmpty: Boolean read GetIsEmpty;
-  end;
-
-  { TCustomDictionaryEnumerator }
-
-  TCustomDictionaryEnumerator<T, CUSTOM_DICTIONARY_CONSTRAINTS> = class abstract(TEnumerator< T >)
-  protected
-    FDictionary: TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>;
-    FIndex: SizeInt;
-  protected
-    function DoGetCurrent: T; override;
-    function GetCurrent: T; virtual;
-  public
-    constructor Create(ADictionary: TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>);
-  end;
-
-  { TDictionaryEnumerable }
-
-  TDictionaryEnumerable<TDictionaryEnumerator: TObject; TDictionaryPointersEnumerator, // ... inherits from TCustomDictionaryEnumerator. workaround...
-    T, CUSTOM_DICTIONARY_CONSTRAINTS> = class abstract(TEnumerableWithPointers<T>)
-  private
-    FDictionary: TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>;
-    function GetCount: SizeInt;
-  protected
-    function GetPtrEnumerator: TEnumerator<PT>; override;
-    function DoGetEnumerator: TDictionaryEnumerator; override;
-  public
-    constructor Create(ADictionary: TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>);
-    function GetEnumerator: TDictionaryEnumerator; reintroduce; inline;
-    function ToArray: TArray<T>; override; final;
-    property Count: SizeInt read GetCount;
-  end;
-
-  // more info : http://en.wikipedia.org/wiki/Open_addressing
-
-  { TOpenAddressingEnumerator }
-
-  TOpenAddressingEnumerator<T, OPEN_ADDRESSING_CONSTRAINTS> = class abstract(TCustomDictionaryEnumerator<T, CUSTOM_DICTIONARY_CONSTRAINTS>)
-  protected
-    function DirectMoveNext: Boolean; inline;
-    function DoMoveNext: Boolean; override;
-  end;
-
-  TOpenAddressingPointersEnumerator<TItem, PDictionaryPair> = class abstract(TEnumerator<PDictionaryPair>)
-  private var
-    FItems: ^TArray<TItem>;
-    FIndex: SizeInt;
-  protected
-    function DoMoveNext: boolean; override;
-    function DoGetCurrent: PDictionaryPair; override;
-    function GetCurrent: PDictionaryPair; virtual;
-  public
-    constructor Create(var AItems);
-  end;
-
-  TOpenAddressingPointersCollection<TPointersEnumerator, TItem, PDictionaryPair> = record
-  private type
-    PArray = ^TArray<TItem>;
-    function Items: PArray; inline;
-    function GetCount: SizeInt; inline;
-  public
-    function GetEnumerator: TPointersEnumerator;
-    function ToArray: TArray<PDictionaryPair>;
-    property Count: SizeInt read GetCount;
-  end;
-
-  TOnGetMemoryLayoutKeyPosition = procedure(Sender: TObject; AKeyPos: UInt32) of object;
-
-  TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS> = class abstract(TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>)
   private type
     PItem = ^TItem;
     TItem = record
+      { the sign bit set: the slot is in use }
       Hash: UInt32;
       Pair: TPair<TKey, TValue>;
     end;
-
     TItemsArray = array of TItem;
-    TPointersEnumerator = class(TOpenAddressingPointersEnumerator<TItem, PDictionaryPair>);
-    TPointersCollection = TOpenAddressingPointersCollection<TPointersEnumerator, TItem, PDictionaryPair>;
+    TKeyNotifyProc = procedure(const AKey: TKey; ACollectionNotification: TCollectionNotification) of object;
+    TValueNotifyProc = procedure(const AValue: TValue; ACollectionNotification: TCollectionNotification) of object;
+    TNotifyBase = TDictionary<TKey, TValue>;
   public type
-    PPointersCollection = ^TPointersCollection;
-  private var // FItems must be declared as first field
-    FItems: TItemsArray;
-    FItemsThreshold: SizeInt;
-
-    procedure Resize(ANewSize: SizeInt);
-    function PrepareAddingItem: boolean;
-    procedure InternalDoAdd(const AKey: TKey; const AValue: TValue; AHash: UInt32; var ABucketIndex: SizeInt); inline;
-  protected
-    function RealItemsLength: SizeInt; virtual;
-    function Rehash(ASizePow2: SizeInt; AForce: Boolean = False): boolean; virtual;
-    function FindBucketIndex(const AKey: TKey): SizeInt; overload; inline;
-    function FindBucketIndex(const AKey: TKey; out AHash: UInt32): SizeInt; overload; inline;
-    function FindBucketIndex(const AItems: TArray<TItem>; const AKey: TKey; out AHash: UInt32): SizeInt; virtual; abstract; overload;
-    function FindBucketIndexForHash(const AItems: TArray<TItem>; const AKey: TKey; var AHash: UInt32): SizeInt; virtual;
-    function GetKeyFromBucket(ABucketIndex: SizeInt): TKey; inline;
-    function GetValueFromBucket(ABucketIndex: SizeInt): TValue; inline;
-    function GetMutableValueFromBucket(ABucketIndex: SizeInt): PValue; inline;
-  public
-    type
-      // Enumerators
-      TPairEnumerator = class(TOpenAddressingEnumerator<TDictionaryPair, OPEN_ADDRESSING_CONSTRAINTS>)
-      protected
-        function DirectCurrent: TPair<TKey,TValue>; inline;
-        function GetCurrent: TPair<TKey,TValue>; override;
-      public
-        function MoveNext: Boolean; reintroduce; inline;
-        property Current: TPair<TKey,TValue> read DirectCurrent;
-      end;
-
-      TValueEnumerator = class(TOpenAddressingEnumerator<TValue, OPEN_ADDRESSING_CONSTRAINTS>)
-      protected
-        function DirectCurrent: TValue; inline;
-        function GetCurrent: TValue; override;
-      public
-        function MoveNext: Boolean; reintroduce; inline;
-        property Current: TValue read DirectCurrent;
-      end;
-
-      TPValueEnumerator = class(TOpenAddressingEnumerator<PValue, OPEN_ADDRESSING_CONSTRAINTS>)
-      protected
-        function GetCurrent: PValue; override;
-      end;
-
-      TKeyEnumerator = class(TOpenAddressingEnumerator<TKey, OPEN_ADDRESSING_CONSTRAINTS>)
-      protected
-        function DirectCurrent: TKey; inline;
-        function GetCurrent: TKey; override;
-      public
-        function MoveNext: Boolean; reintroduce; inline;
-        property Current: TKey read DirectCurrent;
-      end;
-
-      TPKeyEnumerator = class(TOpenAddressingEnumerator<PKey, OPEN_ADDRESSING_CONSTRAINTS>)
-      protected
-        function GetCurrent: PKey; override;
-      end;
-
-      // Collections
-      TValueCollection = class(TDictionaryEnumerable<TValueEnumerator, TPValueEnumerator, TValue, CUSTOM_DICTIONARY_CONSTRAINTS>);
-
-      TKeyCollection = class(TDictionaryEnumerable<TKeyEnumerator, TPKeyEnumerator, TKey, CUSTOM_DICTIONARY_CONSTRAINTS>);
-
-    // bug #24283 - workaround related to lack of DoGetEnumerator
-    function GetEnumerator: TPairEnumerator; reintroduce;
-  private
-    function GetKeys: TKeyCollection;
-    function GetValues: TValueCollection;
-    function GetPointers: PPointersCollection; inline;
-  private
-    function ContainsOrdinalValue(const AValue: TValue;
-      const AEqualityComparer: IEqualityComparer<TValue>): Integer;
-    function GetItem(const AKey: TKey): TValue; inline;
-    procedure SetItem(const AKey: TKey; const AValue: TValue); inline;
-    procedure AddItem(var AItem: TItem; const AKey: TKey; const AValue: TValue; const AHash: UInt32); inline;
-  protected
-    { "key not found" with the key's text: out of line, so the inlined lookups carry no managed locals (the key as an
-      Rtti.TValue) to set up and finalize on every call }
-    class procedure KeyNotFound(const AKey: TKey); static;
-  protected
-     // useful for using dictionary as array
-    function DoRemove(AIndex: SizeInt; ACollectionNotification: TCollectionNotification): TValue; virtual;
-    function DoAdd(const AKey: TKey; const AValue: TValue; AHash: UInt32; ABucketIndex: SizeInt): SizeInt; virtual; overload;
-    function DoAdd(const AKey: TKey; const AValue: TValue; AHash: UInt32): SizeInt; overload;
-    function DoAdd(const AKey: TKey; const AValue: TValue): SizeInt; virtual; overload;
-
-    procedure UpdateItemsThreshold(ASize: SizeInt); override;
-    procedure AddOrSetPair(const APair: TDictionaryPair); override;
-
-    procedure SetCapacity(ACapacity: SizeInt); override;
-    // bug #24283 - can't descend from TEnumerable
-    function DoGetEnumerator: TEnumerator<TDictionaryPair>; override;
-    procedure SetMaxLoadFactor(AValue: single); override;
-    function GetLoadFactor: single; override;
-    function GetCapacity: SizeInt; override;
-  public
-    // many constructors because bug #25607
-    constructor Create(ACapacity: SizeInt; const AComparer: IEqualityComparer<TKey>); override; overload;
-
-    procedure Add(const APair: TPair<TKey, TValue>); override; overload;
-    procedure Add(const AKey: TKey; const AValue: TValue); overload; inline;
-    procedure Remove(const AKey: TKey);
-    function ExtractPair(const AKey: TKey): TPair<TKey, TValue>;
-    procedure Clear; override;
-    procedure TrimExcess;
-    function GetOrAddMutableValue(const AKey: TKey): PValue; inline;
-    function GetMutableValue(const AKey: TKey): PValue; inline;
-    function TryGetMutableValue(const AKey: TKey; out APValue: PValue): Boolean;
-    function TryGetValue(const AKey: TKey; var AValue: TValue): Boolean; inline;
-    function TryAdd(const AKey: TKey; const AValue: TValue): Boolean;
-    procedure AddOrSetValue(const AKey: TKey; const AValue: TValue);
-    function ContainsKey(const AKey: TKey): Boolean; inline;
-    function ContainsValue(const AValue: TValue): Boolean; overload;
-    function ContainsValue(const AValue: TValue; const AEqualityComparer: IEqualityComparer<TValue>): Boolean; virtual; overload;
-
-    property Items[Index: TKey]: TValue read GetItem write SetItem; default;
-    property Keys: TKeyCollection read GetKeys;
-    property Values: TValueCollection read GetValues;
-    property Ptr: PPointersCollection read GetPointers;
-
-    procedure GetMemoryLayout(const AOnGetMemoryLayoutKeyPosition: TOnGetMemoryLayoutKeyPosition);
-  end;
-
-  TOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS> = class(TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>)
-  private class var
-    FUtf8SliceDefault: Pointer;
-  private
-    { Keep comparer initialization and its interface temporary off the hot path. }
-    class function InitUtf8Slice: Pointer; static; noinline;
-    function TryGetValueUtf8Converted(AKey: PAnsiChar; AByteLength: SizeInt; var AValue: TValue): Boolean;
-  private type // for workaround Lazarus bug #25613
-    _TItem = record
-      Hash: UInt32;
-      Pair: TPair<TKey, TValue>;
+    TPairEnumerator = class(TEnumerator<TPair<TKey, TValue>>)
+    private
+      FDictionary: TDictionary<TKey, TValue>;
+      FIndex: SizeInt;
+      function GetCurrent: TPair<TKey, TValue>; inline;
+    protected
+      function DoGetCurrent: TPair<TKey, TValue>; override;
+      function DoMoveNext: Boolean; override;
+    public
+      constructor Create(ADictionary: TDictionary<TKey, TValue>);
+      function MoveNext: Boolean; reintroduce; inline;
+      property Current: TPair<TKey, TValue> read GetCurrent;
     end;
-  protected
-    function FindConvertedUtf8Key(const AKey: TKey): SizeInt; virtual;
-    procedure NotifyIndexChange(AFrom, ATo: SizeInt); virtual;
-    function Rehash(ASizePow2: SizeInt; AForce: Boolean = False): Boolean; override;
-    function DoRemove(AIndex: SizeInt; ACollectionNotification: TCollectionNotification): TValue; override;
-    function FindBucketIndex(const AItems: TArray<TItem>; const AKey: TKey; out AHash: UInt32): SizeInt; override; overload;
-    function FindBucketIndexForHash(const AItems: TArray<TItem>; const AKey: TKey;
-      var AHash: UInt32): SizeInt; override;
-  public
-    { A borrowed UTF-8 slice, valid for this call only. No terminator is required.
-      UTF8String/RawByteString with the default comparer use the bytes directly.
-      Other AnsiString encodings, UnicodeString, WideString and custom comparers
-      use a converted owning key. Other key kinds are rejected.
-      nil is valid only with zero length. }
-    function TryGetValueUtf8(AKey: PAnsiChar; AByteLength: SizeInt; var AValue: TValue): Boolean;
-  end;
 
-  // More info and TODO
-  // https://github.com/OpenHFT/UntitledCollectionsProject/wiki/Tombstones-purge-from-hashtable:-theory-and-practice
+    TKeyEnumerator = class(TEnumerator<TKey>)
+    private
+      FDictionary: TDictionary<TKey, TValue>;
+      FIndex: SizeInt;
+      function GetCurrent: TKey; inline;
+    protected
+      function DoGetCurrent: TKey; override;
+      function DoMoveNext: Boolean; override;
+    public
+      constructor Create(ADictionary: TDictionary<TKey, TValue>);
+      function MoveNext: Boolean; reintroduce; inline;
+      property Current: TKey read GetCurrent;
+    end;
 
+    TValueEnumerator = class(TEnumerator<TValue>)
+    private
+      FDictionary: TDictionary<TKey, TValue>;
+      FIndex: SizeInt;
+      function GetCurrent: TValue; inline;
+    protected
+      function DoGetCurrent: TValue; override;
+      function DoMoveNext: Boolean; override;
+    public
+      constructor Create(ADictionary: TDictionary<TKey, TValue>);
+      function MoveNext: Boolean; reintroduce; inline;
+      property Current: TValue read GetCurrent;
+    end;
 
+    TKeyCollection = class(TEnumerable<TKey>)
+    private
+      FDictionary: TDictionary<TKey, TValue>;
+      function GetCount: SizeInt; inline;
+    protected
+      function DoGetEnumerator: TEnumerator<TKey>; override;
+      function GetPtrEnumerator: TEnumerator<PT>; override;
+    public
+      constructor Create(ADictionary: TDictionary<TKey, TValue>);
+      function GetEnumerator: TKeyEnumerator; reintroduce; inline;
+      function ToArray: TArray<TKey>; override; final;
+      property Count: SizeInt read GetCount;
+    end;
 
-
-
-
-
-
-  // more info :
-  // http://arxiv.org/abs/0903.0391
-
-
-  TDictionaryOwnerships = set of (doOwnsKeys, doOwnsValues);
-
-
-  TObjectOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS> = class(TOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>)
-  private
-    FOwnerships: TDictionaryOwnerships;
-  protected
-    procedure KeyNotify(const AKey: TKey; ACollectionNotification: TCollectionNotification); override;
-    procedure ValueNotify(const AValue: TValue; ACollectionNotification: TCollectionNotification); override;
-  public
-    // can't be as "Create(AOwnerships: TDictionaryOwnerships; ACapacity: SizeInt = 0)"
-    // because bug #25607
-    constructor Create(AOwnerships: TDictionaryOwnerships); overload;
-    constructor Create(AOwnerships: TDictionaryOwnerships; ACapacity: SizeInt); overload;
-    constructor Create(AOwnerships: TDictionaryOwnerships;
-      const AComparer: IEqualityComparer<TKey>); overload;
-    constructor Create(AOwnerships: TDictionaryOwnerships; ACapacity: SizeInt;
-      const AComparer: IEqualityComparer<TKey>); overload;
-  end;
-
-  TOpenAddressingLinearLP<TKey, TValue, THashFactory> = class(
-    TOpenAddressingLP<TKey, TValue, THashFactory, TLinearProbing>)
-  private
-    { Flat path: with the default equality comparer and a key kind whose
-      equality is known at compile time (GetTypeKind folds at
-      specialization), the lookup is one straight function - hash, probe
-      loop, compare - without the interface calls into the comparer and the
-      virtual FindBucketIndex hop.  Strings keep the factory hash of their
-      content; ordinals and pointers are mixed by FlatHash, see there.  A
-      custom comparer, a record or a float key take the comparer path. }
-    FFlat: Boolean;
-    class function FlatKind: Boolean; static; inline;
-  private class var
-    { Cache only the built-in factory's static comparer. Each copy of a
-      specialization in another unit may initialize its own pointer. }
-    FDefaultComparer: Pointer;
+    TValueCollection = class(TEnumerable<TValue>)
+    private
+      FDictionary: TDictionary<TKey, TValue>;
+      function GetCount: SizeInt; inline;
+    protected
+      function DoGetEnumerator: TEnumerator<TValue>; override;
+      function GetPtrEnumerator: TEnumerator<PT>; override;
+    public
+      constructor Create(ADictionary: TDictionary<TKey, TValue>);
+      function GetEnumerator: TValueEnumerator; reintroduce; inline;
+      function ToArray: TArray<TValue>; override; final;
+      property Count: SizeInt read GetCount;
+    end;
   private const
     { Key kinds whose flat hash and compare are a few instructions of their
       own: TryGetValue and ContainsKey paste the whole flat path into the
@@ -1035,53 +757,129 @@ type
       is type checked - and the flat path is not even compiled for a record,
       a float, a Variant or an interface key }
     FlatKinds = FlatInlineKinds + [tkUString, tkAString];
+  private class var
+    { Cache only the built-in factory's static comparer. Each copy of a
+      specialization in another unit may initialize its own pointer. }
+    FDefaultComparer: Pointer;
   private
+    FItems: TItemsArray;
+    FItemsLength: SizeInt;
+    FItemsThreshold: SizeInt;
+    FEqualityComparer: IEqualityComparer<TKey>;
+    FKeys: TKeyCollection;
+    FValues: TValueCollection;
+    FOnKeyNotify: TCollectionNotifyEvent<TKey>;
+    FOnValueNotify: TCollectionNotifyEvent<TValue>;
+    { Notifications have an effect only when a handler is assigned, a
+      descendant overrides KeyNotify/ValueNotify (TObjectDictionary) or both;
+      FNotify caches that, so the hot paths skip the two virtual calls per
+      operation that a plain TDictionary otherwise pays for nothing. }
+    FNotify: Boolean;
+    FNotifyOverride: Boolean;
+    { Flat path: with the default equality comparer and a key kind whose
+      equality is known at compile time (GetTypeKind folds at
+      specialization), the lookup is one straight function - hash, probe
+      loop, compare - without the interface calls into the comparer.
+      Strings keep the factory hash of their content; ordinals and pointers
+      are mixed by FlatHash, see there.  A custom comparer, a record or a
+      float key take the comparer path. }
+    FFlat: Boolean;
+    class function FlatKind: Boolean; static; inline;
     function FlatHash(const AKey: TKey): UInt32; inline;
     function FlatEquals(const ALeft, ARight: TKey): Boolean; inline;
-    function FlatFindForHash(const AItems: TArray<TItem>; const AKey: TKey; AHash: UInt32): SizeInt; inline;
-    function FlatFind(const AItems: TArray<TItem>; const AKey: TKey; out AHash: UInt32): SizeInt; inline;
+    function FlatFindForHash(const AItems: TItemsArray; const AKey: TKey; AHash: UInt32): SizeInt; inline;
+    function FlatFind(const AItems: TItemsArray; const AKey: TKey; out AHash: UInt32): SizeInt; inline;
+    { the comparer path }
+    function ComparerFindForHash(const AItems: TItemsArray; const AKey: TKey; AHash: UInt32): SizeInt;
+    function ComparerFind(const AKey: TKey; out AHash: UInt32): SizeInt;
+    { either path: the slot of AKey, or not the slot to put it in (-1 for an empty table).  The inline
+      lookups (TryGetValue, ContainsKey, Items) branch themselves: through Find the flat probe sits one
+      inline level deeper and the compiler leaves it a call }
+    function Find(const AKey: TKey; out AHash: UInt32): SizeInt; inline;
+    function FindForHash(const AItems: TItemsArray; const AKey: TKey; AHash: UInt32): SizeInt; inline;
     { the lookup behind one direct call; noinline because a generic method
       compiles in the user's module under the user's -O3 auto-inline, and
       this one exists to stay a call }
     function FindKey(const AKey: TKey): SizeInt; noinline;
-  protected
-    function FindConvertedUtf8Key(const AKey: TKey): SizeInt; override;
-    function FindBucketIndex(const AItems: TArray<TItem>; const AKey: TKey; out AHash: UInt32): SizeInt; override; overload;
-    function FindBucketIndexForHash(const AItems: TArray<TItem>; const AKey: TKey;
-      var AHash: UInt32): SizeInt; override;
+    procedure UpdateNotify; inline;
+    procedure SetOnKeyNotify(const AValue: TCollectionNotifyEvent<TKey>);
+    procedure SetOnValueNotify(const AValue: TCollectionNotifyEvent<TValue>);
+    procedure PairNotify(const APair: TDictionaryPair; ACollectionNotification: TCollectionNotification); inline;
+    procedure SetValue(var AValue: TValue; const ANewValue: TValue);
+    procedure UpdateItemsThreshold(ASize: SizeInt);
+    function PrepareAddingItem: Boolean;
+    procedure Rehash(ASizePow2: SizeInt);
+    { add at ABucketIndex (Find's result, negative: not the free slot), after growing the table if it is full }
+    function DoAdd(const AKey: TKey; const AValue: TValue; AHash: UInt32; ABucketIndex: SizeInt): SizeInt;
+    function DoRemove(AIndex: SizeInt; ACollectionNotification: TCollectionNotification): TValue;
+    function ContainsOrdinalValue(const AValue: TValue; const AEqualityComparer: IEqualityComparer<TValue>): Integer;
     function GetItem(const AKey: TKey): TValue; inline;
     procedure SetItem(const AKey: TKey; const AValue: TValue); inline;
+    function GetKeys: TKeyCollection;
+    function GetValues: TValueCollection;
+    function GetCapacity: SizeInt; inline;
+    procedure SetCapacity(ACapacity: SizeInt);
+    function GetIsEmpty: Boolean; inline;
+    { "key not found" with the key's text: out of line, so the inlined lookups carry no managed locals (the key as an
+      Rtti.TValue) to set up and finalize on every call }
+    class procedure KeyNotFound(const AKey: TKey); static;
+  protected
+    function DoGetEnumerator: TEnumerator<TPair<TKey, TValue>>; override;
+    function GetPtrEnumerator: TEnumerator<PT>; override;
+    procedure KeyNotify(const AKey: TKey; ACollectionNotification: TCollectionNotification); virtual;
+    procedure ValueNotify(const AValue: TValue; ACollectionNotification: TCollectionNotification); virtual;
   public
-    constructor Create(ACapacity: SizeInt; const AComparer: IEqualityComparer<TKey>); override; overload;
-    function TryGetValue(const AKey: TKey; var AValue: TValue): Boolean; reintroduce; inline;
-    function ContainsKey(const AKey: TKey): Boolean; reintroduce; inline;
-    procedure AddOrSetValue(const AKey: TKey; const AValue: TValue); reintroduce;
-    function TryAdd(const AKey: TKey; const AValue: TValue): Boolean; reintroduce;
-    procedure Remove(const AKey: TKey); reintroduce;
-    property Items[Index: TKey]: TValue read GetItem write SetItem; default;
+    constructor Create; overload;
+    constructor Create(ACapacity: SizeInt); overload;
+    constructor Create(const AComparer: IEqualityComparer<TKey>); overload;
+    constructor Create(ACapacity: SizeInt; const AComparer: IEqualityComparer<TKey>); overload;
+    { the copy constructors merge their source like Delphi's: a repeated key keeps the last value instead of raising }
+    constructor Create(const ACollection: TEnumerable<TPair<TKey, TValue>>); overload;
+    constructor Create(const ACollection: TEnumerable<TPair<TKey, TValue>>; const AComparer: IEqualityComparer<TKey>); overload;
+    constructor Create(const AItems: array of TPair<TKey, TValue>); overload;
+    constructor Create(const AItems: array of TPair<TKey, TValue>; const AComparer: IEqualityComparer<TKey>); overload;
+    destructor Destroy; override;
+
+    procedure Add(const AKey: TKey; const AValue: TValue); overload;
+    procedure Add(const APair: TPair<TKey, TValue>); overload; inline;
+    procedure AddOrSetValue(const AKey: TKey; const AValue: TValue);
+    function TryAdd(const AKey: TKey; const AValue: TValue): Boolean;
+    procedure Remove(const AKey: TKey);
+    function ExtractPair(const AKey: TKey): TPair<TKey, TValue>;
+    procedure Clear;
+    procedure TrimExcess;
+    function TryGetValue(const AKey: TKey; out AValue: TValue): Boolean; inline;
+    function ContainsKey(const AKey: TKey): Boolean; inline;
+    function ContainsValue(const AValue: TValue): Boolean; overload;
+    function ContainsValue(const AValue: TValue; const AEqualityComparer: IEqualityComparer<TValue>): Boolean; overload;
+    function ToArray: TArray<TPair<TKey, TValue>>; override; final;
+    function GetEnumerator: TPairEnumerator; reintroduce; inline;
+
+    property Items[const AKey: TKey]: TValue read GetItem write SetItem; default;
+    property Count: SizeInt read FItemsLength;
+    property IsEmpty: Boolean read GetIsEmpty;
+    { the slots: Create(N) holds N items without growing, as in Delphi }
+    property Capacity: SizeInt read GetCapacity write SetCapacity;
+    property Keys: TKeyCollection read GetKeys;
+    property Values: TValueCollection read GetValues;
     property Flat: Boolean read FFlat;
+    property OnKeyNotify: TCollectionNotifyEvent<TKey> read FOnKeyNotify write SetOnKeyNotify;
+    property OnValueNotify: TCollectionNotifyEvent<TValue> read FOnValueNotify write SetOnValueNotify;
   end;
 
-  // useful generics overloads
-  TOpenAddressingLP<TKey, TValue, THashFactory> = class(TOpenAddressingLinearLP<TKey, TValue, THashFactory>);
-  TOpenAddressingLP<TKey, TValue> = class(TOpenAddressingLinearLP<TKey, TValue, TDefaultHashFactory>);
-
-  TObjectOpenAddressingLP<TKey, TValue, THashFactory> = class(TObjectOpenAddressingLP<TKey, TValue, THashFactory, TLinearProbing>);
-  TObjectOpenAddressingLP<TKey, TValue> = class(TObjectOpenAddressingLP<TKey, TValue, TDefaultHashFactory, TLinearProbing>);
-
-  // Linear Probing with Tombstones (LPT)
-
-
-
-
-
-
-
-
-
-  // for normal programmers to normal use =)
-  TDictionary<TKey, TValue> = class(TOpenAddressingLP<TKey, TValue>);
-  TObjectDictionary<TKey, TValue> = class(TObjectOpenAddressingLP<TKey, TValue>);
+  TObjectDictionary<TKey, TValue> = class(TDictionary<TKey, TValue>)
+  private
+    FOwnerships: TDictionaryOwnerships;
+  protected
+    procedure KeyNotify(const AKey: TKey; ACollectionNotification: TCollectionNotification); override;
+    procedure ValueNotify(const AValue: TValue; ACollectionNotification: TCollectionNotification); override;
+  public
+    constructor Create(AOwnerships: TDictionaryOwnerships); overload;
+    constructor Create(AOwnerships: TDictionaryOwnerships; ACapacity: SizeInt); overload;
+    constructor Create(AOwnerships: TDictionaryOwnerships; const AComparer: IEqualityComparer<TKey>); overload;
+    constructor Create(AOwnerships: TDictionaryOwnerships; ACapacity: SizeInt;
+      const AComparer: IEqualityComparer<TKey>); overload;
+  end;
 
 
 
@@ -1148,7 +946,7 @@ type
   private
     procedure InternalDictionaryNotify(ASender: TObject; const AItem: T; AAction: TCollectionNotification);
   protected
-    FInternalDictionary: TOpenAddressingLP<T, TEmptyRecord>;
+    FInternalDictionary: TDictionary<T, TEmptyRecord>;
   public type
     THashSetEnumerator = class(TCustomSetEnumerator)
     protected type
@@ -1160,12 +958,12 @@ type
 
     TPointersEnumerator = class(TCustomPointersEnumerator<T, PT>)
     protected
-      FEnumerator: TEnumerator<PT>;
+      FDictionary: TDictionary<T, TEmptyRecord>;
+      FIndex: SizeInt;
       function DoMoveNext: boolean; override;
       function DoGetCurrent: PT; override;
     public
       constructor Create(AHashSet: THashSet<T>);
-      destructor Destroy; override;
     end;
   protected
     function GetPtrEnumerator: TEnumerator<PT>; override;
@@ -4091,92 +3889,245 @@ begin
   Result.Value := AValue;
 end;
 
-{ TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS> }
+{ TDictionary<TKey, TValue>.TPairEnumerator }
 
-procedure TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.PairNotify(const APair: TDictionaryPair;
-  ACollectionNotification: TCollectionNotification);
+constructor TDictionary<TKey, TValue>.TPairEnumerator.Create(ADictionary: TDictionary<TKey, TValue>);
 begin
-  if FNotify then
-  begin
-    KeyNotify(APair.Key, ACollectionNotification);
-    ValueNotify(APair.Value, ACollectionNotification);
-  end;
+  inherited Create;
+  FDictionary := ADictionary;
+  FIndex := -1;
 end;
 
-procedure TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.UpdateNotify;
+function TDictionary<TKey, TValue>.TPairEnumerator.GetCurrent: TPair<TKey, TValue>;
 begin
-  FNotify := FNotifyOverride or Assigned(FOnKeyNotify) or Assigned(FOnValueNotify);
+  Result := FDictionary.FItems[FIndex].Pair;
 end;
 
-procedure TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.SetOnKeyNotify(const AValue: TCollectionNotifyEvent<TKey>);
+function TDictionary<TKey, TValue>.TPairEnumerator.DoGetCurrent: TPair<TKey, TValue>;
 begin
-  FOnKeyNotify := AValue;
-  UpdateNotify;
+  Result := GetCurrent;
 end;
 
-procedure TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.SetOnValueNotify(const AValue: TCollectionNotifyEvent<TValue>);
-begin
-  FOnValueNotify := AValue;
-  UpdateNotify;
-end;
-
-procedure TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.KeyNotify(const AKey: TKey;
-  ACollectionNotification: TCollectionNotification);
-begin
-  if Assigned(FOnKeyNotify) then
-    FOnKeyNotify(Self, AKey, ACollectionNotification);
-end;
-
-procedure TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.SetValue(var AValue: TValue; const ANewValue: TValue);
+function TDictionary<TKey, TValue>.TPairEnumerator.MoveNext: Boolean;
 var
-  LOldValue: TValue;
+  LLength: SizeInt;
 begin
-  if not FNotify then
+  LLength := Length(FDictionary.FItems);
+  repeat
+    Inc(FIndex);
+    if FIndex >= LLength then
+      Exit(False);
+  until (FDictionary.FItems[FIndex].Hash and UInt32.GetSignMask) <> 0;
+  Result := True;
+end;
+
+function TDictionary<TKey, TValue>.TPairEnumerator.DoMoveNext: Boolean;
+begin
+  Result := MoveNext;
+end;
+
+{ TDictionary<TKey, TValue>.TKeyEnumerator }
+
+constructor TDictionary<TKey, TValue>.TKeyEnumerator.Create(ADictionary: TDictionary<TKey, TValue>);
+begin
+  inherited Create;
+  FDictionary := ADictionary;
+  FIndex := -1;
+end;
+
+function TDictionary<TKey, TValue>.TKeyEnumerator.GetCurrent: TKey;
+begin
+  Result := FDictionary.FItems[FIndex].Pair.Key;
+end;
+
+function TDictionary<TKey, TValue>.TKeyEnumerator.DoGetCurrent: TKey;
+begin
+  Result := GetCurrent;
+end;
+
+function TDictionary<TKey, TValue>.TKeyEnumerator.MoveNext: Boolean;
+var
+  LLength: SizeInt;
+begin
+  LLength := Length(FDictionary.FItems);
+  repeat
+    Inc(FIndex);
+    if FIndex >= LLength then
+      Exit(False);
+  until (FDictionary.FItems[FIndex].Hash and UInt32.GetSignMask) <> 0;
+  Result := True;
+end;
+
+function TDictionary<TKey, TValue>.TKeyEnumerator.DoMoveNext: Boolean;
+begin
+  Result := MoveNext;
+end;
+
+{ TDictionary<TKey, TValue>.TValueEnumerator }
+
+constructor TDictionary<TKey, TValue>.TValueEnumerator.Create(ADictionary: TDictionary<TKey, TValue>);
+begin
+  inherited Create;
+  FDictionary := ADictionary;
+  FIndex := -1;
+end;
+
+function TDictionary<TKey, TValue>.TValueEnumerator.GetCurrent: TValue;
+begin
+  Result := FDictionary.FItems[FIndex].Pair.Value;
+end;
+
+function TDictionary<TKey, TValue>.TValueEnumerator.DoGetCurrent: TValue;
+begin
+  Result := GetCurrent;
+end;
+
+function TDictionary<TKey, TValue>.TValueEnumerator.MoveNext: Boolean;
+var
+  LLength: SizeInt;
+begin
+  LLength := Length(FDictionary.FItems);
+  repeat
+    Inc(FIndex);
+    if FIndex >= LLength then
+      Exit(False);
+  until (FDictionary.FItems[FIndex].Hash and UInt32.GetSignMask) <> 0;
+  Result := True;
+end;
+
+function TDictionary<TKey, TValue>.TValueEnumerator.DoMoveNext: Boolean;
+begin
+  Result := MoveNext;
+end;
+
+{ TDictionary<TKey, TValue>.TKeyCollection }
+
+constructor TDictionary<TKey, TValue>.TKeyCollection.Create(ADictionary: TDictionary<TKey, TValue>);
+begin
+  inherited Create;
+  FDictionary := ADictionary;
+end;
+
+function TDictionary<TKey, TValue>.TKeyCollection.GetCount: SizeInt;
+begin
+  Result := FDictionary.FItemsLength;
+end;
+
+function TDictionary<TKey, TValue>.TKeyCollection.DoGetEnumerator: TEnumerator<TKey>;
+begin
+  Result := TKeyEnumerator.Create(FDictionary);
+end;
+
+function TDictionary<TKey, TValue>.TKeyCollection.GetPtrEnumerator: TEnumerator<PT>;
+begin
+  raise ENotSupportedException.Create('TDictionary.Keys: pointer enumeration');
+end;
+
+function TDictionary<TKey, TValue>.TKeyCollection.GetEnumerator: TKeyEnumerator;
+begin
+  Result := TKeyEnumerator.Create(FDictionary);
+end;
+
+function TDictionary<TKey, TValue>.TKeyCollection.ToArray: TArray<TKey>;
+var
+  LIndex, LCount: SizeInt;
+  LItem: PItem;
+begin
+  Result := nil;
+  SetLength(Result, FDictionary.FItemsLength);
+  LCount := 0;
+  for LIndex := 0 to High(FDictionary.FItems) do
   begin
-    AValue := ANewValue;
-    Exit;
+    LItem := @FDictionary.FItems[LIndex];
+    if (LItem.Hash and UInt32.GetSignMask) <> 0 then
+    begin
+      Result[LCount] := LItem.Pair.Key;
+      Inc(LCount);
+    end;
   end;
-  LOldValue := AValue;
-  AValue := ANewValue;
-
-  ValueNotify(LOldValue, cnRemoved);
-  ValueNotify(ANewValue, cnAdded);
 end;
 
-function TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.GetIsEmpty: Boolean;
+{ TDictionary<TKey, TValue>.TValueCollection }
+
+constructor TDictionary<TKey, TValue>.TValueCollection.Create(ADictionary: TDictionary<TKey, TValue>);
 begin
-  Result:=FItemsLength=0;
+  inherited Create;
+  FDictionary := ADictionary;
 end;
 
-procedure TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.ValueNotify(const AValue: TValue;
-  ACollectionNotification: TCollectionNotification);
+function TDictionary<TKey, TValue>.TValueCollection.GetCount: SizeInt;
 begin
-  if Assigned(FOnValueNotify) then
-    FOnValueNotify(Self, AValue, ACollectionNotification);
+  Result := FDictionary.FItemsLength;
 end;
 
-constructor TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.Create;
+function TDictionary<TKey, TValue>.TValueCollection.DoGetEnumerator: TEnumerator<TValue>;
 begin
-  Create(0);
+  Result := TValueEnumerator.Create(FDictionary);
 end;
 
-constructor TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.Create(ACapacity: SizeInt); overload;
+function TDictionary<TKey, TValue>.TValueCollection.GetPtrEnumerator: TEnumerator<PT>;
 begin
-  Create(ACapacity, TEqualityComparer<TKey>.Default(THashFactory));
+  raise ENotSupportedException.Create('TDictionary.Values: pointer enumeration');
 end;
 
-constructor TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.Create(ACapacity: SizeInt;
-  const AComparer: IEqualityComparer<TKey>);
+function TDictionary<TKey, TValue>.TValueCollection.GetEnumerator: TValueEnumerator;
+begin
+  Result := TValueEnumerator.Create(FDictionary);
+end;
+
+function TDictionary<TKey, TValue>.TValueCollection.ToArray: TArray<TValue>;
+var
+  LIndex, LCount: SizeInt;
+  LItem: PItem;
+begin
+  Result := nil;
+  SetLength(Result, FDictionary.FItemsLength);
+  LCount := 0;
+  for LIndex := 0 to High(FDictionary.FItems) do
+  begin
+    LItem := @FDictionary.FItems[LIndex];
+    if (LItem.Hash and UInt32.GetSignMask) <> 0 then
+    begin
+      Result[LCount] := LItem.Pair.Value;
+      Inc(LCount);
+    end;
+  end;
+end;
+
+{ TDictionary<TKey, TValue> }
+
+constructor TDictionary<TKey, TValue>.Create;
+begin
+  Create(0, nil);
+end;
+
+constructor TDictionary<TKey, TValue>.Create(ACapacity: SizeInt);
+begin
+  Create(ACapacity, nil);
+end;
+
+constructor TDictionary<TKey, TValue>.Create(const AComparer: IEqualityComparer<TKey>);
+begin
+  Create(0, AComparer);
+end;
+
+constructor TDictionary<TKey, TValue>.Create(ACapacity: SizeInt; const AComparer: IEqualityComparer<TKey>);
 var
   LKeyProc: TKeyNotifyProc;
   LValueProc: TValueNotifyProc;
   LBase: TMethod;
+  LDefault: Pointer;
 begin
+  inherited Create;
+  if ACapacity < 0 then
+    raise EArgumentOutOfRangeException.CreateRes(@SArgumentOutOfRange);
+
   { a nil comparer means the default one, as in Delphi }
   if AComparer = nil then
-    FEqualityComparer := TEqualityComparer<TKey>.Default(THashFactory)
+    FEqualityComparer := TEqualityComparer<TKey>.Default(TDefaultHashFactory)
   else
     FEqualityComparer := AComparer;
+
   { a descendant that overrides KeyNotify or ValueNotify (TObjectDictionary,
     user classes) must keep receiving them whether a handler is assigned or
     not: compare the instance's virtual slots with this class's methods }
@@ -4187,74 +4138,54 @@ begin
   LBase.Code := @TNotifyBase.ValueNotify;
   FNotifyOverride := FNotifyOverride or (TMethod(LValueProc).Code <> LBase.Code);
   UpdateNotify;
-  SetCapacity(ACapacity);
+
+  if FlatKind then
+  begin
+    LDefault := FDefaultComparer;
+    if LDefault = nil then
+    begin
+      LDefault := Pointer(TEqualityComparer<TKey>.Default(TDefaultHashFactory));
+      FDefaultComparer := LDefault;
+    end;
+    FFlat := Pointer(FEqualityComparer) = LDefault;
+  end;
+
+  if ACapacity > 0 then
+    SetCapacity(ACapacity);
 end;
 
-constructor TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.Create(const AComparer: IEqualityComparer<TKey>);
+constructor TDictionary<TKey, TValue>.Create(const ACollection: TEnumerable<TPair<TKey, TValue>>);
 begin
-  Create(0, AComparer);
+  Create(ACollection, nil);
 end;
 
-constructor TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.Create(ACollection: TEnumerable<TDictionaryPair>);
-begin
-  Create(ACollection, TEqualityComparer<TKey>.Default(THashFactory));
-end;
-
-{$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-constructor TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.Create(ACollection: TEnumerableWithPointers<TDictionaryPair>);
-begin
-  Create(ACollection, TEqualityComparer<TKey>.Default(THashFactory));
-end;
-{$ENDIF}
-
-constructor TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.Create(ACollection: TEnumerable<TDictionaryPair>;
-  const AComparer: IEqualityComparer<TKey>); overload;
-var
-  LItem: TDictionaryPair;
-begin
-  Create(AComparer);
-  for LItem in ACollection do
-    AddOrSetPair(LItem);
-end;
-
-constructor TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.Create(ASource: TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>);
-var
-  LItems: TArray<TDictionaryPair>;
-begin
-  LItems := nil;
-  if Assigned(ASource) then
-    LItems := ASource.ToArray;
-  Create(LItems, TEqualityComparer<TKey>.Default(THashFactory));
-end;
-
-constructor TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.Create(const AItems: array of TDictionaryPair);
-begin
-  Create(AItems, TEqualityComparer<TKey>.Default(THashFactory));
-end;
-
-constructor TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.Create(const AItems: array of TDictionaryPair;
+constructor TDictionary<TKey, TValue>.Create(const ACollection: TEnumerable<TPair<TKey, TValue>>;
   const AComparer: IEqualityComparer<TKey>);
 var
-  LItem: TDictionaryPair;
+  LItem: TPair<TKey, TValue>;
+begin
+  Create(0, AComparer);
+  if ACollection <> nil then
+    for LItem in ACollection do
+      AddOrSetValue(LItem.Key, LItem.Value);
+end;
+
+constructor TDictionary<TKey, TValue>.Create(const AItems: array of TPair<TKey, TValue>);
+begin
+  Create(AItems, nil);
+end;
+
+constructor TDictionary<TKey, TValue>.Create(const AItems: array of TPair<TKey, TValue>;
+  const AComparer: IEqualityComparer<TKey>);
+var
+  LItem: TPair<TKey, TValue>;
 begin
   Create(Length(AItems), AComparer);
   for LItem in AItems do
-    AddOrSetPair(LItem);
+    AddOrSetValue(LItem.Key, LItem.Value);
 end;
 
-{$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-constructor TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.Create(ACollection: TEnumerableWithPointers<TDictionaryPair>;
-  const AComparer: IEqualityComparer<TKey>); overload;
-var
-  LItem: PDictionaryPair;
-begin
-  Create(AComparer);
-  for LItem in ACollection.Ptr^ do
-    AddOrSetPair(LItem^);
-end;
-{$ENDIF}
-
-destructor TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.Destroy;
+destructor TDictionary<TKey, TValue>.Destroy;
 begin
   Clear;
   FKeys.Free;
@@ -4262,1100 +4193,7 @@ begin
   inherited;
 end;
 
-function TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.ToArray(ACount: SizeInt): TArray<TDictionaryPair>;
-var
-  i: SizeInt;
-  LEnumerator: TEnumerator<TDictionaryPair>;
-begin
-  Result := nil;
-  SetLength(Result, ACount);
-  LEnumerator := DoGetEnumerator;
-
-  i := 0;
-  while LEnumerator.MoveNext do
-  begin
-    Result[i] := LEnumerator.Current;
-    Inc(i);
-  end;
-  LEnumerator.Free;
-end;
-
-function TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>.ToArray: TArray<TDictionaryPair>;
-begin
-  Result := ToArray(Count);
-end;
-
-{ TCustomDictionaryEnumerator<T, CUSTOM_DICTIONARY_CONSTRAINTS> }
-
-constructor TCustomDictionaryEnumerator<T, CUSTOM_DICTIONARY_CONSTRAINTS>.Create(
-  ADictionary: TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>);
-begin
-  inherited Create;
-  FIndex := -1;
-  FDictionary := ADictionary;
-end;
-
-function TCustomDictionaryEnumerator<T, CUSTOM_DICTIONARY_CONSTRAINTS>.DoGetCurrent: T;
-begin
-  Result := GetCurrent;
-end;
-
-function TCustomDictionaryEnumerator<T, CUSTOM_DICTIONARY_CONSTRAINTS>.GetCurrent: T;
-
-begin
-  Result:=Default(T);
-end;
-
-{ TDictionaryEnumerable<TDictionaryEnumerator, TDictionaryPointersEnumerator, T, CUSTOM_DICTIONARY_CONSTRAINTS> }
-
-function TDictionaryEnumerable<TDictionaryEnumerator, TDictionaryPointersEnumerator, T, CUSTOM_DICTIONARY_CONSTRAINTS>.GetPtrEnumerator: TEnumerator<PT>;
-begin
-  Result := TDictionaryPointersEnumerator.Create(FDictionary);
-end;
-
-constructor TDictionaryEnumerable<TDictionaryEnumerator, TDictionaryPointersEnumerator, T, CUSTOM_DICTIONARY_CONSTRAINTS>.Create(
-  ADictionary: TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>);
-begin
-  FDictionary := ADictionary;
-end;
-
-function TDictionaryEnumerable<TDictionaryEnumerator, TDictionaryPointersEnumerator, T, CUSTOM_DICTIONARY_CONSTRAINTS>.
-  DoGetEnumerator: TDictionaryEnumerator;
-begin
-  Result := TDictionaryEnumerator(TDictionaryEnumerator.NewInstance);
-  TCustomDictionaryEnumerator<T, CUSTOM_DICTIONARY_CONSTRAINTS>(Result).Create(FDictionary);
-end;
-
-function TDictionaryEnumerable<TDictionaryEnumerator, TDictionaryPointersEnumerator, T, CUSTOM_DICTIONARY_CONSTRAINTS>.
-  GetEnumerator: TDictionaryEnumerator;
-begin
-  Result := DoGetEnumerator;
-end;
-
-function TDictionaryEnumerable<TDictionaryEnumerator, TDictionaryPointersEnumerator, T, CUSTOM_DICTIONARY_CONSTRAINTS>.GetCount: SizeInt;
-begin
-  Result := TCustomDictionary<CUSTOM_DICTIONARY_CONSTRAINTS>(FDictionary).Count;
-end;
-
-function TDictionaryEnumerable<TDictionaryEnumerator, TDictionaryPointersEnumerator, T, CUSTOM_DICTIONARY_CONSTRAINTS>.ToArray: TArray<T>;
-begin
-  Result := ToArrayImpl(FDictionary.Count);
-end;
-
-{ TOpenAddressingEnumerator<T, DICTIONARY_CONSTRAINTS> }
-
-function TOpenAddressingEnumerator<T, OPEN_ADDRESSING_CONSTRAINTS>.DirectMoveNext: Boolean;
-var
-  LLength: SizeInt;
-begin
-  Inc(FIndex);
-
-  LLength := Length(TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>(FDictionary).FItems);
-
-  if FIndex >= LLength then
-    Exit(False);
-
-  // maybe related to bug #24098
-  // compiler error for (TDictionary<DICTIONARY_CONSTRAINTS>(FDictionary).FItems[FIndex].Hash and UInt32.GetSignMask) = 0
-  while ((TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>(FDictionary).FItems[FIndex].Hash) and UInt32.GetSignMask) = 0 do
-  begin
-    Inc(FIndex);
-    if FIndex = LLength then
-      Exit(False);
-  end;
-
-  Result := True;
-end;
-
-{ TOpenAddressingPointersEnumerator<TItem, PDictionaryPair> }
-
-function TOpenAddressingPointersEnumerator<TItem, PDictionaryPair>.DoMoveNext: boolean;
-var
-  LLength: SizeInt;
-begin
-  Inc(FIndex);
-
-  LLength := Length(FItems^);
-
-  if FIndex >= LLength then
-    Exit(False);
-
-  // maybe related to bug #24098
-  // compiler error for (TDictionary<DICTIONARY_CONSTRAINTS>(FDictionary).FItems[FIndex].Hash and UInt32.GetSignMask) = 0
-  while (FItems^[FIndex].Hash and UInt32.GetSignMask) = 0 do
-  begin
-    Inc(FIndex);
-    if FIndex = LLength then
-      Exit(False);
-  end;
-
-  Result := True;
-end;
-
-function TOpenAddressingPointersEnumerator<TItem, PDictionaryPair>.DoGetCurrent: PDictionaryPair;
-begin
-  Result := GetCurrent;
-end;
-
-function TOpenAddressingPointersEnumerator<TItem, PDictionaryPair>.GetCurrent: PDictionaryPair;
-begin
-  Result := @FItems^[FIndex].Pair;
-end;
-
-constructor TOpenAddressingPointersEnumerator<TItem, PDictionaryPair>.Create(var AItems);
-begin
-  FIndex := -1;
-  FItems := @AItems;
-end;
-
-{ TOpenAddressingPointersCollection<TPointersEnumerator, TItem, PDictionaryPair> }
-
-function TOpenAddressingPointersCollection<TPointersEnumerator, TItem, PDictionaryPair>.Items: PArray;
-begin
-  Result := PArray(@((@Self)^));
-end;
-
-function TOpenAddressingPointersCollection<TPointersEnumerator, TItem, PDictionaryPair>.GetCount: SizeInt;
-begin
-  Result := PSizeInt(PByte(@((@Self)^))-SizeOf(SizeInt))^;
-end;
-
-function TOpenAddressingPointersCollection<TPointersEnumerator, TItem, PDictionaryPair>.GetEnumerator: TPointersEnumerator;
-begin
-  Result := TPointersEnumerator(TPointersEnumerator.NewInstance);
-  TPointersEnumerator(Result).Create(Items^);
-end;
-
-function TOpenAddressingPointersCollection<TPointersEnumerator, TItem, PDictionaryPair>.ToArray: TArray<PDictionaryPair>;
-{begin
-  Result := ToArrayImpl(FList.Count);
-end;}
-var
-  i: SizeInt;
-  LEnumerator: TPointersEnumerator;
-begin
-  Result := nil;
-  SetLength(Result, GetCount);
-
-  try
-    LEnumerator := GetEnumerator;
-
-    i := 0;
-    while LEnumerator.MoveNext do
-    begin
-      Result[i] := LEnumerator.Current;
-      Inc(i);
-    end;
-  finally
-    LEnumerator.Free;
-  end;
-end;
-
-{ TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS> }
-
-constructor TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.Create(ACapacity: SizeInt;
-  const AComparer: IEqualityComparer<TKey>);
-begin
-  { the inherited constructor reserves ACapacity through SetCapacity, and
-    the threshold of that table is a function of the load factor: set the
-    factor first.  With it still zero the threshold came out as zero and
-    the first Add took the table for a never-allocated one, replacing the
-    reservation with eight slots. }
-  FMaxLoadFactor := TProbeSequence.DEFAULT_LOAD_FACTOR;
-  inherited Create(ACapacity, AComparer);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetKeys: TKeyCollection;
-begin
-  if not Assigned(FKeys) then
-    FKeys := TKeyCollection.Create(Self);
-  Result := TKeyCollection(FKeys);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetValues: TValueCollection;
-begin
-  if not Assigned(FValues) then
-    FValues := TValueCollection.Create(Self);
-  Result := TValueCollection(FValues);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.FindBucketIndex(const AKey: TKey): SizeInt;
-var
-  LHash: UInt32;
-begin
-  Result := FindBucketIndex(FItems, AKey, LHash);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.FindBucketIndex(const AKey: TKey;
-  out AHash: UInt32): SizeInt;
-begin
-  Result := FindBucketIndex(FItems, AKey, AHash);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.FindBucketIndexForHash(const AItems: TArray<TItem>;
-  const AKey: TKey; var AHash: UInt32): SizeInt;
-begin
-  Result := FindBucketIndex(AItems, AKey, AHash);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetKeyFromBucket(
-  ABucketIndex: SizeInt): TKey;
-begin
-  Result := FItems[ABucketIndex].Pair.Key;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetValueFromBucket(
-  ABucketIndex: SizeInt): TValue;
-begin
-  Result := FItems[ABucketIndex].Pair.Value;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetMutableValueFromBucket(
-  ABucketIndex: SizeInt): PValue;
-begin
-  Result := @FItems[ABucketIndex].Pair.Value;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.PrepareAddingItem: boolean;
-begin
-  Result := False;
-  if RealItemsLength > FItemsThreshold then
-  begin
-    Rehash(Length(FItems) shl 1);
-    Result := True;
-  end
-  else if FItemsThreshold = 0 then
-  begin
-    SetLength(FItems, 8);
-    UpdateItemsThreshold(8);
-    Result := True;
-  end
-  else
-  if FItemsLength = $40000001 then // High(TIndex) ... Error: Type mismatch
-    OutOfMemoryError;
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.InternalDoAdd(const AKey: TKey;
-  const AValue: TValue; AHash: UInt32; var ABucketIndex: SizeInt);
-begin
-  if ABucketIndex >= 0 then
-    raise EListError.CreateRes(@SDuplicatesNotAllowed);
-
-  ABucketIndex := not ABucketIndex;
-  AddItem(FItems[ABucketIndex], AKey, AValue, AHash);
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.UpdateItemsThreshold(ASize: SizeInt);
-begin
-  if ASize = $40000000 then
-    FItemsThreshold := $40000001
-  else begin
-    FItemsThreshold := Pred(Round(ASize * FMaxLoadFactor));
-    if FItemsThreshold < 0 then
-      FItemsThreshold := 0;
-  end;
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.AddItem(var AItem: TItem; const AKey: TKey;
-  const AValue: TValue; const AHash: UInt32);
-begin
-  AItem.Hash := AHash;
-  AItem.Pair.Key := AKey;
-  AItem.Pair.Value := AValue;
-
-  // ! very important. FItemsLength must be increased after above code (because const has meaning)
-  Inc(FItemsLength);
-
-  PairNotify(AItem.Pair, cnAdded);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetPointers: PPointersCollection;
-begin
-  Result := PPointersCollection(@FItems);
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.Add(const AKey: TKey; const AValue: TValue);
-begin
-  DoAdd(AKey, AValue);
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.Add(const APair: TPair<TKey, TValue>);
-begin
-  DoAdd(APair.Key, APair.Value);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.DoAdd(const AKey: TKey; const AValue: TValue;
-  AHash: UInt32; ABucketIndex: SizeInt): SizeInt;
-begin
-  if not PrepareAddingItem then
-    Result := ABucketIndex
-  else
-    Result := FindBucketIndexForHash(FItems, AKey, AHash);
-  InternalDoAdd(AKey, AValue, AHash, Result);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.DoAdd(const AKey: TKey; const AValue: TValue;
-  AHash: UInt32): SizeInt;
-begin
-  PrepareAddingItem;
-
-  Result := FindBucketIndexForHash(FItems, AKey, AHash);
-  InternalDoAdd(AKey, AValue, AHash, Result);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.DoAdd(const AKey: TKey; const AValue: TValue): SizeInt;
-var
-  LHash: UInt32;
-begin
-  PrepareAddingItem;
-
-  Result := FindBucketIndex(FItems, AKey, LHash);
-  InternalDoAdd(AKey, AValue, LHash, Result);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.DoRemove(AIndex: SizeInt;
-  ACollectionNotification: TCollectionNotification): TValue;
-var
-  LItem: PItem;
-  LPair: TPair<TKey, TValue>;
-begin
-  LItem := @FItems[AIndex];
-  LItem.Hash := 0;
-  Result := LItem.Pair.Value;
-  LPair := LItem.Pair;
-  LItem.Pair := Default(TPair<TKey, TValue>);
-  Dec(FItemsLength);
-  PairNotify(LPair, ACollectionNotification);
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.Remove(const AKey: TKey);
-var
-  LIndex: SizeInt;
-begin
-  LIndex := FindBucketIndex(AKey);
-  if LIndex < 0 then
-    Exit;
-
-  DoRemove(LIndex, cnRemoved);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.ExtractPair(const AKey: TKey): TPair<TKey, TValue>;
-var
-  LIndex: SizeInt;
-begin
-  LIndex := FindBucketIndex(AKey);
-  Result.Key := AKey;
-  if LIndex < 0 then
-    Result.Value := Default(TValue)
-  else
-    Result.Value := DoRemove(LIndex, cnExtracted);
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.Clear;
-var
-  LItem: PItem;
-  i: SizeInt;
-  LOldItems: array of TItem;
-begin
-  FItemsLength := 0;
-  FItemsThreshold := 0;
-  if not FNotify then
-  begin
-    FItems := nil;
-    Exit;
-  end;
-
-  // ClearTombstones;
-  LOldItems := FItems;
-  FItems := nil;
-
-  for i := 0 to High(LOldItems) do
-  begin
-    LItem := @LOldItems[i];
-    if (LItem.Hash and UInt32.GetSignMask = 0) then
-      Continue;
-
-    PairNotify(LItem.Pair, cnRemoved);
-  end;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.RealItemsLength: SizeInt;
-begin
-  Result := FItemsLength;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.Rehash(ASizePow2: SizeInt; AForce: Boolean): Boolean;
-var
-  LNewItems: TArray<TItem>;
-  LIndex: SizeInt;
-  i: SizeInt;
-  LItem, LNewItem: PItem;
-begin
-  if (ASizePow2 = Length(FItems)) and not AForce then
-    Exit(False);
-  if ASizePow2 < 0 then
-    OutOfMemoryError;
-
-  LNewItems := nil;
-  SetLength(LNewItems, ASizePow2);
-  UpdateItemsThreshold(ASizePow2);
-
-  for i := 0 to High(FItems) do
-  begin
-    LItem := @FItems[i];
-
-    if (LItem.Hash and UInt32.GetSignMask) <> 0 then
-    begin
-      LIndex := FindBucketIndexForHash(LNewItems, LItem.Pair.Key, LItem.Hash);
-      LIndex := not LIndex;
-
-      LNewItem := @LNewItems[LIndex];
-      LNewItem.Hash := LItem.Hash;
-      LNewItem.Pair := LItem.Pair;
-    end;
-  end;
-
-  FItems := LNewItems;
-  Result := True;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.DoGetEnumerator: TEnumerator<TDictionaryPair>;
-begin
-  Result := GetEnumerator;
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.SetCapacity(ACapacity: SizeInt);
-var
-  LSize: SizeInt;
-  LFactor: Single;
-begin
-  if ACapacity < FItemsLength then
-    raise EArgumentOutOfRangeException.CreateRes(@SArgumentOutOfRange);
-
-  { Capacity is a number of items the table holds without growing (Delphi's
-    contract: Create(N) followed by N adds never rehashes); the slot count
-    is the power of two whose threshold covers it.  Capacity reads back as
-    the slot count, as in Delphi. }
-  if ACapacity = 0 then
-    Resize(0)
-  else
-  begin
-    LFactor := FMaxLoadFactor;
-    if LFactor <= 0 then    { not set yet: a descendant constructing out of order }
-      LFactor := TProbeSequence.DEFAULT_LOAD_FACTOR;
-    LSize := 8;
-    while (Round(LSize * LFactor) < ACapacity) and (LSize < $40000000) do
-      LSize := LSize shl 1;
-    Rehash(LSize);
-  end;
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.SetMaxLoadFactor(AValue: single);
-var
-  LItemsLength: SizeInt;
-begin
-  if (AValue > TProbeSequence.MAX_LOAD_FACTOR) or (AValue <= 0) then
-    raise EArgumentOutOfRangeException.CreateRes(@SArgumentOutOfRange);
-
-  FMaxLoadFactor := AValue;
-
-  repeat
-    LItemsLength := Length(FItems);
-    UpdateItemsThreshold(LItemsLength);
-    if RealItemsLength > FItemsThreshold then
-      Rehash(LItemsLength shl 1);
-  until RealItemsLength <= FItemsThreshold;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetLoadFactor: single;
-begin
-  Result := FItemsLength / Length(FItems);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetCapacity: SizeInt;
-begin
-  Result := Length(FItems);
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.Resize(ANewSize: SizeInt);
-var
-  LNewSize: SizeInt;
-begin
-  if ANewSize < 0 then
-    raise EArgumentOutOfRangeException.CreateRes(@SArgumentOutOfRange);
-
-  LNewSize := 0;
-  if ANewSize > 0 then
-  begin
-    LNewSize := 8;
-    while LNewSize < ANewSize do
-      LNewSize := LNewSize shl 1;
-  end;
-
-  Rehash(LNewSize);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetEnumerator: TPairEnumerator;
-begin
-  Result := TPairEnumerator.Create(Self);
-end;
-
-class procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.KeyNotFound(const AKey: TKey);
-var
-  D : Rtti.TValue;
-  K : TKey;
-begin
-  K:=aKey;
-  Rtti.TValue.Make(@K,TypeInfo(TKey),D);
-  raise EListError.CreateFmt(SDictionaryKeyNNNDoesNotExist,[D.ToString]);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetItem(const AKey: TKey): TValue;
-var
-  LIndex: SizeInt;
-begin
-  LIndex := FindBucketIndex(AKey);
-  if LIndex < 0 then
-    KeyNotFound(AKey);
-  Result := FItems[LIndex].Pair.Value;
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TrimExcess;
-begin
-  SetCapacity(FItemsLength);
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.SetItem(const AKey: TKey; const AValue: TValue);
-var
-  LIndex: SizeInt;
-begin
-  LIndex := FindBucketIndex(AKey);
-  if LIndex < 0 then
-    raise EListError.CreateRes(@SItemNotFound);
-
-  SetValue(FItems[LIndex].Pair.Value, AValue);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetOrAddMutableValue(const AKey: TKey): PValue;
-var
-  LIndex: SizeInt;
-  LHash: UInt32;
-begin
-  LIndex := FindBucketIndex(FItems, AKey, LHash);
-  if LIndex < 0 then
-    LIndex := DoAdd(AKey, Default(TValue), LHash, LIndex);
-  Result := @FItems[LIndex].Pair.Value;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetMutableValue(const AKey: TKey): PValue;
-var
-  LIndex: SizeInt;
-  LHash: UInt32;
-begin
-  LIndex := FindBucketIndex(FItems, AKey, LHash);
-  if LIndex < 0 then
-    Result := Nil
-  else
-    Result := @FItems[LIndex].Pair.Value;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TryGetMutableValue(const AKey: TKey; out APValue: PValue): Boolean;
-var
-  LPValue: PValue;
-begin
-  LPValue := GetMutableValue(AKey);
-  APValue := LPValue;
-  Result := LPValue <> Nil;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TryGetValue(const AKey: TKey; var AValue: TValue): Boolean;
-var
-  LIndex: SizeInt;
-begin
-  LIndex := FindBucketIndex(AKey);
-  Result := LIndex >= 0;
-
-  if Result then
-    AValue := FItems[LIndex].Pair.Value
-  else
-    AValue := Default(TValue);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TryAdd(const AKey: TKey; const AValue: TValue): Boolean;
-var
-  LHash: UInt32;
-  i: SizeInt;
-begin
-  i := FindBucketIndex(FItems, AKey, LHash);
-  Result := i < 0;
-  if Result then
-    DoAdd(AKey, AValue, LHash, i);
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.AddOrSetPair(const APair: TDictionaryPair);
-begin
-  AddOrSetValue(APair.Key, APair.Value);
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.AddOrSetValue(const AKey: TKey; const AValue: TValue);
-var
-  LIndex: SizeInt;
-  LHash: UInt32;
-begin
-  LIndex := FindBucketIndex(FItems, AKey, LHash);
-
-  if LIndex < 0 then
-    DoAdd(AKey, AValue, LHash, LIndex)
-  else
-    SetValue(FItems[LIndex].Pair.Value, AValue);
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.ContainsKey(const AKey: TKey): Boolean;
-var
-  LIndex: SizeInt;
-begin
-  LIndex := FindBucketIndex(AKey);
-  Result := LIndex >= 0;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.ContainsValue(const AValue: TValue): Boolean;
-begin
-  Result := ContainsValue(AValue, TEqualityComparer<TValue>.Default(THashFactory));
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.ContainsOrdinalValue(const AValue: TValue;
-  const AEqualityComparer: IEqualityComparer<TValue>): Integer;
-var
-  i: SizeInt;
-  LItem: PItem;
-  LEquals: TOnEqualityComparison<TValue>;
-  LCode: Pointer;
-  LValue32: Cardinal;
-  LValue64: QWord;
-begin
-  if AEqualityComparer = nil then Exit(-1);
-  LEquals := AEqualityComparer.Equals;
-  LCode := TMethod(LEquals).Code;
-  if SizeOf(TValue) = 4 then
-  begin
-    if (LCode <> Pointer(@TEquals.Int32)) and (LCode <> Pointer(@TEquals.UInt32)) then Exit(-1);
-    LValue32 := PCardinal(@AValue)^;
-    if FItemsLength < (Length(FItems) shr 1) then
-    begin
-      for i := 0 to High(FItems) do
-      begin
-        LItem := @FItems[i];
-        if (LItem.Hash and UInt32.GetSignMask) <> 0 then
-          if LValue32 = PCardinal(@LItem.Pair.Value)^ then Exit(1);
-      end;
-      Exit(0);
-    end;
-    for i := 0 to High(FItems) do
-    begin
-      LItem := @FItems[i];
-      if (Ord(LValue32 = PCardinal(@LItem.Pair.Value)^) and (LItem.Hash shr 31)) <> 0 then Exit(1);
-    end;
-  end
-  else
-  begin
-    if (LCode <> Pointer(@TEquals.Int64)) and (LCode <> Pointer(@TEquals.UInt64)) then Exit(-1);
-    LValue64 := PQWord(@AValue)^;
-    if FItemsLength < (Length(FItems) shr 1) then
-    begin
-      for i := 0 to High(FItems) do
-      begin
-        LItem := @FItems[i];
-        if (LItem.Hash and UInt32.GetSignMask) <> 0 then
-          if LValue64 = PQWord(@LItem.Pair.Value)^ then Exit(1);
-      end;
-      Exit(0);
-    end;
-    for i := 0 to High(FItems) do
-    begin
-      LItem := @FItems[i];
-      if (Ord(LValue64 = PQWord(@LItem.Pair.Value)^) and (LItem.Hash shr 31)) <> 0 then Exit(1);
-    end;
-  end;
-  Result := 0;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.ContainsValue(const AValue: TValue;
-  const AEqualityComparer: IEqualityComparer<TValue>): Boolean;
-var
-  i: SizeInt;
-  LOrdinalResult: Integer;
-  LItem: PItem;
-begin
-  if Length(FItems) = 0 then
-    Exit(False);
-
-  if (GetTypeKind(TValue) in [tkInteger,tkInt64,tkQWord]) and
-     (SizeOf(TValue) in [4,8]) then
-  begin
-    LOrdinalResult := ContainsOrdinalValue(AValue,AEqualityComparer);
-    if LOrdinalResult >= 0 then Exit(LOrdinalResult <> 0);
-  end;
-
-  for i := 0 to High(FItems) do
-  begin
-    LItem := @FItems[i];
-    if (LItem.Hash and UInt32.GetSignMask) = 0 then
-      Continue;
-
-    if AEqualityComparer.Equals(AValue, LItem.Pair.Value) then
-      Exit(True);
-  end;
-  Result := False;
-end;
-
-procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetMemoryLayout(
-  const AOnGetMemoryLayoutKeyPosition: TOnGetMemoryLayoutKeyPosition);
-var
-  i: SizeInt;
-begin
-  for i := 0 to High(FItems) do
-    if (FItems[i].Hash and UInt32.GetSignMask) <> 0 then
-      AOnGetMemoryLayoutKeyPosition(Self, i);
-end;
-
-{ TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TPairEnumerator }
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TPairEnumerator.GetCurrent: TPair<TKey, TValue>;
-begin
-  Result := DirectCurrent;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TPairEnumerator.DirectCurrent: TPair<TKey, TValue>;
-begin
-  Result := TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>(FDictionary).FItems[FIndex].Pair;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TPairEnumerator.MoveNext: Boolean;
-begin
-  Result := DirectMoveNext;
-end;
-
-{ TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TValueEnumerator }
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TValueEnumerator.GetCurrent: TValue;
-begin
-  Result := DirectCurrent;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TValueEnumerator.DirectCurrent: TValue;
-begin
-  Result := TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>(FDictionary).FItems[FIndex].Pair.Value;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TValueEnumerator.MoveNext: Boolean;
-begin
-  Result := DirectMoveNext;
-end;
-
-{ TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TPValueEnumerator }
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TPValueEnumerator.GetCurrent: PValue;
-begin
-  Result := @(TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>(FDictionary).FItems[FIndex].Pair.Value);
-end;
-
-{ TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TKeyEnumerator }
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TKeyEnumerator.GetCurrent: TKey;
-begin
-  Result := DirectCurrent;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TKeyEnumerator.DirectCurrent: TKey;
-begin
-  Result := TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>(FDictionary).FItems[FIndex].Pair.Key;
-end;
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TKeyEnumerator.MoveNext: Boolean;
-begin
-  Result := DirectMoveNext;
-end;
-
-{ TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TPKeyEnumerator }
-
-function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.TPKeyEnumerator.GetCurrent: PKey;
-begin
-  Result := @(TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>(FDictionary).FItems[FIndex].Pair.Key);
-end;
-
-{ TOpenAddressingLP<DICTIONARY_CONSTRAINTS> }
-
-class function TOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.InitUtf8Slice: Pointer;
-var
-  LCodePage: TSystemCodePage;
-begin
-  Result := nil;
-  if (GetTypeKind(TKey) = tkAString) and (TClass(THashFactory) = TDefaultHashFactory) then
-  begin
-    LCodePage := GetTypeData(TypeInfo(TKey))^.CodePage;
-    if (LCodePage = CP_UTF8) or (LCodePage = CP_NONE) then
-    begin
-      Result := Pointer(TEqualityComparer<TKey>.Default);
-      InterlockedCompareExchangePointer(FUtf8SliceDefault, Result, nil);
-    end;
-  end;
-end;
-
-function TOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.TryGetValueUtf8Converted(
-  AKey: PAnsiChar; AByteLength: SizeInt; var AValue: TValue): Boolean;
-var
-  LUtf8: UTF8String;
-  LKey: TKey;
-  LCodePage: TSystemCodePage;
-  LIndex: SizeInt;
-begin
-  SetString(LUtf8, AKey, AByteLength);
-  case GetTypeKind(TKey) of
-    tkAString:
-      begin
-        PRawByteString(@LKey)^ := LUtf8;
-        LCodePage := GetTypeData(TypeInfo(TKey))^.CodePage;
-        { CP_ACP/CP_NONE are dynamically encoded byte strings. A UTF-8 query
-          retains its encoding; only a fixed target code page is transcoded. }
-        if (LCodePage <> CP_NONE) and (LCodePage <> CP_ACP) then
-          SetCodePage(PRawByteString(@LKey)^, LCodePage, True);
-      end;
-    tkUString: PUnicodeString(@LKey)^ := UTF8Decode(LUtf8);
-    tkWString: PWideString(@LKey)^ := UTF8Decode(LUtf8);
-  else
-    raise EArgumentException.Create('TryGetValueUtf8 requires AnsiString, UnicodeString or WideString keys');
-  end;
-  LIndex := FindConvertedUtf8Key(LKey);
-  Result := LIndex >= 0;
-  if Result then
-    AValue := FItems[LIndex].Pair.Value
-  else
-    AValue := Default(TValue);
-end;
-
-function TOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.FindConvertedUtf8Key(const AKey: TKey): SizeInt;
-var
-  LHash: UInt32;
-begin
-  { A comparer may resize the dictionary while hashing. Acquire the current
-    table after that callback. The flat descendant uses its own hash policy. }
-  LHash := UInt32(FEqualityComparer.GetHashCode(AKey)) or UInt32.GetSignMask;
-  Result := FindBucketIndexForHash(FItems, AKey, LHash);
-end;
-
-function TOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.TryGetValueUtf8(
-  AKey: PAnsiChar; AByteLength: SizeInt; var AValue: TValue): Boolean;
-var
-  LHash: UInt32;
-  LIndex, LProbe, LMask: SizeInt;
-  LDefault: Pointer;
-  LItem: PItem;
-  LCodePage: TSystemCodePage;
-begin
-  if (AByteLength < 0) or ((AKey = nil) and (AByteLength <> 0)) then
-    raise EArgumentException.Create('Invalid UTF-8 key slice');
-  if GetTypeKind(TKey) = tkAString then
-  begin
-    LDefault := FUtf8SliceDefault;
-    if LDefault = nil then
-      LDefault := InitUtf8Slice;
-    if (LDefault <> nil) and (Pointer(FEqualityComparer) = LDefault) then
-    begin
-      LHash := THashFactory.GetHashCode(AKey, AByteLength, 0) or UInt32.GetSignMask;
-      LMask := Length(FItems) - 1;
-      if LMask >= 0 then
-      begin
-        LProbe := 0;
-        LIndex := LHash and LMask;
-        repeat
-          LItem := @FItems[LIndex];
-          if (LItem.Hash and UInt32.GetSignMask) = 0 then
-            Break;
-          if LItem.Hash = LHash then
-          begin
-            { RawByteString may hold another code page. Preserve the ordinary
-              comparer contract instead of replacing conversion with memcmp. }
-            LCodePage := StringCodePage(PRawByteString(@LItem.Pair.Key)^);
-            if (AByteLength <> 0) and (LCodePage <> CP_UTF8) and (LCodePage <> CP_NONE) then
-              Exit(TryGetValueUtf8Converted(AKey, AByteLength, AValue));
-            if (Length(PRawByteString(@LItem.Pair.Key)^) = AByteLength) and
-              ((AByteLength = 0) or CompareMem(Pointer(PRawByteString(@LItem.Pair.Key)^), AKey, AByteLength)) then
-            begin
-              AValue := LItem.Pair.Value;
-              Exit(True);
-            end;
-          end;
-          Inc(LProbe);
-          LIndex := TProbeSequence.Probe(LProbe, LHash) and LMask;
-        until False;
-      end;
-      AValue := Default(TValue);
-      Exit(False);
-    end;
-  end;
-  Result := TryGetValueUtf8Converted(AKey, AByteLength, AValue);
-end;
-
-function TOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.Rehash(
-  ASizePow2: SizeInt; AForce: Boolean): Boolean;
-var
-  LNewItems: TArray<TItem>;
-  LIndex, LLengthMask, LProbe, I: SizeInt;
-  LItem: PItem;
-begin
-  if (ASizePow2 = Length(FItems)) and not AForce then
-    Exit(False);
-  if ASizePow2 < 0 then
-    OutOfMemoryError;
-
-  LNewItems := nil;
-  SetLength(LNewItems, ASizePow2);
-  UpdateItemsThreshold(ASizePow2);
-  LLengthMask := ASizePow2 - 1;
-
-  for I := 0 to High(FItems) do
-  begin
-    LItem := @FItems[I];
-    if (LItem.Hash and UInt32.GetSignMask) = 0 then
-      Continue;
-
-    LProbe := 0;
-    repeat
-      LIndex := TProbeSequence.Probe(LProbe, LItem.Hash) and LLengthMask;
-      Inc(LProbe);
-    until (LNewItems[LIndex].Hash and UInt32.GetSignMask) = 0;
-    { Relocation of plain managed references transfers their existing owner.
-      Custom management and custom probes keep the assignment path: either can
-      execute user code, and a throwing probe must not leave half a moved table. }
-    if (IsManagedType(TKey) or IsManagedType(TValue)) and
-      (not IsManagedType(TKey) or (GetTypeKind(TKey) in [tkAString, tkWString, tkUString, tkInterface, tkDynArray])) and
-      (not IsManagedType(TValue) or (GetTypeKind(TValue) in [tkAString, tkWString, tkUString, tkInterface, tkDynArray])) and
-      (TClass(TProbeSequence) = TLinearProbing) then
-    begin
-      System.Move(LItem^, LNewItems[LIndex], SizeOf(TItem));
-      FillChar(LItem^, SizeOf(TItem), 0);
-    end
-    else
-      LNewItems[LIndex] := LItem^;
-  end;
-
-  FItems := LNewItems;
-  Result := True;
-end;
-
-function TOpenAddressingEnumerator<T, OPEN_ADDRESSING_CONSTRAINTS>.DoMoveNext: Boolean;
-begin
-  Result := DirectMoveNext;
-end;
-
-procedure TOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.NotifyIndexChange(AFrom, ATo: SizeInt);
-begin
-end;
-
-function TOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.DoRemove(AIndex: SizeInt;
-  ACollectionNotification: TCollectionNotification): TValue;
-var
-  LItem: PItem;
-  LKey: TKey;
-  LLengthMask: SizeInt;
-  i, LIndex, LGapIndex: SizeInt;
-  LHash, LBucket: UInt32;
-begin
-  LItem := @FItems[AIndex];
-  Result := LItem.Pair.Value;
-  LKey := LItem.Pair.Key;
-
-  // try fill gap
-  LHash := LItem.Hash;
-  LItem.Hash := 0; // prevents an infinite searching loop
-  LLengthMask := Length(FItems) - 1;
-  i := Succ(AIndex - (LHash and LLengthMask));
-  LGapIndex := AIndex;
-  repeat
-    LIndex := TProbeSequence.Probe(i, LHash) and LLengthMask;
-    LItem := @FItems[LIndex];
-
-    // Empty position
-    if (LItem.Hash and UInt32.GetSignMask) = 0 then
-      Break; // breaking bad!
-
-    LBucket := LItem.Hash and LLengthMask;
-    if not InCircularRange(LGapIndex, LBucket, LIndex) then
-    begin
-      NotifyIndexChange(LIndex, LGapIndex);
-      FItems[LGapIndex] := LItem^;
-      LItem.Hash := 0; // new gap
-      LGapIndex := LIndex;
-    end;
-    Inc(i);
-  until false;
-
-  LItem := @FItems[LGapIndex];
-  LItem.Hash := 0;
-  LItem.Pair := Default(TPair<TKey, TValue>);
-  Dec(FItemsLength);
-
-  if FNotify then
-  begin
-    KeyNotify(LKey, ACollectionNotification);
-    ValueNotify(Result, ACollectionNotification);
-  end;
-end;
-
-function TOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.FindBucketIndex(const AItems: TArray<TItem>;
-  const AKey: TKey; out AHash: UInt32): SizeInt;
-begin
-  AHash := UInt32(FEqualityComparer.GetHashCode(AKey));
-  AHash := AHash or UInt32.GetSignMask;
-  Result := FindBucketIndexForHash(AItems, AKey, AHash);
-end;
-
-function TOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.FindBucketIndexForHash(
-  const AItems: TArray<TItem>; const AKey: TKey; var AHash: UInt32): SizeInt;
-var
-  LLengthMask: SizeInt;
-  i, m: SizeInt;
-begin
-  m := Length(AItems);
-
-  if m = 0 then
-    Exit(-1);
-
-  LLengthMask := m - 1;
-  Result := AHash and LLengthMask;
-
-  i := 0;
-  repeat
-    with AItems[Result] do
-    begin
-      // Empty position
-      if (Hash and UInt32.GetSignMask) = 0 then
-        Exit(not Result); // insert!
-
-      // Same position?
-      if Hash = AHash then
-        if FEqualityComparer.Equals(AKey, Pair.Key) then
-          Exit;
-    end;
-
-    Inc(i);
-
-    Result := TProbeSequence.Probe(i, AHash) and LLengthMask;
-
-  until false;
-end;
-
-{ TOpenAddressingLinearLP: flat path }
-
-function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.FindConvertedUtf8Key(const AKey: TKey): SizeInt;
-begin
-  if FFlat then
-    Result := FindKey(AKey)
-  else
-    Result := inherited FindConvertedUtf8Key(AKey);
-end;
-
-class function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.FlatKind: Boolean;
+class function TDictionary<TKey, TValue>.FlatKind: Boolean;
 begin
   { key kinds whose default comparer is plain equality of the value
     (strings: of the content), so FlatEquals can stand in for it.  An
@@ -5369,16 +4207,16 @@ begin
     not ((GetTypeKind(TKey) = tkEnumeration) and not Assigned(TypeInfo(TKey)));
 end;
 
-function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.FlatHash(const AKey: TKey): UInt32;
+function TDictionary<TKey, TValue>.FlatHash(const AKey: TKey): UInt32;
 var
   LWide: UInt64;
 begin
   case GetTypeKind(TKey) of
     tkUString:
-      Result := THashFactory.GetHashCode(@PUnicodeString(@AKey)^[1],
+      Result := TDefaultHashFactory.GetHashCode(@PUnicodeString(@AKey)^[1],
         Length(PUnicodeString(@AKey)^) * SizeOf(UnicodeChar), 0);
     tkAString:
-      Result := THashFactory.GetHashCode(@PAnsiString(@AKey)^[1],
+      Result := TDefaultHashFactory.GetHashCode(@PAnsiString(@AKey)^[1],
         Length(PAnsiString(@AKey)^) * SizeOf(AnsiChar), 0);
   else
     { ordinals and pointers: the MurmurHash3 finalizer (two multiplies,
@@ -5426,7 +4264,7 @@ begin
   end;
 end;
 
-function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.FlatEquals(const ALeft, ARight: TKey): Boolean;
+function TDictionary<TKey, TValue>.FlatEquals(const ALeft, ARight: TKey): Boolean;
 begin
   case GetTypeKind(TKey) of
     tkUString:
@@ -5454,8 +4292,8 @@ begin
   end;
 end;
 
-function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.FlatFindForHash(
-  const AItems: TArray<TItem>; const AKey: TKey; AHash: UInt32): SizeInt;
+function TDictionary<TKey, TValue>.FlatFindForHash(const AItems: TItemsArray; const AKey: TKey;
+  AHash: UInt32): SizeInt;
 var
   LItem: PItem;
   m: SizeInt;
@@ -5484,19 +4322,70 @@ begin
         Result := 0;
         LItem := @AItems[0];
       end;
-    until false;
+    until False;
   end;
   Result := -1;
 end;
 
-function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.FlatFind(
-  const AItems: TArray<TItem>; const AKey: TKey; out AHash: UInt32): SizeInt;
+function TDictionary<TKey, TValue>.FlatFind(const AItems: TItemsArray; const AKey: TKey;
+  out AHash: UInt32): SizeInt;
 begin
   AHash := FlatHash(AKey) or UInt32.GetSignMask;
   Result := FlatFindForHash(AItems, AKey, AHash);
 end;
 
-function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.FindKey(const AKey: TKey): SizeInt;
+function TDictionary<TKey, TValue>.ComparerFindForHash(const AItems: TItemsArray; const AKey: TKey;
+  AHash: UInt32): SizeInt;
+var
+  LItem: PItem;
+  m: SizeInt;
+begin
+  m := Length(AItems);
+  if m = 0 then
+    Exit(-1);
+
+  Result := AHash and (m - 1);
+  LItem := @AItems[Result];
+  repeat
+    if (LItem.Hash and UInt32.GetSignMask) = 0 then
+      Exit(not Result);
+    if (LItem.Hash = AHash) and FEqualityComparer.Equals(AKey, LItem.Pair.Key) then
+      Exit;
+    Inc(Result);
+    Inc(LItem);
+    if Result = m then
+    begin
+      Result := 0;
+      LItem := @AItems[0];
+    end;
+  until False;
+end;
+
+function TDictionary<TKey, TValue>.ComparerFind(const AKey: TKey; out AHash: UInt32): SizeInt;
+begin
+  AHash := UInt32(FEqualityComparer.GetHashCode(AKey)) or UInt32.GetSignMask;
+  { the comparer may have changed the dictionary while hashing: read the table after it }
+  Result := ComparerFindForHash(FItems, AKey, AHash);
+end;
+
+function TDictionary<TKey, TValue>.Find(const AKey: TKey; out AHash: UInt32): SizeInt;
+begin
+  if (GetTypeKind(TKey) in FlatKinds) and FFlat then
+    Result := FlatFind(FItems, AKey, AHash)
+  else
+    Result := ComparerFind(AKey, AHash);
+end;
+
+function TDictionary<TKey, TValue>.FindForHash(const AItems: TItemsArray; const AKey: TKey;
+  AHash: UInt32): SizeInt;
+begin
+  if (GetTypeKind(TKey) in FlatKinds) and FFlat then
+    Result := FlatFindForHash(AItems, AKey, AHash)
+  else
+    Result := ComparerFindForHash(AItems, AKey, AHash);
+end;
+
+function TDictionary<TKey, TValue>.FindKey(const AKey: TKey): SizeInt;
 var
   LHash: UInt32;
   LBase, LItem: PItem;
@@ -5506,17 +4395,15 @@ begin
   if GetTypeKind(TKey) in [tkUString, tkAString] then
   begin
     if not FFlat then
-      Exit(FindBucketIndex(FItems, AKey, LHash));
+      Exit(ComparerFind(AKey, LHash));
     { Keep the string hash and probe in one body: passing the unused hash
       through nested inline out parameters spills lookup state to the stack. }
     if GetTypeKind(TKey) = tkUString then
-      LProbeHash := THashFactory.GetHashCode(@PUnicodeString(@AKey)^[1],
+      LProbeHash := TDefaultHashFactory.GetHashCode(@PUnicodeString(@AKey)^[1],
         Length(PUnicodeString(@AKey)^) * SizeOf(UnicodeChar), 0)
     else
-      LProbeHash := THashFactory.GetHashCode(@PAnsiString(@AKey)^[1], Length(PAnsiString(@AKey)^), 0);
+      LProbeHash := TDefaultHashFactory.GetHashCode(@PAnsiString(@AKey)^[1], Length(PAnsiString(@AKey)^), 0);
     LProbeHash := LProbeHash or UInt32.GetSignMask;
-    { A user hash factory can resize the dictionary. Read its storage only
-      after the callback, and keep the probe hash separate from the out slot. }
     LBase := Pointer(FItems);
     m := Length(FItems);
     if m <> 0 then
@@ -5546,92 +4433,329 @@ begin
     Exit(-1);
   end
   else
+    Result := Find(AKey, LHash);
+end;
+
+procedure TDictionary<TKey, TValue>.UpdateNotify;
+begin
+  FNotify := FNotifyOverride or Assigned(FOnKeyNotify) or Assigned(FOnValueNotify);
+end;
+
+procedure TDictionary<TKey, TValue>.SetOnKeyNotify(const AValue: TCollectionNotifyEvent<TKey>);
+begin
+  FOnKeyNotify := AValue;
+  UpdateNotify;
+end;
+
+procedure TDictionary<TKey, TValue>.SetOnValueNotify(const AValue: TCollectionNotifyEvent<TValue>);
+begin
+  FOnValueNotify := AValue;
+  UpdateNotify;
+end;
+
+procedure TDictionary<TKey, TValue>.KeyNotify(const AKey: TKey; ACollectionNotification: TCollectionNotification);
+begin
+  if Assigned(FOnKeyNotify) then
+    FOnKeyNotify(Self, AKey, ACollectionNotification);
+end;
+
+procedure TDictionary<TKey, TValue>.ValueNotify(const AValue: TValue; ACollectionNotification: TCollectionNotification);
+begin
+  if Assigned(FOnValueNotify) then
+    FOnValueNotify(Self, AValue, ACollectionNotification);
+end;
+
+procedure TDictionary<TKey, TValue>.PairNotify(const APair: TDictionaryPair;
+  ACollectionNotification: TCollectionNotification);
+begin
+  if FNotify then
   begin
-    if (GetTypeKind(TKey) in FlatKinds) and FFlat then
-      Result := FlatFind(FItems, AKey, LHash)
-    else
-      Result := FindBucketIndex(FItems, AKey, LHash);
+    KeyNotify(APair.Key, ACollectionNotification);
+    ValueNotify(APair.Value, ACollectionNotification);
   end;
 end;
 
-constructor TOpenAddressingLinearLP<TKey, TValue, THashFactory>.Create(ACapacity: SizeInt;
-  const AComparer: IEqualityComparer<TKey>);
+procedure TDictionary<TKey, TValue>.SetValue(var AValue: TValue; const ANewValue: TValue);
 var
-  LDefault: Pointer;
-  LEquals, LBuiltinEquals: TOnEqualityComparison<TKey>;
+  LOldValue: TValue;
 begin
-  inherited Create(ACapacity, AComparer);
-  { Only the built-in factory guarantees static comparers for FlatKind.
-    User hash services may return a fresh instance on every Default call. }
-  if FlatKind then
+  if not FNotify then
   begin
-    if TClass(THashFactory) = TDefaultHashFactory then
+    AValue := ANewValue;
+    Exit;
+  end;
+  LOldValue := AValue;
+  AValue := ANewValue;
+
+  ValueNotify(LOldValue, cnRemoved);
+  ValueNotify(ANewValue, cnAdded);
+end;
+
+procedure TDictionary<TKey, TValue>.UpdateItemsThreshold(ASize: SizeInt);
+begin
+  { load factor 3/4 }
+  if ASize = $40000000 then
+    FItemsThreshold := $40000001
+  else
+  begin
+    FItemsThreshold := Pred(ASize - ASize shr 2);
+    if FItemsThreshold < 0 then
+      FItemsThreshold := 0;
+  end;
+end;
+
+function TDictionary<TKey, TValue>.PrepareAddingItem: Boolean;
+begin
+  Result := False;
+  if FItemsLength > FItemsThreshold then
+  begin
+    Rehash(Length(FItems) shl 1);
+    Result := True;
+  end
+  else if FItemsThreshold = 0 then
+  begin
+    { the empty table, or one with a single free slot short of a threshold }
+    if Length(FItems) = 0 then
+      Rehash(8)
+    else
+      Rehash(Length(FItems) shl 1);
+    Result := True;
+  end
+  else if FItemsLength = $40000001 then
+    OutOfMemoryError;
+end;
+
+procedure TDictionary<TKey, TValue>.Rehash(ASizePow2: SizeInt);
+var
+  LNewItems: TItemsArray;
+  LIndex, LLengthMask, I: SizeInt;
+  LItem: PItem;
+begin
+  if ASizePow2 = Length(FItems) then
+    Exit;
+  if ASizePow2 < 0 then
+    OutOfMemoryError;
+
+  LNewItems := nil;
+  SetLength(LNewItems, ASizePow2);
+  UpdateItemsThreshold(ASizePow2);
+  LLengthMask := ASizePow2 - 1;
+
+  for I := 0 to High(FItems) do
+  begin
+    LItem := @FItems[I];
+    if (LItem.Hash and UInt32.GetSignMask) = 0 then
+      Continue;
+
+    LIndex := LItem.Hash and LLengthMask;
+    while (LNewItems[LIndex].Hash and UInt32.GetSignMask) <> 0 do
+      LIndex := (LIndex + 1) and LLengthMask;
+    { Relocation of plain managed references transfers their existing owner.
+      Custom management keeps the assignment path: it can execute user code. }
+    if (IsManagedType(TKey) or IsManagedType(TValue)) and
+      (not IsManagedType(TKey) or (GetTypeKind(TKey) in [tkAString, tkWString, tkUString, tkInterface, tkDynArray])) and
+      (not IsManagedType(TValue) or (GetTypeKind(TValue) in [tkAString, tkWString, tkUString, tkInterface, tkDynArray])) then
     begin
-      LDefault := FDefaultComparer;
-      if LDefault = nil then
-      begin
-        LDefault := Pointer(TEqualityComparer<TKey>.Default(THashFactory));
-        FDefaultComparer := LDefault;
-      end;
-      FFlat := Pointer(FEqualityComparer) = LDefault;
+      System.Move(LItem^, LNewItems[LIndex], SizeOf(TItem));
+      FillChar(LItem^, SizeOf(TItem), 0);
     end
     else
+      LNewItems[LIndex] := LItem^;
+  end;
+
+  FItems := LNewItems;
+end;
+
+function TDictionary<TKey, TValue>.DoAdd(const AKey: TKey; const AValue: TValue; AHash: UInt32;
+  ABucketIndex: SizeInt): SizeInt;
+var
+  LItem: PItem;
+begin
+  if PrepareAddingItem then
+    ABucketIndex := FindForHash(FItems, AKey, AHash);
+  if ABucketIndex >= 0 then
+    raise EListError.CreateRes(@SDuplicatesNotAllowed);
+
+  Result := not ABucketIndex;
+  LItem := @FItems[Result];
+  LItem.Hash := AHash;
+  LItem.Pair.Key := AKey;
+  LItem.Pair.Value := AValue;
+  // FItemsLength is increased after the stores above: AKey and AValue may live in the table
+  Inc(FItemsLength);
+
+  PairNotify(LItem.Pair, cnAdded);
+end;
+
+function TDictionary<TKey, TValue>.DoRemove(AIndex: SizeInt; ACollectionNotification: TCollectionNotification): TValue;
+var
+  LItem: PItem;
+  LKey: TKey;
+  LLengthMask, LIndex, LGapIndex, LBucket: SizeInt;
+begin
+  LItem := @FItems[AIndex];
+  Result := LItem.Pair.Value;
+  LKey := LItem.Pair.Key;
+
+  { backward shift: move each later item of the probe chain into the gap
+    unless its home bucket lies cyclically in (gap, item] }
+  LItem.Hash := 0;
+  LLengthMask := Length(FItems) - 1;
+  LGapIndex := AIndex;
+  LIndex := AIndex;
+  repeat
+    LIndex := (LIndex + 1) and LLengthMask;
+    LItem := @FItems[LIndex];
+    if (LItem.Hash and UInt32.GetSignMask) = 0 then
+      Break;
+    LBucket := LItem.Hash and LLengthMask;
+    if not InCircularRange(LGapIndex, LBucket, LIndex) then
     begin
-      { A factory's Default may itself have custom equality, even if it
-        returns a stable instance. Only the built-in equality can be
-        replaced by FlatEquals; the built-in hash services share its code. }
-      LEquals := FEqualityComparer.Equals;
-      LBuiltinEquals := TEqualityComparer<TKey>.Default.Equals;
-      FFlat := TMethod(LEquals).Code = TMethod(LBuiltinEquals).Code;
+      FItems[LGapIndex] := LItem^;
+      LItem.Hash := 0;
+      LGapIndex := LIndex;
     end;
+  until False;
+
+  LItem := @FItems[LGapIndex];
+  LItem.Hash := 0;
+  LItem.Pair := Default(TPair<TKey, TValue>);
+  Dec(FItemsLength);
+
+  if FNotify then
+  begin
+    KeyNotify(LKey, ACollectionNotification);
+    ValueNotify(Result, ACollectionNotification);
   end;
 end;
 
-function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.FindBucketIndex(
-  const AItems: TArray<TItem>; const AKey: TKey; out AHash: UInt32): SizeInt;
-begin
-  if (GetTypeKind(TKey) in FlatKinds) and FFlat then
-    Result := FlatFind(AItems, AKey, AHash)
-  else
-    Result := inherited FindBucketIndex(AItems, AKey, AHash);
-end;
-
-function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.FindBucketIndexForHash(
-  const AItems: TArray<TItem>; const AKey: TKey; var AHash: UInt32): SizeInt;
+procedure TDictionary<TKey, TValue>.Add(const AKey: TKey; const AValue: TValue);
 var
-  LItem: PItem;
-  m: SizeInt;
+  LHash: UInt32;
 begin
-  if (GetTypeKind(TKey) in FlatKinds) and FFlat then
-    Exit(FlatFindForHash(AItems, AKey, AHash));
-
-  m := Length(AItems);
-
-  if m = 0 then
-    Exit(-1);
-
-  Result := AHash and (m - 1);
-  LItem := @AItems[Result];
-
-  repeat
-    if (LItem.Hash and UInt32.GetSignMask) = 0 then
-      Exit(not Result);
-
-    if (LItem.Hash = AHash) and
-        FEqualityComparer.Equals(AKey, LItem.Pair.Key) then
-      Exit;
-
-    Inc(Result);
-    Inc(LItem);
-    if Result = m then
-    begin
-      Result := 0;
-      LItem := @AItems[0];
-    end;
-  until false;
+  DoAdd(AKey, AValue, LHash, Find(AKey, LHash));
 end;
 
-function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.TryGetValue(const AKey: TKey; var AValue: TValue): Boolean;
+procedure TDictionary<TKey, TValue>.Add(const APair: TPair<TKey, TValue>);
+begin
+  Add(APair.Key, APair.Value);
+end;
+
+procedure TDictionary<TKey, TValue>.AddOrSetValue(const AKey: TKey; const AValue: TValue);
+var
+  LIndex: SizeInt;
+  LHash: UInt32;
+begin
+  LIndex := Find(AKey, LHash);
+  if LIndex < 0 then
+    DoAdd(AKey, AValue, LHash, LIndex)
+  else if FNotify then
+    SetValue(FItems[LIndex].Pair.Value, AValue)
+  else
+    FItems[LIndex].Pair.Value := AValue;
+end;
+
+function TDictionary<TKey, TValue>.TryAdd(const AKey: TKey; const AValue: TValue): Boolean;
+var
+  LIndex: SizeInt;
+  LHash: UInt32;
+begin
+  LIndex := Find(AKey, LHash);
+  Result := LIndex < 0;
+  if Result then
+    DoAdd(AKey, AValue, LHash, LIndex);
+end;
+
+procedure TDictionary<TKey, TValue>.Remove(const AKey: TKey);
+var
+  LIndex: SizeInt;
+  LHash: UInt32;
+begin
+  LIndex := Find(AKey, LHash);
+  if LIndex >= 0 then
+    DoRemove(LIndex, cnRemoved);
+end;
+
+function TDictionary<TKey, TValue>.ExtractPair(const AKey: TKey): TPair<TKey, TValue>;
+var
+  LIndex: SizeInt;
+  LHash: UInt32;
+begin
+  LIndex := Find(AKey, LHash);
+  Result.Key := AKey;
+  if LIndex < 0 then
+    Result.Value := Default(TValue)
+  else
+    Result.Value := DoRemove(LIndex, cnExtracted);
+end;
+
+procedure TDictionary<TKey, TValue>.Clear;
+var
+  LOldItems: TItemsArray;
+  I: SizeInt;
+begin
+  FItemsLength := 0;
+  FItemsThreshold := 0;
+  if not FNotify then
+  begin
+    FItems := nil;
+    Exit;
+  end;
+
+  LOldItems := FItems;
+  FItems := nil;
+  for I := 0 to High(LOldItems) do
+    if (LOldItems[I].Hash and UInt32.GetSignMask) <> 0 then
+      PairNotify(LOldItems[I].Pair, cnRemoved);
+end;
+
+procedure TDictionary<TKey, TValue>.TrimExcess;
+begin
+  SetCapacity(FItemsLength);
+end;
+
+class procedure TDictionary<TKey, TValue>.KeyNotFound(const AKey: TKey);
+var
+  LText: Rtti.TValue;
+  LKey: TKey;
+begin
+  LKey := AKey;
+  Rtti.TValue.Make(@LKey, TypeInfo(TKey), LText);
+  raise EListError.CreateFmt(SDictionaryKeyNNNDoesNotExist, [LText.ToString]);
+end;
+
+function TDictionary<TKey, TValue>.GetItem(const AKey: TKey): TValue;
+var
+  LIndex: SizeInt;
+  LHash: UInt32;
+begin
+  if (GetTypeKind(TKey) in FlatKinds) and FFlat then
+    LIndex := FlatFind(FItems, AKey, LHash)
+  else
+    LIndex := ComparerFind(AKey, LHash);
+  if LIndex < 0 then
+    KeyNotFound(AKey);
+  Result := FItems[LIndex].Pair.Value;
+end;
+
+procedure TDictionary<TKey, TValue>.SetItem(const AKey: TKey; const AValue: TValue);
+var
+  LIndex: SizeInt;
+  LHash: UInt32;
+begin
+  if (GetTypeKind(TKey) in FlatKinds) and FFlat then
+    LIndex := FlatFind(FItems, AKey, LHash)
+  else
+    LIndex := ComparerFind(AKey, LHash);
+  if LIndex < 0 then
+    raise EListError.CreateRes(@SItemNotFound);
+  if FNotify then
+    SetValue(FItems[LIndex].Pair.Value, AValue)
+  else
+    FItems[LIndex].Pair.Value := AValue;
+end;
+
+function TDictionary<TKey, TValue>.TryGetValue(const AKey: TKey; out AValue: TValue): Boolean;
 var
   LIndex: SizeInt;
   LHash: UInt32;
@@ -5641,7 +4765,7 @@ begin
   else if FFlat then
     LIndex := FlatFind(FItems, AKey, LHash)
   else
-    LIndex := FindBucketIndex(FItems, AKey, LHash);
+    LIndex := ComparerFind(AKey, LHash);
   Result := LIndex >= 0;
   if Result then
     AValue := FItems[LIndex].Pair.Value
@@ -5649,7 +4773,7 @@ begin
     AValue := Default(TValue);
 end;
 
-function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.ContainsKey(const AKey: TKey): Boolean;
+function TDictionary<TKey, TValue>.ContainsKey(const AKey: TKey): Boolean;
 var
   LHash: UInt32;
 begin
@@ -5658,132 +4782,199 @@ begin
   else if FFlat then
     Result := FlatFind(FItems, AKey, LHash) >= 0
   else
-    Result := FindBucketIndex(FItems, AKey, LHash) >= 0;
+    Result := ComparerFind(AKey, LHash) >= 0;
 end;
 
-procedure TOpenAddressingLinearLP<TKey, TValue, THashFactory>.AddOrSetValue(const AKey: TKey; const AValue: TValue);
-var
-  LIndex: SizeInt;
-  LHash: UInt32;
+function TDictionary<TKey, TValue>.ContainsValue(const AValue: TValue): Boolean;
 begin
-  if (GetTypeKind(TKey) in FlatKinds) and FFlat then
-    LIndex := FlatFind(FItems, AKey, LHash)
-  else
-    LIndex := FindBucketIndex(FItems, AKey, LHash);
-  if LIndex < 0 then
-    DoAdd(AKey, AValue, LHash, LIndex)
-  else if NotifyActive then
-    SetValue(FItems[LIndex].Pair.Value, AValue)
-  else
-    FItems[LIndex].Pair.Value := AValue;
+  Result := ContainsValue(AValue, TEqualityComparer<TValue>.Default(TDefaultHashFactory));
 end;
 
-function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.TryAdd(const AKey: TKey; const AValue: TValue): Boolean;
+function TDictionary<TKey, TValue>.ContainsOrdinalValue(const AValue: TValue;
+  const AEqualityComparer: IEqualityComparer<TValue>): Integer;
 var
-  LIndex: SizeInt;
-  LHash: UInt32;
+  I: SizeInt;
+  LItem: PItem;
+  LEquals: TOnEqualityComparison<TValue>;
+  LCode: Pointer;
+  LValue32: Cardinal;
+  LValue64: QWord;
 begin
-  if (GetTypeKind(TKey) in FlatKinds) and FFlat then
-    LIndex := FlatFind(FItems, AKey, LHash)
+  if AEqualityComparer = nil then
+    Exit(-1);
+  LEquals := AEqualityComparer.Equals;
+  LCode := TMethod(LEquals).Code;
+  if SizeOf(TValue) = 4 then
+  begin
+    if (LCode <> Pointer(@TEquals.Int32)) and (LCode <> Pointer(@TEquals.UInt32)) then
+      Exit(-1);
+    LValue32 := PCardinal(@AValue)^;
+    for I := 0 to High(FItems) do
+    begin
+      LItem := @FItems[I];
+      if (Ord(LValue32 = PCardinal(@LItem.Pair.Value)^) and (LItem.Hash shr 31)) <> 0 then
+        Exit(1);
+    end;
+  end
   else
-    LIndex := FindBucketIndex(FItems, AKey, LHash);
-  Result := LIndex < 0;
-  if Result then
-    DoAdd(AKey, AValue, LHash, LIndex);
+  begin
+    if (LCode <> Pointer(@TEquals.Int64)) and (LCode <> Pointer(@TEquals.UInt64)) then
+      Exit(-1);
+    LValue64 := PQWord(@AValue)^;
+    for I := 0 to High(FItems) do
+    begin
+      LItem := @FItems[I];
+      if (Ord(LValue64 = PQWord(@LItem.Pair.Value)^) and (LItem.Hash shr 31)) <> 0 then
+        Exit(1);
+    end;
+  end;
+  Result := 0;
 end;
 
-procedure TOpenAddressingLinearLP<TKey, TValue, THashFactory>.Remove(const AKey: TKey);
+function TDictionary<TKey, TValue>.ContainsValue(const AValue: TValue;
+  const AEqualityComparer: IEqualityComparer<TValue>): Boolean;
 var
-  LIndex: SizeInt;
-  LHash: UInt32;
+  I: SizeInt;
+  LOrdinalResult: Integer;
+  LItem: PItem;
 begin
-  if (GetTypeKind(TKey) in FlatKinds) and FFlat then
-    LIndex := FlatFind(FItems, AKey, LHash)
-  else
-    LIndex := FindBucketIndex(FItems, AKey, LHash);
-  if LIndex < 0 then
-    Exit;
-  DoRemove(LIndex, cnRemoved);
+  if (GetTypeKind(TValue) in [tkInteger, tkInt64, tkQWord]) and (SizeOf(TValue) in [4, 8]) then
+  begin
+    LOrdinalResult := ContainsOrdinalValue(AValue, AEqualityComparer);
+    if LOrdinalResult >= 0 then
+      Exit(LOrdinalResult <> 0);
+  end;
+
+  for I := 0 to High(FItems) do
+  begin
+    LItem := @FItems[I];
+    if ((LItem.Hash and UInt32.GetSignMask) <> 0) and AEqualityComparer.Equals(AValue, LItem.Pair.Value) then
+      Exit(True);
+  end;
+  Result := False;
 end;
 
-function TOpenAddressingLinearLP<TKey, TValue, THashFactory>.GetItem(const AKey: TKey): TValue;
+function TDictionary<TKey, TValue>.ToArray: TArray<TPair<TKey, TValue>>;
 var
-  LIndex: SizeInt;
-  LHash: UInt32;
+  LIndex, LCount: SizeInt;
+  LItem: PItem;
 begin
-  if (GetTypeKind(TKey) in FlatKinds) and FFlat then
-    LIndex := FlatFind(FItems, AKey, LHash)
-  else
-    LIndex := FindBucketIndex(FItems, AKey, LHash);
-  if LIndex < 0 then
-    KeyNotFound(AKey);    // raises with the key text, as before
-  Result := FItems[LIndex].Pair.Value;
+  Result := nil;
+  SetLength(Result, FItemsLength);
+  LCount := 0;
+  for LIndex := 0 to High(FItems) do
+  begin
+    LItem := @FItems[LIndex];
+    if (LItem.Hash and UInt32.GetSignMask) <> 0 then
+    begin
+      Result[LCount] := LItem.Pair;
+      Inc(LCount);
+    end;
+  end;
 end;
 
-procedure TOpenAddressingLinearLP<TKey, TValue, THashFactory>.SetItem(const AKey: TKey; const AValue: TValue);
+function TDictionary<TKey, TValue>.GetEnumerator: TPairEnumerator;
+begin
+  Result := TPairEnumerator.Create(Self);
+end;
+
+function TDictionary<TKey, TValue>.DoGetEnumerator: TEnumerator<TPair<TKey, TValue>>;
+begin
+  Result := TPairEnumerator.Create(Self);
+end;
+
+function TDictionary<TKey, TValue>.GetPtrEnumerator: TEnumerator<PT>;
+begin
+  raise ENotSupportedException.Create('TDictionary: pointer enumeration');
+end;
+
+function TDictionary<TKey, TValue>.GetKeys: TKeyCollection;
+begin
+  if FKeys = nil then
+    FKeys := TKeyCollection.Create(Self);
+  Result := FKeys;
+end;
+
+function TDictionary<TKey, TValue>.GetValues: TValueCollection;
+begin
+  if FValues = nil then
+    FValues := TValueCollection.Create(Self);
+  Result := FValues;
+end;
+
+function TDictionary<TKey, TValue>.GetCapacity: SizeInt;
+begin
+  Result := Length(FItems);
+end;
+
+procedure TDictionary<TKey, TValue>.SetCapacity(ACapacity: SizeInt);
 var
-  LIndex: SizeInt;
-  LHash: UInt32;
+  LSize: SizeInt;
 begin
-  if (GetTypeKind(TKey) in FlatKinds) and FFlat then
-    LIndex := FlatFind(FItems, AKey, LHash)
+  if ACapacity < FItemsLength then
+    raise EArgumentOutOfRangeException.CreateRes(@SArgumentOutOfRange);
+
+  { Capacity is a number of items the table holds without growing (Delphi's
+    contract: Create(N) followed by N adds never rehashes); the slot count
+    is the power of two whose threshold covers it.  Capacity reads back as
+    the slot count, as in Delphi. }
+  if ACapacity = 0 then
+  begin
+    FItems := nil;
+    FItemsThreshold := 0;
+  end
   else
-    LIndex := FindBucketIndex(FItems, AKey, LHash);
-  if LIndex < 0 then
-    raise EListError.CreateRes(@SItemNotFound);
-  if NotifyActive then
-    SetValue(FItems[LIndex].Pair.Value, AValue)
-  else
-    FItems[LIndex].Pair.Value := AValue;
+  begin
+    LSize := 8;
+    while (LSize - LSize shr 2 < ACapacity) and (LSize < $40000000) do
+      LSize := LSize shl 1;
+    Rehash(LSize);
+  end;
 end;
 
-{ TObjectDictionary<DICTIONARY_CONSTRAINTS> }
+function TDictionary<TKey, TValue>.GetIsEmpty: Boolean;
+begin
+  Result := FItemsLength = 0;
+end;
 
-procedure TObjectOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.KeyNotify(
-  const AKey: TKey; ACollectionNotification: TCollectionNotification);
+{ TObjectDictionary<TKey, TValue> }
+
+constructor TObjectDictionary<TKey, TValue>.Create(AOwnerships: TDictionaryOwnerships);
+begin
+  Create(AOwnerships, 0, nil);
+end;
+
+constructor TObjectDictionary<TKey, TValue>.Create(AOwnerships: TDictionaryOwnerships; ACapacity: SizeInt);
+begin
+  Create(AOwnerships, ACapacity, nil);
+end;
+
+constructor TObjectDictionary<TKey, TValue>.Create(AOwnerships: TDictionaryOwnerships;
+  const AComparer: IEqualityComparer<TKey>);
+begin
+  Create(AOwnerships, 0, AComparer);
+end;
+
+constructor TObjectDictionary<TKey, TValue>.Create(AOwnerships: TDictionaryOwnerships; ACapacity: SizeInt;
+  const AComparer: IEqualityComparer<TKey>);
+begin
+  inherited Create(ACapacity, AComparer);
+  FOwnerships := AOwnerships;
+end;
+
+procedure TObjectDictionary<TKey, TValue>.KeyNotify(const AKey: TKey; ACollectionNotification: TCollectionNotification);
 begin
   inherited;
-
   if (doOwnsKeys in FOwnerships) and (ACollectionNotification = cnRemoved) then
     TObject((@AKey)^).Free;
 end;
 
-procedure TObjectOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.ValueNotify(
-  const AValue: TValue; ACollectionNotification: TCollectionNotification);
+procedure TObjectDictionary<TKey, TValue>.ValueNotify(const AValue: TValue;
+  ACollectionNotification: TCollectionNotification);
 begin
   inherited;
-
   if (doOwnsValues in FOwnerships) and (ACollectionNotification = cnRemoved) then
     TObject((@AValue)^).Free;
-end;
-
-constructor TObjectOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.Create(AOwnerships: TDictionaryOwnerships);
-begin
-  Create(AOwnerships, 0);
-end;
-
-constructor TObjectOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.Create(AOwnerships: TDictionaryOwnerships;
-  ACapacity: SizeInt);
-begin
-  inherited Create(ACapacity);
-
-  FOwnerships := AOwnerships;
-end;
-
-constructor TObjectOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.Create(AOwnerships: TDictionaryOwnerships;
-  const AComparer: IEqualityComparer<TKey>);
-begin
-  inherited Create(AComparer);
-
-  FOwnerships := AOwnerships;
-end;
-
-constructor TObjectOpenAddressingLP<OPEN_ADDRESSING_CONSTRAINTS>.Create(AOwnerships: TDictionaryOwnerships;
-  ACapacity: SizeInt; const AComparer: IEqualityComparer<TKey>);
-begin
-  inherited Create(ACapacity, AComparer);
-
-  FOwnerships := AOwnerships;
 end;
 
 { TCustomSet<T>.TCustomSetEnumerator }
@@ -5930,30 +5121,33 @@ end;
 
 constructor THashSet<T>.THashSetEnumerator.Create(ASet: TCustomSet<T>);
 begin
-  TDictionaryEnumerator(FEnumerator) := THashSet<T>(ASet).FInternalDictionary.Keys.DoGetEnumerator;
+  FEnumerator := THashSet<T>(ASet).FInternalDictionary.Keys.GetEnumerator;
 end;
 
 { THashSet<T>.TPointersEnumerator }
 
 function THashSet<T>.TPointersEnumerator.DoMoveNext: boolean;
+var
+  LLength: SizeInt;
 begin
-  Result := FEnumerator.MoveNext;
+  LLength := Length(FDictionary.FItems);
+  repeat
+    Inc(FIndex);
+    if FIndex >= LLength then
+      Exit(False);
+  until (FDictionary.FItems[FIndex].Hash and UInt32.GetSignMask) <> 0;
+  Result := True;
 end;
 
 function THashSet<T>.TPointersEnumerator.DoGetCurrent: PT;
 begin
-  Result := FEnumerator.Current;
+  Result := @FDictionary.FItems[FIndex].Pair.Key;
 end;
 
 constructor THashSet<T>.TPointersEnumerator.Create(AHashSet: THashSet<T>);
 begin
-  FEnumerator := AHashSet.FInternalDictionary.Keys.Ptr^.GetEnumerator;
-end;
-
-destructor THashSet<T>.TPointersEnumerator.Destroy;
-begin
-  FEnumerator.Free;
-  inherited;
+  FDictionary := AHashSet.FInternalDictionary;
+  FIndex := -1;
 end;
 
 { THashSet<T> }
@@ -6004,12 +5198,12 @@ end;
 
 constructor THashSet<T>.Create;
 begin
-  FInternalDictionary := TOpenAddressingLP<T, TEmptyRecord>.Create;
+  FInternalDictionary := TDictionary<T, TEmptyRecord>.Create;
 end;
 
 constructor THashSet<T>.Create(const AComparer: IEqualityComparer<T>);
 begin
-  FInternalDictionary := TOpenAddressingLP<T, TEmptyRecord>.Create(AComparer);
+  FInternalDictionary := TDictionary<T, TEmptyRecord>.Create(AComparer);
 end;
 
 destructor THashSet<T>.Destroy;
@@ -6020,16 +5214,15 @@ end;
 
 function THashSet<T>.Add(const AValue: T): Boolean;
 begin
-  Result := not FInternalDictionary.ContainsKey(AValue);
-  if Result then
-    FInternalDictionary.Add(AValue, EmptyRecord);
+  Result := FInternalDictionary.TryAdd(AValue, EmptyRecord);
 end;
 
 function THashSet<T>.Remove(const AValue: T): Boolean;
 var
   LIndex: SizeInt;
+  LHash: UInt32;
 begin
-  LIndex := FInternalDictionary.FindBucketIndex(AValue);
+  LIndex := FInternalDictionary.Find(AValue, LHash);
   Result := LIndex >= 0;
   if Result then
     FInternalDictionary.DoRemove(LIndex, cnRemoved);
@@ -6038,8 +5231,9 @@ end;
 function THashSet<T>.Extract(const AValue: T): T;
 var
   LIndex: SizeInt;
+  LHash: UInt32;
 begin
-  LIndex := FInternalDictionary.FindBucketIndex(AValue);
+  LIndex := FInternalDictionary.Find(AValue, LHash);
   if LIndex < 0 then
     Exit(Default(T));
 

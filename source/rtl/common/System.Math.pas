@@ -238,14 +238,14 @@ function IsZero(const A: Extended; Epsilon: Extended): Boolean; overload;
 function IsZero(const A: Extended): Boolean;inline; overload;
 {$endif FPC_HAS_TYPE_EXTENDED}
 
-function IsNan(const d : Single): Boolean; overload;
-function IsNan(const d : Double): Boolean; overload;
+function IsNan(const d : Single): Boolean; inline; overload;
+function IsNan(const d : Double): Boolean; inline; overload;
 {$ifdef FPC_HAS_TYPE_EXTENDED}
 function IsNan(const d : Extended): Boolean; overload;
 {$endif FPC_HAS_TYPE_EXTENDED}
 
-function IsInfinite(const d : Single): Boolean; overload;
-function IsInfinite(const d : Double): Boolean; overload;
+function IsInfinite(const d : Single): Boolean; inline; overload;
+function IsInfinite(const d : Double): Boolean; inline; overload;
 {$ifdef FPC_HAS_TYPE_EXTENDED}
 function IsInfinite(const d : Extended): Boolean; overload;
 {$endif FPC_HAS_TYPE_EXTENDED}
@@ -773,6 +773,10 @@ implementation
 uses
   System.Internal.Cpu;
 
+var
+  { FMA3 is there (Haswell, Piledriver and later): IntPower and Hypot take their FMA paths }
+  HasFma: Boolean;
+
 function copysign(x,y: float): float; forward;    { returns abs(x)*sign(y) }
 
 { include cpu specific stuff }
@@ -833,8 +837,8 @@ function log2(x : float) : float;assembler;nostackframe;
 {$endif FPC_HAS_TYPE_EXTENDED}
 
 
-{$define FPC_MATH_HAS_SINCOS}
 {$ifdef FPC_HAS_TYPE_EXTENDED}
+{$define FPC_MATH_HAS_SINCOS_EXTENDED}
 procedure sincos(theta : extended;out sinus,cosinus : extended);assembler;
 asm
     fldt theta
@@ -844,33 +848,6 @@ asm
     fwait
   end;
 {$endif FPC_HAS_TYPE_EXTENDED}
-
-
-{$asmmode intel}
-procedure sincos(theta : double;out sinus,cosinus : double);assembler;
-  var
-    t : double;
-  asm
-    movsd qword ptr t,xmm0
-    fld qword ptr t
-    fsincos
-    fstp qword ptr [cosinus]
-    fstp qword ptr [sinus]
-    fwait
-  end;
-
-
-procedure sincos(theta : single;out sinus,cosinus : single);assembler;
-  var
-    t : single;
-  asm
-    movss dword ptr t,xmm0
-    fld dword ptr t
-    fsincos
-    fstp dword ptr [cosinus]
-    fstp dword ptr [sinus]
-    fwait
-  end;
 
 
 {$define FPC_MATH_HAS_DIVMOD}
@@ -1289,24 +1266,744 @@ begin
 end;
 {$ENDIF}
 
+{ ---- SSE kernels for SinCos, Tan, Cotan, Log10, Log2, Hypot and Power (fdlibm / FreeBSD msun; Cephes
+  polynomials for SinCos so it gives the same bits as System's Sin and Cos). Measured against decimal
+  references in tests\rtl\math\accuracy: below 1 ulp except SinCos (1.5, as Sin/Cos) and Tan/Cotan past
+  2^20*pi/2 (2.5, System's Payne-Hanek Sin/Cos) ---- }
+
+{ the high and low 32 bits of a double, and doubles made from them (fdlibm's GET/SET_*_WORD) }
+
+function HighOf(const AValue: Double): Int32; inline;
+begin
+  Result := Int32(PUInt64(@AValue)^ shr 32);
+end;
+
+function LowOf(const AValue: Double): UInt32; inline;
+begin
+  Result := UInt32(PUInt64(@AValue)^);
+end;
+
+function ClearLow(const AValue: Double): Double; inline;
+var
+  LBits: UInt64;
+begin
+  LBits := PUInt64(@AValue)^ and UInt64($FFFFFFFF00000000);
+  Result := PDouble(@LBits)^;
+end;
+
+function WithHigh(const AValue: Double; AHigh: UInt32): Double; inline;
+var
+  LBits: UInt64;
+begin
+  LBits := (UInt64(AHigh) shl 32) or (PUInt64(@AValue)^ and $FFFFFFFF);
+  Result := PDouble(@LBits)^;
+end;
+
+function FromHigh(AHigh: UInt32): Double; inline;
+var
+  LBits: UInt64;
+begin
+  LBits := UInt64(AHigh) shl 32;
+  Result := PDouble(@LBits)^;
+end;
+
+{ ---- sine, cosine, tangent ---- }
+
+const
+  { System's Sin/Cos polynomials (Cephes), so SinCos gives the same bits as Sin and Cos }
+  SinCoef: array[0..5] of Double = (
+    1.58962301576546568060E-10,
+    -2.50507477628578072866E-8,
+    2.75573136213857245213E-6,
+    -1.98412698295895385996E-4,
+    8.33333333332211858878E-3,
+    -1.66666666666666307295E-1);
+  CosCoef: array[0..5] of Double = (
+    -1.13585365213876817300E-11,
+    2.08757008419747316778E-9,
+    -2.75573141792967388112E-7,
+    2.48015872888517045348E-5,
+    -1.38888888888730564116E-3,
+    4.16666666666665929218E-2);
+
+{ x - n*pi/2 by Cody-Waite (pi/4 in three parts) and the quadrant n mod 4; -1 when the argument is too big, too near
+  a multiple of pi/2 or not finite - System's Sin/Cos then reduce it exactly (Payne-Hanek) }
+function ReducePiOver2(const AValue: Double; out AReduced: Double): Integer; inline;
+const
+  PiOver4 = 7.85398163397448309616E-1;
+  LossThreshold = 1.073741824e9;
+  Tolerance = 2.384185791015625E-7;
+  DP1 = 7.85398125648498535156E-1;
+  DP2 = 3.77489470793079817668E-8;
+  DP3 = 2.69515142907905952645E-15;
+  InvPiOver2 = 6.36619772367581343076E-1;
+var
+  LMagnitude, LMultiple: Double;
+  LQuadrant: Integer;
+begin
+  LMagnitude := Abs(AValue);
+  if LMagnitude < PiOver4 then
+  begin
+    AReduced := AValue;
+    Exit(0);
+  end;
+
+  if LMagnitude < LossThreshold then
+  begin
+    LQuadrant := Trunc((LMagnitude - PiOver4) * InvPiOver2) + 1;
+    if AValue < 0 then
+      LQuadrant := -LQuadrant;
+    LMultiple := LQuadrant;
+    LMultiple := LMultiple + LMultiple;
+    AReduced := ((AValue - LMultiple * DP1) - LMultiple * DP2) - LMultiple * DP3;
+    if Abs(AReduced) > Tolerance then
+      Exit(LQuadrant and 3);
+  end;
+
+  Result := -1;
+end;
+
+procedure SinCosDouble(const ATheta: Double; out ASin, ACos: Double);
+var
+  LQuadrant: Integer;
+  LReduced, LSquare, LSin, LCos: Double;
+begin
+  LQuadrant := ReducePiOver2(ATheta, LReduced);
+  if LQuadrant < 0 then
+  begin
+    ASin := System.Sin(ATheta);
+    ACos := System.Cos(ATheta);
+    Exit;
+  end;
+
+  if ATheta = 0 then
+  begin
+    ASin := ATheta; { keeps -0 }
+    ACos := 1;
+    Exit;
+  end;
+
+  LSquare := LReduced * LReduced;
+  LSin := LReduced + LSquare * LReduced * (((((SinCoef[0] * LSquare + SinCoef[1]) * LSquare + SinCoef[2]) * LSquare
+    + SinCoef[3]) * LSquare + SinCoef[4]) * LSquare + SinCoef[5]);
+  LCos := 1.0 - LSquare * 0.5 + LSquare * LSquare * (((((CosCoef[0] * LSquare + CosCoef[1]) * LSquare
+    + CosCoef[2]) * LSquare + CosCoef[3]) * LSquare + CosCoef[4]) * LSquare + CosCoef[5]);
+
+  if LQuadrant and 1 <> 0 then
+  begin
+    ASin := LCos;
+    ACos := LSin;
+  end
+  else
+  begin
+    ASin := LSin;
+    ACos := LCos;
+  end;
+
+  if LQuadrant and 2 <> 0 then
+    ASin := -ASin;
+  if (LQuadrant + 1) and 2 <> 0 then
+    ACos := -ACos;
+end;
+
+{ fdlibm __kernel_tan: tan(x+y) for |x| <= pi/4, or -1/tan(x+y) when AOdd = -1 }
+function KernelTan(x, y: Double; AOdd: Integer): Double;
+const
+  T: array[0..12] of Double = (
+    3.33333333333334091986e-01,
+    1.33333333333201242699e-01,
+    5.39682539762260521377e-02,
+    2.18694882948595424599e-02,
+    8.86323982359930005737e-03,
+    3.59207910759131235356e-03,
+    1.45620945432529025516e-03,
+    5.88041240820264096874e-04,
+    2.46463134818469906812e-04,
+    7.81794442939557092300e-05,
+    7.14072491382608190305e-05,
+    -1.85586374855275456654e-05,
+    2.59073051863633712884e-05);
+  PiOver4 = 7.85398163397448278999e-01;
+  PiOver4Low = 3.06161699786838301793e-17;
+var
+  z, r, v, w, s, a, t1: Double;
+  ix, hx: Int32;
+begin
+  hx := HighOf(x);
+  ix := hx and $7FFFFFFF;
+  if ix < $3E300000 then { |x| < 2^-28 }
+  begin
+    if ((UInt32(ix) or LowOf(x)) or UInt32(AOdd + 1)) = 0 then
+      Exit(1.0 / Abs(x));
+    if AOdd = 1 then
+      Exit(x);
+
+    w := x + y;
+    z := ClearLow(w);
+    v := y - (z - x);
+    a := -1.0 / w;
+    t1 := ClearLow(a);
+    s := 1.0 + t1 * z;
+    Exit(t1 + a * (s + t1 * v));
+  end;
+
+  if ix >= $3FE59428 then { |x| >= 0.6744 }
+  begin
+    if hx < 0 then
+    begin
+      x := -x;
+      y := -y;
+    end;
+    z := PiOver4 - x;
+    w := PiOver4Low - y;
+    x := z + w;
+    y := 0.0;
+  end;
+
+  z := x * x;
+  w := z * z;
+  r := T[1] + w * (T[3] + w * (T[5] + w * (T[7] + w * (T[9] + w * T[11]))));
+  v := z * (T[2] + w * (T[4] + w * (T[6] + w * (T[8] + w * (T[10] + w * T[12])))));
+  s := z * x;
+  r := y + z * (s * (r + v) + y);
+  r := r + T[0] * s;
+  w := x + r;
+  if ix >= $3FE59428 then
+  begin
+    v := AOdd;
+    Exit((1 - Integer((UInt32(hx) shr 30) and 2)) * (v - 2.0 * (x - (w * w / (w + v) - r))));
+  end;
+
+  if AOdd = 1 then
+    Exit(w);
+
+  { -1/(x+r) accurately }
+  z := ClearLow(w);
+  v := r - (z - x);
+  a := -1.0 / w;
+  t1 := ClearLow(a);
+  s := 1.0 + t1 * z;
+  Result := t1 + a * (s + t1 * v);
+end;
+
+{ fdlibm __ieee754_rem_pio2 below 2^20*pi/2: x - n*pi/2 as AHigh + ALow (pi/2 in 33-bit pieces, one more piece
+  each time cancellation ate the leading bits) and n mod 4; -1 past that range, Inf and NaN }
+function ReducePiOver2Tail(const AValue: Double; out AHigh, ALow: Double): Integer;
+const
+  InvPiOver2 = 0.6366197723675814;
+  PiOver2Part1 = 1.5707963267341256;
+  PiOver2Tail1 = 6.077100506506192e-11;
+  PiOver2Part2 = 6.077100506303966e-11;
+  PiOver2Tail2 = 2.0222662487959506e-21;
+  PiOver2Part3 = 2.0222662487111665e-21;
+  PiOver2Tail3 = 8.4784276603689e-32;
+var
+  LMultiple, r, w, t: Double;
+  LQuadrant, LExponent, LLost: Integer;
+begin
+  LExponent := HighOf(AValue) and $7FFFFFFF;
+  if LExponent <= $3FE921FB then { |x| <= pi/4 }
+  begin
+    AHigh := AValue;
+    ALow := 0;
+    Exit(0);
+  end;
+  if LExponent >= $413921FB then
+    Exit(-1);
+
+  LQuadrant := Round(AValue * InvPiOver2);
+  LMultiple := LQuadrant;
+  r := AValue - LMultiple * PiOver2Part1; { exact: n has at most 20 bits }
+  w := LMultiple * PiOver2Tail1;
+  AHigh := r - w;
+  LExponent := LExponent shr 20;
+  LLost := LExponent - ((HighOf(AHigh) shr 20) and $7FF);
+  if LLost > 16 then
+  begin
+    t := r;
+    w := LMultiple * PiOver2Part2;
+    r := t - w;
+    w := LMultiple * PiOver2Tail2 - ((t - r) - w);
+    AHigh := r - w;
+    LLost := LExponent - ((HighOf(AHigh) shr 20) and $7FF);
+    if LLost > 49 then
+    begin
+      t := r;
+      w := LMultiple * PiOver2Part3;
+      r := t - w;
+      w := LMultiple * PiOver2Tail3 - ((t - r) - w);
+      AHigh := r - w;
+    end;
+  end;
+  ALow := (r - AHigh) - w;
+  Result := LQuadrant and 3;
+end;
+
+function TanDouble(const AValue: Double): Double;
+var
+  LQuadrant: Integer;
+  LHigh, LLow: Double;
+begin
+  LQuadrant := ReducePiOver2Tail(AValue, LHigh, LLow);
+  if LQuadrant < 0 then
+    Exit(System.Sin(AValue) / System.Cos(AValue));
+
+  Result := KernelTan(LHigh, LLow, 1 - ((LQuadrant and 1) shl 1));
+end;
+
+function CotanDouble(const AValue: Double): Double;
+var
+  LQuadrant: Integer;
+  LHigh, LLow: Double;
+begin
+  LQuadrant := ReducePiOver2Tail(AValue, LHigh, LLow);
+  if LQuadrant < 0 then
+    Exit(System.Cos(AValue) / System.Sin(AValue));
+
+  if LHigh = 0 then
+    Exit(1.0 / AValue); { cot(+-0) = +-Inf, with the division's exception as before }
+
+  Result := -KernelTan(LHigh, LLow, ((LQuadrant and 1) shl 1) - 1);
+end;
+
+{ ---- logarithms (FreeBSD e_log10.c / e_log2.c: the hi part has its low word cleared so k*log10(2) and the
+  products stay exact; Log10 of a power of ten and Log2 of a power of two come out exact) ---- }
+
+const
+  Two54 = 1.80143985094819840000e+16;
+  Lg1 = 6.666666666666735130e-01;
+  Lg2 = 3.999999999940941908e-01;
+  Lg3 = 2.857142874366239149e-01;
+  Lg4 = 2.222219843214978396e-01;
+  Lg5 = 1.818357216161805012e-01;
+  Lg6 = 1.531383769920937332e-01;
+  Lg7 = 1.479819860511658591e-01;
+
+{ log(1+f) - f + f*f/2 for sqrt(2)/2-1 <= f < sqrt(2)-1 }
+function KernelLog1p(const f: Double): Double; inline;
+var
+  s, z, w, R, hfsq: Double;
+begin
+  s := f / (2.0 + f);
+  z := s * s;
+  w := z * z;
+  R := z * (Lg1 + w * (Lg3 + w * (Lg5 + w * Lg7))) + w * (Lg2 + w * (Lg4 + w * Lg6));
+  hfsq := 0.5 * f * f;
+  Result := s * (hfsq + R);
+end;
+
+{ AValue = 2^k * (1+f) with sqrt(2)/2 <= 1+f < sqrt(2); False for zero, negatives, Inf and NaN }
+function SplitLog(var AValue: Double; out k: Integer): Boolean; inline;
+var
+  hx, i: Int32;
+begin
+  hx := HighOf(AValue);
+  k := 0;
+  if hx < $00100000 then
+  begin
+    if (hx < 0) or ((UInt32(hx) or LowOf(AValue)) = 0) then
+      Exit(False);
+    k := -54;
+    AValue := AValue * Two54; { subnormal }
+    hx := HighOf(AValue);
+  end;
+  if hx >= $7FF00000 then
+    Exit(False);
+
+  k := k + (hx shr 20) - 1023;
+  hx := hx and $000FFFFF;
+  i := (hx + $95F64) and $100000;
+  AValue := WithHigh(AValue, UInt32(hx or (i xor $3FF00000)));
+  k := k + (i shr 20);
+  Result := True;
+end;
+
+function Log10Double(AValue: Double): Double;
+const
+  InvLn10High = 0.4342944818781689;
+  InvLn10Low = 2.5082946711645275e-11;
+  Log10Of2High = 0.30102999566361177;
+  Log10Of2Low = 3.694239077158931e-13;
+  InvLn10 = 0.43429448190325182765;
+var
+  k: Integer;
+  f, hfsq, r, hi, lo, y, y2, LHigh, LLow, w: Double;
+begin
+  if not SplitLog(AValue, k) then
+    Exit(Ln(AValue) * InvLn10); { -Inf, NaN or +Inf, with System's exceptions }
+
+  f := AValue - 1.0;
+  hfsq := 0.5 * f * f;
+  r := KernelLog1p(f);
+  hi := ClearLow(f - hfsq);
+  lo := (f - hi) - hfsq + r;
+  y := k;
+  LHigh := hi * InvLn10High;
+  y2 := y * Log10Of2High;
+  LLow := y * Log10Of2Low + (lo + hi) * InvLn10Low + lo * InvLn10High;
+  w := y2 + LHigh;
+  LLow := LLow + (y2 - w) + LHigh;
+  Result := LLow + w;
+end;
+
+function Log2Double(AValue: Double): Double;
+const
+  InvLn2High = 1.4426950407214463;
+  InvLn2Low = 1.6751713164886512e-10;
+  InvLn2 = 1.4426950408889634074;
+var
+  k: Integer;
+  f, hfsq, r, hi, lo, y, LHigh, LLow, w: Double;
+begin
+  if not SplitLog(AValue, k) then
+    Exit(Ln(AValue) * InvLn2);
+
+  f := AValue - 1.0;
+  hfsq := 0.5 * f * f;
+  r := KernelLog1p(f);
+  hi := ClearLow(f - hfsq);
+  lo := (f - hi) - hfsq + r;
+  LHigh := hi * InvLn2High;
+  LLow := (lo + hi) * InvLn2Low + lo * InvLn2High;
+  y := k;
+  w := y + LHigh;
+  LLow := LLow + (y - w) + LHigh;
+  Result := LLow + w;
+end;
+
+{ ---- hypot ---- }
+
+function HypotEdge(X, Y: Double): Double; noinline;
+const
+  Up = 4.149515568880993e180;    { 2^600 }
+  Down = 2.409919865102884e-181; { 2^-600 }
+begin
+  if IsInfinite(X) or IsInfinite(Y) then
+    Exit(Infinity); { even with a NaN on the other side (C99) }
+  if IsNan(X) or IsNan(Y) then
+    Exit(X + Y);
+
+  if X < Y then
+    Exit(HypotEdge(Y, X));
+  if Y = 0 then
+    Exit(X);
+  if X > 3.273390607896142e150 then { 2^500: the squares would overflow }
+    Exit(Sqrt(Sqr(X * Down) + Sqr(Y * Down)) * Up);
+  if X < 3.5082914001421e-136 then { 2^-450: the squares would lose bits }
+    Exit(Sqrt(Sqr(X * Up) + Sqr(Y * Up)) * Down);
+
+  Result := Sqrt(X * X + Y * Y);
+end;
+
+function HypotDouble(X, Y: Double): Double;
+begin
+  X := Abs(X);
+  Y := Abs(Y);
+  if (X < 3.273390607896142e150) and (Y < 3.273390607896142e150) and (X > 3.5082914001421e-136)
+    and (Y > 3.5082914001421e-136) then
+    Result := Sqrt(X * X + Y * Y)
+  else
+    Result := HypotEdge(X, Y);
+end;
+
+{$push}{$fputype avx2}
+function HypotFmaDouble(X, Y: Double): Double;
+begin
+  X := Abs(X);
+  Y := Abs(Y);
+  if (X < 3.273390607896142e150) and (Y < 3.273390607896142e150) and (X > 3.5082914001421e-136)
+    and (Y > 3.5082914001421e-136) then
+    Result := Sqrt(FMADouble(X, X, Y * Y))
+  else
+    Result := HypotEdge(X, Y);
+end;
+{$pop}
+{$fputype sse64} { $pop leaves the FPU type alone, see HasFma }
+
+{ ---- pow (fdlibm e_pow.c: log2(x) in extra precision, times y, then 2^z) ---- }
+
+function PowDouble(X, Y: Double): Double;
+const
+  bp: array[0..1] of Double = (1.0, 1.5);
+  dp_h: array[0..1] of Double = (0.0, 5.84962487220764160156e-01);
+  dp_l: array[0..1] of Double = (0.0, 1.35003920212974897128e-08);
+  two53 = 9007199254740992.0;
+  huge = 1.0e300;
+  tiny = 1.0e-300;
+  L1 = 5.99999999999994648725e-01;
+  L2 = 4.28571428578550184252e-01;
+  L3 = 3.33333329818377432918e-01;
+  L4 = 2.72728123808534006489e-01;
+  L5 = 2.30660745775561754067e-01;
+  L6 = 2.06975017800338417784e-01;
+  P1 = 1.66666666666666019037e-01;
+  P2 = -2.77777777770155933842e-03;
+  P3 = 6.61375632143793436117e-05;
+  P4 = -1.65339022054652515390e-06;
+  P5 = 4.13813679705723846039e-08;
+  lg2 = 6.93147180559945286227e-01;
+  lg2_h = 6.93147182464599609375e-01;
+  lg2_l = -1.90465429995776804525e-09;
+  ovt = 8.0085662595372944372e-17;
+  cp = 9.61796693925975554329e-01;
+  cp_h = 9.61796700954437255859e-01;
+  cp_l = -7.02846165095275826516e-09;
+  ivln2 = 1.44269504088896338700e+00;
+  ivln2_h = 1.44269502162933349609e+00;
+  ivln2_l = 1.92596299112661746887e-08;
+  thrd = 3.3333333333333331e-01;
+var
+  z, ax, z_h, z_l, p_h, p_l, y1, t1, t2, r, s, t, u, v, w: Double;
+  ss, s2, s_h, s_l, t_h, t_l: Double;
+  i, j, k, yisint, n, LUpper: Int32;
+  hx, hy, ix, iy: Int32;
+  lx, ly: UInt32;
+begin
+  hx := HighOf(X);
+  lx := LowOf(X);
+  hy := HighOf(Y);
+  ly := LowOf(Y);
+  ix := hx and $7FFFFFFF;
+  iy := hy and $7FFFFFFF;
+
+  if (UInt32(iy) or ly) = 0 then
+    Exit(1.0);
+  if (hx = $3FF00000) and (lx = 0) then
+    Exit(1.0);
+  if (ix > $7FF00000) or ((ix = $7FF00000) and (lx <> 0)) or (iy > $7FF00000) or ((iy = $7FF00000) and (ly <> 0)) then
+    Exit(X + Y);
+
+  { y an odd integer (1), an even one (2) or not an integer (0), needed when x < 0 }
+  yisint := 0;
+  if hx < 0 then
+  begin
+    if iy >= $43400000 then
+      yisint := 2
+    else if iy >= $3FF00000 then
+    begin
+      k := (iy shr 20) - $3FF;
+      if k > 20 then
+      begin
+        j := Int32(ly shr (52 - k));
+        if (UInt32(j) shl (52 - k)) = ly then
+          yisint := 2 - (j and 1);
+      end
+      else if ly = 0 then
+      begin
+        j := iy shr (20 - k);
+        if (j shl (20 - k)) = iy then
+          yisint := 2 - (j and 1);
+      end;
+    end;
+  end;
+
+  if ly = 0 then
+  begin
+    if iy = $7FF00000 then { y = +-Inf }
+    begin
+      if ((ix - $3FF00000) or Int32(lx)) = 0 then
+        Exit(1.0)
+      else if ix >= $3FF00000 then
+      begin
+        if hy >= 0 then
+          Exit(Y)
+        else
+          Exit(0.0);
+      end
+      else if hy < 0 then
+        Exit(-Y)
+      else
+        Exit(0.0);
+    end;
+    if iy = $3FF00000 then
+    begin
+      if hy < 0 then
+        Exit(1.0 / X)
+      else
+        Exit(X);
+    end;
+    if hy = $40000000 then
+      Exit(X * X);
+    if (hy = $3FE00000) and (hx >= 0) then
+      Exit(Sqrt(X));
+  end;
+
+  ax := Abs(X);
+  if lx = 0 then
+    if (ix = $7FF00000) or (ix = 0) or (ix = $3FF00000) then
+    begin
+      z := ax;
+      if hy < 0 then
+        z := 1.0 / z;
+      if hx < 0 then
+      begin
+        if ((ix - $3FF00000) or yisint) = 0 then
+          z := (z - z) / (z - z)
+        else if yisint = 1 then
+          z := -z;
+      end;
+      Exit(z);
+    end;
+
+  n := Int32(UInt32(hx) shr 31) - 1;
+  if (n or yisint) = 0 then
+    Exit((X - X) / (X - X)); { negative ** non-integer }
+
+  s := 1.0;
+  if (n or (yisint - 1)) = 0 then
+    s := -1.0;
+
+  if iy > $41E00000 then { |y| > 2^31 }
+  begin
+    if iy > $43F00000 then
+    begin
+      if ix <= $3FEFFFFF then
+      begin
+        if hy < 0 then
+          Exit(huge * huge)
+        else
+          Exit(tiny * tiny);
+      end;
+      if ix >= $3FF00000 then
+      begin
+        if hy > 0 then
+          Exit(huge * huge)
+        else
+          Exit(tiny * tiny);
+      end;
+    end;
+    if ix < $3FEFFFFF then
+    begin
+      if hy < 0 then
+        Exit(s * huge * huge)
+      else
+        Exit(s * tiny * tiny);
+    end;
+    if ix > $3FF00000 then
+    begin
+      if hy > 0 then
+        Exit(s * huge * huge)
+      else
+        Exit(s * tiny * tiny);
+    end;
+    t := ax - 1.0;
+    w := (t * t) * (0.5 - t * (thrd - t * 0.25));
+    u := ivln2_h * t;
+    v := t * ivln2_l - w * ivln2;
+    t1 := ClearLow(u + v);
+    t2 := v - (t1 - u);
+  end
+  else
+  begin
+    n := 0;
+    if ix < $00100000 then
+    begin
+      ax := ax * two53;
+      n := n - 53;
+      ix := HighOf(ax);
+    end;
+    n := n + ((ix shr 20) - $3FF);
+    j := ix and $000FFFFF;
+    ix := j or $3FF00000;
+    { |x| < sqrt(3/2): k = 0; < sqrt(3): k = 1 (around 1.5); else k = 0 for x/2 - branchless, the interval is
+      random for random input and a mispredicted branch here cost a third of the time }
+    LUpper := Ord(j >= $BB67A);
+    k := Ord(j > $3988E) - LUpper;
+    n := n + LUpper;
+    ix := ix - (LUpper shl 20);
+    ax := WithHigh(ax, UInt32(ix));
+
+    u := ax - bp[k];
+    v := 1.0 / (ax + bp[k]);
+    ss := u * v;
+    s_h := ClearLow(ss);
+    t_h := FromHigh(UInt32(((ix shr 1) or $20000000) + $00080000 + (k shl 18)));
+    t_l := ax - (t_h - bp[k]);
+    s_l := v * ((u - s_h * t_h) - s_h * t_l);
+    s2 := ss * ss;
+    r := s2 * s2 * (L1 + s2 * (L2 + s2 * (L3 + s2 * (L4 + s2 * (L5 + s2 * L6)))));
+    r := r + s_l * (s_h + ss);
+    s2 := s_h * s_h;
+    t_h := ClearLow(3.0 + s2 + r);
+    t_l := r - ((t_h - 3.0) - s2);
+    u := s_h * t_h;
+    v := s_l * t_h + t_l * ss;
+    p_h := ClearLow(u + v);
+    p_l := v - (p_h - u);
+    z_h := cp_h * p_h;
+    z_l := cp_l * p_h + p_l * cp + dp_l[k];
+    t := n;
+    t1 := ClearLow(((z_h + z_l) + dp_h[k]) + t);
+    t2 := z_l - (((t1 - t) - dp_h[k]) - z_h);
+  end;
+
+  { (y1+y2)*(t1+t2) }
+  y1 := ClearLow(Y);
+  p_l := (Y - y1) * t1 + Y * t2;
+  p_h := y1 * t1;
+  z := p_l + p_h;
+  j := HighOf(z);
+  i := Int32(LowOf(z));
+  if j >= $40900000 then { z >= 1024 }
+  begin
+    if ((j - $40900000) or i) <> 0 then
+      Exit(s * huge * huge);
+    if p_l + ovt > z - p_h then
+      Exit(s * huge * huge);
+  end
+  else if (j and $7FFFFFFF) >= $4090CC00 then { z <= -1075 }
+  begin
+    if ((j - Int32($C090CC00)) or i) <> 0 then
+      Exit(s * tiny * tiny);
+    if p_l <= z - p_h then
+      Exit(s * tiny * tiny);
+  end;
+
+  { 2^(p_h+p_l) }
+  i := j and $7FFFFFFF;
+  k := (i shr 20) - $3FF;
+  n := 0;
+  if i > $3FE00000 then
+  begin
+    n := j + ($00100000 shr (k + 1));
+    k := ((n and $7FFFFFFF) shr 20) - $3FF;
+    t := FromHigh(UInt32(n and not ($000FFFFF shr k)));
+    n := ((n and $000FFFFF) or $00100000) shr (20 - k);
+    if j < 0 then
+      n := -n;
+    p_h := p_h - t;
+  end;
+  t := ClearLow(p_l + p_h);
+  u := t * lg2_h;
+  v := (p_l - (t - p_h)) * lg2 + t * lg2_l;
+  z := u + v;
+  w := v - (z - u);
+  t := z * z;
+  t1 := z - t * (P1 + t * (P2 + t * (P3 + t * (P4 + t * P5))));
+  r := (z * t1) / (t1 - 2.0) - (w + z * w);
+  z := 1.0 - (r - z);
+  j := HighOf(z);
+  j := j + (n shl 20);
+  if SarLongint(j, 20) <= 0 then
+    z := LdExp(z, n)
+  else
+    z := WithHigh(z, UInt32(j));
+  Result := s * z;
+end;
+
+
 {$ifndef FPC_MATH_HAS_TAN}
 function tan(x : float) : float;
-  var
-    _sin,_cos : float;
   begin
-    sincos(x,_sin,_cos);
-    tan:=_sin/_cos;
+    Result:=TanDouble(x);
   end;
 {$endif FPC_MATH_HAS_TAN}
 
 
 {$ifndef FPC_MATH_HAS_COTAN}
 function cotan(x : float) : float;
-  var
-    _sin,_cos : float;
   begin
-    sincos(x,_sin,_cos);
-    cotan:=_cos/_sin;
+    Result:=CotanDouble(x);
   end;
 {$endif FPC_MATH_HAS_COTAN}
 
@@ -1316,29 +2013,29 @@ begin
 end;
 
 
-{$ifndef FPC_MATH_HAS_SINCOS}
 procedure sincos(theta : single;out sinus,cosinus : single);
+  var
+    LSin, LCos: Double;
   begin
-    sinus:=sin(theta);
-    cosinus:=cos(theta);
+    SinCosDouble(theta,LSin,LCos);
+    sinus:=LSin;
+    cosinus:=LCos;
   end;
 
 
 procedure sincos(theta : double;out sinus,cosinus : double);
   begin
-    sinus:=sin(theta);
-    cosinus:=cos(theta);
+    SinCosDouble(theta,sinus,cosinus);
   end;
 
 
-{$ifdef FPC_HAS_TYPE_EXTENDED}
+{$if defined(FPC_HAS_TYPE_EXTENDED) and not defined(FPC_MATH_HAS_SINCOS_EXTENDED)}
 procedure sincos(theta : extended;out sinus,cosinus : extended);
   begin
     sinus:=sin(theta);
     cosinus:=cos(theta);
   end;
 {$endif}
-{$endif FPC_MATH_HAS_SINCOS}
 
 
 function secant(x : float) : float; inline;
@@ -1977,34 +2674,23 @@ begin
 end;
 {$ENDIF}
 
-{ hypot function from AMath library (C) Copyright 2009-2013 Wolfgang Ehrhardt }
 function hypot(x,y : float) : float;
   begin
-    x:=abs(x);
-    y:=abs(y);
-    if IsInfinite(x) or IsInfinite(y) then
-      hypot:=Infinity
-    else if IsNan(x) then
-      hypot:=x
-    else if IsNan(y) then
-      hypot:=y
-    else if (x>y) then
-      hypot:=x*sqrt(1.0+sqr(y/x))
-    else if (x>0.0) then
-      hypot:=y*sqrt(1.0+sqr(x/y))
+    if HasFma then
+      Result:=HypotFmaDouble(x,y)
     else
-      hypot:=y;
+      Result:=HypotDouble(x,y);
   end;
 
 function log10(x : float) : float;
   begin
-    log10:=ln(x)*0.43429448190325182765;  { 1/ln(10) }
+    Result:=Log10Double(x);
   end;
 
 {$ifndef FPC_MATH_HAS_LOG2}
 function log2(x : float) : float;
   begin
-    log2:=ln(x)*1.4426950408889634079;    { 1/ln(2) }
+    Result:=Log2Double(x);
   end;
 {$endif FPC_MATH_HAS_LOG2}
 
@@ -2170,7 +2856,7 @@ function power(base,exponent : float) : float;
     else if base<0 then
       result:=NaN { a negative base has no real fractional power, as Delphi }
     else
-      result:=exp(exponent * ln (base));
+      result:=PowDouble(base,exponent);
   end;
 
 
@@ -2282,9 +2968,10 @@ function PowerDDFma(base: Double; magnitude: cardinal; negative: Boolean; out va
       value:=rhi+rlo;
   end;
 {$pop}
+{ $pop does not restore the FPU type (docs\compiler-backlog.md): back to the default by hand, or every
+  function below comes out as AVX code and faults on CPUs without it }
+{$fputype sse64}
 
-var
-  HasFma: Boolean;
 
 { squaring in double-double (about 106 bits), so the error stays near one rounding instead of growing with the
   exponent: 1.0045^360 is 5.034760199013601 (the plain loop: ..0134842, 20 ulps off); a negative exponent
@@ -2706,6 +3393,116 @@ function NormUnmaskedDouble(const data: PDouble; const N: Integer): Float; forwa
 function NormUnmaskedExtended(const data: PExtended; const N: Integer): Float; forward;
 {$endif}
 
+{ pairwise summation down to blocks of SumBlockSize, a block in four interleaved running sums (independent
+  additions, so the adds overlap): numpy's scheme - the error stays O(log n), four times the speed of pairwise
+  down to 12 }
+const
+  SumBlockSize = 128;
+
+function SumBlock(const data: PDouble; N: SizeInt): Double;
+  var
+    s0, s1, s2, s3: Double;
+    i: SizeInt;
+  begin
+    s0:=0;
+    s1:=0;
+    s2:=0;
+    s3:=0;
+    i:=0;
+    while i<=N-4 do
+      begin
+        s0:=s0+data[i];
+        s1:=s1+data[i+1];
+        s2:=s2+data[i+2];
+        s3:=s3+data[i+3];
+        Inc(i,4);
+      end;
+    while i<N do
+      begin
+        s0:=s0+data[i];
+        Inc(i);
+      end;
+    Result:=(s0+s1)+(s2+s3);
+  end;
+
+function SumBlock(const data: PSingle; N: SizeInt): Double;
+  var
+    s0, s1, s2, s3: Double;
+    i: SizeInt;
+  begin
+    s0:=0;
+    s1:=0;
+    s2:=0;
+    s3:=0;
+    i:=0;
+    while i<=N-4 do
+      begin
+        s0:=s0+data[i];
+        s1:=s1+data[i+1];
+        s2:=s2+data[i+2];
+        s3:=s3+data[i+3];
+        Inc(i,4);
+      end;
+    while i<N do
+      begin
+        s0:=s0+data[i];
+        Inc(i);
+      end;
+    Result:=(s0+s1)+(s2+s3);
+  end;
+
+function SquaresBlock(const data: PDouble; N: SizeInt): Double;
+  var
+    s0, s1, s2, s3: Double;
+    i: SizeInt;
+  begin
+    s0:=0;
+    s1:=0;
+    s2:=0;
+    s3:=0;
+    i:=0;
+    while i<=N-4 do
+      begin
+        s0:=s0+sqr(data[i]);
+        s1:=s1+sqr(data[i+1]);
+        s2:=s2+sqr(data[i+2]);
+        s3:=s3+sqr(data[i+3]);
+        Inc(i,4);
+      end;
+    while i<N do
+      begin
+        s0:=s0+sqr(data[i]);
+        Inc(i);
+      end;
+    Result:=(s0+s1)+(s2+s3);
+  end;
+
+function SquaresBlock(const data: PSingle; N: SizeInt): Double;
+  var
+    s0, s1, s2, s3: Double;
+    i: SizeInt;
+  begin
+    s0:=0;
+    s1:=0;
+    s2:=0;
+    s3:=0;
+    i:=0;
+    while i<=N-4 do
+      begin
+        s0:=s0+sqr(Double(data[i]));
+        s1:=s1+sqr(Double(data[i+1]));
+        s2:=s2+sqr(Double(data[i+2]));
+        s3:=s3+sqr(Double(data[i+3]));
+        Inc(i,4);
+      end;
+    while i<N do
+      begin
+        s0:=s0+sqr(Double(data[i]));
+        Inc(i);
+      end;
+    Result:=(s0+s1)+(s2+s3);
+  end;
+
 function mean(const data : array of Single) : float;
 
   begin
@@ -2724,17 +3521,11 @@ function sum(const data : array of Single) : float;inline;
   end;
 
 function sum(const data : PSingle;Const N : longint) : float;
-  var
-     i : SizeInt;
   begin
-    if N>=RecursiveSumThreshold then
+    if N>SumBlockSize then
       result:=sum(data,longword(N) div 2)+sum(data+longword(N) div 2,N-longword(N) div 2)
     else
-      begin
-        result:=0;
-        for i:=0 to N-1 do
-          result:=result+data[i];
-      end;
+      result:=SumBlock(data,N);
   end;
 
 function mean(const data : array of Double) : float; inline;
@@ -2754,17 +3545,11 @@ function sum(const data : array of Double) : float; inline;
   end;
 
 function sum(const data : PDouble;Const N : longint) : float;
-  var
-     i : SizeInt;
   begin
-    if N>=RecursiveSumThreshold then
+    if N>SumBlockSize then
       result:=sum(data,longword(N) div 2)+sum(data+longword(N) div 2,N-longword(N) div 2)
     else
-      begin
-        result:=0;
-        for i:=0 to N-1 do
-          result:=result+data[i];
-      end;
+      result:=SumBlock(data,N);
   end;
 
 {$ifdef FPC_HAS_TYPE_EXTENDED}
@@ -2856,17 +3641,11 @@ function mean(const data: array of Integer):Float;
  end;
 
  function sumofsquares(const data : PSingle; Const N : Integer) : float;
-  var
-     i : SizeInt;
   begin
-    if N>=RecursiveSumThreshold then
+    if N>SumBlockSize then
       result:=sumofsquares(data,cardinal(N) div 2)+sumofsquares(data+cardinal(N) div 2,N-cardinal(N) div 2)
     else
-      begin
-        result:=0;
-        for i:=0 to N-1 do
-          result:=result+sqr(data[i]);
-      end;
+      result:=SquaresBlock(data,N);
   end;
 
 procedure sumsandsquares(const data : array of Single;
@@ -2909,17 +3688,11 @@ procedure sumsandsquares(const data : PSingle; Const N : Integer;
  end;
 
  function sumofsquares(const data : PDouble; Const N : Integer) : float;
-  var
-     i : SizeInt;
   begin
-    if N>=RecursiveSumThreshold then
+    if N>SumBlockSize then
       result:=sumofsquares(data,cardinal(N) div 2)+sumofsquares(data+cardinal(N) div 2,N-cardinal(N) div 2)
     else
-      begin
-        result:=0;
-        for i:=0 to N-1 do
-          result:=result+sqr(data[i]);
-      end;
+      result:=SquaresBlock(data,N);
   end;
 
 procedure sumsandsquares(const data : array of Double;
@@ -4014,7 +4787,7 @@ end;
 function IsZero(const A: Double): Boolean;inline;
 
 begin
-  Result:=IsZero(A,DZeroResolution);
+  Result:=Abs(A)<=DZeroResolution;
 end;
 
 {$ifdef FPC_HAS_TYPE_EXTENDED}
@@ -4044,25 +4817,14 @@ type
     w: word;
   end;
 
-function IsNan(const d : Single): Boolean; overload;
+function IsNan(const d : Single): Boolean; inline; overload;
   begin
     result:=(longword(d) and $7fffffff)>$7f800000;
   end;
 
-function IsNan(const d : Double): Boolean;
-  var
-    fraczero, expMaximal: boolean;
+function IsNan(const d : Double): Boolean; inline; overload;
   begin
-{$if defined(FPC_BIG_ENDIAN) or defined(FPC_DOUBLE_HILO_SWAPPED)}
-    expMaximal := ((TSplitDouble(d).cards[0] shr 20) and $7ff) = 2047;
-    fraczero:= (TSplitDouble(d).cards[0] and $fffff = 0) and
-                (TSplitDouble(d).cards[1] = 0);
-{$else FPC_BIG_ENDIAN}
-    expMaximal := ((TSplitDouble(d).cards[1] shr 20) and $7ff) = 2047;
-    fraczero := (TSplitDouble(d).cards[1] and $fffff = 0) and
-                (TSplitDouble(d).cards[0] = 0);
-{$endif FPC_BIG_ENDIAN}
-    Result:=expMaximal and not(fraczero);
+    result:=(PUInt64(@d)^ and $7fffffffffffffff)>$7ff0000000000000;
   end;
 
 {$ifdef FPC_HAS_TYPE_EXTENDED}
@@ -4077,25 +4839,14 @@ function IsNan(const d : Extended): Boolean; overload;
   end;
 {$endif FPC_HAS_TYPE_EXTENDED}
 
-function IsInfinite(const d : Single): Boolean; overload;
+function IsInfinite(const d : Single): Boolean; inline; overload;
   begin
     result:=(longword(d) and $7fffffff)=$7f800000;
   end;
 
-function IsInfinite(const d : Double): Boolean; overload;
-  var
-    fraczero, expMaximal: boolean;
+function IsInfinite(const d : Double): Boolean; inline; overload;
   begin
-{$if defined(FPC_BIG_ENDIAN) or defined(FPC_DOUBLE_HILO_SWAPPED)}
-    expMaximal := ((TSplitDouble(d).cards[0] shr 20) and $7ff) = 2047;
-    fraczero:= (TSplitDouble(d).cards[0] and $fffff = 0) and
-                (TSplitDouble(d).cards[1] = 0);
-{$else FPC_BIG_ENDIAN}
-    expMaximal := ((TSplitDouble(d).cards[1] shr 20) and $7ff) = 2047;
-    fraczero := (TSplitDouble(d).cards[1] and $fffff = 0) and
-                (TSplitDouble(d).cards[0] = 0);
-{$endif FPC_BIG_ENDIAN}
-    Result:=expMaximal and fraczero;
+    result:=(PUInt64(@d)^ and $7fffffffffffffff)=$7ff0000000000000;
   end;
 
 {$ifdef FPC_HAS_TYPE_EXTENDED}
@@ -4148,8 +4899,14 @@ end;
 
 function SameValue(const A, B: Double): Boolean;inline;
 
+var
+  LTolerance: Double;
 begin
-  Result:=SameValue(A,B,0.0);
+  { the relative tolerance of SameValue(A,B,0) without the call; NaN anywhere gives False as there }
+  LTolerance:=Min(Abs(A),Abs(B))*DZeroResolution;
+  if LTolerance<DZeroResolution then
+    LTolerance:=DZeroResolution;
+  Result:=Abs(A-B)<=LTolerance;
 end;
 
 function SameValue(const A, B: Double; Epsilon: Double): Boolean;

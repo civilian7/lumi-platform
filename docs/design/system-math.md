@@ -102,6 +102,42 @@
 5. Power: fdlibm pow(정수 지수는 IntPower), 음수 밑 + 소수 지수는 NaN.
 6. Sum·SumOfSquares·MinValue/MaxValue: 4~8 누산기 블록(128~256개씩) + 쌍별 결합. 정확도는 유지하고 SIMD 로 내려가게.
 
+**2단계 결과(2026-12-08)** — MathCheck 와 새 `tests\rtl\math\accuracy`(무작위 입력의 결과를 Python decimal
+고정밀값과 ulp 로 비교, `MathAccuracy && python check.py`) 통과. 커널은 fdlibm·FreeBSD msun 을 옮긴 것.
+
+| 최악 오차(ulp) | 전 | 2단계 후 | 정확한 반올림 아닌 비율 |
+|---|---|---|---|
+| Power(소수 지수) | 19,034,540 | 0.78 | 9.8% |
+| Log10 / Log2 | 1.77 / 1.53 | 0.82 / 0.78 | 3% (10·2의 거듭제곱은 정확) |
+| Hypot | 1.77 | 1.03 (FMA 없으면 1.12) | 9.6% |
+| Tan·Cotan (2^20·π/2 아래) | 1.2e15 (큰 인수) | 0.76 | 7.9% |
+| Tan·Cotan (그 위) | 같음 | 2.5 (System Sin/Cos 비) | |
+| SinCos | 7.4e14 (x87, 큰 인수) | 1.46 (System Sin/Cos 와 같은 비트) | 22% |
+
+| 1e7회 또는 배열, ms | 델파이 13 | 1단계 후 | 2단계 후 |
+|---|---|---|---|
+| Sum ×100 | 476 | 86 | 16 |
+| SumOfSquares ×100 | 468 | 93 | 20 |
+| MeanAndStdDev ×20 | 186 | 38 | 15 |
+| Min+MaxValue ×100 | 1433 | 75 | 45 |
+| SinCos | 331 | 230 | 157 |
+| Tan | 390 | 245 | 154 |
+| Hypot | 92 | 147 | 33 |
+| Log10 | 182 | 224 | 93 |
+| SameValue | 164 | 83 | 21 |
+| IsZero | 25 | 12 | 6 |
+| **Power** | 465 | 419 | **750** |
+
+- Power 는 정확도와 바꿔 느려졌다. fdlibm pow 는 앞 결과를 기다리는 긴 사슬이고, 하위 32비트 자르기(ClearLow)가
+  레지스터 → 메모리 → 레지스터를 오가 지연이 쌓인다. 빠르게 하려면 표 기반 pow(ARM optimized-routines,
+  128개 표 + FMA)가 필요 — 다음 과제. 정수 지수는 여전히 IntPower(115 ms).
+- Sum 계열은 numpy 방식: 128개 블록을 네 누산기로, 블록끼리는 쌍별. 결과 비트가 전과 조금 다를 수 있다.
+- Sin·Cos 자체(System)는 툴체인 몫이라 그대로(Cephes, 1.46 ulp). SinCos 는 같은 다항식이라 Sin/Cos 와 일치.
+- Ln·Exp(System) 도 그대로. Ln 은 Log10(93 ms)보다 느리다(212 ms) — System 쪽 개선은 툴체인 작업.
+- 찾은 툴체인 결함(docs\compiler-backlog.md): `$pop` 이 FPU 형을 되돌리지 않아 1단계의 FMA 블록 뒤 함수가
+  전부 AVX 코드였다(AVX 없는 CPU 에서 예외) — `{$fputype sse64}` 로 직접 되돌림. 실수 리터럴·`var X := 1.0` 이
+  Single 로 정해져 `LdExp(1, 1015)` 가 Single 판으로 감.
+
 ### 3단계 — 델파이에 없는 기능(업무 앱용)
 1. **십진 반올림 모드**: `RoundTo(값, 자릿수, 모드)` — 사사오입(기본), 은행가, 올림, 내림, 0 방향, 0 반대.
    기준은 helper `Double.Round` 와 같이 "보이는 십진값"(1.005 → 1.01, 엑셀 ROUND 와 같음). 단위 반올림
@@ -175,7 +211,8 @@
 ## 5. 최신 CPU 명령어
 
 - 컴파일러는 x86-64-v4(AVX-512)까지 코드를 만들 수 있다(`-Cp`/`-Cf`, 지금 빌드는 기본값 x86-64-v1 = SSE2).
-- `{$push}{$FPUTYPE AVX2} … {$pop}` 로 감싼 함수만 VEX 코드가 되고 나머지는 SSE2 그대로(시험 `out\isatest`).
+- `{$push}{$FPUTYPE AVX2} … {$pop}` 로 감싸도 `$pop` 이 FPU 형을 되돌리지 않아 뒤 함수도 VEX 가 된다
+  (2026-12-08 확인, 백로그). 블록 뒤에 `{$fputype sse64}` 를 직접 쓰고 objdump 로 확인할 것.
   인라인 어셈블러는 AVX2·FMA(`vfmadd231pd`)·AVX-512 를 받는다.
 - RTL 에 CPUID 판별(`System.Internal.Cpu`: AVX2·FMA·AVX-512·AVX10·APX)이 이미 있다.
 

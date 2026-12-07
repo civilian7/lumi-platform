@@ -122,6 +122,26 @@ begin
   Check('hypot3', F(Hypot(3, 4, 12)) + ' ' + F(Hypot(1E300, 1E300, 1E300)) + ' ' + F(Hypot(Infinity, NaN, 1)), '13 1.7320508075688774E300 +Inf');
   Check('poly', F(Poly(2, [1.0, 2, 3])) + ' ' + F(Poly(0.5, [Double(1)])) + ' ' + F(Poly(3, [])), '17 1 0');
 
+  { stage 2 kernels: SSE SinCos/Tan, exact Log10/Log2 at powers, Hypot scaling, fdlibm Power }
+  Check('log exact', F(Log10(1000)) + ' ' + F(Log10(1E15)) + ' ' + F(Log10(1E22)) + ' ' + F(Log2(1024)) + ' ' + F(Log2(0.125)) + ' ' +
+    F(Log10(2)) + ' ' + F(Log2(10)), '3 15 22 10 -3 0.3010299956639812 3.321928094887362');
+  Check('log edges', F(Log10(0)) + ' ' + BoolToStr(IsNan(Log10(-1)), True) + ' ' + F(Log2(Infinity)) + ' ' + F(Log2(5E-324)), '-Inf True +Inf -1074');
+  Check('hypot', F(Hypot(3, 4)) + ' ' + F(Hypot(1E300, 1E300)) + ' ' + F(Hypot(Infinity, NaN)) + ' ' + F(Hypot(NaN, Infinity)) + ' ' +
+    BoolToStr(IsNan(Hypot(NaN, 1)), True) + ' ' + F(Hypot(0, 0)), '5 1.4142135623730952E300 +Inf +Inf True 0');
+  Check('tan', F(Tan(Pi / 4)) + ' ' + F(Cotan(1)) + ' ' + F(Tan(1E6)) + ' ' + Bits(Tan(-0.0)), '0.9999999999999999 0.6420926159343308 -0.373624453987599 8000000000000000');
+  var LSame := True;
+  for var LArgument in TArray<Double>.Create(0.5, 2, -3, 100, 1E6, 1E9, 1E15, 1E22) do
+  begin
+    var LSin, LCos: Double;
+    SinCos(LArgument, LSin, LCos);
+    LSame := LSame and (LSin = Sin(LArgument)) and (LCos = Cos(LArgument));
+  end;
+  Check('sincos = sin, cos', BoolToStr(LSame, True), 'True');
+  Check('power', F(Power(2, 0.5)) + ' ' + F(Power(1.0045, 360.5)) + ' ' + F(Power(10, 400.5)) + ' ' + F(Power(10, -400.5)) + ' ' + F(Power(0, -1.5)),
+    '1.4142135623730951 5.046075693818766 +Inf 0 +Inf');
+  Check('bit tests', BoolToStr(IsNan(NaN), True) + BoolToStr(IsInfinite(NegInfinity), True) + BoolToStr(IsNan(Infinity), True) +
+    BoolToStr(SameValue(0.1 + 0.2, 0.3), True) + BoolToStr(SameValue(1.0, 1.0001), True) + BoolToStr(IsZero(1E-13), True), 'TrueTrueFalseTrueFalseTrue');
+
   { finance: Excel's documented examples }
   Check('SLN SYD', Money(SLNDepreciation(30000, 7500, 10)) + ' ' + Money(SYDDepreciation(30000, 7500, 10, 1)) + ' ' + Money(SYDDepreciation(30000, 7500, 10, 10)), '2250.00 4090.91 409.09');
   Check('DDB', Money(DoubleDecliningBalance(2400, 300, 10, 1)) + ' ' + Money(DoubleDecliningBalance(2400, 300, 10, 2)) + ' ' + Money(DoubleDecliningBalance(2400, 300, 10, 10)),

@@ -265,14 +265,22 @@ begin
 end;
 
 { moon-base.cfg's memory manager profile: MoonBot's server one (FPCMM_BOOSTER with sharded arenas) commits about
-  60 MB up front - an empty program had 63 MB private where Delphi's has 4 - and measured slower than the unit's
-  default (desktop) mode in the benchmark against Delphi (out\bench, 2026-12-07). The platform's programs take the
-  default: these lines are left out. }
+  60 MB up front - an empty program had 63 MB private where Delphi's has 4 - and its medium arenas (FPCMM_MS_MEDIUM)
+  make a growing ReallocMem four times slower. These lines are left out; the platform's programs take
+  PlatformMemoryProfile instead. }
 function IsServerMemoryProfile(const ALine: string): Boolean;
 begin
   var Define := ALine.Trim;
   Result := (Define = '-dFPCMM_BOOSTER') or (Define = '-dFPCMM_MOONSHARD') or (Define = '-dMOONBOT_MM_PROFILE_REQUIRED');
 end;
+
+{ The platform's memory manager profile: the server one's per-size, per-thread arenas without its medium arenas and
+  BOOSTER - eight threads allocating 8..508 bytes 7x faster than the unit's default mode (one arena above 128
+  bytes), the same memory and single-thread speed (docs\bench-mm-2026-12-07.md). Not a combination MoonCompiler
+  qualifies: its MM tests (mm_probe, mm_hotpath_stress_semantic, the finalization ones) were run on it, -O3 and -O-.
+  The same list is in build-tools.ps1. }
+const
+  PlatformMemoryProfile: array[0..2] of string = ('-dFPCMM_MS_ARENAS', '-dFPCMM_MS_TABLE', '-dFPCMM_MS_PERTHREAD');
 
 procedure WriteBaseCfg;
 begin
@@ -284,6 +292,8 @@ begin
     for var Line in Lines do
       if not Line.Trim.StartsWith('-Fu') and not IsServerMemoryProfile(Line) then
         Cfg.Add(Line);
+    for var Define in PlatformMemoryProfile do
+      Cfg.Add(Define);
     Cfg.Add('-Fu' + LibDir + 'base');
     Cfg.Add('-Fl' + LibDir + 'base');
     Cfg.Add('-Fo' + LibDir + 'base');
@@ -1645,7 +1655,8 @@ function LibStamp: string;
 var
   P: string;
 begin
-  Result := 'compiler=' + IntToStr(FileTime(Compiler));
+  { base.cfg: its defines reach the units compiled into the project's folder (the pinned memory manager) }
+  Result := 'compiler=' + IntToStr(FileTime(Compiler)) + ' base=' + IntToStr(FileTime(LibDir + 'base.cfg'));
   for P in PlatformPackages do
     Result := Result + ' ' + P + '=' + IntToStr(FileTime(LibDir + P + '.fcp'));
 end;

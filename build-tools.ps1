@@ -62,6 +62,8 @@ $cfg = @('# build-tools: moon-base.cfg without its unit paths, on the platform''
 # without MoonBot's server memory manager profile either (lumi lib leaves it out of base.cfg: IsServerMemoryProfile)
 $serverMm = '-dFPCMM_BOOSTER', '-dFPCMM_MOONSHARD', '-dMOONBOT_MM_PROFILE_REQUIRED'
 $cfg += Get-Content (Join-Path $Bin 'moon-base.cfg') | Where-Object { -not $_.Trim().StartsWith('-Fu') -and $_.Trim() -notin $serverMm }
+# the platform's memory manager profile instead (lumi.pas PlatformMemoryProfile: the same list)
+$cfg += '-dFPCMM_MS_ARENAS', '-dFPCMM_MS_TABLE', '-dFPCMM_MS_PERTHREAD'
 $cfg += "-Fu$Base", "-Fo$Base", "-Fl$Base", "-Fu$Rtl"
 Set-Content $toolsCfg -Encoding ASCII -Value $cfg
 

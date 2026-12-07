@@ -48,7 +48,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.WinControls, System.JsonDataObjects, Net.Json, Vcl.ListBox, Vcl.TreeView, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.StatusBar, Vcl.Commands,
+  Vcl.WinControls, System.JsonDataObjects, Vcl.ListBox, Vcl.TreeView, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.StatusBar, Vcl.Commands,
   Vcl.Events, IdeMenus, IdeShell;
 {$ENDREGION}
 

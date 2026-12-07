@@ -35,7 +35,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, Win32.UI.Shell, Win32.UI.WindowsAndMessaging, Vcl.Commands, Net.Json, Vcl.Lang, System.JsonDataObjects,
+  System.IOUtils, System.Math, Win32.UI.Shell, Win32.UI.WindowsAndMessaging, Vcl.Commands, Vcl.Lang, System.JsonDataObjects,
   IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 

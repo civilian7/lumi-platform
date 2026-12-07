@@ -37,7 +37,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, System.TypInfo, System.Generics.Collections, System.JsonDataObjects, Net.Json, Vcl.TextEditor.Utils, Insight.Outline,
+  System.Math, System.TypInfo, System.Generics.Collections, System.JsonDataObjects, Vcl.TextEditor.Utils, Insight.Outline,
   Vcl.Base.Forms, Vcl.Commands, Vcl.IdeServices, IdeShell;
 {$ENDREGION}
 

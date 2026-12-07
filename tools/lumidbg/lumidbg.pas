@@ -24,7 +24,7 @@
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, Classes, Math, SyncObjs, Generics.Collections, Net.Json, DwarfLines, DwarfInfo;
+  Windows, SysUtils, Classes, Math, SyncObjs, Generics.Collections, System.JsonDataObjects, DwarfLines, DwarfInfo;
 
 { kernel32's, not in the Windows unit }
 function QueryFullProcessImageNameW(hProcess: THandle; dwFlags: DWORD; lpExeName: PWideChar;

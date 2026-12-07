@@ -26,7 +26,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Net.Json, Vcl.Commands, IdeTypes, IdeShell;
+  System.JsonDataObjects, Vcl.Commands, IdeTypes, IdeShell;
 {$ENDREGION}
 
 type

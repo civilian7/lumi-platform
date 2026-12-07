@@ -4,7 +4,7 @@ package net;
   and Net.Http.Server over sc_http.dll and sc_httpserver.dll (third_party, loaded
   at the first call). Out of the rtl package below it: the RTL loads no native
   library (user 2026-12-07). Run-only: what a program or a package with HTTP
-  requires. JSON is the rtl's (Net.Json). }
+  requires. JSON is the rtl's (System.JsonDataObjects). }
 {$RUNONLY}
 {$I package.inc}
 

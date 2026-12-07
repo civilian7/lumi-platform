@@ -444,7 +444,7 @@ def write_services_impl(services):
            'interface', '', "{$REGION 'uses'}", 'uses', '  Ide.ToolsApi;', '{$ENDREGION}', '',
            '{ the services the IDE hands its plugins (one for the process) }',
            'function NewIdeServices: IIdeServices;', '', 'implementation', '',
-           "{$REGION 'uses'}", 'uses', '  System.SysUtils, Net.Json, Vcl.Commands, Vcl.IdeServices;', '{$ENDREGION}', '',
+           "{$REGION 'uses'}", 'uses', '  System.SysUtils, System.JsonDataObjects, Vcl.Commands, Vcl.IdeServices;', '{$ENDREGION}', '',
            'type']
     for block, entries in blocks:
         class_name = 'T' + block['name'][1:]

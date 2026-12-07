@@ -13,7 +13,7 @@ program lumilsp;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, Classes, Net.Json, LumiUses, LumiRun;
+  Windows, SysUtils, Classes, System.JsonDataObjects, LumiUses, LumiRun;
 
 var
   StdIn, StdOut: THandleStream;

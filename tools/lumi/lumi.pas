@@ -33,7 +33,7 @@ program lumi;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, Winsock2, SysUtils, Classes, Win32.UI.Shell, Win32.Foundation, Net.Json, LumiUses, LumiPe, LumiDproj, LumiRun, LumiAbi;
+  Windows, Winsock2, SysUtils, Classes, Win32.UI.Shell, Win32.Foundation, System.JsonDataObjects, LumiUses, LumiPe, LumiDproj, LumiRun, LumiAbi;
 
 type
   TDiag = record

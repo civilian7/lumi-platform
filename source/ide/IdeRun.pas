@@ -60,7 +60,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, Win32.System.Threading, Net.Json, Vcl.Lang, System.Process, IdeShell, IdeStrings;
+  System.IOUtils, Win32.System.Threading, System.JsonDataObjects, Vcl.Lang, System.Process, IdeShell, IdeStrings;
 {$ENDREGION}
 
 type

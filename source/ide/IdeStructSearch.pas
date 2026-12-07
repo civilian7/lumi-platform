@@ -80,7 +80,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Net.Json, System.JsonDataObjects;
+  System.JsonDataObjects;
 {$ENDREGION}
 
 const

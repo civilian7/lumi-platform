@@ -9,7 +9,7 @@ interface
 uses
   System.SysUtils, System.Classes, System.UITypes, System.RegularExpressions, Winapi.Windows, Winapi.Messages,
   Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Graphics,
-  Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.Designer, Vcl.Timers, Net.Json, System.JsonDataObjects, Vcl.TreeView, Vcl.Memo, Vcl.ListBox,
+  Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.Designer, Vcl.Timers, System.JsonDataObjects, Vcl.TreeView, Vcl.Memo, Vcl.ListBox,
   Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Insight.Outline, Vcl.Tabs,
   Vcl.Inspector, Vcl.Inspector.Editors, Vcl.Inspector.Types, Vcl.Bar, Vcl.Terminal, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.SharedEditors, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.StatusBar, Vcl.ImageBox,

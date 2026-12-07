@@ -26,7 +26,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.TypInfo, System.Variants, Vcl.Base.Controls, Vcl.Designer, System.JsonDataObjects, Net.Json, Vcl.Commands, Vcl.Events, Vcl.IdeServices,
+  System.TypInfo, System.Variants, Vcl.Base.Controls, Vcl.Designer, System.JsonDataObjects, Vcl.Commands, Vcl.Events, Vcl.IdeServices,
   IdeShell, IdeFormDesigner;
 {$ENDREGION}
 

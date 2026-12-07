@@ -39,7 +39,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Net.Json, Vcl.Events;
+  System.JsonDataObjects, Vcl.Events;
 {$ENDREGION}
 
 type

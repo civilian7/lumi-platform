@@ -38,7 +38,7 @@ program lumidesign;
 {$APPTYPE CONSOLE}
 
 uses
-  Net.Json,
+  System.JsonDataObjects,
   Windows, SysUtils, Classes, TypInfo,
   Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.Macros,
   Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.FormFile,

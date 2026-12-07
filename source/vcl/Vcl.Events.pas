@@ -49,7 +49,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, Win32.Foundation, Win32.System.Threading, Net.Json;
+  System.Math, Win32.Foundation, Win32.System.Threading, System.JsonDataObjects;
 {$ENDREGION}
 
 type

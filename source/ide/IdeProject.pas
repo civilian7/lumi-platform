@@ -134,7 +134,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, System.UITypes, Vcl.Base.Dialogs, Vcl.Timers, Net.Json, Vcl.Buttons, Vcl.Labels,
+  System.IOUtils, System.Math, System.UITypes, Vcl.Base.Dialogs, Vcl.Timers, Vcl.Buttons, Vcl.Labels,
   Vcl.Lang, System.JsonDataObjects, Vcl.ListBox, Vcl.InputDialog, Vcl.Commands, Vcl.PageControl, Vcl.Panel, Vcl.CheckControls, Vcl.RangeControls, Vcl.Jobs, System.Process, IdeShell, IdeStrings,
   IdeMenus;
 {$ENDREGION}

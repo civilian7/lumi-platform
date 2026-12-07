@@ -17,7 +17,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, Net.Json, Vcl.Commands, Vcl.IdeServices;
+  System.SysUtils, System.JsonDataObjects, Vcl.Commands, Vcl.IdeServices;
 {$ENDREGION}
 
 type

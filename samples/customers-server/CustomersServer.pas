@@ -10,11 +10,11 @@ program CustomersServer;
     PUT  /customers/<id>            <- object, answers the stored object
     POST /customers                 <- object, answers it with a new id
 
-  HTTP and JSON are the platform's (Net.Http.Server, Net.Json), from rtl.fpl.
+  HTTP and JSON are the platform's (Net.Http.Server, System.JsonDataObjects), from rtl.fpl.
   Requests run on the server's threads, so the store is locked. }
 
 uses
-  SysUtils, Classes, SyncObjs, Net.Json, Net.Http.Server;
+  SysUtils, Classes, SyncObjs, System.JsonDataObjects, Net.Http.Server;
 
 type
   TStore = class

@@ -41,6 +41,7 @@ contains
   System.Internal.Generics.Hashes,
   System.Generics.Defaults,
   System.Generics.Collections,
+  System.Generics.Concurrent,
   System.Math,
   System.SyncObjs,
   System.Threading,

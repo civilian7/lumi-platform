@@ -247,6 +247,8 @@ type
   protected
     FList: TCustomList<T>;
     FIndex: SizeInt;
+    { the count the enumeration began with: a different count means items were added or removed }
+    FStartLength: SizeInt;
     function DirectCurrent: T; inline;
     function DoMoveNext: boolean; override;
     function DoGetCurrent: T; override;
@@ -453,6 +455,8 @@ type
   public
     type
       TEnumerator = class(TCustomListEnumerator<T>)
+      private
+        FStartLow: SizeInt;
       public
         constructor Create(AQueue: TQueue<T>);
         function MoveNext: boolean; reintroduce; inline;
@@ -632,6 +636,7 @@ type
     private
       FDictionary: TDictionary<TKey, TValue>;
       FIndex: SizeInt;
+      FVersion: UInt32;
       function GetCurrent: TPair<TKey, TValue>; inline;
     protected
       function DoGetCurrent: TPair<TKey, TValue>; override;
@@ -646,6 +651,7 @@ type
     private
       FDictionary: TDictionary<TKey, TValue>;
       FIndex: SizeInt;
+      FVersion: UInt32;
       function GetCurrent: TKey; inline;
     protected
       function DoGetCurrent: TKey; override;
@@ -660,6 +666,7 @@ type
     private
       FDictionary: TDictionary<TKey, TValue>;
       FIndex: SizeInt;
+      FVersion: UInt32;
       function GetCurrent: TValue; inline;
     protected
       function DoGetCurrent: TValue; override;
@@ -716,6 +723,8 @@ type
     FItems: TItemsArray;
     FItemsLength: SizeInt;
     FItemsThreshold: SizeInt;
+    { changes with every add, remove, clear and rebuild: the enumerators compare it }
+    FVersion: UInt32;
     FEqualityComparer: IEqualityComparer<TKey>;
     FKeys: TKeyCollection;
     FValues: TValueCollection;
@@ -849,6 +858,7 @@ type
     private
       FSet: THashSet<T>;
       FIndex: SizeInt;
+      FVersion: UInt32;
       function GetCurrent: T; inline;
     protected
       function DoGetCurrent: T; override;
@@ -865,6 +875,8 @@ type
     FItems: TItemsArray;
     FCount: SizeInt;
     FThreshold: SizeInt;
+    { as TDictionary.FVersion }
+    FVersion: UInt32;
     FComparer: IEqualityComparer<T>;
     FOnNotify: TCollectionNotifyEvent<T>;
     { the default comparer and a key kind TFlatKey serves: hash and compare without the comparer's interface calls }
@@ -950,7 +962,20 @@ type
     TIntegerStringMap = TDictionary<Integer, string>;
   end;
 
+{ raised by an enumerator whose collection was changed since the enumeration began (an item added or removed, the
+  table rebuilt): the loop would skip items, see some twice or read freed storage. Replacing an item's value in
+  place is allowed. Not for direct use. }
+procedure RaiseCollectionChanged; noinline;
+
 implementation
+
+resourcestring
+  SCollectionChangedDuringEnumeration = 'The collection was changed while it was being enumerated';
+
+procedure RaiseCollectionChanged;
+begin
+  raise EInvalidOperation.CreateRes(@SCollectionChangedDuringEnumeration);
+end;
 
 {$REGION 'SortRaw'}
 
@@ -2108,8 +2133,10 @@ end;
 
 function TCustomListEnumerator<T>.DoMoveNext: boolean;
 begin
+  if FList.FLength <> FStartLength then
+    RaiseCollectionChanged;
   Inc(FIndex);
-  Result := (FList.FLength <> 0) and (FIndex < FList.FLength)
+  Result := FIndex < FStartLength;
 end;
 
 function TCustomListEnumerator<T>.DoGetCurrent: T;
@@ -2132,14 +2159,17 @@ begin
   inherited Create;
   FIndex := -1;
   FList := AList;
+  FStartLength := AList.FLength;
 end;
 
 { TList<T> }
 
 function TList<T>.TEnumerator.MoveNext: boolean;
 begin
+  if FList.FLength <> FStartLength then
+    RaiseCollectionChanged;
   Inc(FIndex);
-  Result := (FList.FLength <> 0) and (FIndex < FList.FLength)
+  Result := FIndex < FStartLength;
 end;
 
 procedure TList<T>.InitializeList;
@@ -3462,12 +3492,15 @@ begin
   inherited Create(AQueue);
 
   FIndex := Pred(AQueue.FLow);
+  FStartLow := AQueue.FLow;
 end;
 
 function TQueue<T>.TEnumerator.MoveNext: boolean;
 begin
+  if (FList.FLength <> FStartLength) or (TQueue<T>(FList).FLow <> FStartLow) then
+    RaiseCollectionChanged;
   Inc(FIndex);
-  Result := (FList.FLength <> 0) and (FIndex < FList.FLength)
+  Result := FIndex < FStartLength;
 end;
 
 { TQueue<T> }
@@ -3633,8 +3666,10 @@ end;
 
 function TStack<T>.TEnumerator.MoveNext: boolean;
 begin
+  if FList.FLength <> FStartLength then
+    RaiseCollectionChanged;
   Inc(FIndex);
-  Result := (FList.FLength <> 0) and (FIndex < FList.FLength)
+  Result := FIndex < FStartLength;
 end;
 
 function TStack<T>.GetEnumerator: TEnumerator;
@@ -3949,6 +3984,7 @@ begin
   inherited Create;
   FDictionary := ADictionary;
   FIndex := -1;
+  FVersion := ADictionary.FVersion;
 end;
 
 function TDictionary<TKey, TValue>.TPairEnumerator.GetCurrent: TPair<TKey, TValue>;
@@ -3965,6 +4001,8 @@ function TDictionary<TKey, TValue>.TPairEnumerator.MoveNext: Boolean;
 var
   LLength: SizeInt;
 begin
+  if FVersion <> FDictionary.FVersion then
+    RaiseCollectionChanged;
   LLength := Length(FDictionary.FItems);
   repeat
     Inc(FIndex);
@@ -3986,6 +4024,7 @@ begin
   inherited Create;
   FDictionary := ADictionary;
   FIndex := -1;
+  FVersion := ADictionary.FVersion;
 end;
 
 function TDictionary<TKey, TValue>.TKeyEnumerator.GetCurrent: TKey;
@@ -4002,6 +4041,8 @@ function TDictionary<TKey, TValue>.TKeyEnumerator.MoveNext: Boolean;
 var
   LLength: SizeInt;
 begin
+  if FVersion <> FDictionary.FVersion then
+    RaiseCollectionChanged;
   LLength := Length(FDictionary.FItems);
   repeat
     Inc(FIndex);
@@ -4023,6 +4064,7 @@ begin
   inherited Create;
   FDictionary := ADictionary;
   FIndex := -1;
+  FVersion := ADictionary.FVersion;
 end;
 
 function TDictionary<TKey, TValue>.TValueEnumerator.GetCurrent: TValue;
@@ -4039,6 +4081,8 @@ function TDictionary<TKey, TValue>.TValueEnumerator.MoveNext: Boolean;
 var
   LLength: SizeInt;
 begin
+  if FVersion <> FDictionary.FVersion then
+    RaiseCollectionChanged;
   LLength := Length(FDictionary.FItems);
   repeat
     Inc(FIndex);
@@ -4480,6 +4524,7 @@ begin
   if ASizePow2 < 0 then
     OutOfMemoryError;
 
+  Inc(FVersion);
   LNewItems := nil;
   SetLength(LNewItems, ASizePow2);
   UpdateItemsThreshold(ASizePow2);
@@ -4520,6 +4565,7 @@ begin
   if ABucketIndex >= 0 then
     raise EListError.CreateRes(@SDuplicatesNotAllowed);
 
+  Inc(FVersion);
   Result := not ABucketIndex;
   LItem := @FItems[Result];
   LItem.Hash := AHash;
@@ -4543,6 +4589,7 @@ begin
 
   { backward shift: move each later item of the probe chain into the gap
     unless its home bucket lies cyclically in (gap, item] }
+  Inc(FVersion);
   LItem.Hash := 0;
   LLengthMask := Length(FItems) - 1;
   LGapIndex := AIndex;
@@ -4640,6 +4687,7 @@ var
   LOldItems: TItemsArray;
   I: SizeInt;
 begin
+  Inc(FVersion);
   FItemsLength := 0;
   FItemsThreshold := 0;
   if not FNotify then
@@ -4933,6 +4981,7 @@ begin
   inherited Create;
   FSet := ASet;
   FIndex := -1;
+  FVersion := ASet.FVersion;
 end;
 
 function THashSet<T>.THashSetEnumerator.GetCurrent: T;
@@ -4949,6 +4998,8 @@ function THashSet<T>.THashSetEnumerator.MoveNext: Boolean;
 var
   LLength: SizeInt;
 begin
+  if FVersion <> FSet.FVersion then
+    RaiseCollectionChanged;
   LLength := Length(FSet.FItems);
   repeat
     Inc(FIndex);
@@ -5075,6 +5126,7 @@ begin
   if ASizePow2 < 0 then
     OutOfMemoryError;
 
+  Inc(FVersion);
   LNewItems := nil;
   SetLength(LNewItems, ASizePow2);
   UpdateThreshold(ASizePow2);
@@ -5128,6 +5180,7 @@ begin
   LItem := @FItems[not LIndex];
   LItem.Hash := LHash;
   LItem.Item := AValue;
+  Inc(FVersion);
   Inc(FCount);
   Notify(LItem.Item, cnAdded);
   Result := True;
@@ -5171,6 +5224,7 @@ begin
 
   { backward shift: move each later item of the probe chain into the gap
     unless its home bucket lies cyclically in (gap, item] }
+  Inc(FVersion);
   LItem.Hash := 0;
   LMask := Length(FItems) - 1;
   LGapIndex := AIndex;
@@ -5225,6 +5279,7 @@ var
   I: SizeInt;
 begin
   LOldItems := FItems;
+  Inc(FVersion);
   FItems := nil;
   FCount := 0;
   FThreshold := 0;

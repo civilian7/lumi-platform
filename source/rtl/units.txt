@@ -68,6 +68,7 @@ System.Internal.WinDirs
 System.Internal.ZLibRaw
 System.Generics.Defaults
 System.Generics.Collections
+System.Generics.Concurrent
 System.WideStrUtils
 System.Win.WinRT
 Data.SqlTimSt

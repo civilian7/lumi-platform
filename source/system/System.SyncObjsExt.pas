@@ -14,7 +14,10 @@
 ///   </para>
 ///   <para>
 ///     <c>System.TMonitor</c>(RTL) — 이미 존재하는 객체를 락으로 쓸 때. 아무 <c>TObject</c> 에나
-///     걸 수 있으므로 <b>락 전용 객체를 따로 만들 필요가 없다</b>(<c>System.DictionaryExt</c> 가 이 방식).
+///     걸 수 있으므로 <b>락 전용 객체를 따로 만들 필요가 없다</b>.
+///   </para>
+///   <para>
+///     여러 스레드가 함께 쓰는 사전·리스트·집합은 직접 잠그지 말고 <c>System.Generics.Concurrent</c> 를 쓴다.
 ///   </para>
 ///   <para>
 ///     <c>TLightweightMREW</c>(RTL) — 읽기/쓰기 락이 필요하고 인터페이스가 필요 없을 때.

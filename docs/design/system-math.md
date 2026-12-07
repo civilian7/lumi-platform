@@ -72,6 +72,28 @@
    Min/Max 의 Byte·ShortInt·SmallInt·Word·Cardinal 판, Single 판(Tan, ArcTan2, Hypot, Log*, Power, Floor/Ceil…),
    MinSingleDenormal 등 상수.
 
+**1단계 결과(2026-12-07)** — `tests\rtl\math\MathCheck.dpr`(기준값: Python 고정밀·엑셀 예제) 통과.
+- 위 1~7과 8의 Poly·Hypot3·재무 7개·상수 완료. 3단계 1(십진 반올림 모드)도 함께: `RoundTo(값, 자릿수, 모드)`,
+  SysUtils `RoundDecimal`·`TDecimalRounding`(Java RoundingMode 이름), 옛 이진값 기준 RoundTo 는 `RoundToExact`.
+  **RoundTo 기본이 바뀜**: 델파이는 은행가(2.5 → 2)·이진값 기준(1.005 → 1), 우리는 보이는 값 기준 사사오입(1.01).
+- 하지 않은 것: Min/Max 의 Byte·ShortInt·SmallInt·Word 판(FPC 가 Cardinal 판을 "득보다 실"이라 주석 처리한 것과
+  같은 이유 — 정수 리터럴 인자에서 모호 오류), Single 판 함수들(Double 로 승격돼 동작은 함).
+- IntPower: double-double 제곱 반복. FMA 가 있으면(System.Internal.Cpu `FMASupport`) `fma` 로 오차 항을 구하고
+  재정규화 없이 모음(델파이와 같은 속도), 없으면 Dekker 분할(정확, 약 8배 느림). 음의 지수는 역수의 나머지를
+  `fma(-q, h, 1)` 로 보정. 무작위 2870건 중 2868건 정확한 반올림. 결과가 1e±290 바깥이면 일반 반복으로
+  내려가 수십 ulp — 지수를 따로 들고 가는 판은 2단계.
+- 툴체인 `-O3` 핍홀이 Dekker 분할을 틀리게 만들어(bh = 0) Dekker 판만 `{$optimization nopeephole}` 로 우회.
+  docs\compiler-backlog.md. 같은 모양의 다른 실수 코드도 틀릴 수 있어 컴파일러 쪽 우선 수정 대상.
+- 비정규 수의 ToString 이 최단이 아님(Val 결함, 백로그) — MathCheck 는 비정규 수를 비트로 비교.
+
+| 1e7회, ms | 델파이 13 | 전 | 1단계 후 |
+|---|---|---|---|
+| RoundTo(-2) | 181 | 37(이진값 기준) | 91 |
+| SimpleRoundTo | 91 | 101 | 90 |
+| IntPower | 135 | 117(20 ulp 오차) | 130~160 |
+| ArcTan2 | 473 | 228 | 276 |
+| Floor+Ceil | 143 | 72 | 71 |
+
 ### 2단계 — 속도(느린 세 개 + 남은 병목)
 1. IsNan·IsInfinite·IsZero·SameValue·CopySign·Floor·Ceil 인라인(비트 검사 한 번).
 2. Hypot: 비인라인 검사 4번 제거, 큰 값·작은 값은 배율 조정으로 넘침 방지.

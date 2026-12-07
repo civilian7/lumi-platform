@@ -76,11 +76,20 @@ Const
       }
       MinDouble    =  2.2250738585072014e-308;
       MaxDouble    =  1.7976931348623157e+308;
+    const
+      { the smallest denormals, as Delphi }
+      MinSingleDenormal = 1.4012984643248170709e-45;
+      MinDoubleDenormal = 4.9406564584124654418e-324;
 {$ifdef FPC_HAS_TYPE_EXTENDED}
     const
       MinExtended  =  3.36210314311209350626e-4932;
       MaxExtended  =  1.18973149535723176502e+4932;
-
+{$else}
+    const
+      { Extended is Double here, as Delphi's Win64 }
+      MinExtended = MinDouble;
+      MaxExtended = MaxDouble;
+      MinExtendedDenormal = MinDoubleDenormal;
 {$endif FPC_HAS_TYPE_EXTENDED}
 {$ifdef FPC_HAS_TYPE_COMP}
     const
@@ -184,11 +193,13 @@ function EnsureRange(const AValue, AMin, AMax: Int64): Int64;inline;  overload;
 function EnsureRange(const AValue, AMin, AMax: Double): Double;inline;  overload;
 
 
-procedure DivMod(Dividend: LongInt; Divisor: Word;  var Result, Remainder: Word);
+{ Delphi's: unsigned, EIntOverflow when the quotient is past a Word }
+procedure DivMod(Dividend: Cardinal; Divisor: Word;  var Result, Remainder: Word);
 procedure DivMod(Dividend: LongInt; Divisor: Word; var Result, Remainder: SmallInt);
 procedure DivMod(Dividend: DWord; Divisor: DWord; var Result, Remainder: DWord);
 procedure DivMod(Dividend: QWord; Divisor: QWord; var Result, Remainder: QWord);
 procedure DivMod(Dividend: LongInt; Divisor: LongInt; var Result, Remainder: LongInt);
+procedure DivMod(Dividend: Int64; Divisor: Int64; var Result, Remainder: Int64);
 
 { Floating point modulo}
 function FMod(const a, b: Single): Single;inline;overload;
@@ -253,11 +264,17 @@ function SameValue(const A, B: Single; Epsilon: Single): Boolean; overload;
 type
   TRoundToRange = -37..37;
 
-function RoundTo(const AValue: Double; const Digits: TRoundToRange): Double;
+{ AValue rounded to the power of ten Digits (-2: hundredths, 2: hundreds) on the decimal value it shows:
+  RoundTo(1.005, -2) = 1.01 and RoundTo(2.675, -2) = 2.68 as Excel's ROUND (Delphi: 1 and 2.68, rounding its
+  binary form); halves away from zero unless AMode says otherwise (Delphi's RoundTo halves to even: 2.5 -> 2) }
+function RoundTo(const AValue: Double; const Digits: TRoundToRange; AMode: TDecimalRounding = drHalfUp): Double; overload;
+function RoundTo(const AValue: Single; const Digits: TRoundToRange; AMode: TDecimalRounding = drHalfUp): Single; overload;
+{ the binary value rounded exactly, halves to even: RoundTo(1.005, -2) = 1 (1.005 is 1.00499.. in binary) }
+function RoundToExact(const AValue: Double; const Digits: TRoundToRange): Double; overload;
 {$ifdef FPC_HAS_TYPE_EXTENDED}
-function RoundTo(const AVAlue: Extended; const Digits: TRoundToRange): Extended;
+function RoundToExact(const AVAlue: Extended; const Digits: TRoundToRange): Extended; overload;
 {$endif}
-function RoundTo(const AValue: Single; const Digits: TRoundToRange): Single;
+function RoundToExact(const AValue: Single; const Digits: TRoundToRange): Single; overload;
 function SimpleRoundTo(const AValue: Single; const Digits: TRoundToRange = -2): Single;
 function SimpleRoundTo(const AValue: Double; const Digits: TRoundToRange = -2): Double;
 {$ifdef FPC_HAS_TYPE_EXTENDED}
@@ -434,6 +451,11 @@ function ArcCotH(X: Extended): Extended;
 { returns the length of the hypotenuse of a right triangle }
 { if x and y are the other sides                           }
 function Hypot(x,y : float) : float;
+{ Sqrt(x^2+y^2+z^2) without overflow for large components, as Delphi }
+function Hypot(x,y,z : float) : float;
+{ Coefficients[0] + Coefficients[1]*x + Coefficients[2]*x^2 + .. (Horner), as Delphi }
+function Poly(const X: Single; const Coefficients: array of Single): Single; overload;
+function Poly(const X: Double; const Coefficients: array of Double): Double; overload;
 
 { logarithm functions }
 
@@ -670,6 +692,18 @@ function Payment(ARate: Float; NPeriods: Integer;
 function PresentValue(ARate: Float; NPeriods: Integer;
   APayment, AFutureValue: Float; APaymentTime: TPaymentTime): Float;
 
+{ Delphi's (Excel's SLN, SYD, DDB, NPV, IRR, IPMT, PPMT) }
+function SLNDepreciation(const Cost, Salvage: Float; Life: Integer): Float;
+function SYDDepreciation(const Cost, Salvage: Float; Life, Period: Integer): Float;
+function DoubleDecliningBalance(const Cost, Salvage: Float; Life, Period: Integer): Float;
+function NetPresentValue(const Rate: Float; const CashFlows: array of Double;
+  PaymentTime: TPaymentTime): Float;
+function InternalRateOfReturn(const Guess: Float; const CashFlows: array of Double): Float;
+function InterestPayment(const Rate: Float; Period, NPeriods: Integer;
+  const APresentValue, AFutureValue: Float; PaymentTime: TPaymentTime): Float;
+function PeriodPayment(const Rate: Float; Period, NPeriods: Integer;
+  const APresentValue, AFutureValue: Float; PaymentTime: TPaymentTime): Float;
+
 { Misc functions }
 
 function IfThen(val:boolean;const iftrue:integer; const iffalse:integer= 0) :integer; inline; overload;
@@ -705,10 +739,39 @@ function GetPrecisionMode: TFPUPrecisionMode;
 function SetPrecisionMode(const Precision: TFPUPrecisionMode): TFPUPrecisionMode;
 function GetExceptionMask: TFPUExceptionMask;
 function SetExceptionMask(const Mask: TFPUExceptionMask): TFPUExceptionMask;
+{ both units: the x87 and the SSE (MXCSR, what Win64 float code uses) }
 procedure ClearExceptions(RaisePending: Boolean =true);
+
+{ Delphi's per-unit control }
+type
+  TSSERoundingMode = TFPURoundingMode;
+  TArithmeticException = TFPUException;
+  TArithmeticExceptionMask = TFPUExceptionMask;
+  TSSEException = TFPUException;
+  TSSEExceptionMask = TFPUExceptionMask;
+
+const
+  exAllArithmeticExceptions = [exInvalidOp, exDenormalized, exZeroDivide, exOverflow, exUnderflow, exPrecision];
+
+function GetFPURoundMode: TFPURoundingMode;
+function SetFPURoundMode(const RoundMode: TFPURoundingMode): TFPURoundingMode;
+function GetSSERoundMode: TSSERoundingMode;
+function SetSSERoundMode(const RoundMode: TSSERoundingMode): TSSERoundingMode;
+function GetFPUExceptionMask: TFPUExceptionMask;
+function SetFPUExceptionMask(const Mask: TFPUExceptionMask): TFPUExceptionMask;
+function GetSSEExceptionMask: TSSEExceptionMask;
+function SetSSEExceptionMask(const Mask: TSSEExceptionMask): TSSEExceptionMask;
+{ the exceptions raised since the last clear (sticky flags) }
+function GetSSEExceptions: TSSEExceptionMask;
+procedure ClearFPUExceptions(RaisePending: Boolean = True);
+{ clears the MXCSR flags; with RaisePending, an unmasked one raised since is raised as its exception first }
+procedure ClearSSEExceptions(RaisePending: Boolean = True);
 
 
 implementation
+
+uses
+  System.Internal.Cpu;
 
 function copysign(x,y: float): float; forward;    { returns abs(x)*sign(y) }
 
@@ -812,14 +875,15 @@ procedure sincos(theta : single;out sinus,cosinus : single);assembler;
 
 {$define FPC_MATH_HAS_DIVMOD}
 {$asmmode intel}
-procedure DivMod(Dividend: Integer; Divisor: Word; var Result, Remainder: Word);assembler;nostackframe;
-asm
-  mov eax, ecx
-  movzx ecx, dx
-  cdq
-  idiv ecx
-  mov [r8], ax
-  mov [r9], dx
+procedure DivMod(Dividend: Cardinal; Divisor: Word; var Result, Remainder: Word);
+var
+  LQuotient: Cardinal;
+begin
+  LQuotient:=Dividend div Divisor;
+  if LQuotient>High(Word) then
+    raise EIntOverflow.Create('DivMod quotient is past a Word');
+  Result:=LQuotient;
+  Remainder:=Dividend mod Divisor;
 end;
 
 
@@ -853,6 +917,13 @@ asm
   idiv ecx
   mov [r8], eax
   mov [r9], edx
+end;
+
+
+procedure DivMod(Dividend: Int64; Divisor: Int64; var Result, Remainder: Int64);
+begin
+  Result:=Dividend div Divisor;
+  Remainder:=Dividend-Result*Divisor;
 end;
 
 
@@ -923,13 +994,103 @@ begin
 end;
 
 
-procedure ClearExceptions(RaisePending: Boolean);assembler;
+procedure ClearFPUExceptions(RaisePending: Boolean);assembler;
 asm
   cmpb $0,RaisePending
   je .Lclear
   fwait
 .Lclear:
   fnclex
+end;
+
+function GetSSEExceptions: TSSEExceptionMask;
+begin
+  Result:=TSSEExceptionMask(dword(GetMXCSR and $3F));
+end;
+
+procedure ClearSSEExceptions(RaisePending: Boolean);
+var
+  LCsr, LPending: dword;
+begin
+  LCsr:=GetMXCSR;
+  SetMXCSR(LCsr and not dword($3F));
+  if not RaisePending then
+    Exit;
+  LPending:=(LCsr and $3F) and not ((LCsr shr 7) and $3F);
+  if LPending and (1 or 2)<>0 then
+    raise EInvalidOp.Create('Invalid floating point operation')
+  else if LPending and 4<>0 then
+    raise EZeroDivide.Create('Floating point division by zero')
+  else if LPending and 8<>0 then
+    raise EOverflow.Create('Floating point overflow')
+  else if LPending and 16<>0 then
+    raise EUnderflow.Create('Floating point underflow')
+  else if LPending and 32<>0 then
+    raise EMathError.Create('Inexact floating point result');
+end;
+
+{ the x87 one only was cleared before: the MXCSR flags of Win64 float code stayed set }
+procedure ClearExceptions(RaisePending: Boolean);
+begin
+  ClearSSEExceptions(RaisePending);
+  ClearFPUExceptions(RaisePending);
+end;
+
+function GetFPURoundMode: TFPURoundingMode;
+begin
+  Result:=TFPURoundingMode((Get8087CW shr 10) and 3);
+end;
+
+function SetFPURoundMode(const RoundMode: TFPURoundingMode): TFPURoundingMode;
+var
+  LWord: Word;
+begin
+  LWord:=Get8087CW;
+  Set8087CW((LWord and $F3FF) or (Ord(RoundMode) shl 10));
+  Result:=TFPURoundingMode((LWord shr 10) and 3);
+end;
+
+function GetSSERoundMode: TSSERoundingMode;
+begin
+  Result:=TSSERoundingMode((GetMXCSR shr 13) and 3);
+end;
+
+function SetSSERoundMode(const RoundMode: TSSERoundingMode): TSSERoundingMode;
+var
+  LCsr: dword;
+begin
+  LCsr:=GetMXCSR;
+  softfloat_rounding_mode:=RoundMode;
+  SetMXCSR((LCsr and $ffff9fff) or (dword(RoundMode) shl 13));
+  Result:=TSSERoundingMode((LCsr shr 13) and 3);
+end;
+
+function GetFPUExceptionMask: TFPUExceptionMask;
+begin
+  Result:=TFPUExceptionMask(dword(Get8087CW and $3F));
+end;
+
+function SetFPUExceptionMask(const Mask: TFPUExceptionMask): TFPUExceptionMask;
+var
+  LWord: Word;
+begin
+  LWord:=Get8087CW;
+  Set8087CW((LWord and $FFC0) or Byte(Longint(Mask)));
+  Result:=TFPUExceptionMask(dword(LWord and $3F));
+end;
+
+function GetSSEExceptionMask: TSSEExceptionMask;
+begin
+  Result:=TSSEExceptionMask(dword((GetMXCSR shr 7) and $3F));
+end;
+
+function SetSSEExceptionMask(const Mask: TSSEExceptionMask): TSSEExceptionMask;
+var
+  LCsr: dword;
+begin
+  LCsr:=GetMXCSR;
+  SetMXCSR((LCsr and $ffffe07f) or (dword(Mask) shl 7));
+  Result:=TSSEExceptionMask((LCsr shr 7) and $3F);
 end;
 
 ResourceString
@@ -1246,26 +1407,49 @@ end;
 
 
 {$ifndef FPC_MATH_HAS_ARCTAN2}
+{ C99 / IEEE 754 atan2: the sign of a zero counts (ArcTan2(-0, -1) = -pi, ArcTan2(+0, -1) = pi), the infinities
+  give their quarter angles, NaN goes through }
 function arctan2(y,x : float) : float;
+  var
+    LNegativeY, LNegativeX: Boolean;
   begin
-    if x=0 then
+    if (x<>x) or (y<>y) then
+      Exit(x+y);
+    LNegativeY:=PInt64(@y)^<0;
+    LNegativeX:=PInt64(@x)^<0;
+    if y=0 then
       begin
-        if y=0 then
-          result:=0.0
-        else if y>0 then
-          result:=pi/2
+        if LNegativeX then
+          result:=pi
         else
-          result:=-pi/2;
+          result:=0.0;
       end
+    else if x=0 then
+      result:=pi/2
+    else if IsInfinite(x) then
+      begin
+        if IsInfinite(y) then
+          begin
+            if LNegativeX then
+              result:=3*pi/4
+            else
+              result:=pi/4;
+          end
+        else if LNegativeX then
+          result:=pi
+        else
+          result:=0.0;
+      end
+    else if IsInfinite(y) then
+      result:=pi/2
     else
       begin
-        result:=ArcTan(y/x);
-        if x<0 then
-          if y<0 then
-            result:=result-pi
-          else
-            result:=result+pi;
+        result:=ArcTan(abs(y/x));
+        if LNegativeX then
+          result:=pi-result;
       end;
+    if LNegativeY then
+      result:=-result;
   end;
 {$endif FPC_MATH_HAS_ARCTAN2}
 
@@ -1859,6 +2043,46 @@ begin
   for i:=High(a)-1 downto 0 do result:=result*x+a[i];
 end;
 
+function Hypot(x,y,z : float) : float;
+  var
+    m: float;
+  begin
+    x:=abs(x);
+    y:=abs(y);
+    z:=abs(z);
+    if IsInfinite(x) or IsInfinite(y) or IsInfinite(z) then
+      Exit(Infinity);
+    m:=x;
+    if y>m then
+      m:=y;
+    if z>m then
+      m:=z;
+    if (m=0) or (m<>m) then
+      Exit(x+y+z);
+    x:=x/m;
+    y:=y/m;
+    z:=z/m;
+    Result:=m*sqrt(x*x+y*y+z*z);
+  end;
+
+function Poly(const X: Single; const Coefficients: array of Single): Single;
+  var
+    I: Integer;
+  begin
+    Result:=0;
+    for I:=High(Coefficients) downto 0 do
+      Result:=Result*X+Coefficients[I];
+  end;
+
+function Poly(const X: Double; const Coefficients: array of Double): Double;
+  var
+    I: Integer;
+  begin
+    Result:=0;
+    for I:=High(Coefficients) downto 0 do
+      Result:=Result*X+Coefficients[I];
+  end;
+
 function ExpM1(x : double) : double;
 const
   P: array[0..5] of double = (
@@ -1943,31 +2167,181 @@ function power(base,exponent : float) : float;
       result:=0.0
     else if (frac(exponent)=0.0) and (abs(exponent)<=maxint) then
       result:=intpower(base,trunc(exponent))
+    else if base<0 then
+      result:=NaN { a negative base has no real fractional power, as Delphi }
     else
       result:=exp(exponent * ln (base));
   end;
 
 
-function intpower(base : float;exponent : longint) : float;
+{ the toolchain's -O3 peephole turns Dekker's split into garbage (subsd %xmm10,%xmm10: bh = 0, IntPower(1.0045,
+  360) 3 ulps off) - docs\compiler-backlog.md; off for the double-double code until it is fixed }
+{$push}
+{$optimization nopeephole}
+
+{ the product a*b as hi+lo exactly (Dekker; no FMA needed) }
+procedure TwoProduct(a, b: Double; out hi, lo: Double); inline;
+  const
+    Split = 134217729.0; { 2^27+1 }
   var
-    magnitude: cardinal;
+    t, ah, al, bh, bl: Double;
   begin
-    if exponent<0 then
-      begin
-        base:=1.0/base;
-        magnitude:=cardinal(-int64(exponent));
-      end
-    else
-      magnitude:=cardinal(exponent);
-    intpower:=1.0;
+    hi:=a*b;
+    t:=Split*a;
+    ah:=t-(t-a);
+    al:=a-ah;
+    t:=Split*b;
+    bh:=t-(t-b);
+    bl:=b-bh;
+    lo:=((ah*bh-hi)+ah*bl+al*bh)+al*bl;
+  end;
+
+{ (ahi+alo)*(bhi+blo) in double-double }
+procedure MultiplyDD(ahi, alo, bhi, blo: Double; out rhi, rlo: Double); inline;
+  var
+    p, e, s: Double;
+  begin
+    TwoProduct(ahi,bhi,p,e);
+    e:=e+(ahi*blo+alo*bhi);
+    s:=p+e;
+    rlo:=e-(s-p);
+    rhi:=s;
+  end;
+
+{ base^magnitude in double-double with Dekker's products, then rounded (a negative exponent: the reciprocal with
+  its residual, so the one division adds no error of its own); False past Dekker's range (the split overflows
+  near 1e300, the low half underflows near 1e-290) }
+function PowerDDSplit(base: Double; magnitude: cardinal; negative: Boolean; out value: Double): Boolean;
+  var
+    rhi, rlo, bhi, blo, q, p, pl: Double;
+  begin
+    rhi:=1.0;
+    rlo:=0.0;
+    bhi:=base;
+    blo:=0.0;
     while magnitude<>0 do
       begin
         if magnitude and 1<>0 then
-          intpower:=intpower*base;
+          MultiplyDD(rhi,rlo,bhi,blo,rhi,rlo);
         magnitude:=magnitude shr 1;
         if magnitude<>0 then
-          base:=sqr(base);
+          MultiplyDD(bhi,blo,bhi,blo,bhi,blo);
       end;
+    Result:=(rhi-rhi=0) and (abs(rhi)<1e300) and (abs(rhi)>1e-290);
+    if not Result then
+      exit;
+    if negative then
+      begin
+        q:=1.0/rhi;
+        TwoProduct(q,rhi,p,pl);
+        value:=q+q*(((1.0-p)-pl)-q*rlo);
+      end
+    else
+      value:=rhi+rlo;
+  end;
+{$pop}
+
+{ the same with FMA (one instruction for the product's low half): Haswell and later. The high half is the plain
+  rounded product and the low half gathers the errors, not renormalized (it stays within a few ulps of the
+  high one), so the high chain is one multiply a step; no split, so it holds up to the overflow }
+{$push}
+{$fputype avx2}
+function PowerDDFma(base: Double; magnitude: cardinal; negative: Boolean; out value: Double): Boolean;
+  var
+    rhi, rlo, bhi, blo, p, q: Double;
+  begin
+    rhi:=1.0;
+    rlo:=0.0;
+    bhi:=base;
+    blo:=0.0;
+    while magnitude<>0 do
+      begin
+        if magnitude and 1<>0 then
+          begin
+            p:=rhi*bhi;
+            rlo:=FMADouble(rhi,bhi,-p)+(rhi*blo+rlo*bhi);
+            rhi:=p;
+          end;
+        magnitude:=magnitude shr 1;
+        if magnitude<>0 then
+          begin
+            p:=bhi*bhi;
+            blo:=FMADouble(bhi,bhi,-p)+2*(bhi*blo);
+            bhi:=p;
+          end;
+      end;
+    Result:=(rhi-rhi=0) and (abs(rhi)>1e-290);
+    if not Result then
+      exit;
+    if negative then
+      begin
+        q:=1.0/rhi;
+        value:=q+q*(FMADouble(-q,rhi,1.0)-q*rlo);
+      end
+    else
+      value:=rhi+rlo;
+  end;
+{$pop}
+
+var
+  HasFma: Boolean;
+
+{ squaring in double-double (about 106 bits), so the error stays near one rounding instead of growing with the
+  exponent: 1.0045^360 is 5.034760199013601 (the plain loop: ..0134842, 20 ulps off); a negative exponent
+  takes the reciprocal once at the end, so IntPower(10, -2) = 0.01 }
+function intpower(base : float;exponent : longint) : float;
+  var
+    magnitude: cardinal;
+    value: Double;
+    plain, b: float;
+  begin
+    if exponent<0 then
+      magnitude:=cardinal(-int64(exponent))
+    else
+      magnitude:=cardinal(exponent);
+    if HasFma then
+      begin
+        if PowerDDFma(base,magnitude,exponent<0,value) then
+          exit(value);
+      end
+    else if PowerDDSplit(base,magnitude,exponent<0,value) then
+      exit(value);
+    { past the double-double range (Dekker's split overflows): the plain loop }
+    if exponent<0 then
+      magnitude:=cardinal(-int64(exponent))
+    else
+      magnitude:=cardinal(exponent);
+    b:=base;
+    plain:=1.0;
+    while magnitude<>0 do
+      begin
+        if magnitude and 1<>0 then
+          plain:=plain*b;
+        magnitude:=magnitude shr 1;
+        if magnitude<>0 then
+          b:=sqr(b);
+      end;
+    if exponent<0 then
+      begin
+        { 2^-1074: 2^1074 overflows, so power the reciprocal instead (one more rounding, only at the edges) }
+        if plain-plain<>0 then
+          begin
+            magnitude:=cardinal(-int64(exponent));
+            b:=1.0/base;
+            plain:=1.0;
+            while magnitude<>0 do
+              begin
+                if magnitude and 1<>0 then
+                  plain:=plain*b;
+                magnitude:=magnitude shr 1;
+                if magnitude<>0 then
+                  b:=sqr(b);
+              end;
+          end
+        else
+          plain:=1.0/plain;
+      end;
+    intpower:=plain;
   end;
 
 
@@ -2000,27 +2374,51 @@ begin
 end;
 
 
-function ceil(x : float) : integer;
+procedure RaiseOutOfRange(x: float; const ATypeName: string); noinline;
   begin
-    Result:=Trunc(x)+ord(Frac(x)>0);
+    raise ERangeError.CreateFmt('%g is outside the %s range',[x,ATypeName]);
   end;
 
-
+{ past the result type, ERangeError (Delphi's wraps: Floor(3e9) = -1294967296); NaN too }
 function ceil64(x: float): Int64;
   begin
-    Result:=Trunc(x)+ord(Frac(x)>0);
+    if not (abs(x)<9.2233720368547758E18) then
+      RaiseOutOfRange(x,'Int64');
+    Result:=Trunc(x);
+    if x>Result then
+      Inc(Result);
   end;
 
 
-function floor(x : float) : integer;
+function ceil(x : float) : integer;
+  var
+    r: Int64;
   begin
-    Result:=Trunc(x)-ord(Frac(x)<0);
+    r:=ceil64(x);
+    if (r<Low(Integer)) or (r>High(Integer)) then
+      RaiseOutOfRange(x,'Integer');
+    Result:=r;
   end;
 
 
 function floor64(x: float): Int64;
   begin
-    Result:=Trunc(x)-ord(Frac(x)<0);
+    if not (abs(x)<9.2233720368547758E18) then
+      RaiseOutOfRange(x,'Int64');
+    Result:=Trunc(x);
+    if x<Result then
+      Dec(Result);
+  end;
+
+
+function floor(x : float) : integer;
+  var
+    r: Int64;
+  begin
+    r:=floor64(x);
+    if (r<Low(Integer)) or (r>High(Integer)) then
+      RaiseOutOfRange(x,'Integer');
+    Result:=r;
   end;
 
 
@@ -2624,9 +3022,10 @@ function randg(mean,stddev : float) : float;
   end;
 
 
+{ the span in Int64: aFrom-aTo overflowed for spans past MaxInt }
 function RandomRange(const aFrom, aTo: Integer): Integer;
 begin
-  Result:=Random(Abs(aFrom-aTo))+Min(aTo,AFrom);
+  Result:=Integer(Int64(Min(aTo,aFrom))+Random(Abs(Int64(aTo)-aFrom)));
 end;
 
 
@@ -3445,9 +3844,20 @@ begin
     Result := b;
 end;
 
+{ as Delphi: a NaN in a goes through, -0 is below +0 }
 function Min(a, b: Single): Single;inline;
 begin
-  if a < b then
+  if a <> b then
+  begin
+    if a = a then
+      if a < b then
+        Result := a
+      else
+        Result := b
+    else
+      Result := a;
+  end
+  else if PInt32(@a)^ < 0 then
     Result := a
   else
     Result := b;
@@ -3455,15 +3865,36 @@ end;
 
 function Max(a, b: Single): Single;inline;
 begin
-  if a > b then
-    Result := a
+  if a <> b then
+  begin
+    if a = a then
+      if a > b then
+        Result := a
+      else
+        Result := b
+    else
+      Result := a;
+  end
+  else if PInt32(@a)^ < 0 then
+    Result := b
   else
-    Result := b;
+    Result := a;
 end;
 
+{ as Delphi: a NaN in a goes through, -0 is below +0 }
 function Min(a, b: Double): Double;inline;
 begin
-  if a < b then
+  if a <> b then
+  begin
+    if a = a then
+      if a < b then
+        Result := a
+      else
+        Result := b
+    else
+      Result := a;
+  end
+  else if PInt64(@a)^ < 0 then
     Result := a
   else
     Result := b;
@@ -3471,10 +3902,20 @@ end;
 
 function Max(a, b: Double): Double;inline;
 begin
-  if a > b then
-    Result := a
+  if a <> b then
+  begin
+    if a = a then
+      if a > b then
+        Result := a
+      else
+        Result := b
+    else
+      Result := a;
+  end
+  else if PInt64(@a)^ < 0 then
+    Result := b
   else
-    Result := b;
+    Result := a;
 end;
 
 {$ifdef FPC_HAS_TYPE_EXTENDED}
@@ -3741,77 +4182,6 @@ end;
 
 // Some CPUs probably allow a faster way of doing this in a single operation...
 // There we should define  FPC_MATH_HAS_CPUDIVMOD in the header mathuh.inc and implement it using asm.
-{$ifndef FPC_MATH_HAS_DIVMOD}
-procedure DivMod(Dividend: LongInt; Divisor: Word; var Result, Remainder: Word);
-begin
-  if Dividend < 0 then
-    begin
-      { Use DivMod with >=0 dividend }
-	  Dividend:=-Dividend;
-      { The documented behavior of Pascal's div/mod operators and DivMod
-        on negative dividends is to return Result closer to zero and
-        a negative Remainder. Which means that we can just negate both
-        Result and Remainder, and all it's Ok. }
-      Result:=-(Dividend Div Divisor);
-      Remainder:=-(Dividend+(Result*Divisor));
-    end
-  else
-    begin
-	  Result:=Dividend Div Divisor;
-      Remainder:=Dividend-(Result*Divisor);
-	end;
-end;
-
-
-procedure DivMod(Dividend: LongInt; Divisor: Word; var Result, Remainder: SmallInt);
-begin
-  if Dividend < 0 then
-    begin
-      { Use DivMod with >=0 dividend }
-	  Dividend:=-Dividend;
-      { The documented behavior of Pascal's div/mod operators and DivMod
-        on negative dividends is to return Result closer to zero and
-        a negative Remainder. Which means that we can just negate both
-        Result and Remainder, and all it's Ok. }
-      Result:=-(Dividend Div Divisor);
-      Remainder:=-(Dividend+(Result*Divisor));
-    end
-  else
-    begin
-	  Result:=Dividend Div Divisor;
-      Remainder:=Dividend-(Result*Divisor);
-	end;
-end;
-
-
-procedure DivMod(Dividend: DWord; Divisor: DWord; var Result, Remainder: DWord);
-begin
-  Result:=Dividend Div Divisor;
-  Remainder:=Dividend-(Result*Divisor);
-end;
-
-
-procedure DivMod(Dividend: LongInt; Divisor: LongInt; var Result, Remainder: LongInt);
-begin
-  if Dividend < 0 then
-    begin
-      { Use DivMod with >=0 dividend }
-      Dividend:=-Dividend;
-      { The documented behavior of Pascal's div/mod operators and DivMod
-        on negative dividends is to return Result closer to zero and
-        a negative Remainder. Which means that we can just negate both
-        Result and Remainder, and all it's Ok. }
-      Result:=-(Dividend Div Divisor);
-      Remainder:=-(Dividend+(Result*Divisor));
-    end
-  else
-    begin
-      Result:=Dividend Div Divisor;
-      Remainder:=Dividend-(Result*Divisor);
-    end;
-end;
-{$endif FPC_MATH_HAS_DIVMOD}
-
 procedure DivMod(Dividend: QWord; Divisor: QWord; var Result, Remainder: QWord);
 begin
   Result:=Dividend Div Divisor;
@@ -3893,24 +4263,26 @@ begin
      result:=LessThanValue;
 end;
 
+{ equal within SameValue's tolerance (delta 0: the automatic one), as Delphi }
 function CompareValue(const A, B: Single; delta: Single = 0.0): TValueRelationship;
 begin
-  result:=GreaterThanValue;
-  if abs(a-b)<=delta then
+  if SameValue(A,B,delta) then
     result:=EqualsValue
+  else if A<B then
+    result:=LessThanValue
   else
-   if a<b then
-     result:=LessThanValue;
+    result:=GreaterThanValue;
 end;
 
+{ equal within SameValue's tolerance (delta 0: the automatic one), as Delphi }
 function CompareValue(const A, B: Double; delta: Double = 0.0): TValueRelationship;
 begin
-  result:=GreaterThanValue;
-  if abs(a-b)<=delta then
+  if SameValue(A,B,delta) then
     result:=EqualsValue
+  else if A<B then
+    result:=LessThanValue
   else
-   if a<b then
-     result:=LessThanValue;
+    result:=GreaterThanValue;
 end;
 
 {$ifdef FPC_HAS_TYPE_EXTENDED}
@@ -4653,7 +5025,7 @@ const
   (roundto-minus2: 15 -> 30 core cycles per call against the Pascal RoundTo of the 1.0 release;
   zeroing xmm3 in the caller alone gave 1.76x).  xorps xmm3,xmm3 is a zeroing idiom resolved at
   register rename; it breaks the chain before the conversion, the same fix GCC and LLVM emit. }
-function RoundTo(const AValue: Double; const Digits: TRoundToRange): Double; assembler; nostackframe;
+function RoundToExact(const AValue: Double; const Digits: TRoundToRange): Double; assembler; nostackframe;
 asm
   db $3E
   movsx edx,dl
@@ -4777,7 +5149,7 @@ const
 { Laid out by hand like the Double routine above.  The jump to the exact routine stands behind
   the two returns of the fast path, where every jump to it is a short one, and the two early
   "unchanged" exits take the nearest return. }
-function RoundTo(const AValue: Single; const Digits: TRoundToRange): Single; assembler; nostackframe;
+function RoundToExact(const AValue: Single; const Digits: TRoundToRange): Single; assembler; nostackframe;
 asm
   db $3E
   movsx edx,dl
@@ -4901,7 +5273,7 @@ const
 { Linux x86-64 SysV. Value is the native 80-bit stack argument, result ST(0).
   The red zone holds one scaled payload. No floating control state is changed. }
 {$push}{$codealign proc=64}       { layout: the entry on a 64-byte line }
-function RoundTo(const AValue: Extended; const Digits: TRoundToRange): Extended; assembler; nostackframe;
+function RoundToExact(const AValue: Extended; const Digits: TRoundToRange): Extended; assembler; nostackframe;
 asm
   movzx eax,word ptr [rsp+16]
   and eax,$7fff
@@ -4979,9 +5351,9 @@ asm
 end;
 {$pop}
 {$else}
-function RoundTo(const AValue: Extended; const Digits: TRoundToRange): Extended;
+function RoundToExact(const AValue: Extended; const Digits: TRoundToRange): Extended;
 begin
-  Result:=RoundTo(Double(AValue),Digits);
+  Result:=RoundToExact(Double(AValue),Digits);
 end;
 {$endif}
 {$endif}
@@ -4990,44 +5362,31 @@ end;
 
 {$pop}
 
-function SimpleRoundTo(const AValue: Single; const Digits: TRoundToRange = -2): Single;
-
-var
-  RV : Single;
-
+function RoundTo(const AValue: Double; const Digits: TRoundToRange; AMode: TDecimalRounding): Double;
 begin
-  RV := IntPower(10, -Digits);
-  if AValue < 0 then
-    Result := Int((AValue*RV) - 0.5)/RV
-  else
-    Result := Int((AValue*RV) + 0.5)/RV;
+  Result:=RoundDecimal(AValue,-Digits,AMode);
+end;
+
+function RoundTo(const AValue: Single; const Digits: TRoundToRange; AMode: TDecimalRounding): Single;
+begin
+  Result:=RoundDecimal(AValue,-Digits,AMode);
+end;
+
+{ Delphi's "symmetric arithmetic rounding": halves away from zero - now on the shown decimal value, as RoundTo }
+function SimpleRoundTo(const AValue: Single; const Digits: TRoundToRange = -2): Single;
+begin
+  Result:=RoundDecimal(AValue,-Digits,drHalfUp);
 end;
 
 function SimpleRoundTo(const AValue: Double; const Digits: TRoundToRange = -2): Double;
-
-var
-  RV : Double;
-
 begin
-  RV := IntPower(10, -Digits);
-  if AValue < 0 then
-    Result := Int((AValue*RV) - 0.5)/RV
-  else
-    Result := Int((AValue*RV) + 0.5)/RV;
+  Result:=RoundDecimal(AValue,-Digits,drHalfUp);
 end;
 
 {$ifdef FPC_HAS_TYPE_EXTENDED}
 function SimpleRoundTo(const AValue: Extended; const Digits: TRoundToRange = -2): Extended;
-
-var
-  RV : Extended;
-
 begin
-  RV := IntPower(10, -Digits);
-  if AValue < 0 then
-    Result := Int((AValue*RV) - 0.5)/RV
-  else
-    Result := Int((AValue*RV) + 0.5)/RV;
+  Result:=RoundDecimal(Double(AValue),-Digits,drHalfUp);
 end;
 {$endif}
 
@@ -5095,6 +5454,9 @@ begin
     r1 := r1 + dr;      // next guess
     inc(iteration);
   until (abs(dr) < EPS) or (iteration >= MAXIT);
+  { an unconverged rate was returned as if it were the answer }
+  if not (abs(dr) < EPS) then
+    raise EInvalidArgument.Create('InterestRate did not converge');
   Result := r1;
 end;
 
@@ -5207,5 +5569,167 @@ begin
 end;
 {$endif FPC_HAS_TYPE_EXTENDED}
 
+
+{ Delphi's finance functions, as Excel's: a cash paid out is negative }
+
+function SLNDepreciation(const Cost, Salvage: Float; Life: Integer): Float;
+begin
+  if Life<=0 then
+    raise EInvalidArgument.Create('SLNDepreciation: Life must be positive');
+  Result:=(Cost-Salvage)/Life;
+end;
+
+function SYDDepreciation(const Cost, Salvage: Float; Life, Period: Integer): Float;
+begin
+  if (Life<=0) or (Period<1) or (Period>Life) then
+    raise EInvalidArgument.Create('SYDDepreciation: Period must be in 1..Life');
+  Result:=(Cost-Salvage)*(Life-Period+1)*2/(Life*(Life+1.0));
+end;
+
+{ factor 2 (Excel's DDB): the book value times 2/Life, never below Salvage }
+function DoubleDecliningBalance(const Cost, Salvage: Float; Life, Period: Integer): Float;
+var
+  LBook, LRate, LDepreciation: Float;
+  I: Integer;
+begin
+  if (Life<=0) or (Period<1) or (Period>Life) or (Cost<0) or (Salvage<0) then
+    raise EInvalidArgument.Create('DoubleDecliningBalance: Period must be in 1..Life');
+  LRate:=2/Life;
+  if LRate>1 then
+    LRate:=1;
+  LBook:=Cost;
+  Result:=0;
+  for I:=1 to Period do
+    begin
+    LDepreciation:=LBook*LRate;
+    if LBook-LDepreciation<Salvage then
+      LDepreciation:=LBook-Salvage;
+    if LDepreciation<0 then
+      LDepreciation:=0;
+    LBook:=LBook-LDepreciation;
+    Result:=LDepreciation;
+    end;
+end;
+
+procedure CheckRate(const Rate: Float); inline;
+begin
+  if Rate<=-1 then
+    raise EInvalidArgument.Create('the rate must be above -1 (-100%)');
+end;
+
+{ CashFlows[0] at the end of the first period (ptStartOfPeriod: at its start, so undiscounted) }
+function NetPresentValue(const Rate: Float; const CashFlows: array of Double;
+  PaymentTime: TPaymentTime): Float;
+var
+  I: Integer;
+  LFactor, LDiscount: Float;
+begin
+  CheckRate(Rate);
+  LFactor:=1/(1+Rate);
+  if PaymentTime=ptStartOfPeriod then
+    LDiscount:=1
+  else
+    LDiscount:=LFactor;
+  Result:=0;
+  for I:=0 to High(CashFlows) do
+    begin
+    Result:=Result+CashFlows[I]*LDiscount;
+    LDiscount:=LDiscount*LFactor;
+    end;
+end;
+
+{ the rate at which the flows (CashFlows[0] now, one per period after) are worth nothing today; Newton from Guess
+  with a bisection fallback, EInvalidArgument when no rate is found }
+function InternalRateOfReturn(const Guess: Float; const CashFlows: array of Double): Float;
+const
+  Epsilon = 1E-12;
+  MaxIterations = 100;
+
+  function ValueAt(ARate: Float; out ADerivative: Float): Float;
+  var
+    I: Integer;
+    LFactor, LDiscount: Float;
+  begin
+    LFactor:=1/(1+ARate);
+    LDiscount:=1;
+    Result:=0;
+    ADerivative:=0;
+    for I:=0 to High(CashFlows) do
+      begin
+      Result:=Result+CashFlows[I]*LDiscount;
+      ADerivative:=ADerivative-I*CashFlows[I]*LDiscount*LFactor;
+      LDiscount:=LDiscount*LFactor;
+      end;
+  end;
+
+var
+  LRate, LValue, LDerivative, LStep, LLow, LHigh, LLowValue, LMid, LMidValue: Float;
+  I: Integer;
+begin
+  if Length(CashFlows)<2 then
+    raise EInvalidArgument.Create('InternalRateOfReturn needs two cash flows');
+  LRate:=Guess;
+  for I:=1 to MaxIterations do
+    begin
+    if LRate<=-1 then
+      Break;
+    LValue:=ValueAt(LRate,LDerivative);
+    if LDerivative=0 then
+      Break;
+    LStep:=LValue/LDerivative;
+    LRate:=LRate-LStep;
+    if abs(LStep)<=Epsilon*Max(1.0,abs(LRate)) then
+      Exit(LRate);
+    end;
+  { bisection on (-0.999999, 1e6) where the value changes sign }
+  LLow:=-0.999999;
+  LHigh:=1E6;
+  LLowValue:=ValueAt(LLow,LDerivative);
+  if LLowValue*ValueAt(LHigh,LDerivative)>0 then
+    raise EInvalidArgument.Create('InternalRateOfReturn found no rate');
+  for I:=1 to 400 do
+    begin
+    LMid:=(LLow+LHigh)/2;
+    LMidValue:=ValueAt(LMid,LDerivative);
+    if (LMidValue=0) or (LHigh-LLow<=Epsilon*Max(1.0,abs(LMid))) then
+      Exit(LMid);
+    if LMidValue*LLowValue<0 then
+      LHigh:=LMid
+    else
+      begin
+      LLow:=LMid;
+      LLowValue:=LMidValue;
+      end;
+    end;
+  Result:=(LLow+LHigh)/2;
+end;
+
+{ the interest part of payment Period (1..NPeriods), Excel's IPMT }
+function InterestPayment(const Rate: Float; Period, NPeriods: Integer;
+  const APresentValue, AFutureValue: Float; PaymentTime: TPaymentTime): Float;
+var
+  LPayment: Float;
+begin
+  CheckRate(Rate);
+  if (Period<1) or (Period>NPeriods) then
+    raise EInvalidArgument.Create('InterestPayment: Period must be in 1..NPeriods');
+  if (PaymentTime=ptStartOfPeriod) and (Period=1) then
+    Exit(0);
+  LPayment:=Payment(Rate,NPeriods,APresentValue,AFutureValue,PaymentTime);
+  Result:=FutureValue(Rate,Period-1,LPayment,APresentValue,PaymentTime)*Rate;
+  if PaymentTime=ptStartOfPeriod then
+    Result:=Result/(1+Rate);
+end;
+
+{ the principal part of payment Period, Excel's PPMT }
+function PeriodPayment(const Rate: Float; Period, NPeriods: Integer;
+  const APresentValue, AFutureValue: Float; PaymentTime: TPaymentTime): Float;
+begin
+  Result:=Payment(Rate,NPeriods,APresentValue,AFutureValue,PaymentTime)-
+    InterestPayment(Rate,Period,NPeriods,APresentValue,AFutureValue,PaymentTime);
+end;
+
+initialization
+  HasFma:=FMASupport;
 
 end.

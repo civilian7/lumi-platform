@@ -2736,6 +2736,12 @@ Type
   end;
 {$ENDIF}
 
+  { how RoundDecimal and the float helpers' Round settle the dropped digits (the names of Java's RoundingMode):
+    drHalfUp halves away from zero (2.5 -> 3, -2.5 -> -3, the default), drHalfDown halves toward zero,
+    drHalfEven halves to the even digit (banker's, 2.5 -> 2, 3.5 -> 4), drUp away from zero, drDown toward
+    zero (truncate), drCeiling toward +infinity, drFloor toward -infinity }
+  TDecimalRounding = (drHalfUp, drHalfDown, drHalfEven, drUp, drDown, drCeiling, drFloor);
+
   TSingleHelper = Type Helper for Single
   Private
     Class Function RoundTripText(const AValue: Single; const AFormatSettings: TFormatSettings): string; static;
@@ -2794,7 +2800,8 @@ Type
     { beyond Delphi }
     Function IsZero(const AEpsilon: Single = 0): Boolean;
     Function SameValue(const AValue: Single; const AEpsilon: Single = 0): Boolean;
-    Function Round(ADecimals: Integer = 0): Single;
+    Function Round(ADecimals: Integer = 0): Single; overload;
+    Function Round(ADecimals: Integer; AMode: TDecimalRounding): Single; overload;
     property Bytes [AIndex: Cardinal]: Byte read GetB write SetB;
     property Words[AIndex: Cardinal]: Word read GetW write SetW;
     property Sign: Boolean read GetS write SetS;
@@ -2859,7 +2866,8 @@ Type
     { beyond Delphi }
     Function IsZero(const AEpsilon: Double = 0): Boolean;
     Function SameValue(const AValue: Double; const AEpsilon: Double = 0): Boolean;
-    Function Round(ADecimals: Integer = 0): Double;
+    Function Round(ADecimals: Integer = 0): Double; overload;
+    Function Round(ADecimals: Integer; AMode: TDecimalRounding): Double; overload;
     property Bytes [AIndex: Cardinal]: Byte read GetB write SetB;  // 0..7
     property Words [AIndex: Cardinal]: Word read GetW write SetW; // 0..3
     property Sign: Boolean read GetS write SetS;
@@ -2928,7 +2936,8 @@ Type
     { beyond Delphi }
     Function IsZero(const AEpsilon: Extended = 0): Boolean;
     Function SameValue(const AValue: Extended; const AEpsilon: Extended = 0): Boolean;
-    Function Round(ADecimals: Integer = 0): Extended;
+    Function Round(ADecimals: Integer = 0): Extended; overload;
+    Function Round(ADecimals: Integer; AMode: TDecimalRounding): Extended; overload;
     property Bytes [AIndex: Cardinal]: Byte read GetB write SetB;
     property Words [AIndex: Cardinal]: Word read GetW write SetW;
     property Sign: Boolean read GetS write SetS;
@@ -4141,6 +4150,12 @@ procedure UnloadPackage(Module: HMODULE);
 procedure GetFormatSettings;
 procedure GetLocaleFormatSettings(LCID: Integer; var FormatSettings: TFormatSettings); platform;
 
+
+{ AValue rounded to ADecimals places (negative: tens, hundreds..) on the decimal value it shows - the shortest
+  text that reads back - so 1.005 is 1.01 and 2.675 is 2.68 as a person and Excel's ROUND expect, not the
+  1.00499.. of its binary form; AMode settles the dropped digits }
+function RoundDecimal(const AValue: Double; ADecimals: Integer; AMode: TDecimalRounding = drHalfUp): Double; overload;
+function RoundDecimal(const AValue: Single; ADecimals: Integer; AMode: TDecimalRounding = drHalfUp): Single; overload;
 implementation
 
   uses
@@ -6427,6 +6442,162 @@ end;
 {$i System.SysUtils.HelperFloat.inc}
 {$UNDEF TFloatRec}
 {$ENDIF FPC_HAS_TYPE_EXTENDED}
+
+{ ---------------------------------------------------------------------
+  RoundDecimal
+  ---------------------------------------------------------------------}
+
+{ the shortest digits rounded at ADecimals places by AMode; False when nothing is dropped }
+function RoundDigits(var ADigits: ShortString; var ADecimalPoint: Integer; ANegative: Boolean;
+  ADecimals: Integer; AMode: TDecimalRounding): Boolean;
+var
+  LKeep, I: Integer;
+  LFirstDropped: AnsiChar;
+  LMoreDropped, LUp, LOddLast: Boolean;
+begin
+  LKeep:=ADecimalPoint+ADecimals;
+  if LKeep>=Length(ADigits) then
+    Exit(False);
+  Result:=True;
+  if LKeep<0 then
+    begin
+    { below the first kept place: the dropped part starts with a zero and is not zero }
+    LFirstDropped:='0';
+    LMoreDropped:=True;
+    ADigits:='';
+    ADecimalPoint:=-ADecimals;
+    LKeep:=0;
+    end
+  else
+    begin
+    LFirstDropped:=ADigits[LKeep+1];
+    LMoreDropped:=Length(ADigits)>LKeep+1;
+    SetLength(ADigits,LKeep);
+    end;
+  LOddLast:=(LKeep>0) and Odd(Ord(ADigits[LKeep]));
+  case AMode of
+    drHalfUp: LUp:=LFirstDropped>='5';
+    drHalfDown: LUp:=(LFirstDropped>'5') or ((LFirstDropped='5') and LMoreDropped);
+    drHalfEven: LUp:=(LFirstDropped>'5') or ((LFirstDropped='5') and (LMoreDropped or LOddLast));
+    drUp: LUp:=True;
+    drDown: LUp:=False;
+    drCeiling: LUp:=not ANegative;
+  else
+    LUp:=ANegative;
+  end;
+  if LUp then
+    begin
+    I:=LKeep;
+    while (I>0) and (ADigits[I]='9') do
+      begin
+      ADigits[I]:='0';
+      Dec(I);
+      end;
+    if I>0 then
+      Inc(ADigits[I])
+    else
+      begin
+      ADigits:='1'+ADigits;
+      Inc(ADecimalPoint);
+      end;
+    end;
+end;
+
+function DigitsText(const ADigits: ShortString; ADecimalPoint: Integer; ANegative: Boolean): ShortString;
+begin
+  Result:='0.'+ADigits+'E'+ShortString(IntToStr(ADecimalPoint));
+  if ANegative then
+    Result:='-'+Result;
+end;
+
+const
+  RoundPowersOfTen: array[0..22] of Double = (1E0, 1E1, 1E2, 1E3, 1E4, 1E5, 1E6, 1E7, 1E8, 1E9, 1E10, 1E11, 1E12,
+    1E13, 1E14, 1E15, 1E16, 1E17, 1E18, 1E19, 1E20, 1E21, 1E22);
+
+{ near a deciding place: round the shown digits themselves (apart, so the fast path carries no string temporary
+  to finalize) }
+function RoundDecimalDigits(const AValue: Double; ADecimals: Integer; AMode: TDecimalRounding;
+  ANegative: Boolean): Double; noinline;
+var
+  LDigits: ShortString;
+  LPoint, LCode: Integer;
+begin
+  AValue.ShortestDigits(AValue,LDigits,LPoint);
+  if not RoundDigits(LDigits,LPoint,ANegative,ADecimals,AMode) then
+    Exit(AValue);
+  if LDigits='' then
+    Exit(0);
+  Val(DigitsText(LDigits,LPoint,ANegative),Result,LCode);
+end;
+
+function RoundDecimal(const AValue: Double; ADecimals: Integer; AMode: TDecimalRounding): Double;
+var
+  LScaled, LWhole, LFraction, LMargin, LRounded: Double;
+  LNegative, LUp, LDirected: Boolean;
+  LBits: UInt64;
+begin
+  LBits:=PUInt64(@AValue)^;
+  if (LBits shl 1=0) or (LBits shr 52 and $7FF=$7FF) then
+    Exit(AValue); { zeros, NaN, infinities }
+  LNegative:=LBits shr 63<>0;
+  { fast path: the value scaled to the kept place is a correctly rounded product; away from the places where
+    one rounding could flip the decision (a half for the half modes, a whole for the directed ones) it decides
+    as the decimal value does, and the kept integer divided by an exact power of ten is the correctly rounded
+    result - the same number the text would read back as }
+  if (ADecimals>=-22) and (ADecimals<=22) then
+    begin
+    if ADecimals>=0 then
+      LScaled:=Abs(AValue)*RoundPowersOfTen[ADecimals]
+    else
+      LScaled:=Abs(AValue)/RoundPowersOfTen[-ADecimals];
+    if LScaled>=4503599627370496.0 then
+      Exit(AValue); { 2^52: no digit at or beyond the place }
+    LWhole:=Trunc(LScaled); { below 2^52: exact, one instruction where Int is a call }
+    LFraction:=LScaled-LWhole;
+    LMargin:=LScaled*1E-15+1E-300;
+    LDirected:=AMode in [drUp,drDown,drCeiling,drFloor];
+    if (LFraction=0) or
+       (LDirected and (LFraction>LMargin) and (LFraction<1-LMargin)) or
+       (not LDirected and (Abs(LFraction-0.5)>LMargin)) then
+      begin
+      if LFraction=0 then
+        LUp:=False
+      else
+        case AMode of
+          drHalfUp, drHalfDown, drHalfEven: LUp:=LFraction>0.5;
+          drUp: LUp:=True;
+          drDown: LUp:=False;
+          drCeiling: LUp:=not LNegative;
+        else
+          LUp:=LNegative;
+        end;
+      LRounded:=LWhole+Ord(LUp); { no branch: on mixed data it goes either way half the time }
+      if ADecimals>=0 then
+        Result:=LRounded/RoundPowersOfTen[ADecimals]
+      else
+        Result:=LRounded*RoundPowersOfTen[-ADecimals];
+      if LNegative then
+        Result:=-Result;
+      Exit;
+      end;
+    end;
+  Result:=RoundDecimalDigits(AValue,ADecimals,AMode,LNegative);
+end;
+
+{ Single always takes the digit path: its shown digits are shorter than the double the fast path would scale }
+function RoundDecimal(const AValue: Single; ADecimals: Integer; AMode: TDecimalRounding): Single;
+var
+  LDigits: ShortString;
+  LPoint, LCode: Integer;
+begin
+  if not AValue.ShortestDigits(AValue,LDigits,LPoint) then
+    Exit(AValue);
+  if (AValue=0) or not RoundDigits(LDigits,LPoint,AValue<0,ADecimals,AMode) then
+    Exit(AValue);
+  if LDigits='' then
+    Exit(0);
+  Val(DigitsText(LDigits,LPoint,AValue<0),Result,LCode);
+end;
 
 { ---------------------------------------------------------------------
   TByteHelper

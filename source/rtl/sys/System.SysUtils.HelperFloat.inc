@@ -408,47 +408,15 @@ begin
     Result:=(AValue-Self)<=LEpsilon;
 end;
 
-{ ADecimals places, halves away from zero on the decimal value shown (the shortest text that reads back, so
-  1.005 is 1.01 as a person and Excel's ROUND expect, not 1.0 from its binary 1.00499..); 2.5 is 3, -2.5 is -3;
-  a negative ADecimals rounds to tens, hundreds.. }
+{ ADecimals places on the decimal value shown, halves away from zero (1.005 -> 1.01, 2.5 -> 3); see RoundDecimal }
 Function TFLOATHELPER.Round(ADecimals: Integer): FLOATTYPE;
 
-var
-  LDigits: ShortString;
-  LPoint, LKeep, I, LCode: Integer;
-  LUp: Boolean;
-  LText: ShortString;
+begin
+  Result:=RoundDecimal(Self,ADecimals,drHalfUp);
+end;
+
+Function TFLOATHELPER.Round(ADecimals: Integer; AMode: TDecimalRounding): FLOATTYPE;
 
 begin
-  if not ShortestDigits(Self,LDigits,LPoint) then
-    Exit(Self);
-  LKeep:=LPoint+ADecimals;
-  if LKeep>=Length(LDigits) then
-    Exit(Self);
-  if LKeep<0 then
-    Exit(0);
-  LUp:=LDigits[LKeep+1]>='5';
-  SetLength(LDigits,LKeep);
-  if LUp then
-    begin
-    I:=LKeep;
-    while (I>0) and (LDigits[I]='9') do
-      begin
-      LDigits[I]:='0';
-      Dec(I);
-      end;
-    if I>0 then
-      Inc(LDigits[I])
-    else
-      begin
-      LDigits:='1'+LDigits;
-      Inc(LPoint);
-      end;
-    end;
-  if LDigits='' then
-    Exit(0);
-  LText:='0.'+LDigits+'E'+ShortString(IntToStr(LPoint));
-  if Self<0 then
-    LText:='-'+LText;
-  Val(LText,Result,LCode);
+  Result:=RoundDecimal(Self,ADecimals,AMode);
 end;

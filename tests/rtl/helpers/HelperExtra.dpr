@@ -117,6 +117,18 @@ begin
     FloatToStr(Double(1.005).Round(2)) + ' ' + FloatToStr(Double(0.125).Round(2)) + ' ' + FloatToStr(Double(1234.5).Round(-2)) + ' ' +
     FloatToStr(Double(3.14159).Round(3)) + ' ' + Single(2.675).Round(2).ToString + ' ' + FloatToStr(Double(0.5).Round) + ' ' + FloatToStr(Double(9.995).Round(2)) + ' ' + FloatToStr(Double(0.004).Round(2)) + ' ' + FloatToStr(Double(-1.005).Round(2)), '1.24 3 -3 1.01 0.13 1200 3.142 2.68 1 10 0 -1.01');
 
+  { rounding modes (Java RoundingMode names), on the shown decimal value }
+  Check('mode half', FloatToStr(RoundDecimal(2.5, 0, drHalfUp)) + FloatToStr(RoundDecimal(2.5, 0, drHalfDown)) +
+    FloatToStr(RoundDecimal(2.5, 0, drHalfEven)) + FloatToStr(RoundDecimal(3.5, 0, drHalfEven)) + FloatToStr(RoundDecimal(-2.5, 0, drHalfUp)) +
+    FloatToStr(RoundDecimal(2.51, 0, drHalfDown)) + FloatToStr(RoundDecimal(2.45, 1, drHalfEven)) + FloatToStr(RoundDecimal(2.55, 1, drHalfEven)), '3224-332.42.6');
+  Check('mode directed', FloatToStr(RoundDecimal(2.11, 1, drUp)) + ' ' + FloatToStr(RoundDecimal(-2.11, 1, drUp)) + ' ' + FloatToStr(RoundDecimal(2.19, 1, drDown)) + ' ' +
+    FloatToStr(RoundDecimal(-2.11, 1, drCeiling)) + ' ' + FloatToStr(RoundDecimal(-2.11, 1, drFloor)) + ' ' + FloatToStr(RoundDecimal(0.29, 2, drDown)) + ' ' +
+    FloatToStr(RoundDecimal(0.29, 2, drUp)) + ' ' + FloatToStr(RoundDecimal(1.1, 1, drCeiling)) + ' ' + FloatToStr(RoundDecimal(0.0004, 2, drUp)), '2.2 -2.2 2.1 -2.1 -2.2 0.29 0.29 1.1 0.01');
+  Check('mode shown', FloatToStr(RoundDecimal(1.005, 2)) + ' ' + FloatToStr(RoundDecimal(2.675, 2)) + ' ' + FloatToStr(RoundDecimal(1.015, 2, drHalfEven)) + ' ' +
+    FloatToStr(RoundDecimal(1.025, 2, drHalfEven)) + ' ' + FloatToStr(RoundDecimal(0.285, 2)) + ' ' + FloatToStr(RoundDecimal(1234.5678, -2)) + ' ' +
+    FloatToStr(RoundDecimal(999.995, 2)) + ' ' + FloatToStr(RoundDecimal(1E300, 2)) + ' ' + FloatToStr(RoundDecimal(Double(0.1) + 0.2, 1)), '1.01 2.68 1.02 1.02 0.29 1200 1000 1E300 0.3');
+  Check('mode single', Single(2.675).Round(2).ToString + ' ' + Single(2.5).Round(0, drHalfEven).ToString + ' ' + RoundDecimal(Single(-1.005), 2).ToString, '2.68 2 -1.01');
+
   { 6. char }
   Check('Char IsAscii', B(Char('a').IsAscii) + B(Char('é').IsAscii) + B(Char(#127).IsAscii), 'TFT');
   Check('Char IsHexDigit', B(Char('0').IsHexDigit) + B(Char('f').IsHexDigit) + B(Char('F').IsHexDigit) + B(Char('g').IsHexDigit) + B(Char('٣').IsHexDigit), 'TTTFF');

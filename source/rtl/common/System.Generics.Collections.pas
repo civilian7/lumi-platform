@@ -29,7 +29,6 @@ unit System.Generics.Collections;
 {$MODE DELPHI}{$H+}
 {$MACRO ON}
 {$COPERATORS ON}
-{$DEFINE TREE_CONSTRAINTS := TKey, TValue, TInfo}
 {$WARNINGS OFF}
 {$HINTS OFF}
 {$NOTES OFF}
@@ -44,7 +43,6 @@ uses
     System.Internal.Generics.Helpers, System.Internal.Generics.Strings, Types, Rtti, TypInfo;
 
 {.$define EXTRA_WARNINGS}
-{.$define ENABLE_METHODS_WITH_TEnumerableWithPointers}
 
 type
   EAVLTree = class(Exception);
@@ -201,8 +199,6 @@ type
   TEnumerable<T> = class abstract
   public type
     PT = ^T;
-  protected // no forward generics declarations (needed by TPointersCollection<T, PT>), this should be moved into TEnumerableWithPointers
-    function GetPtrEnumerator: TEnumerator<PT>; virtual; abstract;
   protected
     function ToArrayImpl(ACount: SizeInt): TArray<T>; overload; // used by descendants
   protected
@@ -212,31 +208,9 @@ type
     function ToArray: TArray<T>; virtual; overload;
   end;
 
-  // error: no memory left for TCustomPointersEnumerator<PT> version
-  TCustomPointersEnumerator<T, PT> = class abstract(TEnumerator<PT>);
-
-  TCustomPointersCollection<T, PT> = object
-  strict private type
-    TLocalEnumerable = TEnumerable<T>; // compiler has bug for directly usage of TEnumerable<T>
-  protected
-    function Enumerable: TLocalEnumerable; inline;
-  public
-    function GetEnumerator: TEnumerator<PT>;
-  end;
-
-  TEnumerableWithPointers<T> = class(TEnumerable<T>)
-  strict private type
-    TPointersCollection = TCustomPointersCollection<T, PT>;
-    PPointersCollection = ^TPointersCollection;
-  private
-    function GetPtr: PPointersCollection; inline;
-  public
-    property Ptr: PPointersCollection read GetPtr;
-  end;
-
   { the storage shared by TList, TQueue and TStack. They come straight from TEnumerable<T>, as in Delphi: the FPC
     library put a TEnumerableWithPointers and a TCustomListWithPointers in between, with a pointer enumerator per
-    class, and every unit that specializes a list stored all of them }
+    class, and every unit that specializes a list stored all of them. Pointer enumeration is gone with them. }
   TCustomList<T> = class abstract(TEnumerable<T>)
   public type
     PT = ^T;
@@ -258,7 +232,6 @@ type
     function DoRemove(AIndex: SizeInt; ACollectionNotification: TCollectionNotification): T; virtual;
     procedure SetCapacity(AValue: SizeInt); virtual; abstract;
     function GetCount: SizeInt; virtual;
-    function GetPtrEnumerator: TEnumerator<PT>; override;
   public
     function ToArray: TArray<T>; override;
 
@@ -330,33 +303,25 @@ type
     procedure DeleteFallback(AIndex: SizeInt); noinline;
     { SortRaw's comparison: AContext points to the IComparer<T> }
     class function CompareRaw(AContext, ALeft, ARight: Pointer): Integer; static;
+    { TComparer<T>.Default without TComparer<T>: specializing that class brought TComparer, TComparison and their
+      method tables into every unit with a list of its own type }
+    class function DefaultComparer: IComparer<T>; static;
   public
     constructor Create; overload;
     constructor Create(const AComparer: IComparer<T>); overload;
     constructor Create(ACollection: TList<T>); overload;
     constructor Create(ACollection: TEnumerable<T>); overload;
     constructor Create(aValues : Array of T); overload;
-    {$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-    constructor Create(ACollection: TEnumerableWithPointers<T>); overload;
-    {$ENDIF}
     destructor Destroy; override;
 
     function Add(const AValue: T): SizeInt; virtual;
     procedure AddRange(const AValues: array of T); virtual; overload;
     procedure AddRange(const AEnumerable: IEnumerable<T>); overload;
     procedure AddRange(AEnumerable: TEnumerable<T>); overload;
-    {$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-    procedure AddRange(AEnumerable: TEnumerableWithPointers<T>); overload;
-    {$ENDIF}
-
     procedure Insert(AIndex: SizeInt; const AValue: T); virtual;
     procedure InsertRange(AIndex: SizeInt; const AValues: array of T); virtual; overload;
     procedure InsertRange(AIndex: SizeInt; const AEnumerable: IEnumerable<T>); overload;
     procedure InsertRange(AIndex: SizeInt; const AEnumerable: TEnumerable<T>); overload;
-    {$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-    procedure InsertRange(AIndex: SizeInt; const AEnumerable: TEnumerableWithPointers<T>); overload;
-    {$ENDIF}
-
     procedure Pack; overload;
     procedure Pack(const IsEmpty: TEmptyFunc); overload;
 
@@ -505,9 +470,6 @@ type
   public
     function ToArray: TArray<T>; override;
     constructor Create(ACollection: TEnumerable<T>); overload;
-    {$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-    constructor Create(ACollection: TEnumerableWithPointers<T>); overload;
-    {$ENDIF}
     destructor Destroy; override;
     procedure Enqueue(const AValue: T);
     function Dequeue: T;
@@ -537,9 +499,6 @@ type
     procedure SetCapacity(AValue: SizeInt); override;
   public
     constructor Create(ACollection: TEnumerable<T>); overload;
-    {$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-    constructor Create(ACollection: TEnumerableWithPointers<T>); overload;
-    {$ENDIF}
     destructor Destroy; override;
     procedure Clear;
     procedure Push(const AValue: T);
@@ -558,9 +517,6 @@ type
     constructor Create(AOwnsObjects: Boolean = True); overload;
     constructor Create(const AComparer: IComparer<T>; AOwnsObjects: Boolean = True); overload;
     constructor Create(ACollection: TEnumerable<T>; AOwnsObjects: Boolean = True); overload;
-    {$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-    constructor Create(ACollection: TEnumerableWithPointers<T>; AOwnsObjects: Boolean = True); overload;
-    {$ENDIF}
     property OwnsObjects: Boolean read FObjectsOwner write FObjectsOwner;
   end;
 
@@ -572,9 +528,6 @@ type
   public
     constructor Create(AOwnsObjects: Boolean = True); overload;
     constructor Create(ACollection: TEnumerable<T>; AOwnsObjects: Boolean = True); overload;
-    {$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-    constructor Create(ACollection: TEnumerableWithPointers<T>; AOwnsObjects: Boolean = True); overload;
-    {$ENDIF}
     procedure Dequeue;
     property OwnsObjects: Boolean read FObjectsOwner write FObjectsOwner;
   end;
@@ -587,9 +540,6 @@ type
   public
     constructor Create(AOwnsObjects: Boolean = True); overload;
     constructor Create(ACollection: TEnumerable<T>; AOwnsObjects: Boolean = True); overload;
-    {$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-    constructor Create(ACollection: TEnumerableWithPointers<T>; AOwnsObjects: Boolean = True); overload;
-    {$ENDIF}
     function Pop: T;
     property OwnsObjects: Boolean read FObjectsOwner write FObjectsOwner;
   end;
@@ -635,6 +585,19 @@ type
     Key: TKey;
     Value: TValue;
     class function Create(AKey: TKey; AValue: TValue): TPair<TKey, TValue>; static;
+  end;
+
+  { The flat path's hash and equality, for the key kinds whose default comparer is plain equality of the value
+    (strings: of the content). Shared by TDictionary and THashSet. }
+  TFlatKey<TKey> = record
+  public const
+    InlineKinds = [tkInteger, tkInt64, tkQWord, tkEnumeration, tkBool,
+      tkChar, tkWChar, tkClass, tkClassRef, tkPointer];
+    Kinds = InlineKinds + [tkUString, tkAString];
+  public
+    class function IsFlatKind: Boolean; static; inline;
+    class function Hash(const AKey: TKey): UInt32; static; inline;
+    class function Same(const ALeft, ARight: TKey): Boolean; static; inline;
   end;
 
   { TDictionary }
@@ -713,8 +676,7 @@ type
       function GetCount: SizeInt; inline;
     protected
       function DoGetEnumerator: TEnumerator<TKey>; override;
-      function GetPtrEnumerator: TEnumerator<PT>; override;
-    public
+      public
       constructor Create(ADictionary: TDictionary<TKey, TValue>);
       function GetEnumerator: TKeyEnumerator; reintroduce; inline;
       function ToArray: TArray<TKey>; override; final;
@@ -727,8 +689,7 @@ type
       function GetCount: SizeInt; inline;
     protected
       function DoGetEnumerator: TEnumerator<TValue>; override;
-      function GetPtrEnumerator: TEnumerator<PT>; override;
-    public
+      public
       constructor Create(ADictionary: TDictionary<TKey, TValue>);
       function GetEnumerator: TValueEnumerator; reintroduce; inline;
       function ToArray: TArray<TValue>; override; final;
@@ -774,9 +735,6 @@ type
       are mixed by FlatHash, see there.  A custom comparer, a record or a
       float key take the comparer path. }
     FFlat: Boolean;
-    class function FlatKind: Boolean; static; inline;
-    function FlatHash(const AKey: TKey): UInt32; inline;
-    function FlatEquals(const ALeft, ARight: TKey): Boolean; inline;
     function FlatFindForHash(const AItems: TItemsArray; const AKey: TKey; AHash: UInt32): SizeInt; inline;
     function FlatFind(const AItems: TItemsArray; const AKey: TKey; out AHash: UInt32): SizeInt; inline;
     { the comparer path }
@@ -815,7 +773,6 @@ type
     class procedure KeyNotFound(const AKey: TKey); static;
   protected
     function DoGetEnumerator: TEnumerator<TPair<TKey, TValue>>; override;
-    function GetPtrEnumerator: TEnumerator<PT>; override;
     procedure KeyNotify(const AKey: TKey; ACollectionNotification: TCollectionNotification); virtual;
     procedure ValueNotify(const AValue: TValue; ACollectionNotification: TCollectionNotification); virtual;
   public
@@ -873,143 +830,88 @@ type
 
 
 
-  { TCustomHashSet<T> }
+  { THashSet<T> }
 
-  TCustomSet<T> = class(TEnumerableWithPointers<T>)
-  protected
-    FOnNotify: TCollectionNotifyEvent<T>;
-  public type
-    PT = ^T;
-  protected type
-    TCustomSetEnumerator = class(TEnumerator<T>)
-    protected var
-      FEnumerator: TEnumerator<T>;
-      function DoMoveNext: boolean; override;
-      function DoGetCurrent: T; override;
-      function GetCurrent: T; virtual; abstract;
-    public
-      constructor Create(ASet: TCustomSet<T>); virtual; abstract;
-      destructor Destroy; override;
+  { Delphi's shape: straight from TEnumerable<T>, a table of its own (the dictionary's: open addressing, linear
+    probing, Remove moves the probe chain back). The FPC library's set was a TCustomSet over a TDictionary<T,
+    TEmptyRecord> with pointer enumerators, and its set operations built a TList<PT>: 421 KB of ppu per set. }
+  THashSet<T> = class(TEnumerable<T>)
+  private type
+    PItem = ^TItem;
+    TItem = record
+      { the sign bit set: the slot is in use }
+      Hash: UInt32;
+      Item: T;
     end;
+    TItemsArray = array of TItem;
+  public type
+    THashSetEnumerator = class(TEnumerator<T>)
+    private
+      FSet: THashSet<T>;
+      FIndex: SizeInt;
+      function GetCurrent: T; inline;
+    protected
+      function DoGetCurrent: T; override;
+      function DoMoveNext: Boolean; override;
+    public
+      constructor Create(ASet: THashSet<T>);
+      function MoveNext: Boolean; reintroduce; inline;
+      property Current: T read GetCurrent;
+    end;
+  private class var
+    { the built-in factory's static comparer, as in TDictionary }
+    FDefaultComparer: Pointer;
+  private
+    FItems: TItemsArray;
+    FCount: SizeInt;
+    FThreshold: SizeInt;
+    FComparer: IEqualityComparer<T>;
+    FOnNotify: TCollectionNotifyEvent<T>;
+    { the default comparer and a key kind TFlatKey serves: hash and compare without the comparer's interface calls }
+    FFlat: Boolean;
+    function FindForHash(const AItems: TItemsArray; const AValue: T; AHash: UInt32): SizeInt;
+    { the slot of AValue, or not the slot to put it in (-1 for an empty table) }
+    function Find(const AValue: T; out AHash: UInt32): SizeInt;
+    procedure Rehash(ASizePow2: SizeInt);
+    procedure UpdateThreshold(ASize: SizeInt);
+    procedure DoRemove(AIndex: SizeInt; AAction: TCollectionNotification);
+    function GetCapacity: SizeInt; inline;
+    procedure SetCapacity(AValue: SizeInt);
   protected
     function DoGetEnumerator: TEnumerator<T>; override;
-    function GetCount: SizeInt; virtual; abstract;
-    function GetCapacity: SizeInt; virtual; abstract;
-    procedure SetCapacity(AValue: SizeInt); virtual; abstract;
-    function GetOnNotify: TCollectionNotifyEvent<T>; virtual; abstract;
-    procedure SetOnNotify(AValue: TCollectionNotifyEvent<T>); virtual; abstract;
+    procedure Notify(const AItem: T; AAction: TCollectionNotification); virtual;
   public
-    constructor Create; virtual; abstract; overload;
+    constructor Create; overload;
+    constructor Create(const AComparer: IEqualityComparer<T>); overload;
     constructor Create(ACollection: TEnumerable<T>); overload;
-    {$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-    constructor Create(ACollection: TEnumerableWithPointers<T>); overload;
-    {$ENDIF}
-    function GetEnumerator: TCustomSetEnumerator; reintroduce; virtual; abstract;
+    constructor Create(ACollection: TEnumerable<T>; const AComparer: IEqualityComparer<T>); overload;
+    destructor Destroy; override;
 
-    function Add(const AValue: T): Boolean; virtual; abstract;
-    function Remove(const AValue: T): Boolean; virtual; abstract;
-    function Extract(const AValue: T): T; virtual; abstract;
-
-    procedure Clear; virtual; abstract;
-    function Contains(const AValue: T): Boolean; virtual; abstract;
+    { False: the set held AValue already }
+    function Add(const AValue: T): Boolean;
+    { True when every value was new }
     function AddRange(const AValues: array of T): Boolean; overload;
     function AddRange(const AEnumerable: IEnumerable<T>): Boolean; overload;
     function AddRange(AEnumerable: TEnumerable<T>): Boolean; overload;
-    {$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-    function AddRange(AEnumerable: TEnumerableWithPointers<T>): Boolean; overload;
-    {$ENDIF}
-    procedure UnionWith(AHashSet: TCustomSet<T>);
-    procedure IntersectWith(AHashSet: TCustomSet<T>);
-    procedure ExceptWith(AHashSet: TCustomSet<T>);
-    procedure SymmetricExceptWith(AHashSet: TCustomSet<T>);
+    function Remove(const AValue: T): Boolean;
+    { the value taken out, Default(T) when the set did not hold it }
+    function Extract(const AValue: T): T;
+    procedure Clear;
+    function Contains(const AValue: T): Boolean; inline;
 
-    property Count: SizeInt read GetCount;
-    property Capacity: SizeInt read GetCapacity write SetCapacity;
-    procedure TrimExcess; virtual; abstract;
+    procedure UnionWith(AOther: TEnumerable<T>);
+    procedure IntersectWith(AOther: THashSet<T>);
+    procedure ExceptWith(AOther: TEnumerable<T>);
+    procedure SymmetricExceptWith(AOther: TEnumerable<T>);
 
-    property OnNotify: TCollectionNotifyEvent<T> read GetOnNotify write SetOnNotify;
-  end;
-
-  { THashSet<T> }
-
-  THashSet<T> = class(TCustomSet<T>)
-  private
-    procedure InternalDictionaryNotify(ASender: TObject; const AItem: T; AAction: TCollectionNotification);
-  protected
-    FInternalDictionary: TDictionary<T, TEmptyRecord>;
-  public type
-    THashSetEnumerator = class(TCustomSetEnumerator)
-    protected type
-      TDictionaryEnumerator = TDictionary<T, TEmptyRecord>.TKeyEnumerator;
-      function GetCurrent: T; override;
-    public
-      constructor Create(ASet: TCustomSet<T>); override;
-    end;
-
-    TPointersEnumerator = class(TCustomPointersEnumerator<T, PT>)
-    protected
-      FDictionary: TDictionary<T, TEmptyRecord>;
-      FIndex: SizeInt;
-      function DoMoveNext: boolean; override;
-      function DoGetCurrent: PT; override;
-    public
-      constructor Create(AHashSet: THashSet<T>);
-    end;
-  protected
-    function GetPtrEnumerator: TEnumerator<PT>; override;
-    function GetCount: SizeInt; override;
-    function GetCapacity: SizeInt; override;
-    procedure SetCapacity(AValue: SizeInt); override;
-    function GetOnNotify: TCollectionNotifyEvent<T>; override;
-    procedure SetOnNotify(AValue: TCollectionNotifyEvent<T>); override;
-  public
-    constructor Create; override; overload;
-    constructor Create(const AComparer: IEqualityComparer<T>); virtual; overload;
-    destructor Destroy; override;
-    function GetEnumerator: TCustomSetEnumerator; override;
-
-    function Add(const AValue: T): Boolean; override;
-    function Remove(const AValue: T): Boolean; override;
-    function Extract(const AValue: T): T; override;
-
-    procedure Clear; override;
-    function Contains(const AValue: T): Boolean; override;
-
-    procedure TrimExcess; override;
-  end;
-
-  TPair<TKey, TValue, TInfo> = record
-  public
-    Key: TKey;
-    Value: TValue;
-    Info: TInfo;
-  end;
-
-
-
-  TTreeEnumerable<TTreeEnumerator, TTreePointersEnumerator,
-    T, PT, PNode, TTree> = class abstract(TEnumerableWithPointers<T>)
-  private
-    FTree: TTree;
-    function GetCount: SizeInt; inline;
-  protected
-    function GetPtrEnumerator: TEnumerator<PT>; override;
-    function DoGetEnumerator: TTreeEnumerator; override;
-  public
-    constructor Create(ATree: TTree);
+    procedure TrimExcess;
     function ToArray: TArray<T>; override; final;
-    property Count: SizeInt read GetCount;
+    function GetEnumerator: THashSetEnumerator; reintroduce; inline;
+
+    property Count: SizeInt read FCount;
+    property Capacity: SizeInt read GetCapacity write SetCapacity;
+    property OnNotify: TCollectionNotifyEvent<T> read FOnNotify write FOnNotify;
   end;
-
-
-  TNodeNotifyEvent<PNode> = procedure(ASender: TObject; ANode: PNode; AAction: TCollectionNotification; ADispose: boolean) of object;
-
-
-
-
-
-
-
 
 function InCircularRange(ABottom, AItem, ATop: SizeInt): Boolean;
 procedure ErrorArgumentOutOfRange; overload;
@@ -2103,25 +2005,6 @@ begin
   SetLength(Result, LCount);
 end;
 
-{ TCustomPointersCollection<T, PT> }
-
-function TCustomPointersCollection<T, PT>.Enumerable: TLocalEnumerable;
-begin
-  Result := TLocalEnumerable(@Self);
-end;
-
-function TCustomPointersCollection<T, PT>.GetEnumerator: TEnumerator<PT>;
-begin
-  Result := Enumerable.GetPtrEnumerator;
-end;
-
-{ TEnumerableWithPointers<T> }
-
-function TEnumerableWithPointers<T>.GetPtr: PPointersCollection;
-begin
-  Result := PPointersCollection(Self);
-end;
-
 { TCustomList<T> }
 
 class function TCustomList<T>.GrowCapacity(ACapacity: SizeInt): SizeInt;
@@ -2221,11 +2104,6 @@ begin
   Result := Length(FItems);
 end;
 
-function TCustomList<T>.GetPtrEnumerator: TEnumerator<PT>;
-begin
-  raise ENotSupportedException.Create('list: pointer enumeration');
-end;
-
 { TCustomListEnumerator<T> }
 
 function TCustomListEnumerator<T>.DoMoveNext: boolean;
@@ -2271,7 +2149,7 @@ end;
 constructor TList<T>.Create;
 begin
   InitializeList;
-  FComparer := TComparer<T>.Default;
+  FComparer := DefaultComparer;
   FUseDefaultComparer := True;
 end;
 
@@ -2300,17 +2178,6 @@ begin
   Create;
   AddRange(aValues);
 end;
-
-{$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-constructor TList<T>.Create(ACollection: TEnumerableWithPointers<T>);
-var
-  LItem: PT;
-begin
-  Create;
-  for LItem in ACollection.Ptr^ do
-    Add(LItem^);
-end;
-{$ENDIF}
 
 destructor TList<T>.Destroy;
 begin
@@ -2491,16 +2358,6 @@ procedure TList<T>.AddRange(AEnumerable: TEnumerable<T>);
 begin
   InsertRange(Count, AEnumerable);
 end;
-
-{$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-procedure TList<T>.AddRange(AEnumerable: TEnumerableWithPointers<T>);
-var
-  LValue: PT;
-begin
-  for LValue in AEnumerable.Ptr^ do
-    Add(LValue^);
-end;
-{$ENDIF}
 
 procedure TList<T>.InternalInsert(AIndex: SizeInt; const AValue: T);
 begin
@@ -2688,24 +2545,6 @@ begin
     if IsEmpty(List[I], Default(T)) then
       DoRemove(I, cnRemoved);
 end;
-
-{$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-procedure TList<T>.InsertRange(AIndex: SizeInt; const AEnumerable: TEnumerableWithPointers<T>);
-var
-  LValue: PT;
-  i:  SizeInt;
-begin
-  if (AIndex < 0) or (AIndex > Count) then
-    raise EArgumentOutOfRangeException.CreateRes(@SArgumentOutOfRange);
-
-  i := 0;
-  for LValue in AEnumerable.Ptr^ do
-  begin
-    InternalInsert(Aindex + i, LValue^);
-    Inc(i);
-  end;
-end;
-{$ENDIF}
 
 function TList<T>.Remove(const AValue: T): SizeInt;
 begin
@@ -3083,6 +2922,16 @@ begin
   Result := PComparerRef(AContext)^.Compare(PT(ALeft)^, PT(ARight)^);
 end;
 
+class function TList<T>.DefaultComparer: IComparer<T>;
+begin
+  { the body of TComparer<T>.Default }
+  if (GetTypeKind(T) in [tkUnknown, tkSet, tkFile, tkArray, tkRecord, tkObject]) or
+     ((GetTypeKind(T) = tkEnumeration) and not Assigned(TypeInfo(T))) then
+    Result := TBinaryComparer<T>.Create
+  else
+    Result := _LookupVtableInfo(giComparer, TypeInfo(T), SizeOf(T));
+end;
+
 procedure TList<T>.Sort;
 begin
   Sort(FComparer);
@@ -3096,11 +2945,11 @@ begin
     Exit;
   LComparer := AComparer;
   if LComparer = nil then
-    LComparer := TComparer<T>.Default;
+    LComparer := DefaultComparer;
   { 32- and 64-bit integers in their own order: without a comparer call per comparison (SortOrdinals). GetTypeKind
     is known while compiling: other types keep only the SortRaw call. }
   if (GetTypeKind(T) in [tkInteger, tkInt64, tkQWord]) and ((SizeOf(T) = 4) or (SizeOf(T) = 8)) and
-     (Pointer(LComparer) = Pointer(TComparer<T>.Default)) then
+     (Pointer(LComparer) = Pointer(DefaultComparer)) then
     SortOrdinals(Pointer(FItems), FLength, SizeOf(T),
       (GetTypeKind(T) = tkInt64) or ((GetTypeKind(T) = tkInteger) and (GetTypeData(TypeInfo(T))^.OrdType = otSLong)))
   else
@@ -3734,16 +3583,6 @@ begin
     Enqueue(LItem);
 end;
 
-{$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-constructor TQueue<T>.Create(ACollection: TEnumerableWithPointers<T>);
-var
-  LItem: PT;
-begin
-  for LItem in ACollection.Ptr^ do
-    Enqueue(LItem^);
-end;
-{$ENDIF}
-
 destructor TQueue<T>.Destroy;
 begin
   Clear;
@@ -3815,16 +3654,6 @@ begin
   for LItem in ACollection do
     Push(LItem);
 end;
-
-{$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-constructor TStack<T>.Create(ACollection: TEnumerableWithPointers<T>);
-var
-  LItem: PT;
-begin
-  for LItem in ACollection.Ptr^ do
-    Push(LItem^);
-end;
-{$ENDIF}
 
 function TStack<T>.DoRemove(AIndex: SizeInt; ACollectionNotification: TCollectionNotification): T;
 begin
@@ -3920,15 +3749,6 @@ begin
   FObjectsOwner := AOwnsObjects;
 end;
 
-{$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-constructor TObjectList<T>.Create(ACollection: TEnumerableWithPointers<T>; AOwnsObjects: Boolean);
-begin
-  inherited Create(ACollection);
-
-  FObjectsOwner := AOwnsObjects;
-end;
-{$ENDIF}
-
 { TObjectQueue<T> }
 
 procedure TObjectQueue<T>.Notify(const AValue: T; ACollectionNotification: TCollectionNotification);
@@ -3951,15 +3771,6 @@ begin
 
   FObjectsOwner := AOwnsObjects;
 end;
-
-{$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-constructor TObjectQueue<T>.Create(ACollection: TEnumerableWithPointers<T>; AOwnsObjects: Boolean);
-begin
-  inherited Create(ACollection);
-
-  FObjectsOwner := AOwnsObjects;
-end;
-{$ENDIF}
 
 procedure TObjectQueue<T>.Dequeue;
 begin
@@ -3988,15 +3799,6 @@ begin
 
   FObjectsOwner := AOwnsObjects;
 end;
-
-{$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-constructor TObjectStack<T>.Create(ACollection: TEnumerableWithPointers<T>; AOwnsObjects: Boolean);
-begin
-  inherited Create(ACollection);
-
-  FObjectsOwner := AOwnsObjects;
-end;
-{$ENDIF}
 
 function TObjectStack<T>.Pop: T;
 begin
@@ -4037,6 +3839,107 @@ class function TPair<TKey, TValue>.Create(AKey: TKey;
 begin
   Result.Key := AKey;
   Result.Value := AValue;
+end;
+
+{ TFlatKey<TKey> }
+
+class function TFlatKey<TKey>.IsFlatKind: Boolean;
+begin
+  { key kinds whose default comparer is plain equality of the value
+    (strings: of the content), so FlatEquals can stand in for it.  An
+    enumeration without RTTI (one with gaps, such as (a = 0, b = 2)) is
+    left out: its default comparer is not a static instance but a new
+    TBinaryEqualityComparer object on every Default call, so the address
+    cached in FDefaultComparer would name a freed object, and a user
+    comparer allocated later at that address would pass for the default
+    and lose its Equals/GetHashCode to the flat path. }
+  Result := (GetTypeKind(TKey) in Kinds) and
+    not ((GetTypeKind(TKey) = tkEnumeration) and not Assigned(TypeInfo(TKey)));
+end;
+
+class function TFlatKey<TKey>.Hash(const AKey: TKey): UInt32;
+var
+  LWide: UInt64;
+begin
+  case GetTypeKind(TKey) of
+    tkUString:
+      Result := TDefaultHashFactory.GetHashCode(@PUnicodeString(@AKey)^[1],
+        Length(PUnicodeString(@AKey)^) * SizeOf(UnicodeChar), 0);
+    tkAString:
+      Result := TDefaultHashFactory.GetHashCode(@PAnsiString(@AKey)^[1],
+        Length(PAnsiString(@AKey)^) * SizeOf(AnsiChar), 0);
+  else
+    { ordinals and pointers: the MurmurHash3 finalizer (two multiplies,
+      three shift-xors) of the value itself.  Every input bit reaches every
+      index bit, so aligned pointers (objects come from the allocator at a
+      32/64-byte stride), sequential ids and keys that differ only in their
+      high half all spread like random keys.  The CRC of the raw bytes that
+      the default comparer computes collapses on the pointer population
+      (two live buckets out of four, ten probes per lookup at 512 keys);
+      a single Fibonacci multiply collapses on keys that differ only in
+      their high 32 bits.  A flat table therefore does not share the hash
+      values of the default comparer - the enumeration order of a
+      dictionary with such keys differs from the comparer path, which the
+      unordered container does not promise anyway. }
+    case SizeOf(TKey) of
+      1, 2, 4:
+        begin
+          case SizeOf(TKey) of
+            1: Result := PByte(@AKey)^;
+            2: Result := PWord(@AKey)^;
+          else
+            Result := PCardinal(@AKey)^;
+          end;
+          Result := Result xor (Result shr 16);
+          Result := Result * UInt32($85EBCA6B);
+          Result := Result xor (Result shr 13);
+          Result := Result * UInt32($C2B2AE35);
+          Result := Result xor (Result shr 16);
+        end;
+    else
+      LWide := PQWord(@AKey)^;
+      { a class key whose class overrides GetHashCode is hashed by that
+        (Delphi's contract for object keys: Equals/GetHashCode decide);
+        a plain object is its address - one VMT slot compare per hash }
+      if (GetTypeKind(TKey) = tkClass) and (LWide <> 0) and
+          (PVmt(PPointer(LWide)^)^.vGetHashCode <> CodePointer(@TObject.GetHashCode)) then
+        LWide := UInt64(TObject(Pointer(LWide)).GetHashCode);
+      LWide := LWide xor (LWide shr 33);
+      LWide := LWide * UInt64($FF51AFD7ED558CCD);
+      LWide := LWide xor (LWide shr 33);
+      LWide := LWide * UInt64($C4CEB9FE1A85EC53);
+      LWide := LWide xor (LWide shr 33);
+      Result := UInt32(LWide);
+    end;
+  end;
+end;
+
+class function TFlatKey<TKey>.Same(const ALeft, ARight: TKey): Boolean;
+begin
+  case GetTypeKind(TKey) of
+    tkUString:
+      Result := PUnicodeString(@ALeft)^ = PUnicodeString(@ARight)^;
+    tkAString:
+      Result := PAnsiString(@ALeft)^ = PAnsiString(@ARight)^;
+  else
+    case SizeOf(TKey) of
+      1: Result := PByte(@ALeft)^ = PByte(@ARight)^;
+      2: Result := PWord(@ALeft)^ = PWord(@ARight)^;
+      4: Result := PCardinal(@ALeft)^ = PCardinal(@ARight)^;
+      8:
+        begin
+          Result := PQWord(@ALeft)^ = PQWord(@ARight)^;
+          { two distinct objects are equal when the left one's class says
+            so (an overridden Equals); a plain object only equals itself }
+          if (GetTypeKind(TKey) = tkClass) and not Result and
+              (PQWord(@ALeft)^ <> 0) and (PQWord(@ARight)^ <> 0) and
+              (PVmt(PPointer(PPointer(@ALeft)^)^)^.vEquals <> CodePointer(@TObject.Equals)) then
+            Result := TObject(PPointer(@ALeft)^).Equals(TObject(PPointer(@ARight)^));
+        end;
+    else
+      Result := CompareByte(ALeft, ARight, SizeOf(TKey)) = 0;
+    end;
+  end;
 end;
 
 { TDictionary<TKey, TValue>.TPairEnumerator }
@@ -4168,11 +4071,6 @@ begin
   Result := TKeyEnumerator.Create(FDictionary);
 end;
 
-function TDictionary<TKey, TValue>.TKeyCollection.GetPtrEnumerator: TEnumerator<PT>;
-begin
-  raise ENotSupportedException.Create('TDictionary.Keys: pointer enumeration');
-end;
-
 function TDictionary<TKey, TValue>.TKeyCollection.GetEnumerator: TKeyEnumerator;
 begin
   Result := TKeyEnumerator.Create(FDictionary);
@@ -4213,11 +4111,6 @@ end;
 function TDictionary<TKey, TValue>.TValueCollection.DoGetEnumerator: TEnumerator<TValue>;
 begin
   Result := TValueEnumerator.Create(FDictionary);
-end;
-
-function TDictionary<TKey, TValue>.TValueCollection.GetPtrEnumerator: TEnumerator<PT>;
-begin
-  raise ENotSupportedException.Create('TDictionary.Values: pointer enumeration');
 end;
 
 function TDictionary<TKey, TValue>.TValueCollection.GetEnumerator: TValueEnumerator;
@@ -4289,7 +4182,7 @@ begin
   FNotifyOverride := FNotifyOverride or (TMethod(LValueProc).Code <> LBase.Code);
   UpdateNotify;
 
-  if FlatKind then
+  if TFlatKey<TKey>.IsFlatKind then
   begin
     LDefault := FDefaultComparer;
     if LDefault = nil then
@@ -4343,105 +4236,6 @@ begin
   inherited;
 end;
 
-class function TDictionary<TKey, TValue>.FlatKind: Boolean;
-begin
-  { key kinds whose default comparer is plain equality of the value
-    (strings: of the content), so FlatEquals can stand in for it.  An
-    enumeration without RTTI (one with gaps, such as (a = 0, b = 2)) is
-    left out: its default comparer is not a static instance but a new
-    TBinaryEqualityComparer object on every Default call, so the address
-    cached in FDefaultComparer would name a freed object, and a user
-    comparer allocated later at that address would pass for the default
-    and lose its Equals/GetHashCode to the flat path. }
-  Result := (GetTypeKind(TKey) in FlatKinds) and
-    not ((GetTypeKind(TKey) = tkEnumeration) and not Assigned(TypeInfo(TKey)));
-end;
-
-function TDictionary<TKey, TValue>.FlatHash(const AKey: TKey): UInt32;
-var
-  LWide: UInt64;
-begin
-  case GetTypeKind(TKey) of
-    tkUString:
-      Result := TDefaultHashFactory.GetHashCode(@PUnicodeString(@AKey)^[1],
-        Length(PUnicodeString(@AKey)^) * SizeOf(UnicodeChar), 0);
-    tkAString:
-      Result := TDefaultHashFactory.GetHashCode(@PAnsiString(@AKey)^[1],
-        Length(PAnsiString(@AKey)^) * SizeOf(AnsiChar), 0);
-  else
-    { ordinals and pointers: the MurmurHash3 finalizer (two multiplies,
-      three shift-xors) of the value itself.  Every input bit reaches every
-      index bit, so aligned pointers (objects come from the allocator at a
-      32/64-byte stride), sequential ids and keys that differ only in their
-      high half all spread like random keys.  The CRC of the raw bytes that
-      the default comparer computes collapses on the pointer population
-      (two live buckets out of four, ten probes per lookup at 512 keys);
-      a single Fibonacci multiply collapses on keys that differ only in
-      their high 32 bits.  A flat table therefore does not share the hash
-      values of the default comparer - the enumeration order of a
-      dictionary with such keys differs from the comparer path, which the
-      unordered container does not promise anyway. }
-    case SizeOf(TKey) of
-      1, 2, 4:
-        begin
-          case SizeOf(TKey) of
-            1: Result := PByte(@AKey)^;
-            2: Result := PWord(@AKey)^;
-          else
-            Result := PCardinal(@AKey)^;
-          end;
-          Result := Result xor (Result shr 16);
-          Result := Result * UInt32($85EBCA6B);
-          Result := Result xor (Result shr 13);
-          Result := Result * UInt32($C2B2AE35);
-          Result := Result xor (Result shr 16);
-        end;
-    else
-      LWide := PQWord(@AKey)^;
-      { a class key whose class overrides GetHashCode is hashed by that
-        (Delphi's contract for object keys: Equals/GetHashCode decide);
-        a plain object is its address - one VMT slot compare per hash }
-      if (GetTypeKind(TKey) = tkClass) and (LWide <> 0) and
-          (PVmt(PPointer(LWide)^)^.vGetHashCode <> CodePointer(@TObject.GetHashCode)) then
-        LWide := UInt64(TObject(Pointer(LWide)).GetHashCode);
-      LWide := LWide xor (LWide shr 33);
-      LWide := LWide * UInt64($FF51AFD7ED558CCD);
-      LWide := LWide xor (LWide shr 33);
-      LWide := LWide * UInt64($C4CEB9FE1A85EC53);
-      LWide := LWide xor (LWide shr 33);
-      Result := UInt32(LWide);
-    end;
-  end;
-end;
-
-function TDictionary<TKey, TValue>.FlatEquals(const ALeft, ARight: TKey): Boolean;
-begin
-  case GetTypeKind(TKey) of
-    tkUString:
-      Result := PUnicodeString(@ALeft)^ = PUnicodeString(@ARight)^;
-    tkAString:
-      Result := PAnsiString(@ALeft)^ = PAnsiString(@ARight)^;
-  else
-    case SizeOf(TKey) of
-      1: Result := PByte(@ALeft)^ = PByte(@ARight)^;
-      2: Result := PWord(@ALeft)^ = PWord(@ARight)^;
-      4: Result := PCardinal(@ALeft)^ = PCardinal(@ARight)^;
-      8:
-        begin
-          Result := PQWord(@ALeft)^ = PQWord(@ARight)^;
-          { two distinct objects are equal when the left one's class says
-            so (an overridden Equals); a plain object only equals itself }
-          if (GetTypeKind(TKey) = tkClass) and not Result and
-              (PQWord(@ALeft)^ <> 0) and (PQWord(@ARight)^ <> 0) and
-              (PVmt(PPointer(PPointer(@ALeft)^)^)^.vEquals <> CodePointer(@TObject.Equals)) then
-            Result := TObject(PPointer(@ALeft)^).Equals(TObject(PPointer(@ARight)^));
-        end;
-    else
-      Result := CompareByte(ALeft, ARight, SizeOf(TKey)) = 0;
-    end;
-  end;
-end;
-
 function TDictionary<TKey, TValue>.FlatFindForHash(const AItems: TItemsArray; const AKey: TKey;
   AHash: UInt32): SizeInt;
 var
@@ -4463,7 +4257,7 @@ begin
     repeat
       if (LItem.Hash and UInt32.GetSignMask) = 0 then
         Exit(not Result);
-      if (LItem.Hash = AHash) and FlatEquals(AKey, LItem.Pair.Key) then
+      if (LItem.Hash = AHash) and TFlatKey<TKey>.Same(AKey, LItem.Pair.Key) then
         Exit;
       Inc(Result);
       Inc(LItem);
@@ -4480,7 +4274,7 @@ end;
 function TDictionary<TKey, TValue>.FlatFind(const AItems: TItemsArray; const AKey: TKey;
   out AHash: UInt32): SizeInt;
 begin
-  AHash := FlatHash(AKey) or UInt32.GetSignMask;
+  AHash := TFlatKey<TKey>.Hash(AKey) or UInt32.GetSignMask;
   Result := FlatFindForHash(AItems, AKey, AHash);
 end;
 
@@ -5033,11 +4827,6 @@ begin
   Result := TPairEnumerator.Create(Self);
 end;
 
-function TDictionary<TKey, TValue>.GetPtrEnumerator: TEnumerator<PT>;
-begin
-  raise ENotSupportedException.Create('TDictionary: pointer enumeration');
-end;
-
 function TDictionary<TKey, TValue>.GetKeys: TKeyCollection;
 begin
   if FKeys = nil then
@@ -5127,244 +4916,274 @@ begin
     TObject((@AValue)^).Free;
 end;
 
-{ TCustomSet<T>.TCustomSetEnumerator }
-
-function TCustomSet<T>.TCustomSetEnumerator.DoMoveNext: boolean;
-begin
-  Result := FEnumerator.DoMoveNext;
-end;
-
-function TCustomSet<T>.TCustomSetEnumerator.DoGetCurrent: T;
-begin
-  Result := FEnumerator.DoGetCurrent;
-end;
-
-destructor TCustomSet<T>.TCustomSetEnumerator.Destroy;
-begin
-  FEnumerator.Free;
-  Inherited;
-end;
-
-{ TCustomSet<T> }
-
-function TCustomSet<T>.DoGetEnumerator:  System.Generics.Collections.TEnumerator<T>;
-begin
-  Result := GetEnumerator;
-end;
-
-constructor TCustomSet<T>.Create(ACollection: TEnumerable<T>);
-var
-  i: T;
-begin
-  Create;
-  for i in ACollection do
-    Add(i);
-end;
-
-{$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-constructor TCustomSet<T>.Create(ACollection: TEnumerableWithPointers<T>);
-var
-  i: PT;
-begin
-  Create;
-  for i in ACollection.Ptr^ do
-    Add(i^);
-end;
-{$ENDIF}
-
-function TCustomSet<T>.AddRange(const AValues: array of T): Boolean;
-var
-  i: T;
-begin
-  Result := True;
-  for i in AValues do
-    Result := Add(i) and Result;
-end;
-
-function TCustomSet<T>.AddRange(const AEnumerable: IEnumerable<T>): Boolean;
-var
-  i: T;
-begin
-  Result := True;
-  for i in AEnumerable do
-    Result := Add(i) and Result;
-end;
-
-function TCustomSet<T>.AddRange(AEnumerable: TEnumerable<T>): Boolean;
-var
-  i: T;
-begin
-  Result := True;
-  for i in AEnumerable do
-    Result := Add(i) and Result;
-end;
-
-{$IFDEF ENABLE_METHODS_WITH_TEnumerableWithPointers}
-function TCustomSet<T>.AddRange(AEnumerable: TEnumerableWithPointers<T>): Boolean;
-var
-  i: PT;
-begin
-  Result := True;
-  for i in AEnumerable.Ptr^ do
-    Result := Add(i^) and Result;
-end;
-{$ENDIF}
-
-procedure TCustomSet<T>.UnionWith(AHashSet: TCustomSet<T>);
-var
-  i: PT;
-begin
-  for i in AHashSet.Ptr^ do
-    Add(i^);
-end;
-
-procedure TCustomSet<T>.IntersectWith(AHashSet: TCustomSet<T>);
-var
-  LList: TList<PT>;
-  i: PT;
-begin
-  LList := TList<PT>.Create;
-
-  for i in Ptr^ do
-    if not AHashSet.Contains(i^) then
-      LList.Add(i);
-
-  for i in LList do
-    Remove(i^);
-
-  LList.Free;
-end;
-
-procedure TCustomSet<T>.ExceptWith(AHashSet: TCustomSet<T>);
-var
-  i: PT;
-begin
-  for i in AHashSet.Ptr^ do
-    Remove(i^);
-end;
-
-procedure TCustomSet<T>.SymmetricExceptWith(AHashSet: TCustomSet<T>);
-var
-  LList: TList<PT>;
-  i: PT;
-begin
-  LList := TList<PT>.Create;
-
-  for i in AHashSet.Ptr^ do
-    if Contains(i^) then
-      LList.Add(i)
-    else
-      Add(i^);
-
-  for i in LList do
-    Remove(i^);
-
-  LList.Free;
-end;
-
 { THashSet<T>.THashSetEnumerator }
+
+constructor THashSet<T>.THashSetEnumerator.Create(ASet: THashSet<T>);
+begin
+  inherited Create;
+  FSet := ASet;
+  FIndex := -1;
+end;
 
 function THashSet<T>.THashSetEnumerator.GetCurrent: T;
 begin
-  Result := TDictionaryEnumerator(FEnumerator).GetCurrent;
+  Result := FSet.FItems[FIndex].Item;
 end;
 
-constructor THashSet<T>.THashSetEnumerator.Create(ASet: TCustomSet<T>);
+function THashSet<T>.THashSetEnumerator.DoGetCurrent: T;
 begin
-  FEnumerator := THashSet<T>(ASet).FInternalDictionary.Keys.GetEnumerator;
+  Result := GetCurrent;
 end;
 
-{ THashSet<T>.TPointersEnumerator }
-
-function THashSet<T>.TPointersEnumerator.DoMoveNext: boolean;
+function THashSet<T>.THashSetEnumerator.MoveNext: Boolean;
 var
   LLength: SizeInt;
 begin
-  LLength := Length(FDictionary.FItems);
+  LLength := Length(FSet.FItems);
   repeat
     Inc(FIndex);
     if FIndex >= LLength then
       Exit(False);
-  until (FDictionary.FItems[FIndex].Hash and UInt32.GetSignMask) <> 0;
+  until (FSet.FItems[FIndex].Hash and UInt32.GetSignMask) <> 0;
   Result := True;
 end;
 
-function THashSet<T>.TPointersEnumerator.DoGetCurrent: PT;
+function THashSet<T>.THashSetEnumerator.DoMoveNext: Boolean;
 begin
-  Result := @FDictionary.FItems[FIndex].Pair.Key;
-end;
-
-constructor THashSet<T>.TPointersEnumerator.Create(AHashSet: THashSet<T>);
-begin
-  FDictionary := AHashSet.FInternalDictionary;
-  FIndex := -1;
+  Result := MoveNext;
 end;
 
 { THashSet<T> }
 
-procedure THashSet<T>.InternalDictionaryNotify(ASender: TObject; const AItem: T; AAction: TCollectionNotification);
-begin
-  FOnNotify(Self, AItem, AAction);
-end;
-
-function THashSet<T>.GetPtrEnumerator: TEnumerator<PT>;
-begin
-  Result := TPointersEnumerator.Create(Self);
-end;
-
-function THashSet<T>.GetCount: SizeInt;
-begin
-  Result := FInternalDictionary.Count;
-end;
-
-function THashSet<T>.GetCapacity: SizeInt;
-begin
-  Result := FInternalDictionary.Capacity;
-end;
-
-procedure THashSet<T>.SetCapacity(AValue: SizeInt);
-begin
-  FInternalDictionary.Capacity := AValue;
-end;
-
-function THashSet<T>.GetOnNotify: TCollectionNotifyEvent<T>;
-begin
-  Result := FInternalDictionary.OnKeyNotify;
-end;
-
-procedure THashSet<T>.SetOnNotify(AValue: TCollectionNotifyEvent<T>);
-begin
-  FOnNotify := AValue;
-  if Assigned(AValue) then
-    FInternalDictionary.OnKeyNotify := InternalDictionaryNotify
-  else
-    FInternalDictionary.OnKeyNotify := nil;
-end;
-
-function THashSet<T>.GetEnumerator: TCustomSetEnumerator;
-begin
-  Result := THashSetEnumerator.Create(Self);
-end;
-
 constructor THashSet<T>.Create;
 begin
-  FInternalDictionary := TDictionary<T, TEmptyRecord>.Create;
+  Create(IEqualityComparer<T>(nil));
 end;
 
 constructor THashSet<T>.Create(const AComparer: IEqualityComparer<T>);
+var
+  LDefault: Pointer;
 begin
-  FInternalDictionary := TDictionary<T, TEmptyRecord>.Create(AComparer);
+  inherited Create;
+  if AComparer = nil then
+    FComparer := TEqualityComparer<T>.Default(TDefaultHashFactory)
+  else
+    FComparer := AComparer;
+  if TFlatKey<T>.IsFlatKind then
+  begin
+    LDefault := FDefaultComparer;
+    if LDefault = nil then
+    begin
+      LDefault := Pointer(TEqualityComparer<T>.Default(TDefaultHashFactory));
+      FDefaultComparer := LDefault;
+    end;
+    FFlat := Pointer(FComparer) = LDefault;
+  end;
+end;
+
+constructor THashSet<T>.Create(ACollection: TEnumerable<T>);
+begin
+  Create(ACollection, nil);
+end;
+
+constructor THashSet<T>.Create(ACollection: TEnumerable<T>; const AComparer: IEqualityComparer<T>);
+begin
+  Create(AComparer);
+  if ACollection <> nil then
+    AddRange(ACollection);
 end;
 
 destructor THashSet<T>.Destroy;
 begin
-  FInternalDictionary.Free;
-  Inherited;
+  Clear;
+  inherited;
+end;
+
+function THashSet<T>.FindForHash(const AItems: TItemsArray; const AValue: T; AHash: UInt32): SizeInt;
+var
+  LItem: PItem;
+  m: SizeInt;
+begin
+  m := Length(AItems);
+  if m = 0 then
+    Exit(-1);
+
+  Result := AHash and (m - 1);
+  LItem := @AItems[Result];
+  repeat
+    if (LItem.Hash and UInt32.GetSignMask) = 0 then
+      Exit(not Result);
+    if LItem.Hash = AHash then
+      if (GetTypeKind(T) in TFlatKey<T>.Kinds) and FFlat then
+      begin
+        if TFlatKey<T>.Same(AValue, LItem.Item) then
+          Exit;
+      end
+      else if FComparer.Equals(AValue, LItem.Item) then
+        Exit;
+    Inc(Result);
+    Inc(LItem);
+    if Result = m then
+    begin
+      Result := 0;
+      LItem := @AItems[0];
+    end;
+  until False;
+end;
+
+function THashSet<T>.Find(const AValue: T; out AHash: UInt32): SizeInt;
+begin
+  if (GetTypeKind(T) in TFlatKey<T>.Kinds) and FFlat then
+    AHash := TFlatKey<T>.Hash(AValue) or UInt32.GetSignMask
+  else
+    AHash := UInt32(FComparer.GetHashCode(AValue)) or UInt32.GetSignMask;
+  { the comparer may have changed the set while hashing: probe the table as it is now }
+  Result := FindForHash(FItems, AValue, AHash);
+end;
+
+procedure THashSet<T>.UpdateThreshold(ASize: SizeInt);
+begin
+  { load factor 3/4 }
+  if ASize = $40000000 then
+    FThreshold := $40000001
+  else
+  begin
+    FThreshold := Pred(ASize - ASize shr 2);
+    if FThreshold < 0 then
+      FThreshold := 0;
+  end;
+end;
+
+procedure THashSet<T>.Rehash(ASizePow2: SizeInt);
+var
+  LNewItems: TItemsArray;
+  LIndex, LMask, I: SizeInt;
+  LItem: PItem;
+begin
+  if ASizePow2 = Length(FItems) then
+    Exit;
+  if ASizePow2 < 0 then
+    OutOfMemoryError;
+
+  LNewItems := nil;
+  SetLength(LNewItems, ASizePow2);
+  UpdateThreshold(ASizePow2);
+  LMask := ASizePow2 - 1;
+
+  for I := 0 to High(FItems) do
+  begin
+    LItem := @FItems[I];
+    if (LItem.Hash and UInt32.GetSignMask) = 0 then
+      Continue;
+    LIndex := LItem.Hash and LMask;
+    while (LNewItems[LIndex].Hash and UInt32.GetSignMask) <> 0 do
+      LIndex := (LIndex + 1) and LMask;
+    { plain managed references move with their owner; custom management keeps the assignment }
+    if IsManagedType(T) and (GetTypeKind(T) in [tkAString, tkWString, tkUString, tkInterface, tkDynArray]) then
+    begin
+      System.Move(LItem^, LNewItems[LIndex], SizeOf(TItem));
+      FillChar(LItem^, SizeOf(TItem), 0);
+    end
+    else
+      LNewItems[LIndex] := LItem^;
+  end;
+
+  FItems := LNewItems;
 end;
 
 function THashSet<T>.Add(const AValue: T): Boolean;
+var
+  LIndex: SizeInt;
+  LHash: UInt32;
+  LItem: PItem;
 begin
-  Result := FInternalDictionary.TryAdd(AValue, EmptyRecord);
+  LIndex := Find(AValue, LHash);
+  if LIndex >= 0 then
+    Exit(False);
+
+  if FCount > FThreshold then
+  begin
+    Rehash(Length(FItems) shl 1);
+    LIndex := FindForHash(FItems, AValue, LHash);
+  end
+  else if FThreshold = 0 then
+  begin
+    if Length(FItems) = 0 then
+      Rehash(8)
+    else
+      Rehash(Length(FItems) shl 1);
+    LIndex := FindForHash(FItems, AValue, LHash);
+  end;
+
+  LItem := @FItems[not LIndex];
+  LItem.Hash := LHash;
+  LItem.Item := AValue;
+  Inc(FCount);
+  Notify(LItem.Item, cnAdded);
+  Result := True;
+end;
+
+function THashSet<T>.AddRange(const AValues: array of T): Boolean;
+var
+  LValue: T;
+begin
+  Result := True;
+  for LValue in AValues do
+    Result := Add(LValue) and Result;
+end;
+
+function THashSet<T>.AddRange(const AEnumerable: IEnumerable<T>): Boolean;
+var
+  LValue: T;
+begin
+  Result := True;
+  for LValue in AEnumerable do
+    Result := Add(LValue) and Result;
+end;
+
+function THashSet<T>.AddRange(AEnumerable: TEnumerable<T>): Boolean;
+var
+  LValue: T;
+begin
+  Result := True;
+  for LValue in AEnumerable do
+    Result := Add(LValue) and Result;
+end;
+
+procedure THashSet<T>.DoRemove(AIndex: SizeInt; AAction: TCollectionNotification);
+var
+  LItem: PItem;
+  LValue: T;
+  LMask, LIndex, LGapIndex, LBucket: SizeInt;
+begin
+  LItem := @FItems[AIndex];
+  LValue := LItem.Item;
+
+  { backward shift: move each later item of the probe chain into the gap
+    unless its home bucket lies cyclically in (gap, item] }
+  LItem.Hash := 0;
+  LMask := Length(FItems) - 1;
+  LGapIndex := AIndex;
+  LIndex := AIndex;
+  repeat
+    LIndex := (LIndex + 1) and LMask;
+    LItem := @FItems[LIndex];
+    if (LItem.Hash and UInt32.GetSignMask) = 0 then
+      Break;
+    LBucket := LItem.Hash and LMask;
+    if not InCircularRange(LGapIndex, LBucket, LIndex) then
+    begin
+      FItems[LGapIndex] := LItem^;
+      LItem.Hash := 0;
+      LGapIndex := LIndex;
+    end;
+  until False;
+
+  LItem := @FItems[LGapIndex];
+  LItem.Hash := 0;
+  LItem.Item := Default(T);
+  Dec(FCount);
+  Notify(LValue, AAction);
 end;
 
 function THashSet<T>.Remove(const AValue: T): Boolean;
@@ -5372,10 +5191,10 @@ var
   LIndex: SizeInt;
   LHash: UInt32;
 begin
-  LIndex := FInternalDictionary.Find(AValue, LHash);
+  LIndex := Find(AValue, LHash);
   Result := LIndex >= 0;
   if Result then
-    FInternalDictionary.DoRemove(LIndex, cnRemoved);
+    DoRemove(LIndex, cnRemoved);
 end;
 
 function THashSet<T>.Extract(const AValue: T): T;
@@ -5383,56 +5202,145 @@ var
   LIndex: SizeInt;
   LHash: UInt32;
 begin
-  LIndex := FInternalDictionary.Find(AValue, LHash);
+  LIndex := Find(AValue, LHash);
   if LIndex < 0 then
     Exit(Default(T));
-
-  Result := AValue;
-  FInternalDictionary.DoRemove(LIndex, cnExtracted);
+  Result := FItems[LIndex].Item;
+  DoRemove(LIndex, cnExtracted);
 end;
 
 procedure THashSet<T>.Clear;
+var
+  LOldItems: TItemsArray;
+  I: SizeInt;
 begin
-  FInternalDictionary.Clear;
+  LOldItems := FItems;
+  FItems := nil;
+  FCount := 0;
+  FThreshold := 0;
+  { a descendant may override Notify: every removed item is reported, handler or not }
+  for I := 0 to High(LOldItems) do
+    if (LOldItems[I].Hash and UInt32.GetSignMask) <> 0 then
+      Notify(LOldItems[I].Item, cnRemoved);
 end;
 
 function THashSet<T>.Contains(const AValue: T): Boolean;
+var
+  LHash: UInt32;
 begin
-  Result := FInternalDictionary.ContainsKey(AValue);
+  Result := Find(AValue, LHash) >= 0;
+end;
+
+procedure THashSet<T>.UnionWith(AOther: TEnumerable<T>);
+var
+  LValue: T;
+begin
+  for LValue in AOther.ToArray do
+    Add(LValue);
+end;
+
+procedure THashSet<T>.IntersectWith(AOther: THashSet<T>);
+var
+  LValue: T;
+begin
+  if AOther = Self then
+    Exit;
+  for LValue in ToArray do
+    if not AOther.Contains(LValue) then
+      Remove(LValue);
+end;
+
+procedure THashSet<T>.ExceptWith(AOther: TEnumerable<T>);
+var
+  LValue: T;
+begin
+  if AOther = Self then
+  begin
+    Clear;
+    Exit;
+  end;
+  for LValue in AOther.ToArray do
+    Remove(LValue);
+end;
+
+procedure THashSet<T>.SymmetricExceptWith(AOther: TEnumerable<T>);
+var
+  LValue: T;
+begin
+  if AOther = Self then
+  begin
+    Clear;
+    Exit;
+  end;
+  for LValue in AOther.ToArray do
+    if not Remove(LValue) then
+      Add(LValue);
+end;
+
+procedure THashSet<T>.Notify(const AItem: T; AAction: TCollectionNotification);
+begin
+  if Assigned(FOnNotify) then
+    FOnNotify(Self, AItem, AAction);
+end;
+
+function THashSet<T>.GetCapacity: SizeInt;
+begin
+  Result := Length(FItems);
+end;
+
+procedure THashSet<T>.SetCapacity(AValue: SizeInt);
+var
+  LSize: SizeInt;
+begin
+  if AValue < FCount then
+    raise EArgumentOutOfRangeException.CreateRes(@SArgumentOutOfRange);
+  { Capacity: the items the set holds without growing }
+  if AValue = 0 then
+  begin
+    FItems := nil;
+    FThreshold := 0;
+  end
+  else
+  begin
+    LSize := 8;
+    while (LSize - LSize shr 2 < AValue) and (LSize < $40000000) do
+      LSize := LSize shl 1;
+    Rehash(LSize);
+  end;
 end;
 
 procedure THashSet<T>.TrimExcess;
 begin
-  FInternalDictionary.TrimExcess;
+  SetCapacity(FCount);
 end;
 
-{ TTreeEnumerable<TTreeEnumerator, TTreePointersEnumerator, T, PT, TREE_CONSTRAINTS> }
-
-function TTreeEnumerable<TTreeEnumerator, TTreePointersEnumerator, T, PT, PNode, TTree>.GetCount: SizeInt;
+function THashSet<T>.ToArray: TArray<T>;
+var
+  LIndex, LCount: SizeInt;
+  LItem: PItem;
 begin
-  Result := FTree.Count;
+  Result := nil;
+  SetLength(Result, FCount);
+  LCount := 0;
+  for LIndex := 0 to High(FItems) do
+  begin
+    LItem := @FItems[LIndex];
+    if (LItem.Hash and UInt32.GetSignMask) <> 0 then
+    begin
+      Result[LCount] := LItem.Item;
+      Inc(LCount);
+    end;
+  end;
 end;
 
-function TTreeEnumerable<TTreeEnumerator, TTreePointersEnumerator, T, PT, PNode, TTree>.GetPtrEnumerator: TEnumerator<PT>;
+function THashSet<T>.GetEnumerator: THashSetEnumerator;
 begin
-  Result := TTreePointersEnumerator.Create(FTree);
+  Result := THashSetEnumerator.Create(Self);
 end;
 
-constructor TTreeEnumerable<TTreeEnumerator, TTreePointersEnumerator, T, PT, PNode, TTree>.Create(
-  ATree: TTree);
+function THashSet<T>.DoGetEnumerator: TEnumerator<T>;
 begin
-  FTree := ATree;
-end;
-
-function TTreeEnumerable<TTreeEnumerator, TTreePointersEnumerator, T, PT, PNode, TTree>.
-  DoGetEnumerator: TTreeEnumerator;
-begin
-  Result := TTreeEnumerator.Create(FTree);
-end;
-
-function TTreeEnumerable<TTreeEnumerator, TTreePointersEnumerator, T, PT, PNode, TTree>.ToArray: TArray<T>;
-begin
-  Result := ToArrayImpl(FTree.Count);
+  Result := THashSetEnumerator.Create(Self);
 end;
 
 end.

@@ -100,6 +100,11 @@ type
       const AComparer: IComparer<T>): Boolean; static; overload;
   end;
 
+  { Integers sorted with their own order (the default comparer's): TArrayHelper<T>.QuickSort sends them here instead
+    of calling the comparer for every comparison (a quarter of TList<Integer>.Sort's time). AWidth 4 or 8, ASigned. }
+  procedure SortOrdinals(AValues: Pointer; ACount: SizeInt; AWidth: Integer; ASigned: Boolean);
+
+type
   TCustomArrayHelper<T> = class abstract
   private
     type
@@ -1890,6 +1895,161 @@ procedure fpc_addref_array(data, typeinfo: Pointer; count: SizeInt); external na
 
 implementation
 
+{$REGION 'SortOrdinals'}
+
+type
+  { introsort with the element type's own < : median of three, insertion sort under 24, heap sort past the depth
+    limit (no quadratic case) }
+  TOrdinalSort<E> = record
+  type
+    PE = ^E;
+    class procedure InsertionSort(AFirst: PE; ACount: SizeInt); static;
+    class procedure HeapSort(AFirst: PE; ACount: SizeInt); static;
+    class procedure Sort(AFirst: PE; ACount: SizeInt; ADepth: Integer); static;
+  end;
+
+class procedure TOrdinalSort<E>.InsertionSort(AFirst: PE; ACount: SizeInt);
+var
+  Index, Back: SizeInt;
+  Item: E;
+begin
+  for Index := 1 to ACount - 1 do
+  begin
+    Item := AFirst[Index];
+    Back := Index - 1;
+    while (Back >= 0) and (Item < AFirst[Back]) do
+    begin
+      AFirst[Back + 1] := AFirst[Back];
+      Dec(Back);
+    end;
+    AFirst[Back + 1] := Item;
+  end;
+end;
+
+class procedure TOrdinalSort<E>.HeapSort(AFirst: PE; ACount: SizeInt);
+
+  procedure SiftDown(ARoot, AEnd: SizeInt);
+  var
+    Child: SizeInt;
+    Item: E;
+  begin
+    Item := AFirst[ARoot];
+    repeat
+      Child := 2 * ARoot + 1;
+      if Child >= AEnd then
+        Break;
+      if (Child + 1 < AEnd) and (AFirst[Child] < AFirst[Child + 1]) then
+        Inc(Child);
+      if not (Item < AFirst[Child]) then
+        Break;
+      AFirst[ARoot] := AFirst[Child];
+      ARoot := Child;
+    until False;
+    AFirst[ARoot] := Item;
+  end;
+
+var
+  Index: SizeInt;
+  Item: E;
+begin
+  for Index := ACount div 2 - 1 downto 0 do
+    SiftDown(Index, ACount);
+  for Index := ACount - 1 downto 1 do
+  begin
+    Item := AFirst[0];
+    AFirst[0] := AFirst[Index];
+    AFirst[Index] := Item;
+    SiftDown(0, Index);
+  end;
+end;
+
+class procedure TOrdinalSort<E>.Sort(AFirst: PE; ACount: SizeInt; ADepth: Integer);
+var
+  Left, Right: SizeInt;
+  Pivot, Item: E;
+  Low, Middle, High: E;
+begin
+  while ACount > 24 do
+  begin
+    if ADepth = 0 then
+    begin
+      HeapSort(AFirst, ACount);
+      Exit;
+    end;
+    Dec(ADepth);
+
+    { the median of the first, middle and last }
+    Low := AFirst[0];
+    Middle := AFirst[ACount div 2];
+    High := AFirst[ACount - 1];
+    if Middle < Low then
+    begin
+      Item := Low;
+      Low := Middle;
+      Middle := Item;
+    end;
+    if High < Middle then
+    begin
+      Middle := High;
+      if Middle < Low then
+        Middle := Low;
+    end;
+    Pivot := Middle;
+
+    { Hoare's partition }
+    Left := 0;
+    Right := ACount - 1;
+    repeat
+      while AFirst[Left] < Pivot do
+        Inc(Left);
+      while Pivot < AFirst[Right] do
+        Dec(Right);
+      if Left <= Right then
+      begin
+        Item := AFirst[Left];
+        AFirst[Left] := AFirst[Right];
+        AFirst[Right] := Item;
+        Inc(Left);
+        Dec(Right);
+      end;
+    until Left > Right;
+
+    { the smaller side by recursion, the larger by the loop: the stack stays logarithmic }
+    if Right + 1 < ACount - Left then
+    begin
+      Sort(AFirst, Right + 1, ADepth);
+      AFirst := @AFirst[Left];
+      ACount := ACount - Left;
+    end
+    else
+    begin
+      Sort(@AFirst[Left], ACount - Left, ADepth);
+      ACount := Right + 1;
+    end;
+  end;
+  InsertionSort(AFirst, ACount);
+end;
+
+procedure SortOrdinals(AValues: Pointer; ACount: SizeInt; AWidth: Integer; ASigned: Boolean);
+var
+  Depth: Integer;
+begin
+  if ACount < 2 then
+    Exit;
+  Depth := 2 * BsrQWord(QWord(ACount));
+  if AWidth = 8 then
+    if ASigned then
+      TOrdinalSort<Int64>.Sort(AValues, ACount, Depth)
+    else
+      TOrdinalSort<UInt64>.Sort(AValues, ACount, Depth)
+  else
+    if ASigned then
+      TOrdinalSort<Int32>.Sort(AValues, ACount, Depth)
+    else
+      TOrdinalSort<UInt32>.Sort(AValues, ACount, Depth);
+end;
+
+{$ENDREGION}
 
 procedure ErrorArgumentOutOfRange;
 
@@ -2250,6 +2410,18 @@ var
   N: SizeInt;
 begin
   N := ARight - ALeft + 1;
+
+  { 32- and 64-bit integers in their own order: without a comparer call per comparison (SortOrdinals). GetTypeKind
+    is known while compiling: other types keep only the line below. }
+  if (GetTypeKind(T) in [tkInteger, tkInt64, tkQWord]) and ((SizeOf(T) = 4) or (SizeOf(T) = 8)) and
+     (Pointer(AComparer) = Pointer(TComparer<T>.Default)) then
+  begin
+    if N > 1 then
+      SortOrdinals(@AValues[ALeft], N, SizeOf(T),
+        (GetTypeKind(T) = tkInt64) or ((GetTypeKind(T) = tkInteger) and (GetTypeData(TypeInfo(T))^.OrdType = otSLong)));
+    Exit;
+  end;
+
   if N > 1 then
     { Use BSR as a base-2 logarithm }
     QSort(

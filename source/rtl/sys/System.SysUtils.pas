@@ -13313,6 +13313,32 @@ var
     Inc(ResultLength,PartLength);
   end;
 
+  { 8-bit text that is plain ASCII: widened in place, True; other text is left to its code page's conversion }
+  Function AppendAscii(Source: PAnsiChar; Count: SizeInt): Boolean;
+  var
+    Index: SizeInt;
+  begin
+    Result:=True;
+    if Count<=0 then
+      exit;
+    for Index:=0 to Count-1 do
+      if Ord(Source[Index])>=128 then
+        exit(False);
+    EnsureCapacity(Count);
+    for Index:=0 to Count-1 do
+      Value[ResultLength+1+Index]:=UnicodeChar(Ord(Source[Index]));
+    Inc(ResultLength,Count);
+  end;
+
+  Procedure AppendWide(Source: PWideChar; Count: SizeInt);
+  begin
+    if Count<=0 then
+      exit;
+    EnsureCapacity(Count);
+    Move(Source^,Value[ResultLength+1],Count*SizeOf(UnicodeChar));
+    Inc(ResultLength,Count);
+  end;
+
   Procedure AppendUnsigned(Number: QWord; IsNegative: Boolean); inline;
   begin
     DigitCount:=0;
@@ -13426,6 +13452,36 @@ begin
             Inc(ResultLength);
             Value[ResultLength]:=UnicodeChar(Args[ArgIndex].VWideChar);
             end;
+          { the compiler passes a string constant as vtAnsiString and a character constant as vtChar (Delphi:
+            vtUnicodeString, vtWideChar) - docs\compiler-backlog.md }
+          vtAnsiString:
+            if not AppendAscii(PAnsiChar(Args[ArgIndex].VAnsiString),Length(AnsiString(Args[ArgIndex].VAnsiString))) then
+              begin
+              Part:=UnicodeString(AnsiString(Args[ArgIndex].VAnsiString));
+              AppendPart;
+              end;
+          vtChar:
+            if not AppendAscii(@Args[ArgIndex].VChar,1) then
+              begin
+              Part:=UnicodeString(AnsiString(Args[ArgIndex].VChar));
+              AppendPart;
+              end;
+          vtPChar:
+            if (Args[ArgIndex].VPChar<>nil) and
+               not AppendAscii(Args[ArgIndex].VPChar,StrLen(Args[ArgIndex].VPChar)) then
+              begin
+              Part:=UnicodeString(AnsiString(Args[ArgIndex].VPChar));
+              AppendPart;
+              end;
+          vtPWideChar:
+            if Args[ArgIndex].VPWideChar<>nil then
+              AppendWide(Args[ArgIndex].VPWideChar,StrLen(Args[ArgIndex].VPWideChar));
+          vtString:
+            if not AppendAscii(@Args[ArgIndex].VString^[1],Length(Args[ArgIndex].VString^)) then
+              begin
+              Part:=UnicodeString(Args[ArgIndex].VString^);
+              AppendPart;
+              end;
           else
             exit;
         end;

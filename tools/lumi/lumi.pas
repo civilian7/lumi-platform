@@ -1650,6 +1650,19 @@ begin
     Result := Result + ' ' + P + '=' + IntToStr(FileTime(LibDir + P + '.fcp'));
 end;
 
+{ The project's options a compiled unit carries (its code, checks, debug information, the packages it is linked
+  against): one changed, the units are thrown away - the compiler does not notice it. The linker's and the
+  messages' (-Xm, -Xs, -Cs, -vm) are not among them. }
+function UnitOptionsStamp: string;
+begin
+  Result := 'uses=' + string.Join(',', ProjectUses) + ' defines=' + string.Join(',', ProjectDefines) +
+    ' scopes=' + string.Join(',', UnitScopes) + ' O=' + IntToStr(ProjectOptimization) +
+    ' checks=' + BoolToStr(ProjectRangeChecks, True) + BoolToStr(ProjectOverflowChecks, True) +
+    BoolToStr(ProjectIOChecks, True) + BoolToStr(ProjectStackChecks, True) + BoolToStr(ProjectAssertions, True) +
+    ' debug=' + BoolToStr(ProjectDebugInfo or ProjectReportExceptions, True) +
+    ' packages=' + BoolToStr(ProjectRuntimePackages, True);
+end;
+
 procedure PrepareDcu(const ASourceDirs: array of string);
 var
   StampFile, Old, D, F, Embedded, Ppu: string;
@@ -1667,10 +1680,10 @@ begin
       L.LoadFromFile(StampFile);
       Old := Trim(L.Text);
     end;
-    if Old <> LibStamp then
+    if Old <> LibStamp + ' ' + UnitOptionsStamp then
     begin
       ClearDir(DcuDir);
-      L.Text := LibStamp;
+      L.Text := LibStamp + ' ' + UnitOptionsStamp;
       L.WriteBOM := False;
       L.SaveToFile(StampFile);
     end;

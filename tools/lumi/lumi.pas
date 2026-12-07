@@ -264,6 +264,16 @@ begin
     Result := IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\moon-base.cfg';
 end;
 
+{ moon-base.cfg's memory manager profile: MoonBot's server one (FPCMM_BOOSTER with sharded arenas) commits about
+  60 MB up front - an empty program had 63 MB private where Delphi's has 4 - and measured slower than the unit's
+  default (desktop) mode in the benchmark against Delphi (out\bench, 2026-12-07). The platform's programs take the
+  default: these lines are left out. }
+function IsServerMemoryProfile(const ALine: string): Boolean;
+begin
+  var Define := ALine.Trim;
+  Result := (Define = '-dFPCMM_BOOSTER') or (Define = '-dFPCMM_MOONSHARD') or (Define = '-dMOONBOT_MM_PROFILE_REQUIRED');
+end;
+
 procedure WriteBaseCfg;
 begin
   var Lines := TStringList.Create;
@@ -272,7 +282,7 @@ begin
     Lines.LoadFromFile(IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\moon-base.cfg');
     Cfg.Add('# lumi lib: the toolchain''s moon-base.cfg without its unit paths (the platform''s RTL is lib\win64)');
     for var Line in Lines do
-      if not Line.Trim.StartsWith('-Fu') then
+      if not Line.Trim.StartsWith('-Fu') and not IsServerMemoryProfile(Line) then
         Cfg.Add(Line);
     Cfg.Add('-Fu' + LibDir + 'base');
     Cfg.Add('-Fl' + LibDir + 'base');

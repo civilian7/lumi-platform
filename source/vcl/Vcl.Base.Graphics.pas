@@ -108,6 +108,11 @@ function RectF(ALeft, ATop, ARight, ABottom: Single): D2D_RECT_F;
 
 implementation
 
+{$REGION 'uses'}
+uses
+  Vcl.Direct2D;
+{$ENDREGION}
+
 type
   TFormatEntry = record
     Family: string;
@@ -117,7 +122,6 @@ type
   end;
 
 var
-  GD2DFactory: ID2D1Factory;
   GDWFactory: IDWriteFactory;
   GFormats: array of TFormatEntry;
 
@@ -137,12 +141,13 @@ begin
   Result.bottom := ABottom;
 end;
 
+{ The process's one Direct2D factory, Vcl.Direct2D's (a D3D device per factory: two would start the graphics
+  driver's threads twice) }
 function D2DFactory: ID2D1Factory;
 begin
-  if GD2DFactory = nil then
-    if Failed(D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, ID2D1Factory, nil, GD2DFactory)) then
-      raise Exception.Create('D2D1CreateFactory failed');
-  Result := GD2DFactory;
+  Result := TD2DCanvas.SharedFactory;
+  if Result = nil then
+    raise Exception.Create('D2D1CreateFactory failed');
 end;
 
 function DWriteFactory: IDWriteFactory;
@@ -570,6 +575,5 @@ end;
 finalization
   GFormats := nil;
   GDWFactory := nil;
-  GD2DFactory := nil;
 
 end.

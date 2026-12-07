@@ -283,6 +283,9 @@ type
     class var GD2DFactory: ID2D1Factory;
     class var GDWriteFactory: IDWriteFactory;
     class procedure EnsureFactories;
+  public
+    { the process's one Direct2D factory (multi-threaded): window render targets are made on it too }
+    class function SharedFactory: ID2D1Factory; static;
   private
     { 주의: 렌더타깃 이중화.
       FDCTarget 은 BindDC 로 화면 DC 에 묶이는 렌더타깃(기존 FRenderTarget 의 역할).
@@ -2225,10 +2228,13 @@ class procedure TD2DCanvas.EnsureFactories;
 begin
   { 주의: 워커에서도 불린다(Vcl.Mermaid 의 글자 재기) — 지역에 만들고 비어 있을 때만 원자적으로 걸어, 둘이 동시에 만들어도
     하나만 남고 나머지는 지역 변수와 함께 풀린다. 그대로 대입하면 둘 다 nil 을 보고 대입해 하나가 새거나 참조 수가 어긋났다. }
+  { 주의: 프로세스에 팩토리는 <b>이것 하나</b> — 폼의 창 렌더 타깃(Vcl.Base.Graphics.D2DFactory)도 이것을 쓴다.
+    팩토리마다 D3D 디바이스가 따로 생겨, 둘이면 그래픽 드라이버 스레드가 두 벌(NVIDIA 에서 디바이스당 약 27개,
+    메모리 수십 MB) 뜬다. 다중 스레드 팩토리: 워커에서도 잰다. }
   if GD2DFactory = nil then
   begin
     var LD2D: ID2D1Factory;
-    if Succeeded(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, ID2D1Factory, nil, LD2D)) and
+    if Succeeded(D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, ID2D1Factory, nil, LD2D)) and
        (TInterlocked.CompareExchange(Pointer(GD2DFactory), Pointer(LD2D), nil) = nil) then
     begin
       Pointer(LD2D) := nil;   // 참조는 전역으로 넘어갔다
@@ -2244,6 +2250,12 @@ begin
       Pointer(LDWrite) := nil;
     end;
   end;
+end;
+
+class function TD2DCanvas.SharedFactory: ID2D1Factory;
+begin
+  TD2DCanvas.EnsureFactories;
+  Result := TD2DCanvas.GD2DFactory;
 end;
 
 constructor TD2DCanvas.Create;

@@ -1893,6 +1893,22 @@ var
   units and may only reference interface-visible symbols }
 procedure fpc_addref_array(data, typeinfo: Pointer; count: SizeInt); external name 'FPC_ADDREF_ARRAY';
 
+type
+  { The specializations most code uses, made once here: a unit specializing one of them takes this unit's
+    (the compiler looks in the generic's unit first, MoonCompiler doc/GENERIC_SHARING.md "Reuse while compiling")
+    instead of generating its methods again. Chosen by counting the platform's sources (2026-12-07). Only the
+    specializations matter: the names are not meant to be used. }
+  TCommonSpecializations = record
+  public type
+    TStringList = TList<string>;
+    TIntegerList = TList<Integer>;
+    TStringStringMap = TDictionary<string, string>;
+    TStringBooleanMap = TDictionary<string, Boolean>;
+    TStringIntegerMap = TDictionary<string, Integer>;
+    TIntegerIntegerMap = TDictionary<Integer, Integer>;
+    TIntegerStringMap = TDictionary<Integer, string>;
+  end;
+
 implementation
 
 {$REGION 'SortOrdinals'}

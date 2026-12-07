@@ -867,12 +867,16 @@ begin
       Debug.B['optimize'] := False;
       Debug.B['debugInfo'] := True;
       Debug.B['assertions'] := True;
+      { on the run-time packages (bin, on the IDE's PATH): the build links far less (a small form program
+        2026-12-07: 3.0 s -> 1.75 s, 47 MB -> 1.2 MB); Release is one .exe }
+      Debug.B['runtimePackages'] := True;
       var Release := Doc.O['configurations'].O['Release'];
       Release.A['defines'].Add('RELEASE');
       Release.I['optimization'] := 2;
       Release.B['optimize'] := True;
       Release.B['debugInfo'] := False;
       Release.B['assertions'] := False;
+      Release.B['runtimePackages'] := False;
       Doc.S['configuration'] := 'Debug';
     end;
     Result := Doc.ToJSON(False);

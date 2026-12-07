@@ -48,6 +48,8 @@ type
     FixClass, FixField, FixType, FixUnit: string;
     { the file a uses fix edits when it is not FileName (a form file's unit) }
     FixFile: string;
+    { the compiler's names near a mistyped one ("identifier not found", "no member"), the nearest first }
+    Candidates: TArray<string>;
   end;
 
 const
@@ -198,6 +200,49 @@ end;
 
 { ---- running tools ---- }
 
+{ a line of the compiler's --diagnostics=json (doc/COMPILER_DIAGNOSTICS_JSON.md in MoonCompiler) as its text form,
+  "file(line,col) Error: (5000) message", and the near names it gives; '' for the summary, any other line as it is }
+function CompilerLineText(const ALine: RawByteString; out ACandidates: TArray<string>): string; overload;
+begin
+  ACandidates := nil;
+  Result := UTF8Decode(ALine);
+  if not Result.StartsWith('{') then
+    Exit;
+  var Item := ParseJsonObject(Result);
+  if Item = nil then
+    Exit;
+  try
+    var Kind := Item.S['kind'];
+    if Kind = 'summary' then
+      Exit('');
+    Result := Item.S['message'];
+    if Item.I['code'] > 0 then
+      Result := '(' + IntToStr(Item.I['code']) + ') ' + Result;
+    if Kind <> 'info' then
+    begin
+      Kind := UpperCase(Copy(Kind, 1, 1)) + Copy(Kind, 2, MaxInt);
+      Result := Kind + ': ' + Result;
+    end;
+    if Item.S['file'] <> '' then
+      if Item.I['column'] > 0 then
+        Result := Format('%s(%d,%d) %s', [Item.S['file'], Item.I['line'], Item.I['column'], Result])
+      else
+        Result := Format('%s(%d) %s', [Item.S['file'], Item.I['line'], Result]);
+    if Item.Contains('candidates') then
+      for var Index := 0 to Item.A['candidates'].Count - 1 do
+        ACandidates := ACandidates + [Item.A['candidates'].S[Index]];
+  finally
+    Item.Free;
+  end;
+end;
+
+function CompilerLineText(const ALine: RawByteString): string; overload;
+var
+  Ignored: TArray<string>;
+begin
+  Result := CompilerLineText(ALine, Ignored);
+end;
+
 function RunTool(const AExe: string; const AArgs: array of string; const ADir: string;
   out AOutput: string): Integer;
 begin
@@ -212,7 +257,7 @@ begin
       Pending := Pending + AChunk;
       while Pos(#10, Pending) > 0 do
       begin
-        WriteLn('progress: ', TrimRight(Copy(Pending, 1, Pos(#10, Pending) - 1)));
+        WriteLn('progress: ', CompilerLineText(TrimRight(Copy(Pending, 1, Pos(#10, Pending) - 1))));
         Flush(Output);
         Delete(Pending, 1, Pos(#10, Pending));
       end;
@@ -454,14 +499,16 @@ procedure ParseCompilerOutput(const AText: string; const ADir: string);
 var
   L: TStringList;
   S, F, Kind, Msg, U, Ident: string;
+  Candidates: TArray<string>;
   Owners: TStringArray;
   I, P1, P2, Comma, Line, Col: Integer;
 begin
   L := TStringList.Create;
   try
     L.Text := AText;
-    for S in L do
+    for var Raw in L do
     begin
+      S := CompilerLineText(UTF8Encode(Raw), Candidates);
       P1 := Pos('(', S);
       P2 := Pos(') ', S);
       if (P1 < 2) or (P2 < P1) then
@@ -537,6 +584,7 @@ begin
         Continue;
       end;
       AddDiag(F, Line, Col, Kind, 'FPC', Msg);
+      Diags[High(Diags)].Candidates := Candidates;
       { (5000) Identifier not found "X": which unit declares it }
       if Pos('(5000) Identifier not found "', Msg) = 1 then
       begin
@@ -598,6 +646,8 @@ begin
     Args.Add('-FU' + AUnitOut);
     Args.Add('-FE' + AOut);
     Args.Add('-vq');
+    { the messages as JSON lines: the near names of a mistyped one with them (ParseCompilerOutput) }
+    Args.Add('--diagnostics=json');
     { source\package.inc: the packages' version suffix }
     Args.Add('-Fi' + PlatformDir + 'source');
     for P in AUnitPaths do
@@ -663,7 +713,13 @@ begin
   ParseCompilerOutput(Output, IncludeTrailingPathDelimiter(ExtractFileDir(ASource)));
   Result := Code = 0;
   if not Result and (ErrorCount = 0) then
-    AddDiag(ASource, 0, 0, 'error', 'LUMI0002', 'compiler failed: ' + Trim(Output));
+  begin
+    var Text := '';
+    for var Line in Output.Split([#10]) do
+      if CompilerLineText(UTF8Encode(TrimRight(Line))) <> '' then
+        Text := Text + CompilerLineText(UTF8Encode(TrimRight(Line))) + sLineBreak;
+    AddDiag(ASource, 0, 0, 'error', 'LUMI0002', 'compiler failed: ' + Trim(Text));
+  end;
 end;
 
 { ---- lumi dbg slim: a debug file (-Xg's .dbg) without what nothing reads ----
@@ -2488,7 +2544,7 @@ begin
       'severity', Diagnostic.Severity, 'code', Diagnostic.Code, 'message', Diagnostic.Message,
       'addUses', Diagnostic.FixAddUses, 'removeUses', Diagnostic.FixRemoveUses, 'class', Diagnostic.FixClass,
       'field', Diagnostic.FixField, 'type', Diagnostic.FixType, 'unit', Diagnostic.FixUnit,
-      'fixFile', Diagnostic.FixFile]));
+      'fixFile', Diagnostic.FixFile, 'candidates', string.Join(',', Diagnostic.Candidates)]));
 end;
 
 procedure SaveUpToDate(const AInputs: string);
@@ -2547,6 +2603,8 @@ begin
       Diagnostic.Severity := Item.S['severity'];
       Diagnostic.Code := Item.S['code'];
       Diagnostic.Message := Item.S['message'];
+      if Item.S['candidates'] <> '' then
+        Diagnostic.Candidates := Item.S['candidates'].Split([',']);
       Diagnostic.FixAddUses := Item.S['addUses'];
       Diagnostic.FixRemoveUses := Item.S['removeUses'];
       Diagnostic.FixClass := Item.S['class'];
@@ -3116,6 +3174,9 @@ begin
           E.O['fix'] := JsonObjectOf(['removeUses', D.FixRemoveUses])
         else if D.FixField <> '' then
           E.O['fix'] := JsonObjectOf(['addField', D.FixField, 'type', D.FixType, 'unit', D.FixUnit, 'class', D.FixClass]);
+        if Length(D.Candidates) > 0 then
+          for var Candidate in D.Candidates do
+            E.A['candidates'].Add(Candidate);
         A.Add(E);
       end;
       if Applied.Count > 0 then

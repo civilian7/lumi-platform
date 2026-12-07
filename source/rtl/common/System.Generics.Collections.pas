@@ -102,6 +102,17 @@ type
   procedure SortOrdinals(AValues: Pointer; ACount: SizeInt; AWidth: Integer; ASigned: Boolean);
 
 type
+  { compares the items at ALeft and ARight for SortRaw; AContext is the caller's }
+  TRawItemCompare = function(AContext, ALeft, ARight: Pointer): Integer;
+
+  { Sorts ACount items of AWidth bytes at AValues by ACompare: introsort (median of three, insertion sort for short
+    runs, heap sort past the depth limit). Items only change places by swapping their bytes, so the array is a
+    permutation of the original at every moment - a comparer that raises leaves every managed item owned once.
+    TList<T>.Sort runs on it: one shared routine instead of a TArrayHelper<T> specialized into each unit that
+    specializes a list (a third of a TList<T>'s ppu). Not for items whose address matters to them. }
+  procedure SortRaw(AValues: Pointer; ACount, AWidth: SizeInt; ACompare: TRawItemCompare; AContext: Pointer);
+
+type
   TCustomArrayHelper<T> = class abstract
   private
     type
@@ -227,8 +238,7 @@ type
   public type
     PT = ^T;
   protected
-    type // bug #24282
-      TArrayHelperBugHack = TArrayHelper<T>;
+    type
       TArrayOfT = array of T;
   private
     FOnNotify: TCollectionNotifyEvent<T>;
@@ -329,6 +339,8 @@ type
       this arm back into Delete's caller frame - and with it the
       discarded-DoRemove-result temp pair this split exists to remove }
     procedure DeleteFallback(AIndex: SizeInt); noinline;
+    { SortRaw's comparison: AContext points to the IComparer<T> }
+    class function CompareRaw(AContext, ALeft, ARight: Pointer): Integer; static;
   public
     constructor Create; overload;
     constructor Create(const AComparer: IComparer<T>); overload;
@@ -1059,6 +1071,175 @@ type
   end;
 
 implementation
+
+{$REGION 'SortRaw'}
+
+procedure SwapRaw(ALeft, ARight: PByte; AWidth: SizeInt); inline;
+var
+  LWide: QWord;
+  LCardinal: Cardinal;
+  LByte: Byte;
+  LOffset: SizeInt;
+begin
+  case AWidth of
+    4:
+      begin
+        LCardinal := PCardinal(ALeft)^;
+        PCardinal(ALeft)^ := PCardinal(ARight)^;
+        PCardinal(ARight)^ := LCardinal;
+      end;
+    8:
+      begin
+        LWide := PQWord(ALeft)^;
+        PQWord(ALeft)^ := PQWord(ARight)^;
+        PQWord(ARight)^ := LWide;
+      end;
+  else
+    LOffset := 0;
+    while LOffset + 8 <= AWidth do
+    begin
+      LWide := PQWord(ALeft + LOffset)^;
+      PQWord(ALeft + LOffset)^ := PQWord(ARight + LOffset)^;
+      PQWord(ARight + LOffset)^ := LWide;
+      Inc(LOffset, 8);
+    end;
+    while LOffset < AWidth do
+    begin
+      LByte := ALeft[LOffset];
+      ALeft[LOffset] := ARight[LOffset];
+      ARight[LOffset] := LByte;
+      Inc(LOffset);
+    end;
+  end;
+end;
+
+procedure HeapSortRaw(ABase: PByte; ACount, AWidth: SizeInt; ACompare: TRawItemCompare; AContext: Pointer);
+
+  procedure SiftDown(ARoot, ALimit: SizeInt);
+  var
+    LChild: SizeInt;
+  begin
+    repeat
+      LChild := 2 * ARoot + 1;
+      if LChild >= ALimit then
+        Exit;
+      if (LChild + 1 < ALimit) and
+          (ACompare(AContext, ABase + LChild * AWidth, ABase + (LChild + 1) * AWidth) < 0) then
+        Inc(LChild);
+      if ACompare(AContext, ABase + ARoot * AWidth, ABase + LChild * AWidth) >= 0 then
+        Exit;
+      SwapRaw(ABase + ARoot * AWidth, ABase + LChild * AWidth, AWidth);
+      ARoot := LChild;
+    until False;
+  end;
+
+var
+  LIndex: SizeInt;
+begin
+  for LIndex := (ACount - 2) div 2 downto 0 do
+    SiftDown(LIndex, ACount);
+  for LIndex := ACount - 1 downto 1 do
+  begin
+    SwapRaw(ABase, ABase + LIndex * AWidth, AWidth);
+    SiftDown(0, LIndex);
+  end;
+end;
+
+procedure SortRawRange(ABase: PByte; ACount, AWidth: SizeInt; ACompare: TRawItemCompare; AContext: Pointer;
+  ADepth: SizeInt; APivot: PByte);
+const
+  INSERTION_SORT_THRESHOLD = 12;
+var
+  LLeft, LRight, LIndex: SizeInt;
+  LFirst, LMiddle, LLast: PByte;
+begin
+  while ACount > INSERTION_SORT_THRESHOLD do
+  begin
+    if ADepth = 0 then
+    begin
+      HeapSortRaw(ABase, ACount, AWidth, ACompare, AContext);
+      Exit;
+    end;
+    Dec(ADepth);
+
+    { median of three, ordered in place; the pivot is a byte copy used only to compare - the item itself stays in the
+      array, which keeps the scans below inside the range }
+    LFirst := ABase;
+    LMiddle := ABase + (ACount shr 1) * AWidth;
+    LLast := ABase + (ACount - 1) * AWidth;
+    if ACompare(AContext, LMiddle, LFirst) < 0 then
+      SwapRaw(LMiddle, LFirst, AWidth);
+    if ACompare(AContext, LLast, LMiddle) < 0 then
+    begin
+      SwapRaw(LLast, LMiddle, AWidth);
+      if ACompare(AContext, LMiddle, LFirst) < 0 then
+        SwapRaw(LMiddle, LFirst, AWidth);
+    end;
+    System.Move(LMiddle^, APivot^, AWidth);
+
+    LLeft := 0;
+    LRight := ACount - 1;
+    repeat
+      while ACompare(AContext, ABase + LLeft * AWidth, APivot) < 0 do
+        Inc(LLeft);
+      while ACompare(AContext, APivot, ABase + LRight * AWidth) < 0 do
+        Dec(LRight);
+      if LLeft <= LRight then
+      begin
+        if LLeft <> LRight then
+          SwapRaw(ABase + LLeft * AWidth, ABase + LRight * AWidth, AWidth);
+        Inc(LLeft);
+        Dec(LRight);
+      end;
+    until LLeft > LRight;
+
+    { [0 .. LRight], [LLeft .. ACount - 1]: recurse into the smaller part, loop on the larger }
+    if ACount - LLeft <= LRight then
+    begin
+      SortRawRange(ABase + LLeft * AWidth, ACount - LLeft, AWidth, ACompare, AContext, ADepth, APivot);
+      ACount := LRight + 1;
+    end
+    else
+    begin
+      SortRawRange(ABase, LRight + 1, AWidth, ACompare, AContext, ADepth, APivot);
+      ABase := ABase + LLeft * AWidth;
+      ACount := ACount - LLeft;
+    end;
+  end;
+
+  for LIndex := 1 to ACount - 1 do
+  begin
+    LRight := LIndex;
+    while (LRight > 0) and
+        (ACompare(AContext, ABase + (LRight - 1) * AWidth, ABase + LRight * AWidth) > 0) do
+    begin
+      SwapRaw(ABase + (LRight - 1) * AWidth, ABase + LRight * AWidth, AWidth);
+      Dec(LRight);
+    end;
+  end;
+end;
+
+procedure SortRaw(AValues: Pointer; ACount, AWidth: SizeInt; ACompare: TRawItemCompare; AContext: Pointer);
+var
+  LPivot: array[0..63] of Byte;
+  LHeapPivot: Pointer;
+begin
+  if ACount <= 1 then
+    Exit;
+  if AWidth <= SizeOf(LPivot) then
+    SortRawRange(AValues, ACount, AWidth, ACompare, AContext, 2 * BsrQWord(QWord(ACount)), @LPivot[0])
+  else
+  begin
+    GetMem(LHeapPivot, AWidth);
+    try
+      SortRawRange(AValues, ACount, AWidth, ACompare, AContext, 2 * BsrQWord(QWord(ACount)), LHeapPivot);
+    finally
+      FreeMem(LHeapPivot);
+    end;
+  end;
+end;
+
+{$ENDREGION}
 
 {$REGION 'SortOrdinals'}
 
@@ -2938,24 +3119,60 @@ begin
   end;
 end;
 
+class function TList<T>.CompareRaw(AContext, ALeft, ARight: Pointer): Integer;
+type
+  TComparerRef = IComparer<T>;
+  PComparerRef = ^TComparerRef;
+begin
+  Result := PComparerRef(AContext)^.Compare(PT(ALeft)^, PT(ARight)^);
+end;
+
 procedure TList<T>.Sort;
 begin
-  TArrayHelperBugHack.Sort(FItems, FComparer, 0, Count);
+  Sort(FComparer);
 end;
 
 procedure TList<T>.Sort(const AComparer: IComparer<T>);
+var
+  LComparer: IComparer<T>;
 begin
-  TArrayHelperBugHack.Sort(FItems, AComparer, 0, Count);
+  if FLength <= 1 then
+    Exit;
+  LComparer := AComparer;
+  if LComparer = nil then
+    LComparer := TComparer<T>.Default;
+  { 32- and 64-bit integers in their own order: without a comparer call per comparison (SortOrdinals). GetTypeKind
+    is known while compiling: other types keep only the SortRaw call. }
+  if (GetTypeKind(T) in [tkInteger, tkInt64, tkQWord]) and ((SizeOf(T) = 4) or (SizeOf(T) = 8)) and
+     (Pointer(LComparer) = Pointer(TComparer<T>.Default)) then
+    SortOrdinals(Pointer(FItems), FLength, SizeOf(T),
+      (GetTypeKind(T) = tkInt64) or ((GetTypeKind(T) = tkInteger) and (GetTypeData(TypeInfo(T))^.OrdType = otSLong)))
+  else
+    SortRaw(Pointer(FItems), FLength, SizeOf(T), @CompareRaw, @LComparer);
 end;
 
 function TList<T>.BinarySearch(const AItem: T; out AIndex: SizeInt): Boolean;
 begin
-  Result := TArrayHelperBugHack.BinarySearch(FItems, AItem, AIndex, FComparer, 0, Count);
+  Result := BinarySearch(AItem, AIndex, FComparer);
 end;
 
 function TList<T>.BinarySearch(const AItem: T; out AIndex: SizeInt; const AComparer: IComparer<T>): Boolean;
+var
+  LLow, LHigh, LMiddle: SizeInt;
 begin
-  Result := TArrayHelperBugHack.BinarySearch(FItems, AItem, AIndex, AComparer, 0, Count);
+  { Delphi's lower bound: the first of a run of equals, or the insertion point }
+  LLow := 0;
+  LHigh := FLength - 1;
+  while LLow <= LHigh do
+  begin
+    LMiddle := LLow + (LHigh - LLow) shr 1;
+    if AComparer.Compare(FItems[LMiddle], AItem) < 0 then
+      LLow := LMiddle + 1
+    else
+      LHigh := LMiddle - 1;
+  end;
+  AIndex := LLow;
+  Result := (LLow < FLength) and (AComparer.Compare(FItems[LLow], AItem) = 0);
 end;
 
 function TList<T>.BinarySearch(const AItem: T; out AIndex: Integer): Boolean;
@@ -2988,7 +3205,7 @@ var
 begin
   if SortStyle <> cssAuto then
     Exit(inherited Add(AValue));
-  if TArrayHelperBugHack.BinarySearch(FItems, AValue, LSearchResult, FComparer, 0, Count) then
+  if TArrayHelper<T>.BinarySearch(FItems, AValue, LSearchResult, FComparer, 0, Count) then
   case FDuplicates of
     dupAccept: Result := LSearchResult.FoundIndex;
     dupIgnore: Exit(LSearchResult.FoundIndex);

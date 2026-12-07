@@ -4210,6 +4210,59 @@ begin
         Format('%d %d / %s', [Added, BodyLine, Completed.Replace(sLineBreak, ' | ')]));
       NavEditor.Text := SavedComplete;
     end;
+    { interfaces: Shift+Ctrl+C in the interface declares the Get/Set its property names; the class is then marked
+      behind it (Area another signature, GetName and SetName missing); Shift+Ctrl+C in the class fixes all three; the
+      gutter links TCircle.Area to IShape.Area; a rename of IShape.Area takes the class's too; Extract Interface
+      takes the public methods and turns TObject into TInterfacedObject }
+    if Assigned(NavEditor) then
+    begin
+      var SavedInterfaces := NavEditor.Text;
+      NavEditor.Text := string.Join(sLineBreak, ['unit Shapes;', 'interface', 'type', '  IShape = interface',
+        '    function Area(const AScale: Double): Double;', '    property Name: string read GetName write SetName;', '  end;',
+        '  TCircle = class(TInterfacedObject, IShape)', '  public', '    function Area(const AScale: Integer): Double;', '  end;',
+        'implementation', 'function TCircle.Area(const AScale: Integer): Double;', 'begin', 'end;', 'end.']);
+      NavEditor.TextPosition := GetPosition(5, 5);
+      var Accessors := Shell.CodeInsight.CompleteClass(NavEditor);
+      var AfterAccessors := NavEditor.Text;
+      var GapsBefore := Shell.CodeInsight.InterfaceDiagnostics(NavEditor, ShapesFile);
+      var GapText := if Length(GapsBefore) > 0 then GapsBefore[0].Message else '';
+      NavEditor.TextPosition := GetPosition(5, 10);
+      var Implemented := Shell.CodeInsight.CompleteClass(NavEditor);
+      var AfterImplement := NavEditor.Text;
+      var GapsAfter := Shell.CodeInsight.InterfaceDiagnostics(NavEditor, ShapesFile);
+      var Linked := False;
+      var LinkText := '';
+      for var Mark in Shell.CodeInsight.OverrideMarks(NavEditor, ShapesFile) do
+      begin
+        LinkText := LinkText + IntToStr(Mark.Line0) + ':' + string.Join(',', Mark.Implements) + '/' +
+          string.Join(',', Mark.ImplementedBy) + ' ';
+        for var Name in Mark.Implements do
+          if SameText(Name, 'IShape.Area') then
+            Linked := True;
+      end;
+      var AreaOld: string;
+      var AreaHandler: Boolean;
+      var AreaSpots := 0;
+      for var Spot in Shell.Refactoring.RenameSpots(NavEditor, GetPosition(14, 4), AreaOld, AreaHandler) do
+        if SameText(ExtractFileName(Spot.FileName), 'Shapes.pas') then
+          Inc(AreaSpots);
+      Check('interfaces: accessors, gaps, implement, links, rename', (Accessors = 2) and
+        AfterAccessors.Contains('    function GetName: string;') and AfterAccessors.Contains('    procedure SetName(const AValue: string);') and
+        (Length(GapsBefore) = 1) and (GapsBefore[0].Code = 'interface-gap') and GapText.Contains('GetName') and
+        (Implemented = 3) and AfterImplement.Contains('function TCircle.Area(const AScale: Double): Double;') and
+        AfterImplement.Contains('procedure TCircle.SetName(const AValue: string);') and (Length(GapsAfter) = 0) and Linked and
+        (AreaSpots = 3), Format('%d %d %d %d %s %d / %s / %s', [Accessors, Length(GapsBefore), Implemented, Length(GapsAfter),
+        BoolToStr(Linked, True) + ' ' + LinkText + ShapesFile, AreaSpots, GapText, AfterImplement.Replace(sLineBreak, ' | ')]));
+      NavEditor.Text := string.Join(sLineBreak, ['unit Shapes;', 'interface', 'type', '  TPlain = class', '  public',
+        '    procedure Paint;', '    function Size(const AWidth: Integer): Integer;', '  end;', 'implementation', 'end.']);
+      NavEditor.TextPosition := GetPosition(5, 5);
+      var ExtractedOk := Shell.Refactoring.ExtractInterface(NavEditor, 'IPlain');
+      var Extracted := NavEditor.Text;
+      Check('interfaces: extract interface', ExtractedOk and Extracted.Contains('  IPlain = interface') and
+        Extracted.Contains('    function Size(const AWidth: Integer): Integer;') and
+        Extracted.Contains('TPlain = class(TInterfacedObject, IPlain)'), Extracted.Replace(sLineBreak, ' | '));
+      NavEditor.Text := SavedInterfaces;
+    end;
     { symbols and back / forward: TShape.Fill is a symbol; a jump to it, back, forward }
     if Assigned(NavEditor) then
     begin

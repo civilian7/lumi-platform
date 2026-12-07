@@ -7,7 +7,7 @@ interface
 {$REGION 'uses'}
 uses
   System.SysUtils, System.Classes, System.Generics.Collections, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView, Vcl.HintWindow,
-  Insight.Outline, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
+  Insight.Outline, Insight.Interfaces, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeTypes;
@@ -108,8 +108,29 @@ type
     procedure ToggleDeclarationCommand;
     { Delphi's class completion (Shift+Ctrl+C) for the class at the caret (or whose method it is in): empty
       bodies for its methods without one; for properties, the F fields and Get/Set methods their read and
-      write name and the class lacks. How many things were added }
+      write name and the class lacks; the methods of its interfaces it lacks, and the headings of those with
+      another signature made the interface's. In an interface: the Get/Set methods its properties name. How
+      many things were added }
     function CompleteClass(AEditor: TCodeEditor): Integer;
+    { the class part of it (AClassName: the class completed, '' none) }
+    function CompleteClassMembers(AEditor: TCodeEditor; out AClassName: string): Integer;
+    { the types the editor's text can see (its unit's, the open and the project's units', the units they use):
+      a name's declaration and its unit's lines (Insight.Interfaces) }
+    function TypeFinder(AEditor: TCodeEditor): TTypeFinder;
+    { Error Insight for interfaces: a class of the file that lacks its interfaces' methods or has one with
+      another signature ('interface-gap'), an interface of the file that some class of the project implementing
+      it does not match ('interface-implementers') }
+    function InterfaceDiagnostics(AEditor: TCodeEditor; const AFileName: string): TArray<TDiagnostic>;
+    function InterfaceDiagnosticsOf(AEditor: TCodeEditor; const AFileName: string; AOutline: TOutline): TArray<TDiagnostic>;
+    { the project's classes implementing AInterface that lack or differ from its methods: their files and lines,
+      and their names in ANames }
+    function ImplementersBehind(AEditor: TCodeEditor; const AInterface: string; out ANames: TArray<string>): TArray<TCodePlace>;
+    { the class whose declaration is at the line (0-based) given its interfaces' missing methods (and, with
+      ACopyProperties, their properties); how many changes }
+    function ImplementInterfacesAt(AEditor: TCodeEditor; ALine0: Integer; ACopyProperties: Boolean): Integer;
+    { the interface at the line (0-based): every class of the project behind it brought in line (an open unit
+      in its editor, the others on disk); how many classes }
+    function UpdateImplementers(AEditor: TCodeEditor; ALine0: Integer): Integer;
     { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
       not a member after a dot, nor a name this unit declares; the unit added, or '' }
     function CompletionUsesUnit(AEditor: TCodeEditor; const AKeyword: string): string;
@@ -716,6 +737,9 @@ begin
     Exit;
   { the classes of the project (this file as it is in its editor): each one's first base, its methods }
   var TypeNames, TypeBases: TArray<string>;
+  { and each one's kind and the names after its first base (the interfaces a class names) }
+  var TypeKinds: TArray<TOutlineKind> := nil;
+  var TypeInterfaces: TArray<TArray<string>> := nil;
   var Methods: TArray<TMethodAt> := nil;
   var Sources := Shell.ProjectArea.ProjectSources;
   var Seen := False;
@@ -744,6 +768,10 @@ begin
         Base := Trim(Copy(Detail, Pos('(', Detail) + 1, Pos(')', Detail) - Pos('(', Detail) - 1).Split([','])[0]);
       TypeNames := TypeNames + [TypeNode.Name];
       TypeBases := TypeBases + [Base];
+      TypeKinds := TypeKinds + [TypeNode.Kind];
+      var AllBases := Insight.Interfaces.TypeBases(TypeNode.Detail);
+      { the names after the first base }
+      TypeInterfaces := TypeInterfaces + [Copy(AllBases, 1, MaxInt)];
       for var Member := 0 to TypeNode.Count - 1 do
         if TypeNode[Member].Kind = okMethod then
         begin
@@ -788,12 +816,83 @@ begin
         Current := BaseOf(Current);
       end;
     end;
+  var KindOf := function(const AType: string; out AKind: TOutlineKind): Boolean
+    begin
+      Result := False;
+      for var Index := 0 to High(TypeNames) do
+        if SameText(TypeNames[Index], AType) then
+        begin
+          AKind := TypeKinds[Index];
+          Exit(True);
+        end;
+    end;
+  { the project's interfaces a class implements: the ones it and its ancestors name, and those they descend from }
+  var InterfacesOf := function(const AClass: string): TArray<string>
+    begin
+      Result := nil;
+      var Pending: TArray<string> := nil;
+      var Current := AClass;
+      for var Depth := 1 to 16 do
+      begin
+        if Current = '' then
+          Break;
+        for var Index := 0 to High(TypeNames) do
+          if SameText(TypeNames[Index], Current) and (TypeKinds[Index] = okClass) then
+            Pending := Pending + TypeInterfaces[Index];
+        Current := BaseOf(Current);
+      end;
+      while Length(Pending) > 0 do
+      begin
+        var Name := Pending[0];
+        Delete(Pending, 0, 1);
+        var Kind: TOutlineKind;
+        if not KindOf(Name, Kind) or (Kind <> okInterface) then
+          Continue;
+        var Seen := False;
+        for var Known in Result do
+          if SameText(Known, Name) then
+            Seen := True;
+        if Seen then
+          Continue;
+        Result := Result + [Name];
+        var Parent := BaseOf(Name);
+        if Parent <> '' then
+          Pending := Pending + [Parent];
+      end;
+    end;
   var Outline := Outlines.Outline(AFileName, AEditor.Text);
   for var Method in Methods do
   begin
     if not SameText(Method.Place.FileName, AFileName) then
       Continue;
     var Mark := Default(TOverrideMark);
+    var MethodKind: TOutlineKind;
+    KindOf(Method.TypeName, MethodKind);
+    { a class's method: the interface methods it implements }
+    if MethodKind = okClass then
+      for var InterfaceName in InterfacesOf(Method.TypeName) do
+      begin
+        var At := MethodOf(InterfaceName, Method.Name);
+        if At >= 0 then
+        begin
+          Mark.Implements := Mark.Implements + [Methods[At].TypeName + '.' + Methods[At].Name];
+          Mark.ImplementsPlaces := Mark.ImplementsPlaces + [Methods[At].Place];
+        end;
+      end
+    { an interface's method: the classes' methods implementing it }
+    else if MethodKind = okInterface then
+      for var Other in Methods do
+      begin
+        var OtherKind: TOutlineKind;
+        if not SameText(Other.Name, Method.Name) or not KindOf(Other.TypeName, OtherKind) or (OtherKind <> okClass) then
+          Continue;
+        for var InterfaceName in InterfacesOf(Other.TypeName) do
+          if SameText(InterfaceName, Method.TypeName) then
+          begin
+            Mark.ImplementedBy := Mark.ImplementedBy + [Other.TypeName + '.' + Other.Name];
+            Mark.ImplementedPlaces := Mark.ImplementedPlaces + [Other.Place];
+          end;
+      end;
     Mark.TypeName := Method.TypeName;
     { the ancestor's that it overrides: the nearest one that declares it }
     if Method.IsOverride then
@@ -820,7 +919,8 @@ begin
         Mark.Overridden := Mark.Overridden + [Other.TypeName + '.' + Other.Name];
         Mark.OverriddenPlaces := Mark.OverriddenPlaces + [Other.Place];
       end;
-    if (Length(Mark.Overrides) = 0) and (Length(Mark.Overridden) = 0) then
+    if (Length(Mark.Overrides) = 0) and (Length(Mark.Overridden) = 0) and (Length(Mark.Implements) = 0) and
+      (Length(Mark.ImplementedBy) = 0) then
       Continue;
     { at the declaration and at the implementation }
     Mark.Line0 := Method.Place.Line - 1;
@@ -843,13 +943,17 @@ begin
   begin
     var Glyph: TEditorLineGlyph;
     Glyph.Line := Mark.Line0;
-    Glyph.Overrides := Length(Mark.Overrides) > 0;
-    Glyph.Overridden := Length(Mark.Overridden) > 0;
+    Glyph.Overrides := (Length(Mark.Overrides) > 0) or (Length(Mark.Implements) > 0);
+    Glyph.Overridden := (Length(Mark.Overridden) > 0) or (Length(Mark.ImplementedBy) > 0);
     var Hints: TArray<string> := nil;
-    if Glyph.Overrides then
+    if Length(Mark.Overrides) > 0 then
       Hints := Hints + [Format(SRes(@SOverridesMethod), [string.Join(', ', Mark.Overrides)])];
-    if Glyph.Overridden then
+    if Length(Mark.Implements) > 0 then
+      Hints := Hints + [Format(SRes(@SImplementsMethod), [string.Join(', ', Mark.Implements)])];
+    if Length(Mark.Overridden) > 0 then
       Hints := Hints + [Format(SRes(@SOverriddenIn), [string.Join(', ', Mark.Overridden)])];
+    if Length(Mark.ImplementedBy) > 0 then
+      Hints := Hints + [Format(SRes(@SImplementedIn), [string.Join(', ', Mark.ImplementedBy)])];
     Glyph.Hint := string.Join(sLineBreak, Hints);
     Glyphs := Glyphs + [Glyph];
   end;
@@ -868,8 +972,8 @@ begin
     if Mark.Line0 <> ALine then
       Continue;
     var Popup := TPopupMenu.Create(Shell);
-    var Titles := Mark.Overrides + Mark.Overridden;
-    var Places := Mark.OverridePlaces + Mark.OverriddenPlaces;
+    var Titles := Mark.Overrides + Mark.Implements + Mark.Overridden + Mark.ImplementedBy;
+    var Places := Mark.OverridePlaces + Mark.ImplementsPlaces + Mark.OverriddenPlaces + Mark.ImplementedPlaces;
     for var Index := 0 to High(Titles) do
       Popup.AddItem(Titles[Index], GoToPlaceHandler(Shell, Places[Index]));
     Popup.AddSeparator;
@@ -1735,6 +1839,35 @@ end;
 function TIdeCodeInsight.CompleteClass(AEditor: TCodeEditor): Integer;
 begin
   Result := 0;
+  if AEditor = nil then
+    Exit;
+
+  { in an interface: the accessors its properties name }
+  var Added: Integer;
+  var WithAccessors := CompleteInterfaceAccessors(AEditor.Text, AEditor.TextPosition.Line + 1, Added);
+  if Added > 0 then
+  begin
+    ReplaceEditorText(AEditor, WithAccessors);
+    Exit(Added);
+  end;
+
+  { in a class: its own members, then what its interfaces ask for }
+  var ClassName: string;
+  Result := CompleteClassMembers(AEditor, ClassName);
+  if ClassName = '' then
+    Exit;
+  var Implemented := ImplementInterfaces(AEditor.Text, ClassName, TypeFinder(AEditor), False, Added);
+  if Added > 0 then
+  begin
+    ReplaceEditorText(AEditor, Implemented);
+    Inc(Result, Added);
+  end;
+end;
+
+function TIdeCodeInsight.CompleteClassMembers(AEditor: TCodeEditor; out AClassName: string): Integer;
+begin
+  Result := 0;
+  AClassName := '';
   var Outline := ParseOutline(AEditor.Text);
   try
     var CaretLine := AEditor.TextPosition.Line + 1;
@@ -1753,6 +1886,7 @@ begin
     if (ClassNode = nil) or (ClassNode.Kind <> okClass) then
       Exit;
     var ClassName := ClassNode.Name;
+    AClassName := ClassName;
     var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
     var ClassIndent := Copy(Lines[ClassNode.Line - 1], 1, Length(Lines[ClassNode.Line - 1]) - Length(TrimLeft(Lines[ClassNode.Line - 1])));
     { the declarations to add to the class (private part) and the bodies to add (implementation) }
@@ -1863,6 +1997,165 @@ begin
     end;
   finally
     Outline.Free;
+  end;
+end;
+
+function TIdeCodeInsight.TypeFinder(AEditor: TCodeEditor): TTypeFinder;
+begin
+  var Start := KnownOutlines(AEditor);
+  Result := function(const AName: string; out ALines: TArray<string>): TOutlineNode
+    begin
+      ALines := nil;
+      var FoundIn: TOutline;
+      Result := FindTypeDeep(AName, Start, FoundIn);
+      if Assigned(Result) then
+        ALines := UnitLines(FoundIn.UnitName);
+    end;
+end;
+
+function TIdeCodeInsight.ImplementersBehind(AEditor: TCodeEditor; const AInterface: string;
+  out ANames: TArray<string>): TArray<TCodePlace>;
+begin
+  Result := nil;
+  ANames := nil;
+  var Find := TypeFinder(AEditor);
+  for var Source in Shell.ProjectArea.ProjectSources do
+  begin
+    var Outline := Outlines.Outline(Source.FileName, Shell.UnitText(Source.FileName));
+    for var TypeNode in Outline.Types do
+    begin
+      { a class naming more than its ancestor }
+      if (TypeNode.Kind <> okClass) or (Length(TypeBases(TypeNode.Detail)) < 2) then
+        Continue;
+      var Behind := False;
+      for var Gap in InterfaceGaps(TypeNode, Find) do
+        if SameText(Gap.InterfaceName, AInterface) then
+          Behind := True;
+      if not Behind then
+        Continue;
+      var Place: TCodePlace;
+      Place.FileName := Source.FileName;
+      Place.Line := TypeNode.Line;
+      Place.Column := TypeNode.Column;
+      Result := Result + [Place];
+      ANames := ANames + [TypeNode.Name];
+    end;
+  end;
+end;
+
+function TIdeCodeInsight.InterfaceDiagnostics(AEditor: TCodeEditor; const AFileName: string): TArray<TDiagnostic>;
+begin
+  Result := nil;
+  if not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
+    Exit;
+
+  { its own outline: the cache's entry for the file may be made again from another text (the file's tab or disk,
+    when this editor is not its tab) while the project's outlines are looked through }
+  var Outline := ParseOutline(AEditor.Text);
+  try
+    Result := InterfaceDiagnosticsOf(AEditor, AFileName, Outline);
+  finally
+    Outline.Free;
+  end;
+end;
+
+function TIdeCodeInsight.InterfaceDiagnosticsOf(AEditor: TCodeEditor; const AFileName: string;
+  AOutline: TOutline): TArray<TDiagnostic>;
+begin
+  Result := nil;
+  var Find := TypeFinder(AEditor);
+  for var TypeNode in AOutline.Types do
+  begin
+    var Message_ := '';
+    var Code := '';
+    if (TypeNode.Kind = okClass) and (Length(TypeBases(TypeNode.Detail)) >= 2) then
+    begin
+      var Names: TArray<string> := nil;
+      for var Gap in InterfaceGaps(TypeNode, Find) do
+      begin
+        var MemberName := Gap.InterfaceName + '.' + Gap.Member.Name;
+        Names := Names + [if Gap.Kind = igDifferent then Format(SRes(@SInterfaceMemberDifferent), [MemberName]) else MemberName];
+      end;
+      if Length(Names) > 0 then
+      begin
+        Message_ := Format(SRes(@SInterfaceGaps), [TypeNode.Name, string.Join(', ', Names)]);
+        Code := 'interface-gap';
+      end;
+    end
+    else if TypeNode.Kind = okInterface then
+    begin
+      var Names: TArray<string>;
+      var Places := ImplementersBehind(AEditor, TypeNode.Name, Names);
+      { the classes of this very file are marked at themselves }
+      var Elsewhere: TArray<string> := nil;
+      for var Index := 0 to High(Places) do
+        if not SameText(Places[Index].FileName, AFileName) then
+          Elsewhere := Elsewhere + [Names[Index]];
+      if Length(Elsewhere) > 0 then
+      begin
+        Message_ := Format(SRes(@SInterfaceImplementersBehind), [string.Join(', ', Elsewhere)]);
+        Code := 'interface-implementers';
+      end;
+    end;
+    if Message_ = '' then
+      Continue;
+
+    var Diagnostic: TDiagnostic;
+    Diagnostic.FileName := AFileName;
+    Diagnostic.Line := TypeNode.Line;
+    Diagnostic.Column := TypeNode.Column;
+    Diagnostic.Severity := 'warning';
+    Diagnostic.Message := Message_;
+    Diagnostic.Code := Code;
+    Result := Result + [Diagnostic];
+  end;
+end;
+
+function TIdeCodeInsight.ImplementInterfacesAt(AEditor: TCodeEditor; ALine0: Integer; ACopyProperties: Boolean): Integer;
+begin
+  Result := 0;
+  var Outline := ParseOutline(AEditor.Text);
+  try
+    var ClassName := '';
+    for var TypeNode in Outline.Types do
+      if (TypeNode.Kind = okClass) and (TypeNode.Line <= ALine0 + 1) and (TypeNode.EndLine >= ALine0 + 1) then
+        ClassName := TypeNode.Name;
+    if ClassName = '' then
+      Exit;
+    var Implemented := ImplementInterfaces(AEditor.Text, ClassName, TypeFinder(AEditor), ACopyProperties, Result);
+    if Result > 0 then
+      ReplaceEditorText(AEditor, Implemented);
+  finally
+    Outline.Free;
+  end;
+end;
+
+function TIdeCodeInsight.UpdateImplementers(AEditor: TCodeEditor; ALine0: Integer): Integer;
+begin
+  Result := 0;
+  var InterfaceName := '';
+  var Outline := ParseOutline(AEditor.Text);
+  try
+    for var TypeNode in Outline.Types do
+      if (TypeNode.Kind = okInterface) and (TypeNode.Line <= ALine0 + 1) and (TypeNode.EndLine >= ALine0 + 1) then
+        InterfaceName := TypeNode.Name;
+  finally
+    Outline.Free;
+  end;
+  if InterfaceName = '' then
+    Exit;
+
+  var Names: TArray<string>;
+  var Places := ImplementersBehind(AEditor, InterfaceName, Names);
+  var Find := TypeFinder(AEditor);
+  for var Index := 0 to High(Places) do
+  begin
+    var Added: Integer;
+    var Text := ImplementInterfaces(Shell.UnitText(Places[Index].FileName), Names[Index], Find, False, Added);
+    if Added = 0 then
+      Continue;
+    Shell.SetUnitText(Places[Index].FileName, Text, False);
+    Inc(Result);
   end;
 end;
 

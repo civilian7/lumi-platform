@@ -215,6 +215,36 @@
           }
         }
       }
+    },
+    "refactor.extractInterfaceAt": {
+      "description": "Extract an interface from the class at a place: its public methods and the properties read and written through methods",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          },
+          "line": {
+            "type": "integer",
+            "description": "from 1; none: the caret's"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "boolean"
+          }
+        }
+      }
     }
   },
   "interface": {

@@ -197,6 +197,15 @@ resourcestring
   SXmlDocRemarks = '설명';
   SOverridesMethod = '재정의: %s';
   SOverriddenIn = '재정의한 곳: %s';
+  SImplementsMethod = '구현: %s';
+  SImplementedIn = '구현한 곳: %s';
+  SInterfaceGaps = '%s 에 없거나 다른 인터페이스 멤버: %s';
+  SInterfaceMemberDifferent = '%s(시그니처 다름)';
+  SInterfaceImplementersBehind = '이 인터페이스를 구현하는 클래스 중 맞지 않는 것: %s';
+  SFixImplementInterface = '인터페이스 멤버 구현';
+  SFixImplementInterfaceProperties = '인터페이스 멤버와 프로퍼티 구현';
+  SFixUpdateImplementers = '구현 클래스 모두 맞추기';
+  SPromptInterfaceName = '인터페이스 이름';
   SOptionsTheme = '테마';
   SHideNonVisual = '비시각 컴포넌트 숨기기';
   SPromptMethodName = '메서드 이름';
@@ -208,7 +217,6 @@ resourcestring
   SSafeDeleteUsed = '%s 은(는) %d곳에서 쓰여 지우지 않았습니다(처음: %s)';
   SSafeDeleted = '%s 을(를) 지웠습니다';
   SIntroduceFieldNoType = '%s 의 형을 알 수 없어 필드를 만들지 않았습니다';
-  SPromptInterfaceName = '인터페이스 이름';
   SMoveMemberOverride = '%s 은(는) override 라 상위 클래스로 올릴 수 없습니다';
   SMoveMemberNoTarget = '%s 을(를) 옮길 클래스가 이 유닛에 없습니다';
   SPromptParameters = '매개변수';
@@ -682,7 +690,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..647] of TResStringItem = (
+  IdeStringItems: array[0..655] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -866,6 +874,15 @@ const
     (Res: @SXmlDocRemarks; Name: 'SXmlDocRemarks'),
     (Res: @SOverridesMethod; Name: 'SOverridesMethod'),
     (Res: @SOverriddenIn; Name: 'SOverriddenIn'),
+    (Res: @SImplementsMethod; Name: 'SImplementsMethod'),
+    (Res: @SImplementedIn; Name: 'SImplementedIn'),
+    (Res: @SInterfaceGaps; Name: 'SInterfaceGaps'),
+    (Res: @SInterfaceMemberDifferent; Name: 'SInterfaceMemberDifferent'),
+    (Res: @SInterfaceImplementersBehind; Name: 'SInterfaceImplementersBehind'),
+    (Res: @SFixImplementInterface; Name: 'SFixImplementInterface'),
+    (Res: @SFixImplementInterfaceProperties; Name: 'SFixImplementInterfaceProperties'),
+    (Res: @SFixUpdateImplementers; Name: 'SFixUpdateImplementers'),
+    (Res: @SPromptInterfaceName; Name: 'SPromptInterfaceName'),
     (Res: @SOptionsTheme; Name: 'SOptionsTheme'),
     (Res: @SHideNonVisual; Name: 'SHideNonVisual'),
     (Res: @SPromptMethodName; Name: 'SPromptMethodName'),
@@ -877,7 +894,6 @@ const
     (Res: @SSafeDeleteUsed; Name: 'SSafeDeleteUsed'),
     (Res: @SSafeDeleted; Name: 'SSafeDeleted'),
     (Res: @SIntroduceFieldNoType; Name: 'SIntroduceFieldNoType'),
-    (Res: @SPromptInterfaceName; Name: 'SPromptInterfaceName'),
     (Res: @SMoveMemberOverride; Name: 'SMoveMemberOverride'),
     (Res: @SMoveMemberNoTarget; Name: 'SMoveMemberNoTarget'),
     (Res: @SPromptParameters; Name: 'SPromptParameters'),

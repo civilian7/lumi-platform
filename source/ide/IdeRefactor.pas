@@ -98,7 +98,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, System.UITypes, Vcl.ListBox, Vcl.Edit, Vcl.Labels, Insight.Lexer, Insight.Outline, Vcl.Lang,
+  System.IOUtils, System.Math, System.UITypes, Vcl.ListBox, Vcl.Edit, Vcl.Labels, Insight.Lexer, Insight.Outline, Insight.Interfaces, Vcl.Lang,
   Vcl.InputDialog, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -421,6 +421,17 @@ begin
   end;
 end;
 
+{ is the line in the declaration of one of AOwners (but AOwner, which is checked by its file) in this unit's outline }
+function InOwnerDeclaration(AOwn: TOutline; const AOwners: TArray<TOutlineNode>; AOwner: TOutlineNode; ALine: Integer): Boolean;
+begin
+  Result := False;
+  for var TypeNode in AOwn.Types do
+    for var Each in AOwners do
+      if (Each <> AOwner) and SameText(Each.Name, TypeNode.Name) and (Each.Kind = TypeNode.Kind) and
+        (ALine >= TypeNode.Line) and (ALine <= TypeNode.EndLine) then
+        Exit(True);
+end;
+
 function TIdeRefactor.RenameSpots(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition; out AOldName: string;
   out AFormHandler: Boolean): TArray<TRenameSpot>;
 begin
@@ -441,6 +452,76 @@ begin
     (Node.Parent.Kind in [okClass, okRecord, okInterface]) then
     Owner := Node.Parent;
   var DeclUnit := Shell.CodeInsight.Outlines.Outline(DeclFile, Shell.UnitText(DeclFile)).UnitName;
+  { an interface's method or property and the classes' implementing it are one name: renamed together, from
+    either side (the interfaces the class implements, the classes implementing the interface, and so on) }
+  var Owners: TArray<TOutlineNode> := nil;
+  if Assigned(Owner) then
+    Owners := [Owner];
+  if Assigned(Owner) and (Node.Kind in [okMethod, okProperty]) then
+  begin
+    var Known := Shell.ContextOfFile(DeclFile).Known;
+    var Find: TTypeFinder := function(const AName: string; out ALines: TArray<string>): TOutlineNode
+      begin
+        ALines := nil;
+        Result := nil;
+        for var Outline in Known do
+          if Result = nil then
+            Result := Outline.FindType(AName);
+      end;
+    var Implements := function(AClass, AInterface: TOutlineNode): Boolean
+      begin
+        Result := False;
+        for var Named in ClassInterfaces(AClass, Find) do
+        begin
+          var NamedLines: TArray<string>;
+          var Current := Find(Named, NamedLines);
+          { the named interface or one it descends from }
+          for var Depth := 1 to 16 do
+          begin
+            if Current = nil then
+              Break;
+            if Current = AInterface then
+              Exit(True);
+            var Bases := TypeBases(Current.Detail);
+            Current := if Length(Bases) > 0 then Find(Bases[0], NamedLines) else nil;
+          end;
+        end;
+      end;
+    var Changed := True;
+    while Changed do
+    begin
+      Changed := False;
+      for var Outline in Known do
+        for var Candidate in Outline.Types do
+        begin
+          if not (Candidate.Kind in [okClass, okInterface]) or ((Candidate.Find(AOldName, okMethod) = nil) and
+            (Candidate.Find(AOldName, okProperty) = nil)) then
+            Continue;
+          var Related := False;
+          var Already := False;
+          for var Existing in Owners do
+          begin
+            if Existing = Candidate then
+              Already := True;
+            if ((Candidate.Kind = okInterface) and (Existing.Kind = okClass) and Implements(Existing, Candidate)) or
+              ((Candidate.Kind = okClass) and (Existing.Kind = okInterface) and Implements(Candidate, Existing)) then
+              Related := True;
+          end;
+          if Related and not Already then
+          begin
+            Owners := Owners + [Candidate];
+            Changed := True;
+          end;
+        end;
+    end;
+  end;
+  var OwnedBy := function(const AContext: TCodeContext; const ATypeName: string): Boolean
+    begin
+      Result := False;
+      for var Each in Owners do
+        if IsTypeOrDescendant(AContext, ATypeName, Each.Name) then
+          Exit(True);
+    end;
   if Assigned(Owner) then
     for var Open in Shell.FormDesigner.Designs do
       if SameText(Open.Designed.FormClassName, Owner.Name) then
@@ -467,7 +548,10 @@ begin
         (Token.Line <= Owner.EndLine) then
         { in the class's declaration }
         Take := True
-      else if AfterDot and (Before.Kind = tkIdentifier) and IsTypeOrDescendant(Context, Before.Text, Owner.Name) and
+      else if not AfterDot and InOwnerDeclaration(Own, Owners, Owner, Token.Line) then
+        { in the declaration of an interface or class it goes with }
+        Take := True
+      else if AfterDot and (Before.Kind = tkIdentifier) and OwnedBy(Context, Before.Text) and
         (Index > 2) and not Tokens[Index - 3].IsWord('.') then
         { TClass.Name (a method's heading, a class member's use) }
         Take := True
@@ -476,7 +560,7 @@ begin
         { X.Name: X's type is the class or a descendant }
         var LineText := Context.Lines[Token.Line - 1];
         var Chain := ChainBefore(LineText, Token.Column - 1);
-        Take := IsTypeOrDescendant(Context, Shell.ChainTypeIn(Context, Chain, Token.Line), Owner.Name);
+        Take := OwnedBy(Context, Shell.ChainTypeIn(Context, Chain, Token.Line));
       end
       else
         { bare, inside a method of the class or a descendant }
@@ -484,7 +568,7 @@ begin
         begin
           var Body := Own.Root[Routine];
           if (Body.Kind = okRoutine) and (Body.Line <= Token.Line) and (Body.EndLine >= Token.Line) and (Pos('.', Body.Name) > 0) and
-            IsTypeOrDescendant(Context, Copy(Body.Name, 1, LastDelimiter('.', Body.Name) - 1), Owner.Name) then
+            OwnedBy(Context, Copy(Body.Name, 1, LastDelimiter('.', Body.Name) - 1)) then
             Take := True;
         end;
       if not Take then
@@ -1246,41 +1330,18 @@ begin
   Result := False;
   if (AEditor = nil) or not IsValidIdent(AName) then
     Exit;
-  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
-  var Outline := ParseOutline(string.Join(#10, Lines));
+  var Outline := ParseOutline(AEditor.Text);
   try
     var ClassNode := Shell.ClassAtCaret(AEditor, Outline);
     if ClassNode = nil then
       Exit;
-    var ClassLine := ClassNode.Line - 1;
-    var Indent := Copy(Lines[ClassLine], 1, Length(Lines[ClassLine]) - Length(TrimLeft(Lines[ClassLine])));
-    var Methods: TArray<string> := nil;
-    for var Index := 0 to ClassNode.Count - 1 do
-    begin
-      var Member := ClassNode[Index];
-      var Text := Trim(Lines[Member.Line - 1]);
-      if (Member.Kind = okMethod) and (Member.Visibility in [vNone, vPublic, vPublished]) and not Member.IsClassMember and
-        (Text.StartsWith('procedure') or Text.StartsWith('function')) then
-        Methods := Methods + [Indent + '  ' + InterfaceDeclaration(Text)];
-    end;
-    if Methods = nil then
-      Exit;
+    { the public methods and the properties read and written through methods (Insight.Interfaces) }
     var Guid: TGUID;
     CreateGUID(Guid);
-    var Block: TArray<string> := [Indent + AName + ' = interface', Indent + '  [''' + GUIDToString(Guid) + ''']'];
-    Block := Block + Methods + [Indent + 'end;', ''];
-    { the class implements it: after its ancestor, else TInterfacedObject first }
-    var Heading := Lines[ClassLine];
-    var Close := Pos(')', Heading);
-    if (Pos('(', Heading) > 0) and (Close > 0) then
-      Lines[ClassLine] := Copy(Heading, 1, Close - 1) + ', ' + AName + Copy(Heading, Close, MaxInt)
-    else
-    begin
-      var At := Pos('class', LowerCase(Heading));
-      Lines[ClassLine] := Copy(Heading, 1, At + 4) + '(TInterfacedObject, ' + AName + ')' + Copy(Heading, At + 5, MaxInt);
-    end;
-    Insert(Block, Lines, ClassLine);
-    ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+    var Extracted := Insight.Interfaces.ExtractInterface(AEditor.Text, ClassNode.Name, AName, GUIDToString(Guid), []);
+    if Extracted = '' then
+      Exit;
+    ReplaceEditorText(AEditor, Extracted);
     Result := True;
   finally
     Outline.Free;

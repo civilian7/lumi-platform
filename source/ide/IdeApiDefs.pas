@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..556] of TApiMethod = (
+  Methods: array[0..561] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -354,6 +354,12 @@ const
     (Id: 'insight.hover'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
       'ine":{"type":"integer","description":"from 1; none: the caret''s"},"column":{"type":"integer","descri' +
       'ption":"from 1"}}}'),
+    (Id: 'insight.implementInterfaces'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
+      'ine":{"type":"integer","description":"a line of the class declaration, from 1; none: the caret''s"},"' +
+      'properties":{"type":"string","description":"true: the interfaces'' properties too"}}}'),
+    (Id: 'insight.interfaceGaps'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"}}}'),
+    (Id: 'insight.interfaceLinks'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
+      'ine":{"type":"integer","description":"from 1; none: the caret''s"}}}'),
     (Id: 'insight.outline'; Schema: '{"type":"object","properties":{"path":{"type":"string"}}}'),
     (Id: 'insight.parameterHint'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
       'ine":{"type":"integer","description":"from 1; none: the caret''s"},"column":{"type":"integer","descri' +
@@ -361,6 +367,9 @@ const
     (Id: 'insight.references'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
       'ine":{"type":"integer","description":"from 1; none: the caret''s"},"column":{"type":"integer","descri' +
       'ption":"from 1"}}}'),
+    (Id: 'insight.updateImplementers'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
+      'ine":{"type":"integer","description":"a line of the interface declaration, from 1; none: the caret''s' +
+      '"}}}'),
     (Id: 'inspector.valueRect'; Schema: '{"type":"object","properties":{"name":{"type":"string"},"page":{"type":"string","description":"prope' +
       'rties or events: the inspector turned to that page first (none: as it is)"}},"required":["name"]}'),
     (Id: 'keyboard.bindings'; Schema: ''),
@@ -492,6 +501,9 @@ const
     (Id: 'refactor.encapsulateField'; Schema: ''),
     (Id: 'refactor.extractConstant'; Schema: ''),
     (Id: 'refactor.extractInterface'; Schema: ''),
+    (Id: 'refactor.extractInterfaceAt'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
+      'ine":{"type":"integer","description":"from 1; none: the caret''s"},"name":{"type":"string"}},"require' +
+      'd":["name"]}'),
     (Id: 'refactor.extractMethod'; Schema: ''),
     (Id: 'refactor.extractResourceString'; Schema: ''),
     (Id: 'refactor.extractSuperclass'; Schema: ''),

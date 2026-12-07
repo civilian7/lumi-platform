@@ -1,4 +1,4 @@
-unit IdeInsightApi;
+﻿unit IdeInsightApi;
 
 { The open API's sixth stage (ToolsAPI v2): the editor's extension points - code insight asked at a place
   (completions, the hint, the declaration, the references, the parameter hint, the outline, the file's problems),
@@ -37,7 +37,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, System.TypInfo, System.Generics.Collections, System.JsonDataObjects, Vcl.TextEditor.Utils, Insight.Outline,
+  System.Math, System.TypInfo, System.Generics.Collections, System.JsonDataObjects, Vcl.TextEditor.Utils, Insight.Outline, Insight.Interfaces,
   Vcl.Base.Forms, Vcl.Commands, Vcl.IdeServices, IdeShell;
 {$ENDREGION}
 
@@ -265,6 +265,70 @@ begin
           Argument])
       else
         ACall.ResultDoc := JsonObjectOf(['found', False]);
+    end, 'editor', '', '', '', Shell);
+  RegisterCommand('insight.interfaceGaps', function: string begin Result := 'What the classes of a file lack of their interfaces'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Editor := Shell.ModuleApi.EditorOf(ACall.ArgText('path'));
+      var Path := Shell.ModuleApi.PathOf(Editor);
+      var Outline := Shell.CodeInsight.Outlines.Outline(Path, Editor.Text);
+      var Find := Shell.CodeInsight.TypeFinder(Editor);
+      var Gaps := TJsonArray.Create;
+      for var TypeNode in Outline.Types do
+        if TypeNode.Kind = okClass then
+          for var Gap in InterfaceGaps(TypeNode, Find) do
+            Gaps.Add(JsonObjectOf(['class', TypeNode.Name, 'line', TypeNode.Line, 'interface', Gap.InterfaceName,
+              'member', Gap.Member.Name, 'signature', Gap.Member.Detail, 'kind',
+              if Gap.Kind = igDifferent then 'different' else 'missing']));
+      ACall.ResultDoc := JsonObjectOf(['gaps', Gaps]);
+    end, 'editor', '', '', '', Shell);
+  RegisterCommand('insight.implementInterfaces', function: string begin Result := 'Give a class what its interfaces ask for'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Editor := Shell.ModuleApi.EditorOf(ACall.ArgText('path'));
+      var Changes := Shell.CodeInsight.ImplementInterfacesAt(Editor, PlaceArg(Editor, ACall).Line,
+        SameText(ACall.ArgText('properties'), 'true'));
+      ACall.ResultDoc := JsonObjectOf(['changes', Changes]);
+    end, 'editor', '', '', '', Shell);
+  RegisterCommand('insight.updateImplementers', function: string begin Result := 'Bring the classes implementing an interface in line with it'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Editor := Shell.ModuleApi.EditorOf(ACall.ArgText('path'));
+      ACall.ResultDoc := JsonObjectOf(['classes', Shell.CodeInsight.UpdateImplementers(Editor, PlaceArg(Editor, ACall).Line)]);
+    end, 'editor', '', '', '', Shell);
+  RegisterCommand('insight.interfaceLinks', function: string begin Result := 'The interface methods a method implements, the methods implementing it'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Editor := Shell.ModuleApi.EditorOf(ACall.ArgText('path'));
+      var Path := Shell.ModuleApi.PathOf(Editor);
+      var Line0 := PlaceArg(Editor, ACall).Line;
+      var PlacesDoc := function(const ANames: TArray<string>; const APlaces: TArray<TCodePlace>): TJsonArray
+        begin
+          Result := TJsonArray.Create;
+          for var Index := 0 to High(ANames) do
+            Result.Add(JsonObjectOf(['name', ANames[Index], 'file', APlaces[Index].FileName, 'line', APlaces[Index].Line]));
+        end;
+      var Implements: TJsonArray := nil;
+      var ImplementedBy: TJsonArray := nil;
+      for var Mark in Shell.CodeInsight.OverrideMarks(Editor, Path) do
+        if (Mark.Line0 = Line0) and (Implements = nil) then
+        begin
+          Implements := PlacesDoc(Mark.Implements, Mark.ImplementsPlaces);
+          ImplementedBy := PlacesDoc(Mark.ImplementedBy, Mark.ImplementedPlaces);
+        end;
+      if Implements = nil then
+      begin
+        Implements := TJsonArray.Create;
+        ImplementedBy := TJsonArray.Create;
+      end;
+      ACall.ResultDoc := JsonObjectOf(['implements', Implements, 'implementedBy', ImplementedBy]);
+    end, 'editor', '', '', '', Shell);
+  RegisterCommand('refactor.extractInterfaceAt', function: string begin Result := 'Extract an interface from the class at a place'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Editor := Shell.ModuleApi.EditorOf(ACall.ArgText('path'));
+      Editor.TextPosition := PlaceArg(Editor, ACall);
+      ACall.ResultDoc := JsonObjectOf(['done', Shell.Refactoring.ExtractInterface(Editor, ACall.ArgText('name'))]);
     end, 'editor', '', '', '', Shell);
   RegisterCommand('insight.outline', function: string begin Result := 'A file''s outline'; end,
     procedure(ACall: TCommandCall)

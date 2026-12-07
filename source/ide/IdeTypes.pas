@@ -104,6 +104,10 @@ type
     TypeName: string;
     Overrides, Overridden: TArray<string>;
     OverridePlaces, OverriddenPlaces: TArray<TCodePlace>;
+    { an interface method: the classes' methods implementing it; a class's method: the interface methods it
+      implements }
+    Implements, ImplementedBy: TArray<string>;
+    ImplementsPlaces, ImplementedPlaces: TArray<TCodePlace>;
   end;
 
   TRenameSpot = record

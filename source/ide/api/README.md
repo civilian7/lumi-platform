@@ -350,9 +350,13 @@ Arguments: `name: type`, `?` when optional.
 | `insight.complete` | Completions at a place (the caret moves there) | path: string?, line: integer?, column: integer?, limit: integer? | typed: string?, items: array? |
 | `insight.definition` | The declaration of the name at a place | path: string?, line: integer?, column: integer? | found: boolean?, file: string?, line: integer?, column: integer?, name: string?, detail: string? |
 | `insight.hover` | The hint at a place: the declaration, the providers' hints | path: string?, line: integer?, column: integer? |  |
+| `insight.implementInterfaces` | Give the class at a place what its interfaces ask for: the missing methods declared with empty bodies, the headings of those with another signature made the interface's | path: string?, line: integer?, properties: string? | changes: integer? |
+| `insight.interfaceGaps` | What the classes of a file lack of their interfaces (missing methods, methods with another signature) | path: string? | gaps: array? |
+| `insight.interfaceLinks` | For the method declared or implemented at a line: the interface methods it implements, or the classes' methods implementing it | path: string?, line: integer? | implements: array?, implementedBy: array? |
 | `insight.outline` | A file's outline: types, routines, their members | path: string? | unit: string?, nodes: array? |
 | `insight.parameterHint` | The parameter hint at a place (the caret moves there) | path: string?, line: integer?, column: integer? | found: boolean?, signature: string?, parameter: string?, index: integer? |
 | `insight.references` | The places of the name at a place, across the project | path: string?, line: integer?, column: integer? | name: string?, places: array? |
+| `insight.updateImplementers` | Bring every class of the project implementing the interface at a place in line with it | path: string?, line: integer? | classes: integer? |
 
 | Event | Data |
 |---|---|
@@ -537,6 +541,7 @@ Arguments: `name: type`, `?` when optional.
 | `refactor.encapsulateField` | Encapsulate Field |  |  |
 | `refactor.extractConstant` | Extract Constant |  |  |
 | `refactor.extractInterface` | Extract Interface |  |  |
+| `refactor.extractInterfaceAt` | Extract an interface from the class at a place: its public methods and the properties read and written through methods | path: string?, line: integer?, name: string | done: boolean? |
 | `refactor.extractMethod` | Extract Method |  |  |
 | `refactor.extractResourceString` | Extract Resource String |  |  |
 | `refactor.extractSuperclass` | Extract Superclass |  |  |

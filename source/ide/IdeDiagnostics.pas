@@ -373,6 +373,8 @@ begin
       Diagnostic.Code := Inspection.Kind;
       Kept := Kept + [Diagnostic];
     end;
+  { a class behind its interfaces, an interface its classes are behind }
+  Kept := Kept + Shell.CodeInsight.InterfaceDiagnostics(AEditor, AFileName);
   { the plugins' providers for the file (ICodeInsightProvider) }
   Kept := Kept + PluginDiagnosticItems(AFileName, AEditor.Text);
   QuickDiagnostics := Kept;
@@ -531,6 +533,12 @@ begin
       IdeFix(PlainCaption(SRes(@SCmdRefactorDeclareField)), 'field:' + Place)];
     Exit;
   end;
+  { a class behind its interfaces: implement what they ask (and their properties); an interface: its classes }
+  if ADiagnostic.Code = 'interface-gap' then
+    Exit([IdeFix(SRes(@SFixImplementInterface), 'implement:' + IntToStr(ALine0)),
+      IdeFix(SRes(@SFixImplementInterfaceProperties), 'implementProps:' + IntToStr(ALine0))]);
+  if ADiagnostic.Code = 'interface-implementers' then
+    Exit([IdeFix(SRes(@SFixUpdateImplementers), 'implementers:' + IntToStr(ALine0))]);
   { a method declared without its body: Complete Class }
   if Message_.Contains('Forward declaration not solved') then
     Exit([IdeFix(PlainCaption(SRes(@SCompleteClass)), 'complete:' + IntToStr(ALine0))]);
@@ -673,7 +681,12 @@ begin
   begin
     AEditor.TextPosition := GetPosition(1, StrToIntDef(Copy(Id, 10, MaxInt), 0));
     Shell.CodeInsight.CompleteClass(AEditor);
-  end;
+  end
+  else if Id.StartsWith('implement:') or Id.StartsWith('implementProps:') then
+    Shell.CodeInsight.ImplementInterfacesAt(AEditor, StrToIntDef(Copy(Id, Pos(':', Id) + 1, MaxInt), 0),
+      Id.StartsWith('implementProps:'))
+  else if Id.StartsWith('implementers:') then
+    Shell.CodeInsight.UpdateImplementers(AEditor, StrToIntDef(Copy(Id, Pos(':', Id) + 1, MaxInt), 0));
 end;
 
 function TIdeDiagnostics.InsightShadow: string;

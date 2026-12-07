@@ -288,6 +288,129 @@
           }
         }
       }
+    },
+    "insight.interfaceGaps": {
+      "description": "What the classes of a file lack of their interfaces (missing methods, methods with another signature)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "gaps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "class": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "interface": {
+                  "type": "string"
+                },
+                "member": {
+                  "type": "string"
+                },
+                "signature": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "missing or different"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "insight.implementInterfaces": {
+      "description": "Give the class at a place what its interfaces ask for: the missing methods declared with empty bodies, the headings of those with another signature made the interface's",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          },
+          "line": {
+            "type": "integer",
+            "description": "a line of the class declaration, from 1; none: the caret's"
+          },
+          "properties": {
+            "type": "string",
+            "description": "true: the interfaces' properties too"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "insight.updateImplementers": {
+      "description": "Bring every class of the project implementing the interface at a place in line with it",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          },
+          "line": {
+            "type": "integer",
+            "description": "a line of the interface declaration, from 1; none: the caret's"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "classes": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "insight.interfaceLinks": {
+      "description": "For the method declared or implemented at a line: the interface methods it implements, or the classes' methods implementing it",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          },
+          "line": {
+            "type": "integer",
+            "description": "from 1; none: the caret's"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "implements": {
+            "type": "array"
+          },
+          "implementedBy": {
+            "type": "array"
+          }
+        }
+      }
     }
   },
   "events": {

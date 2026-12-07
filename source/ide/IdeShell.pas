@@ -987,7 +987,6 @@ function BodyCalls(const ALines: TArray<string>; ALine, AEndLine: Integer; const
 function SplitTop(const AText: string; ASeparator: Char): TArray<string>;
 procedure ParamNames(const AParams: string; out ANames, ADefaults: TArray<string>);
 function BracketedFrom(const AText: string; AStart: Integer; out AAfter: Integer): string;
-function InterfaceDeclaration(const ALine: string): string;
 function RenameUnitInText(const AText, AOld, ANew: string): string;
 procedure InsertLines(AEditor: TCodeEditor; ALine: Integer; const ALines: array of string);
 function FormatOfConcatenation(const AText: string): string;
@@ -11398,23 +11397,6 @@ begin
   end;
   if Assigned(Result) and (Result.Kind <> okClass) then
     Result := nil;
-end;
-
-{ a method's declaration as an interface takes it: no override, virtual, abstract, reintroduce, dynamic }
-function InterfaceDeclaration(const ALine: string): string;
-begin
-  Result := Trim(ALine);
-  for var Directive in ['override', 'virtual', 'abstract', 'reintroduce', 'dynamic', 'final'] do
-  begin
-    var Lower := LowerCase(Result);
-    var At := Pos('; ' + Directive + ';', Lower);
-    while At > 0 do
-    begin
-      System.Delete(Result, At, Length(Directive) + 2);
-      Lower := LowerCase(Result);
-      At := Pos('; ' + Directive + ';', Lower);
-    end;
-  end;
 end;
 
 { "(...)" from AStart (the "(") to its matching ")" in AText: the inside, the position after; '' none }

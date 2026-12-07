@@ -4634,6 +4634,8 @@ begin
 end;
 
 procedure TDictionary<TKey, TValue>.Clear;
+const
+  PREFETCH_DISTANCE = 8;
 var
   LOldItems: TItemsArray;
   I: SizeInt;
@@ -4649,8 +4651,16 @@ begin
   LOldItems := FItems;
   FItems := nil;
   for I := 0 to High(LOldItems) do
+  begin
+    { object values (TObjectDictionary frees them here): read the object a few slots ahead, its header is in a
+      cache miss of its own - the slots run in hash order, not in the order the objects were allocated }
+    if (GetTypeKind(TValue) = tkClass) and (I + PREFETCH_DISTANCE <= High(LOldItems)) then
+      if (LOldItems[I + PREFETCH_DISTANCE].Hash and UInt32.GetSignMask) <> 0 then
+        if PPointer(@LOldItems[I + PREFETCH_DISTANCE].Pair.Value)^ <> nil then
+          Prefetch(PByte(PPointer(@LOldItems[I + PREFETCH_DISTANCE].Pair.Value)^)^);
     if (LOldItems[I].Hash and UInt32.GetSignMask) <> 0 then
       PairNotify(LOldItems[I].Pair, cnRemoved);
+  end;
 end;
 
 procedure TDictionary<TKey, TValue>.TrimExcess;

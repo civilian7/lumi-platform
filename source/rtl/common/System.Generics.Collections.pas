@@ -2118,23 +2118,28 @@ begin
   Exit(DoGetEnumerator);
 end;
 
+{ a growing array, not a TList<T> buffer: with one, every TEnumerable<X> (a dictionary has three) specialized TList<X>
+  with its sort helpers and comparers too - 170 KB of each user's ppu, read by every unit that uses it }
 function TEnumerable<T>.ToArray: TArray<T>;
 var
   LEnumerator: TEnumerator<T>;
-  LBuffer: TList<T>;
+  LCount: SizeInt;
 begin
-  LBuffer := TList<T>.Create;
+  Result := nil;
+  LCount := 0;
+  LEnumerator := GetEnumerator;
   try
-    LEnumerator := GetEnumerator;
-
     while LEnumerator.MoveNext do
-      LBuffer.Add(LEnumerator.Current);
-
-    Result := LBuffer.ToArray;
+    begin
+      if LCount = Length(Result) then
+        SetLength(Result, 4 + LCount * 2);
+      Result[LCount] := LEnumerator.Current;
+      Inc(LCount);
+    end;
   finally
-    LBuffer.Free;
     LEnumerator.Free;
   end;
+  SetLength(Result, LCount);
 end;
 
 { TCustomPointersCollection<T, PT> }

@@ -623,6 +623,9 @@ Var
 begin
   if not IgnoreCase then
     Exit(Pos(AValue,Self)>0);
+  { beyond ASCII the platform's case mapping (one code unit for one, so positions stay) }
+  if not (IsAscii and AValue.IsAscii) then
+    Exit(Pos(AValue.ToUpper,ToUpper)>0);
   { scan in place with the ASCII fold instead of building two LowerCase
     copies per call; the fold class matches Pos(LowerCase,LowerCase) }
   L:=System.Length(AValue);
@@ -1808,13 +1811,11 @@ end;
 { ToLower / ToUpper map every letter (Ä -> ä), as Delphi's; LowerCase / UpperCase stay ASCII only, and are
   the whole answer (much faster than the platform's) when every character is below 128 }
 function TStringHelper.ToLower: TStringType;
-var
-  I: SizeInt;
 begin
-  for I:=1 to System.Length(Self) do
-    if Ord(Self[I])>127 then
-      Exit(AnsiLowerCase(Self));
-  Result:=LowerCase(Self);
+  if IsAscii then
+    Result:=LowerCase(Self)
+  else
+    Result:=AnsiLowerCase(Self);
 end;
 
 
@@ -1825,13 +1826,11 @@ end;
 
 
 function TStringHelper.ToUpper: TStringType;
-var
-  I: SizeInt;
 begin
-  for I:=1 to System.Length(Self) do
-    if Ord(Self[I])>127 then
-      Exit(AnsiUpperCase(Self));
-  Result:=UpperCase(Self);
+  if IsAscii then
+    Result:=UpperCase(Self)
+  else
+    Result:=AnsiUpperCase(Self);
 end;
 
 
@@ -1886,4 +1885,200 @@ end;
 function TStringHelper.TrimStart(const ATrimChars: array of TStringChar): TStringType;
 begin
   Result:=TrimLeft(ATrimChars);
+end;
+
+
+{ ---------------------------------------------------------------------
+  Beyond Delphi
+  ---------------------------------------------------------------------}
+
+{ every character below 128: the ASCII rules are the whole answer }
+function TStringHelper.IsAscii: Boolean;
+var
+  I: SizeInt;
+begin
+  for I:=1 to System.Length(Self) do
+    if Ord(Self[I])>127 then
+      Exit(False);
+  Result:=True;
+end;
+
+
+{ ADefault instead of EConvertError for text that is not a number }
+function TStringHelper.ToInteger(ADefault: Integer): Integer;
+begin
+  if not TryStrToInt(Self,Result) then
+    Result:=ADefault;
+end;
+
+
+function TStringHelper.ToInt64(ADefault: Int64): Int64;
+begin
+  if not TryStrToInt64(Self,Result) then
+    Result:=ADefault;
+end;
+
+
+function TStringHelper.ToDouble(ADefault: Double): Double;
+begin
+  if not TryStrToFloat(Self,Result) then
+    Result:=ADefault;
+end;
+
+
+function TStringHelper.TryToInteger(out AValue: Integer): Boolean;
+begin
+  Result:=TryStrToInt(Self,AValue);
+end;
+
+
+function TStringHelper.TryToInt64(out AValue: Int64): Boolean;
+begin
+  Result:=TryStrToInt64(Self,AValue);
+end;
+
+
+function TStringHelper.TryToDouble(out AValue: Double): Boolean;
+begin
+  Result:=TryStrToFloat(Self,AValue);
+end;
+
+
+{ case-insensitive search for every letter (Delphi has it only for StartsWith / EndsWith) }
+function TStringHelper.IndexOf(const AValue: TStringType; IgnoreCase: Boolean): SizeInt;
+begin
+  if IgnoreCase then
+    Result:=ToUpper.IndexOf(AValue.ToUpper)
+  else
+    Result:=IndexOf(AValue);
+end;
+
+
+function TStringHelper.LastIndexOf(const AValue: TStringType; IgnoreCase: Boolean): SizeInt;
+begin
+  if IgnoreCase then
+    Result:=ToUpper.LastIndexOf(AValue.ToUpper)
+  else
+    Result:=LastIndexOf(AValue);
+end;
+
+
+function TStringHelper.EqualsText(const AValue: TStringType): Boolean;
+begin
+  if System.Length(Self)<>System.Length(AValue) then
+    Exit(False);
+  if IsAscii and AValue.IsAscii then
+    Result:=Equals(AValue,True)
+  else
+    Result:=ToUpper=AValue.ToUpper;
+end;
+
+
+function TStringHelper.IsOneOf(const AValues: array of TStringType; IgnoreCase: Boolean): Boolean;
+var
+  LValue: TStringType;
+begin
+  for LValue in AValues do
+    if (IgnoreCase and EqualsText(LValue)) or (not IgnoreCase and (Self=LValue)) then
+      Exit(True);
+  Result:=False;
+end;
+
+
+{ the first / last ACount characters, all of them when shorter }
+function TStringHelper.Left(ACount: SizeInt): TStringType;
+begin
+  if ACount<=0 then
+    Result:=''
+  else
+    Result:=System.Copy(Self,1,ACount);
+end;
+
+
+function TStringHelper.Right(ACount: SizeInt): TStringType;
+var
+  L: SizeInt;
+begin
+  L:=System.Length(Self);
+  if ACount<=0 then
+    Result:=''
+  else if ACount>=L then
+    Result:=Self
+  else
+    Result:=System.Copy(Self,L-ACount+1,ACount);
+end;
+
+
+{ the text ACount times ('ab'.Replicate(3) = 'ababab'); Repeat is a reserved word }
+function TStringHelper.Replicate(ACount: SizeInt): TStringType;
+var
+  L, I: SizeInt;
+begin
+  L:=System.Length(Self);
+  if (ACount<=0) or (L=0) then
+    Exit('');
+{$IFDEF IS_SHORTSTRINGHELPER}
+  Result:='';
+  for I:=1 to ACount do
+    Result:=Result+Self;
+{$ELSE}
+  SetLength(Result,L*ACount);
+  for I:=0 to ACount-1 do
+    Move(Pointer(Self)^,PTStringChar(Pointer(Result))[I*L],L*SizeOf(TStringChar));
+{$ENDIF}
+end;
+
+
+{ lines split at CR LF, LF or CR; a final line break ends the last line instead of adding an empty one
+  (as TStringList.Text), the empty text has no lines }
+function TStringHelper.SplitLines: TSHStringArray;
+var
+  LCount, LStart, I, L: SizeInt;
+
+  procedure AddLine(const ALine: TStringType);
+  begin
+    if LCount=System.Length(Result) then
+      SetLength(Result,LCount*2+4);
+    Result[LCount]:=ALine;
+    Inc(LCount);
+  end;
+
+begin
+  Result:=nil;
+  LCount:=0;
+  L:=System.Length(Self);
+  LStart:=1;
+  I:=1;
+  while I<=L do
+    begin
+    if (Self[I]=#13) or (Self[I]=#10) then
+      begin
+      AddLine(System.Copy(Self,LStart,I-LStart));
+      if (Self[I]=#13) and (I<L) and (Self[I+1]=#10) then
+        Inc(I);
+      LStart:=I+1;
+      end;
+    Inc(I);
+    end;
+  if LStart<=L then
+    AddLine(System.Copy(Self,LStart,L-LStart+1));
+  SetLength(Result,LCount);
+end;
+
+
+{ at most AMaxLength characters, the cut marked with AEllipsis (counted in); a surrogate pair is not split }
+function TStringHelper.Truncate(AMaxLength: SizeInt; const AEllipsis: TStringType): TStringType;
+var
+  LKeep: SizeInt;
+begin
+  if System.Length(Self)<=AMaxLength then
+    Exit(Self);
+  if AMaxLength<=0 then
+    Exit('');
+  LKeep:=AMaxLength-System.Length(AEllipsis);
+  if LKeep<=0 then
+    Exit(System.Copy(Self,1,AMaxLength));
+  if (SizeOf(TStringChar)=2) and (Ord(Self[LKeep])>=$D800) and (Ord(Self[LKeep])<=$DBFF) then
+    Dec(LKeep);
+  Result:=System.Copy(Self,1,LKeep)+AEllipsis;
 end;

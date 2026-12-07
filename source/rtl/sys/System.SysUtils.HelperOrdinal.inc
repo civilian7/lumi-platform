@@ -231,3 +231,33 @@ end;
   {$endif}
 
 {$endif}
+
+{ beyond Delphi }
+Function TORDINALHELPER.Clamp(const AMin, AMax: TORDINALTYPE): TORDINALTYPE; inline;
+
+begin
+  if Self<AMin then
+    Result:=AMin
+  else if Self>AMax then
+    Result:=AMax
+  else
+    Result:=Self;
+end;
+
+Function TORDINALHELPER.InRange(const AMin, AMax: TORDINALTYPE): Boolean; inline;
+
+begin
+  Result:=(Self>=AMin) and (Self<=AMax);
+end;
+
+Function TORDINALHELPER.IsEven: Boolean; inline;
+
+begin
+  Result:=(Self and 1)=0;
+end;
+
+Function TORDINALHELPER.IsOdd: Boolean; inline;
+
+begin
+  Result:=(Self and 1)<>0;
+end;

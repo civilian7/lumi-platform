@@ -2203,6 +2203,23 @@ Type
     Function TrimRight(const ATrimChars: array of AnsiChar): AnsiString; overload;
     Function TrimEnd(const ATrimChars: array of AnsiChar): AnsiString; deprecated 'Use TrimRight';
     Function TrimStart(const ATrimChars: array of AnsiChar): AnsiString; deprecated 'Use TrimLeft';
+    { beyond Delphi }
+    Function IsAscii: Boolean;
+    Function ToInteger(ADefault: Integer): Integer; overload;
+    Function ToInt64(ADefault: Int64): Int64; overload;
+    Function ToDouble(ADefault: Double): Double; overload;
+    Function TryToInteger(out AValue: Integer): Boolean;
+    Function TryToInt64(out AValue: Int64): Boolean;
+    Function TryToDouble(out AValue: Double): Boolean;
+    Function IndexOf(const AValue: AnsiString; IgnoreCase: Boolean): SizeInt; overload;
+    Function LastIndexOf(const AValue: AnsiString; IgnoreCase: Boolean): SizeInt; overload;
+    Function EqualsText(const AValue: AnsiString): Boolean;
+    Function IsOneOf(const AValues: array of AnsiString; IgnoreCase: Boolean = False): Boolean;
+    Function Left(ACount: SizeInt): AnsiString;
+    Function Right(ACount: SizeInt): AnsiString;
+    Function Replicate(ACount: SizeInt): AnsiString;
+    Function SplitLines: TAnsiStringArray;
+    Function Truncate(AMaxLength: SizeInt; const AEllipsis: AnsiString = '...'): AnsiString;
     property Chars[AIndex: SizeInt]: AnsiChar read GetChar;
     property Length: SizeInt read GetLength;
   end;
@@ -2370,6 +2387,23 @@ Type
     Function TrimRight(const ATrimChars: array of WideChar): WideString; overload;
     Function TrimEnd(const ATrimChars: array of WideChar): WideString; deprecated 'Use TrimRight';
     Function TrimStart(const ATrimChars: array of WideChar): WideString; deprecated 'Use TrimLeft';
+    { beyond Delphi }
+    Function IsAscii: Boolean;
+    Function ToInteger(ADefault: Integer): Integer; overload;
+    Function ToInt64(ADefault: Int64): Int64; overload;
+    Function ToDouble(ADefault: Double): Double; overload;
+    Function TryToInteger(out AValue: Integer): Boolean;
+    Function TryToInt64(out AValue: Int64): Boolean;
+    Function TryToDouble(out AValue: Double): Boolean;
+    Function IndexOf(const AValue: WideString; IgnoreCase: Boolean): SizeInt; overload;
+    Function LastIndexOf(const AValue: WideString; IgnoreCase: Boolean): SizeInt; overload;
+    Function EqualsText(const AValue: WideString): Boolean;
+    Function IsOneOf(const AValues: array of WideString; IgnoreCase: Boolean = False): Boolean;
+    Function Left(ACount: SizeInt): WideString;
+    Function Right(ACount: SizeInt): WideString;
+    Function Replicate(ACount: SizeInt): WideString;
+    Function SplitLines: TWideStringArray;
+    Function Truncate(AMaxLength: SizeInt; const AEllipsis: WideString = #$2026): WideString;
     property Chars[AIndex: SizeInt]: WideChar read GetChar;
     property Length: SizeInt read GetLength;
   end;
@@ -2513,6 +2547,23 @@ Type
     Function TrimRight(const ATrimChars: array of UnicodeChar): UnicodeString; overload;
     Function TrimEnd(const ATrimChars: array of UnicodeChar): UnicodeString; deprecated 'Use TrimRight';
     Function TrimStart(const ATrimChars: array of UnicodeChar): UnicodeString; deprecated 'Use TrimLeft';
+    { beyond Delphi }
+    Function IsAscii: Boolean;
+    Function ToInteger(ADefault: Integer): Integer; overload;
+    Function ToInt64(ADefault: Int64): Int64; overload;
+    Function ToDouble(ADefault: Double): Double; overload;
+    Function TryToInteger(out AValue: Integer): Boolean;
+    Function TryToInt64(out AValue: Int64): Boolean;
+    Function TryToDouble(out AValue: Double): Boolean;
+    Function IndexOf(const AValue: UnicodeString; IgnoreCase: Boolean): SizeInt; overload;
+    Function LastIndexOf(const AValue: UnicodeString; IgnoreCase: Boolean): SizeInt; overload;
+    Function EqualsText(const AValue: UnicodeString): Boolean;
+    Function IsOneOf(const AValues: array of UnicodeString; IgnoreCase: Boolean = False): Boolean;
+    Function Left(ACount: SizeInt): UnicodeString;
+    Function Right(ACount: SizeInt): UnicodeString;
+    Function Replicate(ACount: SizeInt): UnicodeString;
+    Function SplitLines: TUnicodeStringArray;
+    Function Truncate(AMaxLength: SizeInt; const AEllipsis: UnicodeString = #$2026): UnicodeString;
     property Chars[AIndex: SizeInt]: UnicodeChar read GetChar;
     property Length: SizeInt read GetLength;
   end;
@@ -2656,6 +2707,23 @@ Type
       Function TrimRight(const ATrimChars: array of AnsiChar): ShortString; overload;
       Function TrimEnd(const ATrimChars: array of AnsiChar): ShortString; deprecated 'Use TrimRight';
       Function TrimStart(const ATrimChars: array of AnsiChar): ShortString; deprecated 'Use TrimLeft';
+      { beyond Delphi }
+      Function IsAscii: Boolean;
+      Function ToInteger(ADefault: Integer): Integer; overload;
+      Function ToInt64(ADefault: Int64): Int64; overload;
+      Function ToDouble(ADefault: Double): Double; overload;
+      Function TryToInteger(out AValue: Integer): Boolean;
+      Function TryToInt64(out AValue: Int64): Boolean;
+      Function TryToDouble(out AValue: Double): Boolean;
+      Function IndexOf(const AValue: ShortString; IgnoreCase: Boolean): SizeInt; overload;
+      Function LastIndexOf(const AValue: ShortString; IgnoreCase: Boolean): SizeInt; overload;
+      Function EqualsText(const AValue: ShortString): Boolean;
+      Function IsOneOf(const AValues: array of ShortString; IgnoreCase: Boolean = False): Boolean;
+      Function Left(ACount: SizeInt): ShortString;
+      Function Right(ACount: SizeInt): ShortString;
+      Function Replicate(ACount: SizeInt): ShortString;
+      Function SplitLines: TShortStringArray;
+      Function Truncate(AMaxLength: SizeInt; const AEllipsis: ShortString = '...'): ShortString;
       property Chars[AIndex: SizeInt]: AnsiChar read GetChar;
       property Length: SizeInt read GetLength;
     end;
@@ -2670,6 +2738,8 @@ Type
 
   TSingleHelper = Type Helper for Single
   Private
+    Class Function RoundTripText(const AValue: Single; const AFormatSettings: TFormatSettings): string; static;
+    Class Function ShortestDigits(const AValue: Single; out ADigits: ShortString; out ADecimalPoint: Integer): Boolean; static;
     Function GetB(AIndex: Cardinal): Byte;
     Function GetW(AIndex: Cardinal): Word;
     Function GetE: QWord; inline;
@@ -2721,6 +2791,10 @@ Type
     Function ToString(const AFormatSettings: TFormatSettings): string; overload; inline;
     Function ToString: string; overload; inline;
 
+    { beyond Delphi }
+    Function IsZero(const AEpsilon: Single = 0): Boolean;
+    Function SameValue(const AValue: Single; const AEpsilon: Single = 0): Boolean;
+    Function Round(ADecimals: Integer = 0): Single;
     property Bytes [AIndex: Cardinal]: Byte read GetB write SetB;
     property Words[AIndex: Cardinal]: Word read GetW write SetW;
     property Sign: Boolean read GetS write SetS;
@@ -2730,6 +2804,8 @@ Type
 
   TDoubleHelper = Type Helper for Double
   private
+    Class Function RoundTripText(const AValue: Double; const AFormatSettings: TFormatSettings): string; static;
+    Class Function ShortestDigits(const AValue: Double; out ADigits: ShortString; out ADecimalPoint: Integer): Boolean; static;
     Function GetB(AIndex: Cardinal): Byte;
     Function GetW(AIndex: Cardinal): Word;
     Function GetE: QWord; inline;
@@ -2780,6 +2856,10 @@ Type
     Function ToString(const AFormatSettings: TFormatSettings): string; overload; inline;
     Function ToString: string; overload; inline;
 
+    { beyond Delphi }
+    Function IsZero(const AEpsilon: Double = 0): Boolean;
+    Function SameValue(const AValue: Double; const AEpsilon: Double = 0): Boolean;
+    Function Round(ADecimals: Integer = 0): Double;
     property Bytes [AIndex: Cardinal]: Byte read GetB write SetB;  // 0..7
     property Words [AIndex: Cardinal]: Word read GetW write SetW; // 0..3
     property Sign: Boolean read GetS write SetS;
@@ -2793,6 +2873,8 @@ Type
 {$ifdef FPC_HAS_TYPE_EXTENDED}
   TExtendedHelper = Type Helper for Extended
   private
+    Class Function RoundTripText(const AValue: Extended; const AFormatSettings: TFormatSettings): string; static;
+    Class Function ShortestDigits(const AValue: Extended; out ADigits: ShortString; out ADecimalPoint: Integer): Boolean; static;
     Function GetB(AIndex: Cardinal): Byte;
     Function GetW(AIndex: Cardinal): Word;
     Function GetE: QWord; inline;
@@ -2843,6 +2925,10 @@ Type
     Function ToString(const AFormatSettings: TFormatSettings): string; overload; inline;
     Function ToString: string; overload; inline;
 
+    { beyond Delphi }
+    Function IsZero(const AEpsilon: Extended = 0): Boolean;
+    Function SameValue(const AValue: Extended; const AEpsilon: Extended = 0): Boolean;
+    Function Round(ADecimals: Integer = 0): Extended;
     property Bytes [AIndex: Cardinal]: Byte read GetB write SetB;
     property Words [AIndex: Cardinal]: Word read GetW write SetW;
     property Sign: Boolean read GetS write SetS;
@@ -2872,6 +2958,11 @@ Type
     MaxNibble = High(TByteNibbleIndex);
     MinNibble = Low(TByteNibbleIndex);
   public
+    { beyond Delphi }
+    Function Clamp(const AMin, AMax: Byte): Byte; inline;
+    Function InRange(const AMin, AMax: Byte): Boolean; inline;
+    Function IsEven: Boolean; inline;
+    Function IsOdd: Boolean; inline;
     Class Function Parse(const AString: string): Byte; inline; static;
     Class Function Size: Integer; inline; static;
     Class Function ToString(const AValue: Byte): string; overload; inline; static;
@@ -2917,6 +3008,11 @@ Type
     MaxNibble = High(TShortIntNibbleIndex);
     MinNibble = Low(TShortIntNibbleIndex);
   public
+    { beyond Delphi }
+    Function Clamp(const AMin, AMax: ShortInt): ShortInt; inline;
+    Function InRange(const AMin, AMax: ShortInt): Boolean; inline;
+    Function IsEven: Boolean; inline;
+    Function IsOdd: Boolean; inline;
     Class Function Parse(const AString: string): ShortInt; inline; static;
     Class Function Size: Integer; inline; static;
     Class Function ToString(const AValue: ShortInt): string; overload; inline; static;
@@ -2971,6 +3067,11 @@ Type
     MaxByte   = High(TWordByteIndex);
     MinByte   = Low(TWordByteIndex);
   public
+    { beyond Delphi }
+    Function Clamp(const AMin, AMax: Word): Word; inline;
+    Function InRange(const AMin, AMax: Word): Boolean; inline;
+    Function IsEven: Boolean; inline;
+    Function IsOdd: Boolean; inline;
     Class Function Parse(const AString: string): Word; inline; static;
     Class Function Size: Integer; inline; static;
     Class Function ToString(const AValue: Word): string; overload; inline; static;
@@ -3021,6 +3122,11 @@ Type
     MaxByte   = High(TSmallIntByteIndex);
     MinByte   = Low(TSmallIntByteIndex);
   public
+    { beyond Delphi }
+    Function Clamp(const AMin, AMax: SmallInt): SmallInt; inline;
+    Function InRange(const AMin, AMax: SmallInt): Boolean; inline;
+    Function IsEven: Boolean; inline;
+    Function IsOdd: Boolean; inline;
     Class Function Parse(const AString: string): SmallInt; inline; static;
     Class Function Size: Integer; inline; static;
     Class Function ToString(const AValue: SmallInt): string; overload; inline; static;
@@ -3090,6 +3196,11 @@ Type
     MaxWord   = High(TCardinalWordIndex);
     MinWord   = Low(TCardinalWordIndex);
   public
+    { beyond Delphi }
+    Function Clamp(const AMin, AMax: Cardinal): Cardinal; inline;
+    Function InRange(const AMin, AMax: Cardinal): Boolean; inline;
+    Function IsEven: Boolean; inline;
+    Function IsOdd: Boolean; inline;
     Class Function Parse(const AString: string): Cardinal; inline; static;
     Class Function Size: Integer; inline; static;
     Class Function ToString(const AValue: Cardinal): string; overload; inline; static;
@@ -3157,6 +3268,11 @@ Type
     MinWord   = Low(TIntegerWordIndex);
 {$endif}
   public
+    { beyond Delphi }
+    Function Clamp(const AMin, AMax: Integer): Integer; inline;
+    Function InRange(const AMin, AMax: Integer): Boolean; inline;
+    Function IsEven: Boolean; inline;
+    Function IsOdd: Boolean; inline;
     Class Function Size: Integer; inline; static;
     Class Function ToString(const AValue: Integer): string; overload; inline; static;
     Class Function Parse(const AString: string): Integer; inline; static;
@@ -3217,6 +3333,11 @@ Type
     MaxWord   = High(TLongIntWordIndex);
     MinWord   = Low(TLongIntWordIndex);
   public
+    { beyond Delphi }
+    Function Clamp(const AMin, AMax: LongInt): LongInt; inline;
+    Function InRange(const AMin, AMax: LongInt): Boolean; inline;
+    Function IsEven: Boolean; inline;
+    Function IsOdd: Boolean; inline;
     Class Function Size: Integer; inline; static;
     Class Function ToString(const AValue: LongInt): string; overload; inline; static;
     Class Function Parse(const AString: string): LongInt; inline; static;
@@ -3287,6 +3408,11 @@ Type
     MaxDword  = High(TQwordDwordIndex);
     MinDword  = Low(TQwordDwordIndex);
   public
+    { beyond Delphi }
+    Function Clamp(const AMin, AMax: QWord): QWord; inline;
+    Function InRange(const AMin, AMax: QWord): Boolean; inline;
+    Function IsEven: Boolean; inline;
+    Function IsOdd: Boolean; inline;
     Class Function Parse(const AString: string): Qword; inline; static;
     Class Function Size: Integer; inline; static;
     Class Function ToString(const AValue: Qword): string; overload; inline; static;
@@ -3349,6 +3475,11 @@ Type
     MaxDword  = High(TInt64DwordIndex);
     MinDword  = Low(TInt64DwordIndex);
   public
+    { beyond Delphi }
+    Function Clamp(const AMin, AMax: Int64): Int64; inline;
+    Function InRange(const AMin, AMax: Int64): Boolean; inline;
+    Function IsEven: Boolean; inline;
+    Function IsOdd: Boolean; inline;
     Class Function Parse(const AString: string): Int64; inline; static;
     Class Function Size: Integer; inline; static;
     Class Function ToString(const AValue: Int64): string; overload; inline; static;
@@ -3428,6 +3559,11 @@ Type
     MinDword  = Low(TNativeIntDwordIndex);
     {$endif}
   public
+    { beyond Delphi }
+    Function Clamp(const AMin, AMax: NativeInt): NativeInt; inline;
+    Function InRange(const AMin, AMax: NativeInt): Boolean; inline;
+    Function IsEven: Boolean; inline;
+    Function IsOdd: Boolean; inline;
     Class Function Parse(const AString: string): NativeInt; inline; static;
     Class Function Size: Integer; inline; static;
     Class Function ToString(const AValue: NativeInt): string; overload; inline; static;
@@ -3517,6 +3653,11 @@ Type
     MinDword  = Low(TNativeUIntDwordIndex);
     {$endif}
   public
+    { beyond Delphi }
+    Function Clamp(const AMin, AMax: NativeUInt): NativeUInt; inline;
+    Function InRange(const AMin, AMax: NativeUInt): Boolean; inline;
+    Function IsEven: Boolean; inline;
+    Function IsOdd: Boolean; inline;
     Class Function Parse(const AString: string): NativeUInt; inline; static;
     Class Function Size: Integer; inline; static;
     Class Function ToString(const AValue: NativeUInt): string; overload; inline; static;

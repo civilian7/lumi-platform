@@ -213,6 +213,9 @@ type
       function IsDigit: Boolean; overload;
       function IsHighSurrogate: Boolean; overload; inline;
       function IsInArray(const SomeChars: array of UnicodeChar): Boolean; overload;
+      { beyond Delphi }
+      function IsAscii: Boolean; inline;
+      function IsHexDigit: Boolean; inline;
       function IsLetter: Boolean; overload;
       function IsLetterOrDigit: Boolean; overload;
       function IsLower: Boolean; overload;
@@ -1394,6 +1397,17 @@ end;
 class function TCharHelper.ConvertToUtf32(const HighSurrogate, LowSurrogate: UnicodeChar): UCS4Char;
 begin
   Result:=TCharacter.ConvertToUtf32(HighSurrogate,LowSurrogate);
+end;
+
+{ beyond Delphi }
+function TCharHelper.IsAscii: Boolean;
+begin
+  Result:=Ord(Self)<128;
+end;
+
+function TCharHelper.IsHexDigit: Boolean;
+begin
+  Result:=((Self>='0') and (Self<='9')) or ((Self>='a') and (Self<='f')) or ((Self>='A') and (Self<='F'));
 end;
 
 function TCharHelper.IsLetter: Boolean;

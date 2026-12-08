@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..583] of TApiMethod = (
+  Methods: array[0..585] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -368,6 +368,9 @@ const
       'TButton)"},"parent":{"type":"string","description":"a control to hold it ('''' the form)"},"x":{"type"' +
       ':"integer"},"y":{"type":"integer"},"name":{"type":"string","description":"its name ('''' the designer''' +
       's: Button1)"}},"required":["class"]}'),
+    (Id: 'form.check'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form (its .form or unit); ' +
+      'none: the one in front"},"report":{"type":"boolean","description":"put the findings in the error lis' +
+      't too (default true)"}}}'),
     (Id: 'form.components'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
       's unit ('''' or none: the one in front)"}}}'),
     (Id: 'form.connectHandler'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
@@ -387,6 +390,9 @@ const
     (Id: 'form.events'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
       's unit ('''' or none: the one in front)"},"component":{"type":"string","description":"only this one''s ' +
       '('''' all)"}}}'),
+    (Id: 'form.fix'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form (its .form or unit); ' +
+      'none: the one in front"},"kinds":{"type":"array","description":"focusControl, tabOrder (none: both)"' +
+      '}}}'),
     (Id: 'form.getProperty'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
       's unit ('''' or none: the one in front)"},"component":{"type":"string","description":"'''' the form"},"p' +
       'roperty":{"type":"string"}},"required":["property"]}'),

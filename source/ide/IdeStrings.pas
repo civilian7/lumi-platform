@@ -641,6 +641,8 @@ resourcestring
   SMessagesNext = '다음 메시지';
   SMessagesPrevious = '이전 메시지';
   SEditorAlignLines = '줄 맞추기';
+  SFormCheck = '폼 검사';
+  SFormFix = '폼 검사 결과 고치기';
   SMenuToggleFold = '접기 토글(&G)';
   SMenuFoldUnit = '유닛 접기(&U)';
   SMenuFoldNested = '중첩 루틴 접기(&N)';
@@ -735,7 +737,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..700] of TResStringItem = (
+  IdeStringItems: array[0..702] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1363,6 +1365,8 @@ const
     (Res: @SMessagesNext; Name: 'SMessagesNext'),
     (Res: @SMessagesPrevious; Name: 'SMessagesPrevious'),
     (Res: @SEditorAlignLines; Name: 'SEditorAlignLines'),
+    (Res: @SFormCheck; Name: 'SFormCheck'),
+    (Res: @SFormFix; Name: 'SFormFix'),
     (Res: @SMenuToggleFold; Name: 'SMenuToggleFold'),
     (Res: @SMenuFoldUnit; Name: 'SMenuFoldUnit'),
     (Res: @SMenuFoldNested; Name: 'SMenuFoldNested'),

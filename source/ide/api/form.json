@@ -474,6 +474,62 @@
           "names"
         ]
       }
+    },
+    "form.check": {
+      "description": "Check a form: access keys used twice in one scope, labels with an access key and no FocusControl, a tab order out of the places' order",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form (its .form or unit); none: the one in front"
+          },
+          "report": {
+            "type": "boolean",
+            "description": "put the findings in the error list too (default true)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "findings": {
+            "type": "array",
+            "description": "{kind: accessKey|focusControl|tabOrder, component, message, names}"
+          }
+        }
+      }
+    },
+    "form.fix": {
+      "description": "Fix a form's findings: focusControl (each label to its nearest control), tabOrder (each parent's controls by place); access keys are left to the user",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form (its .form or unit); none: the one in front"
+          },
+          "kinds": {
+            "type": "array",
+            "description": "focusControl, tabOrder (none: both)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "fixed": {
+            "type": "array",
+            "description": "{kind, component, to}"
+          }
+        }
+      }
     }
   },
   "interface": {

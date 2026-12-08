@@ -26,8 +26,9 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.TypInfo, System.Variants, Vcl.Base.Controls, Vcl.Designer, System.JsonDataObjects, Vcl.Commands, Vcl.Events, Vcl.IdeServices,
-  IdeShell, IdeFormDesigner;
+  System.TypInfo, System.Variants, System.Math, System.StrUtils, System.Generics.Collections, System.Generics.Defaults,
+  Vcl.Base.Controls, Vcl.Designer, System.JsonDataObjects, Vcl.Commands, Vcl.Events, Vcl.IdeServices, Vcl.PageControl, Vcl.Lang,
+  IdeTypes, IdeStrings, IdeShell, IdeFormDesigner;
 {$ENDREGION}
 
 type
@@ -69,6 +70,217 @@ begin
     except
       Result := '';
     end;
+  end;
+end;
+
+{ ---- the form checks (GExperts' Form Hotkeys, Set FocusControl, Tab Order - as findings, not dialogs) ---- }
+
+type
+  TFormFinding = record
+    Kind: string;
+    Component: string;
+    Message: string;
+    { the fix's components in order (tabOrder: the parent's controls by place; focusControl: the label, its control) }
+    Names: TArray<string>;
+  end;
+
+{ a caption's access key, upper case (#0 none): the letter after a single & }
+function AccessKeyOf(const ACaption: string): Char;
+begin
+  Result := #0;
+  var Index := 1;
+  while Index < Length(ACaption) do
+  begin
+    if ACaption[Index] = '&' then
+    begin
+      if ACaption[Index + 1] <> '&' then
+        Exit(UpCase(ACaption[Index + 1]));
+      Inc(Index);
+    end;
+    Inc(Index);
+  end;
+end;
+
+function CaptionOf(AComponent: TComponent): string;
+begin
+  Result := '';
+  var Info := GetPropInfo(AComponent, 'Caption');
+  if Assigned(Info) and (Info^.PropType^.Kind in [tkUString, tkAString, tkWString, tkSString]) then
+    Result := GetStrProp(AComponent, Info);
+end;
+
+{ where an access key has to be unique: the tab sheet a control is on (the others are hidden with theirs), else
+  the form }
+function AccessScopeOf(AControl: Vcl.Base.Controls.TControl): Vcl.Base.Controls.TControl;
+begin
+  Result := AControl.Parent;
+  while Assigned(Result) and not (Result is TPageTabSheet) and Assigned(Result.Parent) do
+    Result := Result.Parent;
+end;
+
+{ the controls a parent holds that take the focus by Tab, in the order the eye reads them: by rows (tops closer
+  than half the smaller height are one row), then left to right }
+function ByPlace(ASurface: TComponent; AParent: Vcl.Base.Controls.TControl): TArray<Vcl.Base.Controls.TControl>;
+begin
+  Result := nil;
+  for var Index := 0 to ASurface.ComponentCount - 1 do
+    if (ASurface.Components[Index] is Vcl.Base.Controls.TControl) and
+      (Vcl.Base.Controls.TControl(ASurface.Components[Index]).Parent = AParent) and
+      Vcl.Base.Controls.TControl(ASurface.Components[Index]).TabStop then
+      Result := Result + [Vcl.Base.Controls.TControl(ASurface.Components[Index])];
+
+  TArray.Sort<Vcl.Base.Controls.TControl>(Result, TComparer<Vcl.Base.Controls.TControl>.Construct(
+    function(const A, B: Vcl.Base.Controls.TControl): Integer
+    begin
+      var Tolerance := Min(A.Height, B.Height) / 2;
+      if Abs(A.Top - B.Top) >= Tolerance then
+        Result := CompareValue(A.Top, B.Top)
+      else
+        Result := CompareValue(A.Left, B.Left);
+    end));
+end;
+
+{ a label's nearest control that takes the focus: to its right on its row, or under it starting near its left }
+function NearestFocusable(ASurface: TComponent; ALabel: Vcl.Base.Controls.TControl): Vcl.Base.Controls.TControl;
+begin
+  Result := nil;
+  var Best := MaxDouble;
+
+  for var Index := 0 to ASurface.ComponentCount - 1 do
+  begin
+    if not (ASurface.Components[Index] is Vcl.Base.Controls.TControl) then
+      Continue;
+
+    var Candidate := Vcl.Base.Controls.TControl(ASurface.Components[Index]);
+    if (Candidate = ALabel) or (Candidate.Parent <> ALabel.Parent) or not Candidate.TabStop then
+      Continue;
+
+    var Distance := MaxDouble;
+    var RightGap := Candidate.Left - (ALabel.Left + ALabel.Width);
+    var SameRow := (Candidate.Top < ALabel.Top + ALabel.Height) and (ALabel.Top < Candidate.Top + Candidate.Height);
+    if SameRow and (RightGap >= -2) then
+      Distance := RightGap
+    else
+    begin
+      { under it only close by (a caption over its box); farther down is the next row's }
+      var BelowGap := Candidate.Top - (ALabel.Top + ALabel.Height);
+      if (BelowGap >= -2) and (BelowGap <= 24) and (Abs(Candidate.Left - ALabel.Left) <= 40) then
+        Distance := BelowGap * 2 + 1;
+    end;
+
+    if Distance < Best then
+    begin
+      Best := Distance;
+      Result := Candidate;
+    end;
+  end;
+end;
+
+function CheckForm(ASurface: TComponent): TArray<TFormFinding>;
+begin
+  Result := nil;
+
+  { access keys: two the same in one scope - Alt+key reaches only the first }
+  var Keys := TStringList.Create;
+  try
+    for var Index := 0 to ASurface.ComponentCount - 1 do
+      if ASurface.Components[Index] is Vcl.Base.Controls.TControl then
+      begin
+        var Control := Vcl.Base.Controls.TControl(ASurface.Components[Index]);
+        var Key := AccessKeyOf(CaptionOf(Control));
+        if Key = #0 then
+          Continue;
+
+        var Scope := AccessScopeOf(Control);
+        var ScopeName := if Assigned(Scope) then Scope.Name else '';
+        var Entry := ScopeName + #1 + Key;
+        var At := Keys.IndexOfName(Entry);
+        if At < 0 then
+          Keys.Add(Entry + '=' + Control.Name)
+        else
+          Keys.ValueFromIndex[At] := Keys.ValueFromIndex[At] + ',' + Control.Name;
+      end;
+
+    for var Index := 0 to Keys.Count - 1 do
+    begin
+      var Names := Keys.ValueFromIndex[Index].Split([',']);
+      if Length(Names) < 2 then
+        Continue;
+
+      var Finding := Default(TFormFinding);
+      Finding.Kind := 'accessKey';
+      Finding.Component := Names[1];
+      Finding.Names := Names;
+      Finding.Message := Format('access key Alt+%s used by %s', [Keys.Names[Index].Substring(Keys.Names[Index].Length - 1),
+        string.Join(', ', Names)]);
+      Result := Result + [Finding];
+    end;
+  finally
+    Keys.Free;
+  end;
+
+  { a label with an access key and no FocusControl: Alt+key goes nowhere }
+  for var Index := 0 to ASurface.ComponentCount - 1 do
+  begin
+    var Component := ASurface.Components[Index];
+    var Info := GetPropInfo(Component, 'FocusControl');
+    if (Info = nil) or (Info^.PropType^.Kind <> tkClass) or (AccessKeyOf(CaptionOf(Component)) = #0) or
+      (GetObjectProp(Component, Info) <> nil) or not (Component is Vcl.Base.Controls.TControl) then
+      Continue;
+
+    var Finding := Default(TFormFinding);
+    Finding.Kind := 'focusControl';
+    Finding.Component := Component.Name;
+    var Nearest := NearestFocusable(ASurface, Vcl.Base.Controls.TControl(Component));
+    Finding.Names := [Component.Name] + (if Assigned(Nearest) then [Nearest.Name] else []);
+    Finding.Message := Format('%s has an access key and no FocusControl', [Component.Name]) +
+      (if Assigned(Nearest) then Format(' (nearest: %s)', [Nearest.Name]) else '');
+    Result := Result + [Finding];
+  end;
+
+  { the tab order against the places: each parent whose controls Tab through out of reading order }
+  var Parents: TArray<Vcl.Base.Controls.TControl> := nil;
+  for var Index := 0 to ASurface.ComponentCount - 1 do
+    if ASurface.Components[Index] is Vcl.Base.Controls.TControl then
+    begin
+      var Control := Vcl.Base.Controls.TControl(ASurface.Components[Index]);
+      var Known := False;
+      for var Parent in Parents do
+        Known := Known or (Parent = Control.Parent);
+      if not Known then
+        Parents := Parents + [Control.Parent];
+    end;
+
+  for var Parent in Parents do
+  begin
+    var Placed := ByPlace(ASurface, Parent);
+    if Length(Placed) < 2 then
+      Continue;
+
+    var Tabbed := Copy(Placed);
+    TArray.Sort<Vcl.Base.Controls.TControl>(Tabbed, TComparer<Vcl.Base.Controls.TControl>.Construct(
+      function(const A, B: Vcl.Base.Controls.TControl): Integer
+      begin
+        { the same tab order: the one made first goes first }
+        Result := A.TabOrder - B.TabOrder;
+        if Result = 0 then
+          Result := A.ComponentIndex - B.ComponentIndex;
+      end));
+
+    var Same := True;
+    for var Index := 0 to High(Placed) do
+      Same := Same and (Placed[Index] = Tabbed[Index]);
+    if Same then
+      Continue;
+
+    var Finding := Default(TFormFinding);
+    Finding.Kind := 'tabOrder';
+    Finding.Component := if Assigned(Parent) then Parent.Name else ASurface.Name;
+    for var Control in Placed do
+      Finding.Names := Finding.Names + [Control.Name];
+    Finding.Message := Format('the tab order in %s is not the order of the places (by place: %s)',
+      [Finding.Component, string.Join(', ', Finding.Names)]);
+    Result := Result + [Finding];
   end;
 end;
 
@@ -403,6 +615,105 @@ begin
       for var Index := 0 to High(Order) do
         Order[Index].TabOrder := Index;
       Changed(Design);
+    end, 'designer', '', '', '', Shell);
+
+  { the form checks: findings as JSON; report (default true): in the error list too, at the component's line of
+    the .form (the form's earlier findings replaced) }
+  RegisterCommand('form.check', function: string begin Result := SRes(@SFormCheck); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := DesignFor(ACall);
+      var Findings := CheckForm(Design.Surface);
+
+      var Items := TJsonArray.Create;
+      for var Finding in Findings do
+      begin
+        var Names := TJsonArray.Create;
+        for var Name in Finding.Names do
+          Names.Add(Name);
+        Items.Add(JsonObjectOf(['kind', Finding.Kind, 'component', Finding.Component, 'message', Finding.Message,
+          'names', Names]));
+      end;
+
+      if ACall.ArgText('report', 'true') <> 'false' then
+      begin
+        var FormLines := TStringList.Create;
+        try
+          if FileExists(Design.FileName) then
+            FormLines.LoadFromFile(Design.FileName, TEncoding.UTF8);
+
+          var Kept: TArray<TDiagnostic> := nil;
+          for var Diagnostic in Shell.FDiagnostics do
+            if not (Diagnostic.Code.StartsWith('form.') and SameText(Diagnostic.FileName, Design.FileName)) then
+              Kept := Kept + [Diagnostic];
+
+          for var Finding in Findings do
+          begin
+            var Diagnostic := Default(TDiagnostic);
+            Diagnostic.FileName := Design.FileName;
+            Diagnostic.Line := 1;
+            for var Index := 0 to FormLines.Count - 1 do
+              if FormLines[Index].TrimLeft.StartsWith(Finding.Component + ':', True) then
+              begin
+                Diagnostic.Line := Index + 1;
+                Break;
+              end;
+            Diagnostic.Column := 1;
+            Diagnostic.Severity := 'Warning';
+            Diagnostic.Message := Finding.Message;
+            Diagnostic.Code := 'form.' + Finding.Kind;
+            Kept := Kept + [Diagnostic];
+          end;
+
+          Shell.FDiagnostics := Kept;
+          Shell.MessageArea.RefillErrors;
+        finally
+          FormLines.Free;
+        end;
+      end;
+
+      ACall.ResultDoc := JsonObjectOf(['form', Design.Surface.Name, 'count', Length(Findings), 'findings', Items]);
+    end, 'designer', '', '', '', Shell);
+
+  { the checks' fixes: focusControl (each label to its nearest control), tabOrder (each parent's by place);
+    kinds: which (none: both). Access keys are the user's to choose: listed, not changed }
+  RegisterCommand('form.fix', function: string begin Result := SRes(@SFormFix); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := DesignFor(ACall);
+      var Kinds := NamesOf(ACall, 'kinds');
+      if Length(Kinds) = 0 then
+        Kinds := ['focusControl', 'tabOrder'];
+
+      var Fixed := TJsonArray.Create;
+      for var Finding in CheckForm(Design.Surface) do
+      begin
+        if not MatchText(Finding.Kind, Kinds) then
+          Continue;
+
+        if (Finding.Kind = 'focusControl') and (Length(Finding.Names) = 2) then
+        begin
+          var LabelComponent := Design.Surface.FindComponent(Finding.Names[0]);
+          var Target := Design.Surface.FindComponent(Finding.Names[1]);
+          var Info := GetPropInfo(LabelComponent, 'FocusControl');
+          if Assigned(Info) and Assigned(Target) and Target.InheritsFrom(GetTypeData(Info^.PropType)^.ClassType) then
+          begin
+            SetObjectProp(LabelComponent, Info, Target);
+            Fixed.Add(JsonObjectOf(['kind', Finding.Kind, 'component', Finding.Component, 'to', Target.Name]));
+          end;
+        end
+        else
+        if Finding.Kind = 'tabOrder' then
+        begin
+          for var Index := 0 to High(Finding.Names) do
+            Vcl.Base.Controls.TControl(Design.Surface.FindComponent(Finding.Names[Index])).TabOrder := Index;
+          Fixed.Add(JsonObjectOf(['kind', Finding.Kind, 'component', Finding.Component]));
+        end;
+      end;
+
+      if Fixed.Count > 0 then
+        Changed(Design);
+      ACall.ResultDoc := JsonObjectOf(['fixed', Fixed]);
     end, 'designer', '', '', '', Shell);
 
   RegisterCommand('form.creationOrder', function: string begin Result := 'Set the creation order'; end,

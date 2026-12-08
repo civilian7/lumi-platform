@@ -299,6 +299,7 @@ Arguments: `name: type`, `?` when optional.
 | Method | Description | Arguments | Result |
 |---|---|---|---|
 | `form.add` | Add a component to a form; the result: its name | path: string?, class: string, parent: string?, x: integer?, y: integer?, name: string? |  |
+| `form.check` | Check a form: access keys used twice in one scope, labels with an access key and no FocusControl, a tab order out of the places' order | path: string?, report: boolean? | form: string?, count: integer?, findings: array? |
 | `form.components` | A form's components | path: string? | form: string?, components: array? |
 | `form.connectHandler` | Connect an event to a method the form class has ('' disconnects) | path: string?, component: string, event: string, method: string |  |
 | `form.copy` | The selection as form text | path: string? |  |
@@ -306,6 +307,7 @@ Arguments: `name: type`, `?` when optional.
 | `form.creationOrder` | Set the creation order of components (in this order) | path: string?, names: array |  |
 | `form.delete` | Delete a form's component (not an inherited one) | path: string?, name: string |  |
 | `form.events` | A form's event handlers and its class's handler methods | path: string?, component: string? | events: array?, methods: array? |
+| `form.fix` | Fix a form's findings: focusControl (each label to its nearest control), tabOrder (each parent's controls by place); access keys are left to the user | path: string?, kinds: array? | fixed: array? |
 | `form.getProperty` | A component's property as text (a component: its name) | path: string?, component: string?, property: string |  |
 | `form.open` | Open a form in the designer | path: string | file: string?, class: string?, name: string?, dataModule: boolean? |
 | `form.paste` | Paste form text; the result: the components made | path: string?, text: string | names: array? |

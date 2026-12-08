@@ -758,6 +758,49 @@ begin
       var DesignerState := ExecuteCommand('designer.state');
       Check('designer commands', (AddedName = '"Label1"') and (Pos('Caption = \"주소\"', FormText) > 0) and
         (Pos('"name":"Label1"', DesignerState) > 0), Copy(FormText, 1, 200));
+
+      { the form checks: a label's access key shared with a button and no FocusControl; the fix links the label to
+        the edit beside it and puts the tab order by place (the tab orders put back after, for the save below) }
+      var KeptTabOrders := TStringList.Create;
+      try
+        for var Index := 0 to Design.Surface.ComponentCount - 1 do
+          if Design.Surface.Components[Index] is Vcl.Base.Controls.TControl then
+            KeptTabOrders.AddObject(Design.Surface.Components[Index].Name,
+              TObject(NativeInt(Vcl.Base.Controls.TControl(Design.Surface.Components[Index]).TabOrder)));
+
+        ExecuteCommand('designer.setProperty', '{"component":"Label1","property":"Caption","value":"이름(&N)"}');
+        var CheckEdit := ExecuteCommand('form.add', '{"class":"TEdit","x":120,"y":100}').Trim(['"']);
+        var CheckButton := ExecuteCommand('form.add', '{"class":"TButton","x":16,"y":160}').Trim(['"']);
+        ExecuteCommand('designer.setProperty', '{"component":"' + CheckButton + '","property":"Caption","value":"다음(&N)"}');
+        { Tab: the button first, then the two edits - not their places' order }
+        ExecuteCommand('designer.setProperty', '{"component":"' + CheckButton + '","property":"TabOrder","value":"0"}');
+        ExecuteCommand('designer.setProperty', '{"component":"NameEdit","property":"TabOrder","value":"1"}');
+        ExecuteCommand('designer.setProperty', '{"component":"' + CheckEdit + '","property":"TabOrder","value":"2"}');
+
+        var Found := ExecuteCommand('form.check', '{"report":false}');
+        var Fixes := ExecuteCommand('form.fix');
+        var FocusName := ExecuteCommand('form.getProperty', '{"component":"Label1","property":"FocusControl"}');
+        var Again := ExecuteCommand('form.check', '{"report":false}');
+        Check('form checks: access keys, FocusControl, tab order', Found.Contains('"kind":"accessKey"') and
+          Found.Contains('"kind":"focusControl"') and Found.Contains('"kind":"tabOrder"') and
+          (FocusName = '"' + CheckEdit + '"') and Again.Contains('"kind":"accessKey"') and
+          not Again.Contains('"kind":"focusControl"') and not Again.Contains('"kind":"tabOrder"'),
+          Found + ' / ' + Fixes + ' / ' + FocusName + ' / ' + Again);
+
+        { the label lets go of the edit before it goes }
+        SetObjectProp(Design.Surface.FindComponent('Label1'), 'FocusControl', nil);
+        ExecuteCommand('form.delete', '{"name":"' + CheckButton + '"}');
+        ExecuteCommand('form.delete', '{"name":"' + CheckEdit + '"}');
+        for var Index := 0 to KeptTabOrders.Count - 1 do
+        begin
+          var Control := Design.Surface.FindComponent(KeptTabOrders[Index]);
+          if Control is Vcl.Base.Controls.TControl then
+            Vcl.Base.Controls.TControl(Control).TabOrder := Integer(NativeInt(KeptTabOrders.Objects[Index]));
+        end;
+      finally
+        KeptTabOrders.Free;
+      end;
+
       ExecuteCommand('designer.select', '{"name":"Label1"}');
       Design.Designer.DeleteSelected;
       Design.Designer.Select(NameEdit);

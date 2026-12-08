@@ -519,6 +519,11 @@ IdeStrings.SProjectCompany=Company
 IdeStrings.SProjectFileDescription=File description
 IdeStrings.SProjectProductName=Product name
 IdeStrings.SProjectCopyright=Copyright
+IdeStrings.SProjectPageDebugger=Debugger
+IdeStrings.SProjectHost=Host application
+IdeStrings.SProjectRunFolder=Working directory
+IdeStrings.SProjectEnvironment=Environment variables (NAME=VALUE, one per line)
+IdeStrings.SLogRunHostMissing=The program to run is not there: %s
 IdeStrings.SProjectPageBuildEvents=Build Events
 IdeStrings.SProjectPreBuild=Pre-build commands
 IdeStrings.SProjectPostBuild=Post-build commands

@@ -65,6 +65,15 @@ type
     PreBuild, PostBuild: string;
   end;
 
+  { Delphi's Project Options > Debugger (lumi.json "runParameters", "runHost", "runFolder", "runEnvironment"): how
+    Run, Run with Debugging and Run with Profiler start the program - its command line, a host program started in
+    its place (a library's), the working folder (relative to the project; none: the program's), environment
+    variables over the IDE's (NAME=VALUE) }
+  TRunSettings = record
+    Parameters, Host, Folder: string;
+    Environment: TArray<string>;
+  end;
+
   { Delphi's Project Options > Application and Version Info (lumi.json "title", "icon", "outputDir", "manifest",
     "executionLevel", "versionInfo"): what lumi build puts in the program - the project's own, not a configuration's }
   TProjectApplication = record

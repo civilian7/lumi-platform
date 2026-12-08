@@ -2209,8 +2209,14 @@ begin
   var ProcessInfo: TProcessInformation;
   var WideLine := UnicodeString(CommandLine);
   UniqueString(WideLine);
+  { its working folder: the IDE's (Project Options > Debugger, LUMIDBG_FOLDER), else the program's own; the
+    variable is the debugger's, not the program's }
+  var Folder := GetEnvironmentVariable('LUMIDBG_FOLDER');
+  if Folder = '' then
+    Folder := ExtractFilePath(Exe);
+  SetEnvironmentVariableW('LUMIDBG_FOLDER', nil);
   if not CreateProcessW(PWideChar(UnicodeString(Exe)), PWideChar(WideLine), nil, nil, True, (if FollowChildren then DEBUG_PROCESS else DEBUG_ONLY_THIS_PROCESS) or CREATE_NO_WINDOW,
-    nil, PWideChar(UnicodeString(ExtractFilePath(Exe))), StartInfo, ProcessInfo) then
+    nil, PWideChar(UnicodeString(Folder)), StartInfo, ProcessInfo) then
   begin
     EmitError('cannot start ' + Exe + ': ' + SysErrorMessage(GetLastError));
     ExitCode := 1;

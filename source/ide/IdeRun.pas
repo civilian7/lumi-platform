@@ -20,7 +20,10 @@ type
     FProcess: THandle;
     FProcessId: Cardinal;
   public
-    constructor Create(const AProgram: string; const AArguments: TArray<string>; const AFolder: string);
+    { AEnvironment: NAME=VALUE over the IDE's own variables; AHidden: a console program without its window (the
+      self-test's) }
+    constructor Create(const AProgram: string; const AArguments: TArray<string>; const AFolder: string;
+      const AEnvironment: TArray<string> = nil; AHidden: Boolean = False);
     destructor Destroy; override;
     function Running: Boolean;
     function ExitCode: Integer;
@@ -45,6 +48,13 @@ type
     { Run > Parameters: the program's command line, kept in lumi.json ("runParameters") }
     function RunParameters: string;
     procedure SetRunParameters(const AText: string);
+    { Project Options > Debugger: read and written in lumi.json (other keys kept) }
+    function ReadRunSettings(const AFolder: string): TRunSettings;
+    procedure WriteRunSettings(const AFolder: string; const ASettings: TRunSettings);
+    { what Run starts: the host program when the project has one, else the program built; its working folder }
+    function RunTarget: string;
+    function RunFolder: string;
+    function RunEnvironment: TArray<string>;
     procedure ResetProgram;
     procedure WatchProgram;
     procedure StopLeakReport;
@@ -74,7 +84,52 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TStartedProgram.Create(const AProgram: string; const AArguments: TArray<string>; const AFolder: string);
+{ the IDE's environment with AOverrides (NAME=VALUE) over it: a CreateProcessW block (each NAME=VALUE#0, #0 after) }
+function EnvironmentBlock(const AOverrides: TArray<string>): string;
+begin
+  var Names := TStringList.Create;
+  var Drives := TStringList.Create;
+  try
+    Names.CaseSensitive := False;
+    var Current := GetEnvironmentStringsW;
+    try
+      var At := PWideChar(Current);
+      while At^ <> #0 do
+      begin
+        var Entry := string(At);
+        { the drives' own folders (=C:=C:\...) stay as they are, first (a name starting with '=') }
+        if Entry.StartsWith('=') then
+          Drives.Add(Entry)
+        else
+          Names.Add(Entry);
+        Inc(At, Length(Entry) + 1);
+      end;
+    finally
+      FreeEnvironmentStringsW(Current);
+    end;
+    { an override with no value takes the variable away }
+    for var Pair in AOverrides do
+    begin
+      var Equals := Pos('=', Pair);
+      if Equals > 1 then
+        Names.Values[Trim(Copy(Pair, 1, Equals - 1))] := Copy(Pair, Equals + 1, MaxInt);
+    end;
+    { Windows wants the block sorted by name, case ignored }
+    Names.Sort;
+    Result := '';
+    for var Entry in Drives do
+      Result := Result + Entry + #0;
+    for var Entry in Names do
+      Result := Result + Entry + #0;
+    Result := Result + #0;
+  finally
+    Drives.Free;
+    Names.Free;
+  end;
+end;
+
+constructor TStartedProgram.Create(const AProgram: string; const AArguments: TArray<string>; const AFolder: string;
+  const AEnvironment: TArray<string>; AHidden: Boolean);
 begin
   inherited Create;
   var CommandLine := SCBuildCmdLine(AProgram, AArguments);
@@ -82,7 +137,14 @@ begin
   var Startup := Default(STARTUPINFOW);
   Startup.cb := SizeOf(Startup);
   var Started: PROCESS_INFORMATION;
-  if not CreateProcessW(nil, PWideChar(CommandLine), nil, nil, False, 0, nil, PWideChar(AFolder), Startup, Started) then
+  var Block := '';
+  if Length(AEnvironment) > 0 then
+    Block := EnvironmentBlock(AEnvironment);
+  var Flags: Cardinal := if AHidden then CREATE_NO_WINDOW else 0;
+  if Block <> '' then
+    Flags := Flags or CREATE_UNICODE_ENVIRONMENT;
+  if not CreateProcessW(nil, PWideChar(CommandLine), nil, nil, False, Flags,
+    if Block <> '' then PWideChar(Block) else nil, PWideChar(AFolder), Startup, Started) then
     RaiseLastOSError;
   CloseHandle(Started.hThread);
   FProcess := Started.hProcess;
@@ -228,43 +290,99 @@ begin
   ProfileTree.Invalidate;
 end;
 
-function TIdeRun.RunParameters: string;
+function TIdeRun.ReadRunSettings(const AFolder: string): TRunSettings;
 begin
-  Result := '';
-  var ProjectFile := IncludeTrailingPathDelimiter(Shell.FFolder) + 'lumi.json';
-  if (Shell.FFolder = '') or not FileExists(ProjectFile) then
+  Result := Default(TRunSettings);
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if (AFolder = '') or not FileExists(ProjectFile) then
     Exit;
   var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
   if Doc = nil then
     Exit;
   try
-    if Doc.Contains('runParameters') then
-      Result := Doc.S['runParameters'];
+    Result.Parameters := Doc.S['runParameters'];
+    Result.Host := Doc.S['runHost'];
+    Result.Folder := Doc.S['runFolder'];
+    if Doc.Types['runEnvironment'] = jdtObject then
+    begin
+      var Variables := Doc.O['runEnvironment'];
+      for var Index := 0 to Variables.Count - 1 do
+        Result.Environment := Result.Environment + [Variables.Names[Index] + '=' + Variables.S[Variables.Names[Index]]];
+    end;
   finally
     Doc.Free;
   end;
 end;
 
-procedure TIdeRun.SetRunParameters(const AText: string);
+procedure TIdeRun.WriteRunSettings(const AFolder: string; const ASettings: TRunSettings);
 begin
-  var ProjectFile := IncludeTrailingPathDelimiter(Shell.FFolder) + 'lumi.json';
-  if (Shell.FFolder = '') or not FileExists(ProjectFile) then
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if (AFolder = '') or not FileExists(ProjectFile) then
     Exit;
   var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
   if Doc = nil then
     Exit;
   try
-    if Trim(AText) = '' then
+    { a text: its key, or none when it is empty }
+    var SetText := procedure(const AName, AValue: string)
+      begin
+        if Trim(AValue) = '' then
+        begin
+          if Doc.Contains(AName) then
+            Doc.Remove(AName);
+        end
+        else
+          Doc.S[AName] := Trim(AValue);
+      end;
+    SetText('runParameters', ASettings.Parameters);
+    SetText('runHost', ASettings.Host);
+    SetText('runFolder', ASettings.Folder);
+    if Doc.Contains('runEnvironment') then
+      Doc.Remove('runEnvironment');
+    for var Pair in ASettings.Environment do
     begin
-      if Doc.Contains('runParameters') then
-        Doc.Remove('runParameters');
-    end
-    else
-      Doc.S['runParameters'] := Trim(AText);
+      var Equals := Pos('=', Pair);
+      if Equals > 1 then
+        Doc.O['runEnvironment'].S[Trim(Copy(Pair, 1, Equals - 1))] := Copy(Pair, Equals + 1, MaxInt);
+    end;
     TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
   finally
     Doc.Free;
   end;
+end;
+
+function TIdeRun.RunParameters: string;
+begin
+  Result := ReadRunSettings(Shell.FFolder).Parameters;
+end;
+
+procedure TIdeRun.SetRunParameters(const AText: string);
+begin
+  var Settings := ReadRunSettings(Shell.FFolder);
+  Settings.Parameters := AText;
+  WriteRunSettings(Shell.FFolder, Settings);
+end;
+
+function TIdeRun.RunTarget: string;
+begin
+  Result := Shell.LastOutput;
+  var Host := ReadRunSettings(Shell.FFolder).Host;
+  if Host <> '' then
+    Result := ExpandFileName(TPath.Combine(Shell.FFolder, Host));
+end;
+
+function TIdeRun.RunFolder: string;
+begin
+  var Folder := ReadRunSettings(Shell.FFolder).Folder;
+  if Folder <> '' then
+    Result := ExpandFileName(TPath.Combine(Shell.FFolder, Folder))
+  else
+    Result := ExtractFilePath(RunTarget);
+end;
+
+function TIdeRun.RunEnvironment: TArray<string>;
+begin
+  Result := ReadRunSettings(Shell.FFolder).Environment;
 end;
 
 procedure TIdeRun.ProfileRun;
@@ -279,7 +397,7 @@ begin
     Shell.BuildForDebugging := False;
   end;
   if Shell.LastBuildOk and (Shell.LastOutput <> '') then
-    ProfileProgram(Shell.LastOutput, SplitArguments(RunParameters));
+    ProfileProgram(RunTarget, SplitArguments(RunParameters));
 end;
 
 function TIdeRun.RunningPrograms: TArray<TRunningProgram>;
@@ -332,10 +450,17 @@ begin
   FreeAndNil(Running);
   if (Shell.LastOutput = '') or not FileExists(Shell.LastOutput) then
     Exit;
-  Shell.StartLeakReport(Shell.LastOutput);
+  { the host program in its place when the project has one (Project Options > Debugger) }
+  var Target := RunTarget;
+  if not FileExists(Target) then
+  begin
+    Shell.Log(SRes(@SLogRunHostMissing, [Target]));
+    Exit;
+  end;
+  Shell.StartLeakReport(Target);
   try
-    Running := TStartedProgram.Create(Shell.LastOutput, SplitArguments(RunParameters), ExtractFilePath(Shell.LastOutput));
-    Shell.DiagTools.Attach(Running.ProcessID, Shell.LastOutput);
+    Running := TStartedProgram.Create(Target, SplitArguments(RunParameters), RunFolder, RunEnvironment);
+    Shell.DiagTools.Attach(Running.ProcessID, Target);
   finally
     StopLeakReport;
   end;

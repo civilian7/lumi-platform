@@ -3396,11 +3396,12 @@ begin
       end;
     end);
 
+  { Delphi's: Project Options at its Debugger page (the command line, the host, the working folder, the
+    environment) }
   Router.Route('run.parameters', procedure
     begin
-      var Text := Runner.RunParameters;
-      if SCInputQuery(PlainCaption(SRes(@SCmdRunParameters)), SRes(@SPromptRunParameters), Text) then
-        Runner.SetRunParameters(Text);
+      if FFolder <> '' then
+        Settings.ProjectOptionsDialogFor(FFolder, SRes(@SProjectOptionsFor, [ExtractFileName(ExcludeTrailingPathDelimiter(FFolder))]), 8);
     end);
 
   Router.Route('project.viewSource', procedure

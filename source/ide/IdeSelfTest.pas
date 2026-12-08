@@ -29,7 +29,7 @@ uses
   Vcl.Image, Vcl.Image.Types,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
+  System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions, IdeRun,
   Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, IdeFormDesigner, System.ExceptionReport, System.Process,
   System.Inspector.Attributes, Vcl.Inspector.Rtti;
 {$ENDREGION}
@@ -3201,6 +3201,47 @@ begin
     Shell.Runner.SetRunParameters(ParametersBefore);
     Check('run parameters', (ParametersKept = '-v "a b" c') and (Split = '-v|a b|c') and (Shell.Runner.RunParameters = ParametersBefore),
       ParametersKept + ' / ' + Split);
+    { Project Options > Debugger: the host, the working folder, the environment kept in lumi.json (the parameters
+      too); a program started with them runs in that folder and sees the variable, the IDE's own still there }
+    var RunBefore := Shell.Runner.ReadRunSettings(Shell.FFolder);
+    var RunWanted := RunBefore;
+    RunWanted.Folder := 'runfolder';
+    RunWanted.Host := 'host\Host.exe';
+    RunWanted.Environment := ['LUMI_RUN_CHECK=시험 값', 'LUMI_RUN_OTHER=1'];
+    ForceDirectories(TPath.Combine(Shell.FFolder, 'runfolder'));
+    Shell.Runner.WriteRunSettings(Shell.FFolder, RunWanted);
+    var RunBack := Shell.Runner.ReadRunSettings(Shell.FFolder);
+    var RunFolderSeen := Shell.Runner.RunFolder;
+    var RunTargetSeen := Shell.Runner.RunTarget;
+    var RunEnvironmentSeen := Shell.Runner.RunEnvironment;
+    Shell.Runner.WriteRunSettings(Shell.FFolder, RunBefore);
+    var RunReport := TPath.Combine(TPath.Combine(Shell.FFolder, 'runfolder'), 'run.txt');
+    { a batch file (cmd's /c "..." quoting stays out of it) by its full name (NoDefaultCurrentDirectoryInExePath=1:
+      cmd does not look in the folder it runs in): the folder, the variable, PATH }
+    TFile.WriteAllText(TPath.Combine(TPath.Combine(Shell.FFolder, 'runfolder'), 'run.cmd'),
+      '@cd> run.txt'#13#10'@echo [%LUMI_RUN_OTHER%]>> run.txt'#13#10'@echo %PATH%>> run.txt'#13#10, TEncoding.ASCII);
+    var RunStarted := TStartedProgram.Create(GetEnvironmentVariable('ComSpec'), ['/c', TPath.Combine(RunFolderSeen, 'run.cmd')],
+      RunFolderSeen, RunEnvironmentSeen, True);
+    var RunExit := -1;
+    try
+      var RunWaited := GetTickCount64;
+      while RunStarted.Running and (GetTickCount64 - RunWaited < 10000) do
+        Sleep(20);
+      RunExit := RunStarted.ExitCode;
+    finally
+      RunStarted.Free;
+    end;
+    var RunSaid := if FileExists(RunReport) then TFile.ReadAllText(RunReport) else '';
+    { the folder, the variable set, the IDE's PATH still there }
+    var RunLines := RunSaid.Split([#13#10, #10], TStringSplitOptions.ExcludeEmpty);
+    Check('project debugger settings', (RunBack.Folder = 'runfolder') and (RunBack.Host = 'host\Host.exe') and
+      (string.Join(';', RunBack.Environment) = 'LUMI_RUN_CHECK=시험 값;LUMI_RUN_OTHER=1') and
+      SameText(ExcludeTrailingPathDelimiter(RunFolderSeen), TPath.Combine(Shell.FFolder, 'runfolder')) and
+      SameText(RunTargetSeen, TPath.Combine(Shell.FFolder, 'host\Host.exe')) and
+      (Length(RunLines) >= 3) and RunLines[0].Trim.EndsWith('runfolder', True) and (RunLines[1].Trim = '[1]') and
+      (RunLines[2].Trim <> '') and not RunLines[2].Contains('%PATH%'),
+      RunFolderSeen + ' | ' + RunTargetSeen + ' | ' + RunSaid + ' | exit ' + IntToStr(RunExit));
+    TDirectory.Delete(TPath.Combine(Shell.FFolder, 'runfolder'), True);
     { Find References: the name at the caret, whole words, into Search Results }
     MenuEditor.TextPosition := GetPosition(1, 0);
     var ReferenceName := MenuEditor.WordAtTextPosition(MenuEditor.TextPosition);

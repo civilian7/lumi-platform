@@ -76,7 +76,7 @@ uses
   Vcl.ListBox, Vcl.PageControl, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Vcl.CheckControls, Vcl.TextEditor.FindDialog, Vcl.Controls, Vcl.Dock.Types,
   Vcl.Inspector.Rtti, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Insight.Syntax, Insight.Inspections, Net.Http.Fluent,
   System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
-  Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeToolPalette, IdeMenus, IdeTypes,
+  Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeToolPalette, IdeMenus, IdeTypes, IdeRun,
   IdeOptions;
 {$ENDREGION}
 
@@ -271,10 +271,11 @@ type
   { Project Options > Application: the icon's browse button, the manifest's file box only for a custom one }
   TApplicationPage = class(TComponent)
   public
-    Icon, ManifestFile: TEdit;
+    Icon, ManifestFile, Host: TEdit;
     ManifestKind: TComboBox;
     Window: HWND;
     procedure BrowseIcon(Sender: TObject);
+    procedure BrowseHost(Sender: TObject);
     procedure KindChange(Sender: TObject);
   end;
 
@@ -285,6 +286,18 @@ begin
     FileDialog.Filter := 'Icon (*.ico)|*.ico';
     if FileDialog.Execute(Window) then
       Icon.Text := FileDialog.FileName;
+  finally
+    FileDialog.Free;
+  end;
+end;
+
+procedure TApplicationPage.BrowseHost(Sender: TObject);
+begin
+  var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
+  try
+    FileDialog.Filter := 'Program (*.exe)|*.exe';
+    if FileDialog.Execute(Window) then
+      Host.Text := FileDialog.FileName;
   finally
     FileDialog.Free;
   end;
@@ -1562,8 +1575,8 @@ begin
     { a page's number stays (project.optionsPage's page); the tree shows them in Delphi's order }
     var Titles := [SRes(@SProjectPageGeneral), SRes(@SProjectPageCompiler), SRes(@SProjectPageHints),
       SRes(@SProjectPageLinker), SRes(@SProjectPageRun), SRes(@SProjectPageBuildEvents), SRes(@SProjectPageApplication),
-      SRes(@SProjectPageVersionInfo)];
-    for var Shown in [0, 1, 2, 3, 5, 6, 7, 4] do
+      SRes(@SProjectPageVersionInfo), SRes(@SProjectPageDebugger)];
+    for var Shown in [0, 1, 2, 3, 5, 6, 7, 8, 4] do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
       Node.Text := Titles[Shown];
@@ -1788,6 +1801,22 @@ begin
           Value := Copy(Pair, Pos('=', Pair) + 1, MaxInt);
       StringBoxes := StringBoxes + [EditOn(Holder.Pages[7], StringCaptions[Index], Value, 160 + Index * 56, 460)];
     end;
+    { Debugger: what Run starts - the command line, a host program (a library's), the working folder, environment
+      variables (Delphi's Debugger page; Run > Parameters opens it) }
+    var RunSettings := Shell.Runner.ReadRunSettings(AFolder);
+    var ParametersBox := EditOn(Holder.Pages[8], SRes(@SPromptRunParameters), RunSettings.Parameters, 12, 460);
+    AppPage.Host := EditOn(Holder.Pages[8], SRes(@SProjectHost), RunSettings.Host, 70, 420);
+    var HostButton := TButton.Create(Dialog);
+    HostButton.Parent := Holder.Pages[8];
+    HostButton.Caption := '...';
+    HostButton.SetBounds(442, 92, 34, 28);
+    HostButton.OnClick := AppPage.BrowseHost;
+    var RunFolderBox := EditOn(Holder.Pages[8], SRes(@SProjectRunFolder), RunSettings.Folder, 128, 460);
+    LabelOn(Holder.Pages[8], SRes(@SProjectEnvironment), 186);
+    var EnvironmentBox := TMemo.Create(Dialog);
+    EnvironmentBox.Parent := Holder.Pages[8];
+    EnvironmentBox.Text := string.Join(sLineBreak, RunSettings.Environment);
+    EnvironmentBox.SetBounds(16, 208, 460, 110);
     State.Defines := Defines;
     State.Messages := MessagesBox;
     State.Level := Level;
@@ -1844,6 +1873,14 @@ begin
       for var Index := 0 to High(StringKeys) do
         Application_.VersionStrings := Application_.VersionStrings + [StringKeys[Index] + '=' + StringBoxes[Index].Text];
       Shell.ProjectArea.WriteProjectApplication(AFolder, Application_);
+      RunSettings.Parameters := ParametersBox.Text;
+      RunSettings.Host := AppPage.Host.Text;
+      RunSettings.Folder := RunFolderBox.Text;
+      RunSettings.Environment := nil;
+      for var Line in EnvironmentBox.Text.Split([#13, #10], TStringSplitOptions.ExcludeEmpty) do
+        if Pos('=', Trim(Line)) > 1 then
+          RunSettings.Environment := RunSettings.Environment + [Trim(Line)];
+      Shell.Runner.WriteRunSettings(AFolder, RunSettings);
       State.Values[State.Shown] := State.Harvest;
       { each configuration with what it inherits from the project's values as typed (then only its own are
         written: WriteProjectDetails) }

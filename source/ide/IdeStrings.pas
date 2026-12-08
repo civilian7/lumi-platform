@@ -528,6 +528,11 @@ resourcestring
   SProjectFileDescription = '파일 설명';
   SProjectProductName = '제품 이름';
   SProjectCopyright = '저작권';
+  SProjectPageDebugger = '디버거';
+  SProjectHost = '호스트 응용 프로그램';
+  SProjectRunFolder = '작업 폴더';
+  SProjectEnvironment = '환경 변수(이름=값, 한 줄에 하나)';
+  SLogRunHostMissing = '실행할 프로그램이 없습니다: %s';
   SProjectPageBuildEvents = '빌드 이벤트';
   SProjectPreBuild = '빌드 전 명령';
   SProjectPostBuild = '빌드 후 명령';
@@ -710,7 +715,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..675] of TResStringItem = (
+  IdeStringItems: array[0..680] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1231,6 +1236,11 @@ const
     (Res: @SProjectFileDescription; Name: 'SProjectFileDescription'),
     (Res: @SProjectProductName; Name: 'SProjectProductName'),
     (Res: @SProjectCopyright; Name: 'SProjectCopyright'),
+    (Res: @SProjectPageDebugger; Name: 'SProjectPageDebugger'),
+    (Res: @SProjectHost; Name: 'SProjectHost'),
+    (Res: @SProjectRunFolder; Name: 'SProjectRunFolder'),
+    (Res: @SProjectEnvironment; Name: 'SProjectEnvironment'),
+    (Res: @SLogRunHostMissing; Name: 'SLogRunHostMissing'),
     (Res: @SProjectPageBuildEvents; Name: 'SProjectPageBuildEvents'),
     (Res: @SProjectPreBuild; Name: 'SProjectPreBuild'),
     (Res: @SProjectPostBuild; Name: 'SProjectPostBuild'),

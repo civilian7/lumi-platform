@@ -310,8 +310,15 @@ begin
   end;
   if not Shell.LastBuildOk or (Shell.LastOutput = '') then
     Exit;
-  { the program's own arguments after it (lumidbg run <program> <arguments>) }
-  StartDebugger(['run', Shell.LastOutput] + SplitArguments(Shell.Runner.RunParameters), Shell.LastOutput);
+  { the program's own arguments after it (lumidbg run <program> <arguments>); the host program in its place when
+    the project has one (Project Options > Debugger) }
+  var Target := Shell.Runner.RunTarget;
+  if not FileExists(Target) then
+  begin
+    Shell.Log(SRes(@SLogRunHostMissing, [Target]));
+    Exit;
+  end;
+  StartDebugger(['run', Target] + SplitArguments(Shell.Runner.RunParameters), Target);
 end;
 
 procedure TIdeDebugger.ApplyDebuggerEnvironment;
@@ -335,6 +342,10 @@ begin
   var Options := TProcOptions.Create;
   Options.TimeoutMs := 0;
   Options.Encoding := peUtf8;
+  { Project Options > Debugger: the program's working folder (lumidbg takes it, LUMIDBG_FOLDER) and its environment
+    variables (lumidbg's, which the program inherits) }
+  if Shell.FFolder <> '' then
+    Options.Env := Shell.Runner.RunEnvironment + ['LUMIDBG_FOLDER=' + Shell.Runner.RunFolder];
   Debugger := TProcess.Create(ExtractFilePath(Lumi) + 'lumidbg.exe', AArguments, Options);
   ThreadList.Items.Clear;
   ThreadNames.Clear;

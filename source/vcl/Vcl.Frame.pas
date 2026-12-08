@@ -15,6 +15,8 @@ interface
 uses
   System.SysUtils,
   System.Classes,
+  System.Async,
+  Vcl.UiThread,
   Vcl.WinControls,
   Vcl.WinForms,
   Winapi.Windows,
@@ -28,6 +30,7 @@ type
   /// </summary>
   TFrame = class(TWinFrame, ILanguage, IThemeObserver)
   private
+    FUiCalls: TUiCalls;
     procedure ApplyFrameTheme;
   protected
     procedure CreateParams(var AParams: TCreateParams); override;
@@ -38,6 +41,13 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+
+    { UI work from any thread, tied to this frame's life (Vcl.UiThread): a value wanted back from the UI -
+      RunOnUiAndWait, else RunOnUi; long work - RunInBackground (its AWork may use the frame: freed, it waits for it) }
+    procedure RunOnUi(const AProc: TProc);
+    function RunOnUiAndWait<T>(const AFunc: TFunc<T>; const ADefault: T): T;
+    procedure RunInBackground(const AWork: TProc<ICancellationToken>; const ADone: TProc = nil;
+      const AError: TProc<Exception> = nil);
 
     /// <summary>현재 테마를 프레임에 적용합니다.</summary>
     procedure ApplyTheme; virtual;
@@ -57,6 +67,7 @@ uses
 constructor TFrame.Create(AOwner: TComponent);
 begin
   inherited;
+  FUiCalls := TUiCalls.Create(ClassName);
   Font.Name := SLang('system.font');
   Font.Size := 9;
   ApplyFrameTheme;
@@ -65,8 +76,27 @@ end;
 
 destructor TFrame.Destroy;
 begin
+  if Assigned(FUiCalls) then
+    FUiCalls.Shutdown;
   UnregisterThemeObserver(Self);
+  FreeAndNil(FUiCalls);
   inherited;
+end;
+
+procedure TFrame.RunOnUi(const AProc: TProc);
+begin
+  FUiCalls.RunOnUi(AProc);
+end;
+
+function TFrame.RunOnUiAndWait<T>(const AFunc: TFunc<T>; const ADefault: T): T;
+begin
+  Result := FUiCalls.RunOnUiAndWait<T>(AFunc, ADefault);
+end;
+
+procedure TFrame.RunInBackground(const AWork: TProc<ICancellationToken>; const ADone: TProc;
+  const AError: TProc<Exception>);
+begin
+  FUiCalls.RunInBackground(AWork, ADone, AError);
 end;
 
 procedure TFrame.ApplyFrameTheme;

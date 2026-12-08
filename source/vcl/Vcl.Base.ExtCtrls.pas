@@ -6,17 +6,26 @@ unit Vcl.Base.ExtCtrls;
 interface
 
 uses
-  SysUtils, Classes, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls;
+  SysUtils, Classes, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls, System.Async, Vcl.UiThread;
 
 type
   { Frame: a part of a form made once and placed on many (Delphi's TFrame) - a class of its own with its
     .form file, which is applied as it is created, as a form's is. Placed on a form, its components are
     its own (owned by it), not the form's. CSS: type selector Frame. }
   TFrame = class(TControl)
+  private
+    FUiCalls: TUiCalls;
   protected
     procedure Paint(ACanvas: TCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { UI work from any thread, tied to this frame's life (Vcl.UiThread): a value wanted back from the UI -
+      RunOnUiAndWait, else RunOnUi; long work - RunInBackground (its AWork may use the frame: freed, it waits for it) }
+    procedure RunOnUi(const AProc: TProc);
+    function RunOnUiAndWait<T>(const AFunc: TFunc<T>; const ADefault: T): T;
+    procedure RunInBackground(const AWork: TProc<ICancellationToken>; const ADone: TProc = nil;
+      const AError: TProc<Exception> = nil);
     procedure AfterConstruction; override;
     function AcceptsControls: Boolean; override;
     function AutomationKind: TAutomationKind; override;
@@ -54,7 +63,32 @@ end;
 constructor TFrame.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
+  FUiCalls := TUiCalls.Create(ClassName);
   SetBounds(0, 0, 320, 240);
+end;
+
+destructor TFrame.Destroy;
+begin
+  if Assigned(FUiCalls) then
+    FUiCalls.Shutdown;
+  FreeAndNil(FUiCalls);
+  inherited Destroy;
+end;
+
+procedure TFrame.RunOnUi(const AProc: TProc);
+begin
+  FUiCalls.RunOnUi(AProc);
+end;
+
+function TFrame.RunOnUiAndWait<T>(const AFunc: TFunc<T>; const ADefault: T): T;
+begin
+  Result := FUiCalls.RunOnUiAndWait<T>(AFunc, ADefault);
+end;
+
+procedure TFrame.RunInBackground(const AWork: TProc<ICancellationToken>; const ADone: TProc;
+  const AError: TProc<Exception>);
+begin
+  FUiCalls.RunInBackground(AWork, ADone, AError);
 end;
 
 constructor TDataModule.Create(AOwner: TComponent);

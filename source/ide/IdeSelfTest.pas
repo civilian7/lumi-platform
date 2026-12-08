@@ -19,7 +19,7 @@ implementation
 uses
   { first: its names (TStyleSheet ...) do not hide the platform's }
   Vcl.Style,
-  System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils, System.UITypes,
+  System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils, System.UITypes, System.Async,
   Winapi.Windows, Winapi.ActiveX, Winapi.ShellAPI, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
   Vcl.Commands, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
   System.JsonDataObjects, Net.Http.Fluent, Vcl.Shell.DragFiles, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
@@ -83,6 +83,73 @@ begin
     SendMessage(Shell.Handle, WM_KEYDOWN, Ord(UpCase(Ch)), 1);
     SendMessage(Shell.Handle, WM_CHAR, WPARAM(Ord(Ch)), 1);
   end;
+end;
+
+{ UI work from another thread through the form (Vcl.UiThread): RunOnUi reaches it, RunOnUiAndWait brings a value
+  back, and once the form is freed nothing reaches it - a queued call is dropped, its background work cancelled
+  and waited for, the wait answered with the default }
+procedure TestUiThreadCalls;
+begin
+  var ThreadForm := Vcl.Base.Forms.TForm.Create(nil);
+  ThreadForm.Caption := 'before';
+  var ThreadAsked := '';
+  var ThreadDone := False;
+  TThread.CreateAnonymousThread(procedure
+    begin
+      ThreadForm.RunOnUi(procedure
+        begin
+          ThreadForm.Caption := 'set from a thread';
+        end);
+      ThreadAsked := ThreadForm.RunOnUiAndWait<string>(function: string
+        begin
+          Result := ThreadForm.Caption;
+        end, 'none');
+      ThreadDone := True;
+    end).Start;
+  var ThreadStarted := GetTickCount64;
+  while not ThreadDone and (GetTickCount64 - ThreadStarted < 5000) do
+  begin
+    Pump;
+    Sleep(5);
+  end;
+  Check('forms: UI work from a thread reaches the form', ThreadDone and (ThreadForm.Caption = 'set from a thread') and
+    (ThreadAsked = 'set from a thread'), Format('done %s, caption "%s", asked "%s"', [BoolToStr(ThreadDone, True),
+    ThreadForm.Caption, ThreadAsked]));
+
+  var QueuedRan := False;
+  var WorkQueued := False;
+  var WorkCancelled := False;
+  var WorkAnswer := '';
+  var WorkDoneCalled := False;
+  ThreadForm.RunInBackground(procedure(ACancel: ICancellationToken)
+    begin
+      ThreadForm.RunOnUi(procedure
+        begin
+          QueuedRan := True;
+        end);
+      WorkQueued := True;
+      var WaitStarted := GetTickCount64;
+      while not ACancel.IsCancelled and (GetTickCount64 - WaitStarted < 5000) do
+        Sleep(5);
+      WorkCancelled := ACancel.IsCancelled;
+      WorkAnswer := ThreadForm.RunOnUiAndWait<string>(function: string
+        begin
+          Result := 'asked a freed form';
+        end, 'default');
+    end,
+    procedure
+    begin
+      WorkDoneCalled := True;
+    end);
+  var QueueStarted := GetTickCount64;
+  while not WorkQueued and (GetTickCount64 - QueueStarted < 5000) do
+    Sleep(5);
+  ThreadForm.Free;
+  Pump;
+  Check('forms: a freed form gets no UI work and stops its own', WorkQueued and not QueuedRan and WorkCancelled and
+    (WorkAnswer = 'default') and not WorkDoneCalled, Format('queued %s, ran %s, cancelled %s, answer "%s", done %s',
+    [BoolToStr(WorkQueued, True), BoolToStr(QueuedRan, True), BoolToStr(WorkCancelled, True), WorkAnswer,
+    BoolToStr(WorkDoneCalled, True)]));
 end;
 
 procedure RunSelfTest(AShell: TIdeShell);
@@ -4048,6 +4115,8 @@ begin
     SendMessage(Shell.Handle, WM_MOUSELEAVE, 0, 0);
     Check('controls: a hovered control taken out is forgotten', ProbeHovered and ProbeForgotten,
       Format('hovered %s, forgotten %s', [BoolToStr(ProbeHovered, True), BoolToStr(ProbeForgotten, True)]));
+
+    TestUiThreadCalls;
     { the active tab of a tabbed group dragged to the group's bottom: split off below the others (it was taken for a
       drop on itself - guides shown, nothing moved; 2026-12-07) }
     var PaletteHome := Shell.HostOfPanel('palette');

@@ -18,6 +18,7 @@ requires
 contains
   Ide.ToolsApi,
   System.Async,
+  Vcl.UiThread,
   System.AtomicFile,
   System.CommonStrings,
   System.CrashHooks,

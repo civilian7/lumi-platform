@@ -11,7 +11,7 @@ interface
 
 uses
   SysUtils, Classes, Types, Generics.Collections, Win32.Foundation, Win32.UI.WindowsAndMessaging, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls,
-  Vcl.Settings;
+  Vcl.Settings, System.Async, Vcl.UiThread;
 
 const
   { the largest dialog ShowModal shows inside the window by itself (ModalInside = miAuto), in the form's units }
@@ -52,6 +52,7 @@ type
     procedure SetFormStyle(AValue: TFormStyle);
   private
     FOwnerThread: TThreadID;
+    FUiCalls: TUiCalls;
     FNcHot, FNcPressed: TCaptionButton;
     FCaption: string;
     FOnCreate: TNotifyEvent;
@@ -95,6 +96,13 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
 
   public
+    { UI work from any thread, tied to this form's life (Vcl.UiThread): a value wanted back from the UI -
+      RunOnUiAndWait, else RunOnUi; long work - RunInBackground (its AWork may use the form: freed, it waits for it) }
+    procedure RunOnUi(const AProc: TProc);
+    function RunOnUiAndWait<T>(const AFunc: TFunc<T>; const ADefault: T): T;
+    procedure RunInBackground(const AWork: TProc<ICancellationToken>; const ADone: TProc = nil;
+      const AError: TProc<Exception> = nil);
+
     { a window to live in (VCL's ParentWindow; a state, not published): called
       before the window is made, the form is a child window of it - no frame,
       Left and Top in its client area (an IDE's designer in an editor tab) }
@@ -837,6 +845,7 @@ end;
 constructor TForm.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
+  FUiCalls := TUiCalls.Create(ClassName);
   FBorderStyle := bsSizeable;
   SetBounds(0, 0, 640, 420);
 end;
@@ -852,6 +861,9 @@ end;
 
 destructor TForm.Destroy;
 begin
+  { first: no UI call reaches the form any more, its background work stopped }
+  if Assigned(FUiCalls) then
+    FUiCalls.Shutdown;
   if Assigned(FOnDestroy) then
     FOnDestroy(Self);
   if FHandle <> 0 then
@@ -862,7 +874,24 @@ begin
     DestroyWindow(FHandle);
     FHandle := 0;
   end;
+  FreeAndNil(FUiCalls);
   inherited Destroy;
+end;
+
+procedure TForm.RunOnUi(const AProc: TProc);
+begin
+  FUiCalls.RunOnUi(AProc);
+end;
+
+function TForm.RunOnUiAndWait<T>(const AFunc: TFunc<T>; const ADefault: T): T;
+begin
+  Result := FUiCalls.RunOnUiAndWait<T>(AFunc, ADefault);
+end;
+
+procedure TForm.RunInBackground(const AWork: TProc<ICancellationToken>; const ADone: TProc;
+  const AError: TProc<Exception>);
+begin
+  FUiCalls.RunInBackground(AWork, ADone, AError);
 end;
 
 procedure TForm.DoCreate;

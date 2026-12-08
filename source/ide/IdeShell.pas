@@ -1,4 +1,4 @@
-﻿unit IdeShell;
+unit IdeShell;
 
 { lumiStudio's shell: the main window (TIdeShell) and what it is made of - moved out of lumiStudio.dpr,
   which keeps the start and the self-check }
@@ -1066,7 +1066,7 @@ uses
   Vcl.TabStyleRenderer, Vcl.Controls, Vcl.Dock.Types, Vcl.Buttons, Vcl.Samples.Spin, Vcl.Labels, Insight.Lexer, Vcl.Inspector.Rtti, Vcl.Lang,
   Vcl.Themes, Vcl.Direct2D, Vcl.InputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
   Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, Vcl.ActionList, Insight.Format,
-  Vcl.MarkdownViewer, System.Process,
+  Vcl.MarkdownViewer, System.Process, Vcl.Svg, Vcl.Glyphs,
   Net.Http.Fluent, Vcl.Shell.DragFiles, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
   IdeDesignArea;
 {$ENDREGION}
@@ -1405,6 +1405,9 @@ begin
 
   Tree := TTreeView.Create(Self);
   Tree.OnNodeDblClick := TreeNodeDblClick;
+  { Delphi's project manager: each node's kind as its icon, no [+]/[-] - the icon opens and closes it }
+  Tree.ExpandGlyphKind := egkNone;
+  Tree.IconTogglesExpand := True;
   Tabs := TPageControl.Create(Self);
   Tabs.Parent := EditorArea;
   Tabs.Align := alClient;
@@ -5524,6 +5527,44 @@ begin
   EmitEvent('project.opened', ['folder', FFolder]);
 end;
 
+{ a file's icon in the project manager: by its kind }
+function ProjectFileIcon(const AFileName: string): string;
+begin
+  var Extension := LowerCase(ExtractFileExt(AFileName));
+  if Extension = '.dpk' then
+    Result := 'project-package'
+  else if Extension = '.dpr' then
+    Result := 'project-app'
+  else if Extension = '.form' then
+    Result := 'project-form'
+  else if Extension = '.pas' then
+    Result := 'project-unit'
+  else if Extension = '.inc' then
+    Result := 'project-include'
+  else if Extension = '.css' then
+    Result := 'project-style'
+  else
+    Result := 'file';
+end;
+
+{ a project's icon: a package (its main file a .dpk, or lumi.json "package") or a program }
+function ProjectIconOf(const AFolder: string): string;
+begin
+  Result := 'project-app';
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    if SameText(ExtractFileExt(Doc.S['main']), '.dpk') or Doc.Contains('package') then
+      Result := 'project-package';
+  finally
+    Doc.Free;
+  end;
+end;
+
 procedure TIdeShell.FillProjectTree;
 
   { a project folder's sources under ANode (the project manager's: no compiler output), as Delphi's: the program
@@ -5554,6 +5595,7 @@ procedure TIdeShell.FillProjectTree;
       begin
         Result := AParent.AddChild(ExtractFileName(AFileName));
         Result.Hint := AFileName;
+        Result.IconName := ProjectFileIcon(AFileName);
       end;
     { the program is the project itself: Project > View Source (Delphi's) }
     var Paired: TArray<string> := nil;
@@ -5563,6 +5605,8 @@ procedure TIdeShell.FillProjectTree;
       var FormFile := ChangeFileExt(FileName, '.form');
       if FileExists(FormFile) then
       begin
+        { a form's unit: the form's icon (Delphi's), its .form under it }
+        UnitNode.IconName := 'project-form';
         Add(UnitNode, FormFile);
         Paired := Paired + [FormFile];
         UnitNode.Expanded := False;
@@ -5583,6 +5627,7 @@ begin
       Exit;
     var Root := TTreeNode(Tree.RootNodes.Add);
     Root.Text := ExtractFileName(FFolder);
+    Root.IconName := ProjectIconOf(FFolder);
     AddSources(Root, FFolder);
     Root.Expanded := True;
     Exit;
@@ -5591,10 +5636,12 @@ begin
   var GroupNode := TTreeNode(Tree.RootNodes.Add);
   GroupNode.Text := ChangeFileExt(ExtractFileName(ProjectArea.GroupFile), '');
   GroupNode.Hint := ProjectArea.GroupFile;
+  GroupNode.IconName := 'project-group';
   for var Project in ProjectArea.GroupProjects do
   begin
     var ProjectNode := GroupNode.AddChild(ExtractFileName(Project));
     ProjectNode.Hint := Project;
+    ProjectNode.IconName := ProjectIconOf(Project);
     var Active := SameText(ExcludeTrailingPathDelimiter(Project), FFolder);
     ProjectNode.Bold := Active;
     AddSources(ProjectNode, Project);
@@ -13881,4 +13928,30 @@ begin
   var Design := FormDesigner.ActiveDesign;
   Result := Assigned(Design) and Design.Showing;
 end;
+{ the project manager's node kinds (Delphi's: a group, a project, a package, a unit, a form, an include file, a
+  style sheet), drawn with lines like the platform's other icons }
+procedure RegisterProjectIcons;
+begin
+  TSvgIconRegistry.Add('project-group',
+    'M8 3h13v11h-2 M8 7h13 M3 8h13v13H3z M3 12h13', 24, 24, SC_SVG_ICON_STROKE);
+  TSvgIconRegistry.Add('project-app',
+    'M3 4h18v16H3z M3 8h18 M6 6h1 M9 6h1', 24, 24, SC_SVG_ICON_STROKE);
+  TSvgIconRegistry.Add('project-package',
+    'M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z M3.5 7.25L12 12l8.5-4.75 M12 12v9.5 M7.75 4.9l8.5 4.75',
+    24, 24, SC_SVG_ICON_STROKE);
+  TSvgIconRegistry.Add('project-unit',
+    'M14 3H5v18h14V8z M14 3v5h5 M10 11.5l-2.5 2.75 2.5 2.75 M14 11.5l2.5 2.75-2.5 2.75', 24, 24,
+    SC_SVG_ICON_STROKE);
+  TSvgIconRegistry.Add('project-form',
+    'M3 4h18v16H3z M3 8h18 M6 11h5v3H6z M13 11.5h5 M13 13.5h5 M6 17h12', 24, 24, SC_SVG_ICON_STROKE);
+  TSvgIconRegistry.Add('project-include',
+    'M14 3H5v18h14V8z M14 3v5h5 M12 11v7 M9 13h6', 24, 24, SC_SVG_ICON_STROKE);
+  TSvgIconRegistry.Add('project-style',
+    'M14 3H5v18h14V8z M14 3v5h5 M10 11c-1.5 0-1.5 1-1.5 2s-.5 1.25-1.25 1.25c.75 0 1.25.25 1.25 1.25s0 2 1.5 2'
+    + ' M14 11c1.5 0 1.5 1 1.5 2s.5 1.25 1.25 1.25c-.75 0-1.25.25-1.25 1.25s0 2-1.5 2', 24, 24, SC_SVG_ICON_STROKE);
+end;
+
+initialization
+  RegisterProjectIcons;
+
 end.

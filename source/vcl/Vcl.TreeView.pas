@@ -292,6 +292,7 @@ type
     FExpandGlyphKind: TExpandGlyphKind;
     /// <summary>노드 아무 자리나 눌러도 펼침이 뒤집히는가(<see cref="ToggleOnNodeClick"/>).</summary>
     FToggleOnNodeClick: Boolean;
+    FIconTogglesExpand: Boolean;
     /// <summary>토글을 본문 색으로 그리는가(<see cref="ExpandGlyphStrong"/>).</summary>
     FExpandGlyphStrong: Boolean;
     FExpandGlyphSize: Integer;      // 확장/축소 토글 한 변(96DPI 논리 px). 0=TV_TOGGLE_SIZE
@@ -771,6 +772,12 @@ type
     /// </remarks>
     property ToggleOnNodeClick: Boolean read FToggleOnNodeClick write FToggleOnNodeClick default True;
     /// <summary>
+    ///   펼칠 수 있는 노드의 <b>아이콘</b>을 누르면 펼침이 뒤집히는가. 토글 글리프 없이
+    ///   (<c>ExpandGlyphKind = egkNone</c>) 아이콘이 그 몫을 하는 목록에 쓴다 - 델파이 프로젝트
+    ///   관리자처럼 노드마다 종류 아이콘을 달고 [+]/[-] 를 그리지 않는 경우.
+    /// </summary>
+    property IconTogglesExpand: Boolean read FIconTogglesExpand write FIconTogglesExpand default False;
+    /// <summary>
     ///   접기/펼치기 토글을 <b>본문 색</b>으로 그린다. 기본 False(다른 장식과 같은 흐린 색).
     /// </summary>
     /// <remarks>
@@ -1134,6 +1141,7 @@ type
     property ExpandGlyphSize;
     property ExpandGlyphGap;
     property ToggleOnNodeClick;
+    property IconTogglesExpand;
     property ExpandGlyphStrong;
     property HeaderHeight;
     property Height;
@@ -3827,6 +3835,21 @@ begin
         InvalidateTree;
       end;
 
+      Exit;
+    end;
+  end;
+
+  { 아이콘 자리(IconTogglesExpand) — 토글 글리프 자리와 같은 몸가짐: 펼침만 뒤집는다. 아이콘은 글자가
+    시작하는 자리(PaintNode 의 LX)에 아이콘 크기만큼 그려진다. }
+  if FIconTogglesExpand and not FToggleOnNodeClick and (AButton = mbLeft) and IsExpandable(LNode) and
+    (Assigned(NodeIconBitmap(LNode)) or (SCItemIcon(FImagesLink.Images, LNode.ImageIndex, LNode.IconName) <> nil)) then
+  begin
+    var LIconL := TextLeftPx + LNode.Depth * FNodeIndent - ScrollLeft + CheckBoxSpace;
+    if (AX >= LIconL) and (AX < LIconL + MulDiv(TV_ICON_SIZE, CurrentPPI, 96)) then
+    begin
+      ToggleNodeExpand(LNode, LIndex);
+      if FAnimNode = nil then
+        InvalidateTree;
       Exit;
     end;
   end;

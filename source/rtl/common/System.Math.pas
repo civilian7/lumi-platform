@@ -767,6 +767,14 @@ procedure ClearFPUExceptions(RaisePending: Boolean = True);
 { clears the MXCSR flags; with RaisePending, an unmasked one raised since is raised as its exception first }
 procedure ClearSSEExceptions(RaisePending: Boolean = True);
 
+type
+  { the code System.Math runs: mcpBest takes the FMA paths (IntPower, Hypot) on a CPU that has FMA, mcpBaseline
+    the SSE2 code every x64 CPU runs - for tests and comparisons of what older and low-end CPUs compute }
+  TMathCodePath = (mcpBest, mcpBaseline);
+
+procedure SetMathCodePath(APath: TMathCodePath);
+function GetMathCodePath: TMathCodePath;
+
 
 implementation
 
@@ -1563,6 +1571,14 @@ begin
   if LHigh = 0 then
     Exit(1.0 / AValue); { cot(+-0) = +-Inf, with the division's exception as before }
 
+  { a subnormal remainder: KernelTan's careful -1/x clears the low word, which is all of such an x (0 * Inf =
+    NaN); cot(x) is 1/x there to far below an ulp, -tan(x) = -x in the odd quadrants }
+  if Abs(LHigh) < 1E-300 then
+    if LQuadrant and 1 = 0 then
+      Exit(1.0 / (LHigh + LLow))
+    else
+      Exit(-(LHigh + LLow));
+
   Result := -KernelTan(LHigh, LLow, ((LQuadrant and 1) shl 1) - 1);
 end;
 
@@ -1713,7 +1729,8 @@ begin
   Y := Abs(Y);
   if (X < 3.273390607896142e150) and (Y < 3.273390607896142e150) and (X > 3.5082914001421e-136)
     and (Y > 3.5082914001421e-136) then
-    Result := Sqrt(FMADouble(X, X, Y * Y))
+    { the larger squared exactly: FMADouble(X, X, Y*Y) alone made Hypot(x, y) <> Hypot(y, x) in the last bit }
+    Result := Sqrt(FMADouble(Max(X, Y), Max(X, Y), Sqr(Min(X, Y))))
   else
     Result := HypotEdge(X, Y);
 end;
@@ -2860,6 +2877,59 @@ function power(base,exponent : float) : float;
   end;
 
 
+{ 2^AExponent for -1022 <= AExponent <= 1023, exactly }
+function PowerOfTwo(AExponent: Integer): Double; inline;
+  var
+    LBits: UInt64;
+  begin
+    LBits:=UInt64(AExponent+1023) shl 52;
+    Result:=PDouble(@LBits)^;
+  end;
+
+{ keeps a double-double inside 2^-400..2^400, where Dekker's split cannot overflow and the low half cannot
+  underflow; the power of two taken out goes to AScale }
+procedure KeepInRange(var hi, lo: Double; var AScale: Int64); inline;
+  var
+    LExponent: Integer;
+    LFactor: Double;
+  begin
+    if (abs(hi)>2.5822498780869086e+120) or (abs(hi)<3.8725919148493183e-121) then
+      begin
+        { hi to [1,2), or [2,4) from the top binade: 2^-1023 is not a normal double (PowerOfTwo gave 0, and
+          IntPower(1.7e308, 1) = 0) }
+        LExponent:=Min(Integer((PUInt64(@hi)^ shr 52) and $7FF)-1023,1022);
+        LFactor:=PowerOfTwo(-LExponent);
+        hi:=hi*LFactor;
+        lo:=lo*LFactor;
+        Inc(AScale,LExponent);
+      end;
+  end;
+
+{ AValue*2^AScale with one rounding (into the subnormals too) and the overflow/underflow flags of a multiply }
+function ScaleByPowerOfTwo(AValue: Double; AScale: Int64): Double;
+  var
+    LExponent: Integer;
+  begin
+    if (AValue=0) or (AValue-AValue<>0) then
+      exit(AValue);
+    { AValue to [1,2) first, so the scaling below is exact until its last multiply }
+    LExponent:=Integer((PUInt64(@AValue)^ shr 52) and $7FF)-1023;
+    if LExponent=-1023 then
+      begin
+        AValue:=AValue*PowerOfTwo(600);
+        Dec(AScale,600);
+        LExponent:=Integer((PUInt64(@AValue)^ shr 52) and $7FF)-1023;
+      end;
+    AValue:=AValue*PowerOfTwo(-LExponent);
+    Inc(AScale,LExponent);
+    if AScale>1023 then
+      Result:=AValue*PowerOfTwo(1023)*PowerOfTwo(Integer(Min(AScale-1023,Int64(1023))))
+    else if AScale>=-1022 then
+      Result:=AValue*PowerOfTwo(Integer(AScale))
+    else
+      Result:=AValue*PowerOfTwo(-1022)*PowerOfTwo(Integer(Max(AScale+1022,Int64(-1022))));
+  end;
+
 { the toolchain's -O3 peephole turns Dekker's split into garbage (subsd %xmm10,%xmm10: bh = 0, IntPower(1.0045,
   360) 3 ulps off) - docs\compiler-backlog.md; off for the double-double code until it is fixed }
 {$push}
@@ -2894,10 +2964,29 @@ procedure MultiplyDD(ahi, alo, bhi, blo: Double; out rhi, rlo: Double); inline;
     rhi:=s;
   end;
 
-{ base^magnitude in double-double with Dekker's products, then rounded (a negative exponent: the reciprocal with
-  its residual, so the one division adds no error of its own); False past Dekker's range (the split overflows
-  near 1e300, the low half underflows near 1e-290) }
-function PowerDDSplit(base: Double; magnitude: cardinal; negative: Boolean; out value: Double): Boolean;
+{ MultiplyDD with the exact product from FMA (the same bits as Dekker's) }
+{$push}
+{$fputype avx2}
+procedure MultiplyDDFma(ahi, alo, bhi, blo: Double; out rhi, rlo: Double); inline;
+  var
+    p, e, s: Double;
+  begin
+    p:=ahi*bhi;
+    e:=FMADouble(ahi,bhi,-p);
+    e:=e+(ahi*blo+alo*bhi);
+    s:=p+e;
+    rlo:=e-(s-p);
+    rhi:=s;
+  end;
+{$pop}
+{$fputype sse64}
+{$optimization nopeephole}
+
+{ base^magnitude as value*2^AScale: double-double squaring with Dekker's products, kept inside 2^+-400 (the
+  power of two goes to AScale), then rounded; a negative exponent takes the reciprocal with its residual, so the
+  one division adds no error of its own }
+{ base^magnitude when no step can leave 2^+-400 (the caller checks): the loop without the range keeping }
+function PowerDDSplitInRange(base: Double; magnitude: cardinal; negative: Boolean): Double;
   var
     rhi, rlo, bhi, blo, q, p, pl: Double;
   begin
@@ -2913,14 +3002,50 @@ function PowerDDSplit(base: Double; magnitude: cardinal; negative: Boolean; out 
         if magnitude<>0 then
           MultiplyDD(bhi,blo,bhi,blo,bhi,blo);
       end;
-    Result:=(rhi-rhi=0) and (abs(rhi)<1e300) and (abs(rhi)>1e-290);
-    if not Result then
-      exit;
+    if negative then
+      begin
+        q:=1.0/rhi;
+        TwoProduct(q,rhi,p,pl);
+        Result:=q+q*(((1.0-p)-pl)-q*rlo);
+      end
+    else
+      Result:=rhi+rlo;
+  end;
+
+procedure PowerDDSplit(base: Double; magnitude: cardinal; negative: Boolean; out value: Double; out AScale: Int64);
+  var
+    rhi, rlo, bhi, blo, q, p, pl: Double;
+    LBaseScale: Int64;
+  begin
+    rhi:=1.0;
+    rlo:=0.0;
+    AScale:=0;
+    bhi:=base;
+    blo:=0.0;
+    LBaseScale:=0;
+    KeepInRange(bhi,blo,LBaseScale);
+    while magnitude<>0 do
+      begin
+        if magnitude and 1<>0 then
+          begin
+            MultiplyDD(rhi,rlo,bhi,blo,rhi,rlo);
+            Inc(AScale,LBaseScale);
+            KeepInRange(rhi,rlo,AScale);
+          end;
+        magnitude:=magnitude shr 1;
+        if magnitude<>0 then
+          begin
+            MultiplyDD(bhi,blo,bhi,blo,bhi,blo);
+            LBaseScale:=LBaseScale*2;
+            KeepInRange(bhi,blo,LBaseScale);
+          end;
+      end;
     if negative then
       begin
         q:=1.0/rhi;
         TwoProduct(q,rhi,p,pl);
         value:=q+q*(((1.0-p)-pl)-q*rlo);
+        AScale:=-AScale;
       end
     else
       value:=rhi+rlo;
@@ -2929,10 +3054,10 @@ function PowerDDSplit(base: Double; magnitude: cardinal; negative: Boolean; out 
 
 { the same with FMA (one instruction for the product's low half): Haswell and later. The high half is the plain
   rounded product and the low half gathers the errors, not renormalized (it stays within a few ulps of the
-  high one), so the high chain is one multiply a step; no split, so it holds up to the overflow }
+  high one), so the high chain is one multiply a step }
 {$push}
 {$fputype avx2}
-function PowerDDFma(base: Double; magnitude: cardinal; negative: Boolean; out value: Double): Boolean;
+function PowerDDFmaInRange(base: Double; magnitude: cardinal; negative: Boolean): Double;
   var
     rhi, rlo, bhi, blo, p, q: Double;
   begin
@@ -2956,13 +3081,52 @@ function PowerDDFma(base: Double; magnitude: cardinal; negative: Boolean; out va
             bhi:=p;
           end;
       end;
-    Result:=(rhi-rhi=0) and (abs(rhi)>1e-290);
-    if not Result then
-      exit;
+    if negative then
+      begin
+        q:=1.0/rhi;
+        Result:=q+q*(FMADouble(-q,rhi,1.0)-q*rlo);
+      end
+    else
+      Result:=rhi+rlo;
+  end;
+
+procedure PowerDDFma(base: Double; magnitude: cardinal; negative: Boolean; out value: Double; out AScale: Int64);
+  var
+    rhi, rlo, bhi, blo, p, q: Double;
+    LBaseScale: Int64;
+  begin
+    rhi:=1.0;
+    rlo:=0.0;
+    AScale:=0;
+    bhi:=base;
+    blo:=0.0;
+    LBaseScale:=0;
+    KeepInRange(bhi,blo,LBaseScale);
+    while magnitude<>0 do
+      begin
+        if magnitude and 1<>0 then
+          begin
+            p:=rhi*bhi;
+            rlo:=FMADouble(rhi,bhi,-p)+(rhi*blo+rlo*bhi);
+            rhi:=p;
+            Inc(AScale,LBaseScale);
+            KeepInRange(rhi,rlo,AScale);
+          end;
+        magnitude:=magnitude shr 1;
+        if magnitude<>0 then
+          begin
+            p:=bhi*bhi;
+            blo:=FMADouble(bhi,bhi,-p)+2*(bhi*blo);
+            bhi:=p;
+            LBaseScale:=LBaseScale*2;
+            KeepInRange(bhi,blo,LBaseScale);
+          end;
+      end;
     if negative then
       begin
         q:=1.0/rhi;
         value:=q+q*(FMADouble(-q,rhi,1.0)-q*rlo);
+        AScale:=-AScale;
       end
     else
       value:=rhi+rlo;
@@ -2973,62 +3137,53 @@ function PowerDDFma(base: Double; magnitude: cardinal; negative: Boolean; out va
 {$fputype sse64}
 
 
-{ squaring in double-double (about 106 bits), so the error stays near one rounding instead of growing with the
-  exponent: 1.0045^360 is 5.034760199013601 (the plain loop: ..0134842, 20 ulps off); a negative exponent
-  takes the reciprocal once at the end, so IntPower(10, -2) = 0.01 }
+{ base^exponent with the square-and-multiply loop in double-double (about 106 bits) and the binary exponent kept
+  apart, so the error stays near one rounding for any exponent and any result, subnormal ones included:
+  1.0045^360 is 5.034760199013601 (a plain loop: ..0134842, 20 ulps off), IntPower(10, -2) = 0.01 }
 function intpower(base : float;exponent : longint) : float;
   var
     magnitude: cardinal;
-    value: Double;
-    plain, b: float;
+    value, plain: Double;
+    LScale: Int64;
+    LExponent: Integer;
   begin
     if exponent<0 then
       magnitude:=cardinal(-int64(exponent))
     else
       magnitude:=cardinal(exponent);
-    if HasFma then
+    if (base=0) or (base-base<>0) then
       begin
-        if PowerDDFma(base,magnitude,exponent<0,value) then
-          exit(value);
-      end
-    else if PowerDDSplit(base,magnitude,exponent<0,value) then
-      exit(value);
-    { past the double-double range (Dekker's split overflows): the plain loop }
-    if exponent<0 then
-      magnitude:=cardinal(-int64(exponent))
-    else
-      magnitude:=cardinal(exponent);
-    b:=base;
-    plain:=1.0;
-    while magnitude<>0 do
-      begin
-        if magnitude and 1<>0 then
-          plain:=plain*b;
-        magnitude:=magnitude shr 1;
-        if magnitude<>0 then
-          b:=sqr(b);
-      end;
-    if exponent<0 then
-      begin
-        { 2^-1074: 2^1074 overflows, so power the reciprocal instead (one more rounding, only at the edges) }
-        if plain-plain<>0 then
+        { zero, Inf, NaN: the plain loop gives their rules (0^-n divides by zero, as before) }
+        plain:=1.0;
+        while magnitude<>0 do
           begin
-            magnitude:=cardinal(-int64(exponent));
-            b:=1.0/base;
-            plain:=1.0;
-            while magnitude<>0 do
-              begin
-                if magnitude and 1<>0 then
-                  plain:=plain*b;
-                magnitude:=magnitude shr 1;
-                if magnitude<>0 then
-                  b:=sqr(b);
-              end;
-          end
-        else
+            if magnitude and 1<>0 then
+              plain:=plain*base;
+            magnitude:=magnitude shr 1;
+            if magnitude<>0 then
+              base:=sqr(base);
+          end;
+        if exponent<0 then
           plain:=1.0/plain;
+        exit(plain);
       end;
-    intpower:=plain;
+
+    { |base| < 2^(e+1) and >= 2^e: no step leaves 2^+-400 while max(|e|,|e+1|)*magnitude < 400 - nearly every
+      call, and the loop without the range keeping is three times faster }
+    LExponent:=Integer((PUInt64(@base)^ shr 52) and $7FF)-1023;
+    if (LExponent>-1023) and (UInt64(Max(Abs(LExponent),Abs(LExponent+1)))*magnitude<400) then
+      begin
+        if HasFma then
+          Exit(PowerDDFmaInRange(base,magnitude,exponent<0))
+        else
+          Exit(PowerDDSplitInRange(base,magnitude,exponent<0));
+      end;
+
+    if HasFma then
+      PowerDDFma(base,magnitude,exponent<0,value,LScale)
+    else
+      PowerDDSplit(base,magnitude,exponent<0,value,LScale);
+    Result:=ScaleByPowerOfTwo(value,LScale);
   end;
 
 
@@ -3398,6 +3553,9 @@ function NormUnmaskedExtended(const data: PExtended; const N: Integer): Float; f
   down to 12 }
 const
   SumBlockSize = 128;
+  { the variance's squares are all positive, so their rounding errors add up instead of cancelling: within a block
+    they go in sub-blocks of this size, added pairwise (whole blocks: 5.8 eps of the sum, sub-blocks: 2.3) }
+  SquaresSubBlockSize = 32;
 
 function SumBlock(const data: PDouble; N: SizeInt): Double;
   var
@@ -3452,55 +3610,81 @@ function SumBlock(const data: PSingle; N: SizeInt): Double;
   end;
 
 function SquaresBlock(const data: PDouble; N: SizeInt): Double;
+  { positive terms: their errors add up, so sub-blocks added pairwise (as VarianceBlock) }
   var
     s0, s1, s2, s3: Double;
-    i: SizeInt;
+    parts: array[0..SumBlockSize div SquaresSubBlockSize-1] of Double;
+    i, stop, part: SizeInt;
   begin
-    s0:=0;
-    s1:=0;
-    s2:=0;
-    s3:=0;
+    for part:=0 to High(parts) do
+      parts[part]:=0;
     i:=0;
-    while i<=N-4 do
-      begin
-        s0:=s0+sqr(data[i]);
-        s1:=s1+sqr(data[i+1]);
-        s2:=s2+sqr(data[i+2]);
-        s3:=s3+sqr(data[i+3]);
-        Inc(i,4);
-      end;
+    part:=0;
     while i<N do
       begin
-        s0:=s0+sqr(data[i]);
-        Inc(i);
+        stop:=i+SquaresSubBlockSize;
+        if stop>N then
+          stop:=N;
+        s0:=0;
+        s1:=0;
+        s2:=0;
+        s3:=0;
+        while i<=stop-4 do
+          begin
+            s0:=s0+sqr(data[i]);
+            s1:=s1+sqr(data[i+1]);
+            s2:=s2+sqr(data[i+2]);
+            s3:=s3+sqr(data[i+3]);
+            Inc(i,4);
+          end;
+        while i<stop do
+          begin
+            s0:=s0+sqr(data[i]);
+            Inc(i);
+          end;
+        parts[part]:=(s0+s1)+(s2+s3);
+        Inc(part);
       end;
-    Result:=(s0+s1)+(s2+s3);
+    Result:=(parts[0]+parts[1])+(parts[2]+parts[3]);
   end;
 
 function SquaresBlock(const data: PSingle; N: SizeInt): Double;
+  { positive terms: their errors add up, so sub-blocks added pairwise (as VarianceBlock) }
   var
     s0, s1, s2, s3: Double;
-    i: SizeInt;
+    parts: array[0..SumBlockSize div SquaresSubBlockSize-1] of Double;
+    i, stop, part: SizeInt;
   begin
-    s0:=0;
-    s1:=0;
-    s2:=0;
-    s3:=0;
+    for part:=0 to High(parts) do
+      parts[part]:=0;
     i:=0;
-    while i<=N-4 do
-      begin
-        s0:=s0+sqr(Double(data[i]));
-        s1:=s1+sqr(Double(data[i+1]));
-        s2:=s2+sqr(Double(data[i+2]));
-        s3:=s3+sqr(Double(data[i+3]));
-        Inc(i,4);
-      end;
+    part:=0;
     while i<N do
       begin
-        s0:=s0+sqr(Double(data[i]));
-        Inc(i);
+        stop:=i+SquaresSubBlockSize;
+        if stop>N then
+          stop:=N;
+        s0:=0;
+        s1:=0;
+        s2:=0;
+        s3:=0;
+        while i<=stop-4 do
+          begin
+            s0:=s0+sqr(Double(data[i]));
+            s1:=s1+sqr(Double(data[i+1]));
+            s2:=s2+sqr(Double(data[i+2]));
+            s3:=s3+sqr(Double(data[i+3]));
+            Inc(i,4);
+          end;
+        while i<stop do
+          begin
+            s0:=s0+sqr(Double(data[i]));
+            Inc(i);
+          end;
+        parts[part]:=(s0+s1)+(s2+s3);
+        Inc(part);
       end;
-    Result:=(s0+s1)+(s2+s3);
+    Result:=(parts[0]+parts[1])+(parts[2]+parts[3]);
   end;
 
 function mean(const data : array of Single) : float;
@@ -3509,10 +3693,104 @@ function mean(const data : array of Single) : float;
      Result:=Mean(PSingle(@data[0]),High(Data)+1);
   end;
 
+{ a block's x-mu in four running sums as SumBlock; VarianceBlock adds them in the same order, so Mean and
+  MeanAndStdDev get the same bits }
+function DeviationBlock(const data: PSingle; N: SizeInt; mu: Double): Double;
+  var
+    s0, s1, s2, s3: Double;
+    i: SizeInt;
+  begin
+    s0:=0;
+    s1:=0;
+    s2:=0;
+    s3:=0;
+    i:=0;
+    while i<=N-4 do
+      begin
+        s0:=s0+(data[i]-mu);
+        s1:=s1+(data[i+1]-mu);
+        s2:=s2+(data[i+2]-mu);
+        s3:=s3+(data[i+3]-mu);
+        Inc(i,4);
+      end;
+    while i<N do
+      begin
+        s0:=s0+(data[i]-mu);
+        Inc(i);
+      end;
+    Result:=(s0+s1)+(s2+s3);
+  end;
+
+{ the squares and the sum of x-mu: the sums of x-mu exactly as DeviationBlock's, the squares in sub-blocks }
+procedure VarianceBlock(const data: PSingle; N: SizeInt; mu: Double; out squares, deviations: Double);
+  var
+    s0, s1, s2, s3, d0, d1, d2, d3, d: Double;
+    parts: array[0..SumBlockSize div SquaresSubBlockSize-1] of Double;
+    i, stop, part: SizeInt;
+  begin
+    d0:=0;
+    d1:=0;
+    d2:=0;
+    d3:=0;
+    for part:=0 to High(parts) do
+      parts[part]:=0;
+    i:=0;
+    part:=0;
+    while i<N do
+      begin
+        stop:=i+SquaresSubBlockSize;
+        if stop>N then
+          stop:=N;
+        s0:=0;
+        s1:=0;
+        s2:=0;
+        s3:=0;
+        while i<=stop-4 do
+          begin
+            d:=data[i]-mu;
+            s0:=s0+sqr(d);
+            d0:=d0+d;
+            d:=data[i+1]-mu;
+            s1:=s1+sqr(d);
+            d1:=d1+d;
+            d:=data[i+2]-mu;
+            s2:=s2+sqr(d);
+            d2:=d2+d;
+            d:=data[i+3]-mu;
+            s3:=s3+sqr(d);
+            d3:=d3+d;
+            Inc(i,4);
+          end;
+        { only the last sub-block has a tail (the size is a multiple of 4): into d0, as DeviationBlock }
+        while i<stop do
+          begin
+            d:=data[i]-mu;
+            s0:=s0+sqr(d);
+            d0:=d0+d;
+            Inc(i);
+          end;
+        parts[part]:=(s0+s1)+(s2+s3);
+        Inc(part);
+      end;
+    squares:=(parts[0]+parts[1])+(parts[2]+parts[3]);
+    deviations:=(d0+d1)+(d2+d3);
+  end;
+
+{ the sum of x-mu, pairwise as Sum }
+function DeviationSum(data: PSingle; N: SizeInt; mu: float): float;
+  begin
+    if N>SumBlockSize then
+      result:=DeviationSum(data,SizeUint(N) div 2,mu)+DeviationSum(data+SizeUint(N) div 2,N-SizeUint(N) div 2,mu)
+    else
+      result:=DeviationBlock(data,N,mu);
+  end;
+
+{ Sum/N, then corrected by the mean of the deviations from it: the sum's rounding (log2(N) roundings) is gone, so
+  the mean of a constant is that constant - 19.99 a thousand times averages to 19.99, not 19.990000000000002 }
 function mean(const data : PSingle; Const N : longint) : float;
   begin
-     mean:=sum(Data,N);
-     mean:=mean/N;
+     mean:=sum(Data,N)/N;
+     mean:=mean+DeviationSum(Data,N,mean)/N;
   end;
 
 function sum(const data : array of Single) : float;inline;
@@ -3533,10 +3811,104 @@ function mean(const data : array of Double) : float; inline;
      Result:=Mean(PDouble(@data[0]),High(Data)+1);
   end;
 
+{ a block's x-mu in four running sums as SumBlock; VarianceBlock adds them in the same order, so Mean and
+  MeanAndStdDev get the same bits }
+function DeviationBlock(const data: PDouble; N: SizeInt; mu: Double): Double;
+  var
+    s0, s1, s2, s3: Double;
+    i: SizeInt;
+  begin
+    s0:=0;
+    s1:=0;
+    s2:=0;
+    s3:=0;
+    i:=0;
+    while i<=N-4 do
+      begin
+        s0:=s0+(data[i]-mu);
+        s1:=s1+(data[i+1]-mu);
+        s2:=s2+(data[i+2]-mu);
+        s3:=s3+(data[i+3]-mu);
+        Inc(i,4);
+      end;
+    while i<N do
+      begin
+        s0:=s0+(data[i]-mu);
+        Inc(i);
+      end;
+    Result:=(s0+s1)+(s2+s3);
+  end;
+
+{ the squares and the sum of x-mu: the sums of x-mu exactly as DeviationBlock's, the squares in sub-blocks }
+procedure VarianceBlock(const data: PDouble; N: SizeInt; mu: Double; out squares, deviations: Double);
+  var
+    s0, s1, s2, s3, d0, d1, d2, d3, d: Double;
+    parts: array[0..SumBlockSize div SquaresSubBlockSize-1] of Double;
+    i, stop, part: SizeInt;
+  begin
+    d0:=0;
+    d1:=0;
+    d2:=0;
+    d3:=0;
+    for part:=0 to High(parts) do
+      parts[part]:=0;
+    i:=0;
+    part:=0;
+    while i<N do
+      begin
+        stop:=i+SquaresSubBlockSize;
+        if stop>N then
+          stop:=N;
+        s0:=0;
+        s1:=0;
+        s2:=0;
+        s3:=0;
+        while i<=stop-4 do
+          begin
+            d:=data[i]-mu;
+            s0:=s0+sqr(d);
+            d0:=d0+d;
+            d:=data[i+1]-mu;
+            s1:=s1+sqr(d);
+            d1:=d1+d;
+            d:=data[i+2]-mu;
+            s2:=s2+sqr(d);
+            d2:=d2+d;
+            d:=data[i+3]-mu;
+            s3:=s3+sqr(d);
+            d3:=d3+d;
+            Inc(i,4);
+          end;
+        { only the last sub-block has a tail (the size is a multiple of 4): into d0, as DeviationBlock }
+        while i<stop do
+          begin
+            d:=data[i]-mu;
+            s0:=s0+sqr(d);
+            d0:=d0+d;
+            Inc(i);
+          end;
+        parts[part]:=(s0+s1)+(s2+s3);
+        Inc(part);
+      end;
+    squares:=(parts[0]+parts[1])+(parts[2]+parts[3]);
+    deviations:=(d0+d1)+(d2+d3);
+  end;
+
+{ the sum of x-mu, pairwise as Sum }
+function DeviationSum(data: PDouble; N: SizeInt; mu: float): float;
+  begin
+    if N>SumBlockSize then
+      result:=DeviationSum(data,SizeUint(N) div 2,mu)+DeviationSum(data+SizeUint(N) div 2,N-SizeUint(N) div 2,mu)
+    else
+      result:=DeviationBlock(data,N,mu);
+  end;
+
+{ Sum/N, then corrected by the mean of the deviations from it: the sum's rounding (log2(N) roundings) is gone, so
+  the mean of a constant is that constant - 19.99 a thousand times averages to 19.99, not 19.990000000000002 }
 function mean(const data : PDouble; Const N : longint) : float;
   begin
-     mean:=sum(Data,N);
-     mean:=mean/N;
+     mean:=sum(Data,N)/N;
+     mean:=mean+DeviationSum(Data,N,mean)/N;
   end;
 
 function sum(const data : array of Double) : float; inline;
@@ -3558,10 +3930,27 @@ function mean(const data : array of Extended) : float;
      Result:=Mean(PExtended(@data[0]),High(Data)+1);
   end;
 
+{ the sum of x-mu, pairwise as the variance's (MeanAndTotalVariance gets the same bits) }
+function DeviationSum(data: PExtended; N: SizeInt; mu: float): float;
+  var
+    i: SizeInt;
+  begin
+    if N>=RecursiveSumThreshold then
+      result:=DeviationSum(data,SizeUint(N) div 2,mu)+DeviationSum(data+SizeUint(N) div 2,N-SizeUint(N) div 2,mu)
+    else
+      begin
+        result:=0;
+        for i:=0 to N-1 do
+          result:=result+(data[i]-mu);
+      end;
+  end;
+
+{ Sum/N, then corrected by the mean of the deviations from it: the sum's rounding (log2(N) roundings) is gone, so
+  the mean of a constant is that constant - 19.99 a thousand times averages to 19.99, not 19.990000000000002 }
 function mean(const data : PExtended; Const N : longint) : float;
   begin
-     mean:=sum(Data,N);
-     mean:=mean/N;
+     mean:=sum(Data,N)/N;
+     mean:=mean+DeviationSum(Data,N,mean)/N;
   end;
 
 function sum(const data : array of Extended) : float; inline;
@@ -3841,23 +4230,34 @@ end;
 procedure MeanAndTotalVariance
   (const data: PSingle; N: LongInt; var mu, variance: float);
 
-  function CalcVariance(data: PSingle; N: SizeInt; mu: float): float;
+  { the sums of (x-mu)^2 and of x-mu, pairwise }
+  procedure CalcVariance(data: PSingle; N: SizeInt; mu: float; out squares, deviations: float);
   var
-    i: SizeInt;
+    rightsquares, rightdeviations: float;
   begin
-    if N>=RecursiveSumThreshold then
-      result:=CalcVariance(data,SizeUint(N) div 2,mu)+CalcVariance(data+SizeUint(N) div 2,N-SizeUint(N) div 2,mu)
-    else
+    if N>SumBlockSize then
       begin
-        result:=0;
-        for i:=0 to N-1 do
-          result:=result+Sqr(data[i]-mu);
-      end;
+        CalcVariance(data,SizeUint(N) div 2,mu,squares,deviations);
+        CalcVariance(data+SizeUint(N) div 2,N-SizeUint(N) div 2,mu,rightsquares,rightdeviations);
+        squares:=squares+rightsquares;
+        deviations:=deviations+rightdeviations;
+      end
+    else
+      VarianceBlock(data,N,mu,squares,deviations);
   end;
 
+{ the corrected two-pass formula: the mean is rounded (1e15 + data in (-1, 1): by up to 0.06), which adds
+  N*error^2 to the squares - as much as the variance itself; the sum of the deviations measures that error and
+  takes it back out }
+var
+  squares, deviations: float;
 begin
-  mu := Mean( data, N );
-  variance := CalcVariance( data, N, mu );
+  mu := Sum( data, N ) / N;
+  CalcVariance( data, N, mu, squares, deviations );
+  variance := squares - Sqr(deviations) / N;
+  if variance < 0 then
+    variance := 0;
+  mu := mu + deviations / N; { = Mean( data, N ), from the same deviations }
 end;
 
 function stddev(const data : array of Single) : float; inline;
@@ -4027,23 +4427,34 @@ function norm(const data : PSingle; Const N : Integer) : float;
 procedure MeanAndTotalVariance
   (const data: PDouble; N: LongInt; var mu, variance: float);
 
-  function CalcVariance(data: PDouble; N: SizeInt; mu: float): float;
+  { the sums of (x-mu)^2 and of x-mu, pairwise }
+  procedure CalcVariance(data: PDouble; N: SizeInt; mu: float; out squares, deviations: float);
   var
-    i: SizeInt;
+    rightsquares, rightdeviations: float;
   begin
-    if N>=RecursiveSumThreshold then
-      result:=CalcVariance(data,SizeUint(N) div 2,mu)+CalcVariance(data+SizeUint(N) div 2,N-SizeUint(N) div 2,mu)
-    else
+    if N>SumBlockSize then
       begin
-        result:=0;
-        for i:=0 to N-1 do
-          result:=result+Sqr(data[i]-mu);
-      end;
+        CalcVariance(data,SizeUint(N) div 2,mu,squares,deviations);
+        CalcVariance(data+SizeUint(N) div 2,N-SizeUint(N) div 2,mu,rightsquares,rightdeviations);
+        squares:=squares+rightsquares;
+        deviations:=deviations+rightdeviations;
+      end
+    else
+      VarianceBlock(data,N,mu,squares,deviations);
   end;
 
+{ the corrected two-pass formula: the mean is rounded (1e15 + data in (-1, 1): by up to 0.06), which adds
+  N*error^2 to the squares - as much as the variance itself; the sum of the deviations measures that error and
+  takes it back out }
+var
+  squares, deviations: float;
 begin
-  mu := Mean( data, N );
-  variance := CalcVariance( data, N, mu );
+  mu := Sum( data, N ) / N;
+  CalcVariance( data, N, mu, squares, deviations );
+  variance := squares - Sqr(deviations) / N;
+  if variance < 0 then
+    variance := 0;
+  mu := mu + deviations / N; { = Mean( data, N ), from the same deviations }
 end;
 
 function stddev(const data : array of Double) : float; inline;
@@ -4216,23 +4627,44 @@ function norm(const data : PDouble; Const N : Integer) : float;
 procedure MeanAndTotalVariance
   (const data: PExtended; N: LongInt; var mu, variance: float);
 
-  function CalcVariance(data: PExtended; N: SizeInt; mu: float): float;
+  { the sums of (x-mu)^2 and of x-mu, pairwise }
+  procedure CalcVariance(data: PExtended; N: SizeInt; mu: float; out squares, deviations: float);
   var
     i: SizeInt;
+    d, rightsquares, rightdeviations: float;
   begin
     if N>=RecursiveSumThreshold then
-      result:=CalcVariance(data,SizeUint(N) div 2,mu)+CalcVariance(data+SizeUint(N) div 2,N-SizeUint(N) div 2,mu)
+      begin
+        CalcVariance(data,SizeUint(N) div 2,mu,squares,deviations);
+        CalcVariance(data+SizeUint(N) div 2,N-SizeUint(N) div 2,mu,rightsquares,rightdeviations);
+        squares:=squares+rightsquares;
+        deviations:=deviations+rightdeviations;
+      end
     else
       begin
-        result:=0;
+        squares:=0;
+        deviations:=0;
         for i:=0 to N-1 do
-          result:=result+Sqr(data[i]-mu);
+          begin
+            d:=data[i]-mu;
+            squares:=squares+Sqr(d);
+            deviations:=deviations+d;
+          end;
       end;
   end;
 
+{ the corrected two-pass formula: the mean is rounded (1e15 + data in (-1, 1): by up to 0.06), which adds
+  N*error^2 to the squares - as much as the variance itself; the sum of the deviations measures that error and
+  takes it back out }
+var
+  squares, deviations: float;
 begin
-  mu := Mean( data, N );
-  variance := CalcVariance( data, N, mu );
+  mu := Sum( data, N ) / N;
+  CalcVariance( data, N, mu, squares, deviations );
+  variance := squares - Sqr(deviations) / N;
+  if variance < 0 then
+    variance := 0;
+  mu := mu + deviations / N; { = Mean( data, N ), from the same deviations }
 end;
 
 function stddev(const data : array of Extended) : float; inline;
@@ -6167,20 +6599,100 @@ begin
   result:=AValues[random(High(AValues)+1)];
 end;
 
+{ (1+ARate)^NPeriods as AHigh+ALow in double-double: 1+ARate itself split into two doubles, so a rate of 1e-9 keeps
+  all its digits (rounding 1+r costs n*eps relative to the result and leaves (q^n-1)/(q-1) only a few digits for
+  small rates); Dekker's products whatever the CPU, so every machine gets the same bits. False past the split's
+  range or for a negative NPeriods }
+{$push}
+{$optimization nopeephole}
+function CompoundDD(ARate: Double; NPeriods: Integer; out AHigh, ALow: Double): Boolean;
+var
+  LBaseHigh, LBaseLow, LCarry: Double;
+  LMagnitude: Cardinal;
+begin
+  AHigh:=1.0;
+  ALow:=0.0;
+  if NPeriods<0 then
+    Exit(False);
+  LBaseHigh:=1.0+ARate;
+  LCarry:=LBaseHigh-1.0;
+  LBaseLow:=(1.0-(LBaseHigh-LCarry))+(ARate-LCarry);
+  LMagnitude:=Cardinal(NPeriods);
+  while LMagnitude<>0 do
+    begin
+      if LMagnitude and 1<>0 then
+        MultiplyDD(AHigh,ALow,LBaseHigh,LBaseLow,AHigh,ALow);
+      LMagnitude:=LMagnitude shr 1;
+      if LMagnitude<>0 then
+        MultiplyDD(LBaseHigh,LBaseLow,LBaseHigh,LBaseLow,LBaseHigh,LBaseLow);
+    end;
+  Result:=(AHigh-AHigh=0) and (abs(AHigh)<1e300) and (abs(AHigh)>1e-290);
+end;
+{$pop}
+
+{ the same with FMA for the products' low halves: exact either way, so the same bits, faster }
+{$push}
+{$fputype avx2}
+function CompoundDDFma(ARate: Double; NPeriods: Integer; out AHigh, ALow: Double): Boolean;
+var
+  LBaseHigh, LBaseLow, LCarry: Double;
+  LMagnitude: Cardinal;
+begin
+  AHigh:=1.0;
+  ALow:=0.0;
+  if NPeriods<0 then
+    Exit(False);
+  LBaseHigh:=1.0+ARate;
+  LCarry:=LBaseHigh-1.0;
+  LBaseLow:=(1.0-(LBaseHigh-LCarry))+(ARate-LCarry);
+  LMagnitude:=Cardinal(NPeriods);
+  while LMagnitude<>0 do
+    begin
+      if LMagnitude and 1<>0 then
+        MultiplyDDFma(AHigh,ALow,LBaseHigh,LBaseLow,AHigh,ALow);
+      LMagnitude:=LMagnitude shr 1;
+      if LMagnitude<>0 then
+        MultiplyDDFma(LBaseHigh,LBaseLow,LBaseHigh,LBaseLow,LBaseHigh,LBaseLow);
+    end;
+  Result:=(AHigh-AHigh=0) and (abs(AHigh)<1e300) and (abs(AHigh)>1e-290);
+end;
+{$pop}
+{$fputype sse64} { $pop leaves the FPU type alone, see HasFma }
+
+function CompoundDDBest(ARate: Double; NPeriods: Integer; out AHigh, ALow: Double): Boolean; inline;
+begin
+  if HasFma then
+    Result:=CompoundDDFma(ARate,NPeriods,AHigh,ALow)
+  else
+    Result:=CompoundDD(ARate,NPeriods,AHigh,ALow);
+end;
+
+{ q^n (AHigh+ALow) and the annuity factor (q^n-1)/r - times q for payments at the start of a period - with
+  q = 1+ARate, ARate <> 0 }
+procedure Compound(ARate: Float; NPeriods: Integer; APaymentTime: TPaymentTime; out AHigh, ALow, AFactor: Float);
+begin
+  if CompoundDDBest(ARate,NPeriods,AHigh,ALow) then
+    AFactor:=((AHigh-1.0)+ALow)/ARate
+  else
+    begin
+      AHigh:=power(1.0+ARate,NPeriods);
+      ALow:=0;
+      AFactor:=(AHigh-1.0)/ARate;
+    end;
+  if APaymentTime=ptStartOfPeriod then
+    AFactor:=AFactor+AFactor*ARate;
+end;
+
 function FutureValue(ARate: Float; NPeriods: Integer;
   APayment, APresentValue: Float; APaymentTime: TPaymentTime): Float;
 var
-  q, qn, factor: Float;
+  qn, qnlow, factor: Float;
 begin
   if ARate = 0 then
     Result := -APresentValue - APayment * NPeriods
   else begin
-    q := 1.0 + ARate;
-    qn := power(q, NPeriods);
-    factor := (qn - 1) / (q - 1);
-    if APaymentTime = ptStartOfPeriod then
-      factor := factor * q;
-    Result := -(APresentValue * qn + APayment*factor);
+    Compound(ARate, NPeriods, APaymentTime, qn, qnlow, factor);
+    Result := -((APresentValue * qn + APayment * factor) + APresentValue * qnlow);
   end;
 end;
 
@@ -6244,34 +6756,35 @@ end;
 function Payment(ARate: Float; NPeriods: Integer;
   APresentValue, AFutureValue: Float; APaymentTime: TPaymentTime): Float;
 var
-  q, qn, factor: Float;
+  qn, qnlow, factor, growth, numerator: Float;
 begin
   if ARate = 0 then
     Result := -(AFutureValue + APresentValue) / NPeriods
   else begin
-    q := 1.0 + ARate;
-    qn := power(q, NPeriods);
-    factor := (qn - 1) / (q - 1);
-    if APaymentTime = ptStartOfPeriod then
-      factor := factor * q;
-    Result := -(AFutureValue + APresentValue * qn) / factor;
+    { the numerator FV + PV*q^n is also (PV+FV) + PV*(q^n-1); each form cancels where the other does not - PV
+      close to -FV (7.3e6 each for 3000: 2000 eps in the first), q^n near 0 for a negative rate (the second) -
+      so the one with the smaller terms }
+    Compound(ARate, NPeriods, APaymentTime, qn, qnlow, factor);
+    growth := (qn - 1.0) + qnlow;
+    if abs(AFutureValue) + abs(APresentValue * qn) <=
+      abs(APresentValue + AFutureValue) + abs(APresentValue * growth) then
+      numerator := (AFutureValue + APresentValue * qn) + APresentValue * qnlow
+    else
+      numerator := (APresentValue + AFutureValue) + APresentValue * growth;
+    Result := -numerator / factor;
   end;
 end;
 
 function PresentValue(ARate: Float; NPeriods: Integer;
   APayment, AFutureValue: Float; APaymentTime: TPaymentTime): Float;
 var
-  q, qn, factor: Float;
+  qn, qnlow, factor: Float;
 begin
   if ARate = 0.0 then
     Result := -AFutureValue - APayment * NPeriods
   else begin
-    q := 1.0 + ARate;
-    qn := power(q, NPeriods);
-    factor := (qn - 1) / (q - 1);
-    if APaymentTime = ptStartOfPeriod then
-      factor := factor * q;
-    Result := -(AFutureValue + APayment*factor) / qn;
+    Compound(ARate, NPeriods, APaymentTime, qn, qnlow, factor);
+    Result := -(AFutureValue + APayment * factor) / (qn + qnlow);
   end;
 end;
 
@@ -6374,29 +6887,97 @@ begin
     raise EInvalidArgument.Create('the rate must be above -1 (-100%)');
 end;
 
-{ CashFlows[0] at the end of the first period (ptStartOfPeriod: at its start, so undiscounted) }
+{ the flows' value at ARate in double-double: Horner's rule in 1/(1+ARate), with 1+ARate kept exact (two doubles)
+  - in plain doubles the rounding of 1+r alone moves the root by eps*(1+r)/r relative, 20 ulps at 5%, and the
+  discount factors add one rounding a period }
+{$push}
+{$optimization nopeephole}
+function CashFlowsValueDD(ARate: Double; const CashFlows: array of Double; AOnePeriodLater: Boolean = False): Double;
+var
+  LBaseHigh, LBaseLow, LCarry, LFactorHigh, LFactorLow, LProduct, LProductLow, LHigh, LLow, LSum, LBack: Double;
+  I: Integer;
+begin
+  LBaseHigh:=1.0+ARate;
+  LCarry:=LBaseHigh-1.0;
+  LBaseLow:=(1.0-(LBaseHigh-LCarry))+(ARate-LCarry);
+  LFactorHigh:=1.0/LBaseHigh;
+  TwoProduct(LFactorHigh,LBaseHigh,LProduct,LProductLow);
+  LFactorLow:=(((1.0-LProduct)-LProductLow)-LFactorHigh*LBaseLow)/LBaseHigh;
+  if Length(CashFlows)=0 then
+    Exit(0);
+  LHigh:=CashFlows[High(CashFlows)];
+  LLow:=0.0;
+  for I:=High(CashFlows)-1 downto 0 do
+    begin
+      MultiplyDD(LHigh,LLow,LFactorHigh,LFactorLow,LHigh,LLow);
+      { (LHigh+LLow) + CashFlows[I], the sum's error kept (TwoSum) }
+      LSum:=LHigh+CashFlows[I];
+      LBack:=LSum-LHigh;
+      LLow:=LLow+((LHigh-(LSum-LBack))+(CashFlows[I]-LBack));
+      LHigh:=LSum+LLow;
+      LLow:=LLow-(LHigh-LSum);
+    end;
+  if AOnePeriodLater then
+    MultiplyDD(LHigh,LLow,LFactorHigh,LFactorLow,LHigh,LLow);
+  Result:=LHigh+LLow;
+end;
+{$pop}
+
+{$push}
+{$fputype avx2}
+function CashFlowsValueDDFma(ARate: Double; const CashFlows: array of Double; AOnePeriodLater: Boolean): Double;
+var
+  LBaseHigh, LBaseLow, LCarry, LFactorHigh, LFactorLow, LProduct, LProductLow, LHigh, LLow, LSum, LBack: Double;
+  I: Integer;
+begin
+  LBaseHigh:=1.0+ARate;
+  LCarry:=LBaseHigh-1.0;
+  LBaseLow:=(1.0-(LBaseHigh-LCarry))+(ARate-LCarry);
+  LFactorHigh:=1.0/LBaseHigh;
+  LProduct:=LFactorHigh*LBaseHigh;
+  LProductLow:=FMADouble(LFactorHigh,LBaseHigh,-LProduct);
+  LFactorLow:=(((1.0-LProduct)-LProductLow)-LFactorHigh*LBaseLow)/LBaseHigh;
+  if Length(CashFlows)=0 then
+    Exit(0);
+  LHigh:=CashFlows[High(CashFlows)];
+  LLow:=0.0;
+  for I:=High(CashFlows)-1 downto 0 do
+    begin
+      MultiplyDDFma(LHigh,LLow,LFactorHigh,LFactorLow,LHigh,LLow);
+      { (LHigh+LLow) + CashFlows[I], the sum's error kept (TwoSum) }
+      LSum:=LHigh+CashFlows[I];
+      LBack:=LSum-LHigh;
+      LLow:=LLow+((LHigh-(LSum-LBack))+(CashFlows[I]-LBack));
+      LHigh:=LSum+LLow;
+      LLow:=LLow-(LHigh-LSum);
+    end;
+  if AOnePeriodLater then
+    MultiplyDDFma(LHigh,LLow,LFactorHigh,LFactorLow,LHigh,LLow);
+  Result:=LHigh+LLow;
+end;
+{$pop}
+{$fputype sse64} { $pop leaves the FPU type alone, see HasFma }
+
+function CashFlowsValueBest(ARate: Double; const CashFlows: array of Double; AOnePeriodLater: Boolean = False): Double;
+begin
+  if HasFma then
+    Result:=CashFlowsValueDDFma(ARate,CashFlows,AOnePeriodLater)
+  else
+    Result:=CashFlowsValueDD(ARate,CashFlows,AOnePeriodLater);
+end;
+
+{ CashFlows[0] at the end of the first period (ptStartOfPeriod: at its start, so undiscounted); the sum in
+  double-double (a plain loop: up to 30 eps of the terms with 60 flows, one rounding a discount factor) }
 function NetPresentValue(const Rate: Float; const CashFlows: array of Double;
   PaymentTime: TPaymentTime): Float;
-var
-  I: Integer;
-  LFactor, LDiscount: Float;
 begin
   CheckRate(Rate);
-  LFactor:=1/(1+Rate);
-  if PaymentTime=ptStartOfPeriod then
-    LDiscount:=1
-  else
-    LDiscount:=LFactor;
-  Result:=0;
-  for I:=0 to High(CashFlows) do
-    begin
-    Result:=Result+CashFlows[I]*LDiscount;
-    LDiscount:=LDiscount*LFactor;
-    end;
+  Result:=CashFlowsValueBest(Rate,CashFlows,PaymentTime=ptEndOfPeriod);
 end;
 
 { the rate at which the flows (CashFlows[0] now, one per period after) are worth nothing today; Newton from Guess
-  with a bisection fallback, EInvalidArgument when no rate is found }
+  with a bisection fallback, EInvalidArgument when no rate is found; the last steps
+  take the value in double-double, so the rate is as exact as the flows allow }
 function InternalRateOfReturn(const Guess: Float; const CashFlows: array of Double): Float;
 const
   Epsilon = 1E-12;
@@ -6419,8 +7000,34 @@ const
       end;
   end;
 
+  { Newton steps with the exact value until they stop shrinking }
+  function Polish(ARate: Float): Float;
+  var
+    LIndex: Integer;
+    LSlope, LPolishStep, LLastStep: Float;
+  begin
+    Result:=ARate;
+    LLastStep:=Infinity;
+    for LIndex:=1 to 4 do
+      begin
+      ValueAt(Result,LSlope);
+      if (LSlope=0) or (LSlope-LSlope<>0) then
+        Exit;
+      LPolishStep:=CashFlowsValueBest(Result,CashFlows)/LSlope;
+      if not (abs(LPolishStep)<abs(LLastStep)) then
+        Exit;
+      Result:=Result-LPolishStep;
+      LLastStep:=LPolishStep;
+      if LPolishStep=0 then
+        Exit;
+      end;
+  end;
+
+const
+  IrrGrid: array[0..20] of Float = (-0.999999, -0.99999, -0.9999, -0.999, -0.99, -0.9, -0.5, -0.2, -0.05, 0, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 100,
+    1E3, 1E6);
 var
-  LRate, LValue, LDerivative, LStep, LLow, LHigh, LLowValue, LMid, LMidValue: Float;
+  LRate, LValue, LDerivative, LStep, LLow, LHigh, LLowValue, LMid, LMidValue, LGridRate: Float;
   I: Integer;
 begin
   if Length(CashFlows)<2 then
@@ -6434,22 +7041,43 @@ begin
     if LDerivative=0 then
       Break;
     LStep:=LValue/LDerivative;
+    { a step to -100% or below: half way there instead (two flows with the root at -99.95% jumped past -1 and
+      gave up) }
+    if LRate-LStep<=-1 then
+      LStep:=(LRate+1)/2;
     LRate:=LRate-LStep;
     if abs(LStep)<=Epsilon*Max(1.0,abs(LRate)) then
-      Exit(LRate);
+      Exit(Polish(LRate));
     end;
-  { bisection on (-0.999999, 1e6) where the value changes sign }
-  LLow:=-0.999999;
-  LHigh:=1E6;
-  LLowValue:=ValueAt(LLow,LDerivative);
-  if LLowValue*ValueAt(LHigh,LDerivative)>0 then
+  { bisection between the first two rates of the grid where the value changes sign; rates where the value
+    overflows are skipped (at -0.999999 sixty flows reach 1e354: Inf - Inf, and a NaN never changes sign, so the
+    bisection ran to the top of its range and returned that as the rate) }
+  LLow:=0;
+  LLowValue:=NaN;
+  LHigh:=NaN;
+  for LGridRate in IrrGrid do
+    begin
+    LMidValue:=ValueAt(LGridRate,LDerivative);
+    if LMidValue-LMidValue<>0 then
+      continue;
+    if LMidValue=0 then
+      Exit(LGridRate);
+    if (LLowValue=LLowValue) and (LMidValue*LLowValue<0) then
+      begin
+      LHigh:=LGridRate;
+      Break;
+      end;
+    LLow:=LGridRate;
+    LLowValue:=LMidValue;
+    end;
+  if LHigh<>LHigh then
     raise EInvalidArgument.Create('InternalRateOfReturn found no rate');
   for I:=1 to 400 do
     begin
     LMid:=(LLow+LHigh)/2;
     LMidValue:=ValueAt(LMid,LDerivative);
     if (LMidValue=0) or (LHigh-LLow<=Epsilon*Max(1.0,abs(LMid))) then
-      Exit(LMid);
+      Exit(Polish(LMid));
     if LMidValue*LLowValue<0 then
       LHigh:=LMid
     else
@@ -6461,29 +7089,83 @@ begin
   Result:=(LLow+LHigh)/2;
 end;
 
-{ the interest part of payment Period (1..NPeriods), Excel's IPMT }
+{ (1+ARate)^NPeriods - 1 without the cancellation (to the double-double's precision), and (1+ARate)^NPeriods }
+function GrowthMinusOne(ARate: Float; NPeriods: Integer; out AGrowth: Float): Float;
+var
+  LHigh, LLow: Double;
+begin
+  if CompoundDDBest(ARate,NPeriods,LHigh,LLow) then
+    begin
+      AGrowth:=LHigh+LLow;
+      Result:=(LHigh-1.0)+LLow;
+    end
+  else
+    begin
+      AGrowth:=power(1.0+ARate,NPeriods);
+      Result:=AGrowth-1.0;
+    end;
+end;
+
+procedure CheckPeriod(Period, NPeriods: Integer; const AName: string);
+begin
+  if (Period<1) or (Period>NPeriods) then
+    raise EInvalidArgument.Create(AName+': Period must be in 1..NPeriods');
+end;
+
+{ the interest part of payment Period (1..NPeriods), Excel's IPMT: the balance before it, times the rate (payments
+  at the start: discounted one period). The balance is written as
+    (PV*(q^n - q^k) + FV*(1 - q^k)) / (q^n - 1),  k = Period-1
+  with every q^m - 1 from GrowthMinusOne: the textbook PV*q^k + PMT*(q^k-1)/r cancels two terms of size PV*q^k
+  (r = 24.6%, n = 470, Period 292: 2.9e34 each, for a balance of 4.3e6 - the interest came out as -2.1e17) }
 function InterestPayment(const Rate: Float; Period, NPeriods: Integer;
   const APresentValue, AFutureValue: Float; PaymentTime: TPaymentTime): Float;
 var
-  LPayment: Float;
+  LGrowth, LGrowthBefore, LGrowthAfter, LAll, LBefore, LAfter, LBalance: Float;
 begin
   CheckRate(Rate);
-  if (Period<1) or (Period>NPeriods) then
-    raise EInvalidArgument.Create('InterestPayment: Period must be in 1..NPeriods');
-  if (PaymentTime=ptStartOfPeriod) and (Period=1) then
+  CheckPeriod(Period,NPeriods,'InterestPayment');
+  if ((PaymentTime=ptStartOfPeriod) and (Period=1)) or (Rate=0) then
     Exit(0);
-  LPayment:=Payment(Rate,NPeriods,APresentValue,AFutureValue,PaymentTime);
-  Result:=FutureValue(Rate,Period-1,LPayment,APresentValue,PaymentTime)*Rate;
+  LAll:=GrowthMinusOne(Rate,NPeriods,LGrowth);
+  LBefore:=GrowthMinusOne(Rate,Period-1,LGrowthBefore);
+  LAfter:=GrowthMinusOne(Rate,NPeriods-Period+1,LGrowthAfter);
+  LBalance:=(APresentValue*LGrowthBefore*LAfter-AFutureValue*LBefore)/LAll;
+  Result:=-LBalance*Rate;
   if PaymentTime=ptStartOfPeriod then
     Result:=Result/(1+Rate);
 end;
 
-{ the principal part of payment Period, Excel's PPMT }
+{ the principal part of payment Period, Excel's PPMT: Payment - InterestPayment, which cancels when the payment is
+  nearly all interest; the difference in closed form is -r*(PV+FV)*q^(Period-1) / (q^n - 1), one period less for
+  payments at the start (the first of those is all principal: the payment) }
 function PeriodPayment(const Rate: Float; Period, NPeriods: Integer;
   const APresentValue, AFutureValue: Float; PaymentTime: TPaymentTime): Float;
+var
+  LGrowth, LGrowthBefore, LAll: Float;
 begin
-  Result:=Payment(Rate,NPeriods,APresentValue,AFutureValue,PaymentTime)-
-    InterestPayment(Rate,Period,NPeriods,APresentValue,AFutureValue,PaymentTime);
+  CheckRate(Rate);
+  CheckPeriod(Period,NPeriods,'PeriodPayment');
+  if (Rate=0) or ((PaymentTime=ptStartOfPeriod) and (Period=1)) then
+    Exit(Payment(Rate,NPeriods,APresentValue,AFutureValue,PaymentTime));
+  LAll:=GrowthMinusOne(Rate,NPeriods,LGrowth);
+  if PaymentTime=ptStartOfPeriod then
+    GrowthMinusOne(Rate,Period-2,LGrowthBefore)
+  else
+    GrowthMinusOne(Rate,Period-1,LGrowthBefore);
+  Result:=-Rate*(APresentValue+AFutureValue)*LGrowthBefore/LAll;
+end;
+
+procedure SetMathCodePath(APath: TMathCodePath);
+begin
+  HasFma:=(APath=mcpBest) and FMASupport;
+end;
+
+function GetMathCodePath: TMathCodePath;
+begin
+  if HasFma or not FMASupport then
+    Result:=mcpBest
+  else
+    Result:=mcpBaseline;
 end;
 
 initialization

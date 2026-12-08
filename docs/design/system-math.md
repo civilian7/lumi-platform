@@ -156,11 +156,47 @@
 - `TFormatSettings.Create('de-DE')` 가 ENotSupportedException — 로캘 이름 → 서식 변환(GetLocaleInfoEx) 구현.
 
 ## 3. 검증
-- `tests\rtl\math\MathCompare.dpr`: 같은 호출을 델파이·우리로 빌드해 출력 비교(helper 시험과 같은 방식),
-  일부러 다른 항목은 목록으로 관리.
-- `tests\rtl\math\MathAccuracy.dpr`: 기준값 표(Python `math`·mpmath 로 만든 상수)와 ulp 단위 비교.
-  sin/cos/log/exp/pow 는 무작위 10만 개 + 경계값, 허용 1 ulp.
-- `out\mathbench\MathBench.dpr` 를 단계마다 다시 재서 이 문서 표를 갱신.
+
+수학·재무 함수는 속도만큼 정확도가 중요하다(사용자, 2026-12-08). `python tests\rtl\math\run_math.py`
+(`--long`: 무작위 5배, `--crt`: Windows CRT 오차표 함께) 가 아래를 모두 빌드·실행하고 MATH SUITE OK 를 낸다.
+lib 은 build-tools.ps1 로 먼저 빌드. 약 2분 30초(--long 은 10분 남짓).
+
+| 도구 | 무엇을 | 기준 |
+|---|---|---|
+| `MathCheck.dpr` | 고정 사례: 정확한 값, 경계, 델파이 동작 | 손으로 정한 기대값 |
+| `accuracy\MathAccuracy.dpr` + `check.py` | 무작위 + 어려운 입력(π/2 배수 근처, 1 근처, 넘침·비정규 경계, 큰 평균의 통계, 작은 이율의 재무) 결과를 덤프 | Python `fractions`(정확)·`decimal`(70자리). 함수마다 정확한 반올림 아닌 비율, 최악 ulp, 문제 자체가 상쇄하는 것(합·분산·재무)은 "민감도 × eps" 단위 |
+| `props\MathProps.dpr` | 성질 520만 건: 단조, 홀짝 대칭, 정확값(Log10(10^k)=k, Power(x,0.5)=Sqrt), 특수값, 2의 거듭제곱 배율에 정확히 비례, IPMT+PPMT=PMT·원금 합=대출, IRR 이 근, 두 코드 경로 1 ulp 안 | 기준값 없이 성질 |
+| 경로 | `SetMathCodePath(mcpBaseline)` 로 FMA 없는 CPU 의 코드를 같은 기계에서 시험, 재무·통계는 두 경로가 같은 비트 | best/baseline 덤프 비교 |
+| 교차 | System.Math 를 소스에서 -O1·-O3 로 다시 빌드(`MathCross`) | 덤프가 lib 과 같은 비트(최적화기 결함 탐지) |
+
+`SetMathCodePath`/`GetMathCodePath`(interface): `mcpBest` 는 FMA 가 있으면 FMA 경로(IntPower·Hypot·재무의 정확한 곱),
+`mcpBaseline` 은 모든 x64 CPU 가 도는 SSE2 경로. 시험·비교용.
+
+**이 검증이 찾은 결함(2026-12-08, 모두 고침)**
+
+| 함수 | 증상 | 원인 → 수정 |
+|---|---|---|
+| Variance·StdDev | 평균 1e15 + (-1,1) 자료에서 1.3e14 ulp | 반올림된 평균의 오차가 N·δ² 로 들어감 → 편차 합으로 보정하는 corrected two-pass |
+| FutureValue·PresentValue·Payment | 이율 1e-8 에서 수백만 eps | 1+r 반올림 후 (q^n-1)/(q-1) 상쇄 → (1+r)^n 을 1+r 을 두 double 로 나눠 double-double 로 |
+| Payment | PV≈-FV(7.3e6 대 7.3e6)에서 2000 eps, 음의 이율·큰 n 에서도 | 분자 FV+PV·q^n 과 (PV+FV)+PV·(q^n-1) 이 서로 다른 곳에서 상쇄 → 항이 작은 쪽을 고름 |
+| InterestPayment·PeriodPayment | r=24.6%, n=470 에서 이자 -2.1e17(맞는 값 -852,518) | PV·q^k + PMT·(q^k-1)/r 의 두 항(2.9e34)이 상쇄 → 잔액 (PV(q^n-q^k)+FV(1-q^k))/(q^n-1), 원금 -r(PV+FV)q^(p-1)/(q^n-1) |
+| InternalRateOfReturn | 999999.99 를 답으로 반환, 정밀도 1e-12 | -0.999999 에서 NPV 가 Inf-Inf=NaN, NaN 은 부호가 안 바뀌어 이분법이 끝까지 감 → 유한한 점만 쓰는 격자, -1 아래로 가는 뉴턴 단계는 절반만, 마지막은 double-double NPV 로 뉴턴(996건 모두 정확한 반올림) |
+| NetPresentValue | 60개 흐름에서 30 eps | 할인율 곱마다 반올림 → double-double Horner(1000건 모두 정확한 반올림) |
+| IntPower | 결과 1e295 넘으면 2e5 ulp, IntPower(1.7e308, 1) = 0 | Dekker 범위 밖은 평범한 반복 → 지수를 따로 들고 2^±400 안에서 계산, 마지막에 한 번 반올림 |
+| Cotan | Cotan(5e-324) = NaN | fdlibm 의 -1/x 에서 하위 워드 지우기가 비정규 x 를 0 으로 → 1/x 직접 |
+| Hypot(FMA) | Hypot(x,y) ≠ Hypot(y,x) (마지막 비트) | FMA(X,X,Y²) 가 비대칭 → 큰 쪽을 정확히 제곱 |
+| Mean | 같은 값 1000개의 평균이 그 값이 아님(19.99 → 19.990000000000002 류) | 합의 반올림 → 평균에서의 편차 합으로 한 번 보정(MeanAndStdDev 의 평균과 같은 비트) |
+
+`--long` 이 짧은 실행에 없던 것(Payment, Sin/Cos 한도)을 찾았다 - 큰 변경 뒤에는 `--long` 도 돌린다.
+
+시험 자체의 함정: 상쇄하는 공식의 항 크기로 오차를 재면 틀린 결과가 숨는다(IPMT 가 그랬다) — 민감도는 문제
+자체(안정한 공식)의 항으로 잰다. 남은 것: System 의 Sin/Cos 가 단조가 아님(툴체인, compiler-backlog) —
+MathProps 가 KNOWN 으로 센다.
+
+속도 대가(1000개 배열 / 호출, 같은 기계 반복 측정): Mean 34 → 약 85 ms(두 번 읽음), Variance·MeanAndStdDev 는
+115 → 70 ms 로 오히려 빨라짐(블록 커널), IntPower 그대로(범위 안 빠른 길), FutureValue·Payment 20 → 31 ms,
+IPMT 12 → 25 ms, NetPresentValue 16 → 180 ms(흐름당 약 9 ns, double-double 사슬의 지연 - 흐름 10~100개면 호출당
+0.1~1 µs).
 
 ## 4. 다른 언어와 비교
 

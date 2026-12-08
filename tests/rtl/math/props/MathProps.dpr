@@ -1,0 +1,428 @@
+program MathProps;
+
+{ properties System.Math must keep whatever the inputs, checked on many random ones - no reference needed:
+  monotonic where the function is, odd/even symmetry, exact results (Log10(10^k) = k, Power(x, 0.5) = Sqrt(x),
+  ...), special values (Inf, NaN, 0), statistics scaling exactly with powers of two, finance identities (IPMT +
+  PPMT = PMT, the principal parts add up to the loan, NPV at the IRR is 0) and the FMA and baseline code paths
+  agreeing to an ulp.
+    MathProps [scale]
+  Prints PROPS OK, or each failure and exit code 1. }
+
+{$APPTYPE CONSOLE}
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Math;
+{$ENDREGION}
+
+var
+  Failures: Integer = 0;
+  Known: Integer = 0;
+  Checks: Int64 = 0;
+  Scale: Integer = 1;
+  MaxReported: Integer = 40;
+
+procedure Check(ACondition: Boolean; const AWhat: string);
+begin
+  Inc(Checks);
+  if ACondition then
+    Exit;
+
+  Inc(Failures);
+  if Failures <= MaxReported then
+    WriteLn('FAIL ', AWhat);
+end;
+
+function Hex(AValue: Double): string;
+begin
+  Result := IntToHex(PUInt64(@AValue)^, 16);
+end;
+
+function Describe(AValue: Double): string;
+begin
+  Result := FloatToStr(AValue) + ' (' + Hex(AValue) + ')';
+end;
+
+function Same(A, B: Double): Boolean;
+begin
+  Result := PUInt64(@A)^ = PUInt64(@B)^;
+end;
+
+{ the next double up (towards +Inf) }
+function NextUp(AValue: Double): Double;
+begin
+  var LBits := PInt64(@AValue)^;
+  if AValue = 0 then
+    LBits := 1
+  else if AValue > 0 then
+    Inc(LBits)
+  else
+    Dec(LBits);
+  Result := PDouble(@LBits)^;
+end;
+
+{ how many doubles apart (same sign) }
+function UlpsApart(A, B: Double): Int64;
+begin
+  Result := Abs(PInt64(@A)^ - PInt64(@B)^);
+end;
+
+function RandomIn(ALow, AHigh: Double): Double;
+begin
+  Result := ALow + Random * (AHigh - ALow);
+end;
+
+function RandomScaled(ALowExponent, AHighExponent: Integer): Double;
+begin
+  Result := LdExp(1 + Random, ALowExponent + Random(AHighExponent - ALowExponent + 1));
+end;
+
+{ ---- monotonic: f(x) <= f(next x) ---- }
+
+procedure CheckMonotonic;
+begin
+  for var LIndex := 1 to 200000 * Scale do
+  begin
+    var X := RandomScaled(-1074, 1022);
+    var LNext := NextUp(X);
+    Check(Log10(X) <= Log10(LNext), 'Log10 not monotonic at ' + Describe(X));
+    Check(Log2(X) <= Log2(LNext), 'Log2 not monotonic at ' + Describe(X));
+    Check(Ln(X) <= Ln(LNext), 'Ln not monotonic at ' + Describe(X));
+
+    var Y := RandomIn(0, 100);
+    Check(Hypot(X, Y) <= Hypot(LNext, Y), 'Hypot not monotonic at ' + Describe(X) + ', ' + Describe(Y));
+
+    var LBase := RandomScaled(-20, 20);
+    var LBaseNext := NextUp(LBase);
+    var LExponent := RandomIn(0, 30);
+    Check(Power(LBase, LExponent) <= Power(LBaseNext, LExponent),
+      'Power not monotonic in the base at ' + Describe(LBase) + ' ^ ' + Describe(LExponent));
+    var LInteger := 1 + Random(60);
+    Check(IntPower(LBase, LInteger) <= IntPower(LBaseNext, LInteger),
+      'IntPower not monotonic at ' + Describe(LBase) + ' ^ ' + IntToStr(LInteger));
+
+    { exponent side: base > 1 rises with the exponent }
+    var LUp := 1 + RandomScaled(-30, 3);
+    var LExponentNext := NextUp(LExponent);
+    Check(Power(LUp, LExponent) <= Power(LUp, LExponentNext),
+      'Power not monotonic in the exponent at ' + Describe(LUp) + ' ^ ' + Describe(LExponent));
+
+    { sin rises on [-pi/2, pi/2], cos falls on [0, pi], tan rises on (-pi/2, pi/2) }
+    var A := RandomIn(-1.5707963267948966, 1.5707963267948966);
+    var ANext := NextUp(A);
+    { System's Sin/Cos (toolchain, Cephes, 1.45 ulps) are not monotonic: counted, not failed -
+      docs\compiler-backlog.md }
+    if Sin(A) > Sin(ANext) then
+      Inc(Known);
+    Check(Tan(A) <= Tan(ANext), 'Tan not monotonic at ' + Describe(A));
+    var LSin, LCos, LSinNext, LCosNext: Double;
+    SinCos(A, LSin, LCos);
+    SinCos(ANext, LSinNext, LCosNext);
+    Check(Same(LSin, Sin(A)) and Same(LSinNext, Sin(ANext)), 'SinCos differs from Sin at ' + Describe(A));
+    var C := RandomIn(0, 3.141592653589793);
+    if Cos(C) < Cos(NextUp(C)) then
+      Inc(Known);
+    if C > 0 then
+      Check(Cotan(C) >= Cotan(NextUp(C)), 'Cotan not monotonic at ' + Describe(C));
+  end;
+end;
+
+{ ---- symmetry ---- }
+
+procedure CheckSymmetry;
+begin
+  for var LIndex := 1 to 200000 * Scale do
+  begin
+    var X: Double;
+    case LIndex mod 3 of
+      0: X := RandomIn(0, 10);
+      1: X := RandomIn(0, 1E6);
+    else
+      X := RandomScaled(-60, 60);
+    end;
+    Check(Same(Sin(-X), -Sin(X)), 'Sin not odd at ' + Describe(X));
+    Check(Same(Cos(-X), Cos(X)), 'Cos not even at ' + Describe(X));
+    Check(Same(Tan(-X), -Tan(X)), 'Tan not odd at ' + Describe(X));
+    Check(Same(Cotan(-X), -Cotan(X)), 'Cotan not odd at ' + Describe(X));
+    var LSin, LCos: Double;
+    SinCos(X, LSin, LCos);
+    Check(Same(LSin, Sin(X)) and Same(LCos, Cos(X)), 'SinCos differs from Sin/Cos at ' + Describe(X));
+
+    var Y := RandomScaled(-60, 60);
+    var H := Hypot(X, Y);
+    Check(Same(H, Hypot(Y, X)) and Same(H, Hypot(-X, Y)) and Same(H, Hypot(X, -Y)),
+      'Hypot not symmetric at ' + Describe(X) + ', ' + Describe(Y));
+    Check(H >= Max(Abs(X), Abs(Y)), 'Hypot below its larger side at ' + Describe(X) + ', ' + Describe(Y));
+
+    var N := 1 + Random(40);
+    Check(Same(IntPower(-X, 2 * N), IntPower(X, 2 * N)), 'IntPower even power of -x at ' + Describe(X));
+    Check(Same(IntPower(-X, 2 * N + 1), -IntPower(X, 2 * N + 1)), 'IntPower odd power of -x at ' + Describe(X));
+  end;
+end;
+
+{ ---- exact results ---- }
+
+procedure CheckExact;
+begin
+  var LPower: Double := 1;
+  for var K := 0 to 22 do
+  begin
+    Check(Log10(LPower) = K, 'Log10(1e' + IntToStr(K) + ') = ' + Describe(Log10(LPower)));
+    Check(Same(IntPower(10, K), LPower), 'IntPower(10, ' + IntToStr(K) + ') = ' + Describe(IntPower(10, K)));
+    Check(Same(Power(10, K), LPower), 'Power(10, ' + IntToStr(K) + ') = ' + Describe(Power(10, K)));
+    LPower := LPower * 10;
+  end;
+  for var K := -1074 to 1023 do
+  begin
+    var LTwo := LdExp(Double(1), K);
+    Check(Log2(LTwo) = K, 'Log2(2^' + IntToStr(K) + ') = ' + Describe(Log2(LTwo)));
+    Check(Same(IntPower(2, K), LTwo), 'IntPower(2, ' + IntToStr(K) + ') = ' + Describe(IntPower(2, K)));
+    Check(Same(Power(2, K), LTwo), 'Power(2, ' + IntToStr(K) + ')');
+    if (K > -1000) and (K < 1000) then
+      Check(Same(Hypot(3 * LTwo, 4 * LTwo), 5 * LTwo), 'Hypot(3, 4) * 2^' + IntToStr(K));
+  end;
+  for var LIndex := 1 to 100000 * Scale do
+  begin
+    var X := RandomScaled(-1074, 1023);
+    Check(Same(Power(X, 0.5), Sqrt(X)), 'Power(x, 0.5) <> Sqrt at ' + Describe(X));
+    Check(Same(Power(X, 1), X), 'Power(x, 1) at ' + Describe(X));
+    Check(Same(Power(X, 0), 1), 'Power(x, 0) at ' + Describe(X));
+    Check(Same(IntPower(X, 1), X), 'IntPower(x, 1) at ' + Describe(X));
+    Check(Same(IntPower(X, 0), 1), 'IntPower(x, 0) at ' + Describe(X));
+    Check(Same(Hypot(X, 0), X), 'Hypot(x, 0) at ' + Describe(X));
+    Check(Same(Power(1, RandomIn(-1E300, 1E300)), 1), 'Power(1, y)');
+    var LSmall := RandomScaled(-1074, -30);
+    Check(Same(Sin(LSmall), LSmall) and Same(Tan(LSmall), LSmall), 'Sin/Tan of a tiny x is x at ' + Describe(LSmall));
+    Check(Same(Cos(LSmall), 1), 'Cos of a tiny x is 1 at ' + Describe(LSmall));
+    { squares: exact when x*x is }
+    var LInteger := Random(94906265);
+    Check(Same(IntPower(LInteger, 2), Double(LInteger) * LInteger), 'IntPower(n, 2) at ' + IntToStr(LInteger));
+  end;
+end;
+
+{ ---- special values ---- }
+
+procedure CheckSpecial;
+var
+  LInf, LNan: Double;
+begin
+  LInf := Infinity;
+  LNan := NaN;
+  Check(IsNan(Sin(LInf)) and IsNan(Cos(LInf)) and IsNan(Tan(LInf)), 'trig of Inf is NaN');
+  Check(IsNan(Sin(LNan)) and IsNan(Log10(LNan)) and IsNan(Power(LNan, 2)), 'NaN in, NaN out');
+  Check(Log10(0) = -LInf, 'Log10(0) = -Inf');
+  Check(Log2(0) = -LInf, 'Log2(0) = -Inf');
+  Check(IsNan(Log10(-1)) and IsNan(Log2(-1)), 'Log of a negative is NaN');
+  Check(Log10(LInf) = LInf, 'Log10(Inf) = Inf');
+  Check(Hypot(LInf, LNan) = LInf, 'Hypot(Inf, NaN) = Inf');
+  Check(Hypot(LNan, -LInf) = LInf, 'Hypot(NaN, -Inf) = Inf');
+  Check(IsNan(Hypot(LNan, 1)), 'Hypot(NaN, 1) = NaN');
+  Check(Hypot(1E308, 1E308) = 1.4142135623730951E308, 'Hypot near overflow');
+  Check(Hypot(MaxDouble, MaxDouble) = LInf, 'Hypot past overflow');
+  Check(Power(0, -1) = LInf, 'Power(0, -1) = Inf');
+  Check(Power(LInf, -1) = 0, 'Power(Inf, -1) = 0');
+  Check(Power(2, 1024) = LInf, 'Power(2, 1024) = Inf');
+  Check(Same(Power(2, -1074), 5E-324), 'Power(2, -1074)');
+  Check(Power(2, -1076) = 0, 'Power(2, -1076) = 0');
+  Check(IsNan(Power(-8, 1 / 3)), 'Power(-8, 1/3) = NaN');
+  Check(Power(-2, 3) = -8, 'Power(-2, 3) = -8');
+  Check(Same(IntPower(0, 0), 1), 'IntPower(0, 0) = 1');
+  Check(IntPower(0, -1) = LInf, 'IntPower(0, -1) = Inf');
+  Check(IntPower(10, 309) = LInf, 'IntPower(10, 309) = Inf');
+  Check(IntPower(10, -324) = 0, 'IntPower(10, -324) = 0');
+  Check(Same(IntPower(10, -323), 1E-323), 'IntPower(10, -323) subnormal');
+  Check(Same(IntPower(0.5, 1074), 5E-324), 'IntPower(0.5, 1074)');
+  Check(Same(IntPower(2, 1023), 8.98846567431158E307), 'IntPower(2, 1023)');
+  Check(IntPower(-LInf, 3) = -LInf, 'IntPower(-Inf, 3) = -Inf');
+  Check(Cotan(0) = LInf, 'Cotan(0) = Inf');
+  Check(Cotan(5E-324) = LInf, 'Cotan(5e-324) = Inf');
+  Check(Same(Cotan(1E-300), 9.999999999999999E299), 'Cotan(1e-300) = 1/x correctly rounded');
+  Check(Same(Tan(5E-324), 5E-324), 'Tan(5e-324)');
+end;
+
+{ ---- statistics: scaling by a power of two is exact, the mean of a constant is the constant ---- }
+
+procedure CheckStatistics;
+begin
+  for var LIndex := 1 to 2000 * Scale do
+  begin
+    var LData: TArray<Double>;
+    SetLength(LData, 1 + Random(2000));
+    var LOffset := RandomIn(-1E12, 1E12);
+    for var LItem := 0 to High(LData) do
+      LData[LItem] := LOffset + RandomIn(-1, 1);
+    var LScaled := Copy(LData);
+    var LFactor := LdExp(Double(1), Random(200) - 100);
+    for var LItem := 0 to High(LScaled) do
+      LScaled[LItem] := LScaled[LItem] * LFactor;
+
+    Check(Same(Sum(LScaled), Sum(LData) * LFactor), 'Sum does not scale exactly');
+    Check(Same(Mean(LScaled), Mean(LData) * LFactor), 'Mean does not scale exactly');
+    Check(Same(Variance(LScaled), Variance(LData) * LFactor * LFactor), 'Variance does not scale exactly');
+    Check(Same(StdDev(LScaled), StdDev(LData) * LFactor), 'StdDev does not scale exactly');
+    Check(Variance(LData) >= 0, 'Variance negative');
+
+    var LConstant: TArray<Double>;
+    SetLength(LConstant, 1 + Random(3000));
+    var LValue := RandomScaled(-300, 300);
+    for var LItem := 0 to High(LConstant) do
+      LConstant[LItem] := LValue;
+    Check(Same(Mean(LConstant), LValue) or (UlpsApart(Mean(LConstant), LValue) <= 1),
+      'Mean of a constant ' + Describe(LValue) + ' = ' + Describe(Mean(LConstant)));
+    if Length(LConstant) > 1 then
+      Check(Variance(LConstant) <= Sqr(LValue) * 1E-30, 'Variance of a constant ' + Describe(Variance(LConstant)));
+  end;
+end;
+
+{ ---- finance identities ---- }
+
+function Close(A, B, ASize: Double; AEps: Double = 64): Boolean;
+begin
+  Result := Abs(A - B) <= AEps * 1.1102230246251565E-16 * Max(ASize, 1E-300);
+end;
+
+procedure CheckFinance;
+begin
+  for var LIndex := 1 to 20000 * Scale do
+  begin
+    var LRate: Double;
+    case LIndex mod 3 of
+      0: LRate := RandomIn(0.0001, 0.3);
+      1: LRate := RandomIn(1E-9, 1E-4);
+    else
+      LRate := RandomIn(-0.05, 0.05);
+    end;
+    if LRate = 0 then
+      Continue;
+    var LPeriods := 1 + Random(480);
+    var LPresent := Round(RandomIn(-1E7, 1E7) * 100) / 100;
+    var LFuture := 0.0;
+    if Random(2) = 0 then
+      LFuture := Round(RandomIn(-1E7, 1E7) * 100) / 100;
+    var LTime := TPaymentTime(Random(2));
+    var LPayment := Payment(LRate, LPeriods, LPresent, LFuture, LTime);
+    var LWhere := Format(' at r=%g n=%d pv=%g fv=%g t=%d', [LRate, LPeriods, LPresent, LFuture, Ord(LTime)]);
+
+    { the payment pays the loan off: FV with it is the given FV }
+    var LSize := Abs(LPresent) * IntPower(1 + LRate, LPeriods) + Abs(LFuture);
+    Check(Close(FutureValue(LRate, LPeriods, LPayment, LPresent, LTime), LFuture, LSize), 'FV(PMT) <> FV' + LWhere);
+    Check(Close(PresentValue(LRate, LPeriods, LPayment, LFuture, LTime), LPresent,
+      Abs(LPresent) + Abs(LFuture) * IntPower(1 + LRate, -LPeriods)), 'PV(PMT) <> PV' + LWhere);
+
+    { IPMT + PPMT = PMT each period, the principal parts add up to -(PV + FV) }
+    var LPrincipal := 0.0;
+    var LPrincipalSize := 0.0;
+    for var LPeriod := 1 to LPeriods do
+    begin
+      var LInterest := InterestPayment(LRate, LPeriod, LPeriods, LPresent, LFuture, LTime);
+      var LPart := PeriodPayment(LRate, LPeriod, LPeriods, LPresent, LFuture, LTime);
+      if LPeriod mod 37 = 1 then
+        Check(Close(LInterest + LPart, LPayment, Abs(LPayment) + Abs(LInterest) + Abs(LPart)),
+          'IPMT + PPMT <> PMT in period ' + IntToStr(LPeriod) + LWhere);
+      LPrincipal := LPrincipal + LPart;
+      LPrincipalSize := LPrincipalSize + Abs(LPart);
+    end;
+    { payments at the start: FV is settled a period after the last payment, so it counts discounted (Excel) }
+    var LExpected := -(LPresent + LFuture);
+    if LTime = ptStartOfPeriod then
+      LExpected := -(LPresent + LFuture / (1 + LRate));
+    Check(Close(LPrincipal, LExpected, LPrincipalSize + Abs(LPresent) + Abs(LFuture), 4 * LPeriods),
+      'the principal parts do not add up to the loan' + LWhere);
+  end;
+
+  for var LIndex := 1 to 5000 * Scale do
+  begin
+    var LFlows: TArray<Double>;
+    SetLength(LFlows, 2 + Random(40));
+    LFlows[0] := -Round(RandomIn(1000, 1E7));
+    for var LItem := 1 to High(LFlows) do
+      LFlows[LItem] := Round(-LFlows[0] * RandomIn(0, 0.5) / Length(LFlows) * 3);
+    var LRate: Double;
+    try
+      LRate := InternalRateOfReturn(0.1, LFlows);
+    except
+      on E: EInvalidArgument do
+      begin
+        { all returns non-negative and some positive: a rate always exists }
+        Check(False, 'IRR found no rate for ' + IntToStr(Length(LFlows)) + ' flows');
+        Continue;
+      end;
+    end;
+    var LSize := 0.0;
+    var LDiscount := 1.0;
+    for var LFlow in LFlows do
+    begin
+      LSize := LSize + Abs(LFlow) * LDiscount;
+      LDiscount := LDiscount / (1 + LRate);
+    end;
+    { the root: the value changes sign within an ulp or two of it (NPV is correctly rounded), or is 0 there }
+    var LBelow := NetPresentValue(LRate - 2 * (NextUp(Abs(LRate)) - Abs(LRate)), LFlows, ptStartOfPeriod);
+    var LAbove := NetPresentValue(LRate + 2 * (NextUp(Abs(LRate)) - Abs(LRate)), LFlows, ptStartOfPeriod);
+    Check((LBelow * LAbove <= 0) or Close(NetPresentValue(LRate, LFlows, ptStartOfPeriod), 0, LSize, 8),
+      'the IRR ' + Describe(LRate) + ' is not a root');
+    var LShifted := NetPresentValue(LRate, LFlows, ptEndOfPeriod) * (1 + LRate);
+    Check(Close(LShifted, NetPresentValue(LRate, LFlows, ptStartOfPeriod), LSize, 8),
+      'NPV end of period is not NPV start / (1+r)');
+  end;
+end;
+
+{ ---- the two code paths: each close to the truth, so within an ulp of each other ---- }
+
+procedure CheckPaths;
+var
+  LHypot, LIntPower: TArray<Double>;
+  LInputs: TArray<Double>;
+  LExponents: TArray<Integer>;
+begin
+  var LCount := 100000 * Scale;
+  SetLength(LInputs, 2 * LCount);
+  SetLength(LExponents, LCount);
+  for var LIndex := 0 to High(LInputs) do
+    LInputs[LIndex] := RandomScaled(-500, 500);
+  for var LIndex := 0 to High(LExponents) do
+    LExponents[LIndex] := Random(4000) - 2000;
+
+  SetLength(LHypot, LCount);
+  SetLength(LIntPower, LCount);
+  SetMathCodePath(mcpBaseline);
+  for var LIndex := 0 to LCount - 1 do
+  begin
+    LHypot[LIndex] := Hypot(LInputs[2 * LIndex], LInputs[2 * LIndex + 1]);
+    LIntPower[LIndex] := IntPower(1 + LInputs[2 * LIndex] / 1E150, LExponents[LIndex]);
+  end;
+  SetMathCodePath(mcpBest);
+  for var LIndex := 0 to LCount - 1 do
+  begin
+    var LBest := Hypot(LInputs[2 * LIndex], LInputs[2 * LIndex + 1]);
+    Check(UlpsApart(LBest, LHypot[LIndex]) <= 1, 'Hypot paths differ by more than an ulp at ' +
+      Describe(LInputs[2 * LIndex]) + ', ' + Describe(LInputs[2 * LIndex + 1]));
+    LBest := IntPower(1 + LInputs[2 * LIndex] / 1E150, LExponents[LIndex]);
+    Check(UlpsApart(LBest, LIntPower[LIndex]) <= 1, 'IntPower paths differ by more than an ulp at ' +
+      Describe(1 + LInputs[2 * LIndex] / 1E150) + ' ^ ' + IntToStr(LExponents[LIndex]));
+  end;
+end;
+
+begin
+  if ParamCount >= 2 then
+    MaxReported := StrToInt(ParamStr(2));
+  if ParamCount >= 1 then
+    Scale := StrToInt(ParamStr(1));
+  SetExceptionMask([exInvalidOp, exDenormalized, exZeroDivide, exOverflow, exUnderflow, exPrecision]);
+  RandSeed := 20261208;
+
+  CheckMonotonic;
+  CheckSymmetry;
+  CheckExact;
+  CheckSpecial;
+  CheckStatistics;
+  CheckFinance;
+  CheckPaths;
+
+  WriteLn(Checks, ' checks, ', Failures, ' failed');
+  if Known > 0 then
+    WriteLn('KNOWN System Sin/Cos not monotonic: ', Known, ' cases (toolchain, docs\compiler-backlog.md)');
+  if Failures > 0 then
+    Halt(1);
+  WriteLn('PROPS OK');
+end.

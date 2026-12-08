@@ -710,6 +710,8 @@ type
     procedure ApplyEditorView;
     { View > Editor's toggles as they are now: shown, and kept in the options }
     procedure KeepEditorView;
+    { the toggles' menu items checked when on (Delphi's), their commands' Checked the same }
+    procedure CheckViewItems;
     { the minimap's width and characters: View > Large Minimap's or the usual }
     procedure ApplyMinimapSize(AEditor: TCodeEditor);
     { Peek Definition (Alt+F12): the declaration of the name at the caret under its line, again or Esc closes it }
@@ -3006,6 +3008,7 @@ end;
 procedure TIdeShell.BuildMenu;
 begin
   BuildIdeMenu(Menu);
+  CheckViewItems;
   { File > Reopen: the recent projects, made as the menu opens }
   if Assigned(ReopenMenuItem) then
     ReopenMenuItem.OnPopup := ReopenMenuPopup;
@@ -6315,6 +6318,34 @@ begin
   AEditor.Fonts.Minimap.Size := if EditorsMinimapLarge then 2 else 1;
 end;
 
+{ AItem's items (all levels) named one of AIds: checked as AStates says }
+procedure CheckMenuItems(AItem: TMenuItem; const AIds: TArray<string>; const AStates: TArray<Boolean>);
+begin
+  for var Index := 0 to AItem.Items.Count - 1 do
+  begin
+    var Item := AItem.Items[Index];
+    for var IdIndex := 0 to High(AIds) do
+      if SameText(Item.Name, AIds[IdIndex]) then
+        Item.Checked := AStates[IdIndex];
+    if Item.Items.Count > 0 then
+      CheckMenuItems(Item, AIds, AStates);
+  end;
+end;
+
+procedure TIdeShell.CheckViewItems;
+begin
+  var Ids: TArray<string> := ['view.wordWrap', 'view.minimap', 'view.minimapLarge', 'view.stickyScroll',
+    'view.parameterNames', 'view.codeLens'];
+  var States: TArray<Boolean> := [EditorsWordWrap, EditorsMinimap, EditorsMinimapLarge, EditorsStickyScroll,
+    Assigned(CodeInsight) and CodeInsight.EditorsParameterNames, Assigned(CodeInsight) and CodeInsight.EditorsCodeLens];
+  for var Index := 0 to High(Ids) do
+    if Assigned(FindCommand(Ids[Index])) then
+      FindCommand(Ids[Index]).Checked := States[Index];
+  if Assigned(Menu) then
+    for var Index := 0 to Menu.Items.Count - 1 do
+      CheckMenuItems(Menu.Items[Index], Ids, States);
+end;
+
 procedure TIdeShell.KeepEditorView;
 begin
   Options.EditorMinimap := EditorsMinimap;
@@ -6329,6 +6360,7 @@ end;
 
 procedure TIdeShell.ApplyEditorView;
 begin
+  CheckViewItems;
   for var Index := 0 to Tabs.PageCount - 1 do
     if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TCodeEditor) then
     begin

@@ -470,7 +470,8 @@ if code == 0:
           'line info: the RTL package from its .dbg, the program from itself', with_dbg[:300] + ' // ' + without[:200])
 
 # a Delphi project's .dproj into lumi.json: main source, the shared configuration's defines, search paths
-# (without $(BDS) and the like), unit scopes, the referenced units' folders; never over a lumi.json there
+# (without $(BDS) and the like), unit scopes, the referenced units' folders, the application (icon, output folder,
+# manifest, version information), the run parameters, the build configurations' own values; never over a lumi.json there
 import shutil as _shutil
 dproj_work = Path(tempfile.mkdtemp(prefix='dproj-', dir=TEST_OUT))
 _shutil.copy(ROOT / 'tests' / 'dproj' / 'Sample.dproj', dproj_work)
@@ -481,7 +482,13 @@ again = subprocess.run([str(ROOT / 'bin' / 'lumi.exe'), 'import', str(dproj_work
                        capture_output=True, text=True, encoding='utf-8', timeout=60, creationflags=FLAGS)
 check(imported.returncode == 0 and made.get('main') == 'Sample.dpr' and made.get('defines') == ['USE_GRID'] and
       made.get('paths') == ['.', '../shared', 'lib/json', 'units'] and 'Vcl' in made.get('unitScopes', []) and
-      again.returncode == 1 and '$(BDS)' in imported.stdout,
+      again.returncode == 1 and '$(BDS)' in imported.stdout and made.get('icon') == 'Sample_Icon.ico' and
+      made.get('outputDir') == 'Win64\\$(CONFIG)' and made.get('executionLevel') == 'requireAdministrator' and
+      'manifest' not in made and made.get('versionInfo') == {'version': '2.1.0.0', 'language': 1042,
+      'strings': {'CompanyName': 'Lumi', 'ProductName': 'Sample'}} and made.get('runParameters') == '--verbose' and
+      made.get('configurations') == {'Debug': {'defines': ['DEBUG'], 'optimize': False, 'rangeChecks': True},
+                                     'Release': {'defines': ['RELEASE'], 'debugInfo': False}} and
+      made.get('configuration') == 'Debug' and made.get('constantsReadOnly') is True,
       'import: a Delphi .dproj into lumi.json', json.dumps(made) + ' / ' + imported.stdout[-300:])
 
 # the symbol index (Find Unit, quick fixes): the RTL's names too, and a class that ends at its head

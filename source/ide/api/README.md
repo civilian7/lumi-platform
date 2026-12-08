@@ -390,7 +390,7 @@ Arguments: `name: type`, `?` when optional.
 | `menu.context` | The context menu opened last: what it was opened on |  | context: string?, item: string?, file: string?, line: integer? |
 | `menu.contexts` | The context menus a command can be added to |  | contexts: array? |
 | `menu.hot` | The highlighted item of the open main or context menu (the innermost popup): its command, title, whether it opens a submenu; open: false when no menu is open. For tests that pick items with the real keyboard |  | open: boolean?, command: string?, title: string?, submenu: boolean? |
-| `menu.items` | A main menu's items: their command, title, whether they can run; a submenu's items | menu: string | items: array? |
+| `menu.items` | A main menu's items: their command, title, whether they can run, whether they are checked (a toggle on); a submenu's items | menu: string | items: array? |
 | `menu.removeItem` | Take a command off the main menus, the context menus and the tool bar (those added by menu.addItem, menu.addContextItem, toolbar.addButton) | command: string |  |
 
 ## messages
@@ -513,13 +513,13 @@ Arguments: `name: type`, `?` when optional.
 | `project.languages.add` | Add |  |  |
 | `project.languages.remove` | Remove |  |  |
 | `project.languages.update` | Update Language Files |  |  |
-| `project.option` | A project option (a lumi.json key) | key: string | key: string?, value: any? |
+| `project.option` | A project option (a lumi.json key); with configuration, that configuration's value - its own or the project's it inherits | key: string, configuration: string? | key: string?, value: any?, configuration: string?, inherited: boolean? |
 | `project.options` | Options |  |  |
 | `project.optionsPage` | Options | page: integer |  |
 | `project.remove` | Remove from Project |  |  |
 | `project.resources` | Resources and Images |  |  |
 | `project.setConfiguration` | Set the build configuration | name: string |  |
-| `project.setOption` | Set a project option (a lumi.json key) | key: string, value: string |  |
+| `project.setOption` | Set a project option (a lumi.json key); with configuration, that configuration's own value - the project's value or null makes it inherit again | key: string, value: string, configuration: string? |  |
 | `project.syntaxCheck` | Syntax Check |  |  |
 | `project.viewSource` | View Source |  |  |
 

@@ -126,11 +126,26 @@ begin
       var Doc := ReadProject(Api.ProjectFile);
       try
         var Key := ACall.ArgText('key');
+        var Config := ACall.ArgText('configuration');
         var Answer := JsonObjectOf(['key', Key]);
-        if Doc.Contains(Key) then
+        { a configuration's: its own value, else the project's (inherited, Delphi's Base) }
+        var Own: TJsonObject := nil;
+        if (Config <> '') and (Doc.Types['configurations'] = jdtObject) and
+          (Doc.O['configurations'].Types[Config] = jdtObject) then
+          Own := Doc.O['configurations'].O[Config];
+        if (Config <> '') and (Own = nil) then
+          raise Exception.Create('no build configuration ' + Config);
+        if Assigned(Own) and Own.Contains(Key) then
+          CopyJsonValue(Own, Key, Answer, 'value')
+        else if Doc.Contains(Key) then
           CopyJsonValue(Doc, Key, Answer, 'value')
         else
           Answer.O['value'] := nil;
+        if Config <> '' then
+        begin
+          Answer.S['configuration'] := Config;
+          Answer.B['inherited'] := not Own.Contains(Key);
+        end;
         ACall.ResultDoc := Answer;
       finally
         Doc.Free;
@@ -148,10 +163,30 @@ begin
         raise Exception.Create('value is not JSON: ' + ACall.ArgText('value'));
       var Doc := ReadProject(Api.ProjectFile);
       try
-        if Doc.Contains(Key) then
-          Doc.Remove(Key);
-        if not ((Given.Types['v'] = jdtNone) or (Given.Types['v'] = jdtObject) and (Given.O['v'] = nil)) then
-          CopyJsonValue(Given, 'v', Doc, Key);
+        var Config := ACall.ArgText('configuration');
+        var Target := Doc;
+        if Config <> '' then
+        begin
+          if (Doc.Types['configurations'] <> jdtObject) or (Doc.O['configurations'].Types[Config] <> jdtObject) then
+            raise Exception.Create('no build configuration ' + Config);
+          Target := Doc.O['configurations'].O[Config];
+        end;
+        var Clearing := (Given.Types['v'] = jdtNone) or (Given.Types['v'] = jdtObject) and (Given.O['v'] = nil);
+        { a configuration's value the same as the project's: not kept, it inherits it (Delphi's) }
+        if (Config <> '') and not Clearing and Doc.Contains(Key) then
+        begin
+          var BaseValue := TJsonObject.Create;
+          try
+            CopyJsonValue(Doc, Key, BaseValue, 'v');
+            Clearing := BaseValue.ToJSON(True) = Given.ToJSON(True);
+          finally
+            BaseValue.Free;
+          end;
+        end;
+        if Target.Contains(Key) then
+          Target.Remove(Key);
+        if not Clearing then
+          CopyJsonValue(Given, 'v', Target, Key);
         TFile.WriteAllText(Api.ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
       finally
         Doc.Free;

@@ -94,7 +94,7 @@
       }
     },
     "menu.items": {
-      "description": "A main menu's items: their command, title, whether they can run; a submenu's items",
+      "description": "A main menu's items: their command, title, whether they can run, whether they are checked (a toggle on); a submenu's items",
       "args": {
         "type": "object",
         "properties": {

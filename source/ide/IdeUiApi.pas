@@ -189,7 +189,8 @@ begin
     else if Item.Items.Count > 0 then
       Result.Add(JsonObjectOf(['title', PlainCaption(Item.Caption), 'items', MenuItemsDoc(Item)]))
     else
-      Result.Add(JsonObjectOf(['command', Item.Name, 'title', PlainCaption(Item.Caption), 'enabled', Item.Enabled]));
+      Result.Add(JsonObjectOf(['command', Item.Name, 'title', PlainCaption(Item.Caption), 'enabled', Item.Enabled,
+        'checked', Item.Checked]));
   end;
 end;
 

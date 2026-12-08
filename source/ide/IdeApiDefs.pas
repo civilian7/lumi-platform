@@ -481,7 +481,9 @@ const
     (Id: 'project.languages.remove'; Schema: ''),
     (Id: 'project.languages.update'; Schema: ''),
     (Id: 'project.nodeRect'; Schema: '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}'),
-    (Id: 'project.option'; Schema: '{"type":"object","properties":{"key":{"type":"string"}},"required":["key"]}'),
+    (Id: 'project.option'; Schema: '{"type":"object","properties":{"key":{"type":"string"},"configuration":{"type":"string","description' +
+      '":"a build configuration (Debug, Release): its own value, else the project''s it inherits"}},"require' +
+      'd":["key"]}'),
     (Id: 'project.options'; Schema: ''),
     (Id: 'project.optionsPage'; Schema: '{"type":"object","properties":{"page":{"type":"integer"}},"required":["page"]}'),
     (Id: 'project.remove'; Schema: ''),
@@ -489,7 +491,8 @@ const
     (Id: 'project.setConfiguration'; Schema: '{"type":"object","properties":{"name":{"type":"string","description":"Debug, Release or one of the p' +
       'roject''s"}},"required":["name"]}'),
     (Id: 'project.setOption'; Schema: '{"type":"object","properties":{"key":{"type":"string"},"value":{"type":"string","description":"the v' +
-      'alue as JSON text; null takes the key away"}},"required":["key","value"]}'),
+      'alue as JSON text; null takes the key away"},"configuration":{"type":"string","description":"a build' +
+      ' configuration (Debug, Release)"}},"required":["key","value"]}'),
     (Id: 'project.syntaxCheck'; Schema: ''),
     (Id: 'project.viewSource'; Schema: ''),
     (Id: 'refactor.changeParams'; Schema: ''),

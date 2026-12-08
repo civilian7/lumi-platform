@@ -332,7 +332,7 @@ type
     function Context: WideString; safecall;
     { menu.removeItem: Take a command off the main menus, the context menus and the tool bar (those added by menu.addItem, menu.addContextItem, toolbar.addButton) }
     function RemoveItem(const ACommand: WideString): Integer; safecall;
-    { menu.items: A main menu's items: their command, title, whether they can run; a submenu's items }
+    { menu.items: A main menu's items: their command, title, whether they can run, whether they are checked (a toggle on); a submenu's items }
     function Items(const AMenu: WideString): WideString; safecall;
     { menu.hot: The highlighted item of the open main or context menu (the innermost popup): its command, title, whether it opens a submenu; open: false when no menu is open. For tests that pick items with the real keyboard }
     function Hot: WideString; safecall;
@@ -433,10 +433,10 @@ type
     procedure Clean; safecall;
     { project.addFile: Add a file to the project (copied into its folder, a unit with its form) }
     function AddFile(const APath: WideString): WordBool; safecall;
-    { project.option: A project option (a lumi.json key) }
-    function Option(const AKey: WideString): WideString; safecall;
-    { project.setOption: Set a project option (a lumi.json key) }
-    procedure SetOption(const AKey, AValue: WideString); safecall;
+    { project.option: A project option (a lumi.json key); with configuration, that configuration's value - its own or the project's it inherits }
+    function Option(const AKey, AConfiguration: WideString): WideString; safecall;
+    { project.setOption: Set a project option (a lumi.json key); with configuration, that configuration's own value - the project's value or null makes it inherit again }
+    procedure SetOption(const AKey, AValue, AConfiguration: WideString); safecall;
     { project.setConfiguration: Set the build configuration }
     function SetConfiguration(const AName: WideString): WideString; safecall;
   end;

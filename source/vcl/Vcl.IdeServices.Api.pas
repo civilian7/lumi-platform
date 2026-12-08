@@ -211,8 +211,8 @@ type
     function Info: WideString; safecall;
     procedure Clean; safecall;
     function AddFile(const APath: WideString): WordBool; safecall;
-    function Option(const AKey: WideString): WideString; safecall;
-    procedure SetOption(const AKey, AValue: WideString); safecall;
+    function Option(const AKey, AConfiguration: WideString): WideString; safecall;
+    procedure SetOption(const AKey, AValue, AConfiguration: WideString); safecall;
     function SetConfiguration(const AName: WideString): WideString; safecall;
   end;
 
@@ -2255,12 +2255,14 @@ begin
   end;
 end;
 
-function TProjectServices.Option(const AKey: WideString): WideString;
+function TProjectServices.Option(const AKey, AConfiguration: WideString): WideString;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
   try
     Args.S['key'] := string(AKey);
+    if AConfiguration <> '' then
+      Args.S['configuration'] := string(AConfiguration);
     Answer := ExecuteCommand('project.option', Args.ToJSON(True));
   finally
     Args.Free;
@@ -2268,13 +2270,15 @@ begin
   Result := WideString(Answer);
 end;
 
-procedure TProjectServices.SetOption(const AKey, AValue: WideString);
+procedure TProjectServices.SetOption(const AKey, AValue, AConfiguration: WideString);
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
   try
     Args.S['key'] := string(AKey);
     Args.S['value'] := string(AValue);
+    if AConfiguration <> '' then
+      Args.S['configuration'] := string(AConfiguration);
     Answer := ExecuteCommand('project.setOption', Args.ToJSON(True));
   finally
     Args.Free;

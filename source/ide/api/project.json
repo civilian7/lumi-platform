@@ -248,12 +248,16 @@
       }
     },
     "project.option": {
-      "description": "A project option (a lumi.json key)",
+      "description": "A project option (a lumi.json key); with configuration, that configuration's value - its own or the project's it inherits",
       "args": {
         "type": "object",
         "properties": {
           "key": {
             "type": "string"
+          },
+          "configuration": {
+            "type": "string",
+            "description": "a build configuration (Debug, Release): its own value, else the project's it inherits"
           }
         },
         "required": [
@@ -268,12 +272,19 @@
           },
           "value": {
             "description": "any JSON value; null when not set"
+          },
+          "configuration": {
+            "type": "string"
+          },
+          "inherited": {
+            "type": "boolean",
+            "description": "with configuration: the value is the project's, the configuration does not set it"
           }
         }
       }
     },
     "project.setOption": {
-      "description": "Set a project option (a lumi.json key)",
+      "description": "Set a project option (a lumi.json key); with configuration, that configuration's own value - the project's value or null makes it inherit again",
       "args": {
         "type": "object",
         "properties": {
@@ -283,6 +294,10 @@
           "value": {
             "type": "string",
             "description": "the value as JSON text; null takes the key away"
+          },
+          "configuration": {
+            "type": "string",
+            "description": "a build configuration (Debug, Release)"
           }
         },
         "required": [

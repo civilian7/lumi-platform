@@ -3881,6 +3881,26 @@ begin
       CompilerDebugBack.ConstantsReadOnly and (CompilerDebugBack.ImageBase = '140000000') and
       (CompilerDebugBack.AppType = 'console') and (Shell.ProjectArea.ReadProjectDetails(ProjectFolder).AppType = '') and
       (DebugOwnKeys = 'appType,'), CompilerText);
+    { the same through the API (project.option, project.setOption with configuration): a configuration's own value,
+      the project's it inherits, the project's value given again taking its own away }
+    var OwnAnswer := ExecuteCommand('project.option', '{"key":"appType","configuration":"Debug"}');
+    var InheritedAnswer := ExecuteCommand('project.option', '{"key":"imageBase","configuration":"Debug"}');
+    ExecuteCommand('project.setOption', '{"key":"imageBase","value":"\"150000000\"","configuration":"Debug"}');
+    var SetOwn := Shell.ProjectArea.ReadProjectDetails(ProjectFolder, 'Debug').ImageBase;
+    ExecuteCommand('project.setOption', '{"key":"imageBase","value":"\"140000000\"","configuration":"Debug"}');
+    var AfterSame := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
+    var NoConfig := False;
+    try
+      ExecuteCommand('project.option', '{"key":"appType","configuration":"Nope"}');
+    except
+      on ECommandError do
+        NoConfig := True;
+    end;
+    Check('project options by configuration (API)', OwnAnswer.Contains('"value":"console"') and
+      OwnAnswer.Contains('"inherited":false') and InheritedAnswer.Contains('"value":"140000000"') and
+      InheritedAnswer.Contains('"inherited":true') and (SetOwn = '150000000') and
+      (Pos('150000000', AfterSame) = 0) and (Pos('"imageBase"', AfterSame, Pos('"imageBase"', AfterSame) + 1) = 0) and
+      NoConfig, OwnAnswer + ' / ' + InheritedAnswer + ' / ' + AfterSame);
     { Project Options > Forms: the program's created forms read (a hand-written one too), written in a new order with
       one more - its unit added to the uses, the hand-written one kept }
     var ProgramText := 'program P;'#10#10'uses'#10'  Vcl.Base.Forms, MainUnit;'#10#10'begin'#10'  Application.Initialize;'#10 +
@@ -3924,6 +3944,22 @@ begin
     Shell.Options := ViewKept;
     Shell.Settings.ApplyOptions;
     var ViewBack := Shell.EditorsWordWrap and Shell.CodeInsight.EditorsCodeLens;
+    { the menu shows them on (Delphi's check marks): the main menu's items, all levels }
+    var CheckedIds := '';
+    var Pending: TArray<TMenuItem> := [];
+    for var TopIndex := 0 to Shell.Menu.Items.Count - 1 do
+      Pending := Pending + [Shell.Menu.Items[TopIndex]];
+    while Length(Pending) > 0 do
+    begin
+      var Item := Pending[High(Pending)];
+      SetLength(Pending, Length(Pending) - 1);
+      if Item.Checked and ((Item.Name = 'view.wordWrap') or (Item.Name = 'view.codeLens')) then
+        CheckedIds := CheckedIds + Item.Name + ',';
+      for var ChildIndex := 0 to Item.Items.Count - 1 do
+        Pending := Pending + [Item.Items[ChildIndex]];
+    end;
+    ViewBack := ViewBack and (Length(CheckedIds.Split([','], TStringSplitOptions.ExcludeEmpty)) = 2) and
+      FindCommand('view.codeLens').Checked;
     if not WrapWas then
       ExecuteCommand('view.wordWrap');
     if not LensWas then

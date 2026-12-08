@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..561] of TApiMethod = (
+  Methods: array[0..562] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -400,6 +400,7 @@ const
       '"}},"required":["menu","command"]}'),
     (Id: 'menu.context'; Schema: ''),
     (Id: 'menu.contexts'; Schema: ''),
+    (Id: 'menu.hot'; Schema: ''),
     (Id: 'menu.items'; Schema: '{"type":"object","properties":{"menu":{"type":"string","description":"file, edit, search, view, refa' +
       'ctor, project, run, component, tools, window, help"}},"required":["menu"]}'),
     (Id: 'menu.removeItem'; Schema: '{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}'),
@@ -734,7 +735,8 @@ const
     (Id: 'wizard.unregister'; Schema: '{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}')
   );
 
-  Events: array[0..36] of string = (
+  Events: array[0..37] of string = (
+    'action.executed',
     'build.finished',
     'build.progress',
     'build.starting',

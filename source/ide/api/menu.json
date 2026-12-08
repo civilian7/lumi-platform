@@ -115,6 +115,26 @@
           }
         }
       }
+    },
+    "menu.hot": {
+      "description": "The highlighted item of the open main or context menu (the innermost popup): its command, title, whether it opens a submenu; open: false when no menu is open. For tests that pick items with the real keyboard",
+      "result": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "boolean"
+          },
+          "command": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "submenu": {
+            "type": "boolean"
+          }
+        }
+      }
     }
   },
   "interface": {
@@ -145,6 +165,10 @@
       [
         "Items",
         "menu.items"
+      ],
+      [
+        "Hot",
+        "menu.hot"
       ]
     ]
   }

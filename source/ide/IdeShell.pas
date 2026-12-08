@@ -1317,6 +1317,7 @@ begin
   Tools.Align := alTop;
   Tools.Top := Menu.Top + Menu.Height;
   Router := TCommandRouter.Create;
+  Router.OnRun := procedure(const AId: string) begin EmitEvent('action.executed', ['command', AId]); end;
   BindCommands;
   { every menu command into the command registry (the IDE's open API) }
   RegisterIdeCommands(ActionFor, procedure(const ATitle: string) begin Log(SRes(@SLogNotYet, [ATitle])); end, Self);

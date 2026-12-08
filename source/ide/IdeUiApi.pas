@@ -49,7 +49,7 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.WinControls, System.JsonDataObjects, Vcl.ListBox, Vcl.TreeView, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.StatusBar, Vcl.Commands,
-  Vcl.Events, IdeMenus, IdeShell;
+  Vcl.Events, Vcl.Bar.Popup, IdeMenus, IdeShell;
 {$ENDREGION}
 
 type
@@ -264,6 +264,16 @@ begin
       if (Top < 0) or (Top >= Shell.Menu.Items.Count) then
         raise Exception.Create('menu: file, edit, search, view, refactor, project, run, component, tools, window or help');
       ACall.ResultDoc := JsonObjectOf(['items', MenuItemsDoc(Shell.Menu.Items[Top])]);
+    end, 'tools', '', '', '', Shell);
+  RegisterCommand('menu.hot', function: string begin Result := 'The highlighted item of the open menu'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Item := TMenuItem(ActivePopupHotItem);
+      if Item = nil then
+        ACall.ResultDoc := JsonObjectOf(['open', HasActivePopup])
+      else
+        ACall.ResultDoc := JsonObjectOf(['open', True, 'command', Item.Name, 'title', PlainCaption(Item.Caption),
+          'submenu', Item.Items.Count > 0]);
     end, 'tools', '', '', '', Shell);
   RegisterCommand('menu.contexts', function: string begin Result := 'Context menus'; end,
     procedure(ACall: TCommandCall)

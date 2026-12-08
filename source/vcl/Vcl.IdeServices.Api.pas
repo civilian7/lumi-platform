@@ -154,6 +154,7 @@ type
     function Context: WideString; safecall;
     function RemoveItem(const ACommand: WideString): Integer; safecall;
     function Items(const AMenu: WideString): WideString; safecall;
+    function Hot: WideString; safecall;
   end;
 
   TMessageServices = class(TInterfacedObject, IMessageServices)
@@ -1780,6 +1781,18 @@ begin
   try
     Args.S['menu'] := string(AMenu);
     Answer := ExecuteCommand('menu.items', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TMenuServices.Hot: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('menu.hot', Args.ToJSON(True));
   finally
     Args.Free;
   end;

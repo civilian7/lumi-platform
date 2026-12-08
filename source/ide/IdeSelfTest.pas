@@ -2157,6 +2157,13 @@ begin
       SpellFixes.Contains('The,') and SpellFixes.Contains(SRes(@SSpellAdd)) and (SpellAfter = 0),
       Format('words %s available %s found %d suggested %s marks %d fixes %s after %d', [SpellSeen, BoolToStr(SpellAvailable, True),
       SpellFound, SpellSuggested, Length(SpellMarks), SpellFixes, SpellAfter]));
+    { a string that is a program's token is no text ('--uia', 'utf-8', a key 'selftest'), an option in a sentence is no
+      word (--quiet); a one-word caption with a capital still is ('Cancle') }
+    var TokenSeen := '';
+    for var SpellWord in SpellWords(['  if Arg(''--uia'') <> '''' then Key := ''selftest''; Code := ''utf-8'';',
+      '  Caption := ''Cancle''; Hint := ''run it --quiet please'';'], skPascal) do
+      TokenSeen := TokenSeen + SpellWord.Text + ',';
+    Check('spelling skips tokens', TokenSeen = 'Cancle,run,please,', TokenSeen);
     { Project > Build Configuration, made as it opens: the project's configurations (Debug and Release when it has
       none), then the Configuration Manager and Build All Configurations }
     var ConfigMenu := Shell.ProjectArea.ConfigurationMenuItem;

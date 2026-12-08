@@ -76,6 +76,13 @@
       }
     }
   },
+  "events": {
+    "action.executed": {
+      "data": [
+        "command"
+      ]
+    }
+  },
   "interface": {
     "name": "IActionServices",
     "property": "Actions",

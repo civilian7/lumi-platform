@@ -14,6 +14,10 @@ Arguments: `name: type`, `?` when optional.
 | `action.setShortcut` | Set a command's key (a command that had it loses it; for this session) | command: string, shortcut: string |  |
 | `action.state` | A command's title, key, icon and whether it can run | command: string | id: string?, title: string?, shortcut: string?, enabled: boolean?, icon: string?, category: string? |
 
+| Event | Data |
+|---|---|
+| `action.executed` | command |
+
 ## component
 
 | Method | Description | Arguments | Result |
@@ -385,6 +389,7 @@ Arguments: `name: type`, `?` when optional.
 | `menu.addItem` | Add a command to a main menu | menu: string, command: string, after: string? |  |
 | `menu.context` | The context menu opened last: what it was opened on |  | context: string?, item: string?, file: string?, line: integer? |
 | `menu.contexts` | The context menus a command can be added to |  | contexts: array? |
+| `menu.hot` | The highlighted item of the open main or context menu (the innermost popup): its command, title, whether it opens a submenu; open: false when no menu is open. For tests that pick items with the real keyboard |  | open: boolean?, command: string?, title: string?, submenu: boolean? |
 | `menu.items` | A main menu's items: their command, title, whether they can run; a submenu's items | menu: string | items: array? |
 | `menu.removeItem` | Take a command off the main menus, the context menus and the tool bar (those added by menu.addItem, menu.addContextItem, toolbar.addButton) | command: string |  |
 

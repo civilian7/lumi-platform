@@ -1019,20 +1019,45 @@ begin
   var Seen := TStringList.Create;
   try
     Seen.CaseSensitive := False;
-    { the open texts first (what is typed, not what is saved) }
-    for var Index := 0 to Shell.Tabs.PageCount - 1 do
-    begin
-      var Page := Shell.Tabs.Pages[Index];
-      if (Page.ControlCount = 0) or not (Page.Controls[0] is TCodeEditor) or (Page.Hint = '') then
-        Continue;
-      if not (SameText(ExtractFileExt(Page.Hint), '.pas') or SameText(ExtractFileExt(Page.Hint), '.dpr')) then
-        Continue;
-      var Outline := Outlines.Outline(Page.Hint, TCodeEditor(Page.Controls[0]).Text);
-      if Page.Controls[0] = AEditor then
-        Result := [Outline] + Result
-      else
-        Result := Result + [Outline];
-      Seen.Add(Page.Hint);
+    { the units this one uses (its own outline: the editor's text) }
+    var Used := TStringList.Create;
+    try
+      Used.CaseSensitive := False;
+      Used.Sorted := True;
+      Used.Duplicates := dupIgnore;
+      for var Index := 0 to Shell.Tabs.PageCount - 1 do
+      begin
+        var Page := Shell.Tabs.Pages[Index];
+        if (Page.ControlCount > 0) and (Page.Controls[0] = AEditor) and (Page.Hint <> '') then
+          for var UnitName in Outlines.Outline(Page.Hint, AEditor.Text).UsedUnits do
+            Used.Add(UnitName);
+      end;
+      var ProjectFolder := '';
+      if Shell.FFolder <> '' then
+        ProjectFolder := IncludeTrailingPathDelimiter(ExpandFileName(Shell.FFolder));
+
+      { the open texts first (what is typed, not what is saved) - only those in scope: this unit, the project's,
+        the units it uses. Another project's open unit is not (before: Go to Declaration on TControl went to an
+        open sample's Gui.Controls.pas, 2026-12-08) }
+      for var Index := 0 to Shell.Tabs.PageCount - 1 do
+      begin
+        var Page := Shell.Tabs.Pages[Index];
+        if (Page.ControlCount = 0) or not (Page.Controls[0] is TCodeEditor) or (Page.Hint = '') then
+          Continue;
+        if not (SameText(ExtractFileExt(Page.Hint), '.pas') or SameText(ExtractFileExt(Page.Hint), '.dpr')) then
+          Continue;
+        var Outline := Outlines.Outline(Page.Hint, TCodeEditor(Page.Controls[0]).Text);
+        if Page.Controls[0] = AEditor then
+          Result := [Outline] + Result
+        else if ((ProjectFolder <> '') and ExpandFileName(Page.Hint).ToLower.StartsWith(ProjectFolder.ToLower)) or
+          (Used.IndexOf(Outline.UnitName) >= 0) or (Used.IndexOf(ChangeFileExt(ExtractFileName(Page.Hint), '')) >= 0) then
+          Result := Result + [Outline]
+        else
+          Continue;
+        Seen.Add(Page.Hint);
+      end;
+    finally
+      Used.Free;
     end;
     { the project's other units, from disk }
     if Shell.FFolder <> '' then

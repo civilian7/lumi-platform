@@ -106,7 +106,9 @@ begin
     var Before := if Start > 1 then AText[Start - 1] else ' ';
     var After := if Index <= Count then AText[Index] else ' ';
     var AfterNext := if Index < Count then AText[Index + 1] else ' ';
-    var IsName := CharInSet(Before, ['.', '_', '$', '#', '@', '\', '/', '0'..'9', '<', '&', '%']) or
+    { a command line's option (--uia, -o): a dash at the start of a token }
+    var IsOption := (Before = '-') and ((Start <= 2) or CharInSet(AText[Start - 2], [' ', #9, '-', '''', '"', '(', '[', '=']));
+    var IsName := IsOption or CharInSet(Before, ['.', '_', '$', '#', '@', '\', '/', '0'..'9', '<', '&', '%']) or
       CharInSet(After, ['_', '(', '0'..'9', '\', '/', '>', '[', ':']) or
       ((After = '.') and (IsLatinLetter(AfterNext) or (AfterNext = '_')));
     { CamelCase, ALLCAPS, a short one }
@@ -129,6 +131,25 @@ begin
     while (Index <= Count) and (IsLatinLetter(AText[Index]) or CharInSet(AText[Index], ['0'..'9', '_'])) do
       Inc(Index);
   end;
+end;
+
+{ a string that is no text for people but a token for a program - one word with a sign in it ('--uia', 'utf-8',
+  'Content-Type', 'a.b') or all small letters (a key, an id: 'selftest'). A one-word caption ('Cancle') is still
+  checked: it has a capital and only letters }
+function IsCodeToken(const AContent: string): Boolean;
+begin
+  var Token := Trim(AContent);
+  if (Token = '') or (Token.IndexOfAny([' ', #9]) >= 0) then
+    Exit(False);
+  var HasCapital := False;
+  for var Character in Token do
+  begin
+    if not IsLatinLetter(Character) then
+      Exit(True);
+    if CharInSet(Character, ['A'..'Z']) then
+      HasCapital := True;
+  end;
+  Result := not HasCapital;
 end;
 
 { a URL or a path in a piece of text blanked out (its words are no words) }
@@ -269,7 +290,8 @@ begin
               end;
               { a doubled quote is one apostrophe; a %s of Format is no word }
               var Content := Copy(Text, Index + 1, Stop - Index - 1).Replace('''''', ' ''');
-              AddWordsOf(WithoutLinks(Content), Line0, Index, Result);
+              if not IsCodeToken(Content) then
+                AddWordsOf(WithoutLinks(Content), Line0, Index, Result);
               Index := Stop + 1;
             end
             else

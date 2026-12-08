@@ -34,6 +34,10 @@ type
   TDesign = class
     FileName: string;
     Surface: TDesignSurface;
+    { the surface's owner, one per design: a component's name is unique among its owner's - two projects' Form1
+      open at once (a project group; a new form beside a new application's) clashed when the shell owned them
+      all ("Duplicate name: Form1", 2026-12-08) }
+    SurfaceOwner: TComponent;
     Designed: TDesignedForm;
     Designer: TFormDesigner;
     Modified: Boolean;
@@ -250,6 +254,7 @@ begin
   Designer.Free;
   Designed.Free;
   Surface.Free;
+  SurfaceOwner.Free;
   Backdrop.Free;
   PaletteBar.Free;
   TextEditor.Free;
@@ -675,8 +680,10 @@ begin
   end;
   Result := TDesign.Create;
   Result.FileName := AFileName;
-  { owned by the shell: it goes with it (after the shell's destructor lets go of it) }
-  Result.Surface := TDesignSurface.Create(Shell);
+  { owned, through the design's own owner, by the shell: it goes with it (after the shell's destructor lets go of
+    it); the owner of its own keeps form names apart between designs (SurfaceOwner) }
+  Result.SurfaceOwner := TComponent.Create(Shell);
+  Result.Surface := TDesignSurface.Create(Result.SurfaceOwner);
   { designing, as in Delphi's designer: every component the surface owns is (the owner passes it on when it
     takes one, before the component's constructor body) - SC's controls keep their design-time values then
     (TEdit's font is not resized by the density) and a timer does not fire }

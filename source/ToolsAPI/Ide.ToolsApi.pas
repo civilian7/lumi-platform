@@ -334,6 +334,8 @@ type
     function RemoveItem(const ACommand: WideString): Integer; safecall;
     { menu.items: A main menu's items: their command, title, whether they can run; a submenu's items }
     function Items(const AMenu: WideString): WideString; safecall;
+    { menu.hot: The highlighted item of the open main or context menu (the innermost popup): its command, title, whether it opens a submenu; open: false when no menu is open. For tests that pick items with the real keyboard }
+    function Hot: WideString; safecall;
   end;
 
   IMessageServices = interface

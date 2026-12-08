@@ -264,7 +264,7 @@
       }
     },
     "project.option": {
-      "description": "A project option (a lumi.json key); with configuration, that configuration's value - its own or the project's it inherits",
+      "description": "A project option (a .lumiproj key); with configuration, that configuration's value - its own or the project's it inherits",
       "args": {
         "type": "object",
         "properties": {
@@ -300,7 +300,7 @@
       }
     },
     "project.setOption": {
-      "description": "Set a project option (a lumi.json key); with configuration, that configuration's own value - the project's value or null makes it inherit again",
+      "description": "Set a project option (a .lumiproj key); with configuration, that configuration's own value - the project's value or null makes it inherit again",
       "args": {
         "type": "object",
         "properties": {

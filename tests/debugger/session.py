@@ -145,7 +145,7 @@ raised_lines = [f.get('line') for f in (raised_stack or {}).get('frames', []) if
 check(raised_lines and raised_lines[0] == 22, 'debugger: the exception is raised on its line', raised_lines)
 rtl_frames = [f.get('file') for f in (raised_stack or {}).get('frames', []) if f.get('known') and not f.get('file', '').endswith('Debuggee.pas')]
 check(any(name.endswith('.inc') or name.endswith('.pp') for name in rtl_frames), "debugger: the RTL's frames with their lines", rtl_frames[:4])
-# (the debuggee is one .exe - lumi.json without runtimePackages: the RTL linked in, its frames in Debuggee.exe)
+# (the debuggee is one .exe - .lumiproj without runtimePackages: the RTL linked in, its frames in Debuggee.exe)
 rtl_routines = [f.get('routine', '') for f in (raised_stack or {}).get('frames', [])
                 if f.get('known') and not f.get('file', '').endswith('Debuggee.pas')]
 check(any(rtl_routines), "debugger: the RTL's frames with their routines", rtl_routines[:4])

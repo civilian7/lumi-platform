@@ -1,6 +1,6 @@
 unit IdeProjectApi;
 
-{ The open API's second stage (ToolsAPI v2): the project (what it is, its files, lumi.json's options a key at a
+{ The open API's second stage (ToolsAPI v2): the project (what it is, its files, the project file's options a key at a
   time, the build configuration; building is ide.build, a job when asked) and running the program (start without
   the debugger, its state, end it, its parameters, the programs running) - commands (api\project.json, run.json),
   the plugins' IProjectServices and IRunServices on them. Events: project.optionsChanged, run.started, run.ended
@@ -20,7 +20,7 @@ type
     ShellForm: Vcl.WinForms.TWinForm;
     constructor Create(AShell: Vcl.WinForms.TWinForm);
     procedure RegisterCommands;
-    { the project's lumi.json ('' no project open) }
+    { the project's .lumiproj ('' no project open) }
     function ProjectFile: string;
   end;
 
@@ -28,7 +28,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.JsonDataObjects, Winapi.Windows, Vcl.Commands, Vcl.Lang, LumiPe, IdeTypes, IdeStrings, IdeShell;
+  System.IOUtils, System.JsonDataObjects, Winapi.Windows, Vcl.Commands, Vcl.Lang, LumiPe, IdeTypes, IdeStrings, IdeShell, LumiProjectFile;
 {$ENDREGION}
 
 type
@@ -50,10 +50,10 @@ end;
 
 function TIdeProjectApi.ProjectFile: string;
 begin
-  Result := if Shell.FFolder = '' then '' else IncludeTrailingPathDelimiter(Shell.FFolder) + 'lumi.json';
+  Result := if Shell.FFolder = '' then '' else ProjectFileFor(Shell.FFolder);
 end;
 
-{ lumi.json read (an empty document when there is none); raises when no project is open }
+{ .lumiproj read (an empty document when there is none); raises when no project is open }
 function ReadProject(const AFile: string): TJsonObject;
 begin
   if AFile = '' then

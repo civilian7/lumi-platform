@@ -447,7 +447,7 @@ type
   end;
 
 const
-  { the string resource of the program's title (lumi build makes it from lumi.json "title"; TApplication.Title) }
+  { the string resource of the program's title (lumi build makes it from .lumiproj "title"; TApplication.Title) }
   ApplicationTitleString = 64000;
   WM_UI_CALL = WM_APP + 2;
   { TThread.Synchronize / Queue and the unleashed `sync` statement need the
@@ -2837,7 +2837,7 @@ end;
 
 function TApplication.GetTitle: string;
 begin
-  { not set: the title the build put in (lumi.json "title": the string 64000, Delphi's Project Options >
+  { not set: the title the build put in (.lumiproj "title": the string 64000, Delphi's Project Options >
     Application > Title), else the program's name }
   if FTitle = '' then
   begin

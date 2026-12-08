@@ -24,7 +24,7 @@ root = bindir.parent
 work = root / 'out' / 'insightapi'
 shutil.rmtree(work, ignore_errors=True)
 work.mkdir(parents=True)
-(work / 'lumi.json').write_text('{ "main": "Main.dpr", "paths": ["."] }\n', encoding='utf-8')
+(work / 'Work.lumiproj').write_text('{ "main": "Main.dpr", "paths": ["."] }\n', encoding='utf-8')
 CALC = '''unit Calc;
 
 interface

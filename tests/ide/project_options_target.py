@@ -1,6 +1,6 @@
 r"""Project Options as one window, with the real mouse and keyboard: a new build configuration (named 77 - digits, so
 the IME's language does not matter) made the active one, then the target switched to the new projects' defaults - what
-was typed is written to the project's lumi.json and the window comes back as Default Options, closed with Esc (the
+was typed is written to the project's .lumiproj and the window comes back as Default Options, closed with Esc (the
 defaults not changed). Works on a copy of samples\customers in out\optionstarget\work.
 
   python project_options_target.py <bin folder>
@@ -165,7 +165,7 @@ def main():
     guard(defaults)
     key(0x1B)
     time.sleep(1)
-    project = json.loads((work / 'lumi.json').read_text(encoding='utf-8-sig'))
+    project = json.loads((work / 'Work.lumiproj').read_text(encoding='utf-8-sig'))
     ok = '77' in project.get('configurations', {}) and project.get('configuration') == '77' and \
         not any(t.startswith('기본 옵션') for t in windows().values())
     print('ok  ' if ok else 'FAIL', 'options target: a configuration made and made active, written on switching to the '

@@ -48,10 +48,10 @@ type
     procedure RunProgram;
     { Run > Attach to Process: the programs this user runs (but the IDE), the one chosen under the debugger }
     function RunningPrograms: TArray<TRunningProgram>;
-    { Run > Parameters: the program's command line, kept in lumi.json ("runParameters") }
+    { Run > Parameters: the program's command line, kept in .lumiproj ("runParameters") }
     function RunParameters: string;
     procedure SetRunParameters(const AText: string);
-    { Project Options > Debugger: read and written in lumi.json (other keys kept) }
+    { Project Options > Debugger: read and written in .lumiproj (other keys kept) }
     function ReadRunSettings(const AFolder: string): TRunSettings;
     procedure WriteRunSettings(const AFolder: string; const ASettings: TRunSettings);
     { what Run starts: the host program when the project has one, else the program built; its working folder }
@@ -73,7 +73,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, Win32.System.Threading, System.JsonDataObjects, Vcl.Lang, System.Process, IdeShell, IdeStrings;
+  System.IOUtils, Win32.System.Threading, System.JsonDataObjects, Vcl.Lang, System.Process, IdeShell, IdeStrings, LumiProjectFile;
 {$ENDREGION}
 
 type
@@ -308,7 +308,7 @@ end;
 function TIdeRun.ReadRunSettings(const AFolder: string): TRunSettings;
 begin
   Result := Default(TRunSettings);
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   if (AFolder = '') or not FileExists(ProjectFile) then
     Exit;
   var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -331,7 +331,7 @@ end;
 
 procedure TIdeRun.WriteRunSettings(const AFolder: string; const ASettings: TRunSettings);
 begin
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   if (AFolder = '') or not FileExists(ProjectFile) then
     Exit;
   var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));

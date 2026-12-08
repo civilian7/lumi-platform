@@ -31,7 +31,7 @@ uses
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions, IdeRun,
   Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, IdeFormDesigner, System.Log, System.Log.Relay, System.ExceptionReport, System.Process,
-  System.Inspector.Attributes, Vcl.Inspector.Rtti, IdeElevation, IdeHelp;
+  System.Inspector.Attributes, Vcl.Inspector.Rtti, IdeElevation, IdeHelp, LumiProjectFile;
 {$ENDREGION}
 
 type
@@ -107,7 +107,7 @@ begin
   var Project := TPath.Combine(RunDir, 'sc-ide-' + IntToStr(GetTickCount64));
   ForceDirectories(Project);
   var MainFile := TPath.Combine(Project, 'Hello.pas');
-  TFile.WriteAllText(TPath.Combine(Project, 'lumi.json'), '{ "main": "Hello.pas", "paths": ["."] }');
+  TFile.WriteAllText(ProjectFileFor(Project), '{ "main": "Hello.pas", "paths": ["."] }');
   TFile.WriteAllText(MainFile, 'program Hello;' + sLineBreak + sLineBreak + 'begin' + sLineBreak +
     '  WriteLn(Greeting);' + sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
   try
@@ -116,7 +116,7 @@ begin
     Shell.OpenFolder(Project);
     Pump;
     var Root := TTreeNode(Shell.Tree.RootNodes.Items[0]);
-    { nothing listed: Hello.pas is the program (Project > View Source), lumi.json the project itself (the nodes
+    { nothing listed: Hello.pas is the program (Project > View Source), .lumiproj the project itself (the nodes
       that are no file - build configurations, target platforms - aside) }
     var FileNodes := 0;
     for var Index := 0 to Root.Children.Count - 1 do
@@ -126,7 +126,7 @@ begin
 
     { Delphi's project manager: Build Configurations (the active one bold) and Target Platforms first; a double
       click on a configuration makes it the active one }
-    var ProjectText := TFile.ReadAllText(TPath.Combine(Project, 'lumi.json'));
+    var ProjectText := TFile.ReadAllText(ProjectFileFor(Project));
     var ConfigurationsNode := TTreeNode(Root.Children.Items[0]);
     var PlatformsNode := TTreeNode(Root.Children.Items[1]);
     var NodesMade := (ConfigurationsNode.Tag = ProjectNodeConfigurations) and (ConfigurationsNode.Children.Count = 2) and
@@ -137,7 +137,7 @@ begin
     Root := TTreeNode(Shell.Tree.RootNodes.Items[0]);
     var ReleaseBold := TTreeNode(TTreeNode(Root.Children.Items[0]).Children.Items[1]).Bold;
     var ConfigurationsText := TTreeNode(Root.Children.Items[0]).Text;
-    TFile.WriteAllText(TPath.Combine(Project, 'lumi.json'), ProjectText);
+    TFile.WriteAllText(ProjectFileFor(Project), ProjectText);
     Shell.FillProjectTree;
     Root := TTreeNode(Shell.Tree.RootNodes.Items[0]);
     Check('project tree: build configurations and platforms', NodesMade and (ActiveChosen = 'Release') and ReleaseBold and
@@ -1366,7 +1366,7 @@ begin
       Format('params %d nesting %d cc %d comments %d lines %d code %d n2 %d V %.1f MI %d', [Measured.Parameters,
       Measured.Nesting, Measured.Complexity, Measured.CommentLines, Measured.Lines, Measured.CodeLines,
       Measured.DistinctOperands, Measured.Volume, Measured.Maintainability]));
-    { resources: a file added as one, written into lumi.json and read back }
+    { resources: a file added as one, written into .lumiproj and read back }
     var LogoFile := TPath.Combine(Project, 'logo.ico');
     TFile.WriteAllText(LogoFile, 'x');
     Shell.ProjectArea.WriteResources(Project, [Shell.ProjectArea.ResourceFor(Project, LogoFile)]);
@@ -1411,7 +1411,7 @@ begin
         FilesShown := FilesShown + TTreeNode(FilesRoot.Children.Items[Index]).Text + ' ';
     end;
     Check('file explorer', (Pos('Hello.pas', FilesShown) > 0) and (Pos('.git', FilesShown) = 0), FilesShown);
-    { the project's leak report: on by default, off in lumi.json, then on again (the key gone) }
+    { the project's leak report: on by default, off in .lumiproj, then on again (the key gone) }
     var LeakOnBefore := Shell.LeakReportWanted(Shell.FFolder);
     Shell.WriteLeakReportWanted(Shell.FFolder, False);
     var LeakOff := not Shell.LeakReportWanted(Shell.FFolder);
@@ -1419,7 +1419,7 @@ begin
     var LeakSkipped := Shell.LeakProgram = '';
     Shell.Runner.StopLeakReport;
     Shell.WriteLeakReportWanted(Shell.FFolder, True);
-    var LeakKeyGone := not TFile.ReadAllText(TPath.Combine(Shell.FFolder, 'lumi.json')).Contains('leakReport');
+    var LeakKeyGone := not TFile.ReadAllText(ProjectFileFor(Shell.FFolder)).Contains('leakReport');
     Check('leak report option', LeakOnBefore and LeakOff and LeakSkipped and LeakKeyGone and Shell.LeakReportWanted(Shell.FFolder), '');
     { pinned folders: another root, then gone again; Source Files Only drops the others; Follow the Editor selects the
       active file }
@@ -1471,7 +1471,7 @@ begin
         FilteredShown := FilteredShown + TTreeNode(TTreeNode(Shell.FileTree.RootNodes.Items[0]).Children.Items[Index]).Text + ' ';
     Shell.FileFilter.Text := '';
     Shell.RefreshFileExplorer;
-    Check('file explorer filter', FilteredShown.Contains('Hello.pas') and not FilteredShown.Contains('lumi.json'), FilteredShown);
+    Check('file explorer filter', FilteredShown.Contains('Hello.pas') and not FilteredShown.Contains(ProjectFileExtension), FilteredShown);
     { the view menu's panels: the project manager closed, then back }
     Shell.RightDock.Docking.SetCollapsed('project', True);
     ExecuteCommand('view.projects');
@@ -2208,7 +2208,7 @@ begin
     { Project > Options' pages: the keys lumi build reads, read back the same; off and 0 left out }
     var DetailsFolder := TPath.Combine(ExtractFilePath(MainFile), 'projectdetails-check');
     ForceDirectories(DetailsFolder);
-    TFile.WriteAllText(TPath.Combine(DetailsFolder, 'lumi.json'), '{ "main": "P.dpr", "optimize": true }', TEncoding.UTF8);
+    TFile.WriteAllText(ProjectFileFor(DetailsFolder), '{ "main": "P.dpr", "optimize": true }', TEncoding.UTF8);
     var OldStyle := Shell.ProjectArea.ReadProjectDetails(DetailsFolder);
     var WantedDetails := Default(TProjectDetails);
     WantedDetails.Optimization := 3;
@@ -2220,13 +2220,13 @@ begin
     WantedDetails.ReportExceptions := True;
     WantedDetails.StackSize := 2097152;
     Shell.ProjectArea.WriteProjectDetails(DetailsFolder, WantedDetails);
-    var DetailsText := TFile.ReadAllText(TPath.Combine(DetailsFolder, 'lumi.json'), TEncoding.UTF8).Replace(' ', '')
+    var DetailsText := TFile.ReadAllText(ProjectFileFor(DetailsFolder), TEncoding.UTF8).Replace(' ', '')
       .Replace(#9, '').Replace(#13, '').Replace(#10, '');
     var DetailsBack := Shell.ProjectArea.ReadProjectDetails(DetailsFolder);
     WantedDetails.Optimization := 0;
     WantedDetails.RangeChecks := False;
     Shell.ProjectArea.WriteProjectDetails(DetailsFolder, WantedDetails);
-    var Cleared := TFile.ReadAllText(TPath.Combine(DetailsFolder, 'lumi.json'), TEncoding.UTF8);
+    var Cleared := TFile.ReadAllText(ProjectFileFor(DetailsFolder), TEncoding.UTF8);
     TDirectory.Delete(DetailsFolder, True);
     Check('project options: compiler, hints, linker', (OldStyle.Optimization = 2) and
       DetailsText.Contains('"optimization":3') and DetailsText.Contains('"rangeChecks":true') and
@@ -2418,7 +2418,7 @@ begin
       one set; a configuration's false written (it overrides the project's true) }
     var ConfigFolder := TPath.Combine(ExtractFilePath(MainFile), 'configurations-check');
     ForceDirectories(ConfigFolder);
-    TFile.WriteAllText(TPath.Combine(ConfigFolder, 'lumi.json'), '{ "main": "P.dpr", "rangeChecks": true, "defines": ["BASE"], ' +
+    TFile.WriteAllText(ProjectFileFor(ConfigFolder), '{ "main": "P.dpr", "rangeChecks": true, "defines": ["BASE"], ' +
       '"preBuild": ["echo \"a b\" > x.txt"] }', TEncoding.UTF8);
     Shell.ProjectArea.SetActiveConfiguration(ConfigFolder, 'Release');
     var MadeConfigs := string.Join(',', Shell.ProjectArea.ProjectConfigurations(ConfigFolder));
@@ -2558,7 +2558,7 @@ begin
     Check('build configurations in Project Options only', not ProjectMenuItems.Contains(PlainCaption(SRes(@SProjectConfiguration))) and
       not ProjectMenuItems.Contains(SRes(@SProjectDefaultOptions)) and Assigned(FindCommand('project.defaultOptions')) and
       Assigned(FindCommand('project.buildAllConfigurations')), ProjectMenuItems);
-    { Project > Default Options: a new project's lumi.json from them, its own main file, paths "." when not set }
+    { Project > Default Options: a new project's .lumiproj from them, its own main file, paths "." when not set }
     var KeptDefaultFolder := Shell.DefaultProjectFolder;
     Shell.DefaultProjectFolder := TPath.Combine(ExtractFilePath(MainFile), 'defaultproject-check');
     if DirectoryExists(Shell.DefaultProjectFolder) then
@@ -3490,7 +3490,7 @@ begin
         'implementation' + sLineBreak + 'end.', TEncoding.UTF8);
       var OtherAdded := Shell.AddUnitToPackage(PackageFile, TPath.Combine(PackageRoot, 'shared\Helpers.pas'));
       var PackageText := TFile.ReadAllText(PackageFile, TEncoding.UTF8);
-      var PackagePaths := TFile.ReadAllText(TPath.Combine(PackageFolder, 'lumi.json'), TEncoding.UTF8);
+      var PackagePaths := TFile.ReadAllText(ProjectFileFor(PackageFolder), TEncoding.UTF8);
       var BuildReport := '';
       var PackageBuild := '';
       var PackageLumi := GetEnvironmentVariable('LUMI');
@@ -3626,7 +3626,7 @@ begin
       taken out again }
     var SecondProject := TPath.Combine(ExtractFileDir(Shell.FFolder), 'second-project');
     ForceDirectories(SecondProject);
-    TFile.WriteAllText(TPath.Combine(SecondProject, 'lumi.json'), '{ "main": "Second.dpr" }');
+    TFile.WriteAllText(ProjectFileFor(SecondProject), '{ "main": "Second.dpr" }');
     TFile.WriteAllText(TPath.Combine(SecondProject, 'Second.dpr'), 'program Second;' + sLineBreak + 'begin' + sLineBreak + 'end.');
     var FirstProject := Shell.FFolder;
     var GroupAdded := Shell.ProjectArea.AddProjectToGroup(SecondProject);
@@ -3724,7 +3724,7 @@ begin
     Check('drop files on the project manager', DroppedThere, '');
     Check('file reopen, add to project', (ReopenItems >= 1) and (AddedFirst = 1) and (AddedAgain = 0) and AddedThere,
       Format('reopen %d, added %d then %d', [ReopenItems, AddedFirst, AddedAgain]));
-    { Run > Parameters: kept in lumi.json, split as a command line }
+    { Run > Parameters: kept in .lumiproj, split as a command line }
     var ParametersBefore := Shell.Runner.RunParameters;
     Shell.Runner.SetRunParameters('-v "a b" c');
     var ParametersKept := Shell.Runner.RunParameters;
@@ -3732,7 +3732,7 @@ begin
     Shell.Runner.SetRunParameters(ParametersBefore);
     Check('run parameters', (ParametersKept = '-v "a b" c') and (Split = '-v|a b|c') and (Shell.Runner.RunParameters = ParametersBefore),
       ParametersKept + ' / ' + Split);
-    { Project Options > Debugger: the host, the working folder, the environment kept in lumi.json (the parameters
+    { Project Options > Debugger: the host, the working folder, the environment kept in .lumiproj (the parameters
       too); a program started with them runs in that folder and sees the variable, the IDE's own still there }
     var RunBefore := Shell.Runner.ReadRunSettings(Shell.FFolder);
     var RunWanted := RunBefore;
@@ -4335,28 +4335,28 @@ begin
       'TForm1', ['Button1Click', 'Button2Click'], Gone);
     Check('empty handlers removed', (Length(Gone) = 1) and (Gone[0] = 'Button1Click') and
       not Stripped.Contains('Button1Click') and Stripped.Contains('procedure TForm1.Button2Click'), Stripped);
-    { project options: lumi.json written and read back, other keys kept }
+    { project options: .lumiproj written and read back, other keys kept }
     var ProjectFolder := ExtractFilePath(MainFile);
-    var OldProject := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
-    TFile.WriteAllText(ProjectFolder + 'lumi.json', '{"main":"Hello.pas","paths":["."],"keep":1}', TEncoding.UTF8);
+    var OldProject := TFile.ReadAllText(ProjectFileFor(ProjectFolder), TEncoding.UTF8);
+    TFile.WriteAllText(ProjectFileFor(ProjectFolder), '{"main":"Hello.pas","paths":["."],"keep":1}', TEncoding.UTF8);
     Shell.ProjectArea.WriteProjectSettings(ProjectFolder, 'Hello.pas', '.;lib', 'System;Data');
     Shell.ProjectArea.WriteCompilerOptions(ProjectFolder, 'DEMO;TRACE', True, False);
     Check('project options', (Shell.ProjectArea.ReadProjectSetting(ProjectFolder, 'paths') = '.;lib') and
       (Shell.ProjectArea.ReadProjectSetting(ProjectFolder, 'unitScopes') = 'System;Data') and
       (Shell.ProjectArea.ReadProjectSetting(ProjectFolder, 'keep') = '1') and (Shell.ProjectArea.ReadProjectSetting(ProjectFolder, 'defines') = 'DEMO;TRACE') and
       Shell.ProjectArea.ReadProjectFlag(ProjectFolder, 'optimize') and not Shell.ProjectArea.ReadProjectFlag(ProjectFolder, 'debugInfo'),
-      TFile.ReadAllText(ProjectFolder + 'lumi.json'));
+      TFile.ReadAllText(ProjectFileFor(ProjectFolder)));
     { build configurations inherit (Delphi's): a file of the old form (Debug with every key) - the project's range
       checks turned on reach Debug, which did not set them itself; Debug's own optimization stays its own, and only
       what differs is left in it }
-    TFile.WriteAllText(ProjectFolder + 'lumi.json', '{"main":"Hello.pas","optimization":2,"configuration":"Debug",' +
+    TFile.WriteAllText(ProjectFileFor(ProjectFolder), '{"main":"Hello.pas","optimization":2,"configuration":"Debug",' +
       '"configurations":{"Debug":{"defines":["DEBUG"],"optimization":0,"optimize":false,"rangeChecks":false,' +
       '"mapFile":false,"debugInfo":true}}}', TEncoding.UTF8);
     var InheritBase := Shell.ProjectArea.ReadProjectDetails(ProjectFolder);
     InheritBase.RangeChecks := True;
     Shell.ProjectArea.WriteProjectDetails(ProjectFolder, InheritBase);
     var InheritDebug := Shell.ProjectArea.ReadProjectDetails(ProjectFolder, 'Debug');
-    var InheritText := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
+    var InheritText := TFile.ReadAllText(ProjectFileFor(ProjectFolder), TEncoding.UTF8);
     var DebugKeys := ParseJsonObject(InheritText);
     var DebugOwn := '';
     try
@@ -4368,7 +4368,7 @@ begin
     Check('build configurations inherit', InheritDebug.RangeChecks and (InheritDebug.Optimization = 0) and
       InheritDebug.DebugInfo and (InheritDebug.Defines = 'DEBUG') and (DebugOwn = 'defines,optimization,optimize,debugInfo,'),
       DebugOwn + ' ' + InheritText);
-    { Application and Version Info: written into lumi.json (defaults left out, an unknown version string kept) and
+    { Application and Version Info: written into .lumiproj (defaults left out, an unknown version string kept) and
       read back }
     var AppSettings := Shell.ProjectArea.ReadProjectApplication(ProjectFolder);
     AppSettings.Title := '고객 관리';
@@ -4378,7 +4378,7 @@ begin
     AppSettings.Version := '2.1.0.7';
     AppSettings.VersionStrings := ['CompanyName=Lumi', 'Comments=kept', 'ProductName='];
     Shell.ProjectArea.WriteProjectApplication(ProjectFolder, AppSettings);
-    var AppText := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
+    var AppText := TFile.ReadAllText(ProjectFileFor(ProjectFolder), TEncoding.UTF8);
     var AppBack := Shell.ProjectArea.ReadProjectApplication(ProjectFolder);
     Check('project application settings', (AppBack.Title = '고객 관리') and (AppBack.OutputDir = 'bin\$(CONFIG)') and
       (AppBack.Manifest = 'auto') and (AppBack.ExecutionLevel = 'requireAdministrator') and AppBack.VersionIncluded and
@@ -4386,7 +4386,7 @@ begin
       'CompanyName=Lumi;Comments=kept') and not AppText.Contains('"manifest"'), AppText);
     { the warnings made errors, read-only typed constants, the image base and the application's type: the project's,
       a configuration inheriting them but the application's type it sets itself }
-    TFile.WriteAllText(ProjectFolder + 'lumi.json', '{"main":"Hello.pas","configuration":"Debug","configurations":{"Debug":{}}}',
+    TFile.WriteAllText(ProjectFileFor(ProjectFolder), '{"main":"Hello.pas","configuration":"Debug","configurations":{"Debug":{}}}',
       TEncoding.UTF8);
     var CompilerBase := Shell.ProjectArea.ReadProjectDetails(ProjectFolder);
     CompilerBase.WarningsAsErrors := '5033;5024';
@@ -4397,7 +4397,7 @@ begin
     CompilerDebug.AppType := 'console';
     Shell.ProjectArea.WriteProjectDetails(ProjectFolder, CompilerDebug, 'Debug');
     var CompilerDebugBack := Shell.ProjectArea.ReadProjectDetails(ProjectFolder, 'Debug');
-    var CompilerText := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
+    var CompilerText := TFile.ReadAllText(ProjectFileFor(ProjectFolder), TEncoding.UTF8);
     { Debug keeps only what it sets itself }
     var DebugOwnKeys := '';
     var CompilerDoc := ParseJsonObject(CompilerText);
@@ -4418,7 +4418,7 @@ begin
     ExecuteCommand('project.setOption', '{"key":"imageBase","value":"\"150000000\"","configuration":"Debug"}');
     var SetOwn := Shell.ProjectArea.ReadProjectDetails(ProjectFolder, 'Debug').ImageBase;
     ExecuteCommand('project.setOption', '{"key":"imageBase","value":"\"140000000\"","configuration":"Debug"}');
-    var AfterSame := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
+    var AfterSame := TFile.ReadAllText(ProjectFileFor(ProjectFolder), TEncoding.UTF8);
     var NoConfig := False;
     try
       ExecuteCommand('project.option', '{"key":"appType","configuration":"Nope"}');
@@ -4449,7 +4449,7 @@ begin
       Rewritten.Contains('  Application.Initialize;'#10'  Application.CreateForm(TOtherForm, OtherFormInstance);'#10 +
       '  Application.CreateForm(TMainForm, MainFormInstance);'#10'  Application.CreateForm(THandForm, HandForm);'#10 +
       '  Application.Run;') and not Rewritten.Contains(#13), Rewritten);
-    TFile.WriteAllText(ProjectFolder + 'lumi.json', OldProject, TEncoding.UTF8);
+    TFile.WriteAllText(ProjectFileFor(ProjectFolder), OldProject, TEncoding.UTF8);
     { the options: written and read back, put on the designs }
     var Saved := TIdeOptions.Defaults;
     Saved.GridSize := 8;
@@ -5852,7 +5852,7 @@ begin
       run, its failed ones run again; a double click goes to the method }
     var TestProject := TPath.Combine(RunDir, 'lumi-tests-' + IntToStr(GetTickCount64));
     ForceDirectories(TestProject);
-    TFile.WriteAllText(TPath.Combine(TestProject, 'lumi.json'), '{ "main": "CalcTestProject.dpr", "paths": ["."] }');
+    TFile.WriteAllText(ProjectFileFor(TestProject), '{ "main": "CalcTestProject.dpr", "paths": ["."] }');
     TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTestProject.dpr'), 'program CalcTestProject;' + sLineBreak +
       '{$APPTYPE CONSOLE}' + sLineBreak + 'uses' + sLineBreak + '  LumiTests, CalcTests;' + sLineBreak + 'begin' + sLineBreak +
       '  RunTests;' + sLineBreak + 'end.' + sLineBreak);
@@ -5937,7 +5937,7 @@ begin
       line 10 }
     var LeakFolder := TPath.Combine(TestProject, 'Leaky');
     ForceDirectories(LeakFolder);
-    TFile.WriteAllText(TPath.Combine(LeakFolder, 'lumi.json'), '{ "main": "Leaky.dpr", "paths": ["."], "debugInfo": true }');
+    TFile.WriteAllText(ProjectFileFor(LeakFolder), '{ "main": "Leaky.dpr", "paths": ["."], "debugInfo": true }');
     TFile.WriteAllText(TPath.Combine(LeakFolder, 'Leaky.dpr'), 'program Leaky;' + sLineBreak + sLineBreak + 'uses Classes;' + sLineBreak +
       sLineBreak + 'var' + sLineBreak + '  Kept: TList;' + sLineBreak + '  Block: PInteger;' + sLineBreak + sLineBreak + 'begin' +
       sLineBreak + '  Kept := TList.Create;' + sLineBreak + '  New(Block);' + sLineBreak + 'end.' + sLineBreak);
@@ -5968,7 +5968,7 @@ begin
     { Run with Profiler: a program that spends its time in Slow - first in the profile, its loop line under it }
     var BusyFolder := TPath.Combine(TestProject, 'Busy');
     ForceDirectories(BusyFolder);
-    TFile.WriteAllText(TPath.Combine(BusyFolder, 'lumi.json'), '{ "main": "Busy.dpr", "paths": ["."], "debugInfo": true }');
+    TFile.WriteAllText(ProjectFileFor(BusyFolder), '{ "main": "Busy.dpr", "paths": ["."], "debugInfo": true }');
     TFile.WriteAllText(TPath.Combine(BusyFolder, 'Busy.dpr'), 'program Busy;' + sLineBreak + '{$APPTYPE CONSOLE}' + sLineBreak +
       sLineBreak + 'function Slow(N: Integer): Int64;' + sLineBreak + 'begin' + sLineBreak + '  Result := 0;' + sLineBreak +
       '  for var I := 1 to N do' + sLineBreak + '    Result := Result + I mod 7;' + sLineBreak + 'end;' + sLineBreak + sLineBreak +
@@ -6017,7 +6017,7 @@ begin
     Check('new test case', CaseText.Contains('TShapeTests = class(TTestCase)') and CaseText.Contains('procedure TestDraw;') and
       CaseText.Contains('FTested := TShape.Create;') and CaseMain.Contains('ShapesTests') and
       (CaseListed = 'ShapesTests|TShapeTests|TestDraw'), CaseListed + ' / ' + CaseMain.Replace(sLineBreak, ' ') + ' / ' +
-      TFile.ReadAllText(TPath.Combine(CaseFolder, 'lumi.json')) + ' / ' + (if Shell.MessageArea.Errors.Items.Count > 0 then Shell.MessageArea.Errors.Items[0].Caption else '') + ' / ' +
+      TFile.ReadAllText(ProjectFileFor(CaseFolder)) + ' / ' + (if Shell.MessageArea.Errors.Items.Count > 0 then Shell.MessageArea.Errors.Items[0].Caption else '') + ' / ' +
       Copy(Shell.Output.Text, Max(1, Length(Shell.Output.Text) - 400), 400).Replace(sLineBreak, ' | '));
     Shell.Testing.TestFolder := '';
     Shell.ShowDockPanel('project');

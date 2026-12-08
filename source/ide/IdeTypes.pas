@@ -40,12 +40,12 @@ type
     Title, Program_, Parameters: string;
   end;
 
-  { a lumi.json resource (Delphi's Resources and Images): its file (from the project), name and type }
+  { a project file resource (Delphi's Resources and Images): its file (from the project), name and type }
   TProjectResource = record
     FileName, Name, Kind: string;
   end;
 
-  { Project > Options' compiler, hints and linker pages (Delphi's): lumi.json's keys lumi build reads - "optimization"
+  { Project > Options' compiler, hints and linker pages (Delphi's): the project file's keys lumi build reads - "optimization"
     0..4, the run-time checks, "assertions", "hideHints", "hideWarnings", "disabledMessages", "mapFile",
     "stripSymbols", "stackSize" (bytes), "runtimePackages" (Delphi's Link with runtime packages: off, one .exe) }
   TProjectDetails = record
@@ -57,7 +57,7 @@ type
     HideHints, HideWarnings: Boolean;
     { the message numbers, ';' between them: hidden, and made errors (Delphi's Error) }
     DisabledMessages, WarningsAsErrors: string;
-    { Delphi's Writable typed constants off (lumi.json "constantsReadOnly") }
+    { Delphi's Writable typed constants off (.lumiproj "constantsReadOnly") }
     ConstantsReadOnly: Boolean;
     { Linking: the image base (hexadecimal; none: the compiler's), the application's type ('' its source's $APPTYPE,
       console, gui) }
@@ -66,7 +66,7 @@ type
     { d7studio's exception report: <program>.crash.txt on an unhandled exception (System.ExceptionReport) }
     ReportExceptions: Boolean;
     StackSize: Integer;
-    { the build events (lumi.json "preBuild", "postBuild"): the commands, one a line (#10 between them) }
+    { the build events (.lumiproj "preBuild", "postBuild"): the commands, one a line (#10 between them) }
     PreBuild, PostBuild: string;
   end;
 
@@ -76,7 +76,7 @@ type
     UnitName, UnitFile, FormClass, Variable: string;
   end;
 
-  { Delphi's Project Options > Debugger (lumi.json "runParameters", "runHost", "runFolder", "runEnvironment"): how
+  { Delphi's Project Options > Debugger (.lumiproj "runParameters", "runHost", "runFolder", "runEnvironment"): how
     Run, Run with Debugging and Run with Profiler start the program - its command line, a host program started in
     its place (a library's), the working folder (relative to the project; none: the program's), environment
     variables over the IDE's (NAME=VALUE) }
@@ -85,7 +85,7 @@ type
     Environment: TArray<string>;
   end;
 
-  { Delphi's Project Options > Application and Version Info (lumi.json "title", "icon", "outputDir", "manifest",
+  { Delphi's Project Options > Application and Version Info (.lumiproj "title", "icon", "outputDir", "manifest",
     "executionLevel", "versionInfo"): what lumi build puts in the program - the project's own, not a configuration's }
   TProjectApplication = record
     Title, Icon, OutputDir: string;

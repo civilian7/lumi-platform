@@ -25,7 +25,7 @@ type
     { the one Project Options window once, for a project's folder or the defaults': the folder to show next when
       its target was switched (what was typed written first), else '' }
     function ProjectOptionsOnce(const AFolder: string; APage: Integer): string;
-    { the defaults' lumi.json as a new project gets it (Debug and Release with their own values) when it has none }
+    { the defaults' .lumiproj as a new project gets it (Debug and Release with their own values) when it has none }
     procedure EnsureProjectDefaults;
     { Options' dock settings: the bottom group's width, each group's tab side }
     procedure ApplyDockOptions;
@@ -88,7 +88,7 @@ uses
   Vcl.Inspector.Rtti, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Insight.Syntax, Insight.Inspections, Net.Http.Fluent,
   System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
   Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeToolPalette, IdeMenus, IdeTypes, IdeRun,
-  IdeOptions;
+  IdeOptions, LumiProjectFile;
 {$ENDREGION}
 
 function TabSideOf(const AName: string): TTabPosition;
@@ -1950,7 +1950,7 @@ begin
   ForceDirectories(Shell.DefaultProjectFolder);
   { the defaults as a new project gets them: Debug and Release with their own values (Delphi's Default Options
     shows them too), so what is changed here is what the next new project has }
-  var DefaultsFile := TPath.Combine(Shell.DefaultProjectFolder, 'lumi.json');
+  var DefaultsFile := ProjectFileFor(Shell.DefaultProjectFolder);
   if Shell.ProjectArea.ProjectConfigurations(Shell.DefaultProjectFolder) = nil then
   begin
     var Seeded := ParseJsonObject(Shell.ProjectArea.NewProjectSettings(''));
@@ -2256,7 +2256,7 @@ begin
     for var Index := 0 to High(LevelNames) do
       if SameText(LevelNames[Index], Application_.ExecutionLevel) then
         LevelBox.ItemIndex := Index;
-    { Version Info: the version, its language, Delphi's usual strings (others in lumi.json are kept) }
+    { Version Info: the version, its language, Delphi's usual strings (others in .lumiproj are kept) }
     var VersionBox := BoxOn(Holder.Pages[7], SRes(@SProjectIncludeVersion), Application_.VersionIncluded, 16, 12);
     var VersionText := EditOn(Holder.Pages[7], SRes(@SProjectVersion), Application_.Version, 44, 160);
     LabelOn(Holder.Pages[7], SRes(@SProjectVersionLanguage), 102);
@@ -2398,7 +2398,7 @@ begin
     State.MarkOwn;
     State.Configs.OnChange := State.ConfigChange;
     { the configurations themselves (Delphi's Configuration Manager, here): a new one (a copy of the one shown),
-      renamed, deleted, made the active one - kept until OK and done to lumi.json with the rest }
+      renamed, deleted, made the active one - kept until OK and done to .lumiproj with the rest }
     var Changes: TArray<TArray<string>> := nil;
     var ActiveNow := Shell.ProjectArea.ActiveConfiguration(AFolder);
     var ActiveLabel := TLabel.Create(Dialog);
@@ -2526,7 +2526,7 @@ begin
       { the configurations made, renamed and deleted, the active one: before their values are written }
       if Length(Changes) > 0 then
       begin
-        var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+        var ProjectFile := ProjectFileFor(AFolder);
         var Root: TJsonObject := nil;
         if FileExists(ProjectFile) then
           Root := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));

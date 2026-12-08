@@ -1,6 +1,6 @@
 unit BundleUnit;
 
-{ No uses clause: lumi.json "uses": ["Lumi"] gives it the platform. }
+{ No uses clause: .lumiproj "uses": ["Lumi"] gives it the platform. }
 
 interface
 

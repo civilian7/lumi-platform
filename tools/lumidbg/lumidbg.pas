@@ -22,7 +22,7 @@
             "line":..}  {"event":"stack","frames":[{"file":..,"line":..,"address":..}]}  {"event":"exception",
             "code":..,"address":..}  {"event":"output","text":..}  {"event":"exited","code":..}  {"event":"error",..}
 
-  Line information comes from the program's DWARF (lumi.json "debugInfo": -gw -gl). Breakpoints are int3;
+  Line information comes from the program's DWARF (.lumiproj "debugInfo": -gw -gl). Breakpoints are int3;
   a step over a call puts a breakpoint after it; the call stack follows the frame pointers. *)
 
 {$APPTYPE CONSOLE}

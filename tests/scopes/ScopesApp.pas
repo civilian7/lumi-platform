@@ -1,6 +1,6 @@
 program ScopesApp;
 
-{ lumi.json "unitScopes": ["Vcl", "Data"] - short unit names resolve to the
+{ .lumiproj "unitScopes": ["Vcl", "Data"] - short unit names resolve to the
   platform's (Forms is Vcl.WinForms, DataWindow is Vcl.DataWindow). }
 
 uses

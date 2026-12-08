@@ -2,7 +2,7 @@ program ResourceApp;
 
 {$APPTYPE CONSOLE}
 
-{ lumi.json's resources in the program: GREETING (data\greeting.txt) read back by name }
+{ the project file's resources in the program: GREETING (data\greeting.txt) read back by name }
 
 uses
   SysUtils, Classes, Windows;

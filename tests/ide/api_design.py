@@ -24,7 +24,7 @@ work = root / 'out' / 'designapi'
 shutil.rmtree(work, ignore_errors=True)
 work.mkdir(parents=True)
 sample = root.parent / 'samples' / 'Project1'
-for name in ('lumi.json', 'Project1.dpr', 'Form1.pas', 'Form1.form'):
+for name in ('Project1.lumiproj', 'Project1.dpr', 'Form1.pas', 'Form1.form'):
     shutil.copy(sample / name, work / name)
 FPC = Path(r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\fpc.exe')
 build = subprocess.run([str(FPC), '@' + str(root / 'platform.cfg'), '-Fu' + str(root / 'source' / 'vcl'),

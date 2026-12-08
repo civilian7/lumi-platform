@@ -1,6 +1,6 @@
 unit Lumi;
 
-{ The platform in one name: `uses Lumi;` (or lumi.json "uses": ["Lumi"],
+{ The platform in one name: `uses Lumi;` (or .lumiproj "uses": ["Lumi"],
   which gives it to every unit of a project) brings forms, controls, styles,
   settings, the command line and data windows. The units stay reachable by
   their own names (Vcl.Base.Forms.TForm) and can be used one by one as well.

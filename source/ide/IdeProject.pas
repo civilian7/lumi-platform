@@ -39,7 +39,7 @@ type
     { the project's, or a build configuration's: every key written (a configuration's false overrides the project's
       true) }
     procedure WriteProjectDetails(const AFolder: string; const ADetails: TProjectDetails; const AConfig: string = '');
-    { Delphi's build configurations: lumi.json "configurations", the active one "configuration" ('' none) }
+    { Delphi's build configurations: .lumiproj "configurations", the active one "configuration" ('' none) }
     function ProjectConfigurations(const AFolder: string): TArray<string>;
     function ActiveConfiguration(const AFolder: string): string;
     { the active one set (Debug and Release made first when the project has none) }
@@ -51,7 +51,7 @@ type
     procedure BuildAllConfigurations;
     { the Build Configuration menu, made as it opens: the project's configurations (the active one checked), then
       the manager and Build All }
-    { a new project's lumi.json: the default options with its main file }
+    { a new project's .lumiproj: the default options with its main file }
     function NewProjectSettings(const AMain: string): string;
     { the active project after the ones it needs (Compile, Build) }
     { ACommand build (Delphi's Compile: skipped when nothing changed) or rebuild (Build: everything again) }
@@ -84,7 +84,7 @@ type
     function NewProjectParent: string;
     { Project > Clean (AUnitsOnly: Clear Unit Cache): the project's build output (out\, its units out\dcu\) deleted }
     procedure CleanProject(AUnitsOnly: Boolean);
-    { lumi.json's main: the program file ('' without a project) }
+    { the project file's main: the program file ('' without a project) }
     function ProjectMainFile: string;
     { Project Options > Forms (Delphi's): the project's forms with a variable to create them in; the ones the main
       program creates (Application.CreateForm, in its order: the first is the main form); the program's text with
@@ -94,18 +94,18 @@ type
     function WithAutoCreatedForms(const AProgramText: string; const AForms: TArray<TProjectForm>): string;
     procedure SaveGroup;
     procedure OpenGroup(const AGroupFile: string);
-    { a project folder (one with lumi.json) into the group - a group beside it made first when there is none }
+    { a project folder (one with a .lumiproj) into the group - a group beside it made first when there is none }
     function AddProjectToGroup(const AFolder: string): Boolean;
     { a project out of the group (its files stay) }
     function RemoveProjectFromGroup(const AFolder: string): Boolean;
     { Project > Add to Project (Shift+F11): files copied into the project's folder (a lumi project is its folder) }
     function AddFilesToProject(const AFiles: TArray<string>): Integer;
-    { Project | Options: lumi.json's program, unit paths and unit scopes (other keys kept) }
+    { Project | Options: the project file's program, unit paths and unit scopes (other keys kept) }
     function ReadProjectSetting(const AFolder, AName: string): string;
     procedure WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
-    { the compiler options in lumi.json: "defines" (';'-separated here), "optimize", "debugInfo" }
+    { the compiler options in .lumiproj: "defines" (';'-separated here), "optimize", "debugInfo" }
     function ReadProjectFlag(const AFolder, AName: string): Boolean;
-    { Project Options > Application and Version Info: read and written in lumi.json (other keys kept) }
+    { Project Options > Application and Version Info: read and written in .lumiproj (other keys kept) }
     function ReadProjectApplication(const AFolder: string): TProjectApplication;
     procedure WriteProjectApplication(const AFolder: string; const AApplication: TProjectApplication);
     procedure WriteCompilerOptions(const AFolder, ADefines: string; AOptimize, ADebugInfo: Boolean);
@@ -128,7 +128,7 @@ type
     function StartBuildJob(const ACommand: string = 'build'): Integer;
     { the running build stopped (its Compiling window's Cancel): False when none is running that can be }
     function CancelRunningBuild: Boolean;
-    { a project is open: the folder has lumi.json or a program (.dpr) }
+    { a project is open: the folder has a .lumiproj or a program (.dpr) }
     function HasProject: Boolean;
     { lumi's JSON report: the result, the diagnostics into the error list }
     procedure ApplyBuildReport(const AReport: string);
@@ -140,7 +140,7 @@ implementation
 uses
   System.IOUtils, System.Math, System.UITypes, Vcl.Base.Dialogs, Vcl.Timers, Vcl.Buttons, Vcl.Labels,
   Vcl.Lang, System.JsonDataObjects, Vcl.ListBox, Vcl.InputDialog, Vcl.Commands, Vcl.PageControl, Vcl.Panel, Vcl.CheckControls, Vcl.RangeControls, Vcl.Jobs, System.Process, IdeShell, IdeStrings,
-  IdeMenus;
+  IdeMenus, LumiProjectFile;
 {$ENDREGION}
 
 type
@@ -423,7 +423,7 @@ end;
 
 function TIdeProject.HasProject: Boolean;
 begin
-  Result := (Shell.FFolder <> '') and DirectoryExists(Shell.FFolder) and (FileExists(IncludeTrailingPathDelimiter(Shell.FFolder) + 'lumi.json') or
+  Result := (Shell.FFolder <> '') and DirectoryExists(Shell.FFolder) and (FileExists(ProjectFileFor(Shell.FFolder)) or
     (Length(TDirectory.GetFiles(Shell.FFolder, '*.dpr')) > 0));
 end;
 
@@ -581,7 +581,7 @@ function TIdeProject.AddProjectToGroup(const AFolder: string): Boolean;
 begin
   Result := False;
   var Folder := ExcludeTrailingPathDelimiter(AFolder);
-  if not FileExists(TPath.Combine(Folder, 'lumi.json')) then
+  if not FileExists(ProjectFileFor(Folder)) then
     Exit;
   { no group yet: one beside the open project (its parent folder, named after it) holding the open project first }
   if GroupFile = '' then
@@ -625,7 +625,7 @@ end;
 function TIdeProject.ReadProjectSetting(const AFolder, AName: string): string;
 begin
   Result := '';
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   if not FileExists(ProjectFile) then
     Exit;
   var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -787,7 +787,7 @@ begin
   Result.ExecutionLevel := 'asInvoker';
   Result.Version := '1.0.0.0';
   Result.Language := 1042;
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   if not FileExists(ProjectFile) then
     Exit;
   var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -821,7 +821,7 @@ end;
 
 procedure TIdeProject.WriteProjectApplication(const AFolder: string; const AApplication: TProjectApplication);
 begin
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   var Doc: TJsonObject := nil;
   if FileExists(ProjectFile) then
     Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -871,7 +871,7 @@ end;
 
 procedure TIdeProject.WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
 begin
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   var Doc: TJsonObject := nil;
   if FileExists(ProjectFile) then
     Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -904,7 +904,7 @@ end;
 function TIdeProject.ReadProjectFlag(const AFolder, AName: string): Boolean;
 begin
   Result := False;
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   if not FileExists(ProjectFile) then
     Exit;
   var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -919,7 +919,7 @@ end;
 
 procedure TIdeProject.WriteCompilerOptions(const AFolder, ADefines: string; AOptimize, ADebugInfo: Boolean);
 begin
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   var Doc: TJsonObject := nil;
   if FileExists(ProjectFile) then
     Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -951,7 +951,7 @@ end;
 function TIdeProject.ReadResources(const AFolder: string): TArray<TProjectResource>;
 begin
   Result := nil;
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   if not FileExists(ProjectFile) then
     Exit;
   var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -976,7 +976,7 @@ end;
 
 procedure TIdeProject.WriteResources(const AFolder: string; const AResources: TArray<TProjectResource>);
 begin
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   var Doc: TJsonObject := nil;
   if FileExists(ProjectFile) then
     Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -1073,7 +1073,7 @@ end;
 
 function TIdeProject.NewProjectSettings(const AMain: string): string;
 begin
-  var Defaults := TPath.Combine(Shell.DefaultProjectFolder, 'lumi.json');
+  var Defaults := ProjectFileFor(Shell.DefaultProjectFolder);
   var Doc: TJsonObject := nil;
   if FileExists(Defaults) then
     Doc := ParseJsonObject(TFile.ReadAllText(Defaults, TEncoding.UTF8));
@@ -1113,7 +1113,7 @@ end;
 function TIdeProject.ReadProjectDetails(const AFolder: string; const AConfig: string): TProjectDetails;
 begin
   Result := Default(TProjectDetails);
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   if not FileExists(ProjectFile) then
     Exit;
   var Root := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -1195,7 +1195,7 @@ end;
 function TIdeProject.ProjectConfigurations(const AFolder: string): TArray<string>;
 begin
   Result := nil;
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   if not FileExists(ProjectFile) then
     Exit;
   var Root := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -1217,7 +1217,7 @@ end;
 
 procedure TIdeProject.SetActiveConfiguration(const AFolder, AName: string);
 begin
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   if not FileExists(ProjectFile) then
     Exit;
   EnsureConfigurations(AFolder);
@@ -1235,7 +1235,7 @@ end;
 
 procedure TIdeProject.EnsureConfigurations(const AFolder: string);
 begin
-  if not FileExists(IncludeTrailingPathDelimiter(AFolder) + 'lumi.json') then
+  if not FileExists(ProjectFileFor(AFolder)) then
     Exit;
   { Delphi's two, made from the project's own: Debug (no optimization, debug information, assertions, DEBUG) and
     Release (optimized, RELEASE) }
@@ -1285,7 +1285,7 @@ end;
 
 procedure TIdeProject.WriteProjectDetails(const AFolder: string; const ADetails: TProjectDetails; const AConfig: string);
 begin
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   { Delphi's inheritance: a build configuration keeps only what differs from the project's own values (Base, "all
     configurations"); the rest it takes from them, so a change there reaches every configuration that does not set
     the value itself. Before: a configuration had every key, and a change to the project's own did nothing to a
@@ -1681,13 +1681,13 @@ begin
     'output', Shell.LastOutput]);
 end;
 
-{ the project's program (lumi.json "main"): AUnitName in its uses, Vcl.FormFile too,
+{ the project's program (.lumiproj "main"): AUnitName in its uses, Vcl.FormFile too,
   and the form check at the start of its block (the build runs the program with
   --formcheck: it checks its forms and does nothing else) }
 function TIdeProject.ProjectMainFile: string;
 begin
   Result := '';
-  var ProjectFile := IncludeTrailingPathDelimiter(Shell.FFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(Shell.FFolder);
   if (Shell.FFolder = '') or not FileExists(ProjectFile) then
     Exit;
   var Project := TJsonObject.Parse(TFile.ReadAllText(ProjectFile, TEncoding.UTF8)) as TJsonObject;
@@ -1717,7 +1717,7 @@ procedure TIdeProject.CleanProject(AUnitsOnly: Boolean);
 begin
   if Shell.FFolder = '' then
     Exit;
-  { a program built into an output folder of its own (lumi.json "outputDir"): only that file goes - the folder may
+  { a program built into an output folder of its own (.lumiproj "outputDir"): only that file goes - the folder may
     hold other things }
   var OwnOutput := ReadProjectApplication(Shell.FFolder).OutputDir <> '';
   if not AUnitsOnly and OwnOutput and (Shell.LastOutput <> '') and FileExists(Shell.LastOutput) then

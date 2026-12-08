@@ -1,6 +1,6 @@
 unit LumiDproj;
 
-{ Delphi's project file (.dproj, MSBuild XML) read into lumi.json.
+{ Delphi's project file (.dproj, MSBuild XML) read into .lumiproj.
 
   The project's own values come from the configuration every build shares: the PropertyGroup for $(Base), then
   the one for $(Base_Win64) over it (Win64 is what lumi builds), else the first group without a condition:
@@ -13,7 +13,7 @@ unit LumiDproj;
   - running it: the parameters, the host application, the working folder (Debugger_ keys)
   The build configurations (BuildConfiguration items: Debug, Release and the like) go to "configurations" with
   only what they set themselves - their defines are added to the project's, as in Delphi.
-  MSBuild macros ($(...)) are left out, and told. The build stays lumi's: lumi.json is the one place its settings
+  MSBuild macros ($(...)) are left out, and told. The build stays lumi's: .lumiproj is the one place its settings
   live. }
 
 interface
@@ -21,7 +21,7 @@ interface
 uses
   SysUtils, Classes, LumiXml, System.JsonDataObjects;
 
-{ the .dproj's settings as lumi.json text; AWarnings: what was not carried over (macros, other configurations) }
+{ the .dproj's settings as .lumiproj text; AWarnings: what was not carried over (macros, other configurations) }
 function DprojToLumiJson(const ADproj: string; out AWarnings: TStringArray): string;
 
 implementation

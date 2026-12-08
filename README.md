@@ -220,14 +220,14 @@ refuse to start it (0xC0000139).
   could change what runs).
 - `lumi build --fix` applies these fixes and builds again; the language
   server offers them as quick fixes.
-- `lumi.json` `"unitScopes": ["UI", "Data"]` lets uses clauses name units
+- `.lumiproj` `"unitScopes": ["UI", "Data"]` lets uses clauses name units
   short: `uses Forms, StdCtrls, Window`.
 
 - **One name for the platform.** `uses Lumi;` brings forms, controls,
   styles, settings, the command line and data windows: unit `Lumi` passes
   them on with `uses export` (MoonCompiler, unleashed mode). Its units keep
   their own names (`Vcl.Base.Forms.TForm`).
-- **Project-wide uses.** `lumi.json` `"uses": ["Lumi"]` gives every unit of
+- **Project-wide uses.** `.lumiproj` `"uses": ["Lumi"]` gives every unit of
   the project those units, without a uses clause in each file
   (`--project-uses`). Naming them again is no duplicate.
 - A unit of yours can pass units on too: `uses export Orders.Model, Orders.Rules;`
@@ -254,7 +254,7 @@ Form files are checked when the application is built, not when a form opens.
 
 ```text
 samples/customers/
-  lumi.json              { "main": "CustomersApp.pas", "paths": ["."], "testServer": "..." }
+  customers.lumiproj     { "main": "CustomersApp.pas", "paths": ["."], "testServer": "..." }
   CustomersApp.pas      program: Application.Initialize, CreateForm, Run
   CustomerForm.pas      the form class: published fields and event handlers only
   CustomerForm.form  layout, data window, bindings (UTF-8 text)

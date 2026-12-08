@@ -16,7 +16,7 @@ shutil.rmtree(project, ignore_errors=True)
 os.makedirs(project)
 with open(os.path.join(project, 'Hello.pas'), 'w', encoding='utf-8') as source:
     source.write("program Hello;\n\n{$APPTYPE CONSOLE}\n\nbegin\n  WriteLn('hello');\nend.\n")
-with open(os.path.join(project, 'lumi.json'), 'w', encoding='utf-8') as settings:
+with open(os.path.join(project, 'Project.lumiproj'), 'w', encoding='utf-8') as settings:
     json.dump({'main': 'Hello.pas', 'paths': ['.'], 'configuration': 'Debug',
                'configurations': {'Debug': {'debugInfo': True}, 'Release': {'optimization': 2}, 'Staging': {}}},
               settings, indent=2)

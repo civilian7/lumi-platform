@@ -92,7 +92,7 @@ check(code == 1 and (18, 'Vcl.Edit') in fixes and (20, 'Vcl.Edit') in fixes,
       'uses: a missing unit is named, with a fix', str(sorted(fixes, key=str)))
 import shutil, tempfile
 work = Path(tempfile.mkdtemp(prefix='lumi-uses-', dir=TEST_OUT))
-for name in ('lumi.json', 'UsesApp.pas', 'UsesUnit.pas'):
+for name in ('uses.lumiproj', 'UsesApp.pas', 'UsesUnit.pas'):
     shutil.copy(ROOT / 'tests' / 'negative' / 'uses' / name, work / name)
 run = subprocess.run([str(LUMI), 'build', str(work), '--fix', '--json'], capture_output=True, timeout=900,
                      creationflags=FLAGS)
@@ -109,7 +109,7 @@ check(code == 0 and result.get('ok'), 'unit scopes: uses Forms, StdCtrls, Styles
       str([d['message'] for d in result.get('diagnostics', [])]))
 
 # 2e'. one name for the platform: unit Lumi re-exports it ("uses export"),
-#      lumi.json "uses" gives it to every unit (--project-uses)
+#      .lumiproj "uses" gives it to every unit (--project-uses)
 code, result = lumi('build', ROOT / 'tests' / 'bundle')
 check(code == 0 and result.get('ok') and not result.get('diagnostics'),
       'bundle: uses Lumi and project-wide uses build clean (no unused-unit warning)',
@@ -469,15 +469,15 @@ if code == 0:
     check('StrToInt,  line' in with_dbg and 'LineInfo.pas' in with_dbg and 'sysstr.inc' not in without and 'LineInfo.pas' in without,
           'line info: the RTL package from its .dbg, the program from itself', with_dbg[:300] + ' // ' + without[:200])
 
-# a Delphi project's .dproj into lumi.json: main source, the shared configuration's defines, search paths
+# a Delphi project's .dproj into X.lumiproj beside it: main source, the shared configuration's defines, search paths
 # (without $(BDS) and the like), unit scopes, the referenced units' folders, the application (icon, output folder,
-# manifest, version information), the run parameters, the build configurations' own values; never over a lumi.json there
+# manifest, version information), the run parameters, the build configurations' own values; never over the folder's project file
 import shutil as _shutil
 dproj_work = Path(tempfile.mkdtemp(prefix='dproj-', dir=TEST_OUT))
 _shutil.copy(ROOT / 'tests' / 'dproj' / 'Sample.dproj', dproj_work)
 imported = subprocess.run([str(ROOT / 'bin' / 'lumi.exe'), 'import', str(dproj_work / 'Sample.dproj'), '--json'],
                           capture_output=True, text=True, encoding='utf-8', timeout=60, creationflags=FLAGS)
-made = json.loads((dproj_work / 'lumi.json').read_text(encoding='utf-8-sig')) if (dproj_work / 'lumi.json').exists() else {}
+made = json.loads((dproj_work / 'Sample.lumiproj').read_text(encoding='utf-8-sig')) if (dproj_work / 'Sample.lumiproj').exists() else {}
 again = subprocess.run([str(ROOT / 'bin' / 'lumi.exe'), 'import', str(dproj_work / 'Sample.dproj')],
                        capture_output=True, text=True, encoding='utf-8', timeout=60, creationflags=FLAGS)
 check(imported.returncode == 0 and made.get('main') == 'Sample.dpr' and made.get('defines') == ['USE_GRID'] and
@@ -489,7 +489,7 @@ check(imported.returncode == 0 and made.get('main') == 'Sample.dpr' and made.get
       made.get('configurations') == {'Debug': {'defines': ['DEBUG'], 'optimize': False, 'rangeChecks': True},
                                      'Release': {'defines': ['RELEASE'], 'debugInfo': False}} and
       made.get('configuration') == 'Debug' and made.get('constantsReadOnly') is True,
-      'import: a Delphi .dproj into lumi.json', json.dumps(made) + ' / ' + imported.stdout[-300:])
+      'import: a Delphi .dproj into Sample.lumiproj', json.dumps(made) + ' / ' + imported.stdout[-300:])
 
 # the symbol index (Find Unit, quick fixes): the RTL's names too, and a class that ends at its head
 # ("TDictionary<K, V> = class(TOpenAddressingLP<K, V>);") does not swallow the names after it
@@ -498,7 +498,7 @@ check('TSTRINGLIST	Classes' in index_text and 'TDICTIONARY	Generics.Collections'
       'EXCEPTION	SysUtils' in index_text and 'ABSTRACT	' not in index_text,
       'symbol index: the RTL units', '')
 
-# lumi.json's resources linked into the program: read back by name at run time, no warning about the unit
+# the project file's resources linked into the program: read back by name at run time, no warning about the unit
 code, result = lumi('build', ROOT / 'tests' / 'resources')
 check(code == 0 and not result.get('diagnostics'), 'resources: build', str(result)[:300])
 if code == 0:

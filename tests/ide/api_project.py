@@ -22,7 +22,7 @@ root = bindir.parent
 work = root / 'out' / 'projectapi'
 shutil.rmtree(work, ignore_errors=True)
 work.mkdir(parents=True)
-(work / 'lumi.json').write_text('{ "main": "Sleeper.pas", "paths": ["."] }\n', encoding='utf-8')
+(work / 'Work.lumiproj').write_text('{ "main": "Sleeper.pas", "paths": ["."] }\n', encoding='utf-8')
 (work / 'Sleeper.pas').write_text('''program Sleeper;
 
 uses
@@ -81,7 +81,7 @@ try:
 
     result('project.setOption', {'key': 'apiTest', 'value': '{"n": 3, "on": true}'})
     read = result('project.option', {'key': 'apiTest'})
-    on_disk = json.loads((work / 'lumi.json').read_text(encoding='utf-8-sig'))
+    on_disk = json.loads((work / 'Work.lumiproj').read_text(encoding='utf-8-sig'))
     result('project.setOption', {'key': 'apiTest', 'value': 'null'})
     gone = result('project.option', {'key': 'apiTest'})
     checks['project.option / setOption'] = read['value'] == {'n': 3, 'on': True} and \

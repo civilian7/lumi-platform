@@ -5,7 +5,7 @@ program lumilsp;
 
   Diagnostics come from the build tool itself: on open and on save the server
   runs `lumi check --json` (or `lumi build --json`) for the project that holds the
-  document (the nearest directory with lumi.json) and publishes what it
+  document (the nearest directory with a .lumiproj) and publishes what it
   reports - compiler errors, form-file errors, mode violations. Editors, AI
   agents and the command line therefore see one and the same set of
   diagnostics. }
@@ -13,7 +13,7 @@ program lumilsp;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, Classes, System.JsonDataObjects, LumiUses, LumiRun;
+  Windows, SysUtils, Classes, System.JsonDataObjects, LumiUses, LumiRun, LumiProjectFile;
 
 var
   StdIn, StdOut: THandleStream;
@@ -169,7 +169,7 @@ begin
   D := ExtractFileDir(APath);
   while D <> '' do
   begin
-    if FileExists(IncludeTrailingPathDelimiter(D) + 'lumi.json') then
+    if FileExists(ProjectFileFor(D)) then
       Exit(D);
     if ExtractFileDir(D) = D then Break;
     D := ExtractFileDir(D);

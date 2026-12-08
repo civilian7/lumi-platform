@@ -33,7 +33,7 @@ def writable_again(function, path, _):
 if work.exists():
     shutil.rmtree(work, onerror=writable_again)
 work.mkdir(parents=True)
-(work / 'lumi.json').write_text('{ "main": "CalcTestProject.dpr", "paths": ["."] }\n', encoding='utf-8')
+(work / 'Work.lumiproj').write_text('{ "main": "CalcTestProject.dpr", "paths": ["."] }\n', encoding='utf-8')
 (work / 'CalcTestProject.dpr').write_text('program CalcTestProject;\n{$APPTYPE CONSOLE}\nuses\n  LumiTests, CalcTests;\n'
                                           'begin\n  RunTests;\nend.\n', encoding='utf-8')
 (work / 'CalcTests.pas').write_text('''unit CalcTests;

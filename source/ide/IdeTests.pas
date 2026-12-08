@@ -60,7 +60,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.RegularExpressions, System.Math, System.JsonDataObjects, Insight.Outline, Vcl.Lang, IdeShell, IdeStrings;
+  System.IOUtils, System.RegularExpressions, System.Math, System.JsonDataObjects, Insight.Outline, Vcl.Lang, IdeShell, IdeStrings, LumiProjectFile;
 {$ENDREGION}
 
 type
@@ -88,9 +88,9 @@ begin
   var Projects := [Shell.FFolder] + Shell.ProjectArea.GroupProjects;
   for var Project in Projects do
   begin
-    if (Project = '') or not FileExists(TPath.Combine(Project, 'lumi.json')) then
+    if (Project = '') or not FileExists(ProjectFileFor(Project)) then
       Continue;
-    var Config := ParseJsonObject(TFile.ReadAllText(TPath.Combine(Project, 'lumi.json'), TEncoding.UTF8));
+    var Config := ParseJsonObject(TFile.ReadAllText(ProjectFileFor(Project), TEncoding.UTF8));
     if Config = nil then
       Continue;
     try
@@ -115,7 +115,7 @@ begin
   if ATested <> '' then
     Paths := Paths + ', ' + JsonQuote(ExcludeTrailingPathDelimiter(ExtractRelativePath(IncludeTrailingPathDelimiter(Result),
       IncludeTrailingPathDelimiter(ATested))));
-  TFile.WriteAllText(TPath.Combine(Result, 'lumi.json'), '{ "main": "' + Name + '.dpr", "paths": [' + Paths + '] }' + sLineBreak,
+  TFile.WriteAllText(NewProjectFileOf(Result, Name), '{ "main": "' + Name + '.dpr", "paths": [' + Paths + '] }' + sLineBreak,
     TEncoding.UTF8);
   TFile.WriteAllText(TPath.Combine(Result, Name + '.dpr'), 'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE CONSOLE}' +
     sLineBreak + sLineBreak + 'uses' + sLineBreak + '  LumiTests;' + sLineBreak + sLineBreak + 'begin' + sLineBreak + '  RunTests;' +
@@ -181,7 +181,7 @@ begin
     Text.Free;
   end;
   { into the test program's uses }
-  var Config := ParseJsonObject(TFile.ReadAllText(TPath.Combine(ATestFolder, 'lumi.json'), TEncoding.UTF8));
+  var Config := ParseJsonObject(TFile.ReadAllText(ProjectFileFor(ATestFolder), TEncoding.UTF8));
   if Config = nil then
     Exit;
   try

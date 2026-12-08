@@ -560,14 +560,14 @@ Arguments: `name: type`, `?` when optional.
 | `project.languages.add` | Add |  |  |
 | `project.languages.remove` | Remove |  |  |
 | `project.languages.update` | Update Language Files |  |  |
-| `project.option` | A project option (a lumi.json key); with configuration, that configuration's value - its own or the project's it inherits | key: string, configuration: string? | key: string?, value: any?, configuration: string?, inherited: boolean? |
+| `project.option` | A project option (a .lumiproj key); with configuration, that configuration's value - its own or the project's it inherits | key: string, configuration: string? | key: string?, value: any?, configuration: string?, inherited: boolean? |
 | `project.options` | Options |  |  |
 | `project.optionsPage` | Options | page: integer |  |
 | `project.peInfo` | PE Information: the DLLs a program or package imports (each found where Windows looks, or not) and the names it exports; written to the messages unless log is false. Result {file, imports:[{module, found, path, names}], missing, exports} | file: string?, log: boolean? |  |
 | `project.remove` | Remove from Project |  |  |
 | `project.resources` | Resources and Images |  |  |
 | `project.setConfiguration` | Set the build configuration | name: string |  |
-| `project.setOption` | Set a project option (a lumi.json key); with configuration, that configuration's own value - the project's value or null makes it inherit again | key: string, value: string, configuration: string? |  |
+| `project.setOption` | Set a project option (a .lumiproj key); with configuration, that configuration's own value - the project's value or null makes it inherit again | key: string, value: string, configuration: string? |  |
 | `project.syntaxCheck` | Syntax Check |  |  |
 | `project.viewSource` | View Source |  |  |
 

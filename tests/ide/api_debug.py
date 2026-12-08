@@ -20,7 +20,7 @@ root = bindir.parent
 work = root / 'out' / 'debugapi'
 shutil.rmtree(work, ignore_errors=True)
 work.mkdir(parents=True)
-(work / 'lumi.json').write_text('{ "main": "Target.pas", "paths": ["."], "debugInfo": true }\n', encoding='utf-8')
+(work / 'Work.lumiproj').write_text('{ "main": "Target.pas", "paths": ["."], "debugInfo": true }\n', encoding='utf-8')
 TARGET = '''program Target;
 
 uses

@@ -10,9 +10,10 @@ program lumi;
     lumi check [dir] [--json]    mode check and form check only
     lumi run   [dir]             build, then start the application
     lumi test  [dir] [--json]    build app and test server, run the self-test
-    lumi import X.dproj [--force] a Delphi project's settings into lumi.json beside it
+    lumi import X.dproj [--force] a Delphi project's settings into X.lumiproj beside it
 
-  A project directory holds lumi.json:
+  [dir] is a project directory or its project file. A project directory holds
+  one project file, <name>.lumiproj (JSON; its name is the project's):
 
     { "main": "CustomersApp.pas",
       "paths": ["."],
@@ -33,7 +34,7 @@ program lumi;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, Winsock2, SysUtils, Classes, Win32.UI.Shell, Win32.Foundation, System.JsonDataObjects, LumiUses, LumiPe, LumiDproj, LumiRun, LumiAbi;
+  Windows, Winsock2, SysUtils, Classes, Win32.UI.Shell, Win32.Foundation, System.JsonDataObjects, LumiUses, LumiPe, LumiDproj, LumiRun, LumiAbi, LumiProjectFile;
 
 type
   TDiag = record
@@ -75,7 +76,7 @@ var
   { --progress: the program's compile tells each unit and its result as it goes ("progress: " lines on
     stdout, before the report) - an IDE's Compiling window reads them }
   ProgressMode: Boolean;
-  { --debug: line information for this build whatever lumi.json says (the IDE's debugger needs it) }
+  { --debug: line information for this build whatever .lumiproj says (the IDE's debugger needs it) }
   DebugBuild: Boolean;
   { set while the program itself compiles (not the library) }
   StreamCompiler: Boolean;
@@ -85,16 +86,16 @@ var
   { "NAME<TAB>Unit" lines, sorted: which unit declares a name }
   Symbols: TStringList;
   Applied: TStringList;
-  { lumi.json "unitScopes": uses Vcl.Base.Forms as Forms (-FN) }
+  { .lumiproj "unitScopes": uses Vcl.Base.Forms as Forms (-FN) }
   UnitScopes: TStringArray;
-  { lumi.json "uses": units every unit of the project uses (--project-uses) }
+  { .lumiproj "uses": units every unit of the project uses (--project-uses) }
   ProjectUses: TStringArray;
-  { lumi.json's compiler options: "defines" (-d), "optimize" (-O2), "debugInfo" (-gw) }
+  { the project file's compiler options: "defines" (-d), "optimize" (-O2), "debugInfo" (-gw) }
   ProjectDefines: TStringArray;
   ProjectOptimize, ProjectDebugInfo: Boolean;
   { "reportExceptions": System.ExceptionReport.Enable in the program, its line information kept (the report's places) }
   ProjectReportExceptions: Boolean;
-  { Delphi's Project Options in lumi.json: "optimization" 0..4 (-O1..-O4; else "optimize" is -O2), the run-time
+  { Delphi's Project Options in .lumiproj: "optimization" 0..4 (-O1..-O4; else "optimize" is -O2), the run-time
     checks "rangeChecks" (-Cr), "overflowChecks" (-Co), "ioChecks" (-Ci), "stackChecks" (-Ct), "assertions" (-Sa);
     "hideHints", "hideWarnings" (left out of the report), "disabledMessages" (-vm: their numbers); the linker's
     "mapFile" (-Xm), "stripSymbols" (-Xs), "stackSize" (-Cs, bytes; 0 the default). No smart linking: -CX made
@@ -113,14 +114,14 @@ var
     a console one without it - the compiler's, not Delphi's GUI) }
   ProjectConstantsReadOnly: Boolean;
   ProjectImageBase, ProjectAppType: string;
-  { lumi.json "runtimePackages" (Delphi's Link with runtime packages): on, the program on the platform's packages
+  { .lumiproj "runtimePackages" (Delphi's Link with runtime packages): on, the program on the platform's packages
     (bin's .fpl); off - the default - every unit linked in, one .exe }
   ProjectRuntimePackages: Boolean;
-  { Delphi's build configurations: lumi.json "configurations" (an object per name: "Debug", "Release"), each one's keys
-    over the project's; the one built: --config=<name>, else lumi.json "configuration" ('' none: the project's keys) }
+  { Delphi's build configurations: .lumiproj "configurations" (an object per name: "Debug", "Release"), each one's keys
+    over the project's; the one built: --config=<name>, else .lumiproj "configuration" ('' none: the project's keys) }
   ConfigName: string;
   BuiltConfig: string;
-  { the build events' output lines (lumi.json "preBuild" / "postBuild"), for the report: the IDE's Messages }
+  { the build events' output lines (.lumiproj "preBuild" / "postBuild"), for the report: the IDE's Messages }
   EventOutput: TStringArray;
 
 { the compiler's number of a message ("(5024) Parameter ..."; LUMI0010 is its 5023, a unit not used) }
@@ -531,7 +532,7 @@ begin
     Result := Result + Ranked[R];
 end;
 
-{ the project's unit folders (lumi.json "paths") }
+{ the project's unit folders (.lumiproj "paths") }
 function ProjectPaths: TStringArray; forward;
 
 procedure ParseCompilerOutput(const AText: string; const ADir: string);
@@ -734,7 +735,7 @@ begin
         if HexOnly then
           Args.Add('-WB' + ProjectImageBase)
         else
-          AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0013', 'imageBase is not hexadecimal: ' + ProjectImageBase);
+          AddDiag(ProjectFileFor(ProjectDir), 0, 0, 'error', 'LUMI0013', 'imageBase is not hexadecimal: ' + ProjectImageBase);
       end;
       if ProjectMapFile then
         Args.Add('-Xm');
@@ -1879,17 +1880,22 @@ end;
 
 procedure LoadProject;
 begin
-  if not FileExists(ProjectDir + 'lumi.json') then
-    raise Exception.Create('no lumi.json in ' + ProjectDir);
+  { one project a folder: none or more than one is an error }
+  var ProjectFiles := ProjectFilesIn(ProjectDir);
+  if Length(ProjectFiles) = 0 then
+    raise Exception.Create('no project file (*' + ProjectFileExtension + ') in ' + ProjectDir);
+  if Length(ProjectFiles) > 1 then
+    raise Exception.Create('more than one project file in ' + ProjectDir + ': ' + ExtractFileName(ProjectFiles[0]) + ', ' +
+      ExtractFileName(ProjectFiles[1]) + ' (a folder holds one project)');
   var S := TStringList.Create;
   try
-    S.LoadFromFile(ProjectDir + 'lumi.json', TEncoding.UTF8);
+    S.LoadFromFile(ProjectFiles[0], TEncoding.UTF8);
     Project := ParseJsonObject(S.Text);
   finally
     S.Free;
   end;
   if Project = nil then
-    raise Exception.Create('lumi.json in ' + ProjectDir + ' is not a JSON object');
+    raise Exception.Create(ProjectFileOf(ProjectDir) + ' is not a JSON object');
   { the build configuration's keys over the project's }
   BuiltConfig := ConfigName;
   if BuiltConfig = '' then
@@ -1898,7 +1904,7 @@ begin
   if (BuiltConfig <> '') and Assigned(Configs) then
   begin
     if Configs.Types[BuiltConfig] <> jdtObject then
-      raise Exception.Create('no build configuration "' + BuiltConfig + '" in lumi.json');
+      raise Exception.Create('no build configuration "' + BuiltConfig + '" in the project file');
     var Config := Configs.O[BuiltConfig];
     for var I := 0 to Config.Count - 1 do
     begin
@@ -1920,7 +1926,7 @@ begin
     end;
   end
   else if ConfigName <> '' then
-    raise Exception.Create('no build configurations in lumi.json (--config=' + ConfigName + ')');
+    raise Exception.Create('no build configurations in the project file (--config=' + ConfigName + ')');
   UnitScopes := JStrings(Project, 'unitScopes');
   ProjectUses := JStrings(Project, 'uses');
   ProjectDefines := JStrings(Project, 'defines');
@@ -2345,7 +2351,7 @@ begin
 end;
 
 { the manifest a program gets (Delphi's "auto generate"): Common Controls 6, the execution level asked
-  (lumi.json "executionLevel": asInvoker, highestAvailable, requireAdministrator), Windows 10 and 11, per-monitor
+  (.lumiproj "executionLevel": asInvoker, highestAvailable, requireAdministrator), Windows 10 and 11, per-monitor
   DPI v2, long paths }
 function AutoManifest(const ALevel: string): string;
 begin
@@ -2377,7 +2383,7 @@ end;
 
 function PrepareResourcesScript(AGenerated: TStringList): Boolean; forward;
 
-// lumi.json's "resources" (a list of file, name, type: Delphi's Resources and Images) into the program: a .rc
+// the project file's "resources" (a list of file, name, type: Delphi's Resources and Images) into the program: a .rc
 // of them, fpcres makes it a .res, a unit of the build's own (LumiResources, in out\dcu) links it and the
 // compiler adds that unit to the program (--project-uses). TResourceStream reads them by name.
 // A program also gets what Delphi's Application and Version Info pages make: its manifest ("manifest": auto, the
@@ -2413,7 +2419,7 @@ begin
         var ManifestFile := ExpandFileName(ProjectDir + Manifest);
         if not FileExists(ManifestFile) then
         begin
-          AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0013', 'manifest file not found: ' + ManifestFile);
+          AddDiag(ProjectFileFor(ProjectDir), 0, 0, 'error', 'LUMI0013', 'manifest file not found: ' + ManifestFile);
           Exit(False);
         end;
         Generated.Add('1 24 "' + ManifestFile.Replace('\', '/') + '"');
@@ -2424,7 +2430,7 @@ begin
         var IconFile := ExpandFileName(ProjectDir + Icon);
         if not FileExists(IconFile) then
         begin
-          AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0013', 'icon file not found: ' + IconFile);
+          AddDiag(ProjectFileFor(ProjectDir), 0, 0, 'error', 'LUMI0013', 'icon file not found: ' + IconFile);
           Exit(False);
         end;
         Generated.Add('MAINICON ICON "' + IconFile.Replace('\', '/') + '"');
@@ -2489,7 +2495,7 @@ begin
   end;
 end;
 
-{ the .rc (the generated lines, then lumi.json's "resources") into out\dcu\resources.res and its unit }
+{ the .rc (the generated lines, then the project file's "resources") into out\dcu\resources.res and its unit }
 function PrepareResourcesScript(AGenerated: TStringList): Boolean;
 begin
   Result := True;
@@ -2500,7 +2506,7 @@ begin
   try
     Script.Add('#pragma code_page(65001)');
     Script.AddStrings(AGenerated);
-    { lumi.json's "resources" (none: List is nil and the loop does not run) }
+    { the project file's "resources" (none: List is nil and the loop does not run) }
     for var Index := 0 to (if Assigned(List) then List.Count else 0) - 1 do
     begin
       var Item := List.O[Index];
@@ -2509,7 +2515,7 @@ begin
       var Kind := UpperCase(if Item.Types['type'] = jdtString then Item.S['type'] else 'RCDATA');
       if not FileExists(FileName) then
       begin
-        AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0013', 'resource file not found: ' + FileName);
+        AddDiag(ProjectFileFor(ProjectDir), 0, 0, 'error', 'LUMI0013', 'resource file not found: ' + FileName);
         Result := False;
         Continue;
       end;
@@ -2529,13 +2535,13 @@ begin
   if (RunTool(Fpcres, [DcuDir + 'resources.rc', '-of', 'res', '-o', DcuDir + 'resources.res'], '', Output) <> 0) or
     not FileExists(DcuDir + 'resources.res') then
   begin
-    AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0013', 'resources did not compile: ' + Trim(Output));
+    AddDiag(ProjectFileFor(ProjectDir), 0, 0, 'error', 'LUMI0013', 'resources did not compile: ' + Trim(Output));
     Exit(False);
   end;
   var UnitText := TStringList.Create;
   try
     UnitText.Text := 'unit LumiResources;' + LineEnding + LineEnding +
-      '{ made by lumi build from lumi.json''s "resources": it links them into the program }' + LineEnding + LineEnding +
+      '{ made by lumi build from the project file''s "resources": it links them into the program }' + LineEnding + LineEnding +
       'interface' + LineEnding + LineEnding + 'implementation' + LineEnding + LineEnding + '{$R resources.res}' + LineEnding + LineEnding +
       'end.' + LineEnding;
     UnitText.WriteBOM := False;
@@ -2595,7 +2601,7 @@ begin
   end;
 end;
 
-{ lumi.json's AKey ("preBuild" or "postBuild", a build configuration's over the project's): each command in the
+{ the project file's AKey ("preBuild" or "postBuild", a build configuration's over the project's): each command in the
   project's folder through cmd, its output to the build's progress and the report; one that fails (exit code not
   0) fails the build, the ones after it not run }
 function RunBuildEvents(const AKey, AMain: string): Boolean;
@@ -2654,7 +2660,7 @@ begin
       end;
     if ExitCode <> 0 then
     begin
-      AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0020', AKey + ' command failed (exit code ' +
+      AddDiag(ProjectFileFor(ProjectDir), 0, 0, 'error', 'LUMI0020', AKey + ' command failed (exit code ' +
         IntToStr(ExitCode) + '): ' + Expanded);
       Exit(False);
     end;
@@ -3799,6 +3805,9 @@ begin
     else if Arg = '--progress' then ProgressMode := True
     else if Arg = '--debug' then DebugBuild := True
     else if Arg.StartsWith('--config=') then ConfigName := Copy(Arg, Length('--config=') + 1, MaxInt)
+    { a project file: its folder (Explorer and the IDE hand one over) }
+    else if IsProjectFileName(Arg) and FileExists(Arg) then
+      ProjectDir := ExtractFilePath(ExpandFileName(Arg))
     else ProjectDir := Arg;
   end;
   if ProjectDir = '' then ProjectDir := GetCurrentDir;
@@ -3817,9 +3826,11 @@ begin
   DcuDir := OutDir + 'dcu\';
   if Command = 'import' then
   begin
-    { a Delphi .dproj: lumi.json beside it (never over one that is there, unless --force) }
+    { a Delphi .dproj: X.lumiproj beside it (never over the folder's project file, unless --force: then that one) }
     var Dproj := ExpandFileName(ParamStr(2));
-    var Target := ExtractFilePath(Dproj) + 'lumi.json';
+    var Target := ChangeFileExt(Dproj, ProjectFileExtension);
+    if HasProjectFile(ExtractFilePath(Dproj)) then
+      Target := ProjectFileOf(ExtractFilePath(Dproj));
     var Force := False;
     for I := 3 to ParamCount do
       if ParamStr(I) = '--force' then
@@ -3831,7 +3842,7 @@ begin
     end;
     if FileExists(Target) and not Force then
     begin
-      AddDiag(Target, 0, 0, 'error', 'LUMI0010', 'lumi.json is there already (--force writes over it)');
+      AddDiag(Target, 0, 0, 'error', 'LUMI0010', ExtractFileName(Target) + ' is there already (--force writes over it)');
       Report(Command, False);
       Halt(1);
     end;

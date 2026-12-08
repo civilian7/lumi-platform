@@ -45,7 +45,7 @@ work = Path(options.work) if options.work else platform / 'out' / 'mcpexample'
 shutil.rmtree(work, ignore_errors=True)
 project = work / 'Sum'
 project.mkdir(parents=True)
-(project / 'lumi.json').write_text('{ "main": "Sum.pas", "paths": ["."], "debugInfo": true }\n', encoding='utf-8')
+(project / 'Sum.lumiproj').write_text('{ "main": "Sum.pas", "paths": ["."], "debugInfo": true }\n', encoding='utf-8')
 (project / 'Sum.pas').write_text(PROGRAM, encoding='utf-8')
 source = str(project / 'Sum.pas')
 

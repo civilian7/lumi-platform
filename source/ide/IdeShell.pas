@@ -516,7 +516,7 @@ type
     function ApplyRename(const ASpots: TArray<TRenameSpot>; const AOldName, ANewName: string; AFormHandler: Boolean): Integer;
     { the comment written over a declaration (Insight.Docs), from its editor when it is open }
     function CommentAt(const AFileName: string; ALine: Integer): string;
-    { File > New > Package: a package project (lumi.json, PackageN.dpk requiring rtl, rtlwin, ui) in a new
+    { File > New > Package: a package project (Name.lumiproj, PackageN.dpk requiring rtl, rtlwin, ui) in a new
       folder under AParent; the folder }
     function NewPackageIn(const AParent: string): string;
     { the active project's package (its main a .dpk), or '' }
@@ -578,7 +578,7 @@ type
       components only) }
     procedure NewDataModule;
     { File > New > Windows VCL Application, Project > Add New Project (Delphi's): a new project folder beside the
-      open one (asked for when none is open) - its lumi.json, its program and a first form; in the group with the
+      open one (asked for when none is open) - its project file, its program and a first form; in the group with the
       open project, then the active one }
     procedure NewVclApplication;
     function NewConsoleApplication: string;
@@ -699,7 +699,7 @@ type
     procedure ChangeToDo(AIndex: Integer; const AText: string);
     procedure BookmarkDblClick(ASender: TObject; AIndex: Integer);
     procedure FindInFilesDialog;
-    { the project's leak report on exit (lumi.json "leakReport", on unless false) }
+    { the project's leak report on exit (.lumiproj "leakReport", on unless false) }
     function LeakReportWanted(const AFolder: string): Boolean;
     procedure WriteLeakReportWanted(const AFolder: string; AWanted: Boolean);
     { Delphi on save: an event handler the form names whose body is still empty goes (its declaration,
@@ -915,7 +915,7 @@ type
     PlatformDesignPackages: TArray<TInstalledPackage>;
     { the object repository's folder (an item: a folder with a unit and its .form): the IDE's settings folder }
     RepositoryFolder: string;
-    { Project > Default Options: a lumi.json there, a new project's settings (all but its main file) }
+    { Project > Default Options: a project file there, a new project's settings (all but its main file) }
     DefaultProjectFolder: string;
     { Autorecover: recover.json there (the unsaved edits: file, text); gone when the IDE closes normally }
     AutoRecoverFolder: string;
@@ -1113,7 +1113,7 @@ uses
   Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, Vcl.ActionList, Insight.Format,
   Vcl.MarkdownViewer, Vcl.LogViewer, System.Process, Vcl.Svg, Vcl.Glyphs,
   Net.Http.Fluent, Vcl.Shell.DragFiles, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
-  IdeDesignArea;
+  IdeDesignArea, LumiProjectFile;
 {$ENDREGION}
 
 function RunToEnd(const AProgram: string; const AArguments: array of string; out AOutput: string;
@@ -3460,7 +3460,7 @@ begin
         FindInFiles('\b' + Name + '\b', '*.pas;*.dpr;*.inc;*.form', FFolder, False, True);
     end);
 
-  { the project's program file (lumi.json's main) }
+  { the project's program file (the project file's main) }
   { Delphi's New Items (File > New > Other): the kinds of new item the IDE makes, to pick from }
   { Print: the text in front through Windows' own (Notepad prints a text file to the default printer: /p) }
   Router.Route('view.debug.diagnosticTools', procedure begin ShowDockPanel('diagnostics'); end);
@@ -5064,7 +5064,7 @@ function IsSourceFile(const AFileName: string): Boolean;
 begin
   var Ext := LowerCase(ExtractFileExt(AFileName));
   Result := (Ext = '.pas') or (Ext = '.dpr') or (Ext = '.dpk') or (Ext = '.inc') or (Ext = '.form') or (Ext = '.dfm') or
-    (Ext = '.rc') or (Ext = '.res') or (Ext = '.groupproj') or SameText(ExtractFileName(AFileName), 'lumi.json');
+    (Ext = '.rc') or (Ext = '.res') or (Ext = '.groupproj') or IsProjectFileName(AFileName);
 end;
 
 function IsHiddenPath(const APath: string): Boolean;
@@ -5569,14 +5569,16 @@ end;
 
 procedure TIdeShell.ChooseFolder;
 begin
-  var FolderDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
+  { Delphi's Open Project: a project file (or a group's) }
+  var ProjectDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
   try
-    FolderDialog.Options := [fdoPickFolders];
-    FolderDialog.InitialDir := FFolder;
-    if FolderDialog.Execute(Handle) then
-      OpenFolder(FolderDialog.FileName);
+    ProjectDialog.Filter := 'lumiStudio project (*' + ProjectFileExtension + ';*.lumigroup)|*' + ProjectFileExtension +
+      ';*.lumigroup';
+    ProjectDialog.InitialDir := FFolder;
+    if ProjectDialog.Execute(Handle) then
+      OpenFolder(ProjectDialog.FileName);
   finally
-    FolderDialog.Free;
+    ProjectDialog.Free;
   end;
 end;
 
@@ -5702,10 +5704,20 @@ end;
 
 procedure TIdeShell.OpenFolder(const AFolder: string);
 begin
+  { a project file (the command line, Explorer, File > Open Project): its folder; a group file: the group }
+  if SameText(ExtractFileExt(AFolder), '.lumigroup') and FileExists(AFolder) then
+  begin
+    ProjectArea.OpenGroup(AFolder);
+    Exit;
+  end;
+  var Folder := AFolder;
+  if IsProjectFileName(Folder) and FileExists(Folder) then
+    Folder := ExtractFileDir(ExpandFileName(Folder));
+
   { the project left keeps its desktop (its views' layout with its breakpoints and watches) }
   if FFolder <> '' then
     Desktops.SaveProjectDesktop;
-  FFolder := ExcludeTrailingPathDelimiter(AFolder);
+  FFolder := ExcludeTrailingPathDelimiter(Folder);
   AddRecent(FFolder);
   Desktops.LoadProjectDesktop;
   FillProjectTree;
@@ -5735,11 +5747,11 @@ begin
     Result := 'file';
 end;
 
-{ a project's icon: a package (its main file a .dpk, or lumi.json "package") or a program }
+{ a project's icon: a package (its main file a .dpk, or .lumiproj "package") or a program }
 function ProjectIconOf(const AFolder: string): string;
 begin
   Result := 'project-app';
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   if not FileExists(ProjectFile) then
     Exit;
   var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -5762,7 +5774,7 @@ procedure TIdeShell.FillProjectTree;
     if not DirectoryExists(AFolder) then
       Exit;
     var Programs, Units, Forms, Others: TArray<string>;
-    { the program (lumi.json "main", a .dpr or a .pas) is the project itself: Project > View Source }
+    { the program (.lumiproj "main", a .dpr or a .pas) is the project itself: Project > View Source }
     var MainName := ProjectArea.ReadProjectSetting(AFolder, 'main');
     for var FileName in TDirectory.GetFiles(AFolder) do
     begin
@@ -5775,7 +5787,7 @@ procedure TIdeShell.FillProjectTree;
         Units := Units + [FileName]
       else if Extension = '.form' then
         Forms := Forms + [FileName]
-      { lumi.json is the project itself (Delphi's .dproj is not listed either) }
+      { .lumiproj is the project itself (Delphi's .dproj is not listed either) }
       else if (Extension = '.inc') or (Extension = '.css') then
         Others := Others + [FileName];
     end;
@@ -5811,7 +5823,7 @@ procedure TIdeShell.FillProjectTree;
     active) and its target platforms (Windows 64-bit, the only one a client is built for) }
   procedure AddProjectSettings(ANode: TTreeNode; const AFolder: string);
   begin
-    if not FileExists(IncludeTrailingPathDelimiter(AFolder) + 'lumi.json') then
+    if not FileExists(ProjectFileFor(AFolder)) then
       Exit;
     var Names := ProjectArea.ProjectConfigurations(AFolder);
     { none yet: the two made at the first choice (EnsureConfigurations) }
@@ -5850,7 +5862,7 @@ begin
     if FFolder = '' then
       Exit;
     var Root := TTreeNode(Tree.RootNodes.Add);
-    Root.Text := ExtractFileName(FFolder);
+    Root.Text := ProjectNameOf(FFolder);
     Root.IconName := ProjectIconOf(FFolder);
     AddProjectSettings(Root, FFolder);
     AddSources(Root, FFolder);
@@ -5864,7 +5876,7 @@ begin
   GroupNode.IconName := 'project-group';
   for var Project in ProjectArea.GroupProjects do
   begin
-    var ProjectNode := GroupNode.AddChild(ExtractFileName(Project));
+    var ProjectNode := GroupNode.AddChild(ProjectNameOf(Project));
     ProjectNode.Hint := Project;
     ProjectNode.IconName := ProjectIconOf(Project);
     var Active := SameText(ExcludeTrailingPathDelimiter(Project), FFolder);
@@ -8069,7 +8081,7 @@ end;
 function TIdeShell.LeakReportWanted(const AFolder: string): Boolean;
 begin
   Result := True;
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   if not FileExists(ProjectFile) then
     Exit;
   var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -8084,7 +8096,7 @@ end;
 
 procedure TIdeShell.WriteLeakReportWanted(const AFolder: string; AWanted: Boolean);
 begin
-  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(AFolder);
   var Doc: TJsonObject := nil;
   if FileExists(ProjectFile) then
     Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -10987,7 +10999,7 @@ end;
 
 procedure TIdeShell.AddToProgram(const AUnitName: string);
 begin
-  var ProjectFile := IncludeTrailingPathDelimiter(FFolder) + 'lumi.json';
+  var ProjectFile := ProjectFileFor(FFolder);
   if not FileExists(ProjectFile) then
     Exit;
   var Project := TJsonObject.Parse(TFile.ReadAllText(ProjectFile, TEncoding.UTF8)) as TJsonObject;
@@ -11079,7 +11091,7 @@ begin
   var Name := 'Project' + IntToStr(Number);
   var Folder := TPath.Combine(Parent, Name);
   ForceDirectories(Folder);
-  TFile.WriteAllText(TPath.Combine(Folder, 'lumi.json'), ProjectArea.NewProjectSettings(Name + '.dpr') + sLineBreak, TEncoding.UTF8);
+  TFile.WriteAllText(NewProjectFileOf(Folder, Name), ProjectArea.NewProjectSettings(Name + '.dpr') + sLineBreak, TEncoding.UTF8);
   Result := TPath.Combine(Folder, Name + '.dpr');
   WriteSourceFile(Result,
     'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE CONSOLE}' + sLineBreak + sLineBreak +
@@ -11116,7 +11128,7 @@ begin
   var Name := 'Project' + IntToStr(Number);
   var Folder := TPath.Combine(Parent, Name);
   ForceDirectories(Folder);
-  TFile.WriteAllText(TPath.Combine(Folder, 'lumi.json'), ProjectArea.NewProjectSettings(Name + '.dpr') + sLineBreak, TEncoding.UTF8);
+  TFile.WriteAllText(NewProjectFileOf(Folder, Name), ProjectArea.NewProjectSettings(Name + '.dpr') + sLineBreak, TEncoding.UTF8);
   WriteSourceFile(TPath.Combine(Folder, Name + '.dpr'),
     'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE GUI}' + sLineBreak + sLineBreak +
     'uses' + sLineBreak + '  Vcl.Base.Forms;' + sLineBreak + sLineBreak +
@@ -12405,7 +12417,7 @@ begin
   var Name := 'Package' + IntToStr(Number);
   Result := TPath.Combine(AParent, Name);
   ForceDirectories(Result);
-  TFile.WriteAllText(TPath.Combine(Result, 'lumi.json'), '{ "main": "' + Name + '.dpk" }' + sLineBreak, TEncoding.UTF8);
+  TFile.WriteAllText(NewProjectFileOf(Result, Name), '{ "main": "' + Name + '.dpk" }' + sLineBreak, TEncoding.UTF8);
   TFile.WriteAllText(TPath.Combine(Result, Name + '.dpk'), 'package ' + Name + ';' + sLineBreak + sLineBreak + '{$I package.inc}' +
     sLineBreak + sLineBreak + 'requires' + sLineBreak + '  rtl,' + sLineBreak + '  rtlwin,' + sLineBreak + '  vcl;' + sLineBreak +
     sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
@@ -12450,11 +12462,11 @@ begin
   if Assigned(Open) then
     Open.Text := Text;
   TFile.WriteAllText(APackageFile, Text, TEncoding.UTF8);
-  { a unit from another folder: that folder on the package project's unit path (lumi.json "paths" - a package's
+  { a unit from another folder: that folder on the package project's unit path (.lumiproj "paths" - a package's
     contains takes names only) }
   var PackageDir := ExtractFilePath(ExpandFileName(APackageFile));
   var UnitDir := ExtractFilePath(ExpandFileName(AUnitFile));
-  var ProjectFile := PackageDir + 'lumi.json';
+  var ProjectFile := ProjectFileFor(PackageDir);
   if not SameText(UnitDir, PackageDir) and FileExists(ProjectFile) then
   begin
     var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -13552,7 +13564,7 @@ begin
   end;
   { the project's files }
   if (FFolder <> '') and Shown('files') then
-    for var FileName in SearchFiles('*.pas;*.dpr;*.form;*.css;lumi.json', FFolder) do
+    for var FileName in SearchFiles('*.pas;*.dpr;*.form;*.css;*' + ProjectFileExtension, FFolder) do
     begin
       Entry.Text := ExtractFileName(FileName) + '  - ' + SRes(@SInsightFile);
       Entry.Kind := ikFile;

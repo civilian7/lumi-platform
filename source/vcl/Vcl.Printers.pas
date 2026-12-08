@@ -868,7 +868,12 @@ begin
   FPageNumber := 1;
   DocInfo := Default(TDocInfoW);
   DocInfo.cbSize := SizeOf(DocInfo);
-  DocInfo.lpszDocName := PWideChar(FTitle);
+  { a job with no name: some drivers and spoolers refuse or mishandle it (the SC original's bug) - as the
+    Direct2D path does (PrintD2D), a name always }
+  var JobName := FTitle;
+  if JobName = '' then
+    JobName := 'Document';
+  DocInfo.lpszDocName := PWideChar(JobName);
   if FFileName <> '' then
     DocInfo.lpszOutput := PWideChar(FFileName);
   if StartDocW(GetHandle, @DocInfo) <= 0 then
@@ -1598,6 +1603,8 @@ begin
     Exit;
   end;
 
+  { the job's name in the spooler: the document's title (before: Printer.Title was never set here) }
+  Vcl.Printers.Printer.Title := AOptions.Title;
   Vcl.Printers.Printer.BeginDoc;
   try
     for var I := 0 to High(LSequence) do

@@ -2125,9 +2125,43 @@ begin
   Result := AUntil();
 end;
 
+const
+  SyncWindowClass = 'LumiSync';
+
+var
+  { where WakeMain posts: a message-only window of the UI thread }
+  GSyncWindow: HWND;
+
+function SyncWndProc(AWnd: HWND; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
+begin
+  if AMsg <> WM_UI_SYNC then
+    Exit(DefWindowProcW(AWnd, AMsg, AWParam, ALParam));
+  CheckSynchronize;
+  Result := 0;
+end;
+
+procedure CreateSyncWindow;
+var
+  WindowClass: WNDCLASSEXW;
+begin
+  FillChar(WindowClass, SizeOf(WindowClass), 0);
+  WindowClass.cbSize := SizeOf(WindowClass);
+  WindowClass.lpfnWndProc := Win32.UI.WindowsAndMessaging.WNDPROC(@SyncWndProc);
+  WindowClass.hInstance := HInstance;
+  WindowClass.lpszClassName := SyncWindowClass;
+  RegisterClassExW(WindowClass);
+  GSyncWindow := CreateWindowExW(0, SyncWindowClass, nil, 0, 0, 0, 0, 0, HWND_MESSAGE, 0, HInstance, nil);
+end;
+
 procedure TApplication.WakeMain(Sender: TObject);
 begin
-  PostThreadMessageW(MainThreadID, WM_UI_SYNC, 0, 0);
+  { 주의: <b>창에 보낸다, 스레드 메시지가 아니라.</b> 창 없는 스레드 메시지는 OS 의 모달 루프(파일 대화상자,
+    MessageBox, 끌기)가 디스패치하지 못해 <b>버린다</b> — 그런 창이 떠 있는 동안 다른 스레드의 Synchronize 가
+    모두 멈췄다(열린 API 호출, 백그라운드 작업의 보고; 2026-12-08 메뉴 점검). 창 메시지는 어느 루프든 전한다. }
+  if GSyncWindow <> 0 then
+    PostMessageW(GSyncWindow, WM_UI_SYNC, 0, 0)
+  else
+    PostThreadMessageW(MainThreadID, WM_UI_SYNC, 0, 0);
 end;
 
 { Unattended: an exception nobody handled ends the process with a message
@@ -3363,12 +3397,15 @@ initialization
   SystemDarkHook := WindowsAppsDark;
   GComApartment := CoInitializeEx(nil, Cardinal(COINIT_APARTMENTTHREADED) or Cardinal(COINIT_DISABLE_OLE1DDE)) >= 0;
   Application := TApplication.Create(nil);
+  CreateSyncWindow;
   WakeMainThread := Application.WakeMain;
   { an exception nothing caught: the error window (SetUnattended puts its own back) }
   ExceptProc := FriendlyUnhandled;
 
 finalization
   WakeMainThread := nil;
+  if GSyncWindow <> 0 then
+    DestroyWindow(GSyncWindow);
 
   FreeAndNil(Application);
   FreeAndNil(ApplicationEventsList);

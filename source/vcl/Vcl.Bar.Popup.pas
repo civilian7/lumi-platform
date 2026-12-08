@@ -55,6 +55,10 @@ procedure ShowBarPopupItems(AItems: TObject; AX, AY: Integer; AZoom: Single = 1)
 /// </summary>
 procedure CloseAllBarPopups;
 
+{ the highlighted item (a Vcl.Bar TMenuItem) of the innermost open popup; nil: no popup open or nothing highlighted -
+  for tests that drive the menus with the real keyboard (the open API's menu.hot) }
+function ActivePopupHotItem: TObject;
+
 /// <summary>
 ///   팝업이 열려 있는지 확인합니다.
 /// </summary>
@@ -351,6 +355,17 @@ end;
 function HasActivePopup: Boolean;
 begin
   Result := (GActivePopups <> nil) and (GActivePopups.Count > 0);
+end;
+
+function ActivePopupHotItem: TObject;
+begin
+  Result := nil;
+  if (GActivePopups = nil) or (GActivePopups.Count = 0) then
+    Exit;
+
+  var LPopup := GActivePopups.Last;
+  if (LPopup.FHotIndex >= 0) and (LPopup.FHotIndex < LPopup.FItems.Count) then
+    Result := LPopup.FItems[LPopup.FHotIndex];
 end;
 
 procedure CloseAllBarPopups;
@@ -1197,6 +1212,49 @@ var
     end;
   end;
 
+  { a key message for the menu (LKeysAsMessages): the same keys PollMenuKey reads - arrows also while held (the
+    message's repeat), the rest once per press; Esc closes one level. True: the popup closed (leave the loop).
+    The edge flags follow, so a key still held when the loop changes to polling does not fire again }
+  function MenuKeyMessage(const AMsg: TMsg): Boolean;
+  begin
+    Result := False;
+    var LVk := Word(AMsg.wParam);
+    if (AMsg.message = WM_KEYUP) or (AMsg.message = WM_SYSKEYUP) then
+    begin
+      if LVk < Length(GMenuPolledKeyDown) then
+        GMenuPolledKeyDown[LVk] := False;
+      Exit;
+    end;
+    if (AMsg.message <> WM_KEYDOWN) and (AMsg.message <> WM_SYSKEYDOWN) then
+      Exit;
+
+    { an IME on: a letter comes as VK_PROCESSKEY - the key itself from its scan code }
+    if LVk = VK_PROCESSKEY then
+      LVk := Word(MapVirtualKeyW(Cardinal((AMsg.lParam shr 16) and $FF), MAPVK_VSC_TO_VK));
+    var LRepeat := (AMsg.lParam and (1 shl 30)) <> 0;
+    var LArrow := (LVk = VK_LEFT) or (LVk = VK_RIGHT) or (LVk = VK_UP) or (LVk = VK_DOWN);
+    if LRepeat and not LArrow then
+      Exit;
+    if LVk < Length(GMenuPolledKeyDown) then
+      GMenuPolledKeyDown[LVk] := True;
+
+    if LVk = VK_ESCAPE then
+    begin
+      if IsSubmenu then
+        ClosePopup
+      else
+        CloseAllBarPopups;
+      Exit(True);
+    end;
+
+    if LArrow or (LVk = VK_RETURN) or (LVk = VK_HOME) or (LVk = VK_END) or ((LVk >= Ord('A')) and (LVk <= Ord('Z'))) or
+      ((LVk >= Ord('0')) and (LVk <= Ord('9'))) then
+    begin
+      KeyDown(LVk, []);
+      Result := not Visible or FClosing;
+    end;
+  end;
+
 begin
   { 폼 안에 띄울 때는 모니터가 아니라 그 폼에 맞춘다 — 아래 모니터 보정 전의 자리를 둔다 }
   var LRequestedX := AX;
@@ -1301,8 +1359,13 @@ begin
         키 메시지를 그대로 보낸다. ESC 는 아래에서 여전히 메뉴를 닫는다. }
       var LFocus := Winapi.Windows.GetFocus;
       var LHostedHasFocus := (LFocus <> 0) and (LFocus <> Handle) and IsChild(Handle, LFocus);
+      { 주의: <b>키보드가 이 스레드에 있으면(포커스가 우리 창) 키는 메시지로 읽는다.</b> 폴링은 「지금 눌려 있는가」만
+        보므로 루프가 바쁜 사이(그리기, 다른 스레드의 Synchronize) 눌렀다 뗀 키를 <b>잃었다</b> — 빠르게 친 ↓·Enter
+        가 사라져 엉뚱한 항목이 남거나 메뉴가 그대로 떠 있었다(2026-12-08, 실제 입력 메뉴 점검). 메시지는 쌓이므로
+        잃지 않는다. 포커스가 이 스레드에 없을 때(다른 프로그램이 앞에서 키를 쥔 경우 등)만 예전대로 폴링한다. }
+      var LKeysAsMessages := (LFocus <> 0) and not LHostedHasFocus;
 
-      if not LHostedHasFocus then
+      if not LHostedHasFocus and not LKeysAsMessages then
       begin
         { 키보드: GetAsyncKeyState 폴링 — 포커스/캡처 무관(마우스로 연 메뉴도 동작).
           KeyDown 이 팝업을 닫을 수 있으므로 호출 사이/직후 Visible 을 확인한다. }
@@ -1346,11 +1409,22 @@ begin
         begin
           TranslateMessage(LMsg);
           DispatchMessage(LMsg);
+        end
+        else
+        if LKeysAsMessages and MenuKeyMessage(LMsg) then
+        begin
+          Break;
         end;
       end
       else
       begin
         Sleep(10);
+        { other threads' Synchronize calls (background jobs, the open API's command server) wait for the main
+          thread - this loop is the main thread's while a menu is up, so it lets them run when it has nothing
+          else to do (before: a build's progress and every API call stood still while a menu was open) }
+        CheckSynchronize;
+        if not Visible or FClosing then
+          Break;
       end;
 
       if Application.Terminated then
@@ -1370,7 +1444,7 @@ begin
       { ESC 는 <b>한 단계만</b> 닫는다(윈도우 표준) — 하위 메뉴면 그 창만, 맨 위 팝업이면 전부.
         주의: 같은 한 번의 누름을 상위 팝업의 루프가 다시 보지 않도록 전역 엣지(GMenuPolledKeyDown)에
         처리했다고 표시하고, 키를 뗄 때 푼다. }
-      if MenuKeysAreOurs and (GetAsyncKeyState(VK_ESCAPE) < 0) then
+      if not LKeysAsMessages and MenuKeysAreOurs and (GetAsyncKeyState(VK_ESCAPE) < 0) then
       begin
         if LEscWasUp and not GMenuPolledKeyDown[VK_ESCAPE] then
         begin

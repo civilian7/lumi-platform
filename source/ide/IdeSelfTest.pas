@@ -3879,6 +3879,8 @@ begin
     { the right button on the project tree (a message to the IDE's window): the project manager's menu }
     var TreeMenuFor := '';
     var TreeMenuFirst := '';
+    { what went on when it fails now and then: the menu made (for whom), open when looked at, the row the click chose }
+    var TreeMenuSeen := '';
     { a menu an earlier step left open (the changes panel's, now and then) is not this one: every menu closed (one
       closing goes on a few messages), the last panel menu's record cleared }
     var OpenBefore := 0;
@@ -3895,6 +3897,7 @@ begin
     Shell.PanelPopupFor := '';
     Vcl.Base.Forms.Queue(procedure
       begin
+        TreeMenuSeen := Format('made for "%s", open %s', [Shell.PanelPopupFor, BoolToStr(HasActivePopup, True)]);
         if HasActivePopup and Assigned(Shell.PanelPopup) then
         begin
           TreeMenuFor := Shell.PanelPopupFor;
@@ -3908,6 +3911,8 @@ begin
     var TreeParam := LPARAM(Word(TreeClient.X) or (Cardinal(Word(TreeClient.Y)) shl 16));
     SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, TreeParam);
     SendMessage(Shell.Handle, WM_RBUTTONUP, 0, TreeParam);
+    var TreeChosen := if Assigned(Shell.Tree.SelectedNode) then Shell.Tree.SelectedNode.Text else '(none)';
+    var TreeShown := Shell.Tree.Visible;
     Pump;
     for var Round_ := 1 to 20 do
     begin
@@ -4010,8 +4015,8 @@ begin
     Check('palette menu on the right button (on its release)', PaletteMenuFor = 'palette|' + SRes(@SMenuAddToForm),
       PaletteMenuFor);
     Check('project manager menu on the right button', (TreeMenuFor = 'project') and
-      (TreeMenuFirst = SRes(@SMenuOpenItem)), TreeMenuFor + ' ' + TreeMenuFirst + Format(' (menus open before: %d)',
-      [OpenBefore]));
+      (TreeMenuFirst = SRes(@SMenuOpenItem)), TreeMenuFor + ' ' + TreeMenuFirst + Format(' (menus open before: %d; %s; row %s; ' +
+      'tree shown %s)', [OpenBefore, TreeMenuSeen, TreeChosen, BoolToStr(TreeShown, True)]));
     { the tab menu's Pages >: one item per open file }
     Shell.TabMenuPopup(nil);
     { each item its own page (not all the last one) }

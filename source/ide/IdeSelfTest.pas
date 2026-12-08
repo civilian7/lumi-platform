@@ -5467,6 +5467,18 @@ begin
       var BlockCaret := TemplateEditor.TextPosition;
       Check('code template: caret inside', (TemplateEditor.Lines[0] = 'begin') and (TemplateEditor.Lines[2] = 'end;') and
         (BlockCaret.Line = 1) and (BlockCaret.Char = 3), Format('%d,%d', [BlockCaret.Line, BlockCaret.Char]));
+      { template variables: the routine's name in "log", the caret after it; the unit, the class, the selection, $$,
+        an unknown one left }
+      TemplateEditor.Text := 'unit Tpl;' + sLineBreak + 'implementation' + sLineBreak + 'procedure TFoo.Bar;' + sLineBreak +
+        'begin' + sLineBreak + '  log' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      TemplateEditor.TextPosition := GetPosition(6, 4);
+      Shell.CodeTemplateIn(TemplateEditor);
+      var LogLine := TemplateEditor.Lines[4];
+      var LogCaret := TemplateEditor.TextPosition;
+      var TemplateExpanded := Shell.ExpandTemplateVariables(TemplateEditor, '$UNIT$/$CLASS$/$SELECTION$/$$/$NOPE$/#$0D', 'S');
+      Check('code template variables', (LogLine = '  TLog.Instance.Log(''TFoo.Bar: '');') and (LogCaret.Line = 4) and
+        (LogCaret.Char = Length('  TLog.Instance.Log(''TFoo.Bar: ') + 1) and (TemplateExpanded = 'Tpl/TFoo/S/$/$NOPE$/#$0D'),
+        Format('%s / %d,%d / %s', [LogLine, LogCaret.Line, LogCaret.Char, TemplateExpanded]));
       TemplateEditor.Text := TextBefore;
     end;
     { IDE Insight: commands with their keys, the project's files, the components }

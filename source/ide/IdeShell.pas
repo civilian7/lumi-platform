@@ -465,6 +465,9 @@ type
     { a template's text at the editor's caret, indented as the line, the caret at its '|'; AWordToo: the
       keyword just typed before the caret is replaced }
     procedure InsertTemplate(AEditor: TCodeEditor; const ATemplate: TCodeTemplate; AWordToo: Boolean);
+    { a template's variables (GExperts' macro templates) with the editor's values: $PROC$ $CLASS$ $UNIT$ $FILE$
+      $LINE$ $DATE$ $TIME$ $YEAR$ $USER$ $SELECTION$ $CLIPBOARD$, $$ a dollar; an unknown one stays as it is }
+    function ExpandTemplateVariables(AEditor: TCodeEditor; const AText, ASelection: string): string;
     { Ctrl+J: the keyword before the caret expands; without one, the list to choose from }
     procedure CodeTemplateCommand;
     procedure CodeTemplateIn(AEditor: TCodeEditor);
@@ -13462,18 +13465,114 @@ begin
     ReadFrom(ExtractFilePath(RecentFile) + 'templates.json');
 end;
 
+function TIdeShell.ExpandTemplateVariables(AEditor: TCodeEditor; const AText, ASelection: string): string;
+begin
+  if Pos('$', AText) = 0 then
+    Exit(AText);
+
+  var FileName := '';
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] = AEditor) then
+      FileName := Tabs.Pages[Index].Hint;
+
+  { the routine and the class the caret is in, the unit's name (its file's when it has none) }
+  var RoutineName := '';
+  var ClassName_ := '';
+  var UnitName_ := ChangeFileExt(ExtractFileName(FileName), '');
+  var CaretLine := AEditor.TextPosition.Line + 1;
+  var Outline := ParseOutline(AEditor.Text);
+  try
+    if Outline.UnitName <> '' then
+      UnitName_ := Outline.UnitName;
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Node := Outline.Root[Index];
+      if (Node.Kind = okRoutine) and (Node.Line <= CaretLine) and (CaretLine <= Node.EndLine) then
+        RoutineName := Node.Name;
+    end;
+    var InClass := ClassAtCaret(AEditor, Outline);
+    if Assigned(InClass) then
+      ClassName_ := InClass.Name
+    else if Pos('.', RoutineName) > 0 then
+      ClassName_ := Copy(RoutineName, 1, LastDelimiter('.', RoutineName) - 1);
+  finally
+    Outline.Free;
+  end;
+
+  var Values := TStringList.Create;
+  try
+    Values.CaseSensitive := False;
+    Values.Values['PROC'] := RoutineName;
+    Values.Values['CLASS'] := ClassName_;
+    Values.Values['UNIT'] := UnitName_;
+    Values.Values['FILE'] := ExtractFileName(FileName);
+    Values.Values['LINE'] := IntToStr(CaretLine);
+    Values.Values['DATE'] := FormatDateTime('yyyy-mm-dd', Now);
+    Values.Values['TIME'] := FormatDateTime('hh:nn', Now);
+    Values.Values['YEAR'] := FormatDateTime('yyyy', Now);
+    Values.Values['USER'] := GetEnvironmentVariable('USERNAME');
+
+    { $NAME$ in turn; $$ a dollar }
+    Result := '';
+    var Index := 1;
+    while Index <= Length(AText) do
+    begin
+      if AText[Index] <> '$' then
+      begin
+        Result := Result + AText[Index];
+        Inc(Index);
+        Continue;
+      end;
+      var Closing := Pos('$', AText, Index + 1);
+      if Closing = 0 then
+      begin
+        Result := Result + Copy(AText, Index, MaxInt);
+        Break;
+      end;
+      var Name := UpperCase(Copy(AText, Index + 1, Closing - Index - 1));
+      if Name = '' then
+        Result := Result + '$'
+      else if Name = 'SELECTION' then
+        Result := Result + ASelection
+      else if Name = 'CLIPBOARD' then
+        Result := Result + (if Clipboard.HasFormat(CF_UNICODETEXT) then Clipboard.AsText else '')
+      else if Values.IndexOfName(Name) >= 0 then
+        Result := Result + Values.Values[Name]
+      else
+      begin
+        { not a variable: the dollar stays, the text after it is read again }
+        Result := Result + '$';
+        Inc(Index);
+        Continue;
+      end;
+      Index := Closing + 1;
+    end;
+  finally
+    Values.Free;
+  end;
+end;
+
 procedure TIdeShell.InsertTemplate(AEditor: TCodeEditor; const ATemplate: TCodeTemplate; AWordToo: Boolean);
 begin
-  { the caret's place in the text: row and column (1-based) of '|', which goes }
-  var Lines := ATemplate.Text.Replace(#13#10, #10).Split([#10]);
+  { the caret's '|' marked first (a variable's value may have one), the variables then; the selection the
+    template replaces is $SELECTION$ }
+  var Selection := if AWordToo then '' else AEditor.SelectedText;
+  var Marked := ATemplate.Text;
+  var Bar := Pos('|', Marked);
+  if Bar > 0 then
+    Marked := Copy(Marked, 1, Bar - 1) + #1 + Copy(Marked, Bar + 1, MaxInt);
+  Marked := ExpandTemplateVariables(AEditor, Marked, Selection.Replace(#13#10, #10));
+
+  { the caret's place in the text: row and column (1-based) of the mark, which goes }
+  var Lines := Marked.Replace(#13#10, #10).Split([#10]);
   var CaretRow := 0;
   var CaretColumn := 0;
   for var Index := 0 to High(Lines) do
-    if (CaretRow = 0) and (Pos('|', Lines[Index]) > 0) then
+    if (CaretRow = 0) and (Pos(#1, Lines[Index]) > 0) then
     begin
       CaretRow := Index + 1;
-      CaretColumn := Pos('|', Lines[Index]);
-      Lines[Index] := Lines[Index].Replace('|', '');
+      CaretColumn := Pos(#1, Lines[Index]);
+      Lines[Index] := Lines[Index].Replace(#1, '');
     end;
   { the editor replaces the word before the caret: when none was typed, the keyword is typed first }
   if not AWordToo then

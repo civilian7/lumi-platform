@@ -15,6 +15,11 @@
     { "name": "proc", "description": "프로시저", "text": "procedure |;\nbegin\n\nend;" },
     { "name": "func", "description": "함수", "text": "function |: ;\nbegin\n  Result := ;\nend;" },
     { "name": "class", "description": "클래스 선언", "text": "T| = class\nprivate\npublic\nend;" },
-    { "name": "prop", "description": "속성", "text": "property |: string read F write F;" }
+    { "name": "prop", "description": "속성", "text": "property |: string read F write F;" },
+    { "name": "hdr", "description": "유닛 머리말", "text": "{ $UNIT$ - |\n  $USER$, $DATE$ }" },
+    { "name": "todo", "description": "할 일 주석", "text": "// TODO $USER$ $DATE$: |" },
+    { "name": "date", "description": "오늘 날짜", "text": "$DATE$|" },
+    { "name": "log", "description": "로그 한 줄 (루틴 이름)", "text": "TLog.Instance.Log('$PROC$: |');" },
+    { "name": "tryf", "description": "선택을 try ... finally 로 감싸기", "text": "try\n  $SELECTION$|\nfinally\n\nend;" }
   ]
 }

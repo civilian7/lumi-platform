@@ -44,6 +44,9 @@ file|파일(&F)|&File|
   -
   file.useUnit|유닛 사용(&U)...|&Use Unit...|Alt+F11
   -
+  file.compare|디스크 파일과 비교(&K)|Compare with Dis&k|
+  file.compareWith|다른 파일과 비교(&W)...|Compare &With...|
+  -
   file.print|인쇄(&P)...|&Print...|
   -
   file.exit|끝내기(&X)|E&xit|
@@ -59,6 +62,17 @@ edit|편집(&E)|&Edit|
   -
   edit.formatSource|소스 서식 정리(&M)|For&mat Source|Ctrl+D
   edit.xmlDoc|XML 문서 주석(&X)|&XML Documentation Comment|Ctrl+Alt+D
+  edit.codeAssist|코드 다듬기(&A)|Code &Assist|
+    editor.alignLines|줄 맞추기(&A)|&Align Lines|
+    editor.swapAssignment|대입 뒤집기(&W)|S&wap Assignment|
+    editor.sortLines|줄 정렬(&S)|&Sort Lines|
+    editor.joinLines|줄 합치기(&J)|&Join Lines|
+    -
+    editor.copyStringsText|문자열 리터럴의 텍스트 복사(&C)|&Copy Raw Strings|
+    editor.pasteAsStrings|문자열 리터럴로 붙여넣기(&P)|&Paste Strings As|
+    editor.copyAsHtml|HTML 로 복사(&H)|Copy as &HTML|
+    -
+    editor.insertGuid|GUID 넣기(&G)|Insert &GUID|Shift+Ctrl+G
   -
   edit.alignToGrid|격자에 맞추기(&G)|Align to &Grid|
   edit.align|정렬(&I)...|Al&ign...|
@@ -73,6 +87,7 @@ edit|편집(&E)|&Edit|
   -
   edit.tabOrder|탭 순서(&O)...|Tab &Order...|
   edit.creationOrder|생성 순서(&N)...|Creatio&n Order...|
+  form.check|폼 검사(&V)|&Verify Form|
   -
   edit.lockControls|컨트롤 잠그기(&K)|Loc&k Controls|
 search|검색(&S)|&Search|
@@ -93,6 +108,13 @@ search|검색(&S)|&Search|
   -
   search.goToLine|줄 번호로 이동(&G)...|&Go to Line Number...|Alt+G
   search.findError|오류 찾기(&T)...|Find Error...|
+  messages.next|다음 메시지(&X)|Ne&xt Message|Alt+F8
+  messages.previous|이전 메시지(&V)|Pre&vious Message|Alt+F7
+  -
+  editor.nextChange|다음 변경 줄(&A)|Next Ch&ange|
+  editor.previousChange|이전 변경 줄(&Z)|Previous Change (&Z)|
+  editor.goToUses|uses 절로 가기(&W)|Go to Uses Clause (&W)|
+  editor.goToVar|var 절로 가기(&Q)|Go to Var Section (&Q)|
   -
   search.findClass|클래스 찾기(&C)...|Find &Class...|Ctrl+Alt+A
   search.findSymbol|기호 찾기(&Y)...|Find S&ymbol...|
@@ -201,6 +223,7 @@ refactor|리팩터링(&R)|&Refactor|
     refactor.extractMethod|메서드 추출(&M)...|Extract &Method...|Shift+Ctrl+M
     refactor.extractConstant|상수 추출(&O)...|Extract C&onstant...|
     refactor.extractResourceString|리소스 문자열 추출(&S)...|Extract Resource &String...|Shift+Ctrl+L
+    editor.extractAllStrings|모든 문자열 추출(&A)...|Extract &All Strings...|
   refactor.signature|시그니처(&G)|Si&gnature|
     refactor.changeParams|매개변수 변경(&P)...|Change &Params...|
     refactor.constParameters|const 매개변수(&A)|Const Par&ameters|
@@ -246,6 +269,8 @@ project|프로젝트(&P)|&Project|
   project.formatSources|소스 서식 정리(&F)|&Format Project Sources|
   project.checkSpelling|맞춤법 검사(&K)|Chec&k Spelling|
   project.information|정보(&I)|&Information|
+  project.peInfo|PE 정보(&P)|&PE Information|
+  project.archive|압축 백업(&Z)|Archive Project (&Z)|
   -
   project.resources|리소스와 이미지(&G)...|Resources and Ima&ges...|
   project.languages|언어(&L)|&Languages|
@@ -314,6 +339,8 @@ tools|도구(&T)|&Tools|
   tools.templateLibraries|템플릿 라이브러리(&L)...|Template &Libraries...|
   -
   tools.importDelphiSettings|델파이 설정 가져오기(&D)...|Import &Delphi Settings...|
+  options.export|설정 내보내기(&X)...|E&xport Settings...|
+  options.import|설정 가져오기(&I)...|&Import Settings...|
   -
   tools.configureTools|도구 구성(&C)...|&Configure Tools...|
   -
@@ -323,6 +350,9 @@ window|창(&W)|&Window|
   -
   window.next|다음 창(&N)|&Next Window|Alt+End
   window.list|창 목록(&L)...|Window &List...|Alt+0
+  -
+  window.saveFileSet|열린 파일 묶음 저장(&S)...|&Save File Set...|
+  window.openFileSet|파일 묶음 열기(&O)...|&Open File Set...|
 help|도움말(&H)|&Help|
   help.contents|도움말(&H)|RAD Studio &Help|F1
   -

@@ -3402,6 +3402,14 @@ begin
     MenuEditor.Modified := False;
     Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
     { the main menu greys a command the IDE does not do (CPU window: done; Import Component: put off) }
+    { the commands of the API in the main menu too: their own handlers, not grey }
+    var MenuApiGrey := '';
+    for var MenuApiId in ['editor.alignLines', 'editor.swapAssignment', 'editor.copyAsHtml', 'form.check', 'messages.next',
+      'editor.goToUses', 'file.compare', 'editor.extractAllStrings', 'project.peInfo', 'project.archive', 'options.export',
+      'options.import', 'window.saveFileSet', 'window.openFileSet'] do
+      if (FindCommand(MenuApiId) = nil) or Assigned(FindCommand(MenuApiId).EnabledPredicate) then
+        MenuApiGrey := MenuApiGrey + ' ' + MenuApiId;
+    Check('menus: the API''s commands in the main menu work', MenuApiGrey = '', MenuApiGrey);
     Check('menus: not yet done is grey', FindCommand('view.debug.cpu').IsEnabled and not FindCommand('component.import').IsEnabled,
       BoolToStr(FindCommand('component.import').IsEnabled, True));
     { Help (F1): a declaration's comment - over it (braces, //, ///  with XML tags), after it on its line, none }

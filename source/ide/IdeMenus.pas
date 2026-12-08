@@ -39,6 +39,8 @@ resourcestring
   SCmdFileClose = '닫기(&C)';
   SCmdFileCloseAll = '모두 닫기(&E)';
   SCmdFileUseUnit = '유닛 사용(&U)...';
+  SCmdFileCompare = '디스크 파일과 비교(&K)';
+  SCmdFileCompareWith = '다른 파일과 비교(&W)...';
   SCmdFilePrint = '인쇄(&P)...';
   SCmdFileExit = '끝내기(&X)';
   SCmdEdit = '편집(&E)';
@@ -51,6 +53,15 @@ resourcestring
   SCmdEditSelectAll = '모두 선택(&L)';
   SCmdEditFormatSource = '소스 서식 정리(&M)';
   SCmdEditXmlDoc = 'XML 문서 주석(&X)';
+  SCmdEditCodeAssist = '코드 다듬기(&A)';
+  SCmdEditorAlignLines = '줄 맞추기(&A)';
+  SCmdEditorSwapAssignment = '대입 뒤집기(&W)';
+  SCmdEditorSortLines = '줄 정렬(&S)';
+  SCmdEditorJoinLines = '줄 합치기(&J)';
+  SCmdEditorCopyStringsText = '문자열 리터럴의 텍스트 복사(&C)';
+  SCmdEditorPasteAsStrings = '문자열 리터럴로 붙여넣기(&P)';
+  SCmdEditorCopyAsHtml = 'HTML 로 복사(&H)';
+  SCmdEditorInsertGuid = 'GUID 넣기(&G)';
   SCmdEditAlignToGrid = '격자에 맞추기(&G)';
   SCmdEditAlign = '정렬(&I)...';
   SCmdEditSize = '크기(&S)...';
@@ -62,6 +73,7 @@ resourcestring
   SCmdEditFlipChildrenSelected = '선택한 것(&S)';
   SCmdEditTabOrder = '탭 순서(&O)...';
   SCmdEditCreationOrder = '생성 순서(&N)...';
+  SCmdFormCheck = '폼 검사(&V)';
   SCmdEditLockControls = '컨트롤 잠그기(&K)';
   SCmdSearch = '검색(&S)';
   SCmdSearchFind = '찾기(&F)...';
@@ -77,6 +89,12 @@ resourcestring
   SCmdSearchGoToImplementation = '구현으로 이동(&M)';
   SCmdSearchGoToLine = '줄 번호로 이동(&G)...';
   SCmdSearchFindError = '오류 찾기(&T)...';
+  SCmdMessagesNext = '다음 메시지(&X)';
+  SCmdMessagesPrevious = '이전 메시지(&V)';
+  SCmdEditorNextChange = '다음 변경 줄(&A)';
+  SCmdEditorPreviousChange = '이전 변경 줄(&Z)';
+  SCmdEditorGoToUses = 'uses 절로 가기(&W)';
+  SCmdEditorGoToVar = 'var 절로 가기(&Q)';
   SCmdSearchFindClass = '클래스 찾기(&C)...';
   SCmdSearchFindSymbol = '기호 찾기(&Y)...';
   SCmdSearchBrowseSymbol = '기호 탐색(&B)...';
@@ -169,6 +187,7 @@ resourcestring
   SCmdRefactorExtractMethod = '메서드 추출(&M)...';
   SCmdRefactorExtractConstant = '상수 추출(&O)...';
   SCmdRefactorExtractResourceString = '리소스 문자열 추출(&S)...';
+  SCmdEditorExtractAllStrings = '모든 문자열 추출(&A)...';
   SCmdRefactorSignature = '시그니처(&G)';
   SCmdRefactorChangeParams = '매개변수 변경(&P)...';
   SCmdRefactorConstParameters = 'const 매개변수(&A)';
@@ -205,6 +224,8 @@ resourcestring
   SCmdProjectFormatSources = '소스 서식 정리(&F)';
   SCmdProjectCheckSpelling = '맞춤법 검사(&K)';
   SCmdProjectInformation = '정보(&I)';
+  SCmdProjectPeInfo = 'PE 정보(&P)';
+  SCmdProjectArchive = '압축 백업(&Z)';
   SCmdProjectResources = '리소스와 이미지(&G)...';
   SCmdProjectLanguages = '언어(&L)';
   SCmdProjectLanguagesAdd = '추가(&A)...';
@@ -261,12 +282,16 @@ resourcestring
   SCmdToolsRepository = '저장소(&Y)...';
   SCmdToolsTemplateLibraries = '템플릿 라이브러리(&L)...';
   SCmdToolsImportDelphiSettings = '델파이 설정 가져오기(&D)...';
+  SCmdOptionsExport = '설정 내보내기(&X)...';
+  SCmdOptionsImport = '설정 가져오기(&I)...';
   SCmdToolsConfigureTools = '도구 구성(&C)...';
   SCmdToolsRestartElevated = '관리자 권한으로 다시 시작(&A)';
   SCmdWindow = '창(&W)';
   SCmdViewNewEditWindow = '새 편집 창(&E)';
   SCmdWindowNext = '다음 창(&N)';
   SCmdWindowList = '창 목록(&L)...';
+  SCmdWindowSaveFileSet = '열린 파일 묶음 저장(&S)...';
+  SCmdWindowOpenFileSet = '파일 묶음 열기(&O)...';
   SCmdHelp = '도움말(&H)';
   SCmdHelpContents = '도움말(&H)';
   SCmdHelpGettingStarted = '시작하기(&G)';
@@ -291,7 +316,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..317] of TMenuEntry = (
+  MenuEntries: array[0..347] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -322,6 +347,9 @@ const
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'file.useUnit'; Title: @SCmdFileUseUnit; Shortcut: 'Alt+F11'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'file.compare'; Title: @SCmdFileCompare; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'file.compareWith'; Title: @SCmdFileCompareWith; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'file.print'; Title: @SCmdFilePrint; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'file.exit'; Title: @SCmdFileExit; Shortcut: ''; IsMenu: False),
@@ -337,6 +365,17 @@ const
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.formatSource'; Title: @SCmdEditFormatSource; Shortcut: 'Ctrl+D'; IsMenu: False),
     (Level: 1; Id: 'edit.xmlDoc'; Title: @SCmdEditXmlDoc; Shortcut: 'Ctrl+Alt+D'; IsMenu: False),
+    (Level: 1; Id: 'edit.codeAssist'; Title: @SCmdEditCodeAssist; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'editor.alignLines'; Title: @SCmdEditorAlignLines; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'editor.swapAssignment'; Title: @SCmdEditorSwapAssignment; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'editor.sortLines'; Title: @SCmdEditorSortLines; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'editor.joinLines'; Title: @SCmdEditorJoinLines; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'editor.copyStringsText'; Title: @SCmdEditorCopyStringsText; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'editor.pasteAsStrings'; Title: @SCmdEditorPasteAsStrings; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'editor.copyAsHtml'; Title: @SCmdEditorCopyAsHtml; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'editor.insertGuid'; Title: @SCmdEditorInsertGuid; Shortcut: 'Shift+Ctrl+G'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.alignToGrid'; Title: @SCmdEditAlignToGrid; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.align'; Title: @SCmdEditAlign; Shortcut: ''; IsMenu: False),
@@ -351,6 +390,7 @@ const
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.tabOrder'; Title: @SCmdEditTabOrder; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.creationOrder'; Title: @SCmdEditCreationOrder; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'form.check'; Title: @SCmdFormCheck; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.lockControls'; Title: @SCmdEditLockControls; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'search'; Title: @SCmdSearch; Shortcut: ''; IsMenu: True),
@@ -371,6 +411,13 @@ const
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.goToLine'; Title: @SCmdSearchGoToLine; Shortcut: 'Alt+G'; IsMenu: False),
     (Level: 1; Id: 'search.findError'; Title: @SCmdSearchFindError; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'messages.next'; Title: @SCmdMessagesNext; Shortcut: 'Alt+F8'; IsMenu: False),
+    (Level: 1; Id: 'messages.previous'; Title: @SCmdMessagesPrevious; Shortcut: 'Alt+F7'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'editor.nextChange'; Title: @SCmdEditorNextChange; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'editor.previousChange'; Title: @SCmdEditorPreviousChange; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'editor.goToUses'; Title: @SCmdEditorGoToUses; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'editor.goToVar'; Title: @SCmdEditorGoToVar; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.findClass'; Title: @SCmdSearchFindClass; Shortcut: 'Ctrl+Alt+A'; IsMenu: False),
     (Level: 1; Id: 'search.findSymbol'; Title: @SCmdSearchFindSymbol; Shortcut: ''; IsMenu: False),
@@ -479,6 +526,7 @@ const
     (Level: 2; Id: 'refactor.extractMethod'; Title: @SCmdRefactorExtractMethod; Shortcut: 'Shift+Ctrl+M'; IsMenu: False),
     (Level: 2; Id: 'refactor.extractConstant'; Title: @SCmdRefactorExtractConstant; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'refactor.extractResourceString'; Title: @SCmdRefactorExtractResourceString; Shortcut: 'Shift+Ctrl+L'; IsMenu: False),
+    (Level: 2; Id: 'editor.extractAllStrings'; Title: @SCmdEditorExtractAllStrings; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.signature'; Title: @SCmdRefactorSignature; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'refactor.changeParams'; Title: @SCmdRefactorChangeParams; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'refactor.constParameters'; Title: @SCmdRefactorConstParameters; Shortcut: ''; IsMenu: False),
@@ -524,6 +572,8 @@ const
     (Level: 1; Id: 'project.formatSources'; Title: @SCmdProjectFormatSources; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.checkSpelling'; Title: @SCmdProjectCheckSpelling; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.information'; Title: @SCmdProjectInformation; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.peInfo'; Title: @SCmdProjectPeInfo; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.archive'; Title: @SCmdProjectArchive; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.resources'; Title: @SCmdProjectResources; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.languages'; Title: @SCmdProjectLanguages; Shortcut: ''; IsMenu: True),
@@ -592,6 +642,8 @@ const
     (Level: 1; Id: 'tools.templateLibraries'; Title: @SCmdToolsTemplateLibraries; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.importDelphiSettings'; Title: @SCmdToolsImportDelphiSettings; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'options.export'; Title: @SCmdOptionsExport; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'options.import'; Title: @SCmdOptionsImport; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.configureTools'; Title: @SCmdToolsConfigureTools; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
@@ -601,6 +653,9 @@ const
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'window.next'; Title: @SCmdWindowNext; Shortcut: 'Alt+End'; IsMenu: False),
     (Level: 1; Id: 'window.list'; Title: @SCmdWindowList; Shortcut: 'Alt+0'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'window.saveFileSet'; Title: @SCmdWindowSaveFileSet; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'window.openFileSet'; Title: @SCmdWindowOpenFileSet; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'help'; Title: @SCmdHelp; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'help.contents'; Title: @SCmdHelpContents; Shortcut: 'F1'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
@@ -812,7 +867,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..259] of TResStringItem = (
+  IdeMenuItems: array[0..284] of TResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -838,6 +893,8 @@ const
     (Res: @SCmdFileClose; Name: 'SCmdFileClose'),
     (Res: @SCmdFileCloseAll; Name: 'SCmdFileCloseAll'),
     (Res: @SCmdFileUseUnit; Name: 'SCmdFileUseUnit'),
+    (Res: @SCmdFileCompare; Name: 'SCmdFileCompare'),
+    (Res: @SCmdFileCompareWith; Name: 'SCmdFileCompareWith'),
     (Res: @SCmdFilePrint; Name: 'SCmdFilePrint'),
     (Res: @SCmdFileExit; Name: 'SCmdFileExit'),
     (Res: @SCmdEdit; Name: 'SCmdEdit'),
@@ -850,6 +907,15 @@ const
     (Res: @SCmdEditSelectAll; Name: 'SCmdEditSelectAll'),
     (Res: @SCmdEditFormatSource; Name: 'SCmdEditFormatSource'),
     (Res: @SCmdEditXmlDoc; Name: 'SCmdEditXmlDoc'),
+    (Res: @SCmdEditCodeAssist; Name: 'SCmdEditCodeAssist'),
+    (Res: @SCmdEditorAlignLines; Name: 'SCmdEditorAlignLines'),
+    (Res: @SCmdEditorSwapAssignment; Name: 'SCmdEditorSwapAssignment'),
+    (Res: @SCmdEditorSortLines; Name: 'SCmdEditorSortLines'),
+    (Res: @SCmdEditorJoinLines; Name: 'SCmdEditorJoinLines'),
+    (Res: @SCmdEditorCopyStringsText; Name: 'SCmdEditorCopyStringsText'),
+    (Res: @SCmdEditorPasteAsStrings; Name: 'SCmdEditorPasteAsStrings'),
+    (Res: @SCmdEditorCopyAsHtml; Name: 'SCmdEditorCopyAsHtml'),
+    (Res: @SCmdEditorInsertGuid; Name: 'SCmdEditorInsertGuid'),
     (Res: @SCmdEditAlignToGrid; Name: 'SCmdEditAlignToGrid'),
     (Res: @SCmdEditAlign; Name: 'SCmdEditAlign'),
     (Res: @SCmdEditSize; Name: 'SCmdEditSize'),
@@ -861,6 +927,7 @@ const
     (Res: @SCmdEditFlipChildrenSelected; Name: 'SCmdEditFlipChildrenSelected'),
     (Res: @SCmdEditTabOrder; Name: 'SCmdEditTabOrder'),
     (Res: @SCmdEditCreationOrder; Name: 'SCmdEditCreationOrder'),
+    (Res: @SCmdFormCheck; Name: 'SCmdFormCheck'),
     (Res: @SCmdEditLockControls; Name: 'SCmdEditLockControls'),
     (Res: @SCmdSearch; Name: 'SCmdSearch'),
     (Res: @SCmdSearchFind; Name: 'SCmdSearchFind'),
@@ -876,6 +943,12 @@ const
     (Res: @SCmdSearchGoToImplementation; Name: 'SCmdSearchGoToImplementation'),
     (Res: @SCmdSearchGoToLine; Name: 'SCmdSearchGoToLine'),
     (Res: @SCmdSearchFindError; Name: 'SCmdSearchFindError'),
+    (Res: @SCmdMessagesNext; Name: 'SCmdMessagesNext'),
+    (Res: @SCmdMessagesPrevious; Name: 'SCmdMessagesPrevious'),
+    (Res: @SCmdEditorNextChange; Name: 'SCmdEditorNextChange'),
+    (Res: @SCmdEditorPreviousChange; Name: 'SCmdEditorPreviousChange'),
+    (Res: @SCmdEditorGoToUses; Name: 'SCmdEditorGoToUses'),
+    (Res: @SCmdEditorGoToVar; Name: 'SCmdEditorGoToVar'),
     (Res: @SCmdSearchFindClass; Name: 'SCmdSearchFindClass'),
     (Res: @SCmdSearchFindSymbol; Name: 'SCmdSearchFindSymbol'),
     (Res: @SCmdSearchBrowseSymbol; Name: 'SCmdSearchBrowseSymbol'),
@@ -968,6 +1041,7 @@ const
     (Res: @SCmdRefactorExtractMethod; Name: 'SCmdRefactorExtractMethod'),
     (Res: @SCmdRefactorExtractConstant; Name: 'SCmdRefactorExtractConstant'),
     (Res: @SCmdRefactorExtractResourceString; Name: 'SCmdRefactorExtractResourceString'),
+    (Res: @SCmdEditorExtractAllStrings; Name: 'SCmdEditorExtractAllStrings'),
     (Res: @SCmdRefactorSignature; Name: 'SCmdRefactorSignature'),
     (Res: @SCmdRefactorChangeParams; Name: 'SCmdRefactorChangeParams'),
     (Res: @SCmdRefactorConstParameters; Name: 'SCmdRefactorConstParameters'),
@@ -1004,6 +1078,8 @@ const
     (Res: @SCmdProjectFormatSources; Name: 'SCmdProjectFormatSources'),
     (Res: @SCmdProjectCheckSpelling; Name: 'SCmdProjectCheckSpelling'),
     (Res: @SCmdProjectInformation; Name: 'SCmdProjectInformation'),
+    (Res: @SCmdProjectPeInfo; Name: 'SCmdProjectPeInfo'),
+    (Res: @SCmdProjectArchive; Name: 'SCmdProjectArchive'),
     (Res: @SCmdProjectResources; Name: 'SCmdProjectResources'),
     (Res: @SCmdProjectLanguages; Name: 'SCmdProjectLanguages'),
     (Res: @SCmdProjectLanguagesAdd; Name: 'SCmdProjectLanguagesAdd'),
@@ -1060,12 +1136,16 @@ const
     (Res: @SCmdToolsRepository; Name: 'SCmdToolsRepository'),
     (Res: @SCmdToolsTemplateLibraries; Name: 'SCmdToolsTemplateLibraries'),
     (Res: @SCmdToolsImportDelphiSettings; Name: 'SCmdToolsImportDelphiSettings'),
+    (Res: @SCmdOptionsExport; Name: 'SCmdOptionsExport'),
+    (Res: @SCmdOptionsImport; Name: 'SCmdOptionsImport'),
     (Res: @SCmdToolsConfigureTools; Name: 'SCmdToolsConfigureTools'),
     (Res: @SCmdToolsRestartElevated; Name: 'SCmdToolsRestartElevated'),
     (Res: @SCmdWindow; Name: 'SCmdWindow'),
     (Res: @SCmdViewNewEditWindow; Name: 'SCmdViewNewEditWindow'),
     (Res: @SCmdWindowNext; Name: 'SCmdWindowNext'),
     (Res: @SCmdWindowList; Name: 'SCmdWindowList'),
+    (Res: @SCmdWindowSaveFileSet; Name: 'SCmdWindowSaveFileSet'),
+    (Res: @SCmdWindowOpenFileSet; Name: 'SCmdWindowOpenFileSet'),
     (Res: @SCmdHelp; Name: 'SCmdHelp'),
     (Res: @SCmdHelpContents; Name: 'SCmdHelpContents'),
     (Res: @SCmdHelpGettingStarted; Name: 'SCmdHelpGettingStarted'),

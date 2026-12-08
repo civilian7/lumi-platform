@@ -4,6 +4,9 @@
     "tools.configureTools": {
       "description": "Configure Tools"
     },
+    "tools.restartElevated": {
+      "description": "Restart lumiStudio as administrator (UAC), its folder open again; changed files saved first"
+    },
     "tools.debuggerOptions": {
       "description": "Debugger Options"
     },

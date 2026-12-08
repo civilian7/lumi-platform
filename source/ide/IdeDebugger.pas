@@ -10,7 +10,7 @@ uses
   Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, IdeTypes;
+  System.Consts.Core, IdeTypes, IdeElevation;
 {$ENDREGION}
 
 type
@@ -26,7 +26,13 @@ type
     CpuList: TListBox;
     { the debugger (bin\lumidbg): its process, the events its reader thread hands over, the breakpoints
       ("file|line", the file in lower case), where it stopped }
-    Debugger: TProcess;
+    Debugger: TDebuggerLink;
+    { the session's start (its arguments, its program) and whether it was elevated: Windows' "needs elevation" or
+      "access denied" asks for it again elevated, once the failed one has ended }
+    LastDebugArguments: TArray<string>;
+    LastDebugProgram: string;
+    LastDebugElevated: Boolean;
+    ElevationWanted: Boolean;
     { the layout before the debug desktop was put on ('' when it was not) }
     DesktopBeforeDebug: string;
     DebugEvents: TThreadList;
@@ -88,7 +94,7 @@ type
     procedure DebugWatch(const AExpression: string);
     procedure DebugStep(AInto: Boolean);
     { the debugger (lumidbg) with these arguments - run <exe> or attach <id> - its events read }
-    procedure StartDebugger(const AArguments: TArray<string>; const AProgram: string);
+    procedure StartDebugger(const AArguments: TArray<string>; const AProgram: string; AElevated: Boolean = False);
     { Delphi's: a debug session in the Debug Desktop (View > Desktops > Set Debug Desktop) when one is set, the
       layout before it put back when the session ends }
     procedure EnterDebugDesktop;
@@ -335,8 +341,12 @@ begin
   SetEnvironmentVariable('LUMIDBG_CHILDREN', PChar(ChildrenFlag));
 end;
 
-procedure TIdeDebugger.StartDebugger(const AArguments: TArray<string>; const AProgram: string);
+procedure TIdeDebugger.StartDebugger(const AArguments: TArray<string>; const AProgram: string; AElevated: Boolean);
 begin
+  LastDebugArguments := AArguments;
+  LastDebugProgram := AProgram;
+  LastDebugElevated := AElevated;
+  ElevationWanted := False;
   if Shell.Options.EventClearOnRun and Assigned(EventLog) then
     EventLog.Items.Clear;
   ApplyDebuggerEnvironment;
@@ -353,13 +363,28 @@ begin
     Options.Env := Shell.Runner.RunEnvironment + ['LUMIDBG_FOLDER=' + Shell.Runner.RunFolder];
   { the program's log to the IDE (TLogRelay) }
   Options.Env := Options.Env + Shell.ProgramLog.RelayEnvironment;
-  Debugger := TProcess.Create(ExtractFilePath(Lumi) + 'lumidbg.exe', AArguments, Options);
+  if AElevated then
+  begin
+    { the elevated start does not inherit the IDE's environment: its variables go with it }
+    Debugger := TElevatedLink.Create(ExtractFilePath(Lumi) + 'lumidbg.exe', AArguments, Options.Env, GetCurrentDir);
+  end
+  else
+    Debugger := TProcessLink.Create(ExtractFilePath(Lumi) + 'lumidbg.exe', AArguments, Options);
   ThreadList.Items.Clear;
   ThreadNames.Clear;
   ModuleList.Items.Clear;
   Shell.StartLeakReport(AProgram);
   try
-    Debugger.Start;
+    try
+      Debugger.Start;
+    except
+      on E: Exception do
+      begin
+        FreeAndNil(Debugger);
+        Shell.Log(if E is EElevationCancelled then SRes(@SElevateCancelled) else SRes(@SElevateFailed, [E.Message]));
+        Exit;
+      end;
+    end;
   finally
     Shell.Runner.StopLeakReport;
   end;
@@ -418,7 +443,11 @@ begin
   var Chosen := Shell.ChooseFrom(PlainCaption(SRes(@SCmdRunAttach)), Names);
   if (Chosen < 0) or (Chosen > High(Programs)) then
     Exit;
-  StartDebugger(['attach', IntToStr(Programs[Chosen].Id)], Programs[Chosen].FileName);
+  { a program running elevated: only an elevated debugger may attach to it }
+  var Elevated := not IdeIsElevated and ProcessIsElevated(Programs[Chosen].Id);
+  if Elevated and not ConfirmElevation(SRes(@SElevateAttach, [ExtractFileName(Programs[Chosen].FileName)])) then
+    Exit;
+  StartDebugger(['attach', IntToStr(Programs[Chosen].Id)], Programs[Chosen].FileName, Elevated);
 end;
 
 procedure TIdeDebugger.DebugStep(AInto: Boolean);
@@ -465,6 +494,15 @@ begin
         Shell.Log(LastDebugError);
       end;
     end;
+  { the debugger could not start the program or attach without administrator rights: once it has ended, again
+    elevated with the user's consent }
+  if ElevationWanted and (Lines = nil) and not DebugRunning then
+  begin
+    ElevationWanted := False;
+    var Message_ := if (Length(LastDebugArguments) > 0) and (LastDebugArguments[0] = 'attach') then @SElevateAttach else @SElevateDebug;
+    if ConfirmElevation(SRes(Message_, [ExtractFileName(LastDebugProgram)])) then
+      StartDebugger(LastDebugArguments, LastDebugProgram, True);
+  end;
 end;
 
 procedure TIdeDebugger.DebugEvent(const ALine: string);
@@ -722,7 +760,12 @@ begin
         Shell.Log(SRes(@SDebugException, [Event.S['code'], Event.S['address']]));
     end
     else if Kind = 'error' then
-      Shell.Log(Event.S['message'])
+    begin
+      Shell.Log(Event.S['message']);
+      { Windows: the program needs elevation (740), or it runs elevated (5, attach) - asked when it has ended }
+      if ((Event.I['code'] = 740) or (Event.I['code'] = 5)) and not LastDebugElevated and not IdeIsElevated then
+        ElevationWanted := True;
+    end
     else if Kind = 'profile' then
     begin
       Shell.Runner.ProfileEvents.Add(ALine);

@@ -738,6 +738,7 @@ Arguments: `name: type`, `?` when optional.
 | `tools.options` | Options |  |  |
 | `tools.packageManager` | Package Manager |  |  |
 | `tools.repository` | Repository |  |  |
+| `tools.restartElevated` | Restart lumiStudio as administrator (UAC), its folder open again; changed files saved first |  |  |
 | `tools.templateLibraries` | Template Libraries |  |  |
 
 ## view

@@ -5,6 +5,8 @@
     lumidbg lines <exe> [file:line]   the line table: a line's addresses, or a summary
     lumidbg run <exe> [args...]       the program under the debugger; commands on stdin, events on stdout,
                                       one JSON object a line
+    lumidbg --elevated <file> run|attach ...   started with administrator rights by the IDE: its pipes, folder and
+                                      environment in the file (TakeElevatedStart)
     lumidbg attach <process id>       a running program (Run | Attach to Process): the same commands and
                                       events (no output: its stdout is its own); {"cmd":"detach"} leaves it running
 
@@ -35,6 +37,63 @@ function DebugActiveProcessStop(dwProcessId: DWORD): BOOL; stdcall; external 'ke
 function DebugSetProcessKillOnExit(KillOnExit: BOOL): BOOL; stdcall; external 'kernel32' name 'DebugSetProcessKillOnExit';
 function GetThreadDescription(hThread: THandle; out ppszThreadDescription: PWideChar): HRESULT; stdcall;
   external 'kernel32' name 'GetThreadDescription';
+
+var
+  { an elevated start (lumidbg --elevated <file> run ...): the two arguments in front; the IDE's pipe of commands
+    (read directly: Input keeps reading its own handle) }
+  ArgShift: Integer;
+  CommandPipe: THandle;
+
+function Arg(AIndex: Integer): string;
+begin
+  Result := if AIndex = 0 then ParamStr(0) else ParamStr(AIndex + ArgShift);
+end;
+
+function ArgCount: Integer;
+begin
+  Result := ParamCount - ArgShift;
+end;
+
+{ Started with administrator rights by the IDE (UAC: ShellExecuteEx, no pipes of its own, not the IDE's environment):
+  the file's first line names the IDE's pipes (<name>-in its commands, <name>-out the events), the second the working
+  folder, the others the IDE's environment (NAME=VALUE). Input and Output are the pipes from then on. The file is
+  deleted. False: no such start or the pipes are not there }
+function TakeElevatedStart: Boolean;
+begin
+  Result := True;
+  if (ParamCount < 2) or (ParamStr(1) <> '--elevated') then
+    Exit;
+  ArgShift := 2;
+  var Settings := TStringList.Create;
+  try
+    try
+      Settings.LoadFromFile(ParamStr(2), TEncoding.UTF8);
+    except
+      Exit(False);
+    end;
+    DeleteFile(ParamStr(2));
+    if Settings.Count < 2 then
+      Exit(False);
+    for var Index := 2 to Settings.Count - 1 do
+    begin
+      var Equals := Pos('=', Settings[Index]);
+      if Equals > 1 then
+        SetEnvironmentVariableW(PWideChar(UnicodeString(Copy(Settings[Index], 1, Equals - 1))),
+          PWideChar(UnicodeString(Copy(Settings[Index], Equals + 1, MaxInt))));
+    end;
+    if Settings[1] <> '' then
+      SetCurrentDir(Settings[1]);
+    { two pipes: one handle read and written by two threads would wait on itself }
+    var Commands_ := CreateFileW(PWideChar(UnicodeString(Settings[0] + '-in')), GENERIC_READ, 0, nil, OPEN_EXISTING, 0, 0);
+    var Events_ := CreateFileW(PWideChar(UnicodeString(Settings[0] + '-out')), GENERIC_WRITE, 0, nil, OPEN_EXISTING, 0, 0);
+    if (Commands_ = INVALID_HANDLE_VALUE) or (Events_ = INVALID_HANDLE_VALUE) then
+      Exit(False);
+    CommandPipe := Commands_;
+    TextRec(Output).Handle := Events_;
+  finally
+    Settings.Free;
+  end;
+end;
 
 type
   TBreakpoint = record
@@ -137,24 +196,59 @@ begin
   end;
 end;
 
-procedure EmitError(const AText: string);
+{ ACode: Windows' error (740 the program needs elevation, 5 access denied - the IDE asks to start elevated) }
+procedure EmitError(const AText: string; ACode: Cardinal = 0);
 begin
-  Emit(JsonObjectOf(['event', 'error', 'message', AText]));
+  var Event := JsonObjectOf(['event', 'error', 'message', AText]);
+  if ACode <> 0 then
+    Event.I['code'] := ACode;
+  Emit(Event);
 end;
 
 procedure TCommandReader.Execute;
-begin
-  var Line: string;
-  while not Terminated and not EOF(Input) do
+
+  procedure Take(const ALine: string);
   begin
-    ReadLn(Line);
-    if Trim(Line) = '' then
-      Continue;
+    if Trim(ALine) = '' then
+      Exit;
     var List := Commands.LockList;
     try
-      List.Add(Pointer(NewStr(Line)));
+      List.Add(Pointer(NewStr(ALine)));
     finally
       Commands.UnlockList;
+    end;
+  end;
+
+begin
+  if CommandPipe <> 0 then
+  begin
+    { the IDE's pipe: UTF-8 lines }
+    var Pending: RawByteString := '';
+    var Buffer: array[0..4095] of AnsiChar;
+    var Done: DWORD := 0;
+    while not Terminated and ReadFile(CommandPipe, Buffer[0], SizeOf(Buffer), Done, nil) and (Done > 0) do
+    begin
+      var Chunk: RawByteString;
+      SetString(Chunk, PAnsiChar(@Buffer[0]), Done);
+      Pending := Pending + Chunk;
+      var Ending := Pos(#10, Pending);
+      while Ending > 0 do
+      begin
+        var Line: RawByteString := Copy(Pending, 1, Ending - 1);
+        SetCodePage(Line, CP_UTF8, False);
+        Delete(Pending, 1, Ending);
+        Take(string(UTF8String(Line)));
+        Ending := Pos(#10, Pending);
+      end;
+    end;
+  end
+  else
+  begin
+    var Line: string;
+    while not Terminated and not EOF(Input) do
+    begin
+      ReadLn(Line);
+      Take(Line);
     end;
   end;
   { stdin gone: stop }
@@ -2575,12 +2669,12 @@ end;
 
 procedure RunProgram(AFirst: Integer = 2);
 begin
-  var Exe := ExpandFileName(ParamStr(AFirst));
+  var Exe := ExpandFileName(Arg(AFirst));
   if not LoadProgramLines(Lines, Exe) then
     EmitError('no line information in ' + Exe + ' (build with "debugInfo": true)');
   var CommandLine := '"' + Exe + '"';
-  for var Index := AFirst + 1 to ParamCount do
-    CommandLine := CommandLine + ' "' + ParamStr(Index) + '"';
+  for var Index := AFirst + 1 to ArgCount do
+    CommandLine := CommandLine + ' "' + Arg(Index) + '"';
   { its stdout and stderr: a pipe of its own (the debugger's stdout carries only events) }
   var Security: TSecurityAttributes;
   Security.nLength := SizeOf(Security);
@@ -2608,7 +2702,8 @@ begin
   if not CreateProcessW(PWideChar(UnicodeString(Exe)), PWideChar(WideLine), nil, nil, True, (if FollowChildren then DEBUG_PROCESS else DEBUG_ONLY_THIS_PROCESS) or CREATE_NO_WINDOW,
     nil, PWideChar(UnicodeString(Folder)), StartInfo, ProcessInfo) then
   begin
-    EmitError('cannot start ' + Exe + ': ' + SysErrorMessage(GetLastError));
+    var StartError := GetLastError;
+    EmitError('cannot start ' + Exe + ': ' + SysErrorMessage(StartError), StartError);
     ExitCode := 1;
     Exit;
   end;
@@ -2637,7 +2732,7 @@ end;
 
 procedure AttachProgram;
 begin
-  ProcessId := StrToIntDef(ParamStr(2), 0);
+  ProcessId := StrToIntDef(Arg(2), 0);
   { its program file: the line information }
   var Exe := '';
   var Handle := OpenProcess($1000 { PROCESS_QUERY_LIMITED_INFORMATION }, False, ProcessId);
@@ -2651,7 +2746,7 @@ begin
   end;
   if Exe = '' then
   begin
-    EmitError('no process ' + ParamStr(2));
+    EmitError('no process ' + Arg(2));
     ExitCode := 1;
     Exit;
   end;
@@ -2659,7 +2754,8 @@ begin
     EmitError('no line information in ' + Exe + ' (build with "debugInfo": true)');
   if not DebugActiveProcess(ProcessId) then
   begin
-    EmitError('cannot attach to ' + ParamStr(2) + ': ' + SysErrorMessage(GetLastError));
+    var AttachError := GetLastError;
+    EmitError('cannot attach to ' + Arg(2) + ': ' + SysErrorMessage(AttachError), AttachError);
     ExitCode := 1;
     Exit;
   end;
@@ -2672,16 +2768,16 @@ end;
 
 procedure ShowLines;
 begin
-  var Exe := ExpandFileName(ParamStr(2));
+  var Exe := ExpandFileName(Arg(2));
   if not LoadProgramLines(Lines, Exe) then
   begin
     EmitError('no line information in ' + Exe);
     ExitCode := 1;
     Exit;
   end;
-  if ParamCount >= 3 then
+  if ArgCount >= 3 then
   begin
-    var Spec := ParamStr(3);
+    var Spec := Arg(3);
     var Colon := LastDelimiter(':', Spec);
     var Actual: Integer;
     var Addresses := Lines.AddressesOf(Copy(Spec, 1, Colon - 1), StrToIntDef(Copy(Spec, Colon + 1, MaxInt), 0), Actual);
@@ -2708,13 +2804,13 @@ end;
   program or this tool (bin); its event has the module's path too }
 procedure ShowWhere;
 begin
-  var Exe := ExpandFileName(ParamStr(2));
+  var Exe := ExpandFileName(Arg(2));
   var ExeLines := LoadProgramLines(Lines, Exe);
   var Tables := TDictionary<string, TLineTable>.Create;
   try
-    for var Index := 3 to ParamCount do
+    for var Index := 3 to ArgCount do
     begin
-      var Argument := ParamStr(Index);
+      var Argument := Arg(Index);
       var Table: TLineTable := if ExeLines then Lines else nil;
       var ModulePath := '';
       var OffsetText := Argument;
@@ -2783,6 +2879,11 @@ begin
 end;
 
 begin
+  if not TakeElevatedStart then
+  begin
+    ExitCode := 3;
+    Exit;
+  end;
   { the debugged program uses the packages and native libraries of bin (this tool's folder) }
   SetEnvironmentVariableW('PATH', PWideChar(UnicodeString(ExtractFilePath(ParamStr(0)) + ';' + GetEnvironmentVariable('PATH'))));
   Commands := TThreadList.Create;
@@ -2799,13 +2900,13 @@ begin
   RequestedBreaks := TStringList.Create;
   FollowChildren := GetEnvironmentVariable('LUMIDBG_CHILDREN') = '1';
   try
-    if (ParamCount >= 2) and (ParamStr(1) = 'lines') then
+    if (ArgCount >= 2) and (Arg(1) = 'lines') then
       ShowLines
-    else if (ParamCount >= 2) and (ParamStr(1) = 'where') then
+    else if (ArgCount >= 2) and (Arg(1) = 'where') then
       ShowWhere
-    else if (ParamCount >= 2) and (ParamStr(1) = 'run') then
+    else if (ArgCount >= 2) and (Arg(1) = 'run') then
       RunProgram
-    else if (ParamCount >= 2) and (ParamStr(1) = 'profile') then
+    else if (ArgCount >= 2) and (Arg(1) = 'profile') then
     begin
       { lumidbg profile <program> <arguments>: run to its end (or "stop"), the sampled routines and lines (profile
         events before exited) }
@@ -2814,7 +2915,7 @@ begin
       timeBeginPeriod(1);
       RunProgram;
     end
-    else if (ParamCount >= 3) and (ParamStr(1) = 'cover') then
+    else if (ArgCount >= 3) and (Arg(1) = 'cover') then
     begin
       { lumidbg cover <folder;folder...> <program> <arguments>: run to its end, each line of those folders' files that
         ran (coverage events before exited) }
@@ -2822,13 +2923,13 @@ begin
       CoverLines.Sorted := True;
       CoverHits := TStringList.Create;
       CoverHits.Sorted := True;
-      for var Folder in ParamStr(2).Split([';']) do
+      for var Folder in Arg(2).Split([';']) do
         if Folder <> '' then
           CoverFolders := CoverFolders + [LowerCase(IncludeTrailingPathDelimiter(ExpandFileName(Folder)))];
-      CoverProgram := ExpandFileName(ParamStr(3));
+      CoverProgram := ExpandFileName(Arg(3));
       RunProgram(3);
     end
-    else if (ParamCount >= 2) and (ParamStr(1) = 'attach') then
+    else if (ArgCount >= 2) and (Arg(1) = 'attach') then
       AttachProgram
     else
     begin

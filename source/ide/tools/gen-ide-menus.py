@@ -316,6 +316,8 @@ tools|도구(&T)|&Tools|
   tools.importDelphiSettings|델파이 설정 가져오기(&D)...|Import &Delphi Settings...|
   -
   tools.configureTools|도구 구성(&C)...|&Configure Tools...|
+  -
+  tools.restartElevated|관리자 권한으로 다시 시작(&A)|Restart as &Administrator|
 window|창(&W)|&Window|
   view.newEditWindow|새 편집 창(&E)|New &Edit Window|
   -

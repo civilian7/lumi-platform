@@ -262,6 +262,7 @@ resourcestring
   SCmdToolsTemplateLibraries = '템플릿 라이브러리(&L)...';
   SCmdToolsImportDelphiSettings = '델파이 설정 가져오기(&D)...';
   SCmdToolsConfigureTools = '도구 구성(&C)...';
+  SCmdToolsRestartElevated = '관리자 권한으로 다시 시작(&A)';
   SCmdWindow = '창(&W)';
   SCmdViewNewEditWindow = '새 편집 창(&E)';
   SCmdWindowNext = '다음 창(&N)';
@@ -290,7 +291,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..315] of TMenuEntry = (
+  MenuEntries: array[0..317] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -593,6 +594,8 @@ const
     (Level: 1; Id: 'tools.importDelphiSettings'; Title: @SCmdToolsImportDelphiSettings; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.configureTools'; Title: @SCmdToolsConfigureTools; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'tools.restartElevated'; Title: @SCmdToolsRestartElevated; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'window'; Title: @SCmdWindow; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'view.newEditWindow'; Title: @SCmdViewNewEditWindow; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
@@ -809,7 +812,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..258] of TResStringItem = (
+  IdeMenuItems: array[0..259] of TResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -1058,6 +1061,7 @@ const
     (Res: @SCmdToolsTemplateLibraries; Name: 'SCmdToolsTemplateLibraries'),
     (Res: @SCmdToolsImportDelphiSettings; Name: 'SCmdToolsImportDelphiSettings'),
     (Res: @SCmdToolsConfigureTools; Name: 'SCmdToolsConfigureTools'),
+    (Res: @SCmdToolsRestartElevated; Name: 'SCmdToolsRestartElevated'),
     (Res: @SCmdWindow; Name: 'SCmdWindow'),
     (Res: @SCmdViewNewEditWindow; Name: 'SCmdViewNewEditWindow'),
     (Res: @SCmdWindowNext; Name: 'SCmdWindowNext'),

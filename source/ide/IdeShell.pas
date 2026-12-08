@@ -17,7 +17,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeFormSearch, IdeStructSearch, IdeSpell, IdeDiagTools, IdeHeapSnapshots, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  IdeCommands, IdeDebugger, IdeProgramLog, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight, IdeXmlDoc,
+  IdeCommands, IdeDebugger, IdeProgramLog, IdeElevation, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight, IdeXmlDoc,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
   IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi, IdeDesignApi;
 {$ENDREGION}
@@ -961,6 +961,9 @@ type
     function OpenFile(const AFileName: string): TCodeEditor;
     function ActiveEditor: TCodeEditor;
     procedure SaveActive;
+    { a code editor's text to its file; a file this user may not write (Program Files) with administrator rights,
+      the user consenting (IdeElevation) - EAbort when not }
+    procedure SaveEditorFile(AEditor: TCodeEditor; const APath: string);
     { what shows around the editor: no Code/Design line on the Welcome Page, no bottom dock without a
       project (Delphi) }
     procedure UpdateChrome;
@@ -3000,7 +3003,8 @@ end;
 
 procedure TIdeShell.ApplyLanguage;
 begin
-  Caption := SRes(@SShellCaption);
+  { Delphi's: an IDE running elevated says so in its title }
+  Caption := SRes(@SShellCaption) + (if IdeIsElevated then SRes(@SShellCaptionAdmin) else '');
   UpdateTitleBar;
   if Assigned(StartPage.WelcomeTab) then
   begin
@@ -4287,6 +4291,25 @@ begin
   Router.Route('tools.formatterOptions', procedure begin Settings.OptionsDialog(4); end);
   Router.Route('tools.debuggerOptions', procedure begin Settings.OptionsDialog(5); end);
   Router.Route('tools.configureTools', procedure begin ConfigureToolsDialog; end);
+  Router.Route('tools.restartElevated', procedure
+    begin
+      { the IDE cannot be elevated where it runs: an elevated one with this folder, then this one closes }
+      if IdeIsElevated or not ConfirmElevation(SRes(@SElevateRestart)) then
+        Exit;
+      SaveAll;
+      try
+        var ProcessId: Cardinal;
+        var Started := StartElevated(ParamStr(0), if FFolder <> '' then [FFolder] else [], GetCurrentDir, ProcessId);
+        CloseHandle(Started);
+      except
+        on E: Exception do
+        begin
+          Log(if E is EElevationCancelled then SRes(@SElevateCancelled) else SRes(@SElevateFailed, [E.Message]));
+          Exit;
+        end;
+      end;
+      Close;
+    end);
   Router.Route('project.resources', procedure begin ProjectArea.ResourcesDialog; end);
   Router.Route('tools.language.korean', procedure begin SetLanguage('ko'); end);
 
@@ -4633,7 +4656,7 @@ begin
       RemoveEmptyHandlers(TCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
       FormatOnSave(TCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
     begin
-      TCodeEditor(Tabs.Pages[Index].Controls[0]).SaveToFile(Tabs.Pages[Index].Hint);
+      SaveEditorFile(TCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
       EmitEvent('module.saved', ['path', Tabs.Pages[Index].Hint]);
       FormDesigner.FileSaved(Tabs.Pages[Index].Hint);
     end;
@@ -10603,7 +10626,7 @@ begin
   if not Assigned(Editor) then
     Exit;
   FormatOnSave(Editor, Tabs.ActivePage.Hint);
-  Editor.SaveToFile(Tabs.ActivePage.Hint);
+  SaveEditorFile(Editor, Tabs.ActivePage.Hint);
   EmitEvent('module.saved', ['path', Tabs.ActivePage.Hint]);
   FormDesigner.FileSaved(Tabs.ActivePage.Hint);
   { the counts again (the saved code is what they count) }
@@ -10613,6 +10636,43 @@ begin
   Git.GitRefresh;
   if SameText(Tabs.ActivePage.Hint, StartPage.WelcomeUserFile) then
     StartPage.FillWelcome;
+end;
+
+procedure TIdeShell.SaveEditorFile(AEditor: TCodeEditor; const APath: string);
+begin
+  try
+    AEditor.SaveToFile(APath);
+  except
+    on E: Exception do
+    begin
+      if not NeedsElevationToWrite(APath) then
+        raise;
+      if not ConfirmElevation(SRes(@SElevateSave, [APath])) then
+        Abort;
+      { the text as the save would write it; the editor saved once it is there }
+      var Stream := TMemoryStream.Create;
+      try
+        AEditor.SaveToStream(Stream, nil, False);
+        var Bytes: TBytes;
+        SetLength(Bytes, Stream.Size);
+        if Stream.Size > 0 then
+          Move(Stream.Memory^, Bytes[0], Stream.Size);
+        try
+          WriteFileElevated(APath, Bytes);
+        except
+          on Failure: Exception do
+          begin
+            Log(if Failure is EElevationCancelled then SRes(@SElevateCancelled) else SRes(@SElevateFailed, [Failure.Message]));
+            Abort;
+          end;
+        end;
+        Stream.Clear;
+        AEditor.SaveToStream(Stream);
+      finally
+        Stream.Free;
+      end;
+    end;
+  end;
 end;
 
 { the active tab closed - a changed file asked about first; False when cancelled }
@@ -10685,7 +10745,7 @@ begin
     SaveDialog.FileName := ExtractFileName(Tabs.ActivePage.Hint);
     if not SaveDialog.Execute(Handle) then
       Exit;
-    Editor.SaveToFile(SaveDialog.FileName);
+    SaveEditorFile(Editor, SaveDialog.FileName);
     Tabs.ActivePage.Hint := SaveDialog.FileName;
     Tabs.ActivePage.Caption := ExtractFileName(SaveDialog.FileName);
     Log(SRes(@SLogSave, [ExtractFileName(SaveDialog.FileName)]));

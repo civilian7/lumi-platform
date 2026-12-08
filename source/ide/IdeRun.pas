@@ -10,7 +10,7 @@ uses
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, IdeTypes;
+  System.Consts.Core, IdeTypes, IdeElevation;
 {$ENDREGION}
 
 type
@@ -24,6 +24,9 @@ type
       self-test's) }
     constructor Create(const AProgram: string; const AArguments: TArray<string>; const AFolder: string;
       const AEnvironment: TArray<string> = nil; AHidden: Boolean = False);
+    { started with administrator rights (UAC; not the IDE's environment, so no program log);
+      EElevationCancelled when the user says no }
+    constructor CreateElevated(const AProgram: string; const AArguments: TArray<string>; const AFolder: string);
     destructor Destroy; override;
     function Running: Boolean;
     function ExitCode: Integer;
@@ -145,10 +148,22 @@ begin
     Flags := Flags or CREATE_UNICODE_ENVIRONMENT;
   if not CreateProcessW(nil, PWideChar(CommandLine), nil, nil, False, Flags,
     if Block <> '' then PWideChar(Block) else nil, PWideChar(AFolder), Startup, Started) then
-    RaiseLastOSError;
+  begin
+    var Error := GetLastError;
+    { its manifest asks for administrator rights: the caller asks the user }
+    if Error = ERROR_ELEVATION_REQUIRED then
+      raise EElevationRequired.Create(SysErrorMessage(Error));
+    RaiseLastOSError(Error);
+  end;
   CloseHandle(Started.hThread);
   FProcess := Started.hProcess;
   FProcessId := Started.dwProcessId;
+end;
+
+constructor TStartedProgram.CreateElevated(const AProgram: string; const AArguments: TArray<string>; const AFolder: string);
+begin
+  inherited Create;
+  FProcess := StartElevated(AProgram, AArguments, AFolder, FProcessId);
 end;
 
 destructor TStartedProgram.Destroy;
@@ -459,8 +474,26 @@ begin
   end;
   Shell.StartLeakReport(Target);
   try
-    Running := TStartedProgram.Create(Target, SplitArguments(RunParameters), RunFolder,
-      RunEnvironment + Shell.ProgramLog.RelayEnvironment);
+    try
+      Running := TStartedProgram.Create(Target, SplitArguments(RunParameters), RunFolder,
+        RunEnvironment + Shell.ProgramLog.RelayEnvironment);
+    except
+      on EElevationRequired do
+      begin
+        { its manifest asks for administrator rights: with the user's consent, elevated }
+        if not ConfirmElevation(SRes(@SElevateRun, [ExtractFileName(Target)])) then
+          Exit;
+        try
+          Running := TStartedProgram.CreateElevated(Target, SplitArguments(RunParameters), RunFolder);
+        except
+          on E: Exception do
+          begin
+            Shell.Log(if E is EElevationCancelled then SRes(@SElevateCancelled) else SRes(@SElevateFailed, [E.Message]));
+            Exit;
+          end;
+        end;
+      end;
+    end;
     Shell.DiagTools.Attach(Running.ProcessID, Target);
   finally
     StopLeakReport;

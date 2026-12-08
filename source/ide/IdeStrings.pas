@@ -751,6 +751,15 @@ resourcestring
   SMenuKorean = '한국어';
   SMenuEnglish = 'English';
   SLogTerminalMissing = '터미널을 열 수 없습니다: sc_shell.dll 이 없습니다';
+  SElevateDebug = '%s 은(는) 관리자 권한이 필요합니다. 관리자 권한으로 디버그할까요?';
+  SElevateAttach = '%s 은(는) 관리자 권한으로 실행 중입니다. 관리자 권한으로 붙일까요?';
+  SElevateRun = '%s 은(는) 관리자 권한이 필요합니다. 관리자 권한으로 실행할까요? 프로그램 로그는 받지 못합니다.';
+  SElevateSave = '%s 에 쓸 권한이 없습니다. 관리자 권한으로 저장할까요?';
+  SElevateRestart = 'lumiStudio 를 관리자 권한으로 다시 시작할까요? 바뀐 파일은 저장합니다.';
+  SElevateCancelled = '관리자 권한을 받지 못해 취소했습니다';
+  SElevateFailed = '관리자 권한으로 하지 못했습니다: %s';
+  SElevateNoDebugger = '관리자 권한의 디버거가 연결되지 않았습니다';
+  SShellCaptionAdmin = ' (관리자)';
 
 { the system's UI language as a language code: 'ko' for Korean, else 'en' }
 function SystemLanguageCode: string;
@@ -771,7 +780,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..736] of TResStringItem = (
+  IdeStringItems: array[0..745] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1508,7 +1517,16 @@ const
     (Res: @SLogRunBusy; Name: 'SLogRunBusy'),
     (Res: @SLogReset; Name: 'SLogReset'),
     (Res: @SPromptLineNumber; Name: 'SPromptLineNumber'),
-    (Res: @SAskSave; Name: 'SAskSave'));
+    (Res: @SAskSave; Name: 'SAskSave'),
+    (Res: @SElevateDebug; Name: 'SElevateDebug'),
+    (Res: @SElevateAttach; Name: 'SElevateAttach'),
+    (Res: @SElevateRun; Name: 'SElevateRun'),
+    (Res: @SElevateSave; Name: 'SElevateSave'),
+    (Res: @SElevateRestart; Name: 'SElevateRestart'),
+    (Res: @SElevateCancelled; Name: 'SElevateCancelled'),
+    (Res: @SElevateFailed; Name: 'SElevateFailed'),
+    (Res: @SElevateNoDebugger; Name: 'SElevateNoDebugger'),
+    (Res: @SShellCaptionAdmin; Name: 'SShellCaptionAdmin'));
 
 function IdeText(const AName: string): string;
 begin

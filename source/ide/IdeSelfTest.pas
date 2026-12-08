@@ -31,7 +31,7 @@ uses
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions, IdeRun,
   Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, IdeFormDesigner, System.Log, System.Log.Relay, System.ExceptionReport, System.Process,
-  System.Inspector.Attributes, Vcl.Inspector.Rtti;
+  System.Inspector.Attributes, Vcl.Inspector.Rtti, IdeElevation;
 {$ENDREGION}
 
 type
@@ -636,6 +636,60 @@ begin
     Check('debugger: the program''s log (TLogRelay to the IDE''s pipe)', RelaySeen and
       LogAnswer.Contains('"text":"relayed to the IDE"') and (Shell.ProgramLog.Viewer.EntryCount > 0),
       string.Join(' ', RelayEnvironment) + ' / ' + LogAnswer);
+    { administrator rights: the elevated debugger's way (lumidbg --elevated: its pipes, folder and environment in a
+      file) without UAC (LUMI_ELEVATE_VERB=open) - a program run to its end; a file the user may not write is found,
+      and when the user says no nothing is written }
+    SetEnvironmentVariable('LUMI_ELEVATE_VERB', 'open');
+    var ElevatedEvents := '';
+    var ElevatedLink := TElevatedLink.Create(ExtractFilePath(GetEnvironmentVariable('LUMI')) + 'lumidbg.exe',
+      ['run', GetEnvironmentVariable('ComSpec'), '/c', 'exit'], ['LUMI_SELFTEST_ELEVATED=1'], GetCurrentDir);
+    try
+      try
+        ElevatedLink.Start;
+        var ElevatedLine: string;
+        var ElevatedReady := False;
+        while ElevatedLink.ReadLine(ElevatedLine) do
+        begin
+          ElevatedEvents := ElevatedEvents + ElevatedLine + ' ';
+          if not ElevatedReady and ElevatedLine.Contains('"event":"ready"') then
+          begin
+            ElevatedReady := True;
+            ElevatedLink.Write('{"cmd":"continue"}' + #10);
+          end;
+          if ElevatedLine.Contains('"event":"exited"') then
+            Break;
+        end;
+      except
+        on E: Exception do
+          ElevatedEvents := ElevatedEvents + E.Message;
+      end;
+    finally
+      ElevatedLink.Free;
+      SetEnvironmentVariable('LUMI_ELEVATE_VERB', nil);
+    end;
+    var ElevatedReadySeen := ElevatedEvents.Contains('"event":"ready"');
+    var ElevatedEnded := ElevatedEvents.Contains('"event":"exited"');
+    Check('administrator rights: the elevated debugger on its pipes (its commands and events)', ElevatedReadySeen and
+      ElevatedEnded, $'{ElevatedReadySeen} {ElevatedEnded} ' +
+      Copy(ElevatedEvents, Max(1, Length(ElevatedEvents) - 400), 401));
+    var ProtectedFile := TPath.Combine(GetEnvironmentVariable('SystemRoot'), 'lumi-selftest.pas');
+    var ProtectedFound := IdeIsElevated or NeedsElevationToWrite(ProtectedFile);
+    var WritableFound := NeedsElevationToWrite(TPath.Combine(TPath.GetTempPath, 'lumi-selftest-elevation.pas'));
+    var DeclinedQuietly := IdeIsElevated;
+    var ElevationEditor := Shell.EditorForFile(MainFile);
+    if not IdeIsElevated and Assigned(ElevationEditor) then
+    begin
+      ElevationAnswer := 2;
+      try
+        Shell.SaveEditorFile(ElevationEditor, ProtectedFile);
+      except
+        on EAbort do
+          DeclinedQuietly := ElevationAsked.Contains(ProtectedFile) and not FileExists(ProtectedFile);
+      end;
+      ElevationAnswer := 0;
+    end;
+    Check('administrator rights: a save where the user may not write, the user saying no', ProtectedFound and
+      not WritableFound and DeclinedQuietly, $'{ProtectedFound} {WritableFound} {DeclinedQuietly} [{ElevationAsked}]');
     { Import Delphi Settings: the newest BDS key's values (a test's lines, Delphi 13's names) - the editor's font,
       size, Pascal tab width, the designer's, the theme, the user's own tools (not Delphi's @(IDE, ...)), the
       closed projects; over the options only the parts asked for }

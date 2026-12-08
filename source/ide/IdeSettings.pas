@@ -292,6 +292,8 @@ type
     Tree: TTreeView;
     Pages: TArray<TPanel>;
     procedure TreeSelected(Sender: TObject);
+    { the tree's OnNodeSelected (a click, the arrow keys: OnSelectionChange is a multi-select tree's only) }
+    procedure NodeSelected(ANode: TTreeNode);
   end;
 
   { Project Options > Hints and Warnings: the compiler's messages (data\compiler-messages.json beside the IDE), each
@@ -570,6 +572,11 @@ begin
     SetString(Result, PWideChar(@Buffer[0]), Length_ - 1)
   else
     Result := IntToStr(ALanguage);
+end;
+
+procedure TOptionsPages.NodeSelected(ANode: TTreeNode);
+begin
+  TreeSelected(Tree);
 end;
 
 procedure TOptionsPages.TreeSelected(Sender: TObject);
@@ -1675,7 +1682,10 @@ begin
         LanguageTabBox.Value := LanguageWidths[LanguageShown];
         TabCharBox.Checked := LanguageTabChars[LanguageShown];
       end);
-    Holder.Tree.OnSelectionChange := Holder.TreeSelected;
+    Holder.Tree.OnNodeSelected := Holder.NodeSelected;
+    { the page shown has its node chosen in the tree (the first one too) }
+    if (APage = 0) and (Holder.Tree.RootNodes.Count > 0) then
+      Holder.Tree.SelectNode(TTreeNode(Holder.Tree.RootNodes[0]));
     if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
     begin
       Holder.Tree.SelectNode(TTreeNode(Holder.Tree.RootNodes[APage]));
@@ -1881,7 +1891,7 @@ begin
     EnsureProjectDefaults
   else
     Shell.ProjectArea.EnsureConfigurations(AFolder);
-  var Caption := if Defaults then PlainCaption(SRes(@SCmdProjectDefaultOptions)) else
+  var Caption := if Defaults then SRes(@SProjectDefaultOptions) else
     SRes(@SProjectOptionsFor, [ExtractFileName(ExcludeTrailingPathDelimiter(AFolder))]);
   var Dialog := Shell.ModalDialog(Caption, 980, 500);
   try
@@ -2404,7 +2414,10 @@ begin
         Changes := Changes + [Change];
         ShowActive();
       end);
-    Holder.Tree.OnSelectionChange := Holder.TreeSelected;
+    Holder.Tree.OnNodeSelected := Holder.NodeSelected;
+    { the page shown has its node chosen in the tree (the first one too) }
+    if (APage = 0) and (Holder.Tree.RootNodes.Count > 0) then
+      Holder.Tree.SelectNode(TTreeNode(Holder.Tree.RootNodes[0]));
     if APage > 0 then
       for var Index := 0 to Holder.Tree.RootNodes.Count - 1 do
         if TTreeNode(Holder.Tree.RootNodes[Index]).Hint = IntToStr(APage) then
@@ -2508,8 +2521,6 @@ begin
         if Listed or not SameDetails(State.Values[Index], State.Initial[Index]) then
           Shell.ProjectArea.WriteProjectDetails(AFolder, State.Values[Index], State.Names[Index]);
       end;
-      if not Defaults then
-        Shell.ProjectArea.UpdateConfigurationMenu;
     end;
     { the other target: what was typed here written, then the window shows that folder's }
     var NextFolder := '';

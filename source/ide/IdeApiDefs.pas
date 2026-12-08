@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..585] of TApiMethod = (
+  Methods: array[0..587] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -396,12 +396,16 @@ const
     (Id: 'form.getProperty'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
       's unit ('''' or none: the one in front)"},"component":{"type":"string","description":"'''' the form"},"p' +
       'roperty":{"type":"string"}},"required":["property"]}'),
+    (Id: 'form.namingRules'; Schema: ''),
     (Id: 'form.open'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
       's unit ('''' or none: the one in front)"}},"required":["path"]}'),
     (Id: 'form.paste'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
       's unit ('''' or none: the one in front)"},"text":{"type":"string"}},"required":["text"]}'),
     (Id: 'form.properties'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
       's unit ('''' or none: the one in front)"},"component":{"type":"string","description":"'''' the form"}}}'),
+    (Id: 'form.renameComponent'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form (its .form or unit); ' +
+      'none: the one in front"},"name":{"type":"string"},"newName":{"type":"string"}},"required":["name","n' +
+      'ewName"]}'),
     (Id: 'form.select'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
       's unit ('''' or none: the one in front)"},"names":{"type":"array","items":{"type":"string"}}},"require' +
       'd":["names"]}'),

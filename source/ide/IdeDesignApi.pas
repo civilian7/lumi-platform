@@ -26,7 +26,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.TypInfo, System.Variants, System.Math, System.StrUtils, System.Generics.Collections, System.Generics.Defaults,
+  System.TypInfo, System.Variants, System.Math, System.IOUtils, System.StrUtils, System.Generics.Collections, System.Generics.Defaults,
   Vcl.Base.Controls, Vcl.Designer, System.JsonDataObjects, Vcl.Commands, Vcl.Events, Vcl.IdeServices, Vcl.PageControl, Vcl.Lang,
   IdeTypes, IdeStrings, IdeShell, IdeFormDesigner;
 {$ENDREGION}
@@ -176,9 +176,147 @@ begin
   end;
 end;
 
-function CheckForm(ASurface: TComponent): TArray<TFormFinding>;
+const
+  { the prefixes a project's .lumi\naming.json starts from (its "prefixes" put over them): class -> prefix; a class
+    not here takes its nearest ancestor's }
+  DefaultNamePrefixes: array[0..39] of string = (
+    'TButton=btn', 'TBitBtn=btn', 'TSpeedButton=sbtn', 'TEdit=edt', 'TMaskEdit=edt', 'TMemo=mmo', 'TRichEdit=red',
+    'TLabel=lbl', 'TCheckBox=chk', 'TRadioButton=rb', 'TRadioGroup=rg', 'TComboBox=cbo', 'TListBox=lst',
+    'TListView=lv', 'TTreeView=tv', 'TPanel=pnl', 'TGroupBox=grp', 'TPageControl=pgc', 'TTabSheet=ts',
+    'TPageTabSheet=ts', 'TImage=img', 'TTimer=tmr', 'TStringGrid=grd', 'TDBGrid=grd', 'TDataSource=ds',
+    'TMainMenu=mm', 'TPopupMenu=pm', 'TMenuItem=mi', 'TActionList=al', 'TAction=act', 'TStatusBar=sb',
+    'TToolBar=tb', 'TSplitter=spl', 'TScrollBox=sbx', 'TDateTimePicker=dtp', 'TOpenDialog=dlg', 'TSaveDialog=dlg',
+    'TProgressBar=pb', 'TTrackBar=trk', 'TImageList=il');
+
+{ a project's naming rules (class=prefix), nil when it has no .lumi\naming.json (the rules are off) }
+function NamingRulesOf(const AProjectFolder: string): TStringList;
 begin
   Result := nil;
+  var RulesFile := IncludeTrailingPathDelimiter(AProjectFolder) + '.lumi\naming.json';
+  if (AProjectFolder = '') or not FileExists(RulesFile) then
+    Exit;
+
+  Result := TStringList.Create;
+  Result.CaseSensitive := False;
+  for var Rule in DefaultNamePrefixes do
+    Result.Add(Rule);
+
+  var Doc := ParseJsonObject(TFile.ReadAllText(RulesFile, TEncoding.UTF8));
+  try
+    if Assigned(Doc) and (Doc.Types['prefixes'] = jdtObject) then
+      for var Index := 0 to Doc.O['prefixes'].Count - 1 do
+      begin
+        var Prefixes := Doc.O['prefixes'];
+        Result.Values[Prefixes.Names[Index]] := Prefixes.S[Prefixes.Names[Index]];
+      end;
+  finally
+    Doc.Free;
+  end;
+end;
+
+{ the prefix a component's class takes ('' none): its own class's, else its nearest ancestor's }
+function NamePrefixOf(ARules: TStringList; AComponent: TComponent): string;
+begin
+  Result := '';
+  var Kind: TClass := AComponent.ClassType;
+  while Assigned(Kind) and (Result = '') do
+  begin
+    Result := ARules.Values[string(Kind.ClassName)];
+    Kind := Kind.ClassParent;
+  end;
+end;
+
+{ a name that keeps the rule: the prefix, then a capital or a digit (btnSave, btn1 - not button1, not btnsave) }
+function KeepsPrefix(const AName, APrefix: string): Boolean;
+begin
+  Result := AName.StartsWith(APrefix) and (Length(AName) > Length(APrefix)) and
+    CharInSet(AName[Length(APrefix) + 1], ['A'..'Z', '0'..'9', '_']);
+end;
+
+{ AText with the identifier AOld (any case, a whole word, not in a string or a comment) as ANew }
+function RenameIdentifier(const AText, AOld, ANew: string; out ACount: Integer): string;
+begin
+  ACount := 0;
+  var Built := TStringBuilder.Create;
+  try
+    var Index := 1;
+    var Size := Length(AText);
+    while Index <= Size do
+    begin
+      var Ch := AText[Index];
+      var Start := Index;
+
+      if Ch = '''' then
+      begin
+        Inc(Index);
+        while (Index <= Size) and (AText[Index] <> '''') do
+          Inc(Index);
+        Inc(Index);
+      end
+      else
+      if (Ch = '/') and (Index < Size) and (AText[Index + 1] = '/') then
+      begin
+        while (Index <= Size) and not CharInSet(AText[Index], [#10, #13]) do
+          Inc(Index);
+      end
+      else
+      if Ch = '{' then
+      begin
+        while (Index <= Size) and (AText[Index] <> '}') do
+          Inc(Index);
+        Inc(Index);
+      end
+      else
+      if (Ch = '(') and (Index < Size) and (AText[Index + 1] = '*') then
+      begin
+        Inc(Index, 2);
+        while (Index < Size) and not ((AText[Index] = '*') and (AText[Index + 1] = ')')) do
+          Inc(Index);
+        Inc(Index, 2);
+      end
+      else
+      if CharInSet(Ch, ['A'..'Z', 'a'..'z', '_']) then
+      begin
+        while (Index <= Size) and CharInSet(AText[Index], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+          Inc(Index);
+        if SameText(Copy(AText, Start, Index - Start), AOld) then
+        begin
+          Built.Append(ANew);
+          Inc(ACount);
+          Continue;
+        end;
+      end
+      else
+        Inc(Index);
+
+      Built.Append(Copy(AText, Start, Min(Index, Size + 1) - Start));
+    end;
+    Result := Built.ToString;
+  finally
+    Built.Free;
+  end;
+end;
+
+function CheckForm(ASurface: TComponent; ARules: TStringList): TArray<TFormFinding>;
+begin
+  Result := nil;
+
+  { names against the project's rules (when it has them) }
+  if Assigned(ARules) then
+    for var Index := 0 to ASurface.ComponentCount - 1 do
+    begin
+      var Component := ASurface.Components[Index];
+      var Prefix := NamePrefixOf(ARules, Component);
+      if (Prefix = '') or (Component.Name = '') or KeepsPrefix(Component.Name, Prefix) then
+        Continue;
+
+      var Finding := Default(TFormFinding);
+      Finding.Kind := 'name';
+      Finding.Component := Component.Name;
+      Finding.Names := [Component.Name, Prefix];
+      Finding.Message := Format('%s: a %s''s name starts with %s', [Component.Name, string(Component.ClassName), Prefix]);
+      Result := Result + [Finding];
+    end;
 
   { access keys: two the same in one scope - Alt+key reaches only the first }
   var Keys := TStringList.Create;
@@ -623,7 +761,13 @@ begin
     procedure(ACall: TCommandCall)
     begin
       var Design := DesignFor(ACall);
-      var Findings := CheckForm(Design.Surface);
+      var Rules := NamingRulesOf(Shell.FFolder);
+      var Findings: TArray<TFormFinding>;
+      try
+        Findings := CheckForm(Design.Surface, Rules);
+      finally
+        Rules.Free;
+      end;
 
       var Items := TJsonArray.Create;
       for var Finding in Findings do
@@ -686,7 +830,7 @@ begin
         Kinds := ['focusControl', 'tabOrder'];
 
       var Fixed := TJsonArray.Create;
-      for var Finding in CheckForm(Design.Surface) do
+      for var Finding in CheckForm(Design.Surface, nil) do
       begin
         if not MatchText(Finding.Kind, Kinds) then
           Continue;
@@ -714,6 +858,72 @@ begin
       if Fixed.Count > 0 then
         Changed(Design);
       ACall.ResultDoc := JsonObjectOf(['fixed', Fixed]);
+    end, 'designer', '', '', '', Shell);
+
+  { the project's naming rules: on when it has .lumi\naming.json }
+  RegisterCommand('form.namingRules', function: string begin Result := SRes(@SFormNamingRules); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Rules := NamingRulesOf(Shell.FFolder);
+      try
+        var Prefixes := TJsonObject.Create;
+        if Assigned(Rules) then
+          for var Index := 0 to Rules.Count - 1 do
+            Prefixes.S[Rules.Names[Index]] := Rules.ValueFromIndex[Index];
+        ACall.ResultDoc := JsonObjectOf(['enabled', Assigned(Rules), 'file',
+          IncludeTrailingPathDelimiter(Shell.FFolder) + '.lumi\naming.json', 'prefixes', Prefixes]);
+      finally
+        Rules.Free;
+      end;
+    end, 'designer', '', '', '', Shell);
+
+  { a component renamed with what names it: the form, its handlers' keys, a caption that was its name, the unit's
+    field and every use of the name in the unit (not in strings or comments). The handlers keep their names
+    (Delphi's). Other units that reach it through the form are not changed. }
+  RegisterCommand('form.renameComponent', function: string begin Result := SRes(@SFormRenameComponent); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := DesignFor(ACall);
+      var Component := ComponentFor(Design, ACall.ArgText('name'));
+      var OldName := Component.Name;
+      var NewName := ACall.ArgText('newName');
+      if Component = Design.Surface then
+        raise Exception.Create('the form is renamed with its unit (refactor.renameUnit)');
+      if Design.Designer.IsInherited(Component) then
+        raise Exception.CreateFmt('%s is inherited: rename it in its base form', [OldName]);
+      if not IsValidIdent(NewName) then
+        raise Exception.CreateFmt('%s is not a name', [NewName]);
+      if (Design.Surface.FindComponent(NewName) <> nil) and not SameText(NewName, OldName) then
+        raise Exception.CreateFmt('%s is taken', [NewName]);
+
+      var Caption := GetPropInfo(Component, 'Caption');
+      var CaptionFollows := Assigned(Caption) and (Caption^.PropType^.Kind in [tkUString, tkAString, tkWString, tkSString])
+        and (GetStrProp(Component, Caption) = OldName);
+      Component.Name := NewName;
+      if CaptionFollows then
+        SetStrProp(Component, Caption, NewName);
+
+      { the handlers' keys: Old.OnClick -> New.OnClick }
+      var Events := Design.Designed.Events;
+      for var Index := 0 to Events.Count - 1 do
+        if Events.Names[Index].StartsWith(OldName + '.', True) then
+          Events[Index] := NewName + Copy(Events[Index], Length(OldName) + 1, MaxInt);
+
+      var UseCount := 0;
+      var UnitFile := ChangeFileExt(Design.FileName, '.pas');
+      { the unit on disk, or only in its editor (a new form not saved yet) }
+      if FileExists(UnitFile) or Assigned(Shell.EditorForFile(UnitFile)) then
+      begin
+        var Renamed := RenameIdentifier(Shell.UnitText(UnitFile), OldName, NewName, UseCount);
+        if UseCount > 0 then
+          Shell.SetUnitText(UnitFile, Renamed, False);
+      end;
+
+      { a component the unit had no field for yet: its field now, under the new name }
+      Designer.SyncFormFields(Design);
+
+      Changed(Design);
+      ACall.ResultDoc := JsonObjectOf(['oldName', OldName, 'newName', NewName, 'unit', UnitFile, 'uses', UseCount]);
     end, 'designer', '', '', '', Shell);
 
   RegisterCommand('form.creationOrder', function: string begin Result := 'Set the creation order'; end,

@@ -787,6 +787,22 @@ begin
           not Again.Contains('"kind":"focusControl"') and not Again.Contains('"kind":"tabOrder"'),
           Found + ' / ' + Fixes + ' / ' + FocusName + ' / ' + Again);
 
+        { naming rules (the project's .lumi\naming.json): Edit1 found, renamed (this form has no unit: its code below, Form1) }
+        var RulesFile := TPath.Combine(Shell.FFolder, '.lumi\naming.json');
+        ForceDirectories(ExtractFileDir(RulesFile));
+        TFile.WriteAllText(RulesFile, '{"prefixes":{"TLabel":"lbl"}}', TEncoding.UTF8);
+        var NamedFound := ExecuteCommand('form.check', '{"report":false}');
+        var RenameResult := ExecuteCommand('form.renameComponent', '{"name":"' + CheckEdit + '","newName":"edtName"}');
+        var NamedAgain := ExecuteCommand('form.check', '{"report":false}');
+        var RulesShown := ExecuteCommand('form.namingRules');
+        TFile.Delete(RulesFile);
+        Check('form naming rules and rename', NamedFound.Contains('"component":"' + CheckEdit + '"') and
+          NamedFound.Contains('"kind":"name"') and (Design.Surface.FindComponent('edtName') <> nil) and
+          not NamedAgain.Contains('"component":"edtName"') and NamedAgain.Contains('"component":"Label1"') and
+          RulesShown.Contains('"TLabel":"lbl"') and RulesShown.Contains('"enabled":true'),
+          NamedFound + ' / ' + RenameResult + ' / ' + NamedAgain);
+        CheckEdit := 'edtName';
+
         { the label lets go of the edit before it goes }
         SetObjectProp(Design.Surface.FindComponent('Label1'), 'FocusControl', nil);
         ExecuteCommand('form.delete', '{"name":"' + CheckButton + '"}');
@@ -2806,6 +2822,29 @@ begin
     var RedoneUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
     Check('undo with the code', not UndoneUnit.Contains('Button1Click') and SameCode(RedoneUnit, FormUnit) and
       (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'Button1Click'), UndoneUnit.Replace(#10, ' / '));
+    { a component renamed with its code: the unit's field and uses, its handler's key (the handler keeps its
+      name), then back for the steps below }
+    { (the handler's editor keeps its caret: the steps below type at it) }
+    var HandlerEditor := Shell.EditorForFile(ExtractFilePath(MainFile) + 'Form1.pas');
+    var HandlerCaret := if Assigned(HandlerEditor) then HandlerEditor.TextPosition else Default(TTextEditorTextPosition);
+    var HandlerLines := if Assigned(HandlerEditor) then HandlerEditor.Lines.Count else 0;
+    var ComponentRenamed := ExecuteCommand('form.renameComponent', '{"path":' + JsonValueText(DesignFile) +
+      ',"name":"Button1","newName":"btnSave"}');
+    var RenamedFormUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
+    var RenamedHandler := NewDesign.Designed.Events.Values['btnSave.OnClick'];
+    ExecuteCommand('form.renameComponent', '{"path":' + JsonValueText(DesignFile) + ',"name":"btnSave","newName":"Button1"}');
+    for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
+    var RenamedBack := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    { (the field the rename made the designer write moved the lines under it) }
+    if Assigned(HandlerEditor) then
+      HandlerEditor.TextPosition := GetPosition(HandlerCaret.Char, HandlerCaret.Line + HandlerEditor.Lines.Count - HandlerLines);
+    Check('rename a component with its code', RenamedFormUnit.Contains('btnSave: TButton') and
+      not RenamedFormUnit.Contains('Button1:') and (RenamedHandler = 'Button1Click') and
+      RenamedFormUnit.Contains('procedure Button1Click') and RenamedBack.Contains('Button1: TButton') and
+      not RenamedBack.Contains('btnSave'),
+      ComponentRenamed + ' handler=' + RenamedHandler + ' / ' + RenamedFormUnit.Replace(#13, '').Replace(#10, ' / ') + ' // back: ' +
+      RenamedBack.Replace(#13, '').Replace(#10, ' / '));
     { Component > Create Component Template: the button (its event link left behind) onto the Templates page,
       then placed back on the form as a paste; the test's own folder, removed after }
     Shell.TemplatesFolder := TPath.Combine(ExtractFilePath(MainFile), 'templates-check');
@@ -5376,7 +5415,12 @@ begin
     ExecuteCommand('file.close');
     var BuiltWithForm := ExecuteCommand('ide.build');
     Check('new form in the program: it builds', (Pos('"ok":true', BuiltWithForm) > 0) and
-      (Pos('Form1', TFile.ReadAllText(MainFile, TEncoding.UTF8)) > 0), Copy(BuiltWithForm, 1, 200));
+      (Pos('Form1', TFile.ReadAllText(MainFile, TEncoding.UTF8)) > 0),
+      { a failed build: its first error, and the form's unit as built }
+      Copy(BuiltWithForm, Max(1, Pos('"severity":"error"', BuiltWithForm) - 150), 500) + ' // ' +
+      (if FileExists(ExtractFilePath(MainFile) + 'Form1.pas') then
+        TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form1.pas', TEncoding.UTF8).Replace(#13, '').Replace(#10, ' / ')
+      else ''));
     var TabsBefore := Shell.Tabs.PageCount;
     ExecuteCommand('file.new.unit');
     Check('new unit and close', (Length(Shell.FormDesigner.Designs) = DesignsBefore) and (Shell.Tabs.PageCount = TabsBefore + 1) and

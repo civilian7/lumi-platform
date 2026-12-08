@@ -476,7 +476,7 @@
       }
     },
     "form.check": {
-      "description": "Check a form: access keys used twice in one scope, labels with an access key and no FocusControl, a tab order out of the places' order",
+      "description": "Check a form: names against the project's naming rules (when it has .lumi/naming.json), access keys used twice in one scope, labels with an access key and no FocusControl, a tab order out of the places' order",
       "args": {
         "type": "object",
         "properties": {
@@ -501,7 +501,7 @@
           },
           "findings": {
             "type": "array",
-            "description": "{kind: accessKey|focusControl|tabOrder, component, message, names}"
+            "description": "{kind: name|accessKey|focusControl|tabOrder, component, message, names (name: the component, its prefix)}"
           }
         }
       }
@@ -527,6 +527,64 @@
           "fixed": {
             "type": "array",
             "description": "{kind, component, to}"
+          }
+        }
+      }
+    },
+    "form.namingRules": {
+      "description": "The project's component naming rules: on when it has .lumi/naming.json ({\"prefixes\": {\"TButton\": \"btn\"}} put over the default table)",
+      "result": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "file": {
+            "type": "string"
+          },
+          "prefixes": {
+            "type": "object",
+            "description": "class -> prefix (a class not named takes its nearest ancestor's)"
+          }
+        }
+      }
+    },
+    "form.renameComponent": {
+      "description": "Rename a component: the form, its handlers' keys, a caption that was its name, the unit's field and every use in the unit (handlers keep their names)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form (its .form or unit); none: the one in front"
+          },
+          "name": {
+            "type": "string"
+          },
+          "newName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "newName"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "oldName": {
+            "type": "string"
+          },
+          "newName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "uses": {
+            "type": "integer",
+            "description": "the names changed in the unit"
           }
         }
       }

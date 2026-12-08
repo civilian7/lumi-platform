@@ -299,7 +299,7 @@ Arguments: `name: type`, `?` when optional.
 | Method | Description | Arguments | Result |
 |---|---|---|---|
 | `form.add` | Add a component to a form; the result: its name | path: string?, class: string, parent: string?, x: integer?, y: integer?, name: string? |  |
-| `form.check` | Check a form: access keys used twice in one scope, labels with an access key and no FocusControl, a tab order out of the places' order | path: string?, report: boolean? | form: string?, count: integer?, findings: array? |
+| `form.check` | Check a form: names against the project's naming rules (when it has .lumi/naming.json), access keys used twice in one scope, labels with an access key and no FocusControl, a tab order out of the places' order | path: string?, report: boolean? | form: string?, count: integer?, findings: array? |
 | `form.components` | A form's components | path: string? | form: string?, components: array? |
 | `form.connectHandler` | Connect an event to a method the form class has ('' disconnects) | path: string?, component: string, event: string, method: string |  |
 | `form.copy` | The selection as form text | path: string? |  |
@@ -309,9 +309,11 @@ Arguments: `name: type`, `?` when optional.
 | `form.events` | A form's event handlers and its class's handler methods | path: string?, component: string? | events: array?, methods: array? |
 | `form.fix` | Fix a form's findings: focusControl (each label to its nearest control), tabOrder (each parent's controls by place); access keys are left to the user | path: string?, kinds: array? | fixed: array? |
 | `form.getProperty` | A component's property as text (a component: its name) | path: string?, component: string?, property: string |  |
+| `form.namingRules` | The project's component naming rules: on when it has .lumi/naming.json ({"prefixes": {"TButton": "btn"}} put over the default table) |  | enabled: boolean?, file: string?, prefixes: object? |
 | `form.open` | Open a form in the designer | path: string | file: string?, class: string?, name: string?, dataModule: boolean? |
 | `form.paste` | Paste form text; the result: the components made | path: string?, text: string | names: array? |
 | `form.properties` | A component's properties (its events: form.events) | path: string?, component: string? | component: string?, class: string?, properties: array? |
+| `form.renameComponent` | Rename a component: the form, its handlers' keys, a caption that was its name, the unit's field and every use in the unit (handlers keep their names) | path: string?, name: string, newName: string | oldName: string?, newName: string?, unit: string?, uses: integer? |
 | `form.select` | Select components (the first, then the others added) | path: string?, names: array |  |
 | `form.selection` | The selected components | path: string? | names: array? |
 | `form.setBounds` | Move and size a control (what is not given stays) | path: string?, name: string, left: integer?, top: integer?, width: integer?, height: integer? |  |

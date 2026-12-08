@@ -643,6 +643,8 @@ resourcestring
   SEditorAlignLines = '줄 맞추기';
   SFormCheck = '폼 검사';
   SFormFix = '폼 검사 결과 고치기';
+  SFormNamingRules = '컴포넌트 이름 규칙';
+  SFormRenameComponent = '컴포넌트 이름 바꾸기';
   SMenuToggleFold = '접기 토글(&G)';
   SMenuFoldUnit = '유닛 접기(&U)';
   SMenuFoldNested = '중첩 루틴 접기(&N)';
@@ -737,7 +739,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..702] of TResStringItem = (
+  IdeStringItems: array[0..704] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1367,6 +1369,8 @@ const
     (Res: @SEditorAlignLines; Name: 'SEditorAlignLines'),
     (Res: @SFormCheck; Name: 'SFormCheck'),
     (Res: @SFormFix; Name: 'SFormFix'),
+    (Res: @SFormNamingRules; Name: 'SFormNamingRules'),
+    (Res: @SFormRenameComponent; Name: 'SFormRenameComponent'),
     (Res: @SMenuToggleFold; Name: 'SMenuToggleFold'),
     (Res: @SMenuFoldUnit; Name: 'SMenuFoldUnit'),
     (Res: @SMenuFoldNested; Name: 'SMenuFoldNested'),

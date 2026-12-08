@@ -351,7 +351,7 @@ uses
   Winapi.Windows,
   {$ENDIF}
   System.Classes,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 resourcestring

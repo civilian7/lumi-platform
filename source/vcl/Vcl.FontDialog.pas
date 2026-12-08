@@ -94,7 +94,7 @@ uses
   System.Math,
   Winapi.Windows,
   Vcl.WinForms,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Themes,
   Vcl.ControlEvents;
 {$ENDREGION}

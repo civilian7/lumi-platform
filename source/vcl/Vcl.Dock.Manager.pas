@@ -694,7 +694,7 @@ uses
   System.Math,
   Vcl.WinForms,
   System.JsonHelpers,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 type

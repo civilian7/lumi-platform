@@ -1058,7 +1058,7 @@ uses
   System.Variants,
   System.Generics.Collections,
   System.Log,
-  Vcl.Lang,
+  System.Lang,
   System.Utils;
 {$ENDREGION}
 

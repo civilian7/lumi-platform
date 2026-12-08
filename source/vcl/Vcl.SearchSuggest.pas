@@ -163,7 +163,7 @@ uses
   Vcl.WinForms,
   Vcl.Style,
   System.Log,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'TSuggestView'}

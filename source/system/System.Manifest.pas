@@ -114,7 +114,7 @@ uses
   System.IOUtils,
   System.Generics.Collections,
   System.JsonDataObjects,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'TChangeKindHelper'}

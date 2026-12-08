@@ -129,7 +129,7 @@ uses
   System.IOUtils,
   Vcl.Clipbrd,
   Vcl.Wic,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Style,
   Vcl.Themes;
 {$ENDREGION}

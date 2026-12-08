@@ -141,7 +141,7 @@ uses
   System.IOUtils,
   System.Character,
   System.Math,
-  Vcl.Lang,
+  System.Lang,
   System.JsonDataObjects,
   System.JsonHelpers,
   System.Log,

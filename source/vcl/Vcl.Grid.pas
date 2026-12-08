@@ -4418,7 +4418,7 @@ uses
   Vcl.GridFilter,
   Vcl.GridFilterBuilderDlg,
   Vcl.PrintPreview,
-  Vcl.Lang,
+  System.Lang,
   Vcl.ListBox,
   System.Log,         { 필터·찾기 진단 로그 }
   Vcl.PopupControl,

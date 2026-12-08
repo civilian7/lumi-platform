@@ -272,7 +272,7 @@ uses
   System.Math,
   Winapi.ActiveX,
   Winapi.Wincodec,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Wic;
 {$ENDREGION}
 

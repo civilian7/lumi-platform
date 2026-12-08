@@ -175,7 +175,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   System.TypInfo,
   System.Generics.Collections;
 {$ENDREGION}

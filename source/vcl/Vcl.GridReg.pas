@@ -14,7 +14,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Classes,
-  Vcl.Lang,
+  System.Lang,
   Vcl.FormFile,
   Vcl.Grid;
 {$ENDREGION}

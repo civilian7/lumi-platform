@@ -14,7 +14,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Vcl.Animate,
   Vcl.Bar,
   Vcl.BarBase,

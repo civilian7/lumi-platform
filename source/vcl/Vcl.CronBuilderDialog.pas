@@ -17,7 +17,7 @@ uses
   Vcl.Buttons,
   Vcl.ComboBox,
   Vcl.Forms,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Panel;
 
 type

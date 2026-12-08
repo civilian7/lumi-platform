@@ -152,7 +152,7 @@ uses
   System.IOUtils,
   Vcl.Wic,
   System.Log,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

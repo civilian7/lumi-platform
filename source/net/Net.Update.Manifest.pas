@@ -176,7 +176,7 @@ implementation
 uses
   System.NetEncoding,
   System.Crypt,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 resourcestring

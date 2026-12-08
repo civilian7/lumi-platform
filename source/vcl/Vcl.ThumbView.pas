@@ -601,7 +601,7 @@ uses
   Vcl.Themes,
   Vcl.UIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
   System.Log,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 type

@@ -46,7 +46,7 @@ implementation
 uses
   System.IOUtils,
   System.StrUtils,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 resourcestring

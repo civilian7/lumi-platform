@@ -87,7 +87,7 @@ implementation
 uses
   Vcl.WinForms,
   System.Settings,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Themes;
 
 { TPrinterSetupDefaults }

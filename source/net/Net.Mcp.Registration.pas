@@ -83,7 +83,7 @@ implementation
 uses
   System.SysUtils,
   System.JsonDataObjects,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

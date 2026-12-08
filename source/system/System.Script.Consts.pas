@@ -14,7 +14,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   System.Script.QuickJS.Bridge,
   System.Script.QuickJS.Classes,
   System.Script.QuickJS.Engine;

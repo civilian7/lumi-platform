@@ -70,7 +70,7 @@ type
     { ALoaded: the modules of bin the program loads while it runs (LoadPackage: the IDE's dcl*.fpl), followed as
       its imports are }
     function DeploymentFiles(const AProgram: string; const ALoaded: TArray<string> = nil): TArray<string>;
-    { Project > Languages (Delphi's resource DLLs, here Vcl.Lang's language files): the resource strings of the
+    { Project > Languages (Delphi's resource DLLs, here System.Lang's language files): the resource strings of the
       project's units' interfaces; the languages in data\lang\<code>; adding one writes its file (each string
       with the text compiled in, for the translator) and ProjectLanguages.pas, which registers the strings
       (the main file uses it); updating adds the strings new since, keeping what is translated }
@@ -139,7 +139,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils, System.Math, System.UITypes, Vcl.Base.Dialogs, Vcl.Timers, Vcl.Buttons, Vcl.Labels,
-  Vcl.Lang, System.JsonDataObjects, Vcl.ListBox, Vcl.InputDialog, Vcl.Commands, Vcl.PageControl, Vcl.Panel, Vcl.CheckControls, Vcl.RangeControls, Vcl.Jobs, System.Process, IdeShell, IdeStrings,
+  System.Lang, System.JsonDataObjects, Vcl.ListBox, Vcl.InputDialog, Vcl.Commands, Vcl.PageControl, Vcl.Panel, Vcl.CheckControls, Vcl.RangeControls, Vcl.Jobs, System.Process, IdeShell, IdeStrings,
   IdeMenus, LumiProjectFile;
 {$ENDREGION}
 
@@ -1972,7 +1972,7 @@ begin
       Known.Free;
     end;
   end;
-  { ProjectLanguages.pas: the strings registered by unit (Vcl.Lang finds them by Unit.Name in the files) }
+  { ProjectLanguages.pas: the strings registered by unit (System.Lang finds them by Unit.Name in the files) }
   var Units: TArray<string> := nil;
   for var Item in Strings do
     if not IsListed(Item.UnitName, Units) then
@@ -1982,7 +1982,7 @@ begin
     Code.Add('unit ProjectLanguages;');
     Code.Add('');
     Code.Add('{ Made by lumiStudio (Project > Languages, Update Language Files makes it again): the project''s resource');
-    Code.Add('  strings registered with Vcl.Lang, which reads them from data\lang\<code>\*.lang beside the program.');
+    Code.Add('  strings registered with System.Lang, which reads them from data\lang\<code>\*.lang beside the program.');
     Code.Add('  SRes(@SName) is a string in the language chosen: TLang.Instance.Change(SCResolveLanguage(''auto'')). }');
     Code.Add('');
     Code.Add('interface');
@@ -1990,7 +1990,7 @@ begin
     Code.Add('implementation');
     Code.Add('');
     Code.Add('uses');
-    Code.Add('  ' + string.Join(', ', ['Vcl.Lang'] + Units) + ';');
+    Code.Add('  ' + string.Join(', ', ['System.Lang'] + Units) + ';');
     for var UnitName in Units do
     begin
       var Entries: TArray<string> := nil;

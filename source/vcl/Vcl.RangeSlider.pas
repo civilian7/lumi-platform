@@ -307,7 +307,7 @@ uses
   System.Math,
   Winapi.Windows,
   Vcl.Style,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 { 주의: 96 DPI 기준 <b>논리값</b>이다. 그대로 쓰면 고DPI 에서 크기가 안 따라오므로

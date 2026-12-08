@@ -79,7 +79,7 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.Windows,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'helpers'}

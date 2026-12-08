@@ -108,7 +108,7 @@ uses
   System.SysUtils,
   System.Math,
   Winapi.Windows,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Themes,
   Vcl.Color;
 {$ENDREGION}

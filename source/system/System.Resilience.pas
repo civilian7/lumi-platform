@@ -203,7 +203,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.RTLConsts,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

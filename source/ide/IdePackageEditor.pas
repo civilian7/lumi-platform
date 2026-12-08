@@ -46,7 +46,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, Vcl.WinControls, Vcl.Base.Forms, Vcl.Commands, Vcl.Base.Dialogs, System.JsonDataObjects, Vcl.Lang, Vcl.Panel, Vcl.Buttons, Vcl.ListBox,
+  System.IOUtils, Vcl.WinControls, Vcl.Base.Forms, Vcl.Commands, Vcl.Base.Dialogs, System.JsonDataObjects, System.Lang, Vcl.Panel, Vcl.Buttons, Vcl.ListBox,
   Vcl.InputDialog, Vcl.TextEditor.CodeEditor, IdeShell, IdeStrings, IdeMenus, LumiProjectFile;
 {$ENDREGION}
 

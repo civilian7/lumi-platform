@@ -16,7 +16,7 @@ uses
   Vcl.Labels,
   Vcl.Buttons,
   Vcl.Forms,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Panel;
 {$ENDREGION}
 

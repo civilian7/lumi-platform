@@ -603,7 +603,7 @@ procedure McpLog(const ALevel, ALogger, AMessage: string);
 implementation
 
 uses
-  Vcl.Lang;
+  System.Lang;
 
 resourcestring
   SMcpProtocol_01 = 'MCP-Protocol-Version 헤더가 없습니다';

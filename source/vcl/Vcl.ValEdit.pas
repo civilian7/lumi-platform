@@ -375,7 +375,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  Vcl.Lang,
+  System.Lang,
   Vcl.UIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
   Vcl.Style,
   System.Utils;

@@ -200,7 +200,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, System.TypInfo, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, Vcl.Lang,
+  System.IOUtils, System.UITypes, System.TypInfo, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, System.Lang,
   Vcl.ListBox, Vcl.Commands, Vcl.ComboBox, Vcl.Labels, System.RegularExpressions, System.JsonDataObjects, IdeShell, IdeStrings,
   IdeMenus;
 {$ENDREGION}

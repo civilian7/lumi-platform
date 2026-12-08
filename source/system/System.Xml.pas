@@ -354,7 +354,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'helpers'}
@@ -1093,5 +1093,19 @@ begin
 end;
 
 {$ENDREGION}
+
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  XmlResStrings: array[0..3] of TResStringItem;
+
+initialization
+  XmlResStrings[0].Res := @SXmlParseFailed; XmlResStrings[0].Name := 'SXmlParseFailed';
+  XmlResStrings[1].Res := @SXmlFileLoadFailed; XmlResStrings[1].Name := 'SXmlFileLoadFailed';
+  XmlResStrings[2].Res := @SXmlFileSaveFailed; XmlResStrings[2].Name := 'SXmlFileSaveFailed';
+  XmlResStrings[3].Res := @SXmlSchemaUnavailable; XmlResStrings[3].Name := 'SXmlSchemaUnavailable';
+  SCRegisterResStrings('System.Xml', XmlResStrings);
+
+finalization
+  SCUnregisterResStrings(XmlResStrings);
 
 end.

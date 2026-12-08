@@ -94,7 +94,7 @@ uses
   {$IFDEF MSWINDOWS}
   Winapi.Windows,
   {$ENDIF}
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 

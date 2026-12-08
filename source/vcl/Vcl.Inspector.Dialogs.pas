@@ -222,7 +222,7 @@ uses
   Vcl.WinControls,
   Vcl.WinForms,
   Vcl.Dialogs,
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   Vcl.Themes,
   Vcl.Inspector,

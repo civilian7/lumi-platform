@@ -129,7 +129,7 @@ implementation
 uses
   Vcl.Canvas,
   System.Log,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'TGhostWindow'}

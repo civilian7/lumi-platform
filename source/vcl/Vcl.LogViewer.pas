@@ -25,7 +25,7 @@ uses
 
   System.Async,          { IAliveToken — 워커 콜백의 UAF 가드 }
   Vcl.Direct2D,
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   Vcl.LogHighlighter,
   Vcl.PropertyTypes,

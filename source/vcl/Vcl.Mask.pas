@@ -218,7 +218,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Character,
-  Vcl.Lang,
+  System.Lang,
   System.Math,
   System.Generics.Collections,
   Winapi.Windows;

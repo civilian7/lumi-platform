@@ -77,7 +77,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math, System.IOUtils, System.TypInfo, Win32.UI.WindowsAndMessaging, Win32.System.Threading,
-  Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipbrd, Vcl.Lang, Insight.Syntax, Insight.Inspections, Insight.Outline,
+  Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipbrd, System.Lang, Insight.Syntax, Insight.Inspections, Insight.Outline,
   Vcl.Bar, Vcl.Controls, Vcl.Dock.Types, Vcl.Buttons, Vcl.Labels, Vcl.Inspector.Rtti, Vcl.Themes, Vcl.TextEditor.KeyCommands, Vcl.Direct2D,
   Net.Http.Fluent, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
   Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeMenus, IdeInsightApi, LumiProjectFile;

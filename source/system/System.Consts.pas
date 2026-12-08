@@ -14,7 +14,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   System.FileAssoc,
   System.Manifest,
   System.Win.RegistryExt;

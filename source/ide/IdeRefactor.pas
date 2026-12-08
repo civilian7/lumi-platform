@@ -106,7 +106,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, System.UITypes, Vcl.ListBox, Vcl.Edit, Vcl.Labels, Insight.Lexer, Insight.Outline, Insight.Interfaces, Vcl.Lang,
+  System.IOUtils, System.Math, System.UITypes, Vcl.ListBox, Vcl.Edit, Vcl.Labels, Insight.Lexer, Insight.Outline, Insight.Interfaces, System.Lang,
   Vcl.InputDialog, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 

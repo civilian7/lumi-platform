@@ -2169,7 +2169,7 @@ uses
   // Winapi.ActiveX 는 이제 interface 절 uses 로 이동(CreateBitmapFromWicStream 의 IStream 파라미터).
   System.Log,
   // TLog.Instance — 오프스크린/픽셀 리드백 실패 로깅
-  Vcl.Lang,
+  System.Lang,
   Vcl.Wic;
 {$ENDREGION}
 

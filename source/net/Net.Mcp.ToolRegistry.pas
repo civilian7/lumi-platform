@@ -120,7 +120,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 { ---- RTTI 리플렉션 헬퍼 ---- }

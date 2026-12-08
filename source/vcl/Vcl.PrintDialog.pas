@@ -136,7 +136,7 @@ uses
   Winapi.Windows,
   Winapi.WinSpool,
   Vcl.WinForms,
-  Vcl.Lang,
+  System.Lang,
   Vcl.PrinterSetupDialog;
 {$ENDREGION}
 

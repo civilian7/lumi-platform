@@ -391,7 +391,7 @@ uses
   System.Generics.Collections,
   System.Generics.Defaults,
   Winapi.Windows,
-  Vcl.Lang,   { SLangDef — 확대 막대의 설명 }
+  System.Lang,   { SLangDef — 확대 막대의 설명 }
   Vcl.Themes;
 {$ENDREGION}
 

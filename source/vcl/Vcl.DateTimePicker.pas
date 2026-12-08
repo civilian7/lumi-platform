@@ -318,7 +318,7 @@ uses
   Vcl.Style,          { SCPickFloat — 테두리 두께 해석(FrameInset) }
   Vcl.UIAutomation,   { UIA_ValueValuePropertyId }
   Vcl.MonthCalendar,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 type

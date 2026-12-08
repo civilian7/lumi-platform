@@ -31,7 +31,7 @@ uses
   Vcl.Forms,
   Vcl.KeyCaptureEdit,
   Vcl.Labels,
-  Vcl.Lang,
+  System.Lang,
   Vcl.ListView,
   Vcl.Panel,
   Vcl.Themes,

@@ -125,7 +125,7 @@ implementation
 uses
   Winapi.Windows,
   Vcl.Grid,      // goSorting — TTreeList 이 재공개한 Options 의 원 타입
-  Vcl.Lang,
+  System.Lang,
   Vcl.ControlEvents;
 {$ENDREGION}
 

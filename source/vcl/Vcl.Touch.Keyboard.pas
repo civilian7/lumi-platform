@@ -458,7 +458,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Vcl.Edit,
   System.Math,
   System.Generics.Collections,

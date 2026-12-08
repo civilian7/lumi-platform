@@ -66,7 +66,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, Vcl.TreeView, Vcl.Lang, Vcl.InputDialog, IdeShell, IdeStrings, IdeMenus;
+  System.IOUtils, System.Math, Vcl.TreeView, System.Lang, Vcl.InputDialog, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type

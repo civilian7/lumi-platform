@@ -455,7 +455,7 @@ uses
   Vcl.Printers,
   Vcl.PrintPreview,
   Vcl.TaskDialog,
-  Vcl.Lang,
+  System.Lang,
   Winapi.Windows,
   Vcl.Clipbrd;
 {$ENDREGION}

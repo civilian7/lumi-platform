@@ -99,7 +99,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   System.JsonDataObjects,
   System.JsonHelpers,
   System.Log,

@@ -44,7 +44,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'CNG (bcrypt.dll) 바인딩'}

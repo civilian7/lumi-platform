@@ -41,7 +41,7 @@ type
 implementation
 
 uses
-  Vcl.Lang,
+  System.Lang,
   Net.Mcp.Attributes;
 
 { ---- Helpers ---- }

@@ -602,7 +602,7 @@ uses
   Vcl.Edit,
   Vcl.Panel,
   System.Log,
-  Vcl.Lang,
+  System.Lang,
   System.Utils;
 {$ENDREGION}
 

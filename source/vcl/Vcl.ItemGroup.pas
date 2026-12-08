@@ -257,7 +257,7 @@ uses
   System.Math,
   Vcl.Style,
   Vcl.Themes,
-  Vcl.Lang,           { SLangDef — 검증 기본 문구 }
+  System.Lang,           { SLangDef — 검증 기본 문구 }
   Vcl.Labels;         { TLabel.CaptionFor — 검증 문구의 항목 이름 }
 {$ENDREGION}
 

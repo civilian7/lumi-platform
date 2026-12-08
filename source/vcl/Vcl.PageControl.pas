@@ -1595,7 +1595,7 @@ uses
   Vcl.BitmapRaster,   { SCFillBitmap32 — GDI 없이 DIB 단색 채우기 }
   Vcl.ButtonRender,   { SCDrawDropChevronAt — 드롭다운 꺾쇠 공용 글리프 }
   System.CrashReport,
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   Vcl.Style,
   Vcl.Svg,

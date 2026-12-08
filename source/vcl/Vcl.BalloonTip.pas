@@ -124,7 +124,7 @@ uses
   Vcl.Direct2D,
   Vcl.Style,
   Vcl.Themes,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

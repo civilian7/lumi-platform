@@ -87,7 +87,7 @@ uses
   System.Math,
   System.Character,
   System.Generics.Collections,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 class function TStringsExt.Norm(const S: string; AIgnoreCase: Boolean): string;

@@ -263,7 +263,7 @@ uses
   System.Math,
   System.SysUtils,
   Vcl.Themes,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

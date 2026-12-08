@@ -250,7 +250,7 @@ uses
   System.StrUtils,
   Vcl.GridChangeTracker,
   System.JsonDataObjects,
-  Vcl.Lang,
+  System.Lang,
   System.Log;
 {$ENDREGION}
 

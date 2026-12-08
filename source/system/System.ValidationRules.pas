@@ -46,7 +46,7 @@ uses
   System.Generics.Collections,
   System.Generics.Defaults,
   System.RegularExpressions,
-  Vcl.Lang,
+  System.Lang,
   System.EmailAddress;
 {$ENDREGION}
 

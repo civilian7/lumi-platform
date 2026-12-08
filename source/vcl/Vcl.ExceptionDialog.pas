@@ -186,7 +186,7 @@ uses
   Vcl.Color,
   System.CrashReport,
   Vcl.Direct2D,
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   Vcl.Themes,
   Vcl.ControlEvents;

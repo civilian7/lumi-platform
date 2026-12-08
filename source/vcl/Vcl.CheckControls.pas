@@ -551,7 +551,7 @@ uses
   Winapi.Windows,
   Vcl.ButtonTypes,   { Vcl.Graphics 는 interface 절로 올라갔다(헤더 글꼴 프로퍼티) }
   Vcl.Glyphs,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Style,
   Vcl.Themes;
 {$ENDREGION}

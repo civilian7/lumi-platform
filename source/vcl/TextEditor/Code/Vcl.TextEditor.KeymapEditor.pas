@@ -118,7 +118,7 @@ uses
   System.Math,
   Winapi.Windows,
   Vcl.Themes,
-  Vcl.Lang,
+  System.Lang,
   Vcl.ScrollBarRenderer;
 {$ENDREGION}
 

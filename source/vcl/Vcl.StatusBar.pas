@@ -22,7 +22,7 @@ uses
   Vcl.Controls,
   Vcl.BarBase,
   Vcl.Blink,
-  Vcl.Lang,  { SLangDef — 대기 문구는 번역 대상 }
+  System.Lang,  { SLangDef — 대기 문구는 번역 대상 }
   Vcl.Buttons,        { TButton — spkZoom 의 「100%」 단추 }
   Vcl.Panel,          { TPanel — spkZoom 이 컨트롤 둘을 담는 판 }
   Vcl.RangeControls,  { TSlider · TProgressBar — spkZoom · spkProgress 가 담는 컨트롤 }

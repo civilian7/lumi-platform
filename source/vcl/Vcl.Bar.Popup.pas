@@ -99,7 +99,7 @@ uses
   Vcl.BarBase,
   Vcl.Controls,        // SCStateTransitionMs — 전환 시간은 라이브러리 전체가 같은 값을 쓴다
   Vcl.Direct2D,
-  Vcl.Lang,
+  System.Lang,
   Vcl.PopupControl,   // HasActivePopupControl — 호스팅한 컨트롤이 연 드롭다운을 알아본다
   Vcl.Style,
   Vcl.Svg,

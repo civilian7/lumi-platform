@@ -1851,7 +1851,7 @@ uses
   Vcl.FontComboBox,
   Vcl.FontStyleGroup,
   Vcl.HtmlText,   { HtmlTextToPlain — 힌트 태그를 걷어 접근성 이름으로 }
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   System.Utils;
 {$ENDREGION}

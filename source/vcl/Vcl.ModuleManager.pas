@@ -365,7 +365,7 @@ uses
   System.Math,
   Vcl.ExtCtrls,
   System.Global,
-  Vcl.Lang,
+  System.Lang,
   Vcl.ModuleResidents;
 {$ENDREGION}
 

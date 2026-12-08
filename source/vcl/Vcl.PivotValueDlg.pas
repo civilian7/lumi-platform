@@ -78,7 +78,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Vcl.ControlEvents;   { SLang — UI 캡션 지역화(A 경로) }
 {$ENDREGION}
 

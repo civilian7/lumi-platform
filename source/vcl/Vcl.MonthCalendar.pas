@@ -544,7 +544,7 @@ implementation
 uses
   System.Math,
   System.StrUtils,
-  Vcl.Lang,        { SLangDef — "오늘" 스트립 문구 다국어 }
+  System.Lang,        { SLangDef — "오늘" 스트립 문구 다국어 }
   System.Lunar,
   Vcl.UIAutomation,   { UIA_ValueValuePropertyId }
   Vcl.Style;

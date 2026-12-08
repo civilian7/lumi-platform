@@ -84,7 +84,7 @@ uses
   System.AtomicFile,
   System.Crypt,
   System.Global,
-  Vcl.Lang,
+  System.Lang,
   System.Log;
 {$ENDREGION}
 

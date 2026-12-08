@@ -46,7 +46,7 @@ LIMIT = 58000
 # what the simplest controls are, and what an application's palette holds
 BASE_ROOTS = ['Vcl.Labels', 'Vcl.Panel',
               # what the platform's ui package held: forms, the windowless controls, styles, the IDE's open API
-              'Vcl.Lang', 'Vcl.Styles', 'Vcl.Rtti', 'Vcl.CommandLine', 'Vcl.Settings', 'Vcl.FormFile', 'Vcl.Base.Graphics',
+              'System.Lang', 'Vcl.Styles', 'Vcl.Rtti', 'Vcl.CommandLine', 'Vcl.Settings', 'Vcl.FormFile', 'Vcl.Base.Graphics',
               'Vcl.Base.Controls', 'Vcl.Timers', 'Vcl.Clipbrd', 'Vcl.Base.Dialogs', 'Vcl.Base.Forms', 'Vcl.Automation', 'Vcl.Base.StdCtrls',
               'Vcl.Base.ExtCtrls', 'Vcl.Grids', 'Vcl.Designer', 'Vcl.Commands', 'Vcl.Events', 'Vcl.Jobs', 'Vcl.CommandServer',
               'Ide.ToolsApi', 'Vcl.IdeServices', 'Vcl.IdeServices.Api']

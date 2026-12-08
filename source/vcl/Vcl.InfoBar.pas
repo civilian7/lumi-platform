@@ -173,7 +173,7 @@ uses
   System.Math,
   Winapi.Windows,
   Vcl.HtmlText,   // 본문 HTML 렌더 — 힌트 윈도우와 같은 엔진
-  Vcl.Lang,
+  System.Lang,
   Vcl.RichText,   // 엔진 렌더러 계약(등록돼 있으면 litehtml, 없으면 위 span 렌더)
   Vcl.Style,
   Vcl.Svg;

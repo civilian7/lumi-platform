@@ -47,7 +47,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.RegularExpressions, Vcl.Lang, IdeShell, IdeStrings;
+  System.IOUtils, System.RegularExpressions, System.Lang, IdeShell, IdeStrings;
 {$ENDREGION}
 
 type

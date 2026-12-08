@@ -1062,7 +1062,7 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.RichText,        { 조각 렌더 계약 — 항목 설명을 HTML 로 그린다 }
-  Vcl.Lang,            { SLangDef — 확인 문구, SLang — 고정폭 글꼴 이름 }
+  System.Lang,            { SLangDef — 확인 문구, SLang — 고정폭 글꼴 이름 }
   Vcl.MessageDialog,   { TMessageDialog.Confirm — 삭제 확인 }
   Vcl.UIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
   Vcl.Style;

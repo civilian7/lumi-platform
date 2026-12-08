@@ -14,7 +14,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   System.Holiday,
   System.Lunar;
 {$ENDREGION}

@@ -14,7 +14,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Net.Http.Fluent,
   Net.Http.Rest,
   Net.Mcp.HttpBridge;

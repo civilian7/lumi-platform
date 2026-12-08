@@ -286,7 +286,7 @@ uses
   System.Character,
   System.Utils,
   System.Log,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'low-level helpers'}

@@ -2343,7 +2343,7 @@ uses
   System.CrashReport,    { TD2DHwndCanvas — SCUseHwndRenderTarget 가 켜지면 창 렌더타깃 }
   System.Global,
   Vcl.HtmlText,   { HtmlTextToPlain — 아래 initialization 이 UIA 태그 제거기로 등록한다 }
-  Vcl.Lang,
+  System.Lang,
   Vcl.UIAutomation;   { UIA_*PropertyId — 변경 통지에 쓰는 속성 Id }
 {$ENDREGION}
 

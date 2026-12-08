@@ -60,7 +60,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.RegularExpressions, System.Math, System.JsonDataObjects, Insight.Outline, Vcl.Lang, IdeShell, IdeStrings, LumiProjectFile;
+  System.IOUtils, System.RegularExpressions, System.Math, System.JsonDataObjects, Insight.Outline, System.Lang, IdeShell, IdeStrings, LumiProjectFile;
 {$ENDREGION}
 
 type

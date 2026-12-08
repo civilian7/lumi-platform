@@ -811,7 +811,7 @@ uses
   Vcl.WinForms,
   Vcl.Clipbrd,
   Vcl.Style,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Svg,
   Vcl.Labels,         { TLabel.CaptionFor — 검증 문구의 항목 이름 }
   System.ValidationRules,

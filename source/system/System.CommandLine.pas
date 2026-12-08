@@ -223,7 +223,7 @@ uses
   System.IOUtils,
   Winapi.Windows,
   Winapi.ShellAPI,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 resourcestring

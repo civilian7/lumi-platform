@@ -176,7 +176,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.TypInfo,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 type

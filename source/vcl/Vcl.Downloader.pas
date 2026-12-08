@@ -64,7 +64,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   System.Classes,
   System.Hash,
   System.IOUtils,

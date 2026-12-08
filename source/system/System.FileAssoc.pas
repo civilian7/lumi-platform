@@ -169,7 +169,7 @@ uses
   System.Win.Registry,
   System.IOUtils,
   System.Log,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

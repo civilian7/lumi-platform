@@ -95,7 +95,7 @@ implementation
 uses
   System.IOUtils,
   Data.Excel.Xlsx.Api,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'TXlsxSheetData'}

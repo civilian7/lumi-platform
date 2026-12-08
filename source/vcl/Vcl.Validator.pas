@@ -197,7 +197,7 @@ uses
   Vcl.WinForms,
     { nothing of it is used }
   System.Hangul,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Labels,
   System.ValidationRules,
   Vcl.MessageDialog;

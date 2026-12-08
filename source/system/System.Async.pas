@@ -440,7 +440,7 @@ uses
   Winapi.Windows,
   System.SyncObjs,
   System.Global,
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   System.ThreadPoolExt,
   System.Utils;

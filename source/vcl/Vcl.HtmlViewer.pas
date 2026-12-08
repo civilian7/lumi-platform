@@ -285,7 +285,7 @@ uses
   Vcl.WinForms,
   Vcl.Graphics,
   Vcl.Color,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Style,
   System.Utils,
   Vcl.ControlEvents;

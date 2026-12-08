@@ -490,7 +490,7 @@ uses
   Vcl.ButtonTypes,
   Vcl.Canvas,
   System.Global,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Style,
   Vcl.Svg,
   Vcl.Themes,

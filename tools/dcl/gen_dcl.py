@@ -288,7 +288,7 @@ for package, dpk, unit, pages in PACKAGES:
              f'  design package dcl{package}, never in an application: a design host (the IDE, lumidesign) loads the',
              '  package and calls Register through its REGPROCS table. }', '',
              'interface', '', 'procedure Register;', '', 'implementation', '',
-             "{$REGION 'uses'}", 'uses', '  System.Classes,', '  Vcl.Lang,', '  Vcl.FormFile,']
+             "{$REGION 'uses'}", 'uses', '  System.Classes,', '  System.Lang,', '  Vcl.FormFile,']
     lines += [f'  {u}' + (';' if i == len(units) - 1 else ',') for i, u in enumerate(units)]
     lines += ['{$ENDREGION}', '']
     # the descriptions: Korean compiled in, the language files (data\lang) by key Unit.Name

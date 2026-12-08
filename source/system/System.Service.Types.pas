@@ -162,7 +162,7 @@ uses
   Winapi.Windows,
   Winapi.AccCtrl,
   Winapi.AclAPI,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 function SCIsValidInstanceName(const AName: string): Boolean;

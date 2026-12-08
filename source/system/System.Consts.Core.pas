@@ -14,7 +14,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Vcl.AnimEngine,
   System.ArrayUtils,
   System.Async,
@@ -48,7 +48,6 @@ uses
   System.ThreadPoolExt,
   System.Utils,
   System.Uuid,
-  System.Xml,
   System.Yaml;
 {$ENDREGION}
 
@@ -88,7 +87,6 @@ var
   CSCThreadPoolItems: array[0..4] of TResStringItem;
   CSCUtilsItems: array[0..6] of TResStringItem;
   CSCUuidItems: array[0..0] of TResStringItem;
-  CSCXmlItems: array[0..3] of TResStringItem;
   CSCYamlItems: array[0..2] of TResStringItem;
 
 procedure FillTables;
@@ -268,10 +266,6 @@ begin
   CSCUtilsItems[5].Res := @SShellExecFailed; CSCUtilsItems[5].Name := 'SShellExecFailed';
   CSCUtilsItems[6].Res := @SUtilsShellExecuteCodeFormat; CSCUtilsItems[6].Name := 'SUtilsShellExecuteCodeFormat';
   CSCUuidItems[0].Res := @SUuidSecureRandomFailed; CSCUuidItems[0].Name := 'SUuidSecureRandomFailed';
-  CSCXmlItems[0].Res := @SXmlParseFailed; CSCXmlItems[0].Name := 'SXmlParseFailed';
-  CSCXmlItems[1].Res := @SXmlFileLoadFailed; CSCXmlItems[1].Name := 'SXmlFileLoadFailed';
-  CSCXmlItems[2].Res := @SXmlFileSaveFailed; CSCXmlItems[2].Name := 'SXmlFileSaveFailed';
-  CSCXmlItems[3].Res := @SXmlSchemaUnavailable; CSCXmlItems[3].Name := 'SXmlSchemaUnavailable';
   CSCYamlItems[0].Res := @SYamlNestingDepthExceeded; CSCYamlItems[0].Name := 'SYamlNestingDepthExceeded';
   CSCYamlItems[1].Res := @SYamlNodeBudgetExceeded; CSCYamlItems[1].Name := 'SYamlNodeBudgetExceeded';
   CSCYamlItems[2].Res := @SYamlReadFileFailed; CSCYamlItems[2].Name := 'SYamlReadFileFailed';
@@ -313,7 +307,6 @@ begin
   SCRegisterResStrings('System.ThreadPoolExt', CSCThreadPoolItems);
   SCRegisterResStrings('System.Utils', CSCUtilsItems);
   SCRegisterResStrings('System.Uuid', CSCUuidItems);
-  SCRegisterResStrings('System.Xml', CSCXmlItems);
   SCRegisterResStrings('System.Yaml', CSCYamlItems);
 end;
 
@@ -352,7 +345,6 @@ begin
   SCUnregisterResStrings(CSCThreadPoolItems);
   SCUnregisterResStrings(CSCUtilsItems);
   SCUnregisterResStrings(CSCUuidItems);
-  SCUnregisterResStrings(CSCXmlItems);
   SCUnregisterResStrings(CSCYamlItems);
 end;
 

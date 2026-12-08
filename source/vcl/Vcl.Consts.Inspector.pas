@@ -14,7 +14,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Vcl.Inspector,
   Vcl.Inspector.Rtti,
   Vcl.Inspector.Dialogs;

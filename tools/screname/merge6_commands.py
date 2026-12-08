@@ -180,7 +180,7 @@ t = t.replace('''    try
     except''', 1)
 m = re.search(r'^implementation\n\nvar\n', t, re.M)
 assert m
-t = t[:m.end() - len('var\n')] + 'uses\n  System.Log,\n  Vcl.Lang;\n\nvar\n' + t[m.end():]
+t = t[:m.end() - len('var\n')] + 'uses\n  System.Log,\n  System.Lang;\n\nvar\n' + t[m.end():]
 write(p, t.replace('\n', nl2), bom)
 
 # ---- the language keys of the two strings that moved, and their registration

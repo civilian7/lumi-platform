@@ -178,7 +178,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, System.IOUtils, System.RegularExpressions, System.UITypes, Vcl.Color, Insight.Format, Vcl.Base.Dialogs, Insight.XmlDoc, Insight.Docs, Vcl.FormFile, Insight.Lexer, Insight.Metrics, Vcl.Lang, Vcl.Bar, IdeShell,
+  System.Math, System.IOUtils, System.RegularExpressions, System.UITypes, Vcl.Color, Insight.Format, Vcl.Base.Dialogs, Insight.XmlDoc, Insight.Docs, Vcl.FormFile, Insight.Lexer, Insight.Metrics, System.Lang, Vcl.Bar, IdeShell,
   IdeStrings, IdeMenus, IdeInsightApi, LumiProjectFile;
 {$ENDREGION}
 

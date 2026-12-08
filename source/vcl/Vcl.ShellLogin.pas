@@ -113,7 +113,7 @@ uses
   System.UITypes,
   Vcl.WinControls,
   Vcl.Themes,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

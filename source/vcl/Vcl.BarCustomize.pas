@@ -89,7 +89,7 @@ uses
   Vcl.DialogFooter,
   Vcl.Labels,
   Vcl.Panel,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

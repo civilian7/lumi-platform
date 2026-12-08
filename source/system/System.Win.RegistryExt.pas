@@ -277,7 +277,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.StrUtils,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 // 주의: RTL 의 Winapi.Windows 에 RegDeleteTree 가 없다(D13 실측: E2003) — advapi32 에서

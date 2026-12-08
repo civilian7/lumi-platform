@@ -27,7 +27,7 @@ uses
   System.Embeddable,
   Vcl.CommandManager,
   Vcl.Direct2D,
-  Vcl.Lang,
+  System.Lang,
   System.Link,
   Vcl.Panel,
   Vcl.UIAProvider,

@@ -1130,7 +1130,7 @@ uses
   Vcl.Color,
   Vcl.Themes,
   Vcl.UIAutomation,   { UIA_*PropertyId · ExpandCollapseState_* }
-  Vcl.Lang,
+  System.Lang,
   Vcl.Forms,
   Vcl.Validator;
 {$ENDREGION}

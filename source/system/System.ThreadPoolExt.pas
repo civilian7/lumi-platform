@@ -116,7 +116,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   System.Utils;
 {$ENDREGION}
 

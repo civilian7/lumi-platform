@@ -153,7 +153,7 @@ uses
   System.Character,
   System.Math,
   System.SysUtils,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 // 값을 정해 준 열거형((eFirst = -1, eSecond = 5))은 RTTI 가 없어 TypeInfo(T) 가 nil 이다 — 이름도 범위도,

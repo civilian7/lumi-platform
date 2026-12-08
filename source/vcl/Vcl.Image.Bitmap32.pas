@@ -305,7 +305,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   System.DllLoader;
 {$ENDREGION}
 

@@ -173,7 +173,7 @@ uses
   System.JsonHelpers,
   System.Log,
   Vcl.Themes,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

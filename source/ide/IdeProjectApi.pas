@@ -28,7 +28,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.JsonDataObjects, Winapi.Windows, Vcl.Commands, Vcl.Lang, LumiPe, IdeTypes, IdeStrings, IdeShell, LumiProjectFile;
+  System.IOUtils, System.JsonDataObjects, Winapi.Windows, Vcl.Commands, System.Lang, LumiPe, IdeTypes, IdeStrings, IdeShell, LumiProjectFile;
 {$ENDREGION}
 
 type

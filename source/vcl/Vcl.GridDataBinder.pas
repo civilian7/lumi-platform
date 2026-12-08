@@ -192,7 +192,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Vcl.DataSetBinding,
   Vcl.DbMapping,
   System.Log;

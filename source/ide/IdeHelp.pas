@@ -64,7 +64,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, Win32.UI.Shell, Vcl.Clipbrd, Vcl.IdeServices, Vcl.Memo, Vcl.Buttons, Vcl.Lang, IdeShell,
+  System.IOUtils, System.UITypes, Win32.UI.Shell, Vcl.Clipbrd, Vcl.IdeServices, Vcl.Memo, Vcl.Buttons, System.Lang, IdeShell,
   IdeSplash, IdeStrings, IdeMenus;
 {$ENDREGION}
 

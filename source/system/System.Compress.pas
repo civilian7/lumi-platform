@@ -239,7 +239,7 @@ uses
   System.IOUtils,
   System.TypInfo,
   System.DllLoader,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'sc_compress.dll 동적 바인딩'}

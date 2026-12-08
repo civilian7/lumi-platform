@@ -257,7 +257,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.CrashHooks,
-  Vcl.Lang,
+  System.Lang,
   System.Utils;
 {$ENDREGION}
 

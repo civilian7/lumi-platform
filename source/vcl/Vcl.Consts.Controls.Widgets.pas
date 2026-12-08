@@ -14,7 +14,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Vcl.BarContainer,
   Vcl.BarCustomize,
   Vcl.Dock.Layout,

@@ -275,7 +275,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Vcl.SignatureDialog,   { 확대 단추가 여는 큰 서명 창 — 구현부 참조라 순환이 되지 않는다 }
   Vcl.Style;
 {$ENDREGION}

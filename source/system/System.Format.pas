@@ -129,7 +129,7 @@ implementation
 uses
   System.Math,
   System.Variants,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION '.NET 합성 포맷 헬퍼'}

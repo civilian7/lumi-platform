@@ -202,7 +202,7 @@ uses
   Winapi.Windows,
   Vcl.WinForms,   { Screen — 팝업이 화면 밖으로 나가지 않게 되돌린다 }
   Vcl.PopupControl,
-  Vcl.Lang,
+  System.Lang,
   Vcl.ControlEvents;
 {$ENDREGION}
 

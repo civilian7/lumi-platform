@@ -71,7 +71,7 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Menus,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 resourcestring

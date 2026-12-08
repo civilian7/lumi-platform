@@ -410,7 +410,7 @@ uses
   System.Math,
   Vcl.Barcode.Engine,
   Vcl.BitmapRaster,   { SCRasterizeGraphic — 옮길 수 없는 GDI 가 모여 있는 자리 }
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   Vcl.Style,
   Vcl.UIAutomation,   { UIA_ValueValuePropertyId }

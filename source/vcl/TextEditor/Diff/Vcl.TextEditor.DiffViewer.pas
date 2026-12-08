@@ -924,7 +924,7 @@ uses
   Vcl.Canvas,
   Vcl.Color,
   Vcl.HintWindow,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Svg,
   Vcl.Themes,
   Vcl.TextEditor.CodeFolding.Ranges,

@@ -226,7 +226,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang;
+  System.Lang;
 
 procedure AcquireSRWLockShared(var ALock: Pointer); stdcall; external 'kernel32.dll';
 procedure ReleaseSRWLockShared(var ALock: Pointer); stdcall; external 'kernel32.dll';

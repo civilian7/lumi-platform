@@ -56,7 +56,7 @@ uses
   System.Generics.Collections,
   Vcl.WinControls,
   Vcl.WinForms,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 resourcestring

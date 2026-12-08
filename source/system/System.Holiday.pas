@@ -126,7 +126,7 @@ implementation
 uses
   System.Generics.Defaults,
   System.JsonDataObjects,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

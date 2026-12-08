@@ -91,7 +91,7 @@ implementation
 uses
   System.DateUtils,
   SCXLSX.Api,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'TExcelTemplate'}

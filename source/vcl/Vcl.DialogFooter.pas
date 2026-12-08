@@ -286,7 +286,7 @@ uses
   Vcl.WinForms,
   System.CommonStrings,
   Vcl.Forms,
-  Vcl.Lang,
+  System.Lang,
   Vcl.ControlEvents;
 {$ENDREGION}
 

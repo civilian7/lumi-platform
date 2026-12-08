@@ -59,7 +59,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang;   { SRes — 등록된 resourcestring 의 현재 언어 값 }
+  System.Lang;   { SRes — 등록된 resourcestring 의 현재 언어 값 }
 {$ENDREGION}
 
 // TFieldType → TPivotFieldKind. 매핑되지 않는 타입은 텍스트로 다룬다.

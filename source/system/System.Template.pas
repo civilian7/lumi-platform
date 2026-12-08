@@ -234,7 +234,7 @@ uses
   System.NetEncoding,
   System.DateUtils,
   System.TimeSpan,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

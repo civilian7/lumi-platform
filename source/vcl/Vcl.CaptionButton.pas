@@ -19,7 +19,7 @@ uses
   Vcl.AnimTypes,
   Vcl.Controls,
   Vcl.Direct2D,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Themes,
   Vcl.Svg,
   Vcl.UIAProvider,

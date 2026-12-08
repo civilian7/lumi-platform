@@ -647,7 +647,7 @@ uses
   System.Log,
   Vcl.PrintDialog,
   { SCPrintConfirmPrinter — 인쇄 직전에 어느 프린터로 보낼지 묻는다 }
-  Vcl.Lang,
+  System.Lang,
   Winapi.DXGI,
   Winapi.D3DCommon,
   Vcl.Wic,

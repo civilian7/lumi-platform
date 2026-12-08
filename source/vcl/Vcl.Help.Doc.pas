@@ -192,7 +192,7 @@ uses
   System.Log,
   Vcl.Help,
   Vcl.Help.Map,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'THelpStateHelper'}

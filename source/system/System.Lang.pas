@@ -2,7 +2,7 @@
 ///   다국어 지원 모듈. 외부 .lang 파일 기반. 클래스 싱글턴 TLang.Instance 로 구성하며,
 ///   기존 SLang/SLangDef 등 자유함수는 Instance 로 위임하는 얇은 래퍼로 하위호환 유지한다.
 /// </summary>
-unit Vcl.Lang;
+unit System.Lang;
 
 interface
 
@@ -1172,7 +1172,7 @@ end;
 
 procedure SCUnregisterResStrings(const AItems: array of TResStringItem);
 begin
-  { 등록 유닛의 finalization 에서 불린다. 정적 링크·BPL 어느 쪽이든 Vcl.Lang 이 먼저
+  { 등록 유닛의 finalization 에서 불린다. 정적 링크·BPL 어느 쪽이든 System.Lang 이 먼저
     초기화되므로 나중에 끝나지만, 종료 순서를 단정하지 않고 확인한다. }
   if not Assigned(TLang.Instance) then
   begin

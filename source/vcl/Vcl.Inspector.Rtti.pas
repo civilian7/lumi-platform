@@ -131,7 +131,7 @@ implementation
 uses
   System.Generics.Defaults,
   System.StrUtils,
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   System.Inspector.Attributes;
 {$ENDREGION}

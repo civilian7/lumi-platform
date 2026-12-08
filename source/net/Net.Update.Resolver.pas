@@ -64,7 +64,7 @@ implementation
 uses
   System.Classes,
   Net.Update.Http,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 resourcestring

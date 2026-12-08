@@ -300,7 +300,7 @@ uses
   Vcl.HintWindow,      { SCHintText — 항목 툴팁(제목 + 설명) }
   Vcl.Items,
   Vcl.KeyCaptureEdit,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Panel,
   Vcl.Samples.Spin,
   Vcl.Style,

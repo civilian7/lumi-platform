@@ -431,7 +431,7 @@ uses
   Vcl.Shell.Api,
   Net.Update.Http,
   System.BinaryStamp,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

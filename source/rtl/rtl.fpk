@@ -12,6 +12,10 @@ package rtl;
                must not be linked into another package.
     JSON       the platform's JSON (System.JsonDataObjects, with JsonObjectOf and
                the like, and System.JsonMapper): no native library.
+    XML        System.Xml over its own engine (System.Xml.Dom): no native library.
+    Language   System.Lang: the screen text's translations (.lang files, SLang,
+               SRes for resourcestrings) - an rtl unit's messages are translated
+               too, not only a form's.
 
   HTTP (Net.Http.*, Net.HttpServer*) is the net package above this one: it loads
   sc_http.dll and sc_httpserver.dll (user 2026-12-07: what loads a DLL is not
@@ -50,11 +54,15 @@ contains
   System.Variants,
   { the platform's JSON and what it and the net package stand on }
   System.EncodingDetect,
+  System.Lang,
   System.JsonDataObjects,
   System.JsonMapper,
   System.Utils,
   System.Log,
   System.Base64,
-  System.DllLoader;
+  System.DllLoader,
+  System.Xml.Dom,
+  System.Xml.Api,
+  System.Xml;
 
 end.

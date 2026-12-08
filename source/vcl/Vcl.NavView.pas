@@ -1077,7 +1077,7 @@ uses
   Vcl.Style,
   Vcl.Svg,
   Vcl.UIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
-  Vcl.Lang,
+  System.Lang,
   Vcl.ControlEvents;
 {$ENDREGION}
 

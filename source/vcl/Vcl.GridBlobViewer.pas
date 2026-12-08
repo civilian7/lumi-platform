@@ -41,7 +41,7 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.Windows,
-  Vcl.Lang,
+  System.Lang,
   Vcl.WicImageView,
   System.Types,
   System.UITypes,

@@ -174,7 +174,7 @@ uses
   Vcl.Buttons,
   Vcl.Forms,
   Vcl.Labels,
-  Vcl.Lang,
+  System.Lang,
   Vcl.RangeControls,
   Vcl.Themes,
   Vcl.UIAProvider,

@@ -213,7 +213,7 @@ uses
   System.CrashReport,
   System.DllLoader,
   System.HashExt,
-  Vcl.Lang,
+  System.Lang,
   System.Utils;
 {$ENDREGION}
 

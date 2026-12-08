@@ -31,7 +31,7 @@ uses
   Vcl.Edit,
   Vcl.Direct2D,
   Vcl.Style,
-  Vcl.Lang,
+  System.Lang,
   Vcl.PopupControl,
   Vcl.Svg,
   Vcl.Themes,

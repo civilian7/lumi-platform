@@ -20,7 +20,7 @@ uses
   Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Themes,
-  Vcl.Lang,
+  System.Lang,
   Vcl.UIAProvider,
   Vcl.PopupControl,
   Vcl.Color;

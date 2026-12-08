@@ -48,7 +48,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang;   { SLang — 스타일 이름은 폰트 도구모음에 그대로 보인다(A 경로) }
+  System.Lang;   { SLang — 스타일 이름은 폰트 도구모음에 그대로 보인다(A 경로) }
 {$ENDREGION}
 
 { TFontFeatureHelper }

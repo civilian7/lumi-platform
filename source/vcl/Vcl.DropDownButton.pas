@@ -651,7 +651,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Vcl.ButtonRender,
   Vcl.ScrollBarRenderer,
   Vcl.Themes,

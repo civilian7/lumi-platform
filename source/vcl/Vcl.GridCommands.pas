@@ -199,7 +199,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils,
-  Vcl.Lang,
+  System.Lang,
   Vcl.TaskDialog,
   Vcl.Dialogs;
 {$ENDREGION}

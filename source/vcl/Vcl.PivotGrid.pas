@@ -386,7 +386,7 @@ uses
   System.Math,
   Vcl.Bar,              { TPopupMenu — 오른쪽 클릭 메뉴 }
   Data.Export.Manager,   { TDataExport — 형식 이름으로 내보내기 }
-  Vcl.Lang,
+  System.Lang,
   System.Log;
 {$ENDREGION}
 

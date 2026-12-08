@@ -83,7 +83,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.JsonDataObjects, Vcl.Base.Dialogs, Vcl.Lang, IdeStrings;
+  System.IOUtils, System.JsonDataObjects, Vcl.Base.Dialogs, System.Lang, IdeStrings;
 {$ENDREGION}
 
 { a change with its sign: +3, -2 }

@@ -621,7 +621,7 @@ uses
   System.Script.QuickJS.Bridge,
   System.Script.QuickJS.Console,
   System.Script.QuickJS.Polyfills,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 // ===========================================================================

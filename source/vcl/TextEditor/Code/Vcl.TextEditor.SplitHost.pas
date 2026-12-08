@@ -156,7 +156,7 @@ uses
   System.Math,
   Winapi.Windows,
   Vcl.WinForms,
-  Vcl.Lang,
+  System.Lang,
   Vcl.TextEditor.Types,
   Vcl.TextEditor.Utils;
 {$ENDREGION}

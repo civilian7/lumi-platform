@@ -139,7 +139,7 @@ uses
   System.UITypes,
   Winapi.Windows,   { MulDiv — 96DPI 논리값을 지금 배율로 }
   Vcl.Themes,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

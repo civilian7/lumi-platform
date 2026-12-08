@@ -19,7 +19,7 @@ uses
   Vcl.Menus,
   System.Async,   { ICancellationToken · IAliveToken · TAsync.Run — 오래 걸리는 명령 }
   Vcl.ControlEvents,  { TNotifyProc — 호출자를 받는 실행 본문 }
-  Vcl.Lang,
+  System.Lang,
   System.Link,
   System.Value,   { IValue — 파라미터 있는 명령 }
   System.Log,

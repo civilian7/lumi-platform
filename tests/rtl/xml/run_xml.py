@@ -11,7 +11,7 @@ LIB = os.path.join(ROOT, 'lib', 'win64')
 SOURCE = os.path.join(ROOT, 'tests', 'rtl', 'xml', 'XmlCheck.fpr')
 
 os.makedirs(OUT, exist_ok=True)
-paths = ['-Fu' + os.path.join(ROOT, 'source', folder) for folder in ('system', 'vcl', 'vcl\\lang')]
+paths = ['-Fu' + os.path.join(ROOT, 'source', folder) for folder in ('system',)]
 command = [PPC, '-n', '-B', '@' + os.path.join(LIB, 'base.cfg'), '@' + os.path.join(ROOT, 'platform.cfg'),
            '-FU' + OUT, '-FE' + OUT, '-vq', '-Fu' + LIB + os.sep, *paths, SOURCE]
 built = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, errors='replace')

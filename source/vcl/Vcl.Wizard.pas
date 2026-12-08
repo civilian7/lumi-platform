@@ -290,7 +290,7 @@ implementation
 uses
   System.Math,
   Vcl.Animate,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Style,
   Vcl.Svg;
 {$ENDREGION}

@@ -135,7 +135,7 @@ uses
   System.Generics.Collections,
   Vcl.Menus,   // TextToShortCut
   Vcl.GridCommands,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$IF Ord(High(TGridActionCommand)) <> Ord(High(TGridCommandKind)) + 1}

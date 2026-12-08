@@ -68,7 +68,7 @@ implementation
 uses
   System.UITypes,
   Vcl.TextEditor.Utils,
-  Vcl.Lang,
+  System.Lang,
   IdeShell,
   IdeStrings;
 {$ENDREGION}

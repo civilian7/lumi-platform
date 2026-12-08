@@ -205,7 +205,7 @@ uses
   Net.Http.Fluent,
   System.JsonDataObjects,
   System.JsonHelpers,
-  Vcl.Lang,
+  System.Lang,
   Net.Mcp.Token;
 {$ENDREGION}
 

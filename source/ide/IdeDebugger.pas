@@ -177,7 +177,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.UITypes, System.RegularExpressions, Win32.System.Threading, Vcl.Events, Vcl.Memo, Vcl.Edit, Vcl.Samples.Spin, Vcl.Labels, Vcl.CheckControls, Vcl.Lang,
+  System.UITypes, System.RegularExpressions, Win32.System.Threading, Vcl.Events, Vcl.Memo, Vcl.Edit, Vcl.Samples.Spin, Vcl.Labels, Vcl.CheckControls, System.Lang,
   Vcl.InputDialog, Vcl.Buttons, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 

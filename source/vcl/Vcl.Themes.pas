@@ -678,7 +678,7 @@ uses
   System.EncodingDetect,
   System.Global,
   System.JsonDataObjects,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Palette,
   System.Settings,
   System.Utils,

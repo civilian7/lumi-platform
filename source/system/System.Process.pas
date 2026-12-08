@@ -478,7 +478,7 @@ implementation
 uses
   Winapi.TlHelp32,
   System.Log,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

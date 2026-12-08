@@ -253,7 +253,7 @@ implementation
 uses
   System.Classes,
   System.Utils,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 type

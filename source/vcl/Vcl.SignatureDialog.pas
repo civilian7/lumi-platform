@@ -56,7 +56,7 @@ implementation
 uses
   System.SysUtils,
   Vcl.WinForms,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

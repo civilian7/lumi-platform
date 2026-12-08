@@ -158,7 +158,7 @@ uses
   System.IOUtils,
   System.Generics.Defaults,
   System.Log,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 type

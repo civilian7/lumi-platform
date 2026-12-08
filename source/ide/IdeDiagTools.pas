@@ -101,7 +101,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, Winapi.TlHelp32, Win32.System.ProcessStatus, Win32.System.Threading, Vcl.Clipbrd, Vcl.Base.Dialogs, Vcl.Lang,
+  System.IOUtils, Winapi.TlHelp32, Win32.System.ProcessStatus, Win32.System.Threading, Vcl.Clipbrd, Vcl.Base.Dialogs, System.Lang,
   IdeStrings;
 {$ENDREGION}
 

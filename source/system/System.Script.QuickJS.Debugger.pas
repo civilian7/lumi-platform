@@ -166,7 +166,7 @@ uses
   System.AnsiStrings,
   System.JsonDataObjects,
   System.JsonHelpers,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 resourcestring

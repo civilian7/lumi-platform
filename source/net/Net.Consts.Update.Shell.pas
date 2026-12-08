@@ -14,7 +14,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Net.Update.Packages.Forms,
   Net.Update.Packages;
 {$ENDREGION}

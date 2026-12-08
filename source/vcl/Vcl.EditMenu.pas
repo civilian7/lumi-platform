@@ -65,7 +65,7 @@ implementation
 uses
   System.Classes,
   Vcl.Bar,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 { 항목 하나를 붙인다. 실행할 명령은 <b>Tag</b> 에 실어 두고 클릭 핸들러는 하나만 쓴다. }

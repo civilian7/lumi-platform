@@ -441,7 +441,7 @@ uses
   Vcl.TaskDialog,     { SCShowWarning }
   System.Log,            { 확장 훅이 실패해도 창은 떠야 한다 — 사유는 로그로 }
   Vcl.Themes,          { SCBlendColor — 레일 바탕을 본문보다 어둡게 섞는다 }
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 var

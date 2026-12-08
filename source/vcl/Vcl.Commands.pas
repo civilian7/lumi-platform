@@ -426,7 +426,7 @@ implementation
 
 uses
   System.Log,
-  Vcl.Lang;
+  System.Lang;
 
 var
   GCommands: TStringList;   // id -> TCommand, sorted

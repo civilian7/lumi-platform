@@ -201,7 +201,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Vcl.Style;
 {$ENDREGION}
 

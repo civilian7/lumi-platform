@@ -486,7 +486,7 @@ uses
   Vcl.Graphics,
   System.JsonDataObjects,
   System.JsonHelpers,
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   System.Settings,
   Vcl.Forms,

@@ -385,7 +385,7 @@ uses
   Data.MemDS,
   Vcl.Glyphs,
   // cgsChecked — 노드 체크 상태 판정(TCheckGlyphState)
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   Vcl.DbMapping;
 {$ENDREGION}

@@ -83,7 +83,7 @@ implementation
 uses
   Vcl.WinControls,
   Vcl.MessageDialog,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

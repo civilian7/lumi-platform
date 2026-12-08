@@ -99,7 +99,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, Winapi.ShellAPI, Vcl.Base.Forms, Vcl.Base.Dialogs, Vcl.Lang, IdeStrings;
+  System.IOUtils, Winapi.ShellAPI, Vcl.Base.Forms, Vcl.Base.Dialogs, System.Lang, IdeStrings;
 {$ENDREGION}
 
 function QuoteArgument(const AText: string): string;

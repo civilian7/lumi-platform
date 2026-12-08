@@ -469,7 +469,7 @@ uses
   System.Log,
   Vcl.StyleDefaults,
   Vcl.Themes,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 { SCUtilitySheet: generated (source/vcl/tools/gen-utility-css.py) }

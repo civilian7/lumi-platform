@@ -1182,7 +1182,7 @@ uses
   System.Math,
   System.IOUtils,
   System.JsonDataObjects,     // JSON 저장/불러오기 — vendored JsonDataObjects 래퍼
-  Vcl.Lang,     // SLangDef — 헤더 버튼 힌트
+  System.Lang,     // SLangDef — 헤더 버튼 힌트
   Vcl.Style,
   Vcl.UIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
   Vcl.Svg,

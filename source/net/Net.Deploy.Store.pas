@@ -104,7 +104,7 @@ uses
   System.Hash,
   System.DateUtils,
   System.JsonDataObjects,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 resourcestring

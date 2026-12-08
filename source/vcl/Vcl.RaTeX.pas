@@ -106,7 +106,7 @@ uses
   Vcl.Graphics,
   System.DllLoader,
   System.JsonDataObjects,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

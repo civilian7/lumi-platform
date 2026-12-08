@@ -51,7 +51,7 @@ implementation
 uses
   System.NetEncoding,
   Net.Http.Fluent,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 resourcestring

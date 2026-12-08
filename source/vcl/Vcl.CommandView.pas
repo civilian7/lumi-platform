@@ -147,7 +147,7 @@ uses
   System.IOUtils,
   System.Math,
   System.Types,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Style,
   System.Utils;
 {$ENDREGION}

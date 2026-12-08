@@ -70,7 +70,7 @@ uses
   Vcl.Labels,
   Vcl.Buttons,
   Vcl.Panel,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Style,
   Vcl.Themes,
   Vcl.Direct2D,

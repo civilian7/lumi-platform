@@ -14,7 +14,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Data.Export.Manager,
   Data.Export.Xlsx;
 {$ENDREGION}

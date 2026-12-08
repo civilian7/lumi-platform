@@ -183,7 +183,7 @@ uses
   Vcl.Graphics,
   Vcl.HintWindow,    { SCHintText - 제목 + 설명 두 줄 }
   Vcl.Themes,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

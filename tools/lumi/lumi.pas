@@ -2241,7 +2241,7 @@ begin
     L.Free;
   end;
   { the language files (data\lang\<code>\*.lang, the IDE's Project > Languages) beside the program, where
-    Vcl.Lang reads them }
+    System.Lang reads them }
   var LangDir := ProjectDir + 'data\lang\';
   if DirectoryExists(LangDir) then
   begin

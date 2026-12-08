@@ -225,7 +225,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Net.Mcp.Token;
 {$ENDREGION}
 

@@ -161,7 +161,7 @@ function ComponentsWithoutField(AForm: TComponent): TStringArray;
 implementation
 
 uses
-  Vcl.Base.Graphics, Win32.System.Memory, Vcl.Lang;
+  Vcl.Base.Graphics, Win32.System.Memory, System.Lang;
 
 const
   { the form file format this parser reads (the file's first line: format 1) }

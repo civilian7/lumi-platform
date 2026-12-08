@@ -265,7 +265,7 @@ implementation
 uses
   Winapi.Windows,
   System.Global,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

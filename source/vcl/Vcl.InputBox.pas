@@ -54,7 +54,7 @@ uses
   Vcl.Edit,
   Vcl.DialogFooter,
   Vcl.Forms,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Panel,
   Vcl.Themes,
   Vcl.ControlEvents;

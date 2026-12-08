@@ -352,7 +352,7 @@ uses
   Vcl.ResizeGrip,
   System.Settings,
   System.CommonStrings,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 type

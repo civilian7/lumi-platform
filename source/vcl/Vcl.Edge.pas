@@ -1378,7 +1378,7 @@ uses
   Vcl.Themes,
   Vcl.TaskDialog,      { 페이지의 alert·confirm 을 SC 대화상자로 }
   Vcl.InputDialog,     { 페이지의 prompt 를 SC 입력 창으로 }
-  Vcl.Lang,
+  System.Lang,
   System.DllLoader;
 {$ENDREGION}
 

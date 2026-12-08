@@ -1151,7 +1151,7 @@ uses
   System.Global,         { TGlobal.GetFullPath — data\editor\… }
   System.JsonDataObjects,
   System.JsonHelpers,
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   System.Settings,       { editor.fontFamily — 파생 셋이 각자 읽던 자리 }
   Vcl.Themes,

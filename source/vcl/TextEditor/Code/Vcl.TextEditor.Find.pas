@@ -165,7 +165,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.SysUtils,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

@@ -166,7 +166,7 @@ uses
   System.Generics.Collections,
   System.IOUtils,
   System.JsonDataObjects,
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   Net.Mcp.AutoTools,
   Net.Mcp.Token,

@@ -672,7 +672,7 @@ uses
   System.Generics.Defaults,
   Vcl.Container,
   System.JsonDataObjects,     // JSON 저장/불러오기
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   Vcl.Svg;
 {$ENDREGION}

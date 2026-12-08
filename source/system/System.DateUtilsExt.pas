@@ -603,7 +603,7 @@ uses
   System.Classes,
   System.Math,
   System.Win.Registry,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'TDateTimeHelper'}

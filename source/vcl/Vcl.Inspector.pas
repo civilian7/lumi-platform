@@ -672,7 +672,7 @@ uses
   System.Log,
   Vcl.Themes,
   Vcl.Inspector.Rtti,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

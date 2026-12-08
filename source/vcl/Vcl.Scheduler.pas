@@ -655,7 +655,7 @@ uses
   System.Math,
   System.StrUtils,
   Vcl.WinForms,         { Application.CancelHint — 옆 일정으로 옮길 때 힌트 재표시 }
-  Vcl.Lang,            { SLangDef — '하루 종일' 힌트 문구 }
+  System.Lang,            { SLangDef — '하루 종일' 힌트 문구 }
   System.Lunar,
   Vcl.Style,
   Vcl.Svg,             { SvgIcons — 좁은 칸에서 글자 대신 그리는 시계 아이콘 }

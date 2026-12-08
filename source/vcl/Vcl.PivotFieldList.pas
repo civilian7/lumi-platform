@@ -281,7 +281,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Vcl.WinForms,
   Vcl.Labels,
   Vcl.Panel,

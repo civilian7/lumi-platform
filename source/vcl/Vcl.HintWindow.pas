@@ -24,7 +24,7 @@ uses
   Vcl.Direct2D,        { TD2DCanvas — DrawContent 훅의 인자 타입이라 인터페이스부에 있어야 한다 }
   Vcl.GhostWindow,     { 레이어드 표면 — per-pixel alpha 로 매끈한 모서리와 그림자 }
   Vcl.HtmlText,        { HtmlTextHasMarkup — 「진짜 태그가 있나」 관문 }
-  Vcl.Lang,
+  System.Lang,
   Vcl.RichText,        { 조각 렌더 계약 — 재기·그리기 }
   Vcl.Themes,
   Vcl.Color;

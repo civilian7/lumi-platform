@@ -210,7 +210,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang,
+  System.Lang,
   Vcl.Style,
   Vcl.UIAutomation,   { UIA_ValueValuePropertyId }
   Vcl.Themes;

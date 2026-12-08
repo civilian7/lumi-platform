@@ -24,7 +24,7 @@ uses
   Vcl.Edit,
   Vcl.Direct2D,
   Vcl.Style,
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   Vcl.SearchHistory,
   Vcl.SearchSuggest,

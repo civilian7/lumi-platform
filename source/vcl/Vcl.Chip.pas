@@ -141,7 +141,7 @@ implementation
 uses
   System.Math,
   Vcl.Style,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Svg;
 {$ENDREGION}
 

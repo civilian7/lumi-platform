@@ -19,7 +19,7 @@ uses
   Vcl.WinForms,        // TBorderStyle (VCL TScrollBox 호환 프로퍼티용)
   Vcl.Controls,
   Vcl.Direct2D,
-  Vcl.Lang,
+  System.Lang,
   Vcl.PropertyTypes,
   Vcl.ScrollControl,
   Vcl.Themes,

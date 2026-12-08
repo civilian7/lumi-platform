@@ -690,7 +690,7 @@ uses
   System.Generics.Defaults,
   System.Log,
   System.Utils,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Controls,
   System.StrUtils;
 {$ENDREGION}

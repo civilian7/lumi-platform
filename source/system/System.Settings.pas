@@ -154,7 +154,7 @@ implementation
 uses
   System.Global,
   System.JsonDataObjects,
-  Vcl.Lang,
+  System.Lang,
   System.Log,
   System.Utils;
 {$ENDREGION}

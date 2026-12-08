@@ -595,7 +595,7 @@ uses
   System.JsonHelpers,
   System.Log,
   Vcl.Themes,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 // 주의: 경로 없이 이름만 적는다 — build-packages 가 src 의 .res 를 DCU 폴더로 복사하므로 DCU 만 링크하는

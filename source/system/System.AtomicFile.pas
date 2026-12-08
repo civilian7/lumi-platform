@@ -54,7 +54,7 @@ implementation
 uses
   Winapi.Windows,
   System.Log,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 { 대상 파일의 상위 디렉터리를 보장한다.

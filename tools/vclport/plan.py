@@ -79,7 +79,7 @@ GROUPS = {
     'Vcl.CommandServer': ['UI.CommandServer'],
     'Vcl.IdeServices': ['UI.IdeServices'],
     'Vcl.IdeServices.Api': ['UI.IdeServices.Api'],
-    'Vcl.Lang': ['SCLang'],
+    'System.Lang': ['SCLang'],
 }
 
 # folders whose units do not show: their namespace

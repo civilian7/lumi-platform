@@ -231,7 +231,7 @@ implementation
 {$REGION 'uses'}
 uses
   Math,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 { ---- TContainedAction ---- }

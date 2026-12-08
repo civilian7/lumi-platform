@@ -55,7 +55,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 constructor TFormManagerPackageHost.Create(AManager: TFormManager);

@@ -25,7 +25,7 @@ uses
   Data.Export.Types,
   Data.Export.Base,
   Data.Export.Manager,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 type

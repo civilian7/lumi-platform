@@ -687,7 +687,7 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Style,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'SCCopyPublished'}

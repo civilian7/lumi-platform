@@ -322,7 +322,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   System.Log,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 const

@@ -76,7 +76,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, Vcl.Dock.Manager, Vcl.Dock.Types, System.JsonDataObjects, Vcl.ListBox, Vcl.ComboBox, Vcl.Lang,
+  System.IOUtils, System.Math, Vcl.Dock.Manager, Vcl.Dock.Types, System.JsonDataObjects, Vcl.ListBox, Vcl.ComboBox, System.Lang,
   Vcl.Commands,
   IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}

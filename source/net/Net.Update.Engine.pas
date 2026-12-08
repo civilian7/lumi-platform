@@ -180,7 +180,7 @@ uses
   System.IOUtils,
   System.Hash,
   System.JsonDataObjects,
-  Vcl.Lang;
+  System.Lang;
 {$ENDREGION}
 
 resourcestring

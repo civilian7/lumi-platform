@@ -223,7 +223,7 @@ uses
   Vcl.Svg,
   Vcl.Style,
   Vcl.Themes,
-  Vcl.Lang,
+  System.Lang,
   Vcl.Color;
 {$ENDREGION}
 

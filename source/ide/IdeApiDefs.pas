@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..595] of TApiMethod = (
+  Methods: array[0..597] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -81,6 +81,7 @@ const
     (Id: 'designer.align.tops'; Schema: ''),
     (Id: 'designer.formText'; Schema: ''),
     (Id: 'designer.hideNonVisual'; Schema: ''),
+    (Id: 'designer.replaceClass'; Schema: ''),
     (Id: 'designer.revertToInherited'; Schema: ''),
     (Id: 'designer.runVerb'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
       's unit ('''' or none: the one in front)"},"component":{"type":"string","description":"'''' the form"},"v' +
@@ -442,6 +443,9 @@ const
     (Id: 'form.renameComponent'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form (its .form or unit); ' +
       'none: the one in front"},"name":{"type":"string"},"newName":{"type":"string"}},"required":["name","n' +
       'ewName"]}'),
+    (Id: 'form.replaceClass'; Schema: '{"type":"object","properties":{"file":{"type":"string","description":"the .form ('''' the design in fr' +
+      'ont)"},"names":{"type":"array","items":{"type":"string"}},"class":{"type":"string","description":"a ' +
+      'registered component class, e.g. TSpeedButton"}},"required":["names","class"]}'),
     (Id: 'form.select'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
       's unit ('''' or none: the one in front)"},"names":{"type":"array","items":{"type":"string"}}},"require' +
       'd":["names"]}'),

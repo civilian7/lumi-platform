@@ -118,6 +118,8 @@ type
     procedure AlignDialog;
     procedure CreationOrderDialog;
     procedure TabOrderDialog;
+    { GExperts' Replace Components: the selected components' new class, chosen from the form classes (form.replaceClass) }
+    procedure ReplaceClassDialog;
     { the Align dialog's choice: 0 no change; across 1 lefts 2 centers 3 rights 4 space equally 5 center in
       window; down 1 tops 2 centers 3 bottoms 4 space equally 5 center in window }
     procedure ApplyAlign(AAcross, ADown: Integer);
@@ -177,13 +179,20 @@ type
 
 { a component's class and its ancestors' names, its own first: what a plugin's verbs are registered for }
 function ClassChainOf(AComponent: TComponent): TArray<string>;
+{ form text with the component AName of another class: its block's header names ANewClass, the properties
+  ANewClass has not (the first part of a path; Bounds, ClientSize, DesignPosition kept) left out - ADropped
+  their names; what is inside it (child components) stays. An exception when there is no such component }
+function ReplaceFormClassText(const AText, AName: string; ANewClass: TClass; out ADropped: TArray<string>): string;
+{ a unit's form class with the field AName of the type ATypeName ("A, B: TButton" split); False: no such field }
+function RetypeFormField(var AText: string; const AFormClass, AName, ATypeName: string): Boolean;
 
 implementation
 
 {$REGION 'uses'}
 uses
   System.IOUtils, System.UITypes, System.TypInfo, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, Vcl.Lang,
-  Vcl.ListBox, Vcl.Commands, IdeShell, IdeStrings, IdeMenus;
+  Vcl.ListBox, Vcl.Commands, Vcl.ComboBox, Vcl.Labels, System.RegularExpressions, System.JsonDataObjects, IdeShell, IdeStrings,
+  IdeMenus;
 {$ENDREGION}
 
 type
@@ -574,6 +583,237 @@ begin
   end;
 end;
 
+{ the end of a form file statement that starts at AFrom: the line break after it outside strings, comments and
+  brackets (a value of lines - triple-quoted text, braced objects, collections - is one statement) }
+function FormStatementEnd(const AText: string; AFrom: Integer): Integer;
+begin
+  var Count := Length(AText);
+  var Index := AFrom;
+  var Depth := 0;
+  while Index <= Count do
+  begin
+    var Ch := AText[Index];
+    if Ch = '"' then
+    begin
+      if Copy(AText, Index, 3) = '"""' then
+      begin
+        var Closing := Pos('"""', AText, Index + 3);
+        Index := if Closing = 0 then Count + 1 else Closing + 3;
+        Continue;
+      end;
+      Inc(Index);
+      while (Index <= Count) and (AText[Index] <> '"') and (AText[Index] <> #10) do
+      begin
+        if AText[Index] = '\' then
+          Inc(Index);
+        Inc(Index);
+      end;
+      Inc(Index);
+      Continue;
+    end;
+    if (Ch = '/') and (Index < Count) and (AText[Index + 1] = '/') then
+    begin
+      while (Index <= Count) and (AText[Index] <> #10) do
+        Inc(Index);
+      Continue;
+    end;
+    if (Ch = '/') and (Index < Count) and (AText[Index + 1] = '*') then
+    begin
+      var Closing := Pos('*/', AText, Index + 2);
+      Index := if Closing = 0 then Count + 1 else Closing + 2;
+      Continue;
+    end;
+    if CharInSet(Ch, ['(', '[', '{']) then
+      Inc(Depth)
+    else if CharInSet(Ch, [')', ']', '}']) then
+      Dec(Depth)
+    else if (Ch = #10) and (Depth <= 0) then
+      Exit(Index);
+    Inc(Index);
+  end;
+  Result := Count + 1;
+end;
+
+function ReplaceFormClassText(const AText, AName: string; ANewClass: TClass; out ADropped: TArray<string>): string;
+begin
+  ADropped := nil;
+  var Header := TRegEx.&Match(AText, '^([ \t]*)' + AName + '[ \t]*:[ \t]*([A-Za-z_][\w.]*)[ \t]*\{',
+    [roIgnoreCase, roMultiLine]);
+  if not Header.Success then
+    raise Exception.CreateFmt('%s is not in the form text', [AName]);
+  var ClassGroup := Header.Groups[2];
+  Result := Copy(AText, 1, ClassGroup.Index - 1) + ANewClass.ClassName + Copy(AText, ClassGroup.Index + ClassGroup.Length, MaxInt);
+
+  { the block's statements, one a line (as the designer writes them) }
+  var Count := Length(Result);
+  var LineStart := Pos(#10, Result, Header.Index + Header.Length - ClassGroup.Length + Length(ANewClass.ClassName)) + 1;
+  if LineStart = 1 then
+    Exit;
+  var Removed: TArray<TPoint> := nil;
+  while LineStart <= Count do
+  begin
+    var Start := LineStart;
+    while (Start <= Count) and CharInSet(Result[Start], [' ', #9, #13]) do
+      Inc(Start);
+    if Start > Count then
+      Break;
+    { the block's end; an empty line; a comment line }
+    if Result[Start] = '}' then
+      Break;
+    if Result[Start] = #10 then
+    begin
+      LineStart := Start + 1;
+      Continue;
+    end;
+    var Stop := FormStatementEnd(Result, Start);
+    var Statement := Copy(Result, Start, Stop - Start);
+    var IsChild := TRegEx.IsMatch(Statement, '^[A-Za-z_]\w*\s*:\s*[A-Za-z_][\w.]*\s*\{');
+    var Equals := Pos('=', Statement);
+    if not IsChild and (Equals > 0) and not Statement.StartsWith('//') and not Statement.StartsWith('/*') then
+    begin
+      var PropName := Trim(Copy(Statement, 1, Equals - 1));
+      var Head := PropName;
+      if Pos('.', Head) > 0 then
+        Head := Copy(Head, 1, Pos('.', Head) - 1);
+      var Kept := SameText(Head, 'Bounds') or SameText(Head, 'ClientSize') or SameText(Head, 'DesignPosition');
+      if not Kept and (GetPropInfo(ANewClass, Head) = nil) then
+      begin
+        Removed := Removed + [Point(LineStart, Stop)];
+        ADropped := ADropped + [PropName];
+      end;
+    end;
+    LineStart := Stop + 1;
+  end;
+
+  { the lines out, the last first (the earlier places stay) }
+  for var Index := High(Removed) downto 0 do
+    Delete(Result, Removed[Index].X, Removed[Index].Y - Removed[Index].X + 1);
+end;
+
+function RetypeFormField(var AText: string; const AFormClass, AName, ATypeName: string): Boolean;
+begin
+  Result := False;
+  var Lines := TStringList.Create;
+  try
+    Lines.Text := AText;
+    var FieldAt, MethodAt: Integer;
+    if not FormClassSlots(Lines, AFormClass, FieldAt, MethodAt) then
+      Exit;
+    var ClassLine := 0;
+    for var Index := FieldAt - 1 downto 0 do
+      if Pos('=class(', LowerCase(StringReplace(Lines[Index], ' ', '', [rfReplaceAll]))) > 0 then
+      begin
+        ClassLine := Index;
+        Break;
+      end;
+    var ClassEnd := if MethodAt < Lines.Count then MethodAt else Lines.Count - 1;
+    for var Index := ClassLine + 1 to ClassEnd do
+    begin
+      var Field := TRegEx.&Match(Lines[Index], '^(\s*)([\w\s,]+?)\s*:\s*([A-Za-z_][\w.]*)\s*;(.*)$');
+      if not Field.Success then
+        Continue;
+      var Names := Field.Groups[2].Value.Split([','], TStringSplitOptions.ExcludeEmpty);
+      var Others: TArray<string> := nil;
+      var Found := False;
+      for var Name in Names do
+        if SameText(Trim(Name), AName) then
+          Found := True
+        else
+          Others := Others + [Trim(Name)];
+      if not Found then
+        Continue;
+      var Indent := Field.Groups[1].Value;
+      if Others = nil then
+        Lines[Index] := Indent + Trim(AName) + ': ' + ATypeName + ';' + Field.Groups[4].Value
+      else
+      begin
+        { a list: the others keep their type, the field its own line }
+        Lines[Index] := Indent + string.Join(', ', Others) + ': ' + Field.Groups[3].Value + ';' + Field.Groups[4].Value;
+        Lines.Insert(Index + 1, Indent + AName + ': ' + ATypeName + ';');
+      end;
+      AText := Lines.Text;
+      Exit(True);
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure TIdeFormDesigner.ReplaceClassDialog;
+begin
+  var Design := ActiveDesign;
+  if (Design = nil) or (Design.Designer.SelectionCount = 0) then
+    Exit;
+  var Names: TArray<string> := nil;
+  var First: TComponent := nil;
+  for var Index := 0 to Design.Designer.SelectionCount - 1 do
+  begin
+    var Component := Design.Designer.ComponentOf(Design.Designer.Selection[Index]);
+    if (Component = nil) or (Component = Design.Surface) then
+      Continue;
+    if First = nil then
+      First := Component;
+    Names := Names + [Component.Name];
+  end;
+  if Names = nil then
+    Exit;
+
+  var Dialog := Shell.ModalDialog(SRes(@SReplaceClassTitle), 420, 170);
+  try
+    var Said := TLabel.Create(Dialog);
+    Said.Parent := Dialog;
+    Said.Caption := SRes(@SReplaceClassPrompt, [string.Join(', ', Names), First.ClassName]);
+    Said.SetBounds(12, 12, 396, 24);
+    { the classes of its kind (a control's: controls), by name; typed in as well }
+    var Classes := TComboBox.Create(Dialog);
+    Classes.Parent := Dialog;
+    Classes.Style := cbsDropDown;
+    Classes.SetBounds(12, 42, 396, 28);
+    var ClassNames := TStringList.Create;
+    try
+      ClassNames.Sorted := True;
+      ClassNames.Duplicates := dupIgnore;
+      var IsControl := First is Vcl.Base.Controls.TControl;
+      for var Registered in RegisteredFormClasses do
+        if Registered.InheritsFrom(TComponent) and (Registered.InheritsFrom(Vcl.Base.Controls.TControl) = IsControl) and
+          not Registered.InheritsFrom(Vcl.Base.Forms.TForm) and (Registered <> First.ClassType) then
+          ClassNames.Add(Registered.ClassName);
+      for var ClassName in ClassNames do
+        Classes.Items.Add(ClassName);
+    finally
+      ClassNames.Free;
+    end;
+    Shell.DialogButtons(Dialog);
+    Dialog.ActiveControl := Classes;
+    if (Dialog.ShowModal <> mrOk) or (Trim(Classes.Text) = '') then
+      Exit;
+
+    var NameList := TJsonArray.Create;
+    for var Name in Names do
+      NameList.Add(Name);
+    var Args := JsonObjectOf(['names', NameList, 'class', Trim(Classes.Text)]);
+    try
+      var Answer := ExecuteCommand('form.replaceClass', Args.ToJSON(True));
+      var Doc := ParseJsonObject(Answer);
+      try
+        if Doc.Contains('dropped') and (Doc.A['dropped'].Count > 0) then
+        begin
+          var Dropped: TArray<string> := nil;
+          for var Index := 0 to Doc.A['dropped'].Count - 1 do
+            Dropped := Dropped + [Doc.A['dropped'].S[Index]];
+          Shell.Log(SRes(@SReplaceClassDropped, [string.Join(', ', Dropped)]));
+        end;
+      finally
+        Doc.Free;
+      end;
+    finally
+      Args.Free;
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
 function TIdeFormDesigner.DesignMenuLayout: TArray<string>;
 begin
   Result := ['>' + SRes(@SCmdEdit), 'edit.undo', 'edit.redo', '-', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete',
@@ -581,7 +821,7 @@ begin
   { Control > only with a control selected (the form itself is not one), as d7studio's }
   var Design := ActiveDesign;
   if Assigned(Design) and Assigned(Design.Designer.Selected) and (Design.Designer.Selected <> Design.Surface) then
-    Result := Result + ['>' + SRes(@SMenuControl), 'edit.bringToFront', 'edit.sendToBack', '<'];
+    Result := Result + ['>' + SRes(@SMenuControl), 'edit.bringToFront', 'edit.sendToBack', '-', 'designer.replaceClass', '<'];
   Result := Result + ['-',
     '>' + SRes(@SMenuPosition), 'edit.alignToGrid', '-', 'edit.align', 'edit.size', 'edit.scale', '<',
     '>' + SRes(@SCmdEditFlipChildren), 'edit.flipChildren.all', 'edit.flipChildren.selected', '<', '-',

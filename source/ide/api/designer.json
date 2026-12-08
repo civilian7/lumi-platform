@@ -188,6 +188,9 @@
           "verb"
         ]
       }
+    },
+    "designer.replaceClass": {
+      "description": "Replace Class: the selected components' new class, chosen in a dialog (form.replaceClass)"
     }
   },
   "interface": {

@@ -82,6 +82,7 @@ Arguments: `name: type`, `?` when optional.
 | `designer.align.tops` | Align top edges |  |  |
 | `designer.formText` | Form file text |  |  |
 | `designer.hideNonVisual` | Hide Non-Visual Components |  |  |
+| `designer.replaceClass` | Replace Class: the selected components' new class, chosen in a dialog (form.replaceClass) |  |  |
 | `designer.revertToInherited` | Revert to Inherited |  |  |
 | `designer.runVerb` | Run a component's verb, by its text | path: string?, component: string?, verb: string |  |
 | `designer.select` | Select a component | name: string |  |
@@ -323,6 +324,7 @@ Arguments: `name: type`, `?` when optional.
 | `form.paste` | Paste form text; the result: the components made | path: string?, text: string | names: array? |
 | `form.properties` | A component's properties (its events: form.events) | path: string?, component: string? | component: string?, class: string?, properties: array? |
 | `form.renameComponent` | Rename a component: the form, its handlers' keys, a caption that was its name, the unit's field and every use in the unit (handlers keep their names) | path: string?, name: string, newName: string | oldName: string?, newName: string?, unit: string?, uses: integer? |
+| `form.replaceClass` | Components of another class (GExperts' Replace Components): names, children, events and the properties the class has kept, the others left out; the unit's fields retyped, the class's unit in uses. One undo step | file: string?, names: array, class: string | replaced: array?, class: string?, dropped: array?, fields: array?, unit: string? |
 | `form.select` | Select components (the first, then the others added) | path: string?, names: array |  |
 | `form.selection` | The selected components | path: string? | names: array? |
 | `form.setBounds` | Move and size a control (what is not given stays) | path: string?, name: string, left: integer?, top: integer?, width: integer?, height: integer? |  |

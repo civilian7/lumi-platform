@@ -2784,6 +2784,8 @@ begin
     procedure(ACall: TCommandCall) begin StartPage.CustomizeWelcome; end, 'view', '', '', '', Self);
   RegisterCommand('welcome.reload', function: string begin Result := 'Reload Welcome Page'; end,
     procedure(ACall: TCommandCall) begin StartPage.FillWelcome; end, 'view', '', '', '', Self);
+  RegisterCommand('designer.replaceClass', function: string begin Result := SRes(@SReplaceClassMenu); end,
+    procedure(ACall: TCommandCall) begin FormDesigner.ReplaceClassDialog; end, 'designer', '', '', '', Self);
   RegisterCommand('designer.revertToInherited', function: string begin Result := SRes(@SRevertToInherited); end,
     procedure(ACall: TCommandCall) begin RevertToInherited; end, 'designer', '', '', '', Self);
   RegisterCommand('designer.hideNonVisual', function: string begin Result := SRes(@SHideNonVisual); end,
@@ -7247,6 +7249,8 @@ begin
     { the text box keeps what was looked for before (its list) }
     var Text := TComboBox.Create(Dialog);
     Text.Parent := Dialog;
+    { typed in, or one of the earlier texts (the box's default is a list only) }
+    Text.Style := cbsDropDown;
     Text.SetBounds(12, 34, 400, 28);
     for var Run in SearchRuns do
       if Text.Items.IndexOf(Run.Text) < 0 then

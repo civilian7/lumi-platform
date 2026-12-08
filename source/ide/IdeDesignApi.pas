@@ -926,6 +926,86 @@ begin
       ACall.ResultDoc := JsonObjectOf(['oldName', OldName, 'newName', NewName, 'unit', UnitFile, 'uses', UseCount]);
     end, 'designer', '', '', '', Shell);
 
+  { GExperts' Replace Components: components of another class, their properties, children, events and names kept
+    where the class has them (the form remade from its text: one undo step); the unit's fields retyped, the class's
+    unit in uses }
+  RegisterCommand('form.replaceClass', function: string begin Result := SRes(@SReplaceClassMenu); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := DesignFor(ACall);
+      var NewClass := GetClass(ACall.ArgText('class'));
+      if not Assigned(NewClass) or not NewClass.InheritsFrom(TComponent) then
+        raise Exception.CreateFmt('%s is not a component class', [ACall.ArgText('class')]);
+      var Names := NamesOf(ACall, 'names');
+      if Names = nil then
+        raise Exception.Create('no component named');
+
+      var Text := Design.Designer.Save;
+      var Dropped := TJsonArray.Create;
+      var Replaced := TJsonArray.Create;
+      var Fields := TJsonArray.Create;
+      var UnitFile := ChangeFileExt(Design.FileName, '.pas');
+      var UnitText := if FileExists(UnitFile) or Assigned(Shell.EditorForFile(UnitFile)) then Shell.UnitText(UnitFile) else '';
+      var UnitChanged := False;
+      try
+        for var Name in Names do
+        begin
+          var Component := ComponentFor(Design, Name);
+          if Component = Design.Surface then
+            raise Exception.Create('the form''s own class is its unit''s');
+          if Design.Designer.IsInherited(Component) then
+            raise Exception.CreateFmt('%s is inherited: replace it in its base form', [Name]);
+          if (Component is Vcl.Base.Controls.TControl) <> NewClass.InheritsFrom(Vcl.Base.Controls.TControl) then
+            raise Exception.CreateFmt('%s and %s are not both controls (or both not)', [Component.ClassName, NewClass.ClassName]);
+          { its children need a container }
+          if (Component is Vcl.Base.Controls.TControl) and (Vcl.Base.Controls.TControl(Component).ChildCount > 0) then
+          begin
+            var Probe := TComponentClass(NewClass).Create(nil);
+            try
+              if not ((Probe is Vcl.Base.Controls.TControl) and Vcl.Base.Controls.TControl(Probe).AcceptsControls) then
+                raise Exception.CreateFmt('%s holds controls; %s cannot', [Name, NewClass.ClassName]);
+            finally
+              Probe.Free;
+            end;
+          end;
+
+          var Gone: TArray<string>;
+          Text := ReplaceFormClassText(Text, Component.Name, NewClass, Gone);
+          for var PropName in Gone do
+            Dropped.Add(Component.Name + '.' + PropName);
+          Replaced.Add(Component.Name);
+          if (UnitText <> '') and RetypeFormField(UnitText, Design.Designed.FormClassName, Component.Name, NewClass.ClassName) then
+          begin
+            Fields.Add(Component.Name);
+            UnitChanged := True;
+          end;
+        end;
+      except
+        Dropped.Free;
+        Replaced.Free;
+        Fields.Free;
+        raise;
+      end;
+
+      { the unit first: the remade form's fields are checked against it. One undo step, the unit's change in it }
+      var FormBefore := Design.SavedText;
+      var UnitBefore := if UnitText <> '' then Shell.UnitText(UnitFile) else '';
+      if UnitChanged then
+        Shell.SetUnitText(UnitFile, UnitText, True);
+      var Remade := Designer.RemakeDesign(Design, Text);
+      Designer.SyncFormFields(Remade);
+      var UnitAfter := if UnitBefore <> '' then Shell.UnitText(UnitFile) else '';
+      if UnitAfter <> UnitBefore then
+        Shell.AddUnitUndoStep(Remade, FormBefore, UnitBefore, UnitAfter)
+      else
+      begin
+        Remade.UndoTexts.Add(FormBefore);
+        Remade.RedoTexts.Clear;
+      end;
+      ACall.ResultDoc := JsonObjectOf(['replaced', Replaced, 'class', NewClass.ClassName, 'dropped', Dropped,
+        'fields', Fields, 'unit', UnitFile]);
+    end, 'designer', '', '', '', Shell);
+
   RegisterCommand('form.creationOrder', function: string begin Result := 'Set the creation order'; end,
     procedure(ACall: TCommandCall)
     begin

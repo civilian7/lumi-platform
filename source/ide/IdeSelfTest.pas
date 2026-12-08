@@ -2927,6 +2927,34 @@ begin
       not RenamedBack.Contains('btnSave'),
       ComponentRenamed + ' handler=' + RenamedHandler + ' / ' + RenamedFormUnit.Replace(#13, '').Replace(#10, ' / ') + ' // back: ' +
       RenamedBack.Replace(#13, '').Replace(#10, ' / '));
+    { GExperts' Replace Components: the text (a value of lines, a brace in a string, a child block), then Button1
+      a check box with its handler and field, and one undo back (the unit too) }
+    var ReplaceDropped: TArray<string>;
+    var ClassReplacedText := ReplaceFormClassText('form F: TF {' + #10 + '  B: TButton {' + #10 + '    Bounds = (1, 2, 3, 4)' + #10 +
+      '    Caption = "a } b"' + #10 + '    Hint = """' + #10 + 'x { y' + #10 + '"""' + #10 + '    Tag = 3' + #10 +
+      '    Font.Size = 10' + #10 + '    L: TLabel {' + #10 + '      Caption = "c"' + #10 + '    }' + #10 + '  }' + #10 + '}' + #10,
+      'b', TComponent, ReplaceDropped);
+    var ReplaceTextRight := (ClassReplacedText = 'form F: TF {' + #10 + '  B: TComponent {' + #10 + '    Bounds = (1, 2, 3, 4)' + #10 +
+      '    Tag = 3' + #10 + '    L: TLabel {' + #10 + '      Caption = "c"' + #10 + '    }' + #10 + '  }' + #10 + '}' + #10) and
+      (string.Join(',', ReplaceDropped) = 'Caption,Hint,Font.Size');
+    var UnitBeforeReplace := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    var ReplaceAnswer := ExecuteCommand('form.replaceClass', '{"path":' + JsonValueText(DesignFile) +
+      ',"names":["Button1"],"class":"TCheckBox"}');
+    for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
+    var ReplacedComponent := NewDesign.Surface.FindComponent('Button1');
+    var ReplacedClass := if Assigned(ReplacedComponent) then ReplacedComponent.ClassName else 'none';
+    var ReplacedUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    var ReplacedHandler := NewDesign.Designed.Events.Values['Button1.OnClick'];
+    Shell.FormDesigner.UndoDesign(NewDesign);
+    for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
+    var UndoneComponent := NewDesign.Surface.FindComponent('Button1');
+    var UndoneClass := if Assigned(UndoneComponent) then UndoneComponent.ClassName else 'none';
+    Check('replace a component''s class (form text, unit, undo)', ReplaceTextRight and (ReplacedClass = 'TCheckBox') and
+      ReplacedUnit.Contains('Button1: TCheckBox') and (ReplacedHandler = 'Button1Click') and (UndoneClass = 'TButton') and
+      SameCode(Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas'), UnitBeforeReplace),
+      Format('text %s [%s] %s %s handler=%s undone %s ', [BoolToStr(ReplaceTextRight, True), string.Join(',', ReplaceDropped),
+      ReplacedClass, BoolToStr(ReplacedUnit.Contains('Button1: TCheckBox'), True), ReplacedHandler, UndoneClass]) + ReplaceAnswer +
+      ' // ' + ClassReplacedText.Replace(#10, ' / '));
     { Component > Create Component Template: the button (its event link left behind) onto the Templates page,
       then placed back on the form as a paste; the test's own folder, removed after }
     Shell.TemplatesFolder := TPath.Combine(ExtractFilePath(MainFile), 'templates-check');

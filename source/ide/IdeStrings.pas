@@ -668,6 +668,10 @@ resourcestring
   SExceptionBreak = '중단(&B)';
   SExceptionContinue = '계속(&C)';
   SExceptionRules = '예외 무시 규칙';
+  SReplaceClassMenu = '클래스 바꾸기...';
+  SReplaceClassTitle = '컴포넌트 클래스 바꾸기';
+  SReplaceClassPrompt = '%s (%s) 의 새 클래스:';
+  SReplaceClassDropped = '새 클래스에 없는 속성을 뺐습니다: %s';
   SMenuToggleFold = '접기 토글(&G)';
   SMenuFoldUnit = '유닛 접기(&U)';
   SMenuFoldNested = '중첩 루틴 접기(&N)';
@@ -762,7 +766,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..727] of TResStringItem = (
+  IdeStringItems: array[0..731] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1417,6 +1421,10 @@ const
     (Res: @SExceptionBreak; Name: 'SExceptionBreak'),
     (Res: @SExceptionContinue; Name: 'SExceptionContinue'),
     (Res: @SExceptionRules; Name: 'SExceptionRules'),
+    (Res: @SReplaceClassMenu; Name: 'SReplaceClassMenu'),
+    (Res: @SReplaceClassTitle; Name: 'SReplaceClassTitle'),
+    (Res: @SReplaceClassPrompt; Name: 'SReplaceClassPrompt'),
+    (Res: @SReplaceClassDropped; Name: 'SReplaceClassDropped'),
     (Res: @SMenuToggleFold; Name: 'SMenuToggleFold'),
     (Res: @SMenuFoldUnit; Name: 'SMenuFoldUnit'),
     (Res: @SMenuFoldNested; Name: 'SMenuFoldNested'),

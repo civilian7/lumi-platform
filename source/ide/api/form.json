@@ -588,6 +588,63 @@
           }
         }
       }
+    },
+    "form.replaceClass": {
+      "description": "Components of another class (GExperts' Replace Components): names, children, events and the properties the class has kept, the others left out; the unit's fields retyped, the class's unit in uses. One undo step",
+      "args": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "the .form ('' the design in front)"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "class": {
+            "type": "string",
+            "description": "a registered component class, e.g. TSpeedButton"
+          }
+        },
+        "required": [
+          "names",
+          "class"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "replaced": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "class": {
+            "type": "string"
+          },
+          "dropped": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Name.Property left out"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the unit's fields retyped"
+          },
+          "unit": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "interface": {

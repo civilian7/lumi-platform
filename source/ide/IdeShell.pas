@@ -10722,6 +10722,8 @@ begin
   Result.MatchingPairs.AutoComplete := True;
   Result.OnKeyUp := EditorKeyUp;
   Result.OnMouseUp := EditorMouseUp;
+  { Ctrl over a word: underlined, the hand - its click (EditorMouseUp) goes to the declaration }
+  Result.CtrlClickLinks := True;
   Result.OnChange := EditorChanged;
   Result.OnHoverInfo := EditorHoverInfo;
   Result.OnLightBulbClick := EditorLightBulbClick;

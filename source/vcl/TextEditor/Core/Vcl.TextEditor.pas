@@ -449,6 +449,7 @@ type
     FMatchingPair: TTextEditorMatchingPair;
     FMatchingPairs: TTextEditorMatchingPairs;
     FLinkWord: TTextEditorLinkWord;
+    FCtrlClickLinks: Boolean;
     { [SC] 같은 이름의 자리들 — Top = 줄(0부터), Left·Right = 칸(1부터, Right 는 포함하지 않음) }
     FNameSpots: TArray<TRect>;
     FMaxLength: Integer;
@@ -1473,6 +1474,12 @@ type
     procedure SetLinkWord(const ALine, AStartChar, AEndChar: Integer);
     /// <summary>링크 표시를 지웁니다(<c>Ctrl</c> 을 떼거나 낱말 밖으로 나갔을 때).</summary>
     procedure ClearLinkWord;
+    /// <summary>
+    ///   <see cref="CtrlClickLinks"/> 일 때 <c>Ctrl</c> 만 눌린 채 포인터(클라이언트 좌표 X, Y) 밑에 있는 코드
+    ///   낱말을 링크로 표시한다. 다른 보조키·버튼이 눌렸거나 낱말이 아니면(주석·문자열·숫자·예약어·기호,
+    ///   줄 끝 너머) 지운다.
+    /// </summary>
+    procedure UpdateCtrlLink(const AShift: TShiftState; const X, Y: Integer);
     /// <summary>[SC] 같은 이름의 자리들을 옅게 칠한다(캐럿의 이름) — Top = 줄(0부터), Left·Right = 칸(1부터, Right 제외). 빈 배열이면 지운다.</summary>
     procedure SetNameSpots(const ASpots: TArray<TRect>);
     function NameSpots: TArray<TRect>;
@@ -2091,6 +2098,9 @@ type
     property UndoList: TTextEditorUndoList read FUndoList;
     property UnknownChars: TTextEditorUnknownChars read FUnknownChars write SetUnknownChars;
     property URIOpener: Boolean read FState.URIOpener write FState.URIOpener;
+    { Ctrl held: the word of code under the pointer is underlined and the pointer is the hand - the host takes the
+      Ctrl+click (go to the declaration, as in Delphi) }
+    property CtrlClickLinks: Boolean read FCtrlClickLinks write FCtrlClickLinks;
     property ViewPosition: TTextEditorViewPosition read FViewPosition write SetViewPosition;
     property VisibleLineCount: Integer read FLineNumbers.VisibleCount;
     property WantReturns: Boolean read FState.WantReturns write FState.WantReturns default TTextEditorDefaults.WantReturns;
@@ -6747,6 +6757,56 @@ begin
   Result := (FLinkWord.Line > 0) and (FLinkWord.EndChar > FLinkWord.StartChar);
 end;
 
+procedure TCustomTextEditor.UpdateCtrlLink(const AShift: TShiftState; const X, Y: Integer);
+const
+  NotCode = [ttAssemblerComment, ttBlockComment, ttLineComment, ttString, ttCharacter, ttNumber, ttHexNumber,
+    ttReservedWord, ttAssemblerReservedWord, ttSymbol, ttDirective, ttWebLink, ttMailtoLink];
+begin
+  if not FCtrlClickLinks or (AShift * [ssCtrl, ssShift, ssAlt, ssLeft, ssRight, ssMiddle] <> [ssCtrl]) or
+    FMouse.OverURI or (X <= FLeftMarginWidth) or not PtInRect(ClientRect, Point(X, Y)) then
+  begin
+    ClearLinkWord;
+    Exit;
+  end;
+
+  var Position := PixelsToTextPosition(X, Y);
+  if (Position.Line < 0) or (Position.Line >= FLines.Count) then
+  begin
+    ClearLinkWord;
+    Exit;
+  end;
+
+  { the character under the pointer: a word's, not past the line's end }
+  var LineText := FLines[Position.Line];
+  if (Position.Char < 1) or (Position.Char > LineText.Length) or IsWordBreakChar(LineText[Position.Char]) then
+  begin
+    ClearLinkWord;
+    Exit;
+  end;
+
+  var WordFirst := Position.Char;
+  while (WordFirst > 1) and not IsWordBreakChar(LineText[WordFirst - 1]) do
+    Dec(WordFirst);
+
+  var WordAfter := Position.Char;
+  while (WordAfter <= LineText.Length) and not IsWordBreakChar(LineText[WordAfter]) do
+    Inc(WordAfter);
+
+  { what the highlighter made of it: a name, not a comment, a string, a number or a reserved word }
+  var Token := '';
+  var TokenType := ttUnspecified;
+  var TokenStart := 0;
+  var Attribute: TTextEditorHighlighterAttribute := nil;
+  if GetHighlighterAttributeAtRowColumn(GetPosition(WordFirst, Position.Line), Token, TokenType, TokenStart, Attribute) and
+    (TokenType in NotCode) then
+  begin
+    ClearLinkWord;
+    Exit;
+  end;
+
+  SetLinkWord(Position.Line + 1, WordFirst, WordAfter);
+end;
+
 function TCustomTextEditor.HitTest(const X, Y: Integer): TTextEditorHitTest;
 begin
   { 주의: 차례가 <b>MouseDown 과 같아야</b> 한다 — 겹치는 자리에서 먼저 잡는 쪽이 다르면
@@ -10655,6 +10715,7 @@ begin
 
   FreeHintForm;
   HideHoverHint;
+  ClearLinkWord;
 
   // 네이티브 스크롤바 — 포인터가 컨트롤을 떠나면 썸 호버 강조를 해제한다.
   if FScrollBars.VThumbHot or FScrollBars.HThumbHot then
@@ -14750,6 +14811,9 @@ begin
 
   inherited;
 
+  { Ctrl released elsewhere: no KeyUp comes here }
+  ClearLinkWord;
+
   // auto-hide 스크롤바 — 포커스 상실로 표시가 바뀔 수 있으므로 조건부 Exit 이전에 항상 갱신한다.
   UpdateScrollBarsVisibility;
 
@@ -16705,6 +16769,15 @@ begin
     FMouse.OverURI := LRangeType in [ttWebLink, ttMailtoLink];
   end;
 
+  { Ctrl pressed while the pointer rests on a word: the link shows without a mouse move }
+  if FCtrlClickLinks and (AKey = VK_CONTROL) then
+  begin
+    var LinkPoint: TPoint;
+    Winapi.Windows.GetCursorPos(LinkPoint);
+    LinkPoint := ScreenToClient(LinkPoint);
+    UpdateCtrlLink(AShift, LinkPoint.X, LinkPoint.Y);
+  end;
+
   LData := nil;
   LChar := TControlCharacters.Null;
   try
@@ -16804,6 +16877,9 @@ begin
 
   if FMouse.OverURI then
     FMouse.OverURI := False;
+
+  if AKey = VK_CONTROL then
+    ClearLinkWord;
 
   if IsCodeFoldingVisible then
     CheckIfAtMatchingKeywords;
@@ -18132,6 +18208,9 @@ begin
 
   if FMouse.OverURI and not (ssCtrl in AShift) then
     FMouse.OverURI := False;
+
+  if FCtrlClickLinks then
+    UpdateCtrlLink(AShift, X, Y);
 
   if FRightMargin.Visible and (rmoMouseMove in FRightMargin.Options) then
   begin

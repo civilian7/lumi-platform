@@ -85,6 +85,37 @@ begin
   end;
 end;
 
+{ Ctrl over the code: a name is underlined (a link), a reserved word, a comment and the text without Ctrl are not }
+procedure TestCtrlClickLinks(AEditor: TCodeEditor);
+begin
+  var TextBefore := AEditor.Text;
+  AEditor.Text := 'unit Probe;' + sLineBreak + '// Total of the note' + sLineBreak + 'var Total: Integer;';
+  AEditor.TextPosition := GetPosition(1, 0);
+  Pump;
+
+  var LinkAt: TFunc<Integer, Integer, TShiftState, Boolean> := function(AChar, ALine: Integer; AShift: TShiftState): Boolean
+    begin
+      var At := AEditor.ViewPositionToPixels(AEditor.TextToViewPosition(GetPosition(AChar, ALine)));
+      AEditor.UpdateCtrlLink(AShift, At.X + 3, At.Y + 3);
+      Result := AEditor.HasLinkWord;
+    end;
+
+  var OnName := LinkAt(6, 2, [ssCtrl]);
+  var NameWord := AEditor.WordAtTextPosition(GetPosition(6, 2));
+  var OnReserved := LinkAt(2, 2, [ssCtrl]);
+  var OnComment := LinkAt(5, 1, [ssCtrl]);
+  var WithoutCtrl := LinkAt(6, 2, []);
+  var WithShift := LinkAt(6, 2, [ssCtrl, ssShift]);
+  AEditor.ClearLinkWord;
+
+  AEditor.Text := TextBefore;
+  AEditor.Modified := False;
+  Check('editor: Ctrl over a name links it', AEditor.CtrlClickLinks and OnName and (NameWord = 'Total') and not OnReserved and
+    not OnComment and not WithoutCtrl and not WithShift, Format('enabled %s, name %s (%s), reserved %s, comment %s, ' +
+    'no Ctrl %s, Ctrl+Shift %s', [BoolToStr(AEditor.CtrlClickLinks, True), BoolToStr(OnName, True), NameWord,
+    BoolToStr(OnReserved, True), BoolToStr(OnComment, True), BoolToStr(WithoutCtrl, True), BoolToStr(WithShift, True)]));
+end;
+
 { UI work from another thread through the form (Vcl.UiThread): RunOnUi reaches it, RunOnUiAndWait brings a value
   back, and once the form is freed nothing reaches it - a queued call is dropped, its background work cancelled
   and waited for, the wait answered with the default }
@@ -563,6 +594,7 @@ begin
       Check('several carets: next and all occurrences', (WordPicked = 'Alpha') and (AfterNext = 2) and (AfterAll = 3) and
         Typed.Contains('var X, Beta') and Typed.Contains('X := Beta + X;') and (Vertical = 2),
         Format('%s %d %d %d / %s', [WordPicked, AfterNext, AfterAll, Vertical, Typed.Replace(sLineBreak, ' | ')]));
+      TestCtrlClickLinks(CaretEditor);
     end
     else
       Check('several carets: next and all occurrences', False, 'no editor');

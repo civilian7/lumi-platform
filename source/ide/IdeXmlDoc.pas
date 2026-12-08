@@ -3,10 +3,11 @@ unit IdeXmlDoc;
 { XML documentation in the code editor (user 2026-12-07: generate and edit XML doc comments):
   - "///" typed alone on the line over a declaration: the comment's frame there - the summary, a parameter
     each, the result for a function - the caret in the summary;
-  - Edit > XML Documentation (Ctrl+Alt+D): the same for the declaration at the caret (an existing comment gets
-    the parameters it lacks), then its view;
-  - the XML Documentation view: the parts of the comment over the declaration at the caret as fields - what is
-    typed there is written back to the /// lines (a method's body edits its declaration's comment).
+  - Edit > XML Documentation Comment (Ctrl+Alt+D, the editor's menu): the same for the declaration at the caret
+    (an existing comment gets the parameters it lacks; a method's body documents its declaration in the class).
+  - in the comment: Tab / Shift+Tab go from field to field, Enter goes on with "///", "<" lists the tags (the one
+    taken is finished: its closing tag) and name=" the parameters.
+  The comment is written in the editor itself (no view of fields: user 2026-12-09 - two places to edit one comment).
   The comment's text is Insight.XmlDoc's: the tags' inner XML as written. }
 
 interface
@@ -15,16 +16,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
-  System.Types,
-  System.UITypes,
   Vcl.WinForms,
-  Vcl.WinControls,
-  Vcl.Base.Controls,
-  Vcl.Panel,
-  Vcl.Labels,
-  Vcl.Memo,
-  Vcl.Edit,
-  Vcl.Timers,
   Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.Types,
   Insight.Outline,
@@ -34,50 +26,12 @@ uses
 type
   TIdeXmlDoc = class
   private
-    FEditor: TCodeEditor;
-    { the declaration shown: its line (from 1) and name; 0 none }
-    FDeclLine: Integer;
-    FDeclName: string;
-    FDeclParams: TArray<string>;
-    FDeclHasResult: Boolean;
-    FLoading: Boolean;
-    { laying the fields out (their bounds resize the scroll box: its OnResize must not lay them out again) and the
-      width they were laid out for }
-    FLayingOut: Boolean;
-    FLaidOutWidth: Integer;
-    FLaidOutCount: Integer;
-    FApplying: Boolean;
-    FDirty: Boolean;
     FOutline: TOutline;
     FOutlineText: string;
-    FApplyTimer: TTimer;
-    FFollowTimer: TTimer;
-    FTitle: TLabel;
-    FSummaryLabel: TLabel;
-    FSummary: TMemo;
-    FParamLabels: TArray<TLabel>;
-    FParamEdits: TArray<TEdit>;
-    FReturnsLabel: TLabel;
-    FReturns: TEdit;
-    FRemarksLabel: TLabel;
-    FRemarks: TMemo;
     function OutlineOf(AEditor: TCodeEditor): TOutline;
     function EditorLines(AEditor: TCodeEditor): TArray<string>;
-    procedure FieldChanged(ASender: TObject);
-    procedure ApplyTick(ASender: TObject);
-    procedure FollowTick(ASender: TObject);
-    procedure ViewResized(ASender: TObject);
-    procedure LayoutView;
-    procedure PlaceFields;
-    procedure ShowDeclaration(AEditor: TCodeEditor; ANode: TOutlineNode);
-    procedure LoadFields;
-    function FieldsDoc: TXmlDoc;
-    function ViewHasFocus: Boolean;
-    function ViewShown: Boolean;
   public
     ShellForm: TWinForm;
-    { the view's content (the shell docks it as 'xmlDoc') }
-    View: TPanel;
     constructor Create(AShell: TWinForm);
     destructor Destroy; override;
     { the declaration line ALine (from 0) belongs to: the one on it, the one under its /// lines or attributes, or
@@ -90,19 +44,19 @@ type
     { the comment over the declaration at the caret made (or given the parameters it lacks), the caret in its
       summary; False when the caret is at no declaration }
     function DocumentAtCaret(AEditor: TCodeEditor): Boolean;
+    { a key on a /// line: Tab / Shift+Tab to the next / previous field (a tag's text, before its closing tag),
+      Enter a new /// line with the same blanks after the slashes; True when it took the key }
+    function DocKey(AEditor: TCodeEditor; AKey: Word; AShift: TShiftState): Boolean;
+    { the completion in a /// comment: after "<" or "</" the tags, after name=" the parameters of the declaration
+      under it; AFound: the caret is at such a place (the list is these alone) }
+    function DocCompletions(AEditor: TCodeEditor; out AFound: Boolean): TArray<string>;
+    { a tag taken from DocCompletions finished - its attribute or closing tag, the caret where the text goes - and a
+      parameter's name closed with its quote; True when the caret was at such a place }
+    function DocCompletionTaken(AEditor: TCodeEditor; const AKeyword: string): Boolean;
     { the comment over ANode written as ADoc (its lines replaced, or new ones over it), undoable }
     procedure WriteDoc(AEditor: TCodeEditor; ANode: TOutlineNode; const ADoc: TXmlDoc);
     { the comment over ANode (an empty one when it has none) }
     function ReadDoc(AEditor: TCodeEditor; ANode: TOutlineNode): TXmlDoc;
-    { the editor's caret moved: the view follows it (after a pause) }
-    procedure CaretMoved(AEditor: TCodeEditor);
-    { the view shows the declaration at AEditor's caret now }
-    procedure Refresh(AEditor: TCodeEditor);
-    { the view's summary field has the keyboard }
-    procedure FocusSummary;
-    { a field of the view on the screen (pixels): 'summary', 'returns', 'remarks' or a parameter's name; an empty
-      rectangle when it is not shown }
-    function FieldScreenRect(const AField: string): TRect;
   end;
 
 { AText's line, the indentation it begins with }
@@ -112,6 +66,7 @@ implementation
 
 {$REGION 'uses'}
 uses
+  System.UITypes,
   Vcl.TextEditor.Utils,
   Vcl.Lang,
   IdeShell,
@@ -145,58 +100,104 @@ begin
   AEditor.SetTextPositionAndSelection(APosition, APosition, APosition);
 end;
 
-{$REGION 'TIdeXmlDoc'}
-constructor TIdeXmlDoc.Create(AShell: TWinForm);
+{ a line of a /// comment (not "////") }
+function IsDocCommentLine(const ALine: string): Boolean;
+begin
+  var Code := TrimLeft(ALine);
+  Result := Code.StartsWith('///') and not Code.StartsWith('////');
+end;
 
-  function NewLabel(const ACaption: string; ABold: Boolean = False): TLabel;
+const
+  DocTagNames: array[0..17] of string = ('summary', 'param', 'typeparam', 'returns', 'remarks', 'value', 'exception',
+    'example', 'see', 'seealso', 'paramref', 'typeparamref', 'c', 'code', 'para', 'list', 'item', 'inheritdoc');
+
+{ the caret's line before the caret, after its slashes: False when it is no /// line or the caret is not after them }
+function DocTextBeforeCaret(AEditor: TCodeEditor; out ABefore: string): Boolean;
+begin
+  ABefore := '';
+  var Caret := AEditor.TextPosition;
+  Result := (Caret.Line >= 0) and (Caret.Line < AEditor.Lines.Count) and IsDocCommentLine(AEditor.Lines[Caret.Line]);
+  if not Result then
   begin
-    Result := TLabel.Create(View);
-    Result.Parent := View;
-    Result.Caption := ACaption;
-    if ABold then
+    Exit;
+  end;
+
+  var LineText := AEditor.Lines[Caret.Line];
+  var Slashes := Length(LineText) - Length(TrimLeft(LineText)) + 3;
+  Result := Caret.Char > Slashes;
+  if Result then
+  begin
+    ABefore := Copy(LineText, Slashes + 1, Caret.Char - Slashes - 1);
+  end;
+end;
+
+{ AText without the word it ends with (the one being typed) }
+function WithoutLastWord(const AText: string): string;
+begin
+  var At := Length(AText);
+  while (At > 0) and CharInSet(AText[At], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+  begin
+    Dec(At);
+  end;
+
+  Result := Copy(AText, 1, At);
+end;
+
+{ APosition before ABefore in the text }
+function IsBefore(const APosition, ABefore: TTextEditorTextPosition): Boolean;
+begin
+  Result := (APosition.Line < ABefore.Line) or (APosition.Line = ABefore.Line) and (APosition.Char < ABefore.Char);
+end;
+
+{ the fields of the /// lines AFirst..ALast (from 0): where each tag's text ends - before its closing tag, or at the end
+  of the line over a closing tag alone on its line }
+function FieldStops(AEditor: TCodeEditor; AFirst, ALast: Integer): TArray<TTextEditorTextPosition>;
+const
+  FieldTags: array[0..6] of string = ('summary', 'param', 'typeparam', 'returns', 'value', 'remarks', 'exception');
+begin
+  Result := nil;
+  for var Line := AFirst to ALast do
+  begin
+    var Text := AEditor.Lines[Line];
+    var At := Text.IndexOf('</');
+    while At >= 0 do
     begin
-      Result.Font.Style := [TFontStyle.fsBold];
+      var Close := Text.IndexOf('>', At);
+      var TagName := if Close > At then Text.Substring(At + 2, Close - At - 2).Trim else '';
+      var IsField := False;
+      for var FieldTag in FieldTags do
+      begin
+        if SameText(TagName, FieldTag) then
+        begin
+          IsField := True;
+        end;
+      end;
+
+      if IsField then
+      begin
+        if Text.Substring(0, At).Trim = '///' then
+        begin
+          if Line > AFirst then
+          begin
+            Result := Result + [GetPosition(Length(AEditor.Lines[Line - 1]) + 1, Line - 1)];
+          end;
+        end
+        else
+        begin
+          Result := Result + [GetPosition(At + 1, Line)];
+        end;
+      end;
+
+      At := Text.IndexOf('</', At + 2);
     end;
   end;
+end;
 
-  function NewMemo: TMemo;
-  begin
-    Result := TMemo.Create(View);
-    Result.Parent := View;
-    Result.WordWrap := True;
-    Result.ScrollBars := TScrollStyle.ssVertical;
-    Result.OnChange := FieldChanged;
-  end;
-
+{$REGION 'TIdeXmlDoc'}
+constructor TIdeXmlDoc.Create(AShell: TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;
-
-  View := TPanel.Create(AShell);
-  View.OnResize := ViewResized;
-
-  FTitle := NewLabel('', True);
-  FSummaryLabel := NewLabel(SRes(@SXmlDocSummary));
-  FSummary := NewMemo;
-  FReturnsLabel := NewLabel(SRes(@SXmlDocReturns));
-  FReturns := TEdit.Create(View);
-  FReturns.Parent := View;
-  FReturns.OnChange := FieldChanged;
-  FRemarksLabel := NewLabel(SRes(@SXmlDocRemarks));
-  FRemarks := NewMemo;
-
-  { typing in a field is written back after a pause, as one change }
-  FApplyTimer := TTimer.Create(AShell);
-  FApplyTimer.Enabled := False;
-  FApplyTimer.Interval := 400;
-  FApplyTimer.OnTimer := ApplyTick;
-
-  FFollowTimer := TTimer.Create(AShell);
-  FFollowTimer.Enabled := False;
-  FFollowTimer.Interval := 250;
-  FFollowTimer.OnTimer := FollowTick;
-
-  ShowDeclaration(nil, nil);
 end;
 
 destructor TIdeXmlDoc.Destroy;
@@ -418,36 +419,25 @@ begin
   { the caret where it was (below the comment: as many lines further as the comment grew) }
   var Caret := AEditor.TextPosition;
   var Grown := Length(NewLines) - Count;
-  FApplying := True;
-  try
-    if Existing then
-    begin
-      var Last := First + Count - 1;
-      AEditor.TextPosition := GetPosition(1, First);
-      AEditor.TextBetween[GetPosition(1, First), GetPosition(Length(Lines[Last]) + 1, Last)] :=
-        string.Join(sLineBreak, NewLines);
-    end
-    else
-    begin
-      InsertLines(AEditor, First, NewLines);
-    end;
-
-    if Caret.Line >= First + Count then
-    begin
-      Caret.Line := Caret.Line + Grown;
-    end;
-
-    PlaceCaret(AEditor, Caret);
-    AEditor.Modified := True;
-  finally
-    FApplying := False;
-  end;
-
-  if FDeclLine = ANode.Line then
+  if Existing then
   begin
-    FDeclLine := FDeclLine + Grown;
+    var Last := First + Count - 1;
+    AEditor.TextPosition := GetPosition(1, First);
+    AEditor.TextBetween[GetPosition(1, First), GetPosition(Length(Lines[Last]) + 1, Last)] :=
+      string.Join(sLineBreak, NewLines);
+  end
+  else
+  begin
+    InsertLines(AEditor, First, NewLines);
   end;
 
+  if Caret.Line >= First + Count then
+  begin
+    Caret.Line := Caret.Line + Grown;
+  end;
+
+  PlaceCaret(AEditor, Caret);
+  AEditor.Modified := True;
   Shell.EditorChanged(AEditor);
 end;
 
@@ -495,16 +485,11 @@ begin
   var NewLines := FormatXmlDoc(Doc, IndentOf(Lines[Below]), HasResult);
 
   { the /// line becomes the frame: one change (one undo) }
-  FApplying := True;
-  try
-    AEditor.TextPosition := GetPosition(1, Caret.Line);
-    AEditor.TextBetween[GetPosition(1, Caret.Line), GetPosition(Length(Line) + 1, Caret.Line)] :=
-      string.Join(sLineBreak, NewLines);
-    { the caret at the summary's text: the frame's second line }
-    PlaceCaret(AEditor, GetPosition(Length(NewLines[1]) + 1, Caret.Line + 1));
-  finally
-    FApplying := False;
-  end;
+  AEditor.TextPosition := GetPosition(1, Caret.Line);
+  AEditor.TextBetween[GetPosition(1, Caret.Line), GetPosition(Length(Line) + 1, Caret.Line)] :=
+    string.Join(sLineBreak, NewLines);
+  { the caret at the summary's text: the frame's second line }
+  PlaceCaret(AEditor, GetPosition(Length(NewLines[1]) + 1, Caret.Line + 1));
 
   Result := True;
 end;
@@ -551,387 +536,211 @@ begin
     PlaceCaret(AEditor, GetPosition(Length(Lines[Last]) + 1, Last));
   end;
 
-  Refresh(AEditor);
   Result := True;
 end;
 
-{ ---- the view ---- }
-
-function TIdeXmlDoc.ViewShown: Boolean;
+function TIdeXmlDoc.DocCompletions(AEditor: TCodeEditor; out AFound: Boolean): TArray<string>;
 begin
-  var Control: TControl := View;
-  while Assigned(Control) do
-  begin
-    if not Control.Visible then
-    begin
-      Exit(False);
-    end;
-
-    Control := Control.Parent;
-  end;
-
-  Result := True;
-end;
-
-function TIdeXmlDoc.ViewHasFocus: Boolean;
-begin
-  Result := FSummary.Focused or FReturns.Focused or FRemarks.Focused;
-  for var Edit in FParamEdits do
-  begin
-    Result := Result or Edit.Focused;
-  end;
-end;
-
-procedure TIdeXmlDoc.FocusSummary;
-begin
-  if FSummary.Enabled and ViewShown then
-  begin
-    FSummary.SetFocus;
-  end;
-end;
-
-function TIdeXmlDoc.FieldScreenRect(const AField: string): TRect;
-begin
-  Result := TRect.Empty;
-  var Field: TControl := nil;
-  if SameText(AField, 'summary') then
-  begin
-    Field := FSummary;
-  end
-  else if SameText(AField, 'returns') then
-  begin
-    Field := FReturns;
-  end
-  else if SameText(AField, 'remarks') then
-  begin
-    Field := FRemarks;
-  end
-  else
-  begin
-    for var Index := 0 to High(FParamEdits) do
-    begin
-      if SameText(FDeclParams[Index], AField) then
-      begin
-        Field := FParamEdits[Index];
-      end;
-    end;
-  end;
-
-  if (Field = nil) or not Field.Visible or not ViewShown then
+  Result := nil;
+  AFound := False;
+  var Before: string;
+  if (AEditor = nil) or not DocTextBeforeCaret(AEditor, Before) then
   begin
     Exit;
   end;
 
-  var Scale := Field.WindowControl.Scale;
-  var TopLeft := Field.PixelsToScreen(Point(0, 0));
-  Result := Rect(TopLeft.X, TopLeft.Y, TopLeft.X + Round(Field.Width * Scale), TopLeft.Y + Round(Field.Height * Scale));
-end;
-
-procedure TIdeXmlDoc.CaretMoved(AEditor: TCodeEditor);
-begin
-  if FApplying or not ViewShown then
+  var Lead := WithoutLastWord(Before);
+  if Lead.EndsWith('<') or Lead.EndsWith('</') then
   begin
+    AFound := True;
+    for var TagName in DocTagNames do
+    begin
+      Result := Result + [TagName];
+    end;
+
     Exit;
   end;
 
-  FFollowTimer.Enabled := False;
-  FFollowTimer.Enabled := True;
-end;
-
-procedure TIdeXmlDoc.FollowTick(ASender: TObject);
-begin
-  FFollowTimer.Enabled := False;
-  var Editor := Shell.ActiveEditor;
-  if Assigned(Editor) then
+  if Lead.EndsWith('name="') then
   begin
-    Refresh(Editor);
-  end;
-end;
-
-procedure TIdeXmlDoc.Refresh(AEditor: TCodeEditor);
-begin
-  if FApplying then
-  begin
-    Exit;
-  end;
-
-  var Node: TOutlineNode := nil;
-  if Assigned(AEditor) then
-  begin
-    Node := DeclarationAt(OutlineOf(AEditor), AEditor.TextPosition.Line);
-  end;
-
-  var Same := Assigned(Node) and (AEditor = FEditor) and (Node.Line = FDeclLine) and SameText(Node.Name, FDeclName);
-  if Same and ViewHasFocus then
-  begin
-    Exit;
-  end;
-
-  { what was typed for the one shown goes in first }
-  if FDirty and not Same then
-  begin
-    ApplyTick(nil);
-    if Assigned(AEditor) then
+    AFound := True;
+    var Below := AEditor.TextPosition.Line;
+    while (Below < AEditor.Lines.Count) and IsDocCommentLine(AEditor.Lines[Below]) do
     begin
-      Node := DeclarationAt(OutlineOf(AEditor), AEditor.TextPosition.Line);
-    end;
-  end;
-
-  ShowDeclaration(AEditor, Node);
-end;
-
-procedure TIdeXmlDoc.ShowDeclaration(AEditor: TCodeEditor; ANode: TOutlineNode);
-begin
-  var Names: TArray<string> := nil;
-  var HasResult := False;
-  if Assigned(ANode) then
-  begin
-    DeclarationParts(ANode, Names, HasResult);
-  end;
-
-  var SameShape := (Length(Names) = Length(FDeclParams)) and (HasResult = FDeclHasResult);
-  for var Index := 0 to High(Names) do
-  begin
-    SameShape := SameShape and (Names[Index] = FDeclParams[Index]);
-  end;
-
-  FEditor := AEditor;
-  FDeclLine := 0;
-  FDeclName := '';
-  if Assigned(ANode) then
-  begin
-    FDeclLine := ANode.Line;
-    FDeclName := ANode.Name;
-  end;
-
-  FDeclParams := Names;
-  FDeclHasResult := HasResult;
-
-  { a field for each parameter: made again only when the parameters differ }
-  if not SameShape or (Length(FParamEdits) <> Length(Names)) then
-  begin
-    for var Index := 0 to High(FParamEdits) do
-    begin
-      FParamLabels[Index].Free;
-      FParamEdits[Index].Free;
+      Inc(Below);
     end;
 
-    FParamLabels := nil;
-    FParamEdits := nil;
-    for var Name in Names do
-    begin
-      var Caption := TLabel.Create(View);
-      Caption.Parent := View;
-      Caption.Caption := Name;
-      var Edit := TEdit.Create(View);
-      Edit.Parent := View;
-      Edit.OnChange := FieldChanged;
-      FParamLabels := FParamLabels + [Caption];
-      FParamEdits := FParamEdits + [Edit];
-    end;
-  end;
-
-  if Assigned(ANode) then
-  begin
-    var Head := ANode.Name;
-    if Assigned(ANode.Parent) and (ANode.Parent.Kind in [okClass, okRecord, okInterface]) then
-    begin
-      Head := ANode.Parent.Name + '.' + Head;
-    end;
-
-    FTitle.Caption := Head;
-  end
-  else
-  begin
-    FTitle.Caption := '';
-  end;
-
-  { the captions in the current language (it can change while the view lives) }
-  FSummaryLabel.Caption := SRes(@SXmlDocSummary);
-  FReturnsLabel.Caption := SRes(@SXmlDocReturns);
-  FRemarksLabel.Caption := SRes(@SXmlDocRemarks);
-  FReturnsLabel.Visible := HasResult;
-  FReturns.Visible := HasResult;
-  for var Control in [TControl(FSummary), TControl(FReturns), TControl(FRemarks)] do
-  begin
-    Control.Enabled := Assigned(ANode);
-  end;
-
-  LoadFields;
-  LayoutView;
-end;
-
-procedure TIdeXmlDoc.LoadFields;
-
-  procedure Put(AControl: TControl; const AText: string);
-  begin
-    var Text := AText.Replace(#10, sLineBreak);
-    if AControl is TMemo then
-    begin
-      if TMemo(AControl).Text <> Text then
-      begin
-        TMemo(AControl).Text := Text;
-      end;
-    end
-    else if TEdit(AControl).Text <> AText then
-    begin
-      TEdit(AControl).Text := AText;
-    end;
-  end;
-
-begin
-  FLoading := True;
-  try
-    var Doc := Default(TXmlDoc);
-    if Assigned(FEditor) and (FDeclLine > 0) then
-    begin
-      var Node := DeclarationAt(OutlineOf(FEditor), FDeclLine - 1);
-      if Assigned(Node) then
-      begin
-        Doc := ReadDoc(FEditor, Node);
-      end;
-    end;
-
-    Put(FSummary, Doc.Summary);
-    for var Index := 0 to High(FParamEdits) do
-    begin
-      Put(FParamEdits[Index], Doc.ParamText(FDeclParams[Index]).Replace(#10, ' '));
-    end;
-
-    Put(FReturns, Doc.Returns.Replace(#10, ' '));
-    Put(FRemarks, Doc.Remarks);
-    FDirty := False;
-  finally
-    FLoading := False;
-  end;
-end;
-
-function TIdeXmlDoc.FieldsDoc: TXmlDoc;
-begin
-  { what the fields do not show (the other tags, parameters the declaration no longer has) as it was }
-  Result := Default(TXmlDoc);
-  if Assigned(FEditor) and (FDeclLine > 0) then
-  begin
-    var Node := DeclarationAt(OutlineOf(FEditor), FDeclLine - 1);
+    var Node := DeclarationAt(OutlineOf(AEditor), Below);
     if Assigned(Node) then
     begin
-      Result := ReadDoc(FEditor, Node);
+      var HasResult: Boolean;
+      DeclarationParts(Node, Result, HasResult);
     end;
   end;
-
-  Result := FitXmlDoc(Result, FDeclParams);
-  Result.Summary := FSummary.Text.Replace(#13#10, #10);
-  for var Index := 0 to High(FParamEdits) do
-  begin
-    Result.Params[Index].Text := FParamEdits[Index].Text;
-  end;
-
-  if FDeclHasResult then
-  begin
-    Result.Returns := FReturns.Text;
-  end;
-
-  Result.Remarks := FRemarks.Text.Replace(#13#10, #10);
 end;
 
-procedure TIdeXmlDoc.FieldChanged(ASender: TObject);
+function TIdeXmlDoc.DocCompletionTaken(AEditor: TCodeEditor; const AKeyword: string): Boolean;
 begin
-  if FLoading then
+  var Before: string;
+  Result := (AEditor <> nil) and DocTextBeforeCaret(AEditor, Before) and Before.EndsWith(AKeyword);
+  if not Result then
   begin
     Exit;
   end;
 
-  FDirty := True;
-  FApplyTimer.Enabled := False;
-  FApplyTimer.Enabled := True;
-end;
+  var Lead := Copy(Before, 1, Length(Before) - Length(AKeyword));
+  var Caret := AEditor.TextPosition;
+  var After := Copy(AEditor.Lines[Caret.Line], Caret.Char, MaxInt);
 
-procedure TIdeXmlDoc.ApplyTick(ASender: TObject);
-begin
-  FApplyTimer.Enabled := False;
-  if not FDirty then
+  { what goes after the word and where the caret goes in it (from 0) }
+  var Tail := '';
+  var CaretIn := 0;
+  if Lead.EndsWith('name="') then
   begin
-    Exit;
-  end;
-
-  FDirty := False;
-  { the editor it was read from, still the one in front }
-  if (FEditor = nil) or (FDeclLine = 0) or (Shell.ActiveEditor <> FEditor) then
-  begin
-    Exit;
-  end;
-
-  var Node := DeclarationAt(OutlineOf(FEditor), FDeclLine - 1);
-  if (Node = nil) or not SameText(Node.Name, FDeclName) then
-  begin
-    Exit;
-  end;
-
-  WriteDoc(FEditor, Node, FieldsDoc);
-end;
-
-procedure TIdeXmlDoc.ViewResized(ASender: TObject);
-begin
-  { only a new width moves the fields }
-  if (View.ClientWidth <> FLaidOutWidth) or (Length(FParamEdits) <> FLaidOutCount) then
-    LayoutView;
-end;
-
-procedure TIdeXmlDoc.LayoutView;
-begin
-  if FLayingOut then
-  begin
-    Exit;
-  end;
-
-  FLayingOut := True;
-  try
-    PlaceFields;
-  finally
-    FLayingOut := False;
-  end;
-
-  FLaidOutWidth := View.ClientWidth;
-  FLaidOutCount := Length(FParamEdits);
-end;
-
-procedure TIdeXmlDoc.PlaceFields;
-begin
-  var Margin := 6;
-  var Width := View.ClientWidth - 2 * Margin;
-  if Width < 40 then
-  begin
-    Width := 40;
-  end;
-
-  var Top := Margin;
-
-  var Place := procedure(AControl: TControl; AHeight: Integer)
+    { a parameter's name: after its closing quote }
+    if After.StartsWith('"') then
     begin
-      if not AControl.Visible then
-      begin
-        Exit;
-      end;
-
-      AControl.SetBounds(Margin, Top, Width, AHeight);
-      Top := Top + AHeight + 2;
+      PlaceCaret(AEditor, GetPosition(Caret.Char + 1, Caret.Line));
+      Exit;
     end;
 
-  Place(FTitle, 20);
-  Top := Top + 4;
-  Place(FSummaryLabel, 18);
-  Place(FSummary, 72);
-  for var Index := 0 to High(FParamEdits) do
+    Tail := '"';
+    CaretIn := 1;
+  end
+  else if Lead.EndsWith('</') then
   begin
-    Place(FParamLabels[Index], 18);
-    Place(FParamEdits[Index], 24);
+    if After.StartsWith('>') then
+    begin
+      Exit;
+    end;
+
+    Tail := '>';
+    CaretIn := 1;
+  end
+  else if Lead.EndsWith('<') then
+  begin
+    var Lower := LowerCase(AKeyword);
+    if (Lower = 'see') or (Lower = 'seealso') then
+      Tail := ' cref=""/>'
+    else if (Lower = 'paramref') or (Lower = 'typeparamref') then
+      Tail := ' name=""/>'
+    else if (Lower = 'param') or (Lower = 'typeparam') then
+      Tail := ' name=""></' + AKeyword + '>'
+    else if Lower = 'exception' then
+      Tail := ' cref=""></' + AKeyword + '>'
+    else if Lower = 'inheritdoc' then
+      Tail := '/>'
+    else
+      Tail := '></' + AKeyword + '>';
+
+    { in the attribute's quotes, or the tag's text }
+    CaretIn := if Tail.Contains('""') then Tail.IndexOf('""') + 1 else if Tail = '/>' then 2 else 1;
+  end
+  else
+  begin
+    Result := False;
+    Exit;
   end;
 
-  Place(FReturnsLabel, 18);
-  Place(FReturns, 24);
-  Place(FRemarksLabel, 18);
-  Place(FRemarks, 56);
+  PlaceCaret(AEditor, Caret);
+  AEditor.SelectedText := Tail;
+  PlaceCaret(AEditor, GetPosition(Caret.Char + CaretIn, Caret.Line));
 end;
+
+function TIdeXmlDoc.DocKey(AEditor: TCodeEditor; AKey: Word; AShift: TShiftState): Boolean;
+begin
+  Result := False;
+  if (AEditor = nil) or AEditor.ReadOnly or AEditor.CompletionProposal.Visible or AEditor.SelectionAvailable then
+  begin
+    Exit;
+  end;
+
+  var Caret := AEditor.TextPosition;
+  if (Caret.Line < 0) or (Caret.Line >= AEditor.Lines.Count) or not IsDocCommentLine(AEditor.Lines[Caret.Line]) then
+  begin
+    Exit;
+  end;
+
+  var LineText := AEditor.Lines[Caret.Line];
+  { the column (from 1) of the third slash }
+  var Slashes := Length(LineText) - Length(TrimLeft(LineText)) + 3;
+
+  if (AKey = vkReturn) and (AShift = []) then
+  begin
+    { in the indentation or the slashes: the editor's own Enter }
+    if Caret.Char <= Slashes then
+    begin
+      Exit;
+    end;
+
+    var Blanks := 0;
+    while (Slashes + Blanks < Length(LineText)) and (LineText[Slashes + Blanks + 1] = ' ') do
+    begin
+      Inc(Blanks);
+    end;
+
+    if Blanks = 0 then
+    begin
+      Blanks := 1;
+    end;
+
+    { the caret after the new line's blanks, nothing selected (SelectedText leaves what it put selected) }
+    AEditor.SelectedText := sLineBreak + Copy(LineText, 1, Slashes) + StringOfChar(' ', Blanks);
+    PlaceCaret(AEditor, GetPosition(Slashes + Blanks + 1, Caret.Line + 1));
+    Result := True;
+    Exit;
+  end;
+
+  if (AKey <> vkTab) or not ((AShift = []) or (AShift = [ssShift])) then
+  begin
+    Exit;
+  end;
+
+  var First := Caret.Line;
+  while (First > 0) and IsDocCommentLine(AEditor.Lines[First - 1]) do
+  begin
+    Dec(First);
+  end;
+
+  var Last := Caret.Line;
+  while (Last + 1 < AEditor.Lines.Count) and IsDocCommentLine(AEditor.Lines[Last + 1]) do
+  begin
+    Inc(Last);
+  end;
+
+  var Stops := FieldStops(AEditor, First, Last);
+  if Stops = nil then
+  begin
+    Exit;
+  end;
+
+  { the next field after the caret (the first one after the last), or the one before it (the last before the first) }
+  var Target := if AShift = [] then Stops[0] else Stops[High(Stops)];
+  if AShift = [] then
+  begin
+    for var Index := High(Stops) downto 0 do
+    begin
+      if IsBefore(Caret, Stops[Index]) then
+      begin
+        Target := Stops[Index];
+      end;
+    end;
+  end
+  else
+  begin
+    for var Index := 0 to High(Stops) do
+    begin
+      if IsBefore(Stops[Index], Caret) then
+      begin
+        Target := Stops[Index];
+      end;
+    end;
+  end;
+
+  PlaceCaret(AEditor, Target);
+  Result := True;
+end;
+
 {$ENDREGION}
 
 end.

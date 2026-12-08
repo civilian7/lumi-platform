@@ -117,7 +117,6 @@ resourcestring
   SCmdViewModelView = '모델 뷰';
   SCmdViewUnitDependencies = '유닛 의존(&U)';
   SCmdViewCodeMetrics = '코드 지표(&M)';
-  SCmdViewXmlDoc = 'XML 문서(&X)';
   SCmdViewLists = '목록(&L)';
   SCmdViewToDoList = '할 일 목록(&D)';
   SCmdViewBookmarks = '책갈피(&K)';
@@ -316,7 +315,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..347] of TMenuEntry = (
+  MenuEntries: array[0..346] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -445,7 +444,6 @@ const
     (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.unitDependencies'; Title: @SCmdViewUnitDependencies; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.codeMetrics'; Title: @SCmdViewCodeMetrics; Shortcut: ''; IsMenu: False),
-    (Level: 2; Id: 'view.xmlDoc'; Title: @SCmdViewXmlDoc; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.lists'; Title: @SCmdViewLists; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'view.toDoList'; Title: @SCmdViewToDoList; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.bookmarks'; Title: @SCmdViewBookmarks; Shortcut: ''; IsMenu: False),
@@ -867,7 +865,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..284] of TResStringItem = (
+  IdeMenuItems: array[0..283] of TResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -971,7 +969,6 @@ const
     (Res: @SCmdViewModelView; Name: 'SCmdViewModelView'),
     (Res: @SCmdViewUnitDependencies; Name: 'SCmdViewUnitDependencies'),
     (Res: @SCmdViewCodeMetrics; Name: 'SCmdViewCodeMetrics'),
-    (Res: @SCmdViewXmlDoc; Name: 'SCmdViewXmlDoc'),
     (Res: @SCmdViewLists; Name: 'SCmdViewLists'),
     (Res: @SCmdViewToDoList; Name: 'SCmdViewToDoList'),
     (Res: @SCmdViewBookmarks; Name: 'SCmdViewBookmarks'),

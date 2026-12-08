@@ -142,7 +142,6 @@ view|보기(&V)|&View|
     -
     view.unitDependencies|유닛 의존(&U)|&Unit Dependencies|
     view.codeMetrics|코드 지표(&M)|Code &Metrics|
-    view.xmlDoc|XML 문서(&X)|&XML Documentation|
   view.lists|목록(&L)|&Lists|
     view.toDoList|할 일 목록(&D)|To-&Do List|
     view.bookmarks|책갈피(&K)|Boo&kmarks|

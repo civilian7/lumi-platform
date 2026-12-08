@@ -838,8 +838,6 @@ Arguments: `name: type`, `?` when optional.
 | `view.units` | Units |  |  |
 | `view.welcomePage` | Welcome Page |  |  |
 | `view.wordWrap` | Word Wrap |  |  |
-| `view.xmlDoc` | XML Documentation view |  |  |
-| `view.xmlDocField` | A field of the XML Documentation view on the screen | field: string? | x: integer?, y: integer?, width: integer?, height: integer? |
 | `view.zenMode` | Zen Mode |  |  |
 | `view.zoomFit` | Zoom to Fit |  |  |
 | `view.zoomIn` | Zoom In |  |  |

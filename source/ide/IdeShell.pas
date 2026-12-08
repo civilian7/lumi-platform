@@ -234,7 +234,7 @@ type
     Diagnostics: TIdeDiagnostics;
     { code insight: completion, declarations (go to, tips), parameter hints, symbols and units, class and block completion, code lens, override marks, references, metrics, name kinds, call and type hierarchy }
     CodeInsight: TIdeCodeInsight;
-    { XML doc comments: /// frames, Edit > XML Documentation Comment, the XML Documentation view }
+    { XML doc comments: /// frames, Edit > XML Documentation Comment (the editor and its menu) }
     XmlDoc: TIdeXmlDoc;
     { the refactorings (Delphi's Refactor menu): rename, declare, extract method / constant / resource string / interface / superclass, introduce and inline variables, change parameters, move, pull up and push down, safe delete, clean uses, complete case, remove with, their preview }
     Refactoring: TIdeRefactor;
@@ -478,6 +478,7 @@ type
     procedure CodeTemplateCommand;
     procedure CodeTemplateIn(AEditor: TCodeEditor);
     procedure EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure EditorKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     { Delphi's Ctrl+click in the code: the name's declaration, a unit's name (uses) the unit }
     procedure EditorMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure EditorChanged(Sender: TObject);
@@ -1746,7 +1747,6 @@ begin
   ClassTree := TTreeView.Create(Self);
   ClassTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('classes', ClassTree, LeftDock);
-  NewPanel('xmlDoc', XmlDoc.View, RightDock);
   CodeInsight.HierarchyTree := TTreeView.Create(Self);
   CodeInsight.HierarchyTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('hierarchy', CodeInsight.HierarchyTree, BottomDock);
@@ -1916,7 +1916,6 @@ begin
   RightDock.Docking.DockPanel('project', daCenter, 'dependencies');
   RightDock.Docking.DockPanel('project', daCenter, 'dataExplorer');
   RightDock.Docking.DockPanel('project', daCenter, 'tests');
-  RightDock.Docking.DockPanel('project', daCenter, 'xmlDoc');
   { the project manager in front of its group (the tab docked last would be) }
   RightDock.Docking.ShowPanel('project');
   RightDock.Docking.DockPanel('palette', daCenter, 'positioner');
@@ -2350,12 +2349,6 @@ begin
         Outline.Free;
       end;
     end, 'editor', '', '', '', Self);
-  RegisterCommand('view.xmlDocField', function: string begin Result := 'A field of the XML Documentation view on the screen'; end,
-    procedure(ACall: TCommandCall)
-    begin
-      var Field := XmlDoc.FieldScreenRect(ACall.ArgText('field', 'summary'));
-      ACall.ResultDoc := JsonObjectOf(['x', Field.Left, 'y', Field.Top, 'width', Field.Width, 'height', Field.Height]);
-    end, 'view', '', '', '', Self);
   RegisterCommand('editor.setXmlDoc', function: string begin Result := 'Write a declaration''s XML doc comment'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -2392,7 +2385,6 @@ begin
       finally
         Outline.Free;
       end;
-      XmlDoc.Refresh(Editor);
     end, 'editor', '', '', '', Self);
   { the debugger through the open API (as F5 / F9 do it) }
   RegisterCommand('debug.toggleBreakpoint', function: string begin Result := 'Toggle a breakpoint'; end,
@@ -3158,7 +3150,6 @@ begin
     else if Panel.PanelId = 'messageInfo' then Panel.Title := PlainCaption(SRes(@SCmdViewMessageInfo))
     else if Panel.PanelId = 'cpu' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugCpu))
     else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
-    else if Panel.PanelId = 'xmlDoc' then Panel.Title := PlainCaption(SRes(@SCmdViewXmlDoc))
     else if Panel.PanelId = 'positioner' then Panel.Title := SRes(@SPanelPositioner)
     else if Panel.PanelId = 'hierarchy' then Panel.Title := PlainCaption(SRes(@SCmdSearchCallHierarchy)).Replace('(&H)', '')
     else if Panel.PanelId = 'files' then Panel.Title := PlainCaption(SRes(@SCmdViewFileExplorer))
@@ -4047,18 +4038,9 @@ begin
       ShowBottomPanel('hierarchy');
     end);
 
-  Router.Route('view.xmlDoc', procedure
-  begin
-    ShowDockPanel('xmlDoc');
-    XmlDoc.Refresh(ActiveEditor);
-  end);
   Router.Route('edit.xmlDoc', procedure
   begin
-    if XmlDoc.DocumentAtCaret(ActiveEditor) then
-    begin
-      ShowDockPanel('xmlDoc');
-      XmlDoc.Refresh(ActiveEditor);
-    end;
+    XmlDoc.DocumentAtCaret(ActiveEditor);
   end);
   Router.Route('view.classExplorer', procedure
   begin
@@ -6295,7 +6277,7 @@ begin
       'refactor.pullMembersUp', 'refactor.pushMembersDown', '-', 'refactor.cleanUses', 'refactor.findUnit', '<',
     '>' + SRes(@SMenuSurround), 'edit.surround.begin', '-', 'edit.surround.tryFinally', 'edit.surround.tryExcept', '-',
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '-', 'edit.surround.ifdef', 'edit.surround.template', '<',
-    'editor.completeClass', 'edit.formatSource', '-',
+    'editor.completeClass', 'edit.xmlDoc', 'edit.formatSource', '-',
     'edit.cut', 'edit.copy', 'edit.paste', '-',
     'editor.toggleCase', '>' + SRes(@SMenuSelection), 'edit.expandSelection', 'edit.shrinkSelection', '-', 'edit.selectNextOccurrence', 'edit.selectAllOccurrences', '-', 'edit.addCaretAbove',
       'edit.addCaretBelow', '<',
@@ -6438,7 +6420,6 @@ begin
   begin
     RefreshNameSpots(TCodeEditor(ASender));
     ModuleApi.EditorCaretMoved(TCodeEditor(ASender));
-    XmlDoc.CaretMoved(TCodeEditor(ASender));
   end;
 end;
 
@@ -10721,6 +10702,7 @@ begin
   { the editing aids Delphi has on: a ( [ ' closes itself, begin gets its end }
   Result.MatchingPairs.AutoComplete := True;
   Result.OnKeyUp := EditorKeyUp;
+  Result.OnKeyDown := EditorKeyDown;
   Result.OnMouseUp := EditorMouseUp;
   { Ctrl over a word: underlined, the hand - its click (EditorMouseUp) goes to the declaration }
   Result.CtrlClickLinks := True;
@@ -13952,6 +13934,15 @@ begin
     InsertTemplate(Editor, Templates[Index], False);
 end;
 
+{ a key in an XML doc comment: Tab from field to field, Enter goes on with "///" }
+procedure TIdeShell.EditorKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if (Sender is TCodeEditor) and XmlDoc.DocKey(TCodeEditor(Sender), Key, Shift) then
+  begin
+    Key := 0;
+  end;
+end;
+
 procedure TIdeShell.EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   if not (Sender is TCodeEditor) then
@@ -13965,6 +13956,15 @@ begin
   { "///" over a declaration: the XML doc comment's frame }
   if ((Key = VK_OEM_2) or (Key = VK_DIVIDE)) and (Shift = []) then
     XmlDoc.ExpandTripleSlash(Editor);
+  { "<", "</" or name=" in a /// comment: the tags or the parameters }
+  if (Key = VK_OEM_COMMA) and (Shift = [ssShift]) or (Key in [VK_OEM_2, VK_DIVIDE]) and (Shift = []) or
+    (Key = VK_OEM_7) and (Shift = [ssShift]) then
+  begin
+    var InDoc: Boolean;
+    XmlDoc.DocCompletions(Editor, InDoc);
+    if InDoc and not Editor.CompletionProposal.Visible then
+      Editor.ShowCompletion;
+  end;
   { the parameter hint: shown after ( or , in a call, gone after ) or Esc }
   if Key = VK_ESCAPE then
     CodeInsight.HideParameterHint

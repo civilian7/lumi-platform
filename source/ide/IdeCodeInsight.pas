@@ -2187,6 +2187,9 @@ procedure TIdeCodeInsight.CompletionInserted(const ASender: TObject; const AKeyw
 begin
   if ASender is TCodeEditor then
   begin
+    { a tag in a /// comment: finished there (nothing for the uses) }
+    if Shell.XmlDoc.DocCompletionTaken(TCodeEditor(ASender), AKeyword) then
+      Exit;
     var Added := CompletionUsesUnit(TCodeEditor(ASender), AKeyword);
     if Added <> '' then
       Shell.Log(SRes(@SUnitAdded, [Added]));
@@ -2600,6 +2603,22 @@ procedure TIdeCodeInsight.CompletionExecute(const ASender: TObject; var AParams:
 
 begin
   var Editor := if ASender is TCodeEditor then TCodeEditor(ASender) else nil;
+  { in a /// comment after "<" or name=": the tags or the parameters only }
+  if Assigned(Editor) then
+  begin
+    var InDoc: Boolean;
+    var DocItems := Shell.XmlDoc.DocCompletions(Editor, InDoc);
+    if InDoc then
+    begin
+      AParams.Options.ParseItemsFromText := False;
+      AParams.Options.AddHighlighterKeywords := False;
+      AParams.Options.AddSnippets := False;
+      AParams.Items.Clear;
+      for var DocItem in DocItems do
+        AddItem(DocItem, '');
+      Exit;
+    end;
+  end;
   { after "X." (and the start of a name): X's members only }
   if Assigned(Editor) then
   begin

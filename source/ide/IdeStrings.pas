@@ -192,7 +192,6 @@ resourcestring
   SFormatPreview = '미리보기';
   SHierarchyCallers = '호출하는 쪽(&R)';
   SHierarchyCallees = '호출되는 쪽(&E)';
-  SXmlDocSummary = '요약';
   SXmlDocReturns = '반환값';
   SXmlDocRemarks = '설명';
   SXmlDocParameters = '매개변수';
@@ -808,7 +807,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..773] of TResStringItem = (
+  IdeStringItems: array[0..772] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -987,7 +986,6 @@ const
     (Res: @SFormatPreview; Name: 'SFormatPreview'),
     (Res: @SHierarchyCallers; Name: 'SHierarchyCallers'),
     (Res: @SHierarchyCallees; Name: 'SHierarchyCallees'),
-    (Res: @SXmlDocSummary; Name: 'SXmlDocSummary'),
     (Res: @SXmlDocReturns; Name: 'SXmlDocReturns'),
     (Res: @SXmlDocRemarks; Name: 'SXmlDocRemarks'),
     (Res: @SXmlDocParameters; Name: 'SXmlDocParameters'),

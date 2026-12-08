@@ -201,8 +201,40 @@ begin
   Check('editor: lines put in are painted rows', Same, Painted);
 end;
 
+{ keys in a /// comment through the editor's OnKeyDown: Tab / Shift+Tab from field to field (around), Enter goes on
+  with the line's "///   "; the editor's menu has the command }
+procedure TestXmlDocKeys(AEditor: TCodeEditor);
+
+  function Key(AKey: Word; AShift: TShiftState): string;
+  begin
+    var Pressed := AKey;
+    AEditor.OnKeyDown(AEditor, Pressed, AShift);
+    Result := Format('%d:%d%s', [AEditor.TextPosition.Char, AEditor.TextPosition.Line, if Pressed = 0 then '' else '!']);
+  end;
+
+begin
+  var TextBefore := AEditor.Text;
+  AEditor.Text := string.Join(sLineBreak, ['unit U;', 'interface', '/// <summary>', '///   ', '/// </summary>',
+    '/// <param name="A"></param>', '/// <returns></returns>', 'function F(A: Integer): Integer;', 'implementation', 'end.']);
+  AEditor.TextPosition := GetPosition(7, 3);
+  var Moves := Key(vkTab, []) + ' ' + Key(vkTab, []) + ' ' + Key(vkTab, []) + ' ' + Key(vkTab, [ssShift]);
+  var OutsideTab := '';
+  AEditor.TextPosition := GetPosition(1, 7);
+  OutsideTab := Key(vkTab, []);
+  AEditor.TextPosition := GetPosition(7, 3);
+  var Entered := Key(vkReturn, []) + (if AEditor.SelectionAvailable then ' selected' else '');
+  var NewLine := AEditor.Lines[4];
+  var InMenu := (',' + string.Join(',', Shell.EditorMenuLayout) + ',').Contains(',edit.xmlDoc,');
+
+  AEditor.Text := TextBefore;
+  AEditor.Modified := False;
+  Check('xml doc: Tab, Shift+Tab and Enter in the comment, the editor''s menu',
+    (Moves = '21:5 14:6 7:3 14:6') and (OutsideTab.EndsWith('!')) and (Entered = '7:4') and (NewLine = '///   ') and InMenu,
+    Format('%s / outside %s / enter %s "%s" / menu %s', [Moves, OutsideTab, Entered, NewLine, BoolToStr(InMenu, True)]));
+end;
+
 { Edit > XML Documentation Comment: the frame written over the declaration, the caret in its summary and the editor
-  keeps the focus (the XML Documentation view shown beside it does not take it) }
+  keeps the focus (a click on the menu bar or a tool bar before does not take it) }
 procedure TestXmlDocCommand(AEditor: TCodeEditor);
 begin
   var TextBefore := AEditor.Text;
@@ -211,9 +243,6 @@ begin
     'end;', '', 'initialization', '  RegisterTest(TCircle);', 'end.']);
   AEditor.TextPosition := GetPosition(8, 4);
   AEditor.SetFocus;
-  { the view closed (the user's layout): the command docks it again }
-  if Assigned(Shell.HostOfPanel('xmlDoc')) then
-    Shell.HostOfPanel('xmlDoc').Docking.UndockPanel('xmlDoc');
   Pump;
 
   { picked from the menu: the press on the menu bar and on the tool bar (their empty right ends here: nothing opens
@@ -330,6 +359,70 @@ begin
     BoolToStr(WorkDoneCalled, True)]));
 end;
 
+{ completion in a /// comment: after "<" the tags, the one taken finished with its closing tag; after name=" the
+  parameters of the declaration under it, the one taken closed with its quote }
+procedure TestXmlDocCompletion(AEditor: TCodeEditor);
+
+  { AText typed at the end of line ALine (from 0), the caret after it }
+  procedure TypeAt(ALine: Integer; const AText: string);
+  begin
+    var At := GetPosition(Length(AEditor.Lines[ALine]) + 1, ALine);
+    AEditor.SetTextPositionAndSelection(At, At, At);
+    AEditor.SelectedText := AText;
+    At.Char := At.Char + Length(AText);
+    AEditor.SetTextPositionAndSelection(At, At, At);
+  end;
+
+begin
+  var TextBefore := AEditor.Text;
+  AEditor.Text := string.Join(sLineBreak, ['unit U;', 'interface', '/// <summary>', '///   Sum of ', '/// </summary>',
+    '/// <param name="', 'function F(ALeft, ARight: Integer): Integer;', 'implementation', 'end.']);
+
+  var Found: Boolean;
+  AEditor.TextPosition := GetPosition(Length(AEditor.Lines[5]) + 1, 5);
+  var Names := string.Join(',', Shell.XmlDoc.DocCompletions(AEditor, Found));
+  TypeAt(5, 'ARight');
+  Shell.XmlDoc.DocCompletionTaken(AEditor, 'ARight');
+  var NameLine := AEditor.Lines[5] + '|' + IntToStr(AEditor.TextPosition.Char);
+
+  TypeAt(3, '<');
+  var Tags := string.Join(',', Shell.XmlDoc.DocCompletions(AEditor, Found));
+  TypeAt(3, 'paramref');
+  Shell.XmlDoc.DocCompletionTaken(AEditor, 'paramref');
+  var RefLine := AEditor.Lines[3] + '|' + IntToStr(AEditor.TextPosition.Char);
+
+  AEditor.TextPosition := GetPosition(2, 1);
+  var Outside := Length(Shell.XmlDoc.DocCompletions(AEditor, Found)) = 0;
+  Outside := Outside and not Found;
+
+  AEditor.Text := TextBefore;
+  AEditor.Modified := False;
+  Check('xml doc: completion of tags and parameters in the comment', (Names = 'ALeft,ARight') and
+    (NameLine = '/// <param name="ARight"|25') and Tags.StartsWith('summary,param,') and
+    (RefLine = '///   Sum of <paramref name=""/>|30') and Outside,
+    Format('%s / %s / %s / %s / outside %s', [Names, NameLine, Tags, RefLine, BoolToStr(Outside, True)]));
+end;
+
+{ the editor's checks by name (LUMI_SELFTEST_ONLY=xmlDocKeys,commentTips): a change's own checks, alone }
+function RunEditorTest(const AName: string; AEditor: TCodeEditor): Boolean;
+begin
+  Result := True;
+  if SameText(AName, 'ctrlClick') then
+    TestCtrlClickLinks(AEditor)
+  else if SameText(AName, 'commentTips') then
+    TestCommentTips(AEditor)
+  else if SameText(AName, 'xmlDoc') then
+    TestXmlDocCommand(AEditor)
+  else if SameText(AName, 'xmlDocKeys') then
+    TestXmlDocKeys(AEditor)
+  else if SameText(AName, 'xmlDocCompletion') then
+    TestXmlDocCompletion(AEditor)
+  else if SameText(AName, 'insertedRows') then
+    TestInsertedRowsPainted(AEditor)
+  else
+    Result := False;
+end;
+
 procedure RunSelfTest(AShell: TIdeShell);
 begin
   Shell := AShell;
@@ -352,6 +445,7 @@ begin
   var Project := TPath.Combine(RunDir, 'sc-ide-' + IntToStr(GetTickCount64));
   ForceDirectories(Project);
   var MainFile := TPath.Combine(Project, 'Hello.pas');
+  var Only := GetEnvironmentVariable('LUMI_SELFTEST_ONLY');
   TFile.WriteAllText(ProjectFileFor(Project), '{ "main": "Hello.pas", "paths": ["."] }');
   TFile.WriteAllText(MainFile, 'program Hello;' + sLineBreak + sLineBreak + 'begin' + sLineBreak +
     '  WriteLn(Greeting);' + sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
@@ -360,6 +454,18 @@ begin
     Pump;
     Shell.OpenFolder(Project);
     Pump;
+    if Only <> '' then
+    begin
+      { the named checks alone, in Shapes.pas (a tip names the file) }
+      var OnlyFile := TPath.Combine(Project, 'Shapes.pas');
+      TFile.WriteAllText(OnlyFile, 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end.');
+      var OnlyEditor := Shell.OpenFile(OnlyFile);
+      for var Name in Only.Split([',']) do
+        if not RunEditorTest(Trim(Name), OnlyEditor) then
+          Check('only ' + Trim(Name), False, 'no such check');
+      OnlyEditor.Modified := False;
+      Exit;
+    end;
     var Root := TTreeNode(Shell.Tree.RootNodes.Items[0]);
     { nothing listed: Hello.pas is the program (Project > View Source), .lumiproj the project itself (the nodes
       that are no file - build configurations, target platforms - aside) }
@@ -744,6 +850,8 @@ begin
       TestCtrlClickLinks(CaretEditor);
       TestXmlDocCommand(CaretEditor);
       TestInsertedRowsPainted(CaretEditor);
+      TestXmlDocKeys(CaretEditor);
+      TestXmlDocCompletion(CaretEditor);
     end
     else
       Check('several carets: next and all occurrences', False, 'no editor');
@@ -6318,6 +6426,9 @@ begin
     if DirectoryExists(Shell.Diagnostics.InsightShadow) then
       RemoveTree(Shell.Diagnostics.InsightShadow);
     Check('insight copy removed', not DirectoryExists(Shell.Diagnostics.InsightShadow), Shell.Diagnostics.InsightShadow);
+    { the named checks alone: the run ends in here (Exit) }
+    if (Only <> '') and (Failures > 0) then
+      Halt(1);
   end;
   if Failures > 0 then
     Halt(1);

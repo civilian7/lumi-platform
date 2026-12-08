@@ -2,7 +2,8 @@ r"""XML doc comments with real keys and the open API (user 2026-12-07: generate 
 of samples\customers:
   - "///" typed on an empty line over "procedure RetrieveClick(Sender: TObject);": the frame (summary, Sender);
     the summary typed into it;
-  - Ctrl+Alt+D in AddClick's body: the frame over AddClick's declaration in the class;
+  - Ctrl+Alt+D in AddClick's body: the frame over AddClick's declaration in the class; the summary typed, Tab, the
+    parameter's text typed;
   - editor.setXmlDoc: Sender's text written, editor.xmlDoc reads it back.
 The IDE in front before every key, else stop.
   python -I editor_xmldoc.py <bin folder> <out folder>"""
@@ -234,29 +235,18 @@ try:
     frame = [l.strip() for l in lines[at - 4:at]]
     check('Ctrl+Alt+D makes the frame over the declaration', frame == ['/// <summary>', '///', '/// </summary>',
           '/// <param name="Sender"></param>'], lines[at - 6:at + 1])
-    shot('xmldoc_view')
+    shot('xmldoc_frame')
 
-    # typed into the view's fields: written back to the /// lines
-    def field_click(name):
-        # the view lays its fields out after it is shown: asked again a few times
-        for _ in range(10):
-            rect = call('view.xmlDocField', 'field=' + name)
-            if isinstance(rect, dict) and rect.get('width'):
-                break
-            time.sleep(0.5)
-        if not isinstance(rect, dict) or not rect.get('width'):
-            raise NotInFront('the view has no %s field: %r' % (name, rect))
-        click(rect['x'] + rect['width'] // 2, rect['y'] + rect['height'] // 2)
-
-    field_click('summary')
+    # typed in the frame: the summary at the caret, Tab to Sender's text (the editor, no view)
     type_text('Adds a row')
-    field_click('Sender')
+    keys(0x09)
+    time.sleep(0.3)
     type_text('The button')
-    time.sleep(1.5)
+    time.sleep(0.5)
     lines = text_lines()
     at = line_of('procedure AddClick(Sender: TObject);') - 1
     frame = [l.strip() for l in lines[at - 4:at]]
-    check('the view writes the comment', frame == ['/// <summary>', '///   Adds a row', '/// </summary>',
+    check('Tab goes from the summary to the parameter', frame == ['/// <summary>', '///   Adds a row', '/// </summary>',
           '/// <param name="Sender">The button</param>'], lines[at - 6:at + 1])
     shot('xmldoc_typed')
 

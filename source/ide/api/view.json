@@ -273,39 +273,6 @@
     "welcome.reload": {
       "description": "Reload Welcome Page"
     },
-    "view.xmlDoc": {
-      "description": "XML Documentation view"
-    },
-    "view.xmlDocField": {
-      "description": "A field of the XML Documentation view on the screen",
-      "args": {
-        "type": "object",
-        "properties": {
-          "field": {
-            "type": "string",
-            "description": "summary, returns, remarks or a parameter's name"
-          }
-        }
-      },
-      "result": {
-        "type": "object",
-        "properties": {
-          "x": {
-            "type": "integer"
-          },
-          "y": {
-            "type": "integer"
-          },
-          "width": {
-            "type": "integer",
-            "description": "0: not shown"
-          },
-          "height": {
-            "type": "integer"
-          }
-        }
-      }
-    },
     "view.debug.programLog": {
       "description": "Program Log: the System.Log entries of the program run from the IDE"
     }

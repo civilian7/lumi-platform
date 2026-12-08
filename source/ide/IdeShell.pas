@@ -4235,7 +4235,9 @@ begin
       if FFolder <> '' then
         ProjectArea.SetActiveConfiguration(FFolder, if AId = 'project.configuration.debug' then 'Debug' else 'Release');
     end);
-  Router.Route('project.configuration.manager', procedure begin ProjectArea.ConfigurationManagerDialog; end);
+  { Delphi's Configuration Manager: the build configurations in the Project Options window }
+  Router.Route('project.configuration.manager', procedure begin if FFolder <> '' then
+    Settings.ProjectOptionsDialogFor(FFolder, ''); end);
   Router.Route('project.configuration.buildAll', procedure begin ProjectArea.BuildAllConfigurations; end);
 
   Router.Route('tools.options', procedure begin Settings.OptionsDialog; end);

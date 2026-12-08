@@ -568,6 +568,8 @@ resourcestring
   SProjectStackSize = '스택 크기(KB)';
   SProjectConfiguration = '빌드 구성';
   SProjectConfigurationBase = '기본(모든 구성)';
+  SProjectTarget = '대상';
+  SProjectTargetDefaults = '새 프로젝트 기본값';
   SLogConfiguration = '빌드 구성: %s';
   SConfigActive = '활성 구성';
   SConfigMakeActive = '활성으로(&A)';
@@ -728,7 +730,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..693] of TResStringItem = (
+  IdeStringItems: array[0..695] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1289,6 +1291,8 @@ const
     (Res: @SProjectStackSize; Name: 'SProjectStackSize'),
     (Res: @SProjectConfiguration; Name: 'SProjectConfiguration'),
     (Res: @SProjectConfigurationBase; Name: 'SProjectConfigurationBase'),
+    (Res: @SProjectTarget; Name: 'SProjectTarget'),
+    (Res: @SProjectTargetDefaults; Name: 'SProjectTargetDefaults'),
     (Res: @SLogConfiguration; Name: 'SLogConfiguration'),
     (Res: @SRepositoryAskDelete; Name: 'SRepositoryAskDelete'),
     (Res: @SMenuLineEnding; Name: 'SMenuLineEnding'),

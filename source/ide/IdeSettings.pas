@@ -1,4 +1,4 @@
-﻿unit IdeSettings;
+unit IdeSettings;
 
 { the IDE's options and the options dialogs: loaded, saved, applied (editors, search, status bar, docking, keymap), Tools > Options and its pages, the project's options dialog, Delphi's settings imported, the formatter's options for a file - moved out of TIdeShell }
 
@@ -22,6 +22,11 @@ type
     { Project > Options for a project folder (or the defaults' folder) }
     procedure ProjectOptionsDialogFor(const AFolder, ACaption: string; APage: Integer = 0);
     procedure DefaultProjectOptionsDialog;
+    { the one Project Options window once, for a project's folder or the defaults': the folder to show next when
+      its target was switched (what was typed written first), else '' }
+    function ProjectOptionsOnce(const AFolder: string; APage: Integer): string;
+    { the defaults' lumi.json as a new project gets it (Debug and Release with their own values) when it has none }
+    procedure EnsureProjectDefaults;
     { Options' dock settings: the bottom group's width, each group's tab side }
     procedure ApplyDockOptions;
     { the tab side menu item's action (made here: a loop's closures would share its variable) }
@@ -71,7 +76,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, System.TypInfo, Vcl.Base.Dialogs, Vcl.Commands, Vcl.Styles, Vcl.IdeServices,
+  System.IOUtils, System.Math, System.TypInfo, Vcl.Base.Dialogs, Vcl.InputDialog, Vcl.Commands, Vcl.Styles, Vcl.IdeServices,
   Vcl.Clipbrd, System.JsonDataObjects, Vcl.TabStyleRenderer, Vcl.RadioGroup, Vcl.Buttons, Vcl.Samples.Spin, Vcl.Labels, Vcl.Lang, Vcl.Themes, Vcl.TreeView, Vcl.Memo,
   Vcl.ListBox, Vcl.PageControl, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Vcl.CheckControls, Vcl.TextEditor.FindDialog, Vcl.Controls, Vcl.Dock.Types,
   Vcl.Inspector.Rtti, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Insight.Syntax, Insight.Inspections, Net.Http.Fluent,
@@ -1833,6 +1838,11 @@ end;
 
 procedure TIdeSettings.DefaultProjectOptionsDialog;
 begin
+  ProjectOptionsDialogFor(Shell.DefaultProjectFolder, '');
+end;
+
+procedure TIdeSettings.EnsureProjectDefaults;
+begin
   ForceDirectories(Shell.DefaultProjectFolder);
   { the defaults as a new project gets them: Debug and Release with their own values (Delphi's Default Options
     shows them too), so what is changed here is what the next new project has }
@@ -1847,14 +1857,33 @@ begin
       Seeded.Free;
     end;
   end;
-  ProjectOptionsDialogFor(Shell.DefaultProjectFolder, PlainCaption(SRes(@SCmdProjectDefaultOptions)));
 end;
 
 procedure TIdeSettings.ProjectOptionsDialogFor(const AFolder, ACaption: string; APage: Integer);
 begin
+  { one window for the project's options, its build configurations and the new projects' defaults: switching
+    the target shows the other folder's (ACaption: the window's own, from the target) }
+  var Folder := AFolder;
+  var Page := APage;
+  while Folder <> '' do
+  begin
+    Folder := ProjectOptionsOnce(Folder, Page);
+    Page := 0;
+  end;
+end;
+
+function TIdeSettings.ProjectOptionsOnce(const AFolder: string; APage: Integer): string;
+begin
+  Result := '';
   { the defaults have no main file: a new project's is its own }
   var Defaults := SameText(ExcludeTrailingPathDelimiter(AFolder), ExcludeTrailingPathDelimiter(Shell.DefaultProjectFolder));
-  var Dialog := Shell.ModalDialog(ACaption, 700, 460);
+  if Defaults then
+    EnsureProjectDefaults
+  else
+    Shell.ProjectArea.EnsureConfigurations(AFolder);
+  var Caption := if Defaults then PlainCaption(SRes(@SCmdProjectDefaultOptions)) else
+    SRes(@SProjectOptionsFor, [ExtractFileName(ExcludeTrailingPathDelimiter(AFolder))]);
+  var Dialog := Shell.ModalDialog(Caption, 980, 500);
   try
     { Delphi's Project Options: the pages in a tree on the left }
     var Holder := TOptionsPages.Create(Dialog);
@@ -1889,14 +1918,27 @@ begin
     var ConfigBar := TPanel.Create(Dialog);
     ConfigBar.Parent := Dialog;
     ConfigBar.Align := alTop;
-    ConfigBar.Height := 44;
+    ConfigBar.Height := 84;
+    { the target: this project (when one is open) or the new projects' defaults }
+    var TargetLabel := TLabel.Create(Dialog);
+    TargetLabel.Parent := ConfigBar;
+    TargetLabel.Caption := SRes(@SProjectTarget);
+    TargetLabel.SetBounds(16, 14, 100, 20);
+    var Target := TComboBox.Create(Dialog);
+    Target.Parent := ConfigBar;
+    Target.SetBounds(120, 9, 200, 28);
+    var ProjectFolder := Shell.FFolder;
+    if ProjectFolder <> '' then
+      Target.Items.Add(ExtractFileName(ExcludeTrailingPathDelimiter(ProjectFolder)));
+    Target.Items.Add(SRes(@SProjectTargetDefaults));
+    Target.ItemIndex := if Defaults then Target.Items.Count - 1 else 0;
     var ConfigLabel := TLabel.Create(Dialog);
     ConfigLabel.Parent := ConfigBar;
     ConfigLabel.Caption := SRes(@SProjectConfiguration);
-    ConfigLabel.SetBounds(16, 14, 100, 20);
+    ConfigLabel.SetBounds(16, 52, 100, 20);
     State.Configs := TComboBox.Create(Dialog);
     State.Configs.Parent := ConfigBar;
-    State.Configs.SetBounds(120, 9, 240, 28);
+    State.Configs.SetBounds(120, 47, 200, 28);
     State.Names := [''] + Shell.ProjectArea.ProjectConfigurations(AFolder);
     if Length(State.Names) = 1 then
       State.Names := State.Names + ['Debug', 'Release'];
@@ -2251,6 +2293,117 @@ begin
     State.Fill(State.Values[State.Shown]);
     State.MarkOwn;
     State.Configs.OnChange := State.ConfigChange;
+    { the configurations themselves (Delphi's Configuration Manager, here): a new one (a copy of the one shown),
+      renamed, deleted, made the active one - kept until OK and done to lumi.json with the rest }
+    var Changes: TArray<TArray<string>> := nil;
+    var ActiveNow := Shell.ProjectArea.ActiveConfiguration(AFolder);
+    var ActiveLabel := TLabel.Create(Dialog);
+    ActiveLabel.Parent := ConfigBar;
+    ActiveLabel.SetBounds(336, 14, 400, 20);
+    var ShowActive := procedure
+      begin
+        ActiveLabel.Caption := SRes(@SConfigActive) + ': ' + (if ActiveNow <> '' then ActiveNow else
+          SRes(@SProjectConfigurationBase));
+      end;
+    ShowActive();
+    var RefillConfigs := procedure
+      begin
+        State.Configs.OnChange := nil;
+        State.Configs.Items.Clear;
+        for var Name in State.Names do
+          State.Configs.Items.Add(if Name = '' then SRes(@SProjectConfigurationBase) else Name);
+        State.Configs.ItemIndex := State.Shown;
+        State.Configs.OnChange := State.ConfigChange;
+      end;
+    { a name the target has not got, nothing a file name cannot have (lumi build --config=<name>) }
+    var AskName := function(const ACaption, AStart: string): string
+      begin
+        var Name := AStart;
+        if not SCInputQuery(PlainCaption(ACaption), SRes(@SConfigName), Name) then
+          Exit('');
+        Name := Trim(Name);
+        Result := Name;
+        if (Name = '') or (Name.IndexOfAny(['\', '/', ':', '*', '?', '"', '<', '>', '|']) >= 0) then
+          Exit('');
+        for var Known in State.Names do
+          if SameText(Known, Name) then
+            Exit('');
+      end;
+    var ConfigButton := procedure(ALeft, AWidth: Integer; const ACaption: string; const AAction: TProc)
+      begin
+        var Button := TButton.Create(Dialog);
+        Button.Parent := ConfigBar;
+        Button.Caption := ACaption;
+        Button.SetBounds(ALeft, 47, AWidth, 28);
+        Button.OnClick := ToolButtonHandler(AAction);
+      end;
+    ConfigButton(336, 116, SRes(@SConfigNew), procedure
+      begin
+        var Name := AskName(SRes(@SConfigNew), '');
+        if Name = '' then
+          Exit;
+        var Source := State.Shown;
+        State.Values[Source] := State.Harvest;
+        State.Names := State.Names + [Name];
+        State.Values := State.Values + [State.Values[Source]];
+        State.Initial := State.Initial + [State.Values[Source]];
+        State.Synced := State.Synced + [if Source = 0 then State.Values[0] else State.Synced[Source]];
+        var Change: TArray<string> := ['new', Name, State.Names[Source]];
+        Changes := Changes + [Change];
+        State.Shown := High(State.Names);
+        RefillConfigs();
+        State.Fill(State.Values[State.Shown]);
+        State.MarkOwn;
+      end);
+    ConfigButton(458, 120, SRes(@SFilesRename), procedure
+      begin
+        if State.Shown = 0 then
+          Exit;
+        var Old := State.Names[State.Shown];
+        var Name := AskName(SRes(@SFilesRename), Old);
+        if Name = '' then
+          Exit;
+        State.Names[State.Shown] := Name;
+        var Change: TArray<string> := ['rename', Old, Name];
+        Changes := Changes + [Change];
+        if SameText(ActiveNow, Old) then
+          ActiveNow := Name;
+        RefillConfigs();
+        ShowActive();
+      end);
+    ConfigButton(584, 70, SRes(@SToolRemove), procedure
+      begin
+        if State.Shown = 0 then
+          Exit;
+        var Name := State.Names[State.Shown];
+        if MessageBoxW(Dialog.Handle, PWideChar(UnicodeString(SRes(@SConfigAskDelete, [Name]))),
+          PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNO or MB_ICONQUESTION) <> IDYES then
+          Exit;
+        var Gone := State.Shown;
+        Delete(State.Names, Gone, 1);
+        Delete(State.Values, Gone, 1);
+        Delete(State.Initial, Gone, 1);
+        Delete(State.Synced, Gone, 1);
+        var Change: TArray<string> := ['delete', Name];
+        Changes := Changes + [Change];
+        { the active one deleted: the first left is (none left: the project's own keys) }
+        if SameText(ActiveNow, Name) then
+          ActiveNow := if Length(State.Names) > 1 then State.Names[1] else '';
+        State.Shown := 0;
+        RefillConfigs();
+        State.Fill(State.Values[0]);
+        State.MarkOwn;
+        ShowActive();
+      end);
+    ConfigButton(660, 110, SRes(@SConfigMakeActive), procedure
+      begin
+        if State.Shown = 0 then
+          Exit;
+        ActiveNow := State.Names[State.Shown];
+        var Change: TArray<string> := ['active', ActiveNow];
+        Changes := Changes + [Change];
+        ShowActive();
+      end);
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if APage > 0 then
       for var Index := 0 to Holder.Tree.RootNodes.Count - 1 do
@@ -2260,8 +2413,51 @@ begin
           Holder.TreeSelected(nil);
         end;
     Dialog.ActiveControl := if Defaults then Edits[1] else Edits[0];
-    if Dialog.ShowModal = mrOk then
+    { what was typed, written: on OK, and before the target is switched }
+    var SaveAll := procedure
     begin
+      { the configurations made, renamed and deleted, the active one: before their values are written }
+      if Length(Changes) > 0 then
+      begin
+        var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+        var Root: TJsonObject := nil;
+        if FileExists(ProjectFile) then
+          Root := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+        if Root = nil then
+          Root := TJsonObject.Create;
+        try
+          var Configs := Root.O['configurations'];
+          for var Change in Changes do
+            if Change[0] = 'new' then
+            begin
+              if (Change[2] <> '') and (Configs.Types[Change[2]] = jdtObject) then
+                Configs.O[Change[1]] := Configs.O[Change[2]].Clone
+              else
+                Configs.O[Change[1]] := TJsonObject.Create;
+            end
+            else if Change[0] = 'rename' then
+            begin
+              if Configs.Types[Change[1]] = jdtObject then
+              begin
+                var Moved := Configs.O[Change[1]].Clone;
+                Configs.Remove(Change[1]);
+                Configs.O[Change[2]] := Moved;
+              end;
+            end
+            else if (Change[0] = 'delete') and Configs.Contains(Change[1]) then
+              Configs.Remove(Change[1]);
+          if ActiveNow <> '' then
+            Root.S['configuration'] := ActiveNow
+          else if Root.Contains('configuration') then
+            Root.Remove('configuration');
+          if Configs.Count = 0 then
+            Root.Remove('configurations');
+          TFile.WriteAllText(ProjectFile, Root.ToJSON(False), TEncoding.UTF8);
+        finally
+          Root.Free;
+        end;
+        Changes := nil;
+      end;
       Shell.ProjectArea.WriteProjectSettings(AFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
       Shell.WriteLeakReportWanted(AFolder, LeakBox.Checked);
       Application_.Title := TitleBox.Text;
@@ -2312,7 +2508,25 @@ begin
         if Listed or not SameDetails(State.Values[Index], State.Initial[Index]) then
           Shell.ProjectArea.WriteProjectDetails(AFolder, State.Values[Index], State.Names[Index]);
       end;
+      if not Defaults then
+        Shell.ProjectArea.UpdateConfigurationMenu;
     end;
+    { the other target: what was typed here written, then the window shows that folder's }
+    var NextFolder := '';
+    Target.OnChange := ToolButtonHandler(procedure
+      begin
+        var WantDefaults := Target.ItemIndex = Target.Items.Count - 1;
+        if WantDefaults = Defaults then
+          Exit;
+        SaveAll();
+        NextFolder := if WantDefaults then Shell.DefaultProjectFolder else ProjectFolder;
+        Dialog.ModalResult := mrRetry;
+      end);
+    var Answer := Dialog.ShowModal;
+    if Answer = mrOk then
+      SaveAll()
+    else if Answer = mrRetry then
+      Result := NextFolder;
   finally
     Dialog.Free;
   end;

@@ -243,16 +243,21 @@ def pick(menu_index, submenus, command):
 
 
 def close_new_windows(before):
-    """Esc, then WM_CLOSE, for windows the command opened; returns what stayed"""
+    """Esc, then WM_CLOSE, for windows the command opened; returns what stayed. A message box with Yes and No only
+    (no Cancel) takes no Esc and no WM_CLOSE: its No (N) answers it - never Yes"""
     for attempt in range(3):
         new = {h: v for h, v in process_windows().items() if h not in before}
         if not new:
             return {}
-        for hwnd in new:
+        for hwnd, (_, window_class) in new.items():
             if attempt == 0 and foreground_is_ide():
                 user32.SetForegroundWindow(hwnd)
                 time.sleep(0.15)
                 key(0x1B)
+            elif attempt == 1 and window_class == '#32770' and foreground_is_ide():
+                user32.SetForegroundWindow(hwnd)
+                time.sleep(0.15)
+                key(0x4E)
             else:
                 user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
         time.sleep(0.8)

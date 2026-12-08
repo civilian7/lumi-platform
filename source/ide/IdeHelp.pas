@@ -6,7 +6,8 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.MarkdownViewer, Vcl.Panel,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms,
+  Vcl.MarkdownViewer, Vcl.Panel,
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -54,6 +55,10 @@ var
 
 { the topic for a word ('' Keyword: none) }
 function HelpTopicFor(const AWord: string): THelpTopic;
+
+{ the Microsoft documentation page of a Windows API name (data\win32-docs.txt, from win32gen: the metadata's
+  DocumentationAttribute); none in the table: a search for it on Microsoft Learn }
+function Win32HelpUrl(const AName: string): string;
 
 implementation
 
@@ -215,6 +220,35 @@ begin
       Result := Topic;
 end;
 
+var
+  { data\win32-docs.txt: name=page, sorted (read at the first F1 on such a name) }
+  Win32Docs: TStringList;
+
+function Win32HelpUrl(const AName: string): string;
+begin
+  if Win32Docs = nil then
+  begin
+    Win32Docs := TStringList.Create;
+    Win32Docs.CaseSensitive := False;
+    var TableFile := ExtractFilePath(ParamStr(0)) + 'data\win32-docs.txt';
+    if FileExists(TableFile) then
+      for var Line in TFile.ReadAllLines(TableFile, TEncoding.UTF8) do
+      begin
+        var Tab := Pos(#9, Line);
+        if Tab > 1 then
+          Win32Docs.Add(Copy(Line, 1, Tab - 1) + '=' + Copy(Line, Tab + 1, MaxInt));
+      end;
+    Win32Docs.Sorted := True;
+  end;
+  var Page := Win32Docs.Values[AName];
+  if Page = '' then
+    Result := 'https://learn.microsoft.com/search/?terms=' + AName + '&category=Documentation'
+  else if Page.StartsWith('https://') then
+    Result := Page
+  else
+    Result := 'https://learn.microsoft.com/windows/win32/' + Page;
+end;
+
 function TIdeHelp.ShowTopic(const AWord: string): Boolean;
 begin
   var Topic := HelpTopicFor(AWord);
@@ -254,7 +288,7 @@ begin
       var Place := Parts[High(Parts)];
       if (Place.StartsWith('Win32.') or Place.StartsWith('Winapi.')) and IsValidIdent(Editor.WordAtCursor) then
       begin
-        LastWin32Help := 'https://learn.microsoft.com/search/?terms=' + Editor.WordAtCursor + '&category=Documentation';
+        LastWin32Help := Win32HelpUrl(Editor.WordAtCursor);
         if not Vcl.Base.Forms.Application.Unattended then
           ShellExecuteW(0, 'open', PWideChar(UnicodeString(LastWin32Help)), nil, nil, SW_SHOWNORMAL);
         Exit(True);

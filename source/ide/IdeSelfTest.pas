@@ -31,7 +31,7 @@ uses
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions, IdeRun,
   Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, IdeFormDesigner, System.Log, System.Log.Relay, System.ExceptionReport, System.Process,
-  System.Inspector.Attributes, Vcl.Inspector.Rtti, IdeElevation;
+  System.Inspector.Attributes, Vcl.Inspector.Rtti, IdeElevation, IdeHelp;
 {$ENDREGION}
 
 type
@@ -3402,6 +3402,14 @@ begin
     MenuEditor.Modified := False;
     Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
     { the main menu greys a command the IDE does not do (CPU window: done; Import Component: put off) }
+    { F1 on a Windows API name: its own page (win32gen's table), a W function's under its Delphi name too; a name
+      not in the table: a search }
+    var CreateFileHelp := Win32HelpUrl('CreateFile');
+    var RectHelp := Win32HelpUrl('RECT');
+    var UnknownHelp := Win32HelpUrl('NoSuchApiName');
+    Check('F1: Windows API documentation', (CreateFileHelp = 'https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew') and
+      RectHelp.EndsWith('/ns-windef-rect') and UnknownHelp.Contains('search/?terms=NoSuchApiName'),
+      CreateFileHelp + ' / ' + RectHelp + ' / ' + UnknownHelp);
     { the commands of the API in the main menu too: their own handlers, not grey }
     var MenuApiGrey := '';
     for var MenuApiId in ['editor.alignLines', 'editor.swapAssignment', 'editor.copyAsHtml', 'form.check', 'messages.next',

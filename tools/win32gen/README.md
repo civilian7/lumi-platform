@@ -4,7 +4,9 @@ Pascal bindings for the Windows API, generated from Microsoft's Win32
 metadata (`Microsoft.Windows.SDK.Win32Metadata`, the source the Rust `windows`
 crate and C#/Win32 are generated from). Output: `src/win32`, one unit per
 metadata namespace (`Windows.Win32.UI.HiDpi` -> `Win32.UI.HiDpi`), plus
-`win32.dpk` and the unit order `units.txt`. Never edit the output; change
+`win32.dpk` and the unit order `units.txt`; `win32-docs.txt` maps each name
+to its Microsoft documentation page (the metadata's `DocumentationAttribute`), for
+the IDE's F1. Never edit the output; change
 `win32gen.json` and run the generator.
 
 ```text

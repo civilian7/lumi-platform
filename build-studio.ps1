@@ -120,6 +120,8 @@ function Install-RuntimeData([string]$Dir) {
   Copy-Item (Join-Path $Root 'source\ide\data\welcome.json') (Join-Path $Dir 'data\welcome.json') -Force
   Copy-Item (Join-Path $Root 'source\ide\data\templates.json') (Join-Path $Dir 'data\templates.json') -Force
   Copy-Item (Join-Path $Root 'source\ide\data\ide.css') (Join-Path $Dir 'data\ide.css') -Force
+  # F1 on a Windows API name: its page (tools\win32gen writes the table)
+  Copy-Item (Join-Path $Root 'source\rtl\win32\win32-docs.txt') (Join-Path $Dir 'data\win32-docs.txt') -Force
   # the compiler's warnings and hints (Project Options > Hints and Warnings; tools\gen-compiler-messages.py)
   Copy-Item (Join-Path $Root 'source\ide\data\compiler-messages.json') (Join-Path $Dir 'data\compiler-messages.json') -Force
   $highlighters = Join-Path $Dir 'Highlighters'

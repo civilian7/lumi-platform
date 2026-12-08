@@ -51,9 +51,6 @@ type
     procedure BuildAllConfigurations;
     { the Build Configuration menu, made as it opens: the project's configurations (the active one checked), then
       the manager and Build All }
-    procedure ConfigurationMenuPopup(Sender: TObject);
-    function ConfigurationMenuItem: TMenuItem;
-    procedure UpdateConfigurationMenu;
     { a new project's lumi.json: the default options with its main file }
     function NewProjectSettings(const AMain: string): string;
     { the active project after the ones it needs (Compile, Build) }
@@ -1234,7 +1231,6 @@ begin
     Doc.Free;
   end;
   Shell.Log(SRes(@SLogConfiguration, [AName]));
-  UpdateConfigurationMenu;
 end;
 
 procedure TIdeProject.EnsureConfigurations(const AFolder: string);
@@ -1285,63 +1281,6 @@ begin
     SetActiveConfiguration(Folder, Active);
   end;
   Shell.Log(SRes(@SLogConfigsBuilt, [Length(Names), Succeeded]));
-end;
-
-function TIdeProject.ConfigurationMenuItem: TMenuItem;
-begin
-  Result := nil;
-  if Shell.Menu = nil then
-    Exit;
-  for var Index := 0 to Shell.Menu.Items.Count - 1 do
-    for var ItemIndex := 0 to Shell.Menu.Items[Index].Items.Count - 1 do
-      if PlainCaption(Shell.Menu.Items[Index].Items[ItemIndex].Caption) = PlainCaption(SRes(@SCmdProjectConfiguration)) then
-        Exit(Shell.Menu.Items[Index].Items[ItemIndex]);
-end;
-
-procedure TIdeProject.ConfigurationMenuPopup(Sender: TObject);
-begin
-  var Item := ConfigurationMenuItem;
-  if Item = nil then
-    Exit;
-  Item.Items.Clear;
-  var Folder := Shell.FFolder;
-  var Names := if Folder <> '' then ProjectConfigurations(Folder) else nil;
-  if Length(Names) = 0 then
-    Names := ['Debug', 'Release'];
-  var Active := if Folder <> '' then ActiveConfiguration(Folder) else '';
-  var Project := Self;
-  for var Name in Names do
-  begin
-    var Choice := Item.AddItem(Name, ClickWith(Name, procedure(AName: string)
-      begin
-        if Shell.FFolder <> '' then
-          Project.SetActiveConfiguration(Shell.FFolder, AName);
-      end));
-    Choice.Checked := SameText(Name, Active);
-    Choice.Enabled := Folder <> '';
-  end;
-  Item.AddItem('-', nil);
-  Item.AddItem(SRes(@SCmdProjectConfigurationManager), procedure(ASender: TObject)
-    begin
-      ExecuteCommand('project.configuration.manager');
-    end).Enabled := Folder <> '';
-  Item.AddItem(SRes(@SCmdProjectConfigurationBuildAll), procedure(ASender: TObject)
-    begin
-      ExecuteCommand('project.configuration.buildAll');
-    end).Enabled := Folder <> '';
-end;
-
-procedure TIdeProject.UpdateConfigurationMenu;
-begin
-  var Active := if Shell.FFolder <> '' then ActiveConfiguration(Shell.FFolder) else '';
-  for var Index := 0 to Shell.Menu.Items.Count - 1 do
-    for var ItemIndex := 0 to Shell.Menu.Items[Index].Items.Count - 1 do
-    begin
-      var Item := Shell.Menu.Items[Index].Items[ItemIndex];
-      if PlainCaption(Item.Caption) = PlainCaption(SRes(@SCmdProjectConfiguration)) then
-        for var SubIndex := 0 to Item.Items.Count - 1 do
-          Item.Items[SubIndex].Checked := SameText(PlainCaption(Item.Items[SubIndex].Caption), Active);
-    end;
 end;
 
 procedure TIdeProject.WriteProjectDetails(const AFolder: string; const ADetails: TProjectDetails; const AConfig: string);

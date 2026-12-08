@@ -207,6 +207,7 @@ Arguments: `name: type`, `?` when optional.
 | `editor.goToUses` | The caret to the end of the uses clause (before its ';') of the caret's section; Alt+Left comes back | path: string?, line: integer?, column: integer?, section: string? | path: string?, line: integer?, column: integer?, found: boolean? |
 | `editor.goToVar` | The caret to the end of the var section of the routine the caret is in (its last declaration's line); Alt+Left comes back | path: string?, line: integer?, column: integer? | path: string?, line: integer?, column: integer?, found: boolean? |
 | `editor.indent` | Block Indent | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
+| `editor.insertGuid` | Delphi's Ctrl+Shift+G: a new GUID in place of the selection or at the caret, as ['{...}'] | path: string?, line: integer?, column: integer?, form: string? | guid: string?, text: string? |
 | `editor.insertText` | Insert text (one undo step) | path: string?, line: integer?, column: integer?, text: string | path: string?, line: integer?, column: integer? |
 | `editor.joinLines` | Join Lines |  |  |
 | `editor.lineEnding.crlf` | CRLF |  |  |
@@ -521,16 +522,13 @@ Arguments: `name: type`, `?` when optional.
 | `project.addToRepository` | Add to Repository |  |  |
 | `project.build` | Build |  |  |
 | `project.buildAll` | Build All Projects |  |  |
+| `project.buildAllConfigurations` | Build every build configuration of the project in turn (the active one restored); no menu item |  |  |
 | `project.checkSpelling` | Check Spelling: the misspelled words (Windows' spell checker, the languages of Editor Options) of the project's sources' comments and strings, its forms' quoted values and its Markdown and text files, into Search Results |  |  |
 | `project.clean` | Clean |  |  |
 | `project.clearUnitCache` | Clear Unit Cache |  |  |
 | `project.compile` | Compile |  |  |
 | `project.compileAll` | Compile All Projects |  |  |
-| `project.configuration.buildAll` | Build All Configurations: the project built in each of its build configurations, the active one kept |  |  |
-| `project.configuration.debug` | Debug |  |  |
-| `project.configuration.manager` | Configuration Manager: the project's build configurations made (a copy of one), renamed, deleted, one made the active one |  |  |
-| `project.configuration.release` | Release |  |  |
-| `project.defaultOptions` | Default Options |  |  |
+| `project.defaultOptions` | Project Options for the new projects' defaults (the window's target); no menu item |  |  |
 | `project.dependencies` | Dependencies |  |  |
 | `project.deployment` | Deployment |  |  |
 | `project.formatSources` | Format Project Sources |  |  |

@@ -116,20 +116,8 @@
     "project.compileAll": {
       "description": "Compile All Projects"
     },
-    "project.configuration.debug": {
-      "description": "Debug"
-    },
-    "project.configuration.release": {
-      "description": "Release"
-    },
-    "project.configuration.manager": {
-      "description": "Configuration Manager: the project's build configurations made (a copy of one), renamed, deleted, one made the active one"
-    },
-    "project.configuration.buildAll": {
-      "description": "Build All Configurations: the project built in each of its build configurations, the active one kept"
-    },
     "project.defaultOptions": {
-      "description": "Default Options"
+      "description": "Project Options for the new projects' defaults (the window's target); no menu item"
     },
     "project.dependencies": {
       "description": "Dependencies"
@@ -323,6 +311,9 @@
       "result": {
         "type": "string"
       }
+    },
+    "project.buildAllConfigurations": {
+      "description": "Build every build configuration of the project in turn (the active one restored); no menu item"
     }
   },
   "events": {

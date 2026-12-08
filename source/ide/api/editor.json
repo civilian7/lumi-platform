@@ -1648,6 +1648,46 @@
           }
         }
       }
+    },
+    "editor.insertGuid": {
+      "description": "Delphi's Ctrl+Shift+G: a new GUID in place of the selection or at the caret, as ['{...}']",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "form": {
+            "type": "string",
+            "enum": [
+              "interface",
+              "plain"
+            ],
+            "description": "interface (default): ['{...}']; plain: {...}"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "guid": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "what was put in"
+          }
+        }
+      }
     }
   },
   "events": {

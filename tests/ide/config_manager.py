@@ -8,7 +8,7 @@ from ctypes import wintypes
 user32 = ctypes.windll.user32
 user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
 bindir, outdir = sys.argv[1], os.path.abspath(sys.argv[2])
-command = sys.argv[3] if len(sys.argv) > 3 else 'project.configuration.manager'
+command = sys.argv[3] if len(sys.argv) > 3 else 'project.options'
 titles = sys.argv[4].split(',') if len(sys.argv) > 4 else ['구성 관리자', 'Configuration Manager']
 os.makedirs(outdir, exist_ok=True)
 project = os.path.join(outdir, 'hello')

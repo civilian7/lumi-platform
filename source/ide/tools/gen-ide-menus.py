@@ -254,14 +254,7 @@ project|프로젝트(&P)|&Project|
   project.deployment|배포(&D)|&Deployment|
   project.addToRepository|저장소에 추가(&E)...|Add to R&epository...|
   -
-  project.configuration|빌드 구성(&K)|Build Confi&guration|
-    project.configuration.debug|Debug|Debug|
-    project.configuration.release|Release|Release|
-    -
-    project.configuration.manager|구성 관리자(&M)...|Configuration &Manager...|
-    project.configuration.buildAll|모든 구성 빌드(&A)|Build &All Configurations|
   project.options|옵션(&O)...|&Options...|Shift+Ctrl+F11
-  project.defaultOptions|기본 옵션(&P)...|Default O&ptions...|
 run|실행(&R)|&Run|
   run.run|실행(&R)|&Run|F9
   run.withoutDebugging|디버깅 없이 실행(&W)|Run &Without Debugging|Shift+Ctrl+F9

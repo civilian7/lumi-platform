@@ -3016,9 +3016,6 @@ begin
   { File > Reopen: the recent projects, made as the menu opens }
   if Assigned(ReopenMenuItem) then
     ReopenMenuItem.OnPopup := ReopenMenuPopup;
-  { Project > Build Configuration: the project's configurations, made as the menu opens }
-  if Assigned(ProjectArea) and Assigned(ProjectArea.ConfigurationMenuItem) then
-    ProjectArea.ConfigurationMenuItem.OnPopup := ProjectArea.ConfigurationMenuPopup;
   if Assigned(FavoriteMenuItem) then
     FavoriteMenuItem.OnPopup := FavoriteMenuPopup;
   if Assigned(WindowMenuItem) then
@@ -3070,7 +3067,6 @@ begin
         Item.Items[1].Checked := CurrentLangCode = 'en';
       end;
     end;
-  ProjectArea.UpdateConfigurationMenu;
 end;
 
 procedure TIdeShell.BuildToolBar;
@@ -4232,17 +4228,14 @@ begin
 
   Router.Route('view.toggleFormUnit', procedure begin FormDesigner.ToggleFormUnit; end);
   Router.Route('project.options', procedure begin Settings.ProjectOptionsDialog; end);
-  Router.Route('project.defaultOptions', procedure begin Settings.DefaultProjectOptionsDialog; end);
 
-  Router.Route(['project.configuration.debug', 'project.configuration.release'], procedure(const AId: string)
-    begin
-      if FFolder <> '' then
-        ProjectArea.SetActiveConfiguration(FFolder, if AId = 'project.configuration.debug' then 'Debug' else 'Release');
-    end);
-  { Delphi's Configuration Manager: the build configurations in the Project Options window }
-  Router.Route('project.configuration.manager', procedure begin if FFolder <> '' then
-    Settings.ProjectOptionsDialogFor(FFolder, ''); end);
-  Router.Route('project.configuration.buildAll', procedure begin ProjectArea.BuildAllConfigurations; end);
+  { the build configurations (Delphi's Configuration Manager) and the new projects' defaults are in the Project
+    Options window (its target and configuration boxes); these two stay commands without a menu item (IDE Insight,
+    the API) }
+  RegisterCommand('project.defaultOptions', function: string begin Result := SRes(@SProjectDefaultOptions); end,
+    procedure(ACall: TCommandCall) begin Settings.DefaultProjectOptionsDialog; end, 'project', '', '', '', Self);
+  RegisterCommand('project.buildAllConfigurations', function: string begin Result := SRes(@SProjectBuildAllConfigurations); end,
+    procedure(ACall: TCommandCall) begin ProjectArea.BuildAllConfigurations; end, 'project', '', '', '', Self);
 
   Router.Route('tools.options', procedure begin Settings.OptionsDialog; end);
   Router.Route('tools.editorOptions', procedure begin Settings.OptionsDialog(2); end);

@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..591] of TApiMethod = (
+  Methods: array[0..589] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -251,6 +251,10 @@ const
       'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
       'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
       'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
+    (Id: 'editor.insertGuid'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"form":{"type":"' +
+      'string","enum":["interface","plain"],"description":"interface (default): [''{...}'']; plain: {...}"}}}'),
     (Id: 'editor.insertText'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; none: at the ca' +
       'ret"},"column":{"type":"integer","description":"1-based"},"text":{"type":"string"}},"required":["tex' +
@@ -590,15 +594,12 @@ const
     (Id: 'project.addToRepository'; Schema: ''),
     (Id: 'project.build'; Schema: ''),
     (Id: 'project.buildAll'; Schema: ''),
+    (Id: 'project.buildAllConfigurations'; Schema: ''),
     (Id: 'project.checkSpelling'; Schema: ''),
     (Id: 'project.clean'; Schema: ''),
     (Id: 'project.clearUnitCache'; Schema: ''),
     (Id: 'project.compile'; Schema: ''),
     (Id: 'project.compileAll'; Schema: ''),
-    (Id: 'project.configuration.buildAll'; Schema: ''),
-    (Id: 'project.configuration.debug'; Schema: ''),
-    (Id: 'project.configuration.manager'; Schema: ''),
-    (Id: 'project.configuration.release'; Schema: ''),
     (Id: 'project.defaultOptions'; Schema: ''),
     (Id: 'project.dependencies'; Schema: ''),
     (Id: 'project.deployment'; Schema: ''),

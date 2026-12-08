@@ -649,6 +649,9 @@ resourcestring
   SEditorGoToVar = 'var 절로 가기';
   SEditorCopyStringsText = '문자열 리터럴의 텍스트 복사';
   SEditorPasteAsStrings = '문자열 리터럴로 붙여넣기';
+  SEditorInsertGuid = 'GUID 넣기';
+  SProjectDefaultOptions = '기본 옵션';
+  SProjectBuildAllConfigurations = '모든 구성 빌드';
   SMenuToggleFold = '접기 토글(&G)';
   SMenuFoldUnit = '유닛 접기(&U)';
   SMenuFoldNested = '중첩 루틴 접기(&N)';
@@ -743,7 +746,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..708] of TResStringItem = (
+  IdeStringItems: array[0..711] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1379,6 +1382,9 @@ const
     (Res: @SEditorGoToVar; Name: 'SEditorGoToVar'),
     (Res: @SEditorCopyStringsText; Name: 'SEditorCopyStringsText'),
     (Res: @SEditorPasteAsStrings; Name: 'SEditorPasteAsStrings'),
+    (Res: @SEditorInsertGuid; Name: 'SEditorInsertGuid'),
+    (Res: @SProjectDefaultOptions; Name: 'SProjectDefaultOptions'),
+    (Res: @SProjectBuildAllConfigurations; Name: 'SProjectBuildAllConfigurations'),
     (Res: @SMenuToggleFold; Name: 'SMenuToggleFold'),
     (Res: @SMenuFoldUnit; Name: 'SMenuFoldUnit'),
     (Res: @SMenuFoldNested; Name: 'SMenuFoldNested'),

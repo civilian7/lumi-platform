@@ -60,6 +60,8 @@ type
     { GExperts' Paste Strings As: the text (the clipboard's when none is given) as a Pascal string expression in
       place of the selection: its lines joined with sLineBreak, or one triple-quoted multi-line string }
     procedure PasteAsStrings(ACall: TCommandCall);
+    { Delphi's Ctrl+Shift+G: a new GUID in place of the selection (or at the caret), as an interface's GUID attribute (the braces in brackets and quotes) }
+    procedure InsertGuid(ACall: TCommandCall);
   end;
 
 implementation
@@ -376,6 +378,9 @@ begin
     procedure(ACall: TCommandCall) begin Api.GoToUses(ACall); end, 'editor', '', '', '', Shell);
   RegisterCommand('editor.goToVar', function: string begin Result := SRes(@SEditorGoToVar); end,
     procedure(ACall: TCommandCall) begin Api.GoToVar(ACall); end, 'editor', '', '', '', Shell);
+
+  RegisterCommand('editor.insertGuid', function: string begin Result := SRes(@SEditorInsertGuid); end,
+    procedure(ACall: TCommandCall) begin Api.InsertGuid(ACall); end, 'editor', 'Shift+Ctrl+G', '', '', Shell);
 
   { GExperts' Copy Raw Strings / Paste Strings As }
   RegisterCommand('editor.copyStringsText', function: string begin Result := SRes(@SEditorCopyStringsText); end,
@@ -1029,6 +1034,24 @@ begin
     Vcl.Clipbrd.Clipboard.AsText := Text;
 
   ACall.ResultDoc := JsonObjectOf(['text', Text]);
+end;
+
+procedure TIdeModuleApi.InsertGuid(ACall: TCommandCall);
+begin
+  var Editor := EditorAt(ACall);
+  var Guid: TGUID;
+  CreateGUID(Guid);
+  var GuidText := GUIDToString(Guid);
+  var Made := if SameText(ACall.ArgText('form', 'interface'), 'plain') then GuidText else '[''' + GuidText + ''']';
+
+  if Editor.SelectionAvailable then
+    Editor.SelectedText := Made
+  else
+    Editor.TextBetween[Editor.TextPosition, Editor.TextPosition] := Made;
+  Editor.Modified := True;
+  Shell.EditorChanged(Editor);
+
+  ACall.ResultDoc := JsonObjectOf(['guid', GuidText, 'text', Made]);
 end;
 
 procedure TIdeModuleApi.PasteAsStrings(ACall: TCommandCall);

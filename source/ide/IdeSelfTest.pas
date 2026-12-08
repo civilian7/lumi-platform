@@ -1871,7 +1871,15 @@ begin
     ShapesEditor.Text := '  S := ;';
     ExecuteCommand('editor.pasteAsStrings', '{' + PathJson + ',"line":1,"column":8,"style":"multiline","text":"a\nb"}');
     var MultiText := ShapesEditor.Text;
+    { Ctrl+Shift+G: a new GUID at the caret, in brackets and quotes as an interface has it }
+    ShapesEditor.Text := '  IFoo = interface';
+    var GuidResult := ExecuteCommand('editor.insertGuid', '{' + PathJson + ',"line":1,"column":19}');
+    var GuidLine := ShapesEditor.Lines[0];
+    var GuidKey := CommandForShortcut('Shift+Ctrl+G');
     ShapesEditor.Text := JumpBefore;
+    Check('editor: insert GUID (Ctrl+Shift+G)', GuidLine.StartsWith('  IFoo = interface[''{') and GuidLine.EndsWith('}'']') and
+      (Length(GuidLine) = Length('  IFoo = interface') + 42) and Assigned(GuidKey) and (GuidKey.Name = 'editor.insertGuid'),
+      GuidLine + ' / ' + GuidResult);
     Check('editor: copy raw strings, paste strings as', (RawText = 'it''s' + sLineBreak + #9'x') and
       (PastedLines = '  S := ''a''''b'' + sLineBreak +|       ''c'';') and
       (MultiText.Replace(#13#10, #10) = '  S := ''''''' + #10 + '    a' + #10 + '    b' + #10 + '    '''''';'),
@@ -2324,19 +2332,15 @@ begin
       '  Caption := ''Cancle''; Hint := ''run it --quiet please'';'], skPascal) do
       TokenSeen := TokenSeen + SpellWord.Text + ',';
     Check('spelling skips tokens', TokenSeen = 'Cancle,run,please,', TokenSeen);
-    { Project > Build Configuration, made as it opens: the project's configurations (Debug and Release when it has
-      none), then the Configuration Manager and Build All Configurations }
-    var ConfigMenu := Shell.ProjectArea.ConfigurationMenuItem;
-    var ConfigItems := '';
-    if Assigned(ConfigMenu) then
-    begin
-      Shell.ProjectArea.ConfigurationMenuPopup(ConfigMenu);
-      for var Index := 0 to ConfigMenu.Items.Count - 1 do
-        ConfigItems := ConfigItems + PlainCaption(ConfigMenu.Items[Index].Caption) + ';';
-    end;
-    Check('build configuration menu', ConfigItems.StartsWith('Debug;Release;') and
-      ConfigItems.Contains(PlainCaption(SRes(@SCmdProjectConfigurationManager))) and
-      ConfigItems.Contains(PlainCaption(SRes(@SCmdProjectConfigurationBuildAll))), ConfigItems);
+    { the build configurations and the defaults are the Project Options window's: no menu items of their own, the
+      two commands without one still there (IDE Insight, the API) }
+    var ProjectMenuItems := '';
+    for var Index := 0 to Shell.Menu.Items.Count - 1 do
+      for var ItemIndex := 0 to Shell.Menu.Items[Index].Items.Count - 1 do
+        ProjectMenuItems := ProjectMenuItems + PlainCaption(Shell.Menu.Items[Index].Items[ItemIndex].Caption) + ';';
+    Check('build configurations in Project Options only', not ProjectMenuItems.Contains(PlainCaption(SRes(@SProjectConfiguration))) and
+      not ProjectMenuItems.Contains(SRes(@SProjectDefaultOptions)) and Assigned(FindCommand('project.defaultOptions')) and
+      Assigned(FindCommand('project.buildAllConfigurations')), ProjectMenuItems);
     { Project > Default Options: a new project's lumi.json from them, its own main file, paths "." when not set }
     var KeptDefaultFolder := Shell.DefaultProjectFolder;
     Shell.DefaultProjectFolder := TPath.Combine(ExtractFilePath(MainFile), 'defaultproject-check');

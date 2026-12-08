@@ -200,7 +200,6 @@ begin
       if Shell.FFolder = '' then
         raise Exception.Create('no project open');
       Shell.ProjectArea.SetActiveConfiguration(Shell.FFolder, ACall.ArgText('name'));
-      Shell.ProjectArea.UpdateConfigurationMenu;
       EmitEvent('project.optionsChanged', ['project', Shell.FFolder, 'key', 'configuration']);
       ACall.Result := Shell.ProjectArea.ActiveConfiguration(Shell.FFolder);
     end, 'project', '', '', '', Shell);

@@ -239,6 +239,10 @@ type
     function Focused: Boolean;
     procedure SetFocus; virtual;
     function CanFocus: Boolean;
+    { a mouse press gives it the keyboard focus (when it can take it); a menu bar and a tool bar keep the focus where
+      it was, as Windows' do - their keys (F10, Alt, Tab) still reach them (user 2026-12-09: Edit > XML Documentation
+      Comment from the menu, the editor did not get what was typed next) }
+    function FocusOnClick: Boolean; virtual;
     { other controls go inside it in a designer (a form, a panel, a group box) }
     function AcceptsControls: Boolean; virtual;
     { position of this control relative to its window's client area }
@@ -733,6 +737,11 @@ end;
 function TControl.AcceptsControls: Boolean;
 begin
   Result := Self is TWinControl;
+end;
+
+function TControl.FocusOnClick: Boolean;
+begin
+  Result := True;
 end;
 
 function TControl.CanFocus: Boolean;
@@ -1989,7 +1998,7 @@ begin
             IntToStr(Round(LX)) + ',' + IntToStr(Round(LY)));
         if C.FEnabled then
         begin
-          if (Button = mbLeft) and C.CanFocus then C.SetFocus;
+          if (Button = mbLeft) and C.FocusOnClick and C.CanFocus then C.SetFocus;
           FCapture := C;
           SetCapture(FHandle);
           if Assigned(C.FOnMouseDown) then
@@ -2025,7 +2034,7 @@ begin
             BoolToStr(C.FEnabled, True) + ' at ' + FloatToStr(LX) + ',' + FloatToStr(LY));
         if C.FEnabled then
         begin
-          if C.CanFocus then C.SetFocus;
+          if C.FocusOnClick and C.CanFocus then C.SetFocus;
           C.DoubleClick(LX, LY);
           if Assigned(C.FOnDblClick) then
             C.FOnDblClick(C);

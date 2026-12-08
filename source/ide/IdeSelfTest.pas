@@ -177,6 +177,19 @@ begin
     Shell.HostOfPanel('xmlDoc').Docking.UndockPanel('xmlDoc');
   Pump;
 
+  { picked from the menu: the press on the menu bar and on the tool bar (their empty right ends here: nothing opens
+    and nothing runs) leaves the focus in the editor }
+  for var Bar in [TControl(Shell.Menu), TControl(Shell.Tools)] do
+  begin
+    var Scale := Bar.WindowControl.Scale;
+    var PressPoint := Bar.PixelsToScreen(Point(Round((Bar.Width - 4) * Scale), Round(Bar.Height * Scale / 2)));
+    Winapi.Windows.ScreenToClient(Shell.Handle, PressPoint);
+    var PressAt := LPARAM(Word(PressPoint.X) or (Cardinal(Word(PressPoint.Y)) shl 16));
+    SendMessage(Shell.Handle, WM_LBUTTONDOWN, MK_LBUTTON, PressAt);
+    SendMessage(Shell.Handle, WM_LBUTTONUP, 0, PressAt);
+  end;
+
+  var FocusedAfterBars := AEditor.Focused;
   ExecuteCommand('edit.xmlDoc');
   { the view follows the caret on a timer: the focus after it too }
   var Started := GetTickCount64;
@@ -189,7 +202,7 @@ begin
   { the keys go to the editor's window (Windows' focus there too, not in a window the view made) }
   var KeysWindow := Winapi.Windows.GetFocus;
   var EditorWindow := AEditor.WindowControl.Handle;
-  var Focused := AEditor.Focused and (KeysWindow = EditorWindow);
+  var Focused := FocusedAfterBars and AEditor.Focused and (KeysWindow = EditorWindow);
   var FocusedNow := Vcl.Base.Controls.TWinControl(Shell).FocusedControl;
   var FocusName := if Assigned(FocusedNow) then FocusedNow.ClassName + ' ' + FocusedNow.Name else 'none';
   var Caret := AEditor.TextPosition;
@@ -198,8 +211,8 @@ begin
   AEditor.Text := TextBefore;
   AEditor.Modified := False;
   Check('xml doc: the caret in the summary, the editor focused', Focused and (Caret.Line = 5) and
-    (Trim(CaretLine) = '///') and (Caret.Char = Length(CaretLine) + 1), Format('focused %s (%s, keys to %x, editor %x), ' +
-    'caret %d:%d "%s"', [BoolToStr(Focused, True), FocusName, KeysWindow, EditorWindow, Caret.Line, Caret.Char, CaretLine]));
+    (Trim(CaretLine) = '///') and (Caret.Char = Length(CaretLine) + 1), Format('focused %s (after the bars %s, %s, keys to %x, ' +
+    'editor %x), caret %d:%d "%s"', [BoolToStr(Focused, True), BoolToStr(FocusedAfterBars, True), FocusName, KeysWindow, EditorWindow, Caret.Line, Caret.Char, CaretLine]));
 end;
 
 { UI work from another thread through the form (Vcl.UiThread): RunOnUi reaches it, RunOnUiAndWait brings a value

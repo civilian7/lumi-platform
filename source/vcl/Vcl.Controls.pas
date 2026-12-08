@@ -3950,7 +3950,7 @@ begin
   { 좌클릭 시 포커스 이동 — TabStop(=포커스 대상으로 의도된) 컨트롤만 대상.
     툴바 플랫버튼·팝업 콘텐츠(TabStop=False)는 제외돼 포커스를 빼앗지 않는다.
     이로써 클릭/Tab 어느 경로로든 포커스 진입점이 일관된다. }
-  if (AButton = mbLeft) and TabStop and not Focused and CanFocus then
+  if (AButton = mbLeft) and TabStop and FocusOnClick and not Focused and CanFocus then
     SetFocus;
 
   inherited;

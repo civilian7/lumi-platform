@@ -612,6 +612,10 @@ type
     ///   커서 위치에 기대지 않고 <b>결정적으로</b> 처리하는 경로가 이미 거기 있다.</para>
     /// </remarks>
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+  public
+    { a click on it leaves the focus where it was (Windows' tool bars): Tab still brings it here }
+    function FocusOnClick: Boolean; override;
+  protected
     /// <summary>포커스를 받으면 첫 항목에 키보드 포커스를 놓습니다.</summary>
     procedure DoEnter; override;
     /// <summary>포커스를 잃으면 키보드 포커스 표시를 지웁니다.</summary>
@@ -1576,6 +1580,10 @@ type
     /// <summary>디자인 중 그 점의 메뉴.</summary>
     function  DesignItemAt(AX, AY: Integer): TPersistent; override;
     procedure ApplyLanguage; override;
+  public
+    { a click on it leaves the focus where it was (Windows' menus): F10 and Alt still bring the keys here }
+    function FocusOnClick: Boolean; override;
+  protected
     /// <summary>탭으로 들어오면 첫 항목을 키보드 커서로 잡는다.</summary>
     /// <remarks>
     ///   주의: <c>FHotIndex</c> 가 -1 로 시작하므로 이것이 없으면 <c>KeyDown</c> 의 ←→ 가
@@ -6140,6 +6148,11 @@ begin
   AMsg.Result := AMsg.Result or DLGC_WANTARROWS or DLGC_WANTCHARS;
 end;
 
+function TToolBar.FocusOnClick: Boolean;
+begin
+  Result := False;
+end;
+
 procedure TToolBar.DoEnter;
 begin
   inherited;
@@ -6845,6 +6858,11 @@ begin
   FHotIndex := AValue;
   ChangeHotPart(AValue);   { 항목 인덱스가 곧 부분 ID — "없음"인 -1 이 SCNoPart 와 맞는다 }
   NotifyLongHint;
+end;
+
+function TMenuBar.FocusOnClick: Boolean;
+begin
+  Result := False;
 end;
 
 procedure TMenuBar.DoEnter;

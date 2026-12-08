@@ -45,6 +45,12 @@ type
     function OptionsFile: string;
     procedure LoadOptions;
     procedure SaveOptions;
+    { the IDE's settings in one file for another machine (a team's): the options without this machine's (the
+      window's place, the installed packages), the user's code templates and tools; the parts written }
+    function ExportSettings(const AFileName: string): TArray<string>;
+    { such a file read back: its options over these (this machine's kept) and put on at once, the templates and
+      tools written (not in a test run); the parts taken }
+    function ImportSettings(const AFileName: string): TArray<string>;
     { the commands' shortcuts as the keymap has them (Tools > Keymap): Delphi's are kept to go back to }
     procedure ApplyKeymap(const AKeymap: string);
     procedure ApplyOptions;
@@ -854,6 +860,94 @@ begin
   { where the window was }
   if Shell.Options.WindowPlace <> '' then
     Shell.RestoreWindowPlace(Shell.Options.WindowPlace);
+end;
+
+const
+  { the options that belong to this machine }
+  MachineOptions: array[0..1] of string = ('windowPlace', 'packages');
+  { the user's files beside the options that go with them }
+  SettingsFiles: array[0..1] of string = ('templates', 'tools');
+
+function TIdeSettings.ExportSettings(const AFileName: string): TArray<string>;
+begin
+  Result := ['options'];
+  var Doc := TJsonObject.Create;
+  try
+    Doc.I['lumiStudioSettings'] := 1;
+    var Options := TJsonObject.Parse(Shell.Options.ToJson) as TJsonObject;
+    for var Name in MachineOptions do
+      Options.Remove(Name);
+    Doc.O['options'] := Options;
+    for var Name in SettingsFiles do
+    begin
+      var FileName := ExtractFilePath(Shell.RecentFile) + Name + '.json';
+      if Vcl.Base.Forms.Application.Unattended or not FileExists(FileName) then
+        Continue;
+      Doc.O[Name] := TJsonObject.Parse(TFile.ReadAllText(FileName, TEncoding.UTF8)) as TJsonObject;
+      Result := Result + [Name];
+    end;
+    ForceDirectories(ExtractFilePath(ExpandFileName(AFileName)));
+    TFile.WriteAllText(AFileName, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
+function TIdeSettings.ImportSettings(const AFileName: string): TArray<string>;
+begin
+  Result := nil;
+  var Doc := TJsonObject.Parse(TFile.ReadAllText(AFileName, TEncoding.UTF8)) as TJsonObject;
+  try
+    if not Doc.Contains('lumiStudioSettings') then
+      raise Exception.CreateFmt('%s is not a lumiStudio settings file', [AFileName]);
+
+    if Doc.Types['options'] = jdtObject then
+    begin
+      { the file's options over these: what it does not name, and this machine's, stay }
+      var Merged := TJsonObject.Parse(Shell.Options.ToJson) as TJsonObject;
+      try
+        var Taken := Doc.O['options'];
+        for var Index := 0 to Taken.Count - 1 do
+        begin
+          var Name := Taken.Names[Index];
+          var Machine := False;
+          for var Own in MachineOptions do
+            Machine := Machine or SameText(Own, Name);
+          if not Machine then
+            Merged.Values[Name] := Taken.Values[Name];
+        end;
+        var Before := Shell.Options;
+        Shell.Options := TIdeOptions.FromJson(Merged.ToJSON(True));
+        SaveOptions;
+        ApplyOptions;
+        if (Shell.Options.Language <> '') and (Shell.Options.Language <> CurrentLangCode) then
+          ChangeLanguage(Shell.Options.Language);
+        if Shell.Options.Keymap <> Before.Keymap then
+          ApplyKeymap(Shell.Options.Keymap);
+        if Shell.Options.Theme <> Before.Theme then
+          Shell.ApplyColorScheme;
+      finally
+        Merged.Free;
+      end;
+      Result := Result + ['options'];
+    end;
+
+    for var Name in SettingsFiles do
+      if Doc.Types[Name] = jdtObject then
+      begin
+        if not Vcl.Base.Forms.Application.Unattended then
+        begin
+          var FileName := ExtractFilePath(Shell.RecentFile) + Name + '.json';
+          ForceDirectories(ExtractFilePath(FileName));
+          TFile.WriteAllText(FileName, Doc.O[Name].ToJSON(False), TEncoding.UTF8);
+        end;
+        Result := Result + [Name];
+      end;
+    Shell.LoadExternalTools;
+    Shell.BuildMenu;
+  finally
+    Doc.Free;
+  end;
 end;
 
 procedure TIdeSettings.SaveOptions;

@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..611] of TApiMethod = (
+  Methods: array[0..618] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -598,7 +598,11 @@ const
       'ray","items":{"type":"object","properties":{"key":{"type":"string"},"title":{"type":"string"},"type"' +
       ':{"type":"string","description":"text (the default), boolean, integer"}},"required":["key","title"]}' +
       '}},"required":["id","fields"]}'),
+    (Id: 'options.export'; Schema: '{"type":"object","properties":{"file":{"type":"string","description":"the file to write (none: asked' +
+      ' for)"}}}'),
     (Id: 'options.get'; Schema: '{"type":"object","properties":{"key":{"type":"string"}},"required":["key"]}'),
+    (Id: 'options.import'; Schema: '{"type":"object","properties":{"file":{"type":"string","description":"the file to read (none: asked ' +
+      'for)"}}}'),
     (Id: 'options.list'; Schema: ''),
     (Id: 'options.pages'; Schema: ''),
     (Id: 'options.removePage'; Schema: '{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}'),
@@ -634,6 +638,8 @@ const
     (Id: 'project.addFile'; Schema: '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}'),
     (Id: 'project.addNewProject'; Schema: ''),
     (Id: 'project.addToRepository'; Schema: ''),
+    (Id: 'project.archive'; Schema: '{"type":"object","properties":{"file":{"type":"string","description":"the zip to write (none: under ' +
+      'out/archive)"}}}'),
     (Id: 'project.build'; Schema: ''),
     (Id: 'project.buildAll'; Schema: ''),
     (Id: 'project.buildAllConfigurations'; Schema: ''),
@@ -660,6 +666,9 @@ const
       'd":["key"]}'),
     (Id: 'project.options'; Schema: ''),
     (Id: 'project.optionsPage'; Schema: '{"type":"object","properties":{"page":{"type":"integer"}},"required":["page"]}'),
+    (Id: 'project.peInfo'; Schema: '{"type":"object","properties":{"file":{"type":"string","description":"the .exe, .dll or .fpl (none: ' +
+      'the last build''s output)"},"log":{"type":"boolean","description":"false: nothing written to the mess' +
+      'ages"}}}'),
     (Id: 'project.remove'; Schema: ''),
     (Id: 'project.resources'; Schema: ''),
     (Id: 'project.setConfiguration'; Schema: '{"type":"object","properties":{"name":{"type":"string","description":"Debug, Release or one of the p' +
@@ -912,10 +921,15 @@ const
     (Id: 'view.zoomReset'; Schema: ''),
     (Id: 'welcome.customize'; Schema: ''),
     (Id: 'welcome.reload'; Schema: ''),
+    (Id: 'window.fileSets'; Schema: ''),
     (Id: 'window.list'; Schema: ''),
     (Id: 'window.next'; Schema: ''),
     (Id: 'window.nextTab'; Schema: ''),
+    (Id: 'window.openFileSet'; Schema: '{"type":"object","properties":{"name":{"type":"string","description":"the set (none: one chosen)"},"' +
+      'close":{"type":"boolean","description":"true: the other open files closed first"}}}'),
     (Id: 'window.previousTab'; Schema: ''),
+    (Id: 'window.saveFileSet'; Schema: '{"type":"object","properties":{"name":{"type":"string","description":"the set''s name (none: asked fo' +
+      'r)"}}}'),
     (Id: 'wizard.list'; Schema: ''),
     (Id: 'wizard.register'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"title":{"type":"string","description":"''' +
       ''' the command''s"},"category":{"type":"string"}},"required":["command"]}'),

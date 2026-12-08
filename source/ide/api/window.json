@@ -1,6 +1,9 @@
 {
   "service": "window",
   "methods": {
+    "window.fileSets": {
+      "description": "The project's file sets. Result {names}"
+    },
     "window.list": {
       "description": "Window List"
     },
@@ -10,8 +13,36 @@
     "window.nextTab": {
       "description": "Next Tab"
     },
+    "window.openFileSet": {
+      "description": "Open a named set of files (those gone left out). Result {name, count}",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "the set (none: one chosen)"
+          },
+          "close": {
+            "type": "boolean",
+            "description": "true: the other open files closed first"
+          }
+        }
+      }
+    },
     "window.previousTab": {
       "description": "Previous Tab"
+    },
+    "window.saveFileSet": {
+      "description": "Save the files open now as a named set (the project's). Result {name, count}",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "the set's name (none: asked for)"
+          }
+        }
+      }
     }
   }
 }

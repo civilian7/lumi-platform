@@ -98,6 +98,18 @@
     "project.addToRepository": {
       "description": "Add to Repository"
     },
+    "project.archive": {
+      "description": "Archive Project: the files git tracks in the project's folder, as they are now, in a zip (default out/archive/<project>-<time>.zip). Result {file, count}",
+      "args": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "the zip to write (none: under out/archive)"
+          }
+        }
+      }
+    },
     "project.build": {
       "description": "Build"
     },
@@ -164,6 +176,22 @@
         "required": [
           "page"
         ]
+      }
+    },
+    "project.peInfo": {
+      "description": "PE Information: the DLLs a program or package imports (each found where Windows looks, or not) and the names it exports; written to the messages unless log is false. Result {file, imports:[{module, found, path, names}], missing, exports}",
+      "args": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "the .exe, .dll or .fpl (none: the last build's output)"
+          },
+          "log": {
+            "type": "boolean",
+            "description": "false: nothing written to the messages"
+          }
+        }
       }
     },
     "project.remove": {

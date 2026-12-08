@@ -59,6 +59,17 @@ type
     function ProjectDesktopFile: string;
     procedure SaveProjectDesktop;
     procedure LoadProjectDesktop;
+  public
+    { named sets of the project's open files (CnPack's / GExperts' file snapshots), kept beside its desktop (a test
+      run's in FileSetsFileOverride) }
+    FileSetsFileOverride: string;
+    function FileSetsFile: string;
+    function FileSetNames: TArray<string>;
+    { the files open now (in the tabs' order) as AName; their count }
+    function SaveFileSet(const AName: string): Integer;
+    { the set's files opened (those that are gone left out; AClose: the others closed first); their count, -1 no
+      such set }
+    function OpenFileSet(const AName: string; AClose: Boolean): Integer;
   end;
 
 implementation
@@ -66,6 +77,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils, System.Math, Vcl.Dock.Manager, Vcl.Dock.Types, System.JsonDataObjects, Vcl.ListBox, Vcl.ComboBox, Vcl.Lang,
+  Vcl.Commands,
   IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -380,6 +392,81 @@ begin
   for var Letter in LowerCase(Shell.FFolder) do
     Hash := (Hash xor Ord(Letter)) * 16777619;
   Result := ExtractFilePath(Shell.RecentFile) + 'desktops' + ExtractFileName(Shell.FFolder) + '-' + IntToHex(Hash, 8) + '.json';
+end;
+
+function TIdeDesktops.FileSetsFile: string;
+begin
+  Result := if FileSetsFileOverride <> '' then FileSetsFileOverride else ChangeFileExt(ProjectDesktopFile, '.files.json');
+end;
+
+function TIdeDesktops.FileSetNames: TArray<string>;
+begin
+  Result := nil;
+  if not FileExists(FileSetsFile) then
+    Exit;
+  var Doc := TJsonObject.Parse(TFile.ReadAllText(FileSetsFile, TEncoding.UTF8)) as TJsonObject;
+  try
+    for var Index := 0 to Doc.Count - 1 do
+      Result := Result + [Doc.Names[Index]];
+  finally
+    Doc.Free;
+  end;
+end;
+
+function TIdeDesktops.SaveFileSet(const AName: string): Integer;
+begin
+  if Trim(AName) = '' then
+    raise Exception.Create('a file set needs a name');
+  if (Shell.FFolder = '') and (FileSetsFileOverride = '') then
+    raise Exception.Create('no project is open');
+  var Doc := if FileExists(FileSetsFile) then TJsonObject.Parse(TFile.ReadAllText(FileSetsFile, TEncoding.UTF8)) as TJsonObject
+    else TJsonObject.Create;
+  try
+    var Files := TJsonArray.Create;
+    for var Index := 0 to Shell.Tabs.PageCount - 1 do
+      if FileExists(Shell.Tabs.Pages[Index].Hint) then
+        Files.Add(Shell.Tabs.Pages[Index].Hint);
+    Result := Files.Count;
+    Doc.A[Trim(AName)] := Files;
+    ForceDirectories(ExtractFilePath(FileSetsFile));
+    TFile.WriteAllText(FileSetsFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
+function TIdeDesktops.OpenFileSet(const AName: string; AClose: Boolean): Integer;
+begin
+  Result := -1;
+  if not FileExists(FileSetsFile) then
+    Exit;
+  var Doc := TJsonObject.Parse(TFile.ReadAllText(FileSetsFile, TEncoding.UTF8)) as TJsonObject;
+  try
+    if Doc.Types[Trim(AName)] <> jdtArray then
+      Exit;
+    var Files := Doc.A[Trim(AName)];
+    if AClose then
+      for var Index := Shell.Tabs.PageCount - 1 downto 0 do
+      begin
+        var Kept := False;
+        for var Item := 0 to Files.Count - 1 do
+          Kept := Kept or SameText(Files.S[Item], Shell.Tabs.Pages[Index].Hint);
+        if not Kept and FileExists(Shell.Tabs.Pages[Index].Hint) then
+        begin
+          Shell.Tabs.ActivePage := Shell.Tabs.Pages[Index];
+          ExecuteCommand('file.close');
+        end;
+      end;
+    Result := 0;
+    for var Item := 0 to Files.Count - 1 do
+      if FileExists(Files.S[Item]) then
+      begin
+        Shell.OpenFile(Files.S[Item]);
+        Inc(Result);
+      end;
+  finally
+    Doc.Free;
+  end;
 end;
 
 procedure TIdeDesktops.SaveProjectDesktop;

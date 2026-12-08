@@ -767,6 +767,19 @@ resourcestring
   SDesignerFindReferences = '코드에서 참조 찾기';
   SDesignerCopyAsCode = '코드로 복사';
   SSurroundTemplate = '템플릿...';
+  SProjectPeInfo = 'PE 정보';
+  SPeInfoHeader = '%s: 가져오는 DLL %d개, 내보내는 이름 %d개';
+  SPeInfoMissing = '  찾지 못함: %s (%d개 이름)';
+  SPeInfoModule = '  %s (%d개 이름): %s';
+  SProjectArchive = '프로젝트 압축(git 추적 파일)';
+  SProjectArchived = '프로젝트를 압축했습니다: %s (파일 %d개)';
+  SOptionsExport = '설정 내보내기...';
+  SOptionsImport = '설정 가져오기...';
+  SOptionsExported = '설정을 내보냈습니다: %s';
+  SOptionsImported = '설정을 가져왔습니다: %s';
+  SFileSetSave = '열린 파일 묶음 저장...';
+  SFileSetOpen = '열린 파일 묶음 열기...';
+  SPromptFileSetName = '묶음 이름:';
 
 { the system's UI language as a language code: 'ko' for Korean, else 'en' }
 function SystemLanguageCode: string;
@@ -787,7 +800,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..752] of TResStringItem = (
+  IdeStringItems: array[0..765] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1540,7 +1553,20 @@ const
     (Res: @SDesignerCopyNames; Name: 'SDesignerCopyNames'),
     (Res: @SDesignerFindReferences; Name: 'SDesignerFindReferences'),
     (Res: @SDesignerCopyAsCode; Name: 'SDesignerCopyAsCode'),
-    (Res: @SSurroundTemplate; Name: 'SSurroundTemplate'));
+    (Res: @SSurroundTemplate; Name: 'SSurroundTemplate'),
+    (Res: @SProjectPeInfo; Name: 'SProjectPeInfo'),
+    (Res: @SPeInfoHeader; Name: 'SPeInfoHeader'),
+    (Res: @SPeInfoMissing; Name: 'SPeInfoMissing'),
+    (Res: @SPeInfoModule; Name: 'SPeInfoModule'),
+    (Res: @SProjectArchive; Name: 'SProjectArchive'),
+    (Res: @SProjectArchived; Name: 'SProjectArchived'),
+    (Res: @SOptionsExport; Name: 'SOptionsExport'),
+    (Res: @SOptionsImport; Name: 'SOptionsImport'),
+    (Res: @SOptionsExported; Name: 'SOptionsExported'),
+    (Res: @SOptionsImported; Name: 'SOptionsImported'),
+    (Res: @SFileSetSave; Name: 'SFileSetSave'),
+    (Res: @SFileSetOpen; Name: 'SFileSetOpen'),
+    (Res: @SPromptFileSetName; Name: 'SPromptFileSetName'));
 
 function IdeText(const AName: string): string;
 begin

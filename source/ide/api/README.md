@@ -476,7 +476,9 @@ Arguments: `name: type`, `?` when optional.
 | Method | Description | Arguments | Result |
 |---|---|---|---|
 | `options.addPage` | Add a page to Tools > Options: a box per field, each a setting of the section named id | id: string, title: string?, fields: array |  |
+| `options.export` | Export Settings: the options (without this machine's window place and packages), the user's code templates and tools in one file. Result {file, parts} | file: string? |  |
 | `options.get` | An option (its own type) | key: string |  |
+| `options.import` | Import Settings: a file written by options.export - its options over these (this machine's kept) and put on at once, the templates and tools written. Result {file, parts} | file: string? |  |
 | `options.list` | The IDE's options (Tools > Options), by key |  | options: object? |
 | `options.pages` | Tools > Options pages, the IDE's then the plugins' |  | pages: array? |
 | `options.removePage` | Remove a page from Tools > Options | id: string |  |
@@ -537,6 +539,7 @@ Arguments: `name: type`, `?` when optional.
 | `project.addFile` | Add a file to the project (copied into its folder, a unit with its form) | path: string |  |
 | `project.addNewProject` | Add New Project |  |  |
 | `project.addToRepository` | Add to Repository |  |  |
+| `project.archive` | Archive Project: the files git tracks in the project's folder, as they are now, in a zip (default out/archive/<project>-<time>.zip). Result {file, count} | file: string? |  |
 | `project.build` | Build |  |  |
 | `project.buildAll` | Build All Projects |  |  |
 | `project.buildAllConfigurations` | Build every build configuration of the project in turn (the active one restored); no menu item |  |  |
@@ -560,6 +563,7 @@ Arguments: `name: type`, `?` when optional.
 | `project.option` | A project option (a lumi.json key); with configuration, that configuration's value - its own or the project's it inherits | key: string, configuration: string? | key: string?, value: any?, configuration: string?, inherited: boolean? |
 | `project.options` | Options |  |  |
 | `project.optionsPage` | Options | page: integer |  |
+| `project.peInfo` | PE Information: the DLLs a program or package imports (each found where Windows looks, or not) and the names it exports; written to the messages unless log is false. Result {file, imports:[{module, found, path, names}], missing, exports} | file: string?, log: boolean? |  |
 | `project.remove` | Remove from Project |  |  |
 | `project.resources` | Resources and Images |  |  |
 | `project.setConfiguration` | Set the build configuration | name: string |  |
@@ -848,10 +852,13 @@ Arguments: `name: type`, `?` when optional.
 
 | Method | Description | Arguments | Result |
 |---|---|---|---|
+| `window.fileSets` | The project's file sets. Result {names} |  |  |
 | `window.list` | Window List |  |  |
 | `window.next` | Next Window |  |  |
 | `window.nextTab` | Next Tab |  |  |
+| `window.openFileSet` | Open a named set of files (those gone left out). Result {name, count} | name: string?, close: boolean? |  |
 | `window.previousTab` | Previous Tab |  |  |
+| `window.saveFileSet` | Save the files open now as a named set (the project's). Result {name, count} | name: string? |  |
 
 ## wizard
 

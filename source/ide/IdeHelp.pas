@@ -47,6 +47,8 @@ type
 
 var
   HelpTopics: TArray<THelpTopic>;
+  { the address F1 last opened for a Windows API name (a test run opens none) }
+  LastWin32Help: string;
   { lines the plugins add to Help > About (help.addAboutLine) }
   AboutLines: TArray<string>;
 
@@ -248,6 +250,15 @@ begin
     begin
       { the tip's first line is the declaration, its last where it is; the comment between }
       var Parts := Tip.Split([sLineBreak]);
+      { a Windows API name (declared in the Win32 or Winapi units): Microsoft's documentation of it }
+      var Place := Parts[High(Parts)];
+      if (Place.StartsWith('Win32.') or Place.StartsWith('Winapi.')) and IsValidIdent(Editor.WordAtCursor) then
+      begin
+        LastWin32Help := 'https://learn.microsoft.com/search/?terms=' + Editor.WordAtCursor + '&category=Documentation';
+        if not Vcl.Base.Forms.Application.Unattended then
+          ShellExecuteW(0, 'open', PWideChar(UnicodeString(LastWin32Help)), nil, nil, SW_SHOWNORMAL);
+        Exit(True);
+      end;
       var Markdown := '```pascal' + sLineBreak + Parts[0] + sLineBreak + '```' + sLineBreak + sLineBreak;
       for var Index := 1 to High(Parts) - 1 do
         Markdown := Markdown + Parts[Index] + sLineBreak;

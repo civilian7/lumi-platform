@@ -28,7 +28,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.JsonDataObjects, Vcl.Commands, IdeTypes, IdeShell;
+  System.IOUtils, System.JsonDataObjects, Winapi.Windows, Vcl.Commands, Vcl.Lang, LumiPe, IdeTypes, IdeStrings, IdeShell;
 {$ENDREGION}
 
 type
@@ -238,6 +238,122 @@ begin
         raise Exception.Create('no project open');
       Shell.Runner.SetRunParameters(ACall.ArgText('parameters'));
     end, 'run', '', '', '', Shell);
+  { GExperts' PE Information, for what a deployment needs: the DLLs a program (a package) imports, each found
+    where Windows looks (its folder first; api-ms-* sets are Windows' own) or not, and the names it exports;
+    written to the messages too unless log is false }
+  RegisterCommand('project.peInfo', function: string begin Result := SRes(@SProjectPeInfo); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var FileName := ACall.ArgText('file', Shell.LastOutput);
+      if FileName = '' then
+        raise Exception.Create('no file: build the project first, or name one');
+      if not FileExists(FileName) then
+        raise Exception.CreateFmt('no file %s', [FileName]);
+
+      var Modules := TStringList.Create;
+      var ExportNames := ReadExports(FileName);
+      try
+        Modules.CaseSensitive := False;
+        for var Import in ReadImports(FileName) do
+        begin
+          var At := Modules.IndexOf(Import.Module);
+          if At < 0 then
+            At := Modules.AddObject(Import.Module, TStringList.Create);
+          TStringList(Modules.Objects[At]).Add(Import.Name);
+        end;
+
+        var Imports := TJsonArray.Create;
+        var Missing := TJsonArray.Create;
+        var Lines: TArray<string> := nil;
+        for var Index := 0 to Modules.Count - 1 do
+        begin
+          var Module := Modules[Index];
+          var Names := TStringList(Modules.Objects[Index]);
+          var Found := '';
+          if FileExists(ExtractFilePath(FileName) + Module) then
+            Found := ExtractFilePath(FileName) + Module
+          else if LowerCase(Module).StartsWith('api-ms-') or LowerCase(Module).StartsWith('ext-ms-') then
+            Found := '(Windows API set)'
+          else
+          begin
+            var Buffer: array[0..MAX_PATH] of WideChar;
+            if SearchPath(nil, PWideChar(UnicodeString(Module)), nil, Length(Buffer), @Buffer[0], nil) > 0 then
+              Found := Buffer;
+          end;
+          var NameList := TJsonArray.Create;
+          for var Name in Names do
+            NameList.Add(Name);
+          Imports.Add(JsonObjectOf(['module', Module, 'found', Found <> '', 'path', Found, 'names', NameList]));
+          if Found = '' then
+          begin
+            Missing.Add(Module);
+            Lines := Lines + [SRes(@SPeInfoMissing, [Module, Names.Count])];
+          end
+          else
+            Lines := Lines + [SRes(@SPeInfoModule, [Module, Names.Count, Found])];
+        end;
+
+        var ExportList := TJsonArray.Create;
+        for var Name in ExportNames do
+          ExportList.Add(Name);
+        if not SameText(ACall.ArgText('log', 'true'), 'false') then
+        begin
+          Shell.Log(SRes(@SPeInfoHeader, [ExtractFileName(FileName), Modules.Count, ExportNames.Count]));
+          for var Line in Lines do
+            Shell.Log(Line);
+        end;
+        ACall.ResultDoc := JsonObjectOf(['file', FileName, 'imports', Imports, 'missing', Missing, 'exports', ExportList]);
+      finally
+        for var Index := 0 to Modules.Count - 1 do
+          Modules.Objects[Index].Free;
+        Modules.Free;
+        ExportNames.Free;
+      end;
+    end, 'project', '', '', '', Shell);
+
+  { CnPack's Project Backup, kept to what git tracks (no build output, no secrets git ignores): the files as they
+    are now, in a zip (Windows' own tar) - out\archive\<project>-<time>.zip unless file names one }
+  RegisterCommand('project.archive', function: string begin Result := SRes(@SProjectArchive); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Folder := ACall.ArgText('folder', Shell.FFolder);
+      if Folder = '' then
+        raise Exception.Create('no project is open');
+      var Listed: string;
+      if RunToEnd('git', ['-c', 'core.quotepath=off', 'ls-files'], Listed, Folder) <> 0 then
+        raise Exception.Create('the project is not in a git repository: an archive takes the files git tracks');
+      var Files: TArray<string> := nil;
+      for var Line in Listed.Replace(#13, '').Split([#10]) do
+        if (Line <> '') and FileExists(TPath.Combine(Folder, Line.Replace('/', ''))) then
+          Files := Files + [Line];
+      if Files = nil then
+        raise Exception.Create('git tracks no file here');
+
+      var Target := ACall.ArgText('file', '');
+      if Target = '' then
+        Target := TPath.Combine(Folder, 'out\archive\' + ExtractFileName(ExcludeTrailingPathDelimiter(Folder)) + '-' +
+          FormatDateTime('yyyymmdd-hhnnss', Now) + '.zip');
+      Target := ExpandFileName(Target);
+      ForceDirectories(ExtractFilePath(Target));
+      if FileExists(Target) then
+        DeleteFile(Target);
+
+      var ListFile := TPath.GetTempFileName;
+      try
+        { without a byte order mark: tar reads one as part of the first name }
+        TFile.WriteAllBytes(ListFile, TEncoding.UTF8.GetBytes(string.Join(#10, Files) + #10));
+        var Said: string;
+        var Tar := IncludeTrailingPathDelimiter(GetEnvironmentVariable('SystemRoot')) + 'System32\tar.exe';
+        if (RunToEnd(Tar, ['-a', '-c', '-f', Target, '-C', Folder, '-T', ListFile], Said, Folder, True) <> 0) or
+          not FileExists(Target) then
+          raise Exception.Create('tar did not make the archive: ' + Trim(Said));
+      finally
+        DeleteFile(ListFile);
+      end;
+      Shell.Log(SRes(@SProjectArchived, [Target, Length(Files)]));
+      ACall.ResultDoc := JsonObjectOf(['file', Target, 'count', Length(Files)]);
+    end, 'project', '', '', '', Shell);
+
   RegisterCommand('run.programs', function: string begin Result := 'Programs running'; end,
     procedure(ACall: TCommandCall)
     begin

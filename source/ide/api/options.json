@@ -1,6 +1,30 @@
 {
   "service": "options",
   "methods": {
+    "options.export": {
+      "description": "Export Settings: the options (without this machine's window place and packages), the user's code templates and tools in one file. Result {file, parts}",
+      "args": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "the file to write (none: asked for)"
+          }
+        }
+      }
+    },
+    "options.import": {
+      "description": "Import Settings: a file written by options.export - its options over these (this machine's kept) and put on at once, the templates and tools written. Result {file, parts}",
+      "args": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "the file to read (none: asked for)"
+          }
+        }
+      }
+    },
     "options.list": {
       "description": "The IDE's options (Tools > Options), by key",
       "result": {

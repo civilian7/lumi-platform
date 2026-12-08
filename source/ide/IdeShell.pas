@@ -846,6 +846,8 @@ type
     { the selection inside a code template that has $SELECTION$: the one named, else one chosen from them; False
       when there is none (or none was chosen) }
     function SurroundWithTemplate(AEditor: TCodeEditor; const AName: string): Boolean;
+    { a settings file to write (ASave) or read, asked for ('' none chosen) }
+    function AskSettingsFile(ASave: Boolean): string;
     { the caret's line once more below it }
     function DuplicateLine(AEditor: TCodeEditor): Boolean;
     procedure CustomizeToolBar;
@@ -2855,6 +2857,65 @@ begin
         Args.Free;
       end;
     end, 'designer', '', '', '', Self);
+  { the IDE's settings to a file and back (a team's, another machine's); no file: one asked for }
+  RegisterCommand('options.export', function: string begin Result := SRes(@SOptionsExport); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var FileName := ACall.ArgText('file');
+      if FileName = '' then
+        FileName := AskSettingsFile(True);
+      if FileName = '' then
+        Exit;
+      var Parts := Settings.ExportSettings(FileName);
+      Log(SRes(@SOptionsExported, [FileName]));
+      ACall.ResultDoc := JsonObjectOf(['file', FileName, 'parts', string.Join(',', Parts)]);
+    end, 'tools', '', '', '', Self);
+  RegisterCommand('options.import', function: string begin Result := SRes(@SOptionsImport); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var FileName := ACall.ArgText('file');
+      if FileName = '' then
+        FileName := AskSettingsFile(False);
+      if FileName = '' then
+        Exit;
+      var Parts := Settings.ImportSettings(FileName);
+      Log(SRes(@SOptionsImported, [FileName]));
+      ACall.ResultDoc := JsonObjectOf(['file', FileName, 'parts', string.Join(',', Parts)]);
+    end, 'tools', '', '', '', Self);
+  { named sets of open files (no name: one asked for, or chosen) }
+  RegisterCommand('window.saveFileSet', function: string begin Result := SRes(@SFileSetSave); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Name := ACall.ArgText('name');
+      if (Name = '') and not SCInputQuery(SRes(@SFileSetSave), SRes(@SPromptFileSetName), Name) then
+        Exit;
+      ACall.ResultDoc := JsonObjectOf(['name', Trim(Name), 'count', Desktops.SaveFileSet(Name)]);
+    end, 'window', '', '', '', Self);
+  RegisterCommand('window.openFileSet', function: string begin Result := SRes(@SFileSetOpen); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Name := ACall.ArgText('name');
+      if Name = '' then
+      begin
+        var Names := Desktops.FileSetNames;
+        var Chosen := if Vcl.Base.Forms.Application.Unattended then -1 else ChooseFrom(SRes(@SFileSetOpen), Names);
+        if (Chosen < 0) or (Chosen > High(Names)) then
+          Exit;
+        Name := Names[Chosen];
+      end;
+      var Count := Desktops.OpenFileSet(Name, SameText(ACall.ArgText('close', 'false'), 'true'));
+      if Count < 0 then
+        raise Exception.CreateFmt('no file set %s', [Name]);
+      ACall.ResultDoc := JsonObjectOf(['name', Name, 'count', Count]);
+    end, 'window', '', '', '', Self);
+  RegisterCommand('window.fileSets', function: string begin Result := 'File sets'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Names := TJsonArray.Create;
+      for var Name in Desktops.FileSetNames do
+        Names.Add(Name);
+      ACall.ResultDoc := JsonObjectOf(['names', Names]);
+    end, 'window', '', '', '', Self);
   RegisterCommand('designer.revertToInherited', function: string begin Result := SRes(@SRevertToInherited); end,
     procedure(ACall: TCommandCall) begin RevertToInherited; end, 'designer', '', '', '', Self);
   RegisterCommand('designer.hideNonVisual', function: string begin Result := SRes(@SHideNonVisual); end,
@@ -13720,6 +13781,28 @@ begin
     AEditor.InsertSnippet(Item, At);
   finally
     Item.Free;
+  end;
+end;
+
+function TIdeShell.AskSettingsFile(ASave: Boolean): string;
+begin
+  Result := '';
+  if Vcl.Base.Forms.Application.Unattended then
+    Exit;
+  var Dialog: Vcl.Base.Dialogs.TFileDialog;
+  if ASave then
+    Dialog := Vcl.Base.Dialogs.TFileSaveDialog.Create(nil)
+  else
+    Dialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
+  try
+    Dialog.Filter := 'lumiStudio settings (*.json)|*.json';
+    Dialog.DefaultExt := 'json';
+    if ASave then
+      Dialog.FileName := 'lumiStudio-settings.json';
+    if Dialog.Execute(Handle) then
+      Result := Dialog.FileName;
+  finally
+    Dialog.Free;
   end;
 end;
 

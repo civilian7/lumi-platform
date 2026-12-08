@@ -3098,6 +3098,73 @@ begin
     var ExpectedCode := 'P := TPanel.Create(Self);|P.Name := ''P'';|P.Parent := Self;|P.SetBounds(1, 2, 3, 4);|' +
       'P.Caption := ''it''''s "x"'';|P.Font.Size := 10;||L := TLabel.Create(Self);|L.Name := ''L'';|L.Parent := P;|' +
       'L.Caption := ''a'' + sLineBreak + ''b'';|L.Visible := False;|L.OnClick := LClick;|// P.Cols: a collection, not converted';
+    { PE information of the IDE itself: kernel32 imported and found, nothing missing }
+    var PeAnswer := ExecuteCommand('project.peInfo', '{"file":' + JsonValueText(ParamStr(0)) + ',"log":false}');
+    Check('PE information', PeAnswer.ToLower.Contains('"module":"kernel32.dll","found":true') and
+      PeAnswer.Contains('"missing":[]'), Copy(PeAnswer, 1, 300));
+
+    { Archive Project: only what git tracks (an untracked file left out), into the zip named }
+    var ArchiveFolder := TPath.Combine(TPath.GetTempPath, 'lumi-archive-check');
+    var GitSaid: string;
+    { git's objects are read-only: rd takes them }
+    if DirectoryExists(ArchiveFolder) then
+      RunToEnd('cmd', ['/c', 'rd', '/s', '/q', ArchiveFolder], GitSaid);
+    ForceDirectories(ArchiveFolder);
+    TFile.WriteAllText(TPath.Combine(ArchiveFolder, 'kept.pas'), 'unit kept;');
+    TFile.WriteAllText(TPath.Combine(ArchiveFolder, 'left.txt'), 'not tracked');
+    RunToEnd('git', ['init', '-q'], GitSaid, ArchiveFolder);
+    RunToEnd('git', ['add', 'kept.pas'], GitSaid, ArchiveFolder);
+    var ArchiveZip := TPath.Combine(ArchiveFolder, 'out\check.zip');
+    var ArchiveAnswer := '';
+    try
+      ArchiveAnswer := ExecuteCommand('project.archive', '{"folder":' + JsonValueText(ArchiveFolder) + ',"file":' +
+        JsonValueText(ArchiveZip) + '}');
+    except
+      on E: Exception do
+        ArchiveAnswer := E.Message;
+    end;
+    var ZipListed := '';
+    RunToEnd(IncludeTrailingPathDelimiter(GetEnvironmentVariable('SystemRoot')) + 'System32\tar.exe', ['-tf', ArchiveZip], ZipListed, ArchiveFolder);
+    Check('archive project (git tracked files)', ArchiveAnswer.Contains('"count":1') and (Trim(ZipListed) = 'kept.pas'),
+      ArchiveAnswer + ' / ' + ZipListed);
+    RunToEnd('cmd', ['/c', 'rd', '/s', '/q', ArchiveFolder], GitSaid);
+
+    { settings out and back: the options without the window's place; a file's grid size put on (then the options
+      as they were) }
+    var SettingsFile := TPath.Combine(TPath.GetTempPath, 'lumi-settings-check.json');
+    var OptionsBefore := Shell.Options;
+    ExecuteCommand('options.export', '{"file":' + JsonValueText(SettingsFile) + '}');
+    var Exported := TFile.ReadAllText(SettingsFile);
+    TFile.WriteAllText(SettingsFile, '{"lumiStudioSettings":1,"options":{"gridSize":7,"windowPlace":"x"}}');
+    var ImportAnswer := ExecuteCommand('options.import', '{"file":' + JsonValueText(SettingsFile) + '}');
+    var ImportedGrid := Shell.Options.GridSize;
+    var KeptPlace := Shell.Options.WindowPlace = OptionsBefore.WindowPlace;
+    Shell.Options := OptionsBefore;
+    Shell.Settings.ApplyOptions;
+    DeleteFile(SettingsFile);
+    Check('settings export and import', Exported.Contains('"options"') and Exported.Contains('"gridSize"') and
+      not Exported.Contains('windowPlace') and (ImportedGrid = 7) and KeptPlace and ImportAnswer.Contains('"parts":"options"'),
+      ImportAnswer + ' grid=' + IntToStr(ImportedGrid));
+
+    { file sets: the open files saved by name, listed, opened again }
+    Shell.Desktops.FileSetsFileOverride := TPath.Combine(TPath.GetTempPath, 'lumi-filesets-check.json');
+    DeleteFile(Shell.Desktops.FileSetsFileOverride);
+    var SetSaved := ExecuteCommand('window.saveFileSet', '{"name":"work"}');
+    var SetNames := ExecuteCommand('window.fileSets');
+    var SetOpened := ExecuteCommand('window.openFileSet', '{"name":"work"}');
+    var SetMissing := '';
+    try
+      ExecuteCommand('window.openFileSet', '{"name":"none"}');
+    except
+      on E: Exception do
+        SetMissing := E.Message;
+    end;
+    DeleteFile(Shell.Desktops.FileSetsFileOverride);
+    Shell.Desktops.FileSetsFileOverride := '';
+    Check('file sets', SetSaved.Contains('"name":"work"') and not SetSaved.Contains('"count":0') and
+      SetNames.Contains('"work"') and (Copy(SetOpened, Pos('"count"', SetOpened), 20) = Copy(SetSaved, Pos('"count"', SetSaved), 20)) and
+      SetMissing.Contains('none'), SetSaved + ' / ' + SetNames + ' / ' + SetOpened + ' / ' + SetMissing);
+
     Check('components to code', (ComponentsCode.Replace(sLineBreak, '|') = ExpectedCode) and
       (CodeDeclarations = 'P: TPanel;' + sLineBreak + 'L: TLabel;' + sLineBreak), ComponentsCode.Replace(sLineBreak, '|'));
     { GExperts' Replace Components: the text (a value of lines, a brace in a string, a child block), then Button1

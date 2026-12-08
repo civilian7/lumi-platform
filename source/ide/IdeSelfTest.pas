@@ -3854,6 +3854,51 @@ begin
       (AppBack.Manifest = 'auto') and (AppBack.ExecutionLevel = 'requireAdministrator') and AppBack.VersionIncluded and
       (AppBack.Version = '2.1.0.7') and (AppBack.Language = 1042) and (string.Join(';', AppBack.VersionStrings) =
       'CompanyName=Lumi;Comments=kept') and not AppText.Contains('"manifest"'), AppText);
+    { the warnings made errors, read-only typed constants, the image base and the application's type: the project's,
+      a configuration inheriting them but the application's type it sets itself }
+    TFile.WriteAllText(ProjectFolder + 'lumi.json', '{"main":"Hello.pas","configuration":"Debug","configurations":{"Debug":{}}}',
+      TEncoding.UTF8);
+    var CompilerBase := Shell.ProjectArea.ReadProjectDetails(ProjectFolder);
+    CompilerBase.WarningsAsErrors := '5033;5024';
+    CompilerBase.ConstantsReadOnly := True;
+    CompilerBase.ImageBase := '140000000';
+    Shell.ProjectArea.WriteProjectDetails(ProjectFolder, CompilerBase);
+    var CompilerDebug := Shell.ProjectArea.ReadProjectDetails(ProjectFolder, 'Debug');
+    CompilerDebug.AppType := 'console';
+    Shell.ProjectArea.WriteProjectDetails(ProjectFolder, CompilerDebug, 'Debug');
+    var CompilerDebugBack := Shell.ProjectArea.ReadProjectDetails(ProjectFolder, 'Debug');
+    var CompilerText := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
+    { Debug keeps only what it sets itself }
+    var DebugOwnKeys := '';
+    var CompilerDoc := ParseJsonObject(CompilerText);
+    try
+      for var KeyIndex := 0 to CompilerDoc.O['configurations'].O['Debug'].Count - 1 do
+        DebugOwnKeys := DebugOwnKeys + CompilerDoc.O['configurations'].O['Debug'].Names[KeyIndex] + ',';
+    finally
+      CompilerDoc.Free;
+    end;
+    Check('project compiler and linker settings', (CompilerDebugBack.WarningsAsErrors = '5033;5024') and
+      CompilerDebugBack.ConstantsReadOnly and (CompilerDebugBack.ImageBase = '140000000') and
+      (CompilerDebugBack.AppType = 'console') and (Shell.ProjectArea.ReadProjectDetails(ProjectFolder).AppType = '') and
+      (DebugOwnKeys = 'appType,'), CompilerText);
+    { Project Options > Forms: the program's created forms read (a hand-written one too), written in a new order with
+      one more - its unit added to the uses, the hand-written one kept }
+    var ProgramText := 'program P;'#10#10'uses'#10'  Vcl.Base.Forms, MainUnit;'#10#10'begin'#10'  Application.Initialize;'#10 +
+      '  Application.CreateForm(TMainForm, MainFormInstance);'#10'  Application.CreateForm(THandForm, HandForm);'#10 +
+      '  Application.Run;'#10'end.'#10;
+    var ReadForms := Shell.ProjectArea.AutoCreatedForms(ProgramText);
+    var OtherForm := Default(TProjectForm);
+    OtherForm.UnitName := 'OtherUnit';
+    OtherForm.FormClass := 'TOtherForm';
+    OtherForm.Variable := 'OtherFormInstance';
+    var MainKnown := ReadForms[0];
+    MainKnown.UnitName := 'MainUnit';
+    var Rewritten := Shell.ProjectArea.WithAutoCreatedForms(ProgramText, [OtherForm, MainKnown, ReadForms[1]]);
+    Check('project forms', (Length(ReadForms) = 2) and (ReadForms[1].Variable = 'HandForm') and
+      Rewritten.Contains('  Vcl.Base.Forms, MainUnit, OtherUnit;') and
+      Rewritten.Contains('  Application.Initialize;'#10'  Application.CreateForm(TOtherForm, OtherFormInstance);'#10 +
+      '  Application.CreateForm(TMainForm, MainFormInstance);'#10'  Application.CreateForm(THandForm, HandForm);'#10 +
+      '  Application.Run;') and not Rewritten.Contains(#13), Rewritten);
     TFile.WriteAllText(ProjectFolder + 'lumi.json', OldProject, TEncoding.UTF8);
     { the options: written and read back, put on the designs }
     var Saved := TIdeOptions.Defaults;

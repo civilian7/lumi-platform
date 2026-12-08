@@ -111,8 +111,9 @@ type
       inherited, a different one its own }
     Synced: TArray<TProjectDetails>;
     Shown: Integer;
-    Defines, Messages: TEdit;
-    Level: TComboBox;
+    Defines, Messages, ErrorMessages, ImageBase: TEdit;
+    Level, AppType: TComboBox;
+    WritableBox: TCheckBox;
     DebugInfo, Assertions, RangeBox, OverflowBox, IOBox, StackBox, HintsBox, WarningsBox, MapBox, StripBox, RuntimeBox,
       ReportBox: TCheckBox;
     StackSize: TSpinEdit;
@@ -139,6 +140,10 @@ begin
   HintsBox.Checked := not ADetails.HideHints;
   WarningsBox.Checked := not ADetails.HideWarnings;
   Messages.Text := ADetails.DisabledMessages;
+  ErrorMessages.Text := ADetails.WarningsAsErrors;
+  WritableBox.Checked := not ADetails.ConstantsReadOnly;
+  ImageBase.Text := ADetails.ImageBase;
+  AppType.ItemIndex := if ADetails.AppType = 'console' then 1 else if ADetails.AppType = 'gui' then 2 else 0;
   MapBox.Checked := ADetails.MapFile;
   StripBox.Checked := ADetails.StripSymbols;
   RuntimeBox.Checked := ADetails.RuntimePackages;
@@ -161,6 +166,10 @@ begin
   Result.HideHints := not HintsBox.Checked;
   Result.HideWarnings := not WarningsBox.Checked;
   Result.DisabledMessages := Trim(Messages.Text);
+  Result.WarningsAsErrors := Trim(ErrorMessages.Text);
+  Result.ConstantsReadOnly := not WritableBox.Checked;
+  Result.ImageBase := Trim(ImageBase.Text);
+  Result.AppType := if AppType.ItemIndex = 1 then 'console' else if AppType.ItemIndex = 2 then 'gui' else '';
   Result.MapFile := MapBox.Checked;
   Result.StripSymbols := StripBox.Checked;
   Result.RuntimePackages := RuntimeBox.Checked;
@@ -199,6 +208,14 @@ begin
     Result.HideWarnings := Now.HideWarnings;
   if Typed.DisabledMessages = Synced_.DisabledMessages then
     Result.DisabledMessages := Now.DisabledMessages;
+  if Typed.WarningsAsErrors = Synced_.WarningsAsErrors then
+    Result.WarningsAsErrors := Now.WarningsAsErrors;
+  if Typed.ConstantsReadOnly = Synced_.ConstantsReadOnly then
+    Result.ConstantsReadOnly := Now.ConstantsReadOnly;
+  if Typed.ImageBase = Synced_.ImageBase then
+    Result.ImageBase := Now.ImageBase;
+  if Typed.AppType = Synced_.AppType then
+    Result.AppType := Now.AppType;
   if Typed.MapFile = Synced_.MapFile then
     Result.MapFile := Now.MapFile;
   if Typed.StripSymbols = Synced_.StripSymbols then
@@ -238,6 +255,10 @@ begin
   Mark(HintsBox, Own.HideHints <> Base.HideHints);
   Mark(WarningsBox, Own.HideWarnings <> Base.HideWarnings);
   Mark(Messages, Own.DisabledMessages <> Base.DisabledMessages);
+  Mark(ErrorMessages, Own.WarningsAsErrors <> Base.WarningsAsErrors);
+  Mark(WritableBox, Own.ConstantsReadOnly <> Base.ConstantsReadOnly);
+  Mark(ImageBase, Own.ImageBase <> Base.ImageBase);
+  Mark(AppType, Own.AppType <> Base.AppType);
   Mark(MapBox, Own.MapFile <> Base.MapFile);
   Mark(StripBox, Own.StripSymbols <> Base.StripSymbols);
   Mark(RuntimeBox, Own.RuntimePackages <> Base.RuntimePackages);
@@ -268,6 +289,233 @@ type
     procedure TreeSelected(Sender: TObject);
   end;
 
+  { Project Options > Hints and Warnings: the compiler's messages (data\compiler-messages.json beside the IDE), each
+    one's state - default, off, an error (Delphi's True, False, Error) - kept in the two number boxes under them (a
+    number not in the list stays there) }
+  TMessagesPage = class(TComponent)
+  public
+    List: TListBox;
+    Filter, Off, AsError: TEdit;
+    State: TComboBox;
+    Ids: TArray<Integer>;
+    Kinds, Texts: TArray<string>;
+    Busy: Boolean;
+    procedure Load;
+    { 0 default, 1 off, 2 an error: as the number boxes have it }
+    function StateOf(AId: Integer): Integer;
+    procedure Refill(Sender: TObject);
+    procedure ItemSelected(ASender: TObject; AIndex: Integer);
+    procedure StateChange(Sender: TObject);
+  end;
+
+{ the numbers in a box (';', ',' or spaces between them) }
+function MessageNumbers(const AText: string): TArray<string>;
+begin
+  Result := AText.Split([';', ',', ' '], TStringSplitOptions.ExcludeEmpty);
+end;
+
+procedure TMessagesPage.Load;
+begin
+  var CatalogFile := ExtractFilePath(ParamStr(0)) + 'data\compiler-messages.json';
+  if not FileExists(CatalogFile) then
+    Exit;
+  var Items := ParseJsonArray(TFile.ReadAllText(CatalogFile, TEncoding.UTF8));
+  if Items = nil then
+    Exit;
+  try
+    for var Index := 0 to Items.Count - 1 do
+    begin
+      Ids := Ids + [Items.O[Index].I['id']];
+      Kinds := Kinds + [Items.O[Index].S['kind']];
+      Texts := Texts + [Items.O[Index].S['text']];
+    end;
+  finally
+    Items.Free;
+  end;
+end;
+
+function TMessagesPage.StateOf(AId: Integer): Integer;
+begin
+  Result := 0;
+  for var Number in MessageNumbers(Off.Text) do
+    if StrToIntDef(Number, -1) = AId then
+      Result := 1;
+  for var Number in MessageNumbers(AsError.Text) do
+    if StrToIntDef(Number, -1) = AId then
+      Result := 2;
+end;
+
+procedure TMessagesPage.Refill(Sender: TObject);
+begin
+  if Busy then
+    Exit;
+  Busy := True;
+  try
+    var Chosen := -1;
+    if List.SelectedIndex >= 0 then
+      Chosen := List.Items[List.SelectedIndex].Tag;
+    var Words := [SRes(@SProjectMessageDefault), SRes(@SProjectMessageOff), SRes(@SProjectMessageError)];
+    var Wanted := LowerCase(Trim(Filter.Text));
+    List.Items.BeginUpdate;
+    try
+      List.Items.Clear;
+      for var Index := 0 to High(Ids) do
+      begin
+        if (Wanted <> '') and not IntToStr(Ids[Index]).Contains(Wanted) and not LowerCase(Texts[Index]).Contains(Wanted) then
+          Continue;
+        var Item := List.Items.Add(Format('%s   %d  %s: %s', [Words[StateOf(Ids[Index])], Ids[Index], Kinds[Index],
+          Texts[Index]]));
+        Item.Tag := Ids[Index];
+      end;
+    finally
+      List.Items.EndUpdate;
+    end;
+    for var Index := 0 to List.Items.Count - 1 do
+      if List.Items[Index].Tag = Chosen then
+        List.SelectedIndex := Index;
+    State.Enabled := List.SelectedIndex >= 0;
+  finally
+    Busy := False;
+  end;
+end;
+
+procedure TMessagesPage.ItemSelected(ASender: TObject; AIndex: Integer);
+begin
+  if Busy or (List.SelectedIndex < 0) then
+    Exit;
+  Busy := True;
+  try
+    State.Enabled := True;
+    State.ItemIndex := StateOf(List.Items[List.SelectedIndex].Tag);
+  finally
+    Busy := False;
+  end;
+end;
+
+procedure TMessagesPage.StateChange(Sender: TObject);
+begin
+  if Busy or (List.SelectedIndex < 0) or (State.ItemIndex < 0) then
+    Exit;
+  var Id := List.Items[List.SelectedIndex].Tag;
+  { the number out of both boxes, then into the one its state is }
+  var Without := function(const AText: string): TArray<string>
+    begin
+      Result := nil;
+      for var Number in MessageNumbers(AText) do
+        if StrToIntDef(Number, -1) <> Id then
+          Result := Result + [Number];
+    end;
+  var OffNumbers := Without(Off.Text);
+  var ErrorNumbers := Without(AsError.Text);
+  if State.ItemIndex = 1 then
+    OffNumbers := OffNumbers + [IntToStr(Id)]
+  else if State.ItemIndex = 2 then
+    ErrorNumbers := ErrorNumbers + [IntToStr(Id)];
+  Busy := True;
+  try
+    Off.Text := string.Join(';', OffNumbers);
+    AsError.Text := string.Join(';', ErrorNumbers);
+  finally
+    Busy := False;
+  end;
+  Refill(nil);
+end;
+
+type
+  { Project Options > Forms (Delphi's): the project's forms in the order they are created, the checked ones created
+    at the start (Application.CreateForm in the main program), the main form first of them }
+  TFormsPage = class(TComponent)
+  public
+    List: TListBox;
+    MainForm: TComboBox;
+    Forms: TArray<TProjectForm>;
+    Created: TArray<Boolean>;
+    procedure Show(ASelect: Integer);
+    procedure FillMain;
+    procedure CheckClick(ASender: TObject; AIndex: Integer);
+    procedure MoveUp(Sender: TObject);
+    procedure MoveDown(Sender: TObject);
+    { the forms to create, the main one first }
+    function Chosen: TArray<TProjectForm>;
+  end;
+
+procedure TFormsPage.Show(ASelect: Integer);
+begin
+  List.Items.BeginUpdate;
+  try
+    List.Items.Clear;
+    for var Index := 0 to High(Forms) do
+    begin
+      var Item := List.Items.Add(Forms[Index].FormClass + (if Forms[Index].UnitName <> '' then '  (' + Forms[Index].UnitName + ')' else ''));
+      Item.Checked := Created[Index];
+    end;
+  finally
+    List.Items.EndUpdate;
+  end;
+  if (ASelect >= 0) and (ASelect < List.Items.Count) then
+    List.SelectedIndex := ASelect;
+end;
+
+procedure TFormsPage.FillMain;
+begin
+  var Was := MainForm.Text;
+  MainForm.Items.Clear;
+  for var Index := 0 to High(Forms) do
+    if Created[Index] then
+      MainForm.Items.Add(Forms[Index].FormClass);
+  MainForm.ItemIndex := MainForm.Items.IndexOf(Was);
+  if (MainForm.ItemIndex < 0) and (MainForm.Items.Count > 0) then
+    MainForm.ItemIndex := 0;
+end;
+
+procedure TFormsPage.CheckClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex > High(Created)) then
+    Exit;
+  Created[AIndex] := List.Items[AIndex].Checked;
+  FillMain;
+end;
+
+procedure TFormsPage.MoveUp(Sender: TObject);
+begin
+  var At := List.SelectedIndex;
+  if At < 1 then
+    Exit;
+  var Form := Forms[At];
+  Forms[At] := Forms[At - 1];
+  Forms[At - 1] := Form;
+  var Flag := Created[At];
+  Created[At] := Created[At - 1];
+  Created[At - 1] := Flag;
+  Show(At - 1);
+end;
+
+procedure TFormsPage.MoveDown(Sender: TObject);
+begin
+  var At := List.SelectedIndex;
+  if (At < 0) or (At >= High(Forms)) then
+    Exit;
+  var Form := Forms[At];
+  Forms[At] := Forms[At + 1];
+  Forms[At + 1] := Form;
+  var Flag := Created[At];
+  Created[At] := Created[At + 1];
+  Created[At + 1] := Flag;
+  Show(At + 1);
+end;
+
+function TFormsPage.Chosen: TArray<TProjectForm>;
+begin
+  Result := nil;
+  for var Index := 0 to High(Forms) do
+    if Created[Index] and SameText(Forms[Index].FormClass, MainForm.Text) then
+      Result := Result + [Forms[Index]];
+  for var Index := 0 to High(Forms) do
+    if Created[Index] and not SameText(Forms[Index].FormClass, MainForm.Text) then
+      Result := Result + [Forms[Index]];
+end;
+
+type
   { Project Options > Application: the icon's browse button, the manifest's file box only for a custom one }
   TApplicationPage = class(TComponent)
   public
@@ -1605,8 +1853,8 @@ begin
     { a page's number stays (project.optionsPage's page); the tree shows them in Delphi's order }
     var Titles := [SRes(@SProjectPageGeneral), SRes(@SProjectPageCompiler), SRes(@SProjectPageHints),
       SRes(@SProjectPageLinker), SRes(@SProjectPageRun), SRes(@SProjectPageBuildEvents), SRes(@SProjectPageApplication),
-      SRes(@SProjectPageVersionInfo), SRes(@SProjectPageDebugger)];
-    for var Shown in [0, 1, 2, 3, 5, 6, 7, 8, 4] do
+      SRes(@SProjectPageVersionInfo), SRes(@SProjectPageDebugger), SRes(@SProjectPageForms)];
+    for var Shown in [0, 1, 2, 3, 5, 6, 9, 7, 8, 4] do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
       Node.Text := Titles[Shown];
@@ -1691,6 +1939,9 @@ begin
     Level.ItemIndex := Details.Optimization;
     var DebugInfo := BoxOn(Holder.Pages[1], SRes(@SProjectDebugInfo), Details.DebugInfo, 16, 136);
     var Assertions := BoxOn(Holder.Pages[1], SRes(@SProjectAssertions), Details.Assertions, 16, 164);
+    { Delphi's Syntax options: writeable typed constants (-Sj-, off) }
+    var WritableBox := BoxOn(Holder.Pages[1], SRes(@SProjectWritableConstants), not Details.ConstantsReadOnly, 250, 136);
+    WritableBox.Width := 220;
     LabelOn(Holder.Pages[1], SRes(@SProjectRuntimeChecks), 200);
     var RangeBox := BoxOn(Holder.Pages[1], SRes(@SProjectRangeChecks), Details.RangeChecks, 28, 224);
     var OverflowBox := BoxOn(Holder.Pages[1], SRes(@SProjectOverflowChecks), Details.OverflowChecks, 28, 252);
@@ -1698,12 +1949,47 @@ begin
     var StackBox := BoxOn(Holder.Pages[1], SRes(@SProjectStackChecks), Details.StackChecks, 28, 308);
     { Hints and Warnings }
     var HintsBox := BoxOn(Holder.Pages[2], SRes(@SProjectShowHints), not Details.HideHints, 16, 12);
-    var WarningsBox := BoxOn(Holder.Pages[2], SRes(@SProjectShowWarnings), not Details.HideWarnings, 16, 40);
-    LabelOn(Holder.Pages[2], SRes(@SProjectDisabledMessages), 80);
-    var MessagesBox := TEdit.Create(Dialog);
-    MessagesBox.Parent := Holder.Pages[2];
+    HintsBox.Width := 220;
+    var WarningsBox := BoxOn(Holder.Pages[2], SRes(@SProjectShowWarnings), not Details.HideWarnings, 250, 12);
+    WarningsBox.Width := 220;
+    { the compiler's messages, each one's state (Delphi's list of warnings: True, False, Error) }
+    var MessagesPage := TMessagesPage.Create(Dialog);
+    LabelOn(Holder.Pages[2], SRes(@SProjectMessages), 44);
+    MessagesPage.Filter := TEdit.Create(Dialog);
+    MessagesPage.Filter.Parent := Holder.Pages[2];
+    MessagesPage.Filter.SetBounds(16, 66, 300, 28);
+    MessagesPage.State := TComboBox.Create(Dialog);
+    MessagesPage.State.Parent := Holder.Pages[2];
+    MessagesPage.State.SetBounds(326, 66, 150, 28);
+    MessagesPage.State.Items.Add(SRes(@SProjectMessageDefault));
+    MessagesPage.State.Items.Add(SRes(@SProjectMessageOff));
+    MessagesPage.State.Items.Add(SRes(@SProjectMessageError));
+    MessagesPage.List := TListBox.Create(Dialog);
+    MessagesPage.List.Parent := Holder.Pages[2];
+    MessagesPage.List.SetBounds(16, 100, 460, 150);
+    var NumbersLabel := function(const ACaption: string; ALeft: Integer): TEdit
+      begin
+        var Caption := TLabel.Create(Dialog);
+        Caption.Parent := Holder.Pages[2];
+        Caption.Caption := ACaption;
+        Caption.SetBounds(ALeft, 258, 220, 20);
+        Result := TEdit.Create(Dialog);
+        Result.Parent := Holder.Pages[2];
+        Result.SetBounds(ALeft, 280, 220, 28);
+      end;
+    var MessagesBox := NumbersLabel(SRes(@SProjectDisabledMessages), 16);
     MessagesBox.Text := Details.DisabledMessages;
-    MessagesBox.SetBounds(16, 102, 460, 28);
+    var ErrorMessagesBox := NumbersLabel(SRes(@SProjectWarningsAsErrors), 256);
+    ErrorMessagesBox.Text := Details.WarningsAsErrors;
+    MessagesPage.Off := MessagesBox;
+    MessagesPage.AsError := ErrorMessagesBox;
+    MessagesPage.Load;
+    MessagesPage.Refill(nil);
+    MessagesPage.Filter.OnChange := MessagesPage.Refill;
+    MessagesBox.OnChange := MessagesPage.Refill;
+    ErrorMessagesBox.OnChange := MessagesPage.Refill;
+    MessagesPage.List.OnSelect := MessagesPage.ItemSelected;
+    MessagesPage.State.OnChange := MessagesPage.StateChange;
     { Linking }
     var MapBox := BoxOn(Holder.Pages[3], SRes(@SProjectMapFile), Details.MapFile, 16, 12);
     var StripBox := BoxOn(Holder.Pages[3], SRes(@SProjectStripSymbols), Details.StripSymbols, 16, 40);
@@ -1716,6 +2002,22 @@ begin
     StackSizeBox.SetBounds(16, 102, 160, 28);
     var RuntimeBox := BoxOn(Holder.Pages[3], SRes(@SProjectRuntimePackages), Details.RuntimePackages, 16, 146);
     var ReportBox := BoxOn(Holder.Pages[3], SRes(@SProjectReportExceptions), Details.ReportExceptions, 16, 174);
+    { Delphi's Linking: the image base, the application's type (Generate console application) }
+    LabelOn(Holder.Pages[3], SRes(@SProjectImageBase), 210);
+    var ImageBaseBox := TEdit.Create(Dialog);
+    ImageBaseBox.Parent := Holder.Pages[3];
+    ImageBaseBox.Text := Details.ImageBase;
+    ImageBaseBox.SetBounds(16, 232, 200, 28);
+    var AppTypeLabel := TLabel.Create(Dialog);
+    AppTypeLabel.Parent := Holder.Pages[3];
+    AppTypeLabel.Caption := SRes(@SProjectAppType);
+    AppTypeLabel.SetBounds(250, 210, 220, 20);
+    var AppTypeBox := TComboBox.Create(Dialog);
+    AppTypeBox.Parent := Holder.Pages[3];
+    AppTypeBox.SetBounds(250, 232, 220, 28);
+    AppTypeBox.Items.Add(SRes(@SProjectAppTypeSource));
+    AppTypeBox.Items.Add(SRes(@SProjectAppTypeConsole));
+    AppTypeBox.Items.Add('GUI');
     { Run }
     var LeakBox := BoxOn(Holder.Pages[4], SRes(@SProjectLeakReport), Shell.LeakReportWanted(AFolder), 16, 12);
     { Build Events: the commands before and after the build (lumi build runs them, cmd in the project's folder) }
@@ -1847,8 +2149,63 @@ begin
     EnvironmentBox.Parent := Holder.Pages[8];
     EnvironmentBox.Text := string.Join(sLineBreak, RunSettings.Environment);
     EnvironmentBox.SetBounds(16, 208, 460, 110);
+    { Forms: the project's forms, the ones the main program creates first in its order (none for the default
+      options: no program) }
+    var FormsPage := TFormsPage.Create(Dialog);
+    var MainProgram := if Defaults then '' else TPath.Combine(AFolder, Shell.ProjectArea.ReadProjectSetting(AFolder, 'main'));
+    var CreatedBefore := '';
+    LabelOn(Holder.Pages[9], SRes(@SProjectMainForm), 12);
+    FormsPage.MainForm := TComboBox.Create(Dialog);
+    FormsPage.MainForm.Parent := Holder.Pages[9];
+    FormsPage.MainForm.SetBounds(16, 34, 300, 28);
+    LabelOn(Holder.Pages[9], SRes(@SProjectAutoCreateForms), 74);
+    FormsPage.List := TListBox.Create(Dialog);
+    FormsPage.List.Parent := Holder.Pages[9];
+    FormsPage.List.ShowCheckBoxes := True;
+    FormsPage.List.SetBounds(16, 96, 360, 220);
+    var UpButton := TButton.Create(Dialog);
+    UpButton.Parent := Holder.Pages[9];
+    UpButton.Caption := SRes(@SMacroLibraryMoveUp);
+    UpButton.SetBounds(386, 96, 90, 28);
+    UpButton.OnClick := FormsPage.MoveUp;
+    var DownButton := TButton.Create(Dialog);
+    DownButton.Parent := Holder.Pages[9];
+    DownButton.Caption := SRes(@SMacroLibraryMoveDown);
+    DownButton.SetBounds(386, 130, 90, 28);
+    DownButton.OnClick := FormsPage.MoveDown;
+    if (MainProgram <> '') and FileExists(MainProgram) then
+    begin
+      var AllForms := Shell.ProjectArea.ProjectForms(AFolder);
+      var CreatedForms := Shell.ProjectArea.AutoCreatedForms(Shell.UnitText(MainProgram));
+      var CreatedNames := ',';
+      for var Created in CreatedForms do
+      begin
+        CreatedBefore := CreatedBefore + (if CreatedBefore <> '' then ',' else '') + Created.FormClass;
+        CreatedNames := CreatedNames + LowerCase(Created.FormClass) + ',';
+        { the project's form of that class (its unit known), else the program's line as it is }
+        var Known := Created;
+        for var Form in AllForms do
+          if SameText(Form.FormClass, Created.FormClass) then
+            Known := Form;
+        FormsPage.Forms := FormsPage.Forms + [Known];
+        FormsPage.Created := FormsPage.Created + [True];
+      end;
+      for var Form in AllForms do
+        if not CreatedNames.Contains(',' + LowerCase(Form.FormClass) + ',') then
+        begin
+          FormsPage.Forms := FormsPage.Forms + [Form];
+          FormsPage.Created := FormsPage.Created + [False];
+        end;
+    end;
+    FormsPage.Show(-1);
+    FormsPage.FillMain;
+    FormsPage.List.OnCheckClick := FormsPage.CheckClick;
     State.Defines := Defines;
     State.Messages := MessagesBox;
+    State.ErrorMessages := ErrorMessagesBox;
+    State.WritableBox := WritableBox;
+    State.ImageBase := ImageBaseBox;
+    State.AppType := AppTypeBox;
     State.Level := Level;
     State.DebugInfo := DebugInfo;
     State.Assertions := Assertions;
@@ -1911,6 +2268,14 @@ begin
         if Pos('=', Trim(Line)) > 1 then
           RunSettings.Environment := RunSettings.Environment + [Trim(Line)];
       Shell.Runner.WriteRunSettings(AFolder, RunSettings);
+      { the forms created at the start, written into the main program when they changed (its editor when open) }
+      var ChosenForms := FormsPage.Chosen;
+      var CreatedNow := '';
+      for var Form in ChosenForms do
+        CreatedNow := CreatedNow + (if CreatedNow <> '' then ',' else '') + Form.FormClass;
+      if (MainProgram <> '') and FileExists(MainProgram) and (Length(FormsPage.Forms) > 0) and
+        not SameText(CreatedNow, CreatedBefore) then
+        Shell.SetUnitText(MainProgram, Shell.ProjectArea.WithAutoCreatedForms(Shell.UnitText(MainProgram), ChosenForms), False);
       State.Values[State.Shown] := State.Harvest;
       { each configuration with what it inherits from the project's values as typed (then only its own are
         written: WriteProjectDetails) }

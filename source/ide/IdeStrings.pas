@@ -533,6 +533,19 @@ resourcestring
   SProjectRunFolder = '작업 폴더';
   SProjectEnvironment = '환경 변수(이름=값, 한 줄에 하나)';
   SLogRunHostMissing = '실행할 프로그램이 없습니다: %s';
+  SProjectMessages = '컴파일러 메시지';
+  SProjectMessageDefault = '기본';
+  SProjectMessageOff = '끔';
+  SProjectMessageError = '오류';
+  SProjectWarningsAsErrors = '오류로 볼 메시지 번호';
+  SProjectWritableConstants = '쓰기 가능한 형 상수';
+  SProjectImageBase = '이미지 베이스(16진수)';
+  SProjectAppType = '응용 프로그램 형식';
+  SProjectAppTypeSource = '소스의 $APPTYPE';
+  SProjectAppTypeConsole = '콘솔';
+  SProjectPageForms = '폼';
+  SProjectMainForm = '주 폼';
+  SProjectAutoCreateForms = '자동 생성할 폼';
   SProjectPageBuildEvents = '빌드 이벤트';
   SProjectPreBuild = '빌드 전 명령';
   SProjectPostBuild = '빌드 후 명령';
@@ -715,7 +728,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..680] of TResStringItem = (
+  IdeStringItems: array[0..693] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1241,6 +1254,19 @@ const
     (Res: @SProjectRunFolder; Name: 'SProjectRunFolder'),
     (Res: @SProjectEnvironment; Name: 'SProjectEnvironment'),
     (Res: @SLogRunHostMissing; Name: 'SLogRunHostMissing'),
+    (Res: @SProjectMessages; Name: 'SProjectMessages'),
+    (Res: @SProjectMessageDefault; Name: 'SProjectMessageDefault'),
+    (Res: @SProjectMessageOff; Name: 'SProjectMessageOff'),
+    (Res: @SProjectMessageError; Name: 'SProjectMessageError'),
+    (Res: @SProjectWarningsAsErrors; Name: 'SProjectWarningsAsErrors'),
+    (Res: @SProjectWritableConstants; Name: 'SProjectWritableConstants'),
+    (Res: @SProjectImageBase; Name: 'SProjectImageBase'),
+    (Res: @SProjectAppType; Name: 'SProjectAppType'),
+    (Res: @SProjectAppTypeSource; Name: 'SProjectAppTypeSource'),
+    (Res: @SProjectAppTypeConsole; Name: 'SProjectAppTypeConsole'),
+    (Res: @SProjectPageForms; Name: 'SProjectPageForms'),
+    (Res: @SProjectMainForm; Name: 'SProjectMainForm'),
+    (Res: @SProjectAutoCreateForms; Name: 'SProjectAutoCreateForms'),
     (Res: @SProjectPageBuildEvents; Name: 'SProjectPageBuildEvents'),
     (Res: @SProjectPreBuild; Name: 'SProjectPreBuild'),
     (Res: @SProjectPostBuild; Name: 'SProjectPostBuild'),

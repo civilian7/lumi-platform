@@ -103,8 +103,16 @@ var
   ProjectRangeChecks, ProjectOverflowChecks, ProjectIOChecks, ProjectStackChecks, ProjectAssertions: Boolean;
   ProjectHideHints, ProjectHideWarnings: Boolean;
   ProjectDisabledMessages: TStringArray;
+  { Delphi's Hints and Warnings set to Error ("warningsAsErrors": the message numbers; the compiler has no switch for
+    one message, so lumi makes such a warning or hint an error as it takes it, and the build fails) }
+  ProjectWarningsAsErrors: TStringArray;
   ProjectMapFile, ProjectStripSymbols: Boolean;
   ProjectStackSize: Integer;
+  { Delphi's Compiling > Writable typed constants off ("constantsReadOnly": -Sj-); Linking > Image base ("imageBase",
+    hexadecimal: -WB) and the application's type ("appType": console -WC, gui -WG; none: the program's own $APPTYPE,
+    a console one without it - the compiler's, not Delphi's GUI) }
+  ProjectConstantsReadOnly: Boolean;
+  ProjectImageBase, ProjectAppType: string;
   { lumi.json "runtimePackages" (Delphi's Link with runtime packages): on, the program on the platform's packages
     (bin's .fpl); off - the default - every unit linked in, one .exe }
   ProjectRuntimePackages: Boolean;
@@ -115,10 +123,41 @@ var
   { the build events' output lines (lumi.json "preBuild" / "postBuild"), for the report: the IDE's Messages }
   EventOutput: TStringArray;
 
+{ the compiler's number of a message ("(5024) Parameter ..."; LUMI0010 is its 5023, a unit not used) }
+function MessageNumber(const ACode, AMessage: string): string;
+begin
+  Result := '';
+  if ACode = 'LUMI0010' then
+    Exit('5023');
+  if AMessage.StartsWith('(') and (Pos(')', AMessage) > 2) then
+    Result := Copy(AMessage, 2, Pos(')', AMessage) - 2);
+end;
+
 procedure AddDiag(const AFile: string; ALine, ACol: Integer; const ASeverity, ACode, AMessage: string);
 var
   N: Integer;
 begin
+  { a warning or hint the project makes an error: an error, never hidden }
+  var Severity := ASeverity;
+  if (Severity = 'warning') or (Severity = 'hint') or (Severity = 'note') or (Severity = 'unused') then
+  begin
+    var Number := MessageNumber(ACode, AMessage);
+    for var Wanted in ProjectWarningsAsErrors do
+      if (Number <> '') and (StrToIntDef(Trim(Wanted), -1) = StrToIntDef(Number, -2)) then
+        Severity := 'error';
+  end;
+  if Severity = 'error' then
+  begin
+    N := Length(Diags);
+    SetLength(Diags, N + 1);
+    Diags[N].FileName := AFile;
+    Diags[N].Line := ALine;
+    Diags[N].Col := ACol;
+    Diags[N].Severity := Severity;
+    Diags[N].Code := ACode;
+    Diags[N].Message := AMessage;
+    Exit;
+  end;
   { the hints and warnings the project hides (Project Options > Hints and Warnings): the compiler's and the ones lumi
     makes of them (LUMI0010 a unit not used, LUMI0011 a hint) - not the project file's (LUMI0012) }
   if (ACode <> 'LUMI0012') and ((ProjectHideWarnings and (ASeverity = 'warning')) or
@@ -681,6 +720,22 @@ begin
         Args.Add('-Sa');
       if Length(ProjectDisabledMessages) > 0 then
         Args.Add('-vm' + string.Join(',', ProjectDisabledMessages));
+      if ProjectConstantsReadOnly then
+        Args.Add('-Sj-');
+      if ProjectAppType = 'console' then
+        Args.Add('-WC')
+      else if ProjectAppType = 'gui' then
+        Args.Add('-WG');
+      if ProjectImageBase <> '' then
+      begin
+        var HexOnly := True;
+        for var Character in ProjectImageBase do
+          HexOnly := HexOnly and CharInSet(Character, ['0'..'9', 'a'..'f', 'A'..'F']);
+        if HexOnly then
+          Args.Add('-WB' + ProjectImageBase)
+        else
+          AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0013', 'imageBase is not hexadecimal: ' + ProjectImageBase);
+      end;
       if ProjectMapFile then
         Args.Add('-Xm');
       if ProjectStripSymbols then
@@ -1885,6 +1940,10 @@ begin
   ProjectHideHints := JFlag(Project, 'hideHints', False);
   ProjectHideWarnings := JFlag(Project, 'hideWarnings', False);
   ProjectDisabledMessages := JStrings(Project, 'disabledMessages');
+  ProjectWarningsAsErrors := JStrings(Project, 'warningsAsErrors');
+  ProjectConstantsReadOnly := JFlag(Project, 'constantsReadOnly', False);
+  ProjectAppType := LowerCase(Trim(JStr(Project, 'appType')));
+  ProjectImageBase := Trim(JStr(Project, 'imageBase')).Replace('$', '').Replace('0x', '', [rfIgnoreCase]);
   ProjectMapFile := JFlag(Project, 'mapFile', False);
   ProjectStripSymbols := JFlag(Project, 'stripSymbols', False);
   ProjectStackSize := JNumber(Project, 'stackSize', 0);
@@ -2921,6 +2980,9 @@ begin
     StreamCompiler := False;
   end;
   if not Compiled then
+    Exit(False);
+  { a warning the project makes an error (warningsAsErrors): the compiler built, the build fails }
+  if ErrorCount > 0 then
     Exit(False);
   if SyntaxOnly then
     Exit(ErrorCount = 0);

@@ -55,14 +55,25 @@ type
     Optimization: Integer;
     RangeChecks, OverflowChecks, IOChecks, StackChecks, Assertions: Boolean;
     HideHints, HideWarnings: Boolean;
-    { the message numbers, ';' between them }
-    DisabledMessages: string;
+    { the message numbers, ';' between them: hidden, and made errors (Delphi's Error) }
+    DisabledMessages, WarningsAsErrors: string;
+    { Delphi's Writable typed constants off (lumi.json "constantsReadOnly") }
+    ConstantsReadOnly: Boolean;
+    { Linking: the image base (hexadecimal; none: the compiler's), the application's type ('' its source's $APPTYPE,
+      console, gui) }
+    ImageBase, AppType: string;
     MapFile, StripSymbols, RuntimePackages: Boolean;
     { d7studio's exception report: <program>.crash.txt on an unhandled exception (System.ExceptionReport) }
     ReportExceptions: Boolean;
     StackSize: Integer;
     { the build events (lumi.json "preBuild", "postBuild"): the commands, one a line (#10 between them) }
     PreBuild, PostBuild: string;
+  end;
+
+  { a form (or data module) of the project Project Options > Forms can create at the start: its unit, its class,
+    the unit's variable of it (Form1Instance) }
+  TProjectForm = record
+    UnitName, UnitFile, FormClass, Variable: string;
   end;
 
   { Delphi's Project Options > Debugger (lumi.json "runParameters", "runHost", "runFolder", "runEnvironment"): how

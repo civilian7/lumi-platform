@@ -120,6 +120,8 @@ function Install-RuntimeData([string]$Dir) {
   Copy-Item (Join-Path $Root 'source\ide\data\welcome.json') (Join-Path $Dir 'data\welcome.json') -Force
   Copy-Item (Join-Path $Root 'source\ide\data\templates.json') (Join-Path $Dir 'data\templates.json') -Force
   Copy-Item (Join-Path $Root 'source\ide\data\ide.css') (Join-Path $Dir 'data\ide.css') -Force
+  # the compiler's warnings and hints (Project Options > Hints and Warnings; tools\gen-compiler-messages.py)
+  Copy-Item (Join-Path $Root 'source\ide\data\compiler-messages.json') (Join-Path $Dir 'data\compiler-messages.json') -Force
   $highlighters = Join-Path $Dir 'Highlighters'
   # kept up to date (a new syntax definition, Lumi Form.json, has to reach a folder made before it)
   New-Item -ItemType Directory -Force $highlighters | Out-Null

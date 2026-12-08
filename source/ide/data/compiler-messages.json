@@ -1,0 +1,1372 @@
+[
+ {
+  "id": 2005,
+  "kind": "warning",
+  "text": "Comment level $1 found"
+ },
+ {
+  "id": 2008,
+  "kind": "note",
+  "text": "Ignored compiler switch \"$1\""
+ },
+ {
+  "id": 2009,
+  "kind": "warning",
+  "text": "Illegal compiler switch \"$1\""
+ },
+ {
+  "id": 2010,
+  "kind": "warning",
+  "text": "Misplaced global compiler switch, ignored"
+ },
+ {
+  "id": 2020,
+  "kind": "warning",
+  "text": "Macro contents are limited to 255 characters in length"
+ },
+ {
+  "id": 2024,
+  "kind": "warning",
+  "text": "User defined: $1"
+ },
+ {
+  "id": 2025,
+  "kind": "note",
+  "text": "User defined: $1"
+ },
+ {
+  "id": 2026,
+  "kind": "hint",
+  "text": "User defined: $1"
+ },
+ {
+  "id": 2030,
+  "kind": "warning",
+  "text": "Expanding of macros exceeds a depth of 16."
+ },
+ {
+  "id": 2031,
+  "kind": "warning",
+  "text": "Compiler switches are not supported in // styled comments"
+ },
+ {
+  "id": 2041,
+  "kind": "warning",
+  "text": "Unsupported switch \"$1\""
+ },
+ {
+  "id": 2042,
+  "kind": "warning",
+  "text": "Illegal compiler directive \"$1\""
+ },
+ {
+  "id": 2044,
+  "kind": "warning",
+  "text": "Unsupported application type: \"$1\""
+ },
+ {
+  "id": 2045,
+  "kind": "warning",
+  "text": "APPTYPE is not supported by the target OS"
+ },
+ {
+  "id": 2046,
+  "kind": "warning",
+  "text": "DESCRIPTION is not supported by the target OS"
+ },
+ {
+  "id": 2047,
+  "kind": "note",
+  "text": "VERSION is not supported by target OS"
+ },
+ {
+  "id": 2048,
+  "kind": "note",
+  "text": "VERSION only for exes or DLLs"
+ },
+ {
+  "id": 2049,
+  "kind": "warning",
+  "text": "Wrong format for VERSION directive \"$1\""
+ },
+ {
+  "id": 2051,
+  "kind": "warning",
+  "text": "ASM reader switch is not possible inside asm statement, \"$1\" will be effective only for next"
+ },
+ {
+  "id": 2054,
+  "kind": "warning",
+  "text": "Include environment \"$1\" not found in environment"
+ },
+ {
+  "id": 2056,
+  "kind": "warning",
+  "text": "Only one resource file is supported for this target"
+ },
+ {
+  "id": 2057,
+  "kind": "warning",
+  "text": "Macro support has been turned off"
+ },
+ {
+  "id": 2059,
+  "kind": "warning",
+  "text": "APPID is only supported for PalmOS"
+ },
+ {
+  "id": 2060,
+  "kind": "warning",
+  "text": "APPNAME is only supported for PalmOS"
+ },
+ {
+  "id": 2073,
+  "kind": "note",
+  "text": "APPTYPE is not supported by the target OS"
+ },
+ {
+  "id": 2075,
+  "kind": "warning",
+  "text": "SETPEFLAGS is not supported by the target OS"
+ },
+ {
+  "id": 2076,
+  "kind": "warning",
+  "text": "IMAGEBASE is not supported by the target OS"
+ },
+ {
+  "id": 2077,
+  "kind": "warning",
+  "text": "MINSTACKSIZE is not supported by the target OS"
+ },
+ {
+  "id": 2078,
+  "kind": "warning",
+  "text": "MAXSTACKSIZE is not supported by the target OS"
+ },
+ {
+  "id": 2081,
+  "kind": "warning",
+  "text": "PIC directive or switch ignored"
+ },
+ {
+  "id": 2082,
+  "kind": "warning",
+  "text": "The switch \"$1\" is not supported by the currently selected target"
+ },
+ {
+  "id": 2084,
+  "kind": "warning",
+  "text": "Framework-related options are only supported for Darwin/Mac OS X"
+ },
+ {
+  "id": 2086,
+  "kind": "warning",
+  "text": "Overriding name of \"main\" procedure multiple times, was previously set to \"$1\""
+ },
+ {
+  "id": 2087,
+  "kind": "warning",
+  "text": "Illegal identifier \"$1\" for $WARN directive"
+ },
+ {
+  "id": 2090,
+  "kind": "warning",
+  "text": "Directive \"$1\" is ignored for the current target platform"
+ },
+ {
+  "id": 2091,
+  "kind": "warning",
+  "text": "Current system codepage \"$1\" is not available for the compiler. Switching default codepage back to \"$2\"."
+ },
+ {
+  "id": 2092,
+  "kind": "warning",
+  "text": "SETPEOPTFLAGS is not supported by the target OS"
+ },
+ {
+  "id": 2096,
+  "kind": "warning",
+  "text": "The specified stack size is not within the valid range for the platform. Setting the stack size ignored."
+ },
+ {
+  "id": 2097,
+  "kind": "warning",
+  "text": "The specified HeapMax value is smaller than the HeapMin value. Setting HeapMax ignored."
+ },
+ {
+  "id": 2100,
+  "kind": "warning",
+  "text": "Specified syscall convention is not useable on this target"
+ },
+ {
+  "id": 2101,
+  "kind": "warning",
+  "text": "Invalid syscall convention specified"
+ },
+ {
+  "id": 2102,
+  "kind": "warning",
+  "text": "SETPEUSERVERSION is not supported by the target OS"
+ },
+ {
+  "id": 2103,
+  "kind": "warning",
+  "text": "SETPEOSVERSION is not supported by the target OS"
+ },
+ {
+  "id": 2104,
+  "kind": "warning",
+  "text": "SETPESUBSYSVERSION is not supported by the target OS"
+ },
+ {
+  "id": 2105,
+  "kind": "note",
+  "text": "Changed CPU type to be consistent with specified controller"
+ },
+ {
+  "id": 2114,
+  "kind": "warning",
+  "text": "Variable \"$1\" has align directive larger than system maximum alignment for variables"
+ },
+ {
+  "id": 2115,
+  "kind": "warning",
+  "text": "Local variable \"$1\" has align directive larger than system maximum alignment for local variables"
+ },
+ {
+  "id": 2121,
+  "kind": "note",
+  "text": "Variable \"$1\" has align directive larger than system maximum alignment for variables"
+ },
+ {
+  "id": 2122,
+  "kind": "note",
+  "text": "Local variable \"$1\" has align directive larger than system maximum alignment for local variables"
+ },
+ {
+  "id": 3005,
+  "kind": "warning",
+  "text": "Procedure type \"$1\" ignored"
+ },
+ {
+  "id": 3011,
+  "kind": "warning",
+  "text": "Relocatable DLL or executable $1 debug info does not work, disabled."
+ },
+ {
+  "id": 3018,
+  "kind": "warning",
+  "text": "Constructor should be public"
+ },
+ {
+  "id": 3019,
+  "kind": "warning",
+  "text": "Destructor should be public"
+ },
+ {
+  "id": 3020,
+  "kind": "note",
+  "text": "Class should have one destructor only"
+ },
+ {
+  "id": 3023,
+  "kind": "note",
+  "text": "The object \"$1\" has no VMT"
+ },
+ {
+  "id": 3031,
+  "kind": "note",
+  "text": "Values in enumeration types have to be ascending"
+ },
+ {
+  "id": 3036,
+  "kind": "warning",
+  "text": "Range check error while evaluating constants"
+ },
+ {
+  "id": 3042,
+  "kind": "warning",
+  "text": "Use extended syntax of NEW and DISPOSE for instances of objects"
+ },
+ {
+  "id": 3043,
+  "kind": "warning",
+  "text": "Use of NEW or DISPOSE for untyped pointers is meaningless"
+ },
+ {
+  "id": 3057,
+  "kind": "warning",
+  "text": "An inherited method is hidden by \"$1\""
+ },
+ {
+  "id": 3060,
+  "kind": "warning",
+  "text": "Stored property directive is not yet implemented"
+ },
+ {
+  "id": 3094,
+  "kind": "warning",
+  "text": "Unknown procedure directive had to be ignored: \"$1\""
+ },
+ {
+  "id": 3100,
+  "kind": "warning",
+  "text": "Virtual methods are used without a constructor in \"$1\""
+ },
+ {
+  "id": 3123,
+  "kind": "note",
+  "text": "\"$1\" not yet supported inside inline procedure/function"
+ },
+ {
+  "id": 3124,
+  "kind": "hint",
+  "text": "Inlining disabled"
+ },
+ {
+  "id": 3126,
+  "kind": "hint",
+  "text": "Maybe pointer dereference is missing?"
+ },
+ {
+  "id": 3141,
+  "kind": "warning",
+  "text": "String \"$1\" is longer than \"$2\""
+ },
+ {
+  "id": 3149,
+  "kind": "warning",
+  "text": "Don't load OBJPAS unit manually, use {$mode objfpc} or {$mode delphi} instead"
+ },
+ {
+  "id": 3168,
+  "kind": "warning",
+  "text": "Procedure named \"$1\" not found that is suitable for implementing the $2.$3"
+ },
+ {
+  "id": 3175,
+  "kind": "warning",
+  "text": "Some fields coming before \"$1\" were not initialized"
+ },
+ {
+  "id": 3177,
+  "kind": "warning",
+  "text": "Some fields coming after \"$1\" were not initialized"
+ },
+ {
+  "id": 3182,
+  "kind": "warning",
+  "text": "Overriding calling convention \"$1\" with \"$2\""
+ },
+ {
+  "id": 3186,
+  "kind": "warning",
+  "text": "Use of unsupported feature!"
+ },
+ {
+  "id": 3187,
+  "kind": "hint",
+  "text": "C arrays are passed by reference"
+ },
+ {
+  "id": 3189,
+  "kind": "hint",
+  "text": "Type \"$1\" redefinition"
+ },
+ {
+  "id": 3190,
+  "kind": "warning",
+  "text": "cdecl'ared functions have no high parameter"
+ },
+ {
+  "id": 3191,
+  "kind": "warning",
+  "text": "cdecl'ared functions do not support open strings"
+ },
+ {
+  "id": 3195,
+  "kind": "warning",
+  "text": "Calling convention directive ignored: \"$1\""
+ },
+ {
+  "id": 3211,
+  "kind": "warning",
+  "text": "Implicit uses of Variants unit"
+ },
+ {
+  "id": 3218,
+  "kind": "warning",
+  "text": "Overridden methods must have a related return type. This code may crash, it depends on a Delphi parser bug (\"$2\" is overridden by \"$1\" which has another return type)"
+ },
+ {
+  "id": 3226,
+  "kind": "warning",
+  "text": "Don't load LINEINFO unit manually, Use the -gl compiler switch instead"
+ },
+ {
+  "id": 3237,
+  "kind": "warning",
+  "text": "Register list is ignored for pure assembler routines"
+ },
+ {
+  "id": 3250,
+  "kind": "note",
+  "text": "Virtual method \"$1\" has a lower visibility ($2) than parent class $3 ($4)"
+ },
+ {
+  "id": 3270,
+  "kind": "hint",
+  "text": "Defining a new Objective-C root class. To derive from another root class (e.g., NSObject), specify it as the parent class."
+ },
+ {
+  "id": 3274,
+  "kind": "hint",
+  "text": "Inherited methods can only be overridden in Objective-C and Java, add \"override\" (inherited method defined in $1)."
+ },
+ {
+  "id": 3280,
+  "kind": "hint",
+  "text": "Replaced methods can only be reintroduced in Objective-C, add \"reintroduce\" (replaced method defined in $1)."
+ },
+ {
+  "id": 3326,
+  "kind": "warning",
+  "text": "Automatically generated property getter/setter $1 overrides the same-named getter/setter in class $2"
+ },
+ {
+  "id": 3327,
+  "kind": "warning",
+  "text": "Case mismatch between declared property getter/setter $1 and automatically constructed name $2, not changing declared name"
+ },
+ {
+  "id": 3338,
+  "kind": "warning",
+  "text": "Pointer type \"$1\" ignored"
+ },
+ {
+  "id": 3347,
+  "kind": "warning",
+  "text": "Operator overload hidden by internal operator: \"$1\" $2 \"$3\""
+ },
+ {
+  "id": 3353,
+  "kind": "warning",
+  "text": "Enumeration symbols can only have values in the range of -2^31 to 2^31-1"
+ },
+ {
+  "id": 3365,
+  "kind": "warning",
+  "text": "This property will not be published"
+ },
+ {
+  "id": 3369,
+  "kind": "warning",
+  "text": "Reducing Widechar set to single-byte AnsiChar set."
+ },
+ {
+  "id": 3375,
+  "kind": "warning",
+  "text": "Unaligned is useless here."
+ },
+ {
+  "id": 3376,
+  "kind": "warning",
+  "text": "Aligned is useless here."
+ },
+ {
+  "id": 3381,
+  "kind": "warning",
+  "text": "Method \"$1\" in WITH entry shadows an earlier method with the same name"
+ },
+ {
+  "id": 3439,
+  "kind": "hint",
+  "text": "`for parallel` needs a threading driver on this target - put `cthreads` first in the program uses clause"
+ },
+ {
+  "id": 3441,
+  "kind": "warning",
+  "text": "Field \"$1\" in WITH entry shadows an earlier field with the same name"
+ },
+ {
+  "id": 4014,
+  "kind": "warning",
+  "text": "Automatic type conversion from floating type to COMP which is an integer type"
+ },
+ {
+  "id": 4015,
+  "kind": "hint",
+  "text": "Use DIV instead to get an integer result"
+ },
+ {
+  "id": 4022,
+  "kind": "warning",
+  "text": "lo/hi(dword/qword) returns the upper/lower word/dword"
+ },
+ {
+  "id": 4035,
+  "kind": "hint",
+  "text": "Mixing signed expressions and longwords gives a 64 bit result"
+ },
+ {
+  "id": 4036,
+  "kind": "warning",
+  "text": "Mixing signed expressions and cardinals here may cause a range check error"
+ },
+ {
+  "id": 4040,
+  "kind": "warning",
+  "text": "Class types \"$1\" and \"$2\" are not related"
+ },
+ {
+  "id": 4043,
+  "kind": "warning",
+  "text": "String literal has more characters than short string length"
+ },
+ {
+  "id": 4044,
+  "kind": "warning",
+  "text": "Comparison might be always false due to range of constant and expression"
+ },
+ {
+  "id": 4045,
+  "kind": "warning",
+  "text": "Comparison might be always true due to range of constant and expression"
+ },
+ {
+  "id": 4046,
+  "kind": "warning",
+  "text": "Constructing a class \"$1\" with abstract method \"$2\""
+ },
+ {
+  "id": 4047,
+  "kind": "hint",
+  "text": "The left operand of the IN operator should be byte sized"
+ },
+ {
+  "id": 4048,
+  "kind": "warning",
+  "text": "Type size mismatch, possible loss of data / range check error"
+ },
+ {
+  "id": 4049,
+  "kind": "hint",
+  "text": "Type size mismatch, possible loss of data / range check error"
+ },
+ {
+  "id": 4055,
+  "kind": "hint",
+  "text": "Conversion between ordinals and pointers is not portable"
+ },
+ {
+  "id": 4056,
+  "kind": "warning",
+  "text": "Conversion between ordinals and pointers is not portable"
+ },
+ {
+  "id": 4059,
+  "kind": "warning",
+  "text": "Converting constant real value to double for C variable argument, add explicit typecast to prevent this."
+ },
+ {
+  "id": 4066,
+  "kind": "warning",
+  "text": "Arithmetic \"$1\" on untyped pointer is unportable to {$T+}, suggest typecast"
+ },
+ {
+  "id": 4079,
+  "kind": "hint",
+  "text": "Converting the operands to \"$1\" before doing the add could prevent overflow errors."
+ },
+ {
+  "id": 4080,
+  "kind": "hint",
+  "text": "Converting the operands to \"$1\" before doing the subtract could prevent overflow errors."
+ },
+ {
+  "id": 4081,
+  "kind": "hint",
+  "text": "Converting the operands to \"$1\" before doing the multiply could prevent overflow errors."
+ },
+ {
+  "id": 4082,
+  "kind": "warning",
+  "text": "Converting pointers to signed integers may result in wrong comparison results and range errors, use an unsigned type instead."
+ },
+ {
+  "id": 4090,
+  "kind": "warning",
+  "text": "Converting 0 to NIL"
+ },
+ {
+  "id": 4095,
+  "kind": "warning",
+  "text": "Coerced univ parameter type in procedural variable may cause crash or memory corruption: $1 to $2"
+ },
+ {
+  "id": 4104,
+  "kind": "warning",
+  "text": "Implicit string type conversion from \"$1\" to \"$2\""
+ },
+ {
+  "id": 4105,
+  "kind": "warning",
+  "text": "Implicit string type conversion with potential data loss from \"$1\" to \"$2\""
+ },
+ {
+  "id": 4108,
+  "kind": "warning",
+  "text": "Unicode constant cast with potential data loss"
+ },
+ {
+  "id": 4110,
+  "kind": "warning",
+  "text": "Range check error while evaluating constants ($1 must be between $2 and $3)"
+ },
+ {
+  "id": 4122,
+  "kind": "warning",
+  "text": "Creating an instance of abstract class \"$1\""
+ },
+ {
+  "id": 4125,
+  "kind": "warning",
+  "text": "The first value of a set constructur range is greater then the second value, so the range describes an empty set."
+ },
+ {
+  "id": 4130,
+  "kind": "warning",
+  "text": "The length of the constant string (length is $1) must be equal to the number of array elements ($2 elements)"
+ },
+ {
+  "id": 4141,
+  "kind": "hint",
+  "text": "SwapValues on \"$1\" is not an in-place swap: it uses a temporary and calls the getter and setter of each property operand"
+ },
+ {
+  "id": 5003,
+  "kind": "hint",
+  "text": "Identifier already defined in $1 at line $2"
+ },
+ {
+  "id": 5014,
+  "kind": "warning",
+  "text": "Label not defined \"$1\""
+ },
+ {
+  "id": 5023,
+  "kind": "hint",
+  "text": "Unit \"$1\" not used in $2"
+ },
+ {
+  "id": 5024,
+  "kind": "hint",
+  "text": "Parameter \"$1\" not used"
+ },
+ {
+  "id": 5025,
+  "kind": "note",
+  "text": "Local variable \"$1\" not used"
+ },
+ {
+  "id": 5026,
+  "kind": "hint",
+  "text": "Value parameter \"$1\" is assigned but never used"
+ },
+ {
+  "id": 5027,
+  "kind": "note",
+  "text": "Local variable \"$1\" is assigned but never used"
+ },
+ {
+  "id": 5028,
+  "kind": "hint",
+  "text": "Local $1 \"$2\" is not used"
+ },
+ {
+  "id": 5029,
+  "kind": "note",
+  "text": "Private field \"$1.$2\" is never used"
+ },
+ {
+  "id": 5030,
+  "kind": "note",
+  "text": "Private field \"$1.$2\" is assigned but never used"
+ },
+ {
+  "id": 5031,
+  "kind": "note",
+  "text": "Private method \"$1.$2\" never used"
+ },
+ {
+  "id": 5033,
+  "kind": "warning",
+  "text": "Function result does not seem to be set"
+ },
+ {
+  "id": 5036,
+  "kind": "warning",
+  "text": "Local variable \"$1\" does not seem to be initialized"
+ },
+ {
+  "id": 5037,
+  "kind": "warning",
+  "text": "Variable \"$1\" does not seem to be initialized"
+ },
+ {
+  "id": 5039,
+  "kind": "hint",
+  "text": "Found declaration: $1"
+ },
+ {
+  "id": 5043,
+  "kind": "warning",
+  "text": "Symbol \"$1\" is deprecated"
+ },
+ {
+  "id": 5044,
+  "kind": "warning",
+  "text": "Symbol \"$1\" is not portable"
+ },
+ {
+  "id": 5055,
+  "kind": "warning",
+  "text": "Symbol \"$1\" is not implemented"
+ },
+ {
+  "id": 5057,
+  "kind": "hint",
+  "text": "Local variable \"$1\" does not seem to be initialized"
+ },
+ {
+  "id": 5058,
+  "kind": "hint",
+  "text": "Variable \"$1\" does not seem to be initialized"
+ },
+ {
+  "id": 5059,
+  "kind": "warning",
+  "text": "Function result variable does not seem to be initialized"
+ },
+ {
+  "id": 5060,
+  "kind": "hint",
+  "text": "Function result variable does not seem to be initialized"
+ },
+ {
+  "id": 5061,
+  "kind": "warning",
+  "text": "Variable \"$1\" read but nowhere assigned"
+ },
+ {
+  "id": 5062,
+  "kind": "hint",
+  "text": "Found abstract method: $1"
+ },
+ {
+  "id": 5063,
+  "kind": "warning",
+  "text": "Symbol \"$1\" is experimental"
+ },
+ {
+  "id": 5064,
+  "kind": "warning",
+  "text": "Forward declaration \"$1\" not resolved, assumed external"
+ },
+ {
+  "id": 5065,
+  "kind": "warning",
+  "text": "Symbol \"$1\" is belongs to a library"
+ },
+ {
+  "id": 5066,
+  "kind": "warning",
+  "text": "Symbol \"$1\" is deprecated: \"$2\""
+ },
+ {
+  "id": 5071,
+  "kind": "note",
+  "text": "Private type \"$1.$2\" never used"
+ },
+ {
+  "id": 5072,
+  "kind": "note",
+  "text": "Private const \"$1.$2\" never used"
+ },
+ {
+  "id": 5073,
+  "kind": "note",
+  "text": "Private property \"$1.$2\" never used"
+ },
+ {
+  "id": 5074,
+  "kind": "warning",
+  "text": "Unit \"$1\" is deprecated"
+ },
+ {
+  "id": 5075,
+  "kind": "warning",
+  "text": "Unit \"$1\" is deprecated: \"$2\""
+ },
+ {
+  "id": 5076,
+  "kind": "warning",
+  "text": "Unit \"$1\" is not portable"
+ },
+ {
+  "id": 5077,
+  "kind": "warning",
+  "text": "Unit \"$1\" is belongs to a library"
+ },
+ {
+  "id": 5078,
+  "kind": "warning",
+  "text": "Unit \"$1\" is not implemented"
+ },
+ {
+  "id": 5079,
+  "kind": "warning",
+  "text": "Unit \"$1\" is experimental"
+ },
+ {
+  "id": 5084,
+  "kind": "warning",
+  "text": "Possible library conflict: symbol \"$1\" from library \"$2\" also found in library \"$3\""
+ },
+ {
+  "id": 5089,
+  "kind": "warning",
+  "text": "Local variable \"$1\" of a managed type does not seem to be initialized"
+ },
+ {
+  "id": 5090,
+  "kind": "warning",
+  "text": "Variable \"$1\" of a managed type does not seem to be initialized"
+ },
+ {
+  "id": 5091,
+  "kind": "hint",
+  "text": "Local variable \"$1\" of a managed type does not seem to be initialized"
+ },
+ {
+  "id": 5092,
+  "kind": "hint",
+  "text": "Variable \"$1\" of a managed type does not seem to be initialized"
+ },
+ {
+  "id": 5093,
+  "kind": "warning",
+  "text": "Function result variable of a managed type does not seem to be initialized"
+ },
+ {
+  "id": 5094,
+  "kind": "hint",
+  "text": "Function result variable of a managed type does not seem to be initialized"
+ },
+ {
+  "id": 5095,
+  "kind": "warning",
+  "text": "Duplicate identifier \"$1\""
+ },
+ {
+  "id": 5103,
+  "kind": "warning",
+  "text": "Helpers \"$1\" and \"$2\" both provide \"$3\", the one in \"$1\" is used"
+ },
+ {
+  "id": 5104,
+  "kind": "warning",
+  "text": "Helper \"$1\" provides \"$2\", Delphi would use the member of \"$3\": only the last helper (\"$4\") is active there"
+ },
+ {
+  "id": 5105,
+  "kind": "hint",
+  "text": "Property \"$1\" is published again from \"$2\"; a helper of \"$2\" in scope gives it type \"$3\""
+ },
+ {
+  "id": 6016,
+  "kind": "warning",
+  "text": "Possible illegal call of constructor or destructor"
+ },
+ {
+  "id": 6017,
+  "kind": "note",
+  "text": "Inefficient code"
+ },
+ {
+  "id": 6018,
+  "kind": "warning",
+  "text": "Unreachable code"
+ },
+ {
+  "id": 6041,
+  "kind": "warning",
+  "text": "Parameters size exceeds limit for certain cpu's"
+ },
+ {
+  "id": 6042,
+  "kind": "warning",
+  "text": "Local variable size exceed limit for certain cpu's"
+ },
+ {
+  "id": 6048,
+  "kind": "hint",
+  "text": "Inherited call to abstract method ignored"
+ },
+ {
+  "id": 6058,
+  "kind": "note",
+  "text": "Call to subroutine \"$1\" marked as inline is not inlined"
+ },
+ {
+  "id": 6060,
+  "kind": "warning",
+  "text": "Case statement does not handle all possible cases"
+ },
+ {
+  "id": 6061,
+  "kind": "warning",
+  "text": "The current subroutine \"$1\" cannot be compiled for the target CPU, creating dummy"
+ },
+ {
+  "id": 6062,
+  "kind": "warning",
+  "text": "The target CPU does not support preserving the registers in subroutine \"$1\""
+ },
+ {
+  "id": 7018,
+  "kind": "warning",
+  "text": "Possible error in object field handling"
+ },
+ {
+  "id": 7029,
+  "kind": "warning",
+  "text": "Fwait can cause emulation problems with emu387"
+ },
+ {
+  "id": 7030,
+  "kind": "warning",
+  "text": "$1 without operand translated into $1P"
+ },
+ {
+  "id": 7031,
+  "kind": "warning",
+  "text": "ENTER instruction is not supported by Linux kernel"
+ },
+ {
+  "id": 7032,
+  "kind": "warning",
+  "text": "Calling an overload function in assembler"
+ },
+ {
+  "id": 7039,
+  "kind": "hint",
+  "text": "$1 translated to $2"
+ },
+ {
+  "id": 7040,
+  "kind": "warning",
+  "text": "$1 is associated to an overloaded function"
+ },
+ {
+  "id": 7043,
+  "kind": "warning",
+  "text": "Procedures cannot return any value in asm code"
+ },
+ {
+  "id": 7046,
+  "kind": "warning",
+  "text": "Size suffix and destination or source size do not match"
+ },
+ {
+  "id": 7052,
+  "kind": "warning",
+  "text": "Constant with symbol $1 for address which is not on a pointer"
+ },
+ {
+  "id": 7058,
+  "kind": "warning",
+  "text": "NEAR ignored"
+ },
+ {
+  "id": 7059,
+  "kind": "warning",
+  "text": "FAR ignored"
+ },
+ {
+  "id": 7066,
+  "kind": "warning",
+  "text": "Modulo not supported"
+ },
+ {
+  "id": 7072,
+  "kind": "warning",
+  "text": "Identifier $1 supposed external"
+ },
+ {
+  "id": 7079,
+  "kind": "warning",
+  "text": "32 bit constant created for address"
+ },
+ {
+  "id": 7080,
+  "kind": "note",
+  "text": ".align is target specific, use .balign or .p2align"
+ },
+ {
+  "id": 7093,
+  "kind": "warning",
+  "text": "ALIGN not supported"
+ },
+ {
+  "id": 7098,
+  "kind": "warning",
+  "text": "No size specified and unable to determine the size of the operands, using DWORD as default"
+ },
+ {
+  "id": 7101,
+  "kind": "warning",
+  "text": "No size specified and unable to determine the size of the operands, using BYTE as default"
+ },
+ {
+  "id": 7102,
+  "kind": "warning",
+  "text": "Use of $1 for parameters invalid here"
+ },
+ {
+  "id": 7103,
+  "kind": "warning",
+  "text": "Use of $1 is not compatible with regcall convention"
+ },
+ {
+  "id": 7104,
+  "kind": "warning",
+  "text": "Use of $1 is not recommended for local variable access"
+ },
+ {
+  "id": 7105,
+  "kind": "warning",
+  "text": "Use of $1, access may cause a crash or value may be lost"
+ },
+ {
+  "id": 7110,
+  "kind": "warning",
+  "text": "@GOTPCREL is useless and potentially dangerous for local symbols"
+ },
+ {
+  "id": 7111,
+  "kind": "warning",
+  "text": "Constant with general purpose segment register"
+ },
+ {
+  "id": 7119,
+  "kind": "warning",
+  "text": "Exported/global symbols should be accessed via the GOT"
+ },
+ {
+  "id": 7120,
+  "kind": "warning",
+  "text": "Check size of memory operand \"$1\""
+ },
+ {
+  "id": 7121,
+  "kind": "warning",
+  "text": "Check size of memory operand \"$1: memory-operand-size is $2 bits, but expected [$3 bits]\""
+ },
+ {
+  "id": 7122,
+  "kind": "warning",
+  "text": "Check size of memory operand \"$1: memory-operand-size is $2 bits, but expected [$3 bits + $4 byte offset]\""
+ },
+ {
+  "id": 7123,
+  "kind": "warning",
+  "text": "Check \"$1: offset of memory operand is negative \"$2 byte\""
+ },
+ {
+  "id": 7124,
+  "kind": "warning",
+  "text": "Check \"$1: size of memory operand is empty, but es exists different definitions of the memory size =>> map to $2 (smallest option)\""
+ },
+ {
+  "id": 7130,
+  "kind": "warning",
+  "text": "No size specified and unable to determine the size of the constant, using BYTE as default"
+ },
+ {
+  "id": 7131,
+  "kind": "warning",
+  "text": "No size specified and unable to determine the size of the constant, using WORD as default"
+ },
+ {
+  "id": 7133,
+  "kind": "warning",
+  "text": "Reference is not valid here (expected \"$1\")"
+ },
+ {
+  "id": 7136,
+  "kind": "warning",
+  "text": "Instruction \"POP CS\" is not portable (it only works on 8086 and 8088 CPUs)"
+ },
+ {
+  "id": 7140,
+  "kind": "warning",
+  "text": "Multiple segment overrides (only the last one will take effect)"
+ },
+ {
+  "id": 7141,
+  "kind": "warning",
+  "text": "Segment base $1 will be generated, but is ignored by the CPU in 64 bit mode"
+ },
+ {
+  "id": 8027,
+  "kind": "note",
+  "text": "Change of bind type of symbol $1 from $2 to $3 after use"
+ },
+ {
+  "id": 8028,
+  "kind": "hint",
+  "text": "Change of bind type of symbol $1 from $2 to $3 after use"
+ },
+ {
+  "id": 9000,
+  "kind": "warning",
+  "text": "Source operating system redefined"
+ },
+ {
+  "id": 9011,
+  "kind": "warning",
+  "text": "Object $1 not found, Linking may fail !"
+ },
+ {
+  "id": 9012,
+  "kind": "warning",
+  "text": "Library $1 not found, Linking may fail !"
+ },
+ {
+  "id": 9033,
+  "kind": "note",
+  "text": "File \"$1\" not found for backquoted cat command"
+ },
+ {
+  "id": 9034,
+  "kind": "warning",
+  "text": "\"$1\" not found, this will probably cause a linking failure"
+ },
+ {
+  "id": 9201,
+  "kind": "warning",
+  "text": "Object file \"$1\" contains 32 bit absolute relocation to symbol \"$2\"."
+ },
+ {
+  "id": 9208,
+  "kind": "warning",
+  "text": "Program \"$1\" uses experimental CheckPointer option"
+ },
+ {
+  "id": 9223,
+  "kind": "warning",
+  "text": "Internal linker in cross-endian configuration is work in progress"
+ },
+ {
+  "id": 10023,
+  "kind": "warning",
+  "text": "Unit $1 was not found but $2 exists"
+ },
+ {
+  "id": 10025,
+  "kind": "warning",
+  "text": "Compiling the system unit requires the -Us switch"
+ },
+ {
+  "id": 10040,
+  "kind": "warning",
+  "text": "Can't recompile unit $1, but found modified include files"
+ },
+ {
+  "id": 10071,
+  "kind": "warning",
+  "text": "Unsupported esp-idf version"
+ },
+ {
+  "id": 11001,
+  "kind": "warning",
+  "text": "Only one source file supported, changing source file to compile from \"$1\" into \"$2\""
+ },
+ {
+  "id": 11002,
+  "kind": "warning",
+  "text": "DEF file can be created only for OS/2"
+ },
+ {
+  "id": 11005,
+  "kind": "note",
+  "text": "No option inside $1 config file"
+ },
+ {
+  "id": 11007,
+  "kind": "hint",
+  "text": "-? writes help pages"
+ },
+ {
+  "id": 11011,
+  "kind": "warning",
+  "text": "Target is already set to: $1"
+ },
+ {
+  "id": 11012,
+  "kind": "warning",
+  "text": "Shared libs not supported on DOS platform, reverting to static"
+ },
+ {
+  "id": 11016,
+  "kind": "warning",
+  "text": "Debug information generation is not supported by this executable"
+ },
+ {
+  "id": 11017,
+  "kind": "hint",
+  "text": "Try recompiling with -dGDB"
+ },
+ {
+  "id": 11018,
+  "kind": "warning",
+  "text": "You are using the obsolete switch $1"
+ },
+ {
+  "id": 11019,
+  "kind": "warning",
+  "text": "You are using the obsolete switch $1, please use $2"
+ },
+ {
+  "id": 11020,
+  "kind": "note",
+  "text": "Switching assembler to default source writing assembler"
+ },
+ {
+  "id": 11021,
+  "kind": "warning",
+  "text": "Assembler output selected \"$1\" is not compatible with \"$2\""
+ },
+ {
+  "id": 11022,
+  "kind": "warning",
+  "text": "\"$1\" assembler use forced"
+ },
+ {
+  "id": 11030,
+  "kind": "hint",
+  "text": "Start of reading config file $1"
+ },
+ {
+  "id": 11031,
+  "kind": "hint",
+  "text": "End of reading config file $1"
+ },
+ {
+  "id": 11041,
+  "kind": "warning",
+  "text": "Assembler output selected \"$1\" cannot generate debug info, debugging disabled"
+ },
+ {
+  "id": 11042,
+  "kind": "warning",
+  "text": "Use of ppc386.cfg is deprecated, please use fpc.cfg instead"
+ },
+ {
+  "id": 11046,
+  "kind": "note",
+  "text": "DWARF debug information cannot be used with smart linking on this target, switching to static linking"
+ },
+ {
+  "id": 11047,
+  "kind": "warning",
+  "text": "Option \"$1\" is ignored for the current target platform."
+ },
+ {
+  "id": 11048,
+  "kind": "warning",
+  "text": "Disabling external debug information because it is unsupported for the selected target/debug format combination."
+ },
+ {
+  "id": 11049,
+  "kind": "note",
+  "text": "DWARF debug information cannot be used with smart linking with external assembler, disabling static library creation."
+ },
+ {
+  "id": 11053,
+  "kind": "warning",
+  "text": "The selected debug format is not supported on the current target, not changing the current setting"
+ },
+ {
+  "id": 11056,
+  "kind": "warning",
+  "text": "Smart linking requires external linker"
+ },
+ {
+  "id": 11058,
+  "kind": "warning",
+  "text": "Experimental CheckPointer option not enabled because it is incompatible with -Ur option."
+ },
+ {
+  "id": 11061,
+  "kind": "note",
+  "text": "The selected debug format is not supported by the internal linker, switching to external linking"
+ },
+ {
+  "id": 11065,
+  "kind": "warning",
+  "text": "Subtarget is already set to: $1"
+ },
+ {
+  "id": 11067,
+  "kind": "note",
+  "text": "Ignoring compiler executable suffix $1."
+ },
+ {
+  "id": 11068,
+  "kind": "note",
+  "text": "Switching assembler to default source writing assembler in cross-endian configuration"
+ },
+ {
+  "id": 11069,
+  "kind": "warning",
+  "text": "Unsupported memory model $1 for Win16 OS"
+ },
+ {
+  "id": 11070,
+  "kind": "note",
+  "text": "Setting memory model for Win16 system to \"large\""
+ },
+ {
+  "id": 11072,
+  "kind": "warning",
+  "text": "Using the external assembler \"$1\": the object is not the one the internal assembler of the product writes"
+ },
+ {
+  "id": 11073,
+  "kind": "warning",
+  "text": "Duplicate unit \"$1\" found in \"$2\" and \"$3\" under recursive search"
+ },
+ {
+  "id": 12004,
+  "kind": "warning",
+  "text": "No handler registered for whole program optimization section \"$2\" at line $1 of wpo feedback file, ignoring"
+ },
+ {
+  "id": 12012,
+  "kind": "warning",
+  "text": "Overriding previously read information for \"$1\" from feedback input file using information in section \"$2\""
+ },
+ {
+  "id": 13005,
+  "kind": "note",
+  "text": "Unit $1 is implicitly imported into package $2"
+ },
+ {
+  "id": 13028,
+  "kind": "warning",
+  "text": "Unit $1 is imported from indirectly required package $2"
+ }
+]

@@ -92,6 +92,12 @@ type
     procedure CleanProject(AUnitsOnly: Boolean);
     { lumi.json's main: the program file ('' without a project) }
     function ProjectMainFile: string;
+    { Project Options > Forms (Delphi's): the project's forms with a variable to create them in; the ones the main
+      program creates (Application.CreateForm, in its order: the first is the main form); the program's text with
+      AForms created instead (their units added to its uses when missing) }
+    function ProjectForms(const AFolder: string): TArray<TProjectForm>;
+    function AutoCreatedForms(const AProgramText: string): TArray<TProjectForm>;
+    function WithAutoCreatedForms(const AProgramText: string; const AForms: TArray<TProjectForm>): string;
     procedure SaveGroup;
     procedure OpenGroup(const AGroupFile: string);
     { a project folder (one with lumi.json) into the group - a group beside it made first when there is none }
@@ -647,6 +653,139 @@ begin
   end;
 end;
 
+function TIdeProject.ProjectForms(const AFolder: string): TArray<TProjectForm>;
+begin
+  Result := nil;
+  for var FormFile in Shell.SearchFiles('*.form', AFolder) do
+  begin
+    var UnitFile := ChangeFileExt(FormFile, '.pas');
+    if not FileExists(UnitFile) then
+      Continue;
+    { the class: "form Form1: TForm1 {" }
+    var FormClass := '';
+    for var Line in TFile.ReadAllLines(FormFile, TEncoding.UTF8) do
+    begin
+      var Trimmed := Trim(Line);
+      if Trimmed.StartsWith('form ') and (Pos(':', Trimmed) > 0) then
+      begin
+        FormClass := Trim(Copy(Trimmed, Pos(':', Trimmed) + 1, MaxInt));
+        if Pos(' ', FormClass) > 0 then
+          FormClass := Copy(FormClass, 1, Pos(' ', FormClass) - 1);
+        Break;
+      end;
+    end;
+    if FormClass = '' then
+      Continue;
+    { the unit's variable of that class ("Form1Instance: TForm1;"); none (a frame): not created at the start }
+    var Variable := '';
+    for var Line in Shell.UnitText(UnitFile).Split([#10]) do
+    begin
+      var Trimmed := Trim(Line);
+      var Colon := Pos(':', Trimmed);
+      if (Colon > 1) and SameText(Trim(Copy(Trimmed, Colon + 1, MaxInt)), FormClass + ';') and
+        IsValidIdent(Trim(Copy(Trimmed, 1, Colon - 1))) then
+      begin
+        Variable := Trim(Copy(Trimmed, 1, Colon - 1));
+        Break;
+      end;
+    end;
+    if Variable = '' then
+      Continue;
+    var Form := Default(TProjectForm);
+    Form.UnitName := ChangeFileExt(ExtractFileName(UnitFile), '');
+    Form.UnitFile := UnitFile;
+    Form.FormClass := FormClass;
+    Form.Variable := Variable;
+    Result := Result + [Form];
+  end;
+end;
+
+{ ALine's Application.CreateForm(TClass, Variable): the class, or '' }
+function CreatedFormClass(const ALine: string): string;
+begin
+  Result := '';
+  var Trimmed := Trim(ALine);
+  if not Trimmed.StartsWith('Application.CreateForm(', True) then
+    Exit;
+  var Inside := Copy(Trimmed, Length('Application.CreateForm(') + 1, MaxInt);
+  if Pos(',', Inside) > 1 then
+    Result := Trim(Copy(Inside, 1, Pos(',', Inside) - 1));
+end;
+
+function TIdeProject.AutoCreatedForms(const AProgramText: string): TArray<TProjectForm>;
+begin
+  Result := nil;
+  for var Line in AProgramText.Split([#10]) do
+    if CreatedFormClass(Line) <> '' then
+    begin
+      { the class and the variable (no unit: the program's uses has it already) }
+      var Form := Default(TProjectForm);
+      Form.FormClass := CreatedFormClass(Line);
+      var Inside := Trim(Line);
+      Inside := Copy(Inside, Pos(',', Inside) + 1, MaxInt);
+      Form.Variable := Trim(Copy(Inside, 1, Pos(')', Inside) - 1));
+      Result := Result + [Form];
+    end;
+end;
+
+function TIdeProject.WithAutoCreatedForms(const AProgramText: string; const AForms: TArray<TProjectForm>): string;
+begin
+  var Lines := TStringList.Create;
+  try
+    { the program's own line ends kept }
+    Lines.LineBreak := if AProgramText.Contains(#13#10) then #13#10 else #10;
+    Lines.Text := AProgramText;
+    { the place: the first CreateForm line (they go), else before Application.Run's line, else before "end." }
+    var At := -1;
+    for var Index := Lines.Count - 1 downto 0 do
+      if CreatedFormClass(Lines[Index]) <> '' then
+      begin
+        At := Index;
+        Lines.Delete(Index);
+      end;
+    if At < 0 then
+      for var Index := Lines.Count - 1 downto 0 do
+        if Lines[Index].Contains('Application.Run') then
+          At := Index;
+    if At < 0 then
+      for var Index := Lines.Count - 1 downto 0 do
+        if SameText(Trim(Lines[Index]), 'end.') then
+        begin
+          At := Index;
+          Break;
+        end;
+    if At < 0 then
+      At := Lines.Count;
+    for var Index := High(AForms) downto 0 do
+      Lines.Insert(At, '  Application.CreateForm(' + AForms[Index].FormClass + ', ' + AForms[Index].Variable + ');');
+    Result := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+  { the units in the program's uses: the first "uses ... ;" }
+  var UsesAt := Pos('uses', LowerCase(Result));
+  while (UsesAt > 0) and (((UsesAt > 1) and IsValidIdent('a' + Result[UsesAt - 1])) or
+    ((UsesAt + 4 <= Length(Result)) and IsValidIdent('a' + Result[UsesAt + 4]))) do
+    UsesAt := Pos('uses', LowerCase(Result), UsesAt + 4);
+  if UsesAt = 0 then
+    Exit;
+  var EndAt := Pos(';', Result, UsesAt);
+  if EndAt = 0 then
+    Exit;
+  var Listed := ',' + LowerCase(Copy(Result, UsesAt + 4, EndAt - UsesAt - 4)).Replace(' ', '').Replace(#13, '')
+    .Replace(#10, '') + ',';
+  var Added := '';
+  for var Form in AForms do
+    if (Form.UnitName <> '') and not Listed.Contains(',' + LowerCase(Form.UnitName) + ',') and
+      not Listed.Contains(',' + LowerCase(Form.UnitName) + 'in''') then
+    begin
+      Added := Added + ', ' + Form.UnitName;
+      Listed := Listed + LowerCase(Form.UnitName) + ',';
+    end;
+  if Added <> '' then
+    Insert(Added, Result, EndAt);
+end;
+
 function TIdeProject.ReadProjectApplication(const AFolder: string): TProjectApplication;
 begin
   Result := Default(TProjectApplication);
@@ -1027,6 +1166,17 @@ begin
       for var Index := 0 to Items.Count - 1 do
         Result.DisabledMessages := Result.DisabledMessages + (if Index > 0 then ';' else '') + Items.S[Index];
     end;
+    if Has('warningsAsErrors') then
+    begin
+      var Items := Doc('warningsAsErrors').A['warningsAsErrors'];
+      for var Index := 0 to Items.Count - 1 do
+        Result.WarningsAsErrors := Result.WarningsAsErrors + (if Index > 0 then ';' else '') + Items.S[Index];
+    end;
+    Result.ConstantsReadOnly := Flag('constantsReadOnly');
+    if Has('imageBase') then
+      Result.ImageBase := Doc('imageBase').S['imageBase'];
+    if Has('appType') then
+      Result.AppType := LowerCase(Doc('appType').S['appType']);
     Result.MapFile := Flag('mapFile');
     Result.StripSymbols := Flag('stripSymbols');
     Result.ReportExceptions := Flag('reportExceptions');
@@ -1364,6 +1514,13 @@ begin
         else if Doc.Contains(AName) then
           Doc.Remove(AName);
       end;
+    var SetText := procedure(const AName, AValue: string; ASame: Boolean)
+      begin
+        if (Explicit and not ASame) or (not Explicit and (Trim(AValue) <> '')) then
+          Doc.S[AName] := Trim(AValue)
+        else if Doc.Contains(AName) then
+          Doc.Remove(AName);
+      end;
     var SetItems := procedure(const AName: string; const AItems: TArray<string>; ASame: Boolean)
       begin
         if (Explicit and ASame) or (not Explicit and (Length(AItems) = 0)) then
@@ -1397,6 +1554,11 @@ begin
     SetFlag('hideWarnings', ADetails.HideWarnings, ADetails.HideWarnings = Base.HideWarnings);
     SetItems('disabledMessages', ListOf(ADetails.DisabledMessages),
       SameText(string.Join(';', ListOf(ADetails.DisabledMessages)), string.Join(';', ListOf(Base.DisabledMessages))));
+    SetItems('warningsAsErrors', ListOf(ADetails.WarningsAsErrors),
+      SameText(string.Join(';', ListOf(ADetails.WarningsAsErrors)), string.Join(';', ListOf(Base.WarningsAsErrors))));
+    SetFlag('constantsReadOnly', ADetails.ConstantsReadOnly, ADetails.ConstantsReadOnly = Base.ConstantsReadOnly);
+    SetText('imageBase', ADetails.ImageBase, SameText(Trim(ADetails.ImageBase), Trim(Base.ImageBase)));
+    SetText('appType', ADetails.AppType, SameText(ADetails.AppType, Base.AppType));
     SetFlag('mapFile', ADetails.MapFile, ADetails.MapFile = Base.MapFile);
     SetFlag('stripSymbols', ADetails.StripSymbols, ADetails.StripSymbols = Base.StripSymbols);
     SetFlag('reportExceptions', ADetails.ReportExceptions, ADetails.ReportExceptions = Base.ReportExceptions);

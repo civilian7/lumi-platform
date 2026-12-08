@@ -28,16 +28,6 @@ const
   UiWorkStopWait = 10000;
 
 type
-  { RunOnUiAndWait's question and its answer, handed over as a method (procedure of object): in a generic method a
-    generic class's method taken as a TProc, or a closure, does not compile where it is specialized
-    (docs/compiler-backlog.md, 2026-12-09) }
-  TUiAnswer<T> = class
-  public
-    Func: TFunc<T>;
-    Value: T;
-    procedure Ask;
-  end;
-
   TUiCalls = class
   strict private
     FAlive: IAliveToken;
@@ -53,9 +43,6 @@ type
     function Alive: Boolean;
 
     procedure RunOnUi(const AProc: TProc);
-    { AProc run on the main thread, the caller waiting; False (not run) when the owner is gone }
-    function RunOnUiWaiting(const AProc: TProc): Boolean;
-    function RunMethodOnUiWaiting(const AMethod: TThreadMethod): Boolean;
     function RunOnUiAndWait<T>(const AFunc: TFunc<T>; const ADefault: T): T;
     procedure RunInBackground(const AWork: TProc<ICancellationToken>; const ADone: TProc;
       const AError: TProc<Exception>);
@@ -123,69 +110,28 @@ begin
     TAsync.PostAlive(FAlive, AProc);
 end;
 
-procedure TUiAnswer<T>.Ask;
-begin
-  Value := Func();
-end;
-
-function TUiCalls.RunOnUiWaiting(const AProc: TProc): Boolean;
+function TUiCalls.RunOnUiAndWait<T>(const AFunc: TFunc<T>; const ADefault: T): T;
 var
   Token: IAliveToken;
-  Proc: TProc;
-  Ran: Boolean;
+  Func: TFunc<T>;
+  Answer: T;
 begin
-  Ran := False;
-  if Assigned(AProc) and FAlive.Alive then
+  Answer := ADefault;
+  if Assigned(AFunc) and FAlive.Alive then
     if OnUiThread then
-    begin
-      AProc();
-      Ran := True;
-    end
+      Answer := AFunc()
     else
     begin
       Token := FAlive;
-      Proc := AProc;
+      Func := AFunc;
       TThread.Synchronize(nil,
         procedure
         begin
           if Token.Alive then
-          begin
-            Proc();
-            Ran := True;
-          end;
+            Answer := Func();
         end);
     end;
-  Result := Ran;
-end;
-
-function TUiCalls.RunMethodOnUiWaiting(const AMethod: TThreadMethod): Boolean;
-var
-  Method: TThreadMethod;
-begin
-  Method := AMethod;
-  Result := RunOnUiWaiting(
-    procedure
-    begin
-      Method();
-    end);
-end;
-
-function TUiCalls.RunOnUiAndWait<T>(const AFunc: TFunc<T>; const ADefault: T): T;
-var
-  Answer: TUiAnswer<T>;
-begin
-  Result := ADefault;
-  if not Assigned(AFunc) then
-    Exit;
-
-  Answer := TUiAnswer<T>.Create;
-  try
-    Answer.Func := AFunc;
-    if RunMethodOnUiWaiting(Answer.Ask) then
-      Result := Answer.Value;
-  finally
-    Answer.Free;
-  end;
+  Result := Answer;
 end;
 
 procedure TUiCalls.RunInBackground(const AWork: TProc<ICancellationToken>; const ADone: TProc;

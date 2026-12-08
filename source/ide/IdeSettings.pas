@@ -1834,6 +1834,19 @@ end;
 procedure TIdeSettings.DefaultProjectOptionsDialog;
 begin
   ForceDirectories(Shell.DefaultProjectFolder);
+  { the defaults as a new project gets them: Debug and Release with their own values (Delphi's Default Options
+    shows them too), so what is changed here is what the next new project has }
+  var DefaultsFile := TPath.Combine(Shell.DefaultProjectFolder, 'lumi.json');
+  if Shell.ProjectArea.ProjectConfigurations(Shell.DefaultProjectFolder) = nil then
+  begin
+    var Seeded := ParseJsonObject(Shell.ProjectArea.NewProjectSettings(''));
+    try
+      Seeded.Remove('main');
+      TFile.WriteAllText(DefaultsFile, Seeded.ToJSON(False), TEncoding.UTF8);
+    finally
+      Seeded.Free;
+    end;
+  end;
   ProjectOptionsDialogFor(Shell.DefaultProjectFolder, PlainCaption(SRes(@SCmdProjectDefaultOptions)));
 end;
 
@@ -1856,6 +1869,9 @@ begin
       SRes(@SProjectPageVersionInfo), SRes(@SProjectPageDebugger), SRes(@SProjectPageForms)];
     for var Shown in [0, 1, 2, 3, 5, 6, 9, 7, 8, 4] do
     begin
+      { the defaults: no program, so no forms; running it (parameters, host) is one project's }
+      if Defaults and ((Shown = 9) or (Shown = 8)) then
+        Continue;
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
       Node.Text := Titles[Shown];
       Node.Hint := IntToStr(Shown);
@@ -1915,14 +1931,17 @@ begin
     var Edits: TArray<TEdit> := nil;
     for var Index := 0 to High(Captions) do
     begin
-      LabelOn(Holder.Pages[0], Captions[Index], 12 + Index * 58);
+      { the defaults: no main file (a new project's is its own) - the row not shown }
+      var Row := if Defaults then Index - 1 else Index;
+      if Row >= 0 then
+        LabelOn(Holder.Pages[0], Captions[Index], 12 + Row * 58);
       var Edit := TEdit.Create(Dialog);
       Edit.Parent := Holder.Pages[0];
       Edit.Text := Values[Index];
-      Edit.SetBounds(16, 34 + Index * 58, 460, 28);
+      Edit.SetBounds(16, 34 + Row * 58, 460, 28);
+      Edit.Visible := Row >= 0;
       Edits := Edits + [Edit];
     end;
-    Edits[0].Enabled := not Defaults;
     { Compiler: the defines, the optimization level, debug information, the run-time checks, assertions }
     LabelOn(Holder.Pages[1], SRes(@SProjectDefines), 12);
     var Defines := TEdit.Create(Dialog);
@@ -2222,8 +2241,8 @@ begin
     State.StackSize := StackSizeBox;
     State.PreBuild := PreBuildBox;
     State.PostBuild := PostBuildBox;
-    { the active configuration's values first (Delphi's) }
-    var ActiveName := Shell.ProjectArea.ActiveConfiguration(AFolder);
+    { the active configuration's values first (Delphi's); the defaults: every configuration's (Base) }
+    var ActiveName := if Defaults then '' else Shell.ProjectArea.ActiveConfiguration(AFolder);
     State.Shown := 0;
     for var Index := 1 to High(State.Names) do
       if SameText(State.Names[Index], ActiveName) then

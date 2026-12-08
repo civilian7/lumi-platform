@@ -135,7 +135,7 @@ type
     { debug.locals: The paused frame's local variables }
     function Locals: WideString; safecall;
     { debug.evaluate: Evaluate an expression in the paused program }
-    function Evaluate(const AExpr: WideString): WideString; safecall;
+    function Evaluate(const AExpr: WideString; ACalls: WordBool): WideString; safecall;
     { debug.setValue: Change a variable in the paused program }
     function SetValue(const AExpr, AValue: WideString): WideString; safecall;
     { debug.addWatch: Add a watch }

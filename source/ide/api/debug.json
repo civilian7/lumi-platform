@@ -22,6 +22,10 @@
         "properties": {
           "expr": {
             "type": "string"
+          },
+          "calls": {
+            "type": "boolean",
+            "description": "Call the program's routines the expression asks for (Box.Area(3), Query.RecordCount); off: variables only"
           }
         },
         "required": [

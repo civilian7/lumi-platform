@@ -202,6 +202,27 @@ for expr in ('Counter', 'Box.Title', 'Point.Y', 'Numbers[2]', 'Total', 'Nothing'
 check(results.get('Counter') == '41' and results.get('Box.Title') == "'box'" and results.get('Point.Y') == '20' and
       results.get('Numbers[2]') == '3' and results.get('Total') == '7' and str(results.get('Nothing')).startswith('error:') and results.get('List[1]') == '6',
       'debugger: evaluates names, fields, elements, globals of other units', results)
+# Evaluate with function calls: methods (from the object's own class), a getter property (Get + its name), a
+# field property, string arguments and results, a real result, a routine with a variable for its argument, the
+# RTL's methods; errors told; without "calls" nothing is called
+called = {}
+call_exprs = ('Box.Area(3)', 'Box.Doubled', 'Box.Wide', "Box.Caption('my ')", 'Box.Half', "Greeting('Kim', 2)",
+              'Twice(Box.Width)', 'Strings.Count', "Strings.IndexOf('beta')", 'Owner.ComponentCount', 'Box.Area(1, 2)',
+              'Box.Nope', 'Items.Count')
+for expr in call_exprs:
+    send({'cmd': 'eval', 'expr': expr, 'id': expr, 'calls': True})
+    answer = wait('value')
+    called[expr] = answer and (answer.get('value') if answer.get('ok') else 'error:' + answer.get('error', ''))
+expected = {'Box.Area(3)': '21', 'Box.Doubled': '14', 'Box.Wide': '7', "Box.Caption('my ')": "'my box'", 'Box.Half': '3.5',
+            "Greeting('Kim', 2)": "'hi Kim hi Kim '", 'Twice(Box.Width)': '14', 'Strings.Count': '2',
+            "Strings.IndexOf('beta')": '1', 'Owner.ComponentCount': '0', 'Items.Count': '1'}
+wrong_calls = {k: (called.get(k), v) for k, v in expected.items() if called.get(k) != v}
+check(not wrong_calls, 'debugger: Evaluate with function calls', wrong_calls or called)
+check(str(called.get('Box.Area(1, 2)')).startswith('error:') and 'takes 1' in called['Box.Area(1, 2)'] and
+      'no method or property' in str(called.get('Box.Nope')), 'debugger: a call that does not fit is told', called)
+send({'cmd': 'eval', 'expr': 'Box.Area(3)', 'id': 'nocalls'})
+nocalls = wait('value')
+check(nocalls and nocalls.get('ok') is False, 'debugger: no calls unless asked (tooltips)', nocalls)
 # the trees: a record's fields, an object's, a static and a dynamic array's elements, each with its expression
 members = {}
 for expr in ('Point', 'Box', 'Numbers', 'List', 'Count'):

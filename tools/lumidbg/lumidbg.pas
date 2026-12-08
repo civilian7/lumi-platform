@@ -10,7 +10,7 @@
 
   Commands: {"cmd":"break","file":"X.pas","line":12}  {"cmd":"clear","file":..,"line":..}  {"cmd":"continue"}
             {"cmd":"next"} (step over)  {"cmd":"step"} (step into)  {"cmd":"stack"}  {"cmd":"locals","frame":0}
-            {"cmd":"eval","expr":"Box.Title","frame":0,"id":..}  {"cmd":"members","expr":"Box","frame":0,"id":..}  {"cmd":"runto","file":..,"line":..}
+            {"cmd":"eval","expr":"Box.Title","frame":0,"id":..} ("calls": true - Box.Area(3), Query.RecordCount)  {"cmd":"members","expr":"Box","frame":0,"id":..}  {"cmd":"runto","file":..,"line":..}
             {"cmd":"set","expr":"Count","value":"5","id":..}  {"cmd":"out"}
             {"cmd":"watch","expr":"Counter"} (a data breakpoint: stops after a write)
             {"cmd":"call","routine":"Twice","args":[21],"id":..} (a routine of the program run on the stopped thread;
@@ -1252,13 +1252,26 @@ begin
   Emit(Event);
 end;
 
-procedure EmitValue(const AExpression: string; AFrame: Integer; const AId: string);
+function EvaluateCall(const AExpression: string; AFrame: Integer; const AId: string; out AItem: TVariable; out AError: string): Boolean;
+  forward;
+
+{ ACalls: Evaluate's "allow function calls" - what is not a variable may be a call into the program (a tooltip
+  never calls: it would run the program's code under the mouse) }
+procedure EmitValue(const AExpression: string; AFrame: Integer; const AId: string; ACalls: Boolean = False);
 begin
   EnsureVariables;
   var Registers: TRegisters;
   var Item: TVariable;
   var Error := 'no frame';
   var Ok := FrameRegisters(AFrame, Registers) and Variables.Evaluate(AExpression, Registers[16], Registers, Item, Error);
+  if not Ok and ACalls then
+  begin
+    var CallError: string;
+    Ok := EvaluateCall(AExpression, AFrame, AId, Item, CallError);
+    { the call's error when it was one (the routine was found); else the variable's }
+    if not Ok and (CallError <> '') and not CallError.StartsWith('no routine') then
+      Error := CallError;
+  end;
   var Event := JsonObjectOf(['event', 'value', 'expr', AExpression, 'id', AId, 'ok', Ok]);
   if Ok then
   begin
@@ -1612,6 +1625,123 @@ begin
   AValue := UInt64(Value);
 end;
 
+var
+  { memory of the program for the evaluator's calls: their strings and result slots. Never given back: a callee
+    may keep a string it was given (a constant one: its reference count -1) }
+  ArenaProcess: Cardinal;
+  ArenaNext, ArenaEnd: UInt64;
+
+function ArenaTake(ASize: Integer): UInt64;
+begin
+  Result := 0;
+  var Size := (UInt64(ASize) + 15) and not UInt64(15);
+  if (ArenaProcess <> ProcessId) or (ArenaNext + Size > ArenaEnd) then
+  begin
+    var Block := Max(UInt64(65536), Size);
+    var Base := UInt64(PtrUInt(VirtualAllocEx(Process, nil, Block, MEM_COMMIT or MEM_RESERVE, PAGE_READWRITE)));
+    if Base = 0 then
+      Exit;
+    ArenaProcess := ProcessId;
+    ArenaNext := Base;
+    ArenaEnd := Base + Block;
+  end;
+  Result := ArenaNext;
+  Inc(ArenaNext, Size);
+end;
+
+{ a constant string in the program (its reference count -1, as a literal's): its characters' address }
+function ProgramText(const AText: string; ACharSize: Integer): UInt64;
+begin
+  Result := 0;
+  var Bytes: TBytes;
+  if ACharSize = 1 then
+    Bytes := TEncoding.UTF8.GetBytes(AText)
+  else
+    Bytes := TEncoding.Unicode.GetBytes(AText);
+  var Count := Length(Bytes) div ACharSize;
+  { the header: code page, element size, (padding), reference count, length }
+  var Header: array[0..23] of Byte;
+  FillChar(Header, SizeOf(Header), 0);
+  PWord(@Header[0])^ := if ACharSize = 1 then 65001 else 1200;
+  PWord(@Header[2])^ := ACharSize;
+  PInt64(@Header[8])^ := -1;
+  PInt64(@Header[16])^ := Count;
+  var At := ArenaTake(24 + Length(Bytes) + 2);
+  if (At = 0) or not WriteMemory(At, @Header[0], 24) or ((Length(Bytes) > 0) and not WriteMemory(At + 24, @Bytes[0], Length(Bytes))) then
+    Exit;
+  var Ending: Word := 0;
+  WriteMemory(At + 24 + UInt64(Length(Bytes)), @Ending, 2);
+  Result := At + 24;
+end;
+
+{ Evaluate with function calls: the call an expression asks for, made in the program; its result as Evaluate shows
+  values (written to a slot of the program's and read as its type) }
+function EvaluateCall(const AExpression: string; AFrame: Integer; const AId: string; out AItem: TVariable; out AError: string): Boolean;
+begin
+  Result := False;
+  AItem := Default(TVariable);
+  AItem.Name := AExpression;
+  AItem.Expression := AExpression;
+  var Registers: TRegisters;
+  if not FrameRegisters(AFrame, Registers) then
+  begin
+    AError := 'no frame';
+    Exit;
+  end;
+  var Plan: TCallPlan;
+  if not Variables.PlanCall(AExpression, Registers[16], Registers, Plan, AError) then
+    Exit;
+  var Slot := ArenaTake(16);
+  if Slot = 0 then
+  begin
+    AError := 'no memory in the program';
+    Exit;
+  end;
+  var Zero: array[0..1] of UInt64;
+  FillChar(Zero, SizeOf(Zero), 0);
+  WriteMemory(Slot, @Zero[0], 16);
+  var Arguments: TArray<UInt64> := nil;
+  for var Index := 0 to High(Plan.Arguments) do
+  begin
+    { the hidden result's pointer: after Self in a method, first otherwise }
+    if (Plan.ResultKind = rkHidden) and (Index = Ord(Plan.HasSelf)) then
+      Arguments := Arguments + [Slot];
+    var Argument := Plan.Arguments[Index];
+    if Argument.IsText then
+    begin
+      var Made := ProgramText(Argument.Text, Argument.CharSize);
+      if (Made = 0) and (Argument.Text <> '') then
+      begin
+        AError := 'no memory in the program';
+        Exit;
+      end;
+      Arguments := Arguments + [if Argument.Text = '' then UInt64(0) else Made];
+    end
+    else
+      Arguments := Arguments + [Argument.Value];
+  end;
+  if (Plan.ResultKind = rkHidden) and (Length(Plan.Arguments) = Ord(Plan.HasSelf)) then
+    Arguments := Arguments + [Slot];
+  var Rax: UInt64;
+  var Xmm0: Double;
+  if not CallInProgram(AId, Plan.Address, Arguments, 5000, Rax, Xmm0, AError) then
+    Exit;
+  case Plan.ResultKind of
+    rkRegister:
+      WriteMemory(Slot, @Rax, 8);
+    rkFloat:
+      WriteMemory(Slot, @Xmm0, 8);
+  end;
+  if Plan.ResultKind = rkNone then
+    AItem.Value := '(no value)'
+  else
+  begin
+    AItem.Value := Variables.ValueAt(Plan.ResultType, Slot);
+    AItem.TypeName := Variables.TypeName(Plan.ResultType);
+  end;
+  Result := True;
+end;
+
 procedure HandleCommands;
 begin
   var Command := NextCommand;
@@ -1818,7 +1948,7 @@ begin
     else if Name = 'eval' then
     begin
       if Stopped then
-        EmitValue(Command.S['expr'], Command.I['frame'], Command.S['id'])
+        EmitValue(Command.S['expr'], Command.I['frame'], Command.S['id'], Command.B['calls'])
       else
         Emit(JsonObjectOf(['event', 'value', 'expr', Command.S['expr'], 'id', Command.S['id'], 'ok', False,
           'error', 'running']));

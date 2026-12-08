@@ -117,7 +117,9 @@ type
     function DebugRunning: Boolean;
     { an expression's value in the paused program ("" running; the error's text when it has none), waiting
       for the debugger's answer up to a second }
-    function DebugEvaluate(const AExpression: string): string;
+    { ACalls: what is not a variable may be a call into the program (Box.Area(3), Query.RecordCount) - Evaluate's
+      and Inspect's, never a tooltip's }
+    function DebugEvaluate(const AExpression: string; ACalls: Boolean = False): string;
     { "Name := value" (Delphi's Modify): the value read back, or the error; the panels refreshed }
     function DebugAssign(const AExpression, AValue: string): string;
     function DebugAnswer(const ACommand, AId: string; ATimeout: Integer = 1000): string;
@@ -747,14 +749,15 @@ begin
   end;
 end;
 
-function TIdeDebugger.DebugEvaluate(const AExpression: string): string;
+function TIdeDebugger.DebugEvaluate(const AExpression: string; ACalls: Boolean): string;
 begin
   Result := '';
   if not DebugRunning or not DebugPaused or (Trim(AExpression) = '') then
     Exit;
   Inc(DebugSerial);
   var Id := 'eval:' + IntToStr(DebugSerial);
-  Result := DebugAnswer('{"cmd":"eval","expr":' + JsonQuote(AExpression) + ',"frame":' + IntToStr(DebugFrame) + ',"id":"' + Id + '"}', Id);
+  Result := DebugAnswer('{"cmd":"eval","expr":' + JsonQuote(AExpression) + ',"frame":' + IntToStr(DebugFrame) + ',"id":"' + Id + '"' +
+    (if ACalls then ',"calls":true' else '') + '}', Id);
 end;
 
 function TIdeDebugger.DebugAssign(const AExpression, AValue: string): string;
@@ -964,7 +967,7 @@ begin
   ATree.RootNodes.Clear;
   var Root := TTreeNode(ATree.RootNodes.Add);
   { expandable until the debugger says it has no members }
-  SetDebugNodeValue(Root, AExpression, AExpression, DebugEvaluate(AExpression), True);
+  SetDebugNodeValue(Root, AExpression, AExpression, DebugEvaluate(AExpression, True), True);
   LoadDebugMembers(Root, True);
   if (Root.Children.Count = 1) and (Root.Children[0].Text = DebugPlaceholder) then
     Root.Children.Clear;

@@ -35,6 +35,9 @@ type
     HasUpper: Boolean;
     Stride: Int64;
     Artificial: Boolean;
+    { a virtual method's slot: its address at this offset of the object's VMT }
+    HasVtable: Boolean;
+    VtableOffset: Int64;
   end;
 
   TVariable = record
@@ -44,6 +47,31 @@ type
     Expandable: Boolean;
     { one of the routine's parameters the caller passed (not Self, not Result): the call stack's arguments }
     IsArgument: Boolean;
+  end;
+
+  { an argument of a call into the program: a value for its register or stack slot, or a string to make there
+    (its characters, 1 or 2 bytes each) }
+  TCallArgument = record
+    Value: UInt64;
+    IsText: Boolean;
+    Text: string;
+    CharSize: Integer;
+  end;
+
+  { how a routine gives its result: none (a procedure), in RAX, in XMM0, or through a hidden pointer (strings:
+    after Self in a method, first otherwise) }
+  TResultKind = (rkNone, rkRegister, rkFloat, rkHidden);
+
+  { a call an expression asks for (Box.Area(3), Query.RecordCount, Twice(4)): its routine, its arguments (Self
+    first in a method) and its result }
+  TCallPlan = record
+    { the routine's declaration (its parameters and result) and its code's address }
+    Routine: Integer;
+    Address: UInt64;
+    HasSelf: Boolean;
+    Arguments: TArray<TCallArgument>;
+    ResultType: Integer;
+    ResultKind: TResultKind;
   end;
 
   TDebugInfo = class
@@ -83,6 +111,19 @@ type
     function ObjectSummary(AClass: Integer; AAddress: UInt64): string;
     { a Variant by its kind: its value (a string quoted), Unassigned, Null }
     function VariantText(AAddress: UInt64): string;
+    { a string type (by its name): its characters' size }
+    function IsStringType(AType: Integer; out ACharSize: Integer): Boolean;
+    { a class by its name (one with members: the declaration); -1 none }
+    function ClassNamed(const AName: string): Integer;
+    { a method of the class or one it inherits from, by its name: its declaration (-1 none) and its code - a
+      virtual one's from the object's VMT (its override), else its own range or the routine Class.Method (the
+      RTL's debug information: lines, the routines without their parameters) }
+    function MethodOf(AClass: Integer; const AName: string; AObject: UInt64; out AAddress: UInt64): Integer;
+    { a class's member that is a property read from a field: at the offset of a field before it or of an
+      inherited one (the field lists show the field only) }
+    function IsFieldProperty(AClass, AMember: Integer): Boolean;
+    { a routine's parameters the caller gives (not Self) }
+    function ParametersOf(ARoutine: Integer): TArray<Integer>;
 
   public
     constructor Create(ALines: TLineTable; ARead: TReadMemory);
@@ -116,6 +157,13 @@ type
       out AError: string): Boolean;
     { a type's size in bytes (pointers and strings 8; 4 when it is not known) }
     function SizeOf_(AType: Integer): Integer;
+    { the call an expression asks for, its last part a method, a property read by a getter (Get + its name: the
+      getters are not in the debug information) or a routine, with arguments in parentheses or none: numbers,
+      'text', True, False, nil and variables. Methods are looked for from the object's own class (its overrides) }
+    function PlanCall(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out APlan: TCallPlan;
+      out AError: string): Boolean;
+    { a value of this type at this address, as Evaluate shows it }
+    function ValueAt(AType: Integer; AAddress: UInt64): string;
     property Write: TWriteMemory read FWrite write FWrite;
     property LoadOffset: Int64 read FLoadOffset write FLoadOffset;
     property Entries: TList<TEntry> read FEntries;
@@ -415,6 +463,16 @@ begin
               end;
             $51: Entry.Stride := Number;
             $34: Entry.Artificial := Number <> 0;
+            $4D:
+              { DW_OP_deref, DW_OP_constu n, DW_OP_plus (FPC's) }
+              if IsBlock and (Length(Block) > 2) and (Block[0] = $06) and (Block[1] = $10) then
+              begin
+                var Slot: TReader;
+                Slot.Data := Block;
+                Slot.Position := 2;
+                Entry.VtableOffset := Slot.ULEB;
+                Entry.HasVtable := True;
+              end;
             $1B: CompileDirectory := Text;
           end;
         end;
@@ -665,7 +723,8 @@ begin
           Parts := Parts + [Copy(Inherited_, 2, Length(Inherited_) - 2)];
       end;
     end
-    else if (Entry.Tag = TagMember) and (Entry.Name <> '') and not Entry.Name.StartsWith('_') then
+    else if (Entry.Tag = TagMember) and (Entry.Name <> '') and not Entry.Name.StartsWith('_') and
+      not IsFieldProperty(AType, Child) then
       Parts := Parts + [Spelled(Entry.Name) + ': ' + ValueText(TypeIndex(Child), AAddress + UInt64(Entry.MemberOffset), ADepth + 1)];
     Child := Entry.NextSibling;
   end;
@@ -940,6 +999,344 @@ begin
     if (Result < 0) and Qualified.EndsWith(Tail, True) then
       Result := Index;
   end;
+end;
+
+function TDebugInfo.IsStringType(AType: Integer; out ACharSize: Integer): Boolean;
+begin
+  Result := False;
+  ACharSize := 2;
+  var Named := AType;
+  var Guard := 0;
+  while (Named >= 0) and (FEntries[Named].Tag in [TagTypedef, TagConst, TagVolatile]) and (Guard < 32) do
+  begin
+    var Upper := UpperCase(FEntries[Named].Name);
+    if (Upper = 'ANSISTRING') or (Upper = 'RAWBYTESTRING') or (Upper = 'UTF8STRING') then
+    begin
+      ACharSize := 1;
+      Exit(True);
+    end;
+    if (Upper = 'UNICODESTRING') or (Upper = 'WIDESTRING') or (Upper = 'STRING') then
+      Exit(True);
+    Named := TypeIndex(Named);
+    Inc(Guard);
+  end;
+end;
+
+function TDebugInfo.ClassNamed(const AName: string): Integer;
+begin
+  Result := -1;
+  for var Index := 0 to FEntries.Count - 1 do
+    if (FEntries[Index].Tag = TagClass) and SameText(FEntries[Index].Name, AName) then
+    begin
+      Result := Index;
+      if FEntries[Index].FirstChild >= 0 then
+        Exit;
+    end;
+end;
+
+function TDebugInfo.MethodOf(AClass: Integer; const AName: string; AObject: UInt64; out AAddress: UInt64): Integer;
+begin
+  Result := -1;
+  AAddress := 0;
+  if AClass < 0 then
+    Exit;
+  var Child := FEntries[AClass].FirstChild;
+  while Child >= 0 do
+  begin
+    var Entry := FEntries[Child];
+    if (Entry.Tag = TagSubprogram) and SameText(Entry.Name, AName) then
+    begin
+      var Vmt: UInt64;
+      if Entry.HasVtable and (AObject <> 0) and ReadUnsigned(AObject, 8, Vmt) and
+        ReadUnsigned(Vmt + UInt64(Entry.VtableOffset), 8, AAddress) and (AAddress <> 0) then
+        Exit(Child);
+      if Entry.HasRange then
+      begin
+        AAddress := Entry.LowPc + UInt64(FLoadOffset);
+        Exit(Child);
+      end;
+      var Body := FindRoutine(Spelled(FEntries[AClass].Name) + '.' + Spelled(Entry.Name));
+      if Body >= 0 then
+      begin
+        AAddress := RoutineStart(Body);
+        Exit(Child);
+      end;
+    end;
+    Child := Entry.NextSibling;
+  end;
+  Child := FEntries[AClass].FirstChild;
+  while Child >= 0 do
+  begin
+    if FEntries[Child].Tag = TagInheritance then
+    begin
+      Result := MethodOf(Resolved(TypeIndex(Child)), AName, AObject, AAddress);
+      if Result >= 0 then
+        Exit;
+    end;
+    Child := FEntries[Child].NextSibling;
+  end;
+end;
+
+function TDebugInfo.IsFieldProperty(AClass, AMember: Integer): Boolean;
+
+  function HasFieldAt(AStructure: Integer; AOffset: Int64; AUntil: Integer): Boolean;
+  begin
+    Result := False;
+    if AStructure < 0 then
+      Exit;
+    var Child := FEntries[AStructure].FirstChild;
+    while (Child >= 0) and (Child <> AUntil) do
+    begin
+      var Entry := FEntries[Child];
+      if (Entry.Tag = TagMember) and (Entry.MemberOffset = AOffset) then
+        Exit(True);
+      if (Entry.Tag = TagInheritance) and HasFieldAt(Resolved(TypeIndex(Child)), AOffset - Entry.MemberOffset, -1) then
+        Exit(True);
+      Child := Entry.NextSibling;
+    end;
+  end;
+
+begin
+  Result := (AClass >= 0) and (FEntries[AClass].Tag = TagClass) and HasFieldAt(AClass, FEntries[AMember].MemberOffset, AMember);
+end;
+
+function TDebugInfo.ParametersOf(ARoutine: Integer): TArray<Integer>;
+begin
+  Result := nil;
+  var Child := FEntries[ARoutine].FirstChild;
+  while Child >= 0 do
+  begin
+    if (FEntries[Child].Tag = TagParameter) and not FEntries[Child].Artificial then
+      Result := Result + [Child];
+    Child := FEntries[Child].NextSibling;
+  end;
+end;
+
+function TDebugInfo.ValueAt(AType: Integer; AAddress: UInt64): string;
+begin
+  Result := ValueText(AType, AAddress, 0);
+end;
+
+function TDebugInfo.PlanCall(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out APlan: TCallPlan;
+  out AError: string): Boolean;
+begin
+  Result := False;
+  APlan := Default(TCallPlan);
+  APlan.Routine := -1;
+  APlan.ResultType := -1;
+  AError := '';
+  var Text := Trim(AExpression);
+
+  { the arguments: the parentheses that close the expression }
+  var Callee := Text;
+  var Parts: TArray<string> := nil;
+  if Text.EndsWith(')') then
+  begin
+    var Depth := 0;
+    var Quoted_ := False;
+    var Open := 0;
+    for var Index := 1 to Length(Text) do
+    begin
+      var Letter := Text[Index];
+      if Letter = '''' then
+        Quoted_ := not Quoted_
+      else if not Quoted_ and ((Letter = '(') or (Letter = '[')) then
+      begin
+        if (Depth = 0) and (Letter = '(') then
+          Open := Index;
+        Inc(Depth);
+      end
+      else if not Quoted_ and ((Letter = ')') or (Letter = ']')) then
+        Dec(Depth);
+    end;
+    if (Open = 0) or (Depth <> 0) then
+    begin
+      AError := 'unbalanced parentheses';
+      Exit;
+    end;
+    Callee := Trim(Copy(Text, 1, Open - 1));
+    var Inside := Copy(Text, Open + 1, Length(Text) - Open - 1);
+    var Start := 1;
+    Depth := 0;
+    Quoted_ := False;
+    for var Index := 1 to Length(Inside) do
+    begin
+      var Letter := Inside[Index];
+      if Letter = '''' then
+        Quoted_ := not Quoted_
+      else if not Quoted_ and ((Letter = '(') or (Letter = '[')) then
+        Inc(Depth)
+      else if not Quoted_ and ((Letter = ')') or (Letter = ']')) then
+        Dec(Depth)
+      else if not Quoted_ and (Depth = 0) and (Letter = ',') then
+      begin
+        Parts := Parts + [Trim(Copy(Inside, Start, Index - Start))];
+        Start := Index + 1;
+      end;
+    end;
+    if Trim(Inside) <> '' then
+      Parts := Parts + [Trim(Copy(Inside, Start, MaxInt))];
+  end;
+
+  { the routine: a method of the object before the last dot (or a property's getter), else a routine by name }
+  var Dot := 0;
+  var Nesting := 0;
+  for var Position := 1 to Length(Callee) do
+    if Callee[Position] = '[' then
+      Inc(Nesting)
+    else if Callee[Position] = ']' then
+      Dec(Nesting)
+    else if (Callee[Position] = '.') and (Nesting = 0) then
+      Dot := Position;
+  var Name := Trim(Copy(Callee, Dot + 1, MaxInt));
+  if Name = '' then
+  begin
+    AError := 'no routine';
+    Exit;
+  end;
+  var SelfValue: UInt64 := 0;
+  if Dot > 0 then
+  begin
+    var Head := Trim(Copy(Callee, 1, Dot - 1));
+    var At: UInt64;
+    var Kind: Integer;
+    var HeadError: string;
+    if Locate(Head, AAddress, ARegisters, At, Kind, HeadError) then
+    begin
+      var Pointer_ := Resolved(Kind);
+      var Declared := if (Pointer_ >= 0) and (FEntries[Pointer_].Tag = TagPointer) then Resolved(TypeIndex(Pointer_)) else -1;
+      if (Declared < 0) or (FEntries[Declared].Tag <> TagClass) then
+      begin
+        AError := Head + ' is not an object';
+        Exit;
+      end;
+      if not ReadUnsigned(At, 8, SelfValue) or (SelfValue = 0) then
+      begin
+        AError := Head + ' is nil';
+        Exit;
+      end;
+      { its own class (from its VMT), so an override is the one called }
+      var Own := Declared;
+      var Vmt, NameAt: UInt64;
+      var Length_: Byte := 0;
+      if ReadUnsigned(SelfValue, 8, Vmt) and ReadUnsigned(Vmt + 24, 8, NameAt) and (NameAt <> 0) and FRead(NameAt, @Length_, 1) and
+        (Length_ > 0) then
+      begin
+        var Found := ClassNamed(ReadText(NameAt + 1, 1, Length_));
+        if Found >= 0 then
+          Own := Found;
+      end;
+      APlan.Routine := MethodOf(Own, Name, SelfValue, APlan.Address);
+      if (APlan.Routine < 0) and (Parts = nil) then
+      begin
+        APlan.Routine := MethodOf(Own, 'Get' + Name, SelfValue, APlan.Address);
+        if (APlan.Routine >= 0) and (Length(ParametersOf(APlan.Routine)) > 0) then
+          APlan.Routine := -1;
+      end;
+      if (APlan.Routine < 0) and (Own <> Declared) then
+        APlan.Routine := MethodOf(Declared, Name, SelfValue, APlan.Address);
+      if APlan.Routine < 0 then
+      begin
+        AError := Format('%s has no method or property %s', [TypeName(Kind), Name]);
+        Exit;
+      end;
+      APlan.HasSelf := True;
+    end;
+  end;
+  if not APlan.HasSelf then
+  begin
+    APlan.Routine := FindRoutine(Callee);
+    if APlan.Routine < 0 then
+    begin
+      AError := 'no routine ' + Callee;
+      Exit;
+    end;
+    APlan.Address := RoutineStart(APlan.Routine);
+  end;
+
+  { the arguments against the parameters }
+  var Parameters := ParametersOf(APlan.Routine);
+  if Length(Parameters) <> Length(Parts) then
+  begin
+    AError := Format('%s takes %d arguments', [Spelled(FEntries[APlan.Routine].Name), Length(Parameters)]);
+    Exit;
+  end;
+  if APlan.HasSelf then
+  begin
+    var Self_: TCallArgument := Default(TCallArgument);
+    Self_.Value := SelfValue;
+    APlan.Arguments := [Self_];
+  end;
+  for var Index := 0 to High(Parts) do
+  begin
+    var Part := Parts[Index];
+    var Parameter := TypeIndex(Parameters[Index]);
+    var Base := Resolved(Parameter);
+    var Argument := Default(TCallArgument);
+    var CharSize: Integer;
+    if (Base >= 0) and (FEntries[Base].Tag = TagReference) then
+    begin
+      AError := 'var arguments are not supported yet';
+      Exit;
+    end;
+    if (Base >= 0) and (FEntries[Base].Tag = TagBase) and (FEntries[Base].Encoding = 4) then
+    begin
+      AError := 'real arguments are not supported yet';
+      Exit;
+    end;
+    var Number: Int64;
+    if (Length(Part) >= 2) and (Part[1] = '''') and (Part[Length(Part)] = '''') then
+    begin
+      if not IsStringType(Parameter, CharSize) then
+      begin
+        AError := Format('argument %d is not a string', [Index + 1]);
+        Exit;
+      end;
+      Argument.IsText := True;
+      Argument.Text := StringReplace(Copy(Part, 2, Length(Part) - 2), '''''', '''', [rfReplaceAll]);
+      Argument.CharSize := CharSize;
+    end
+    else if TryStrToInt64(Part, Number) then
+      Argument.Value := UInt64(Number)
+    else if SameText(Part, 'True') then
+      Argument.Value := 1
+    else if SameText(Part, 'False') or SameText(Part, 'nil') then
+      Argument.Value := 0
+    else
+    begin
+      var PartAt: UInt64;
+      var PartKind: Integer;
+      if not Locate(Part, AAddress, ARegisters, PartAt, PartKind, AError) then
+        Exit;
+      var Size := if IsStringType(PartKind, CharSize) then 8 else SizeOf_(PartKind);
+      if not ReadUnsigned(PartAt, Size, Argument.Value) then
+      begin
+        AError := 'cannot read ' + Part;
+        Exit;
+      end;
+    end;
+    APlan.Arguments := APlan.Arguments + [Argument];
+  end;
+
+  { the result }
+  APlan.ResultType := TypeIndex(APlan.Routine);
+  var ResultCharSize: Integer;
+  var ResultBase := Resolved(APlan.ResultType);
+  if APlan.ResultType < 0 then
+    APlan.ResultKind := rkNone
+  else if IsStringType(APlan.ResultType, ResultCharSize) then
+    APlan.ResultKind := rkHidden
+  else if (ResultBase >= 0) and (FEntries[ResultBase].Tag = TagBase) and (FEntries[ResultBase].Encoding = 4) then
+    APlan.ResultKind := rkFloat
+  else if (ResultBase >= 0) and ((FEntries[ResultBase].Tag in [TagStructure, TagArray]) or
+    (UpperCase(FEntries[ResultBase].Name) = 'VARIANT')) then
+  begin
+    AError := Format('results of type %s are not supported yet', [TypeName(APlan.ResultType)]);
+    Exit;
+  end
+  else
+    APlan.ResultKind := rkRegister;
+  Result := True;
 end;
 
 function TDebugInfo.QualifiedName(ARoutine: Integer): string;
@@ -1303,7 +1700,8 @@ var
         if (Base >= 0) and not SameText(FEntries[Base].Name, 'TObject') then
           AddFields(Base, AAt + UInt64(Entry.MemberOffset));
       end
-      else if (Entry.Tag = TagMember) and (Entry.Name <> '') and not Entry.Name.StartsWith('_') then
+      else if (Entry.Tag = TagMember) and (Entry.Name <> '') and not Entry.Name.StartsWith('_') and
+        not IsFieldProperty(AStructure, Child) then
         AddMember(TypeIndex(Child), AAt + UInt64(Entry.MemberOffset), Spelled(Entry.Name), Expression + '.' + Spelled(Entry.Name));
       Child := Entry.NextSibling;
     end;

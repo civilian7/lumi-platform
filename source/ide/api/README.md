@@ -37,7 +37,7 @@ Arguments: `name: type`, `?` when optional.
 | `debug.breakpoints` | Source breakpoints |  | breakpoints: array? |
 | `debug.callStack` | The paused program's call stack |  | frames: array?, current: integer? |
 | `debug.continue` | Continue the paused program |  |  |
-| `debug.evaluate` | Evaluate an expression in the paused program | expr: string | value: string? |
+| `debug.evaluate` | Evaluate an expression in the paused program | expr: string, calls: boolean? | value: string? |
 | `debug.exceptionRules` | The project's rules for exceptions not to stop at (.lumi/debug.json ignoreExceptions) |  | rules: array? |
 | `debug.ignoreException` | A rule added: the debugger goes on at an exception of this class and/or with a message this pattern finds | class: string?, message: string? |  |
 | `debug.locals` | The paused frame's local variables |  | locals: array? |

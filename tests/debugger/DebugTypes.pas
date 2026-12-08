@@ -12,6 +12,15 @@ type
   TBox = class
     Width: Integer;
     Title: string;
+  private
+    function GetDoubled: Integer;
+  public
+    { the debugger's method calls and properties (a field's, a getter's, a string result) }
+    function Area(AHeight: Integer): Integer;
+    function Caption(const APrefix: string): string;
+    function Half: Double;
+    property Wide: Integer read Width;
+    property Doubled: Integer read GetDoubled;
   end;
 
 var
@@ -23,11 +32,33 @@ function WeightedSum(A, B, C, D, E: Integer): Integer;
 function Failing(ACode: Integer): Integer;
 { a call that takes long (the call's time limit) }
 function Slow(AMilliseconds: Integer): Integer;
+{ a string result of a routine that is not a method }
+function Greeting(const AName: string; ATimes: Integer): string;
 
 implementation
 
 uses
   Classes, Variants, SysUtils;
+
+function TBox.GetDoubled: Integer;
+begin
+  Result := Width * 2;
+end;
+
+function TBox.Area(AHeight: Integer): Integer;
+begin
+  Result := Width * AHeight;
+end;
+
+function TBox.Caption(const APrefix: string): string;
+begin
+  Result := APrefix + Title;
+end;
+
+function TBox.Half: Double;
+begin
+  Result := Width / 2;
+end;
 
 function WeightedSum(A, B, C, D, E: Integer): Integer;
 begin
@@ -39,6 +70,13 @@ begin
   if ACode <> 0 then
     raise EConvertError.CreateFmt('code %d', [ACode]);
   Result := 0;
+end;
+
+function Greeting(const AName: string; ATimes: Integer): string;
+begin
+  Result := '';
+  for var Index := 1 to ATimes do
+    Result := Result + 'hi ' + AName + ' ';
 end;
 
 function Slow(AMilliseconds: Integer): Integer;
@@ -96,7 +134,7 @@ begin
   List[0] := 5;
   List[1] := 6;
   Inc(Counter);
-  Counter := Counter + Failing(0) + Slow(0) + WeightedSum(0, 0, 0, 0, 0);
+  Counter := Counter + Failing(0) + Slow(0) + Length(Greeting('', 0)) + Box.Area(0) + Length(Box.Caption('')) + Trunc(Box.Half) + Box.Doubled + WeightedSum(0, 0, 0, 0, 0);
   Box.Free;
   Strings.Free;
   Items.Free;

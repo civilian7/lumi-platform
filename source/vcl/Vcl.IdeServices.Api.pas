@@ -42,7 +42,7 @@ type
     function CallStack: WideString; safecall;
     function Threads: WideString; safecall;
     function Locals: WideString; safecall;
-    function Evaluate(const AExpr: WideString): WideString; safecall;
+    function Evaluate(const AExpr: WideString; ACalls: WordBool): WideString; safecall;
     function SetValue(const AExpr, AValue: WideString): WideString; safecall;
     procedure AddWatch(const AExpr: WideString); safecall;
   end;
@@ -558,12 +558,13 @@ begin
   Result := WideString(Answer);
 end;
 
-function TDebuggerServices.Evaluate(const AExpr: WideString): WideString;
+function TDebuggerServices.Evaluate(const AExpr: WideString; ACalls: WordBool): WideString;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
   try
     Args.S['expr'] := string(AExpr);
+    Args.B['calls'] := ACalls;
     Answer := ExecuteCommand('debug.evaluate', Args.ToJSON(True));
   finally
     Args.Free;

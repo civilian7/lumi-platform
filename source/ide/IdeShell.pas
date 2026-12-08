@@ -2529,7 +2529,7 @@ begin
   RegisterCommand('debug.evaluate', function: string begin Result := 'Evaluate an expression in the paused program'; end,
     procedure(ACall: TCommandCall)
     begin
-      ACall.ResultDoc := JsonObjectOf(['value', Debugging.DebugEvaluate(ACall.ArgText('expr', ''))]);
+      ACall.ResultDoc := JsonObjectOf(['value', Debugging.DebugEvaluate(ACall.ArgText('expr', ''), ACall.HasArg('calls') and ACall.Args.B['calls'])]);
     end, 'debug', '', '', '', Self);
   RegisterCommand('ide.desktop', function: string begin Result := 'The docks'' layout (SC layout JSON), or set it'; end,
     procedure(ACall: TCommandCall)
@@ -4185,7 +4185,7 @@ begin
         Log(Trim(Copy(Expression, 1, Assignment - 1)) + ' = ' + Debugging.DebugAssign(Copy(Expression, 1, Assignment - 1),
           Copy(Expression, Assignment + 2, MaxInt)))
       else
-        Log(Expression + ' = ' + Debugging.DebugEvaluate(Expression));
+        Log(Expression + ' = ' + Debugging.DebugEvaluate(Expression, True));
     end;
   end);
 

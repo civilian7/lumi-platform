@@ -44,7 +44,9 @@ const
     (Id: 'debug.breakpoints'; Schema: ''),
     (Id: 'debug.callStack'; Schema: ''),
     (Id: 'debug.continue'; Schema: ''),
-    (Id: 'debug.evaluate'; Schema: '{"type":"object","properties":{"expr":{"type":"string"}},"required":["expr"]}'),
+    (Id: 'debug.evaluate'; Schema: '{"type":"object","properties":{"expr":{"type":"string"},"calls":{"type":"boolean","description":"Cal' +
+      'l the program''s routines the expression asks for (Box.Area(3), Query.RecordCount); off: variables on' +
+      'ly"}},"required":["expr"]}'),
     (Id: 'debug.exceptionRules'; Schema: ''),
     (Id: 'debug.ignoreException'; Schema: '{"type":"object","properties":{"class":{"type":"string"},"message":{"type":"string","description":"a' +
       ' regular expression"}}}'),

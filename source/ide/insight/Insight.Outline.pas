@@ -67,6 +67,23 @@ type
 function ParseOutline(const AText: string): TOutline;
 
 type
+  TLocalKind = (lkParameter, lkVar, lkConst, lkInlineVar);
+
+  { a parameter or local of a routine: its name, where it is declared (line and column from 1), its kind and its
+    type as written ('' when an inline var takes it from its value) }
+  TLocalDeclaration = record
+    Name: string;
+    Line, Column: Integer;
+    Kind: TLocalKind;
+    TypeText: string;
+  end;
+
+{ the parameters and locals of the routine whose text is lines AFirst..ALast of ALines (from 1): its heading's
+  parameters, the var and const sections before its begin (a nested routine's too), the inline vars and consts of
+  its body; in the order they are declared }
+function RoutineLocals(const ALines: TArray<string>; AFirst, ALast: Integer): TArray<TLocalDeclaration>;
+
+type
   { the outlines of files, parsed again only when their text changes; owns them }
   TOutlineCache = class
   private
@@ -1014,6 +1031,187 @@ begin
     Result := Parser.Parse(AText);
   finally
     Parser.Free;
+  end;
+end;
+
+{ ---- a routine's locals ---- }
+
+{ the token that ends the type after the ':' at AColon: the ';', ')', '=' or ':=' outside its brackets and records }
+function TypeEnd(const ATokens: TArray<TToken>; AColon: Integer): Integer;
+begin
+  Result := AColon + 1;
+  var Depth := 0;
+  while Result < High(ATokens) do
+  begin
+    var Token := ATokens[Result];
+    if (Token.Text = '(') or (Token.Text = '[') or Token.IsWord('record') then
+    begin
+      Inc(Depth);
+    end
+    else if (Token.Text = ')') or (Token.Text = ']') or Token.IsWord('end') then
+    begin
+      if Depth = 0 then
+      begin
+        Exit;
+      end;
+
+      Dec(Depth);
+    end
+    else if (Depth = 0) and ((Token.Text = ';') or (Token.Text = '=') or (Token.Text = ':=')) then
+    begin
+      Exit;
+    end;
+
+    Inc(Result);
+  end;
+end;
+
+{ AText between two of its tokens (after AFrom, before ATo), on one line with single spaces }
+function TextBetween(const AText: string; const AFrom, ATo: TToken): string;
+begin
+  var Start := AFrom.Offset + Length(AFrom.Text) + 1;
+  Result := Trim(Copy(AText, Start, ATo.Offset + 1 - Start).Replace(#13, ' ').Replace(#10, ' ').Replace(#9, ' '));
+  while Result.Contains('  ') do
+  begin
+    Result := Result.Replace('  ', ' ');
+  end;
+end;
+
+{ the names from ATokens[AAt] on - "A, B: T", "A := ...", "A = ...", "A in ..." - added to ALocals with the type after
+  their ':'; the token after what was read (after the first name when it is not a declaration) }
+function ReadLocalNames(const AText: string; const ATokens: TArray<TToken>; AAt: Integer; AKind: TLocalKind;
+  AFirstLine: Integer; var ALocals: TArray<TLocalDeclaration>): Integer;
+begin
+  var Names: TArray<Integer> := nil;
+  Result := AAt;
+  while (Result < High(ATokens)) and (ATokens[Result].Kind = tkIdentifier) do
+  begin
+    Names := Names + [Result];
+    Inc(Result);
+    if ATokens[Result].Text <> ',' then
+    begin
+      Break;
+    end;
+
+    Inc(Result);
+  end;
+
+  var After := ATokens[Result];
+  var TypeText := '';
+  if After.Text = ':' then
+  begin
+    var Stop := TypeEnd(ATokens, Result);
+    TypeText := TextBetween(AText, After, ATokens[Stop]);
+    Result := Stop;
+  end
+  else if not ((After.Text = ':=') or (After.Text = '=') or After.IsWord('in')) then
+  begin
+    Exit(AAt + 1);
+  end;
+
+  for var At in Names do
+  begin
+    var Local: TLocalDeclaration;
+    Local.Name := ATokens[At].Text;
+    Local.Line := AFirstLine + ATokens[At].Line - 1;
+    Local.Column := ATokens[At].Column;
+    Local.Kind := AKind;
+    Local.TypeText := TypeText;
+    ALocals := ALocals + [Local];
+  end;
+end;
+
+function RoutineLocals(const ALines: TArray<string>; AFirst, ALast: Integer): TArray<TLocalDeclaration>;
+begin
+  Result := nil;
+  var FirstLine := Max(AFirst, 1);
+  var Text := '';
+  for var LineIndex := FirstLine - 1 to Min(ALast, Length(ALines)) - 1 do
+  begin
+    Text := Text + ALines[LineIndex] + #10;
+  end;
+
+  var Tokens := Tokenize(Text);
+  var Last := High(Tokens);
+
+  { the heading's parameters: (A: T; const B, C: U = 1; var D) }
+  var At := 0;
+  while (At < Last) and (Tokens[At].Text <> '(') and (Tokens[At].Text <> ';') do
+  begin
+    Inc(At);
+  end;
+
+  if Tokens[At].Text = '(' then
+  begin
+    Inc(At);
+    while (At < Last) and (Tokens[At].Text <> ')') do
+    begin
+      var Token := Tokens[At];
+      if (Token.Kind = tkIdentifier) and not (Token.IsWord('const') or Token.IsWord('var') or Token.IsWord('out') or
+        Token.IsWord('constref')) then
+      begin
+        At := ReadLocalNames(Text, Tokens, At, lkParameter, FirstLine, Result);
+        { a default value: to the next parameter }
+        while (At < Last) and (Tokens[At].Text <> ';') and (Tokens[At].Text <> ')') do
+        begin
+          Inc(At);
+        end;
+      end
+      else
+      begin
+        Inc(At);
+      end;
+    end;
+  end;
+
+  { the var and const sections before a begin (Depth 0), the inline ones after it }
+  var Depth := 0;
+  var InSection := False;
+  var SectionKind := lkVar;
+  while At < Last do
+  begin
+    var Token := Tokens[At];
+    var Previous := if At > 0 then Tokens[At - 1] else Token;
+    if Token.IsWord('begin') or Token.IsWord('try') or Token.IsWord('asm') or Token.IsWord('case') or Token.IsWord('record') then
+    begin
+      Inc(Depth);
+      InSection := False;
+      Inc(At);
+    end
+    else if Token.IsWord('end') then
+    begin
+      if Depth > 0 then
+      begin
+        Dec(Depth);
+      end;
+
+      Inc(At);
+    end
+    else if (Depth > 0) and (Token.IsWord('var') or Token.IsWord('const')) and (Tokens[At + 1].Kind = tkIdentifier) then
+    begin
+      At := ReadLocalNames(Text, Tokens, At + 1, if Token.IsWord('var') then lkInlineVar else lkConst, FirstLine, Result);
+    end
+    else if (Depth = 0) and (Token.IsWord('var') or Token.IsWord('threadvar') or Token.IsWord('const')) then
+    begin
+      InSection := True;
+      SectionKind := if Token.IsWord('const') then lkConst else lkVar;
+      Inc(At);
+    end
+    else if (Depth = 0) and (Token.IsWord('type') or Token.IsWord('label') or Token.IsWord('procedure') or
+      Token.IsWord('function') or Token.IsWord('constructor') or Token.IsWord('destructor')) then
+    begin
+      InSection := False;
+      Inc(At);
+    end
+    else if InSection and (Depth = 0) and (Token.Kind = tkIdentifier) and ((Previous.Text = ';') or Previous.IsWord('var') or
+      Previous.IsWord('threadvar') or Previous.IsWord('const')) then
+    begin
+      At := ReadLocalNames(Text, Tokens, At, SectionKind, FirstLine, Result);
+    end
+    else
+    begin
+      Inc(At);
+    end;
   end;
 end;
 

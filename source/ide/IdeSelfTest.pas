@@ -126,6 +126,82 @@ begin
     [BoolToStr(HandOnName, True), BoolToStr(HandWithout, True)]));
 end;
 
+{ the tip over a name: the comment of its declaration - an XML doc, // lines over it, a comment after it on its line,
+  a brace comment over the method's body when the declaration has none; a field, a method, a routine, a global and a
+  local variable }
+procedure TestCommentTips(AEditor: TCodeEditor);
+begin
+  var TextBefore := AEditor.Text;
+  AEditor.Text := string.Join(sLineBreak, ['unit Shapes;', 'interface', 'type', '  TCircle = class',
+    '    /// <summary>The circle''s size.</summary>', '    FRadius: Integer;', '    // Draws it.', '    procedure Draw;',
+    '    procedure Fill; // fills it', '    procedure Clear;', '  end;', '/// <summary>Makes a circle.</summary>',
+    'function MakeCircle: TCircle;', 'var', '  // the one shown', '  Main: TCircle;', 'implementation', '{ Clears it. }',
+    'procedure TCircle.Clear;', 'begin', 'end;', '/// <param name="AStep">the step</param>', 'procedure Use(AStep: Integer);',
+    'var', '  // how many', '  Count: Integer;', 'begin', '  Main.Draw;', '  Main.Fill;', '  Main.Clear;',
+    '  Main.FRadius := AStep;', '  MakeCircle;', '  Count := 1;', '  // the next one', '  var Next := Count + 1;',
+    '  Count := Next;', 'end;', 'function MakeCircle: TCircle;', 'begin', '  Result := nil;', 'end;', 'end.']);
+  Pump;
+
+  var Probes: TArray<string> := ['Draw|8|27|Draws it.', 'Fill|8|28|fills it', 'Clear|8|29|Clears it.',
+    'FRadius|8|30|The circle''s size.', 'AStep|20|30|AStep: Integer' + sLineBreak + 'the step', 'MakeCircle|4|31|Makes a circle.',
+    'Count|4|32|var Count: Integer' + sLineBreak + 'how many', 'Next|12|35|var Next' + sLineBreak + 'the next one',
+    'Main|3|27|the one shown'];
+  var Missing := '';
+  for var Probe in Probes do
+  begin
+    var Parts := Probe.Split(['|']);
+    var Tip := Shell.CodeInsight.DeclarationTip(AEditor, GetPosition(StrToInt(Parts[1]), StrToInt(Parts[2])));
+    if not Tip.Contains(Parts[3]) then
+    begin
+      Missing := Missing + Format('%s: [%s] ', [Parts[0], Tip.Replace(sLineBreak, ' | ')]);
+    end;
+  end;
+
+  AEditor.Text := TextBefore;
+  AEditor.Modified := False;
+  Check('tips: the comment of the declaration', Missing = '', Missing);
+end;
+
+{ Edit > XML Documentation Comment: the frame written over the declaration, the caret in its summary and the editor
+  keeps the focus (the XML Documentation view shown beside it does not take it) }
+procedure TestXmlDocCommand(AEditor: TCodeEditor);
+begin
+  var TextBefore := AEditor.Text;
+  AEditor.Text := string.Join(sLineBreak, ['unit Shapes;', 'interface', 'type', '  TCircle = class',
+    '    procedure Draw(ACount: Integer);', '  end;', 'implementation', 'procedure TCircle.Draw(ACount: Integer);', 'begin',
+    'end;', 'end.']);
+  AEditor.TextPosition := GetPosition(8, 4);
+  AEditor.SetFocus;
+  { the view closed (the user's layout): the command docks it again }
+  if Assigned(Shell.HostOfPanel('xmlDoc')) then
+    Shell.HostOfPanel('xmlDoc').Docking.UndockPanel('xmlDoc');
+  Pump;
+
+  ExecuteCommand('edit.xmlDoc');
+  { the view follows the caret on a timer: the focus after it too }
+  var Started := GetTickCount64;
+  while GetTickCount64 - Started < 1500 do
+  begin
+    Pump;
+    Sleep(10);
+  end;
+
+  { the keys go to the editor's window (Windows' focus there too, not in a window the view made) }
+  var KeysWindow := Winapi.Windows.GetFocus;
+  var EditorWindow := AEditor.WindowControl.Handle;
+  var Focused := AEditor.Focused and (KeysWindow = EditorWindow);
+  var FocusedNow := Vcl.Base.Controls.TWinControl(Shell).FocusedControl;
+  var FocusName := if Assigned(FocusedNow) then FocusedNow.ClassName + ' ' + FocusedNow.Name else 'none';
+  var Caret := AEditor.TextPosition;
+  var CaretLine := AEditor.Lines[Caret.Line];
+
+  AEditor.Text := TextBefore;
+  AEditor.Modified := False;
+  Check('xml doc: the caret in the summary, the editor focused', Focused and (Caret.Line = 5) and
+    (Trim(CaretLine) = '///') and (Caret.Char = Length(CaretLine) + 1), Format('focused %s (%s, keys to %x, editor %x), ' +
+    'caret %d:%d "%s"', [BoolToStr(Focused, True), FocusName, KeysWindow, EditorWindow, Caret.Line, Caret.Char, CaretLine]));
+end;
+
 { UI work from another thread through the form (Vcl.UiThread): RunOnUi reaches it, RunOnUiAndWait brings a value
   back, and once the form is freed nothing reaches it - a queued call is dropped, its background work cancelled
   and waited for, the wait answered with the default }
@@ -605,6 +681,7 @@ begin
         Typed.Contains('var X, Beta') and Typed.Contains('X := Beta + X;') and (Vertical = 2),
         Format('%s %d %d %d / %s', [WordPicked, AfterNext, AfterAll, Vertical, Typed.Replace(sLineBreak, ' | ')]));
       TestCtrlClickLinks(CaretEditor);
+      TestXmlDocCommand(CaretEditor);
     end
     else
       Check('several carets: next and all occurrences', False, 'no editor');
@@ -5016,6 +5093,7 @@ begin
         'begin' + sLineBreak + '  Main.Radius;' + sLineBreak + 'end;' + sLineBreak + 'end.';
       var Tip := Shell.CodeInsight.DeclarationTip(CompletionEditor, GetPosition(9, 11));
       Check('declaration tip', Tip.StartsWith('property TCircle.Radius: Integer') and Tip.Contains('Shapes.pas (5)'), Tip);
+      TestCommentTips(CompletionEditor);
       CompletionEditor.Text := SavedShapes;
     end;
     { the navigation bar: the unit's types, the caret's method chosen }

@@ -15,6 +15,12 @@ uses
 
 type
   TIdeCodeInsight = class
+  private
+    { the line (from 1) of the body of the routine or method ANode declares in AFileName's unit; 0 none }
+    function BodyLineOf(const AFileName: string; ANode: TOutlineNode): Integer;
+    { the tip over a parameter or local: what it is, its comment (a parameter's: its <param> in the routine's XML
+      doc) and where }
+    function LocalTip(AEditor: TCodeEditor; const AFileName: string; const ALocal: TLocalDeclaration): string;
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
     ShellForm: Vcl.WinForms.TWinForm;
@@ -83,7 +89,11 @@ type
       out ALine, AColumn: Integer): Boolean;
     { the same for the name at APosition (the mouse's, a test's), the declaration's outline node too }
     function DeclarationAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
-      out ALine, AColumn: Integer; out ANode: TOutlineNode): Boolean;
+      out ALine, AColumn: Integer; out ANode: TOutlineNode): Boolean; overload;
+    { with a parameter or local of the routine around APosition first (the nearest declared above it): ALocal, ANode
+      nil then; ALocal.Name '' when the name is no local }
+    function DeclarationAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
+      out ALine, AColumn: Integer; out ANode: TOutlineNode; out ALocal: TLocalDeclaration): Boolean; overload;
     { Delphi's declaration tip: over a name, what it is (type, routine with its parameters, property, variable
       with its type) and where (unit, line) }
     function DeclarationTip(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
@@ -235,44 +245,11 @@ begin
         var Body := Own.Root[Index];
         if (Body.Kind <> okRoutine) or (Body.EndLine <= Body.Line) then
           Continue;
-        var Text := '';
-        for var LineIndex := Body.Line - 1 to Min(Body.EndLine - 1, High(Lines)) do
-          Text := Text + Lines[LineIndex] + #10;
         var Names := TStringList.Create;
         Names.Sorted := True;
         Names.Duplicates := dupIgnore;
-        var Tokens := Tokenize(Text);
-        var Depth := 0;
-        var InHeading := True;
-        var InVar := False;
-        for var At := 0 to High(Tokens) do
-        begin
-          var Token := Tokens[At];
-          if InHeading and (Token.Text = '(') then
-            Inc(Depth)
-          else if InHeading and (Token.Text = ')') then
-            Dec(Depth)
-          else if InHeading and (Depth = 0) and (Token.Text = ';') then
-            InHeading := False
-          else if InHeading and (Depth = 1) and (Token.Kind = tkIdentifier) and (At + 1 <= High(Tokens)) and
-            ((Tokens[At + 1].Text = ':') or (Tokens[At + 1].Text = ',')) and not Token.IsWord('const') and not Token.IsWord('var') and
-            not Token.IsWord('out') then
-            Names.Add(UpperCase(Token.Text))
-          else if not InHeading and Token.IsWord('var') then
-          begin
-            InVar := True;
-            { an inline var: its one name }
-            if (At + 1 <= High(Tokens)) and (Tokens[At + 1].Kind = tkIdentifier) and (At + 2 <= High(Tokens)) and
-              ((Tokens[At + 2].Text = ':') or (Tokens[At + 2].Text = ':=')) then
-              Names.Add(UpperCase(Tokens[At + 1].Text));
-          end
-          else if InVar and (Token.IsWord('begin') or Token.IsWord('const') or Token.IsWord('type') or Token.IsWord('procedure') or
-            Token.IsWord('function')) then
-            InVar := False
-          else if InVar and (Token.Kind = tkIdentifier) and (At + 1 <= High(Tokens)) and
-            ((Tokens[At + 1].Text = ':') or (Tokens[At + 1].Text = ',')) then
-            Names.Add(UpperCase(Token.Text));
-        end;
+        for var Local in RoutineLocals(Lines, Body.Line, Body.EndLine) do
+          Names.Add(UpperCase(Local.Name));
         LocalStarts := LocalStarts + [Body.Line];
         LocalStops := LocalStops + [Body.EndLine];
         LocalNames := LocalNames + [Names];
@@ -1286,14 +1263,95 @@ begin
   Result := DeclarationAt(AEditor, AEditor.TextPosition, ATargetFile, ALine, AColumn, Node);
 end;
 
+function TIdeCodeInsight.BodyLineOf(const AFileName: string; ANode: TOutlineNode): Integer;
+begin
+  Result := 0;
+  var BodyName := ANode.Name;
+  if (ANode.Kind = okMethod) and Assigned(ANode.Parent) then
+    BodyName := ANode.Parent.Name + '.' + ANode.Name;
+
+  var Outline := Outlines.Outline(AFileName, Shell.UnitText(AFileName));
+  for var Index := 0 to Outline.Root.Count - 1 do
+  begin
+    var Body := Outline.Root[Index];
+    if (Body.Kind = okRoutine) and SameText(Body.Name, BodyName) and (Body.Line <> ANode.Line) and (Body.EndLine > Body.Line) then
+      Exit(Body.Line);
+  end;
+end;
+
+function TIdeCodeInsight.LocalTip(AEditor: TCodeEditor; const AFileName: string; const ALocal: TLocalDeclaration): string;
+begin
+  var Head := '';
+  case ALocal.Kind of
+    lkParameter:
+      Head := ALocal.Name;
+    lkConst:
+      Head := 'const ' + ALocal.Name;
+  else
+    Head := 'var ' + ALocal.Name;
+  end;
+
+  if ALocal.TypeText <> '' then
+    Head := Head + ': ' + ALocal.TypeText;
+
+  var Comment := '';
+  if ALocal.Kind = lkParameter then
+  begin
+    { the routine's XML doc: over its body, else over its declaration (the class's method, the interface's routine) }
+    var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+    var Outline := Outlines.Outline(AFileName, AEditor.Text);
+    var DocLines: TArray<Integer> := nil;
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Body := Outline.Root[Index];
+      if (Body.Kind <> okRoutine) or (Body.Line > ALocal.Line) or (Body.EndLine < ALocal.Line) then
+        Continue;
+
+      DocLines := [Body.Line];
+      var Dot := LastDelimiter('.', Body.Name);
+      var Owner := if Dot > 0 then Outline.FindType(Copy(Body.Name, 1, Dot - 1)) else Outline.Root;
+      var Declared := if Assigned(Owner) then Owner.Find(Copy(Body.Name, Dot + 1, MaxInt), okMethod) else nil;
+      if (Declared = nil) and (Dot = 0) then
+        Declared := Outline.Root.Find(Body.Name, okRoutine);
+      if Assigned(Declared) and (Declared.Line <> Body.Line) then
+        DocLines := DocLines + [Declared.Line];
+    end;
+
+    for var DocLine in DocLines do
+    begin
+      var First, Count: Integer;
+      if (Comment = '') and FindXmlDocBlock(Lines, DocLine - 1, First, Count) then
+        Comment := ParseXmlDoc(Copy(Lines, First, Count)).ParamText(ALocal.Name);
+    end;
+  end
+  else
+    Comment := Shell.CommentAt(AFileName, ALocal.Line);
+
+  if Length(Comment) > 800 then
+    Comment := Copy(Comment, 1, 800) + '...';
+  Result := Head + sLineBreak + (if Comment <> '' then Comment + sLineBreak else '') + ExtractFileName(AFileName) + ' (' +
+    IntToStr(ALocal.Line) + ')';
+end;
+
 function TIdeCodeInsight.DeclarationTip(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
 begin
   Result := '';
   var Target: string;
   var Line, Column: Integer;
   var Node: TOutlineNode;
-  if not DeclarationAt(AEditor, APosition, Target, Line, Column, Node) or (Node = nil) then
+  var Local: TLocalDeclaration;
+  if not DeclarationAt(AEditor, APosition, Target, Line, Column, Node, Local) then
     Exit;
+
+  if Local.Name <> '' then
+  begin
+    Result := LocalTip(AEditor, Target, Local);
+    Exit;
+  end;
+
+  if Node = nil then
+    Exit;
+
   var Detail := Node.Detail;
   var Head := '';
   case Node.Kind of
@@ -1317,8 +1375,15 @@ begin
   { a member: its type's name in front }
   if (Node.Kind in [okMethod, okProperty, okField]) and Assigned(Node.Parent) and (Node.Parent.Kind in [okClass, okRecord, okInterface]) then
     Head := Head.Replace(' ' + Node.Name, ' ' + Node.Parent.Name + '.' + Node.Name);
-  { its comment (Help Insight), a long one cut }
+  { its comment (Help Insight), a long one cut; a routine's without one: the comment over its body }
   var Comment := Shell.CommentAt(Target, Line);
+  if (Comment = '') and (Node.Kind in [okMethod, okRoutine]) then
+  begin
+    var BodyLine := BodyLineOf(Target, Node);
+    if BodyLine > 0 then
+      Comment := Shell.CommentAt(Target, BodyLine);
+  end;
+
   if Length(Comment) > 800 then
     Comment := Copy(Comment, 1, 800) + '...';
   Result := Head + sLineBreak + (if Comment <> '' then Comment + sLineBreak else '') + ExtractFileName(Target) + ' (' +
@@ -1327,6 +1392,13 @@ end;
 
 function TIdeCodeInsight.DeclarationAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
   out ALine, AColumn: Integer; out ANode: TOutlineNode): Boolean;
+begin
+  var Local: TLocalDeclaration;
+  Result := DeclarationAt(AEditor, APosition, ATargetFile, ALine, AColumn, ANode, Local);
+end;
+
+function TIdeCodeInsight.DeclarationAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
+  out ALine, AColumn: Integer; out ANode: TOutlineNode; out ALocal: TLocalDeclaration): Boolean;
 
   function FileOf(AOutline: TOutline): string;
   begin
@@ -1356,6 +1428,7 @@ begin
   ALine := 0;
   AColumn := 0;
   ANode := nil;
+  ALocal := Default(TLocalDeclaration);
   var Caret := APosition;
   if Caret.Line >= AEditor.Lines.Count then
     Exit;
@@ -1407,6 +1480,31 @@ begin
     Exit;
   var Own := Known[0];
   var CaretLine := Caret.Line + 1;
+
+  { a parameter or local of the routine around the caret: the one declared nearest above it }
+  if Qualifier = '' then
+  begin
+    for var Index := 0 to Own.Root.Count - 1 do
+    begin
+      var Body := Own.Root[Index];
+      if (Body.Kind <> okRoutine) or (Body.Line > CaretLine) or (Body.EndLine < CaretLine) then
+        Continue;
+
+      var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+      for var Local in RoutineLocals(Lines, Body.Line, Body.EndLine) do
+        if SameText(Local.Name, Name) and (Local.Line <= CaretLine) and (Local.Line >= ALocal.Line) then
+          ALocal := Local;
+    end;
+
+    if ALocal.Name <> '' then
+    begin
+      ATargetFile := FileOf(Own);
+      ALine := ALocal.Line;
+      AColumn := ALocal.Column;
+      Exit(ATargetFile <> '');
+    end;
+  end;
+
   var ScopeType := '';
   for var TypeNode in Own.Types do
     if (TypeNode.Kind in [okClass, okRecord, okInterface]) and (TypeNode.Line <= CaretLine) and (TypeNode.EndLine >= CaretLine) then

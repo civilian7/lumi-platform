@@ -1237,6 +1237,17 @@ end;
 procedure TIdeProject.WriteProjectDetails(const AFolder: string; const ADetails: TProjectDetails; const AConfig: string);
 begin
   var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  { Delphi's inheritance: a build configuration keeps only what differs from the project's own values (Base, "all
+    configurations"); the rest it takes from them, so a change there reaches every configuration that does not set
+    the value itself. Before: a configuration had every key, and a change to the project's own did nothing to a
+    build in Debug or Release (2026-12-08). The project's values written: first each configuration's keys that equal
+    the values now (they were inherited) are taken out, so they follow the new ones }
+  if AConfig = '' then
+    for var Name in ProjectConfigurations(AFolder) do
+      WriteProjectDetails(AFolder, ReadProjectDetails(AFolder, Name), Name);
+  var Base := Default(TProjectDetails);
+  if AConfig <> '' then
+    Base := ReadProjectDetails(AFolder, '');
   var Root: TJsonObject := nil;
   if FileExists(ProjectFile) then
     Root := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
@@ -1245,25 +1256,25 @@ begin
   try
     var Doc := if AConfig = '' then Root else Root.O['configurations'].O[AConfig];
     var Explicit := AConfig <> '';
-    { the project's: false and 0 are the defaults, left out; a configuration's: every key (its false is meant) }
-    var SetFlag := procedure(const AName: string; AValue: Boolean)
+    { the project's: false and 0 are the defaults, left out; a configuration's: a key only where it differs from the
+      project's value (ASame: it does not - inherited, left out; its false or 0 is meant when it does) }
+    var SetFlag := procedure(const AName: string; AValue, ASame: Boolean)
       begin
-        if AValue or Explicit then
+        if (Explicit and not ASame) or (not Explicit and AValue) then
           Doc.B[AName] := AValue
         else if Doc.Contains(AName) then
           Doc.Remove(AName);
       end;
-    var SetNumber := procedure(const AName: string; AValue: Integer)
+    var SetNumber := procedure(const AName: string; AValue: Integer; ASame: Boolean)
       begin
-        if (AValue > 0) or Explicit then
+        if (Explicit and not ASame) or (not Explicit and (AValue > 0)) then
           Doc.I[AName] := AValue
         else if Doc.Contains(AName) then
           Doc.Remove(AName);
       end;
-    var SetList := procedure(const AName, AText: string)
+    var SetItems := procedure(const AName: string; const AItems: TArray<string>; ASame: Boolean)
       begin
-        var Items := AText.Split([';', ',', ' '], TStringSplitOptions.ExcludeEmpty);
-        if (Length(Items) = 0) and not Explicit then
+        if (Explicit and ASame) or (not Explicit and (Length(AItems) = 0)) then
         begin
           if Doc.Contains(AName) then
             Doc.Remove(AName);
@@ -1271,45 +1282,41 @@ begin
         end;
         var List := Doc.A[AName];
         List.Clear;
-        for var Item in Items do
-          List.Add(Trim(Item));
-      end;
-    SetList('defines', ADetails.Defines);
-    SetFlag('debugInfo', ADetails.DebugInfo);
-    SetNumber('optimization', ADetails.Optimization);
-    { the old switch (-O2) follows: lumi build reads "optimization" first }
-    SetFlag('optimize', ADetails.Optimization > 0);
-    SetFlag('rangeChecks', ADetails.RangeChecks);
-    SetFlag('overflowChecks', ADetails.OverflowChecks);
-    SetFlag('ioChecks', ADetails.IOChecks);
-    SetFlag('stackChecks', ADetails.StackChecks);
-    SetFlag('assertions', ADetails.Assertions);
-    SetFlag('hideHints', ADetails.HideHints);
-    SetFlag('hideWarnings', ADetails.HideWarnings);
-    SetList('disabledMessages', ADetails.DisabledMessages);
-    SetFlag('mapFile', ADetails.MapFile);
-    SetFlag('stripSymbols', ADetails.StripSymbols);
-    SetFlag('reportExceptions', ADetails.ReportExceptions);
-    SetFlag('runtimePackages', ADetails.RuntimePackages);
-    SetNumber('stackSize', ADetails.StackSize);
-    { the build events: a command a line (a command has spaces: not SetList's) }
-    var SetCommands := procedure(const AName, AText: string)
-      begin
-        var Items := AText.Replace(#13, '').Split([#10], TStringSplitOptions.ExcludeEmpty);
-        if (Length(Items) = 0) and not Explicit then
-        begin
-          if Doc.Contains(AName) then
-            Doc.Remove(AName);
-          Exit;
-        end;
-        var List := Doc.A[AName];
-        List.Clear;
-        for var Item in Items do
+        for var Item in AItems do
           if Trim(Item) <> '' then
             List.Add(Trim(Item));
       end;
-    SetCommands('preBuild', ADetails.PreBuild);
-    SetCommands('postBuild', ADetails.PostBuild);
+    var ListOf := function(const AText: string): TArray<string>
+      begin
+        Result := AText.Split([';', ',', ' '], TStringSplitOptions.ExcludeEmpty);
+      end;
+    { the defines: a configuration's are its own, added to the project's (Delphi's) - none: no key }
+    SetItems('defines', ListOf(ADetails.Defines), Explicit and (Trim(ADetails.Defines) = ''));
+    SetFlag('debugInfo', ADetails.DebugInfo, ADetails.DebugInfo = Base.DebugInfo);
+    SetNumber('optimization', ADetails.Optimization, ADetails.Optimization = Base.Optimization);
+    { the old switch (-O2) follows: lumi build reads "optimization" first }
+    SetFlag('optimize', ADetails.Optimization > 0, ADetails.Optimization = Base.Optimization);
+    SetFlag('rangeChecks', ADetails.RangeChecks, ADetails.RangeChecks = Base.RangeChecks);
+    SetFlag('overflowChecks', ADetails.OverflowChecks, ADetails.OverflowChecks = Base.OverflowChecks);
+    SetFlag('ioChecks', ADetails.IOChecks, ADetails.IOChecks = Base.IOChecks);
+    SetFlag('stackChecks', ADetails.StackChecks, ADetails.StackChecks = Base.StackChecks);
+    SetFlag('assertions', ADetails.Assertions, ADetails.Assertions = Base.Assertions);
+    SetFlag('hideHints', ADetails.HideHints, ADetails.HideHints = Base.HideHints);
+    SetFlag('hideWarnings', ADetails.HideWarnings, ADetails.HideWarnings = Base.HideWarnings);
+    SetItems('disabledMessages', ListOf(ADetails.DisabledMessages),
+      SameText(string.Join(';', ListOf(ADetails.DisabledMessages)), string.Join(';', ListOf(Base.DisabledMessages))));
+    SetFlag('mapFile', ADetails.MapFile, ADetails.MapFile = Base.MapFile);
+    SetFlag('stripSymbols', ADetails.StripSymbols, ADetails.StripSymbols = Base.StripSymbols);
+    SetFlag('reportExceptions', ADetails.ReportExceptions, ADetails.ReportExceptions = Base.ReportExceptions);
+    SetFlag('runtimePackages', ADetails.RuntimePackages, ADetails.RuntimePackages = Base.RuntimePackages);
+    SetNumber('stackSize', ADetails.StackSize, ADetails.StackSize = Base.StackSize);
+    { the build events: a command a line (a command has spaces: not a list's split) }
+    var CommandsOf := function(const AText: string): TArray<string>
+      begin
+        Result := AText.Replace(#13, '').Split([#10], TStringSplitOptions.ExcludeEmpty);
+      end;
+    SetItems('preBuild', CommandsOf(ADetails.PreBuild), ADetails.PreBuild.Replace(#13, '') = Base.PreBuild.Replace(#13, ''));
+    SetItems('postBuild', CommandsOf(ADetails.PostBuild), ADetails.PostBuild.Replace(#13, '') = Base.PostBuild.Replace(#13, ''));
     TFile.WriteAllText(ProjectFile, Root.ToJSON(False), TEncoding.UTF8);
   finally
     Root.Free;

@@ -107,6 +107,9 @@ type
     Configs: TComboBox;
     Names: TArray<string>;
     Values, Initial: TArray<TProjectDetails>;
+    { the project's values each configuration was last brought up to (Inherited_): its value equal to them is
+      inherited, a different one its own }
+    Synced: TArray<TProjectDetails>;
     Shown: Integer;
     Defines, Messages: TEdit;
     Level: TComboBox;
@@ -117,6 +120,10 @@ type
     procedure Fill(const ADetails: TProjectDetails);
     function Harvest: TProjectDetails;
     procedure ConfigChange(Sender: TObject);
+    { a configuration's values with what it inherits taken from the project's as they are now (Values[0]) }
+    function Inherited_(AIndex: Integer): TProjectDetails;
+    { Delphi's bold: the values the configuration shown sets itself (none for the project's own) }
+    procedure MarkOwn;
   end;
 
 procedure TProjectOptionsState.Fill(const ADetails: TProjectDetails);
@@ -163,13 +170,93 @@ begin
   Result.PostBuild := Trim(PostBuild.Text.Replace(#13, ''));
 end;
 
+function TProjectOptionsState.Inherited_(AIndex: Integer): TProjectDetails;
+begin
+  Result := Values[AIndex];
+  if AIndex = 0 then
+    Exit;
+  var Now := Values[0];
+  var Synced_ := Synced[AIndex];
+  var Typed := Values[AIndex];
+  Synced[AIndex] := Now;
+  if Typed.DebugInfo = Synced_.DebugInfo then
+    Result.DebugInfo := Now.DebugInfo;
+  if Typed.Optimization = Synced_.Optimization then
+    Result.Optimization := Now.Optimization;
+  if Typed.RangeChecks = Synced_.RangeChecks then
+    Result.RangeChecks := Now.RangeChecks;
+  if Typed.OverflowChecks = Synced_.OverflowChecks then
+    Result.OverflowChecks := Now.OverflowChecks;
+  if Typed.IOChecks = Synced_.IOChecks then
+    Result.IOChecks := Now.IOChecks;
+  if Typed.StackChecks = Synced_.StackChecks then
+    Result.StackChecks := Now.StackChecks;
+  if Typed.Assertions = Synced_.Assertions then
+    Result.Assertions := Now.Assertions;
+  if Typed.HideHints = Synced_.HideHints then
+    Result.HideHints := Now.HideHints;
+  if Typed.HideWarnings = Synced_.HideWarnings then
+    Result.HideWarnings := Now.HideWarnings;
+  if Typed.DisabledMessages = Synced_.DisabledMessages then
+    Result.DisabledMessages := Now.DisabledMessages;
+  if Typed.MapFile = Synced_.MapFile then
+    Result.MapFile := Now.MapFile;
+  if Typed.StripSymbols = Synced_.StripSymbols then
+    Result.StripSymbols := Now.StripSymbols;
+  if Typed.RuntimePackages = Synced_.RuntimePackages then
+    Result.RuntimePackages := Now.RuntimePackages;
+  if Typed.ReportExceptions = Synced_.ReportExceptions then
+    Result.ReportExceptions := Now.ReportExceptions;
+  if Typed.StackSize = Synced_.StackSize then
+    Result.StackSize := Now.StackSize;
+  if Typed.PreBuild = Synced_.PreBuild then
+    Result.PreBuild := Now.PreBuild;
+  if Typed.PostBuild = Synced_.PostBuild then
+    Result.PostBuild := Now.PostBuild;
+end;
+
+procedure TProjectOptionsState.MarkOwn;
+begin
+  var Own := Values[Shown];
+  var Base := Values[0];
+  var Shows := Shown > 0;
+  var Mark := procedure(AControl: TControl; ADiffers: Boolean)
+    begin
+      if Shows and ADiffers then
+        AControl.Font.Style := [fsBold]
+      else
+        AControl.Font.Style := [];
+    end;
+  Mark(Defines, Trim(Own.Defines) <> '');
+  Mark(Level, Own.Optimization <> Base.Optimization);
+  Mark(DebugInfo, Own.DebugInfo <> Base.DebugInfo);
+  Mark(Assertions, Own.Assertions <> Base.Assertions);
+  Mark(RangeBox, Own.RangeChecks <> Base.RangeChecks);
+  Mark(OverflowBox, Own.OverflowChecks <> Base.OverflowChecks);
+  Mark(IOBox, Own.IOChecks <> Base.IOChecks);
+  Mark(StackBox, Own.StackChecks <> Base.StackChecks);
+  Mark(HintsBox, Own.HideHints <> Base.HideHints);
+  Mark(WarningsBox, Own.HideWarnings <> Base.HideWarnings);
+  Mark(Messages, Own.DisabledMessages <> Base.DisabledMessages);
+  Mark(MapBox, Own.MapFile <> Base.MapFile);
+  Mark(StripBox, Own.StripSymbols <> Base.StripSymbols);
+  Mark(RuntimeBox, Own.RuntimePackages <> Base.RuntimePackages);
+  Mark(ReportBox, Own.ReportExceptions <> Base.ReportExceptions);
+  Mark(StackSize, Own.StackSize <> Base.StackSize);
+  Mark(PreBuild, Own.PreBuild <> Base.PreBuild);
+  Mark(PostBuild, Own.PostBuild <> Base.PostBuild);
+end;
+
 procedure TProjectOptionsState.ConfigChange(Sender: TObject);
 begin
   if (Configs.ItemIndex < 0) or (Configs.ItemIndex = Shown) then
     Exit;
   Values[Shown] := Harvest;
   Shown := Configs.ItemIndex;
+  { what the configuration inherits: the project's values as they are now (changed above them too) }
+  Values[Shown] := Inherited_(Shown);
   Fill(Values[Shown]);
+  MarkOwn;
 end;
 
 type
@@ -1469,6 +1556,8 @@ begin
       State.Values := State.Values + [Shell.ProjectArea.ReadProjectDetails(AFolder, Name)];
     end;
     State.Initial := Copy(State.Values);
+    for var Index := 0 to High(State.Values) do
+      State.Synced := State.Synced + [State.Values[0]];
     var Details := State.Values[0];
     var LabelOn := procedure(APage: TPanel; const ACaption: string; ATop: Integer)
       begin
@@ -1586,6 +1675,7 @@ begin
         State.Shown := Index;
     State.Configs.ItemIndex := State.Shown;
     State.Fill(State.Values[State.Shown]);
+    State.MarkOwn;
     State.Configs.OnChange := State.ConfigChange;
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
@@ -1599,6 +1689,10 @@ begin
       Shell.ProjectArea.WriteProjectSettings(AFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
       Shell.WriteLeakReportWanted(AFolder, LeakBox.Checked);
       State.Values[State.Shown] := State.Harvest;
+      { each configuration with what it inherits from the project's values as typed (then only its own are
+        written: WriteProjectDetails) }
+      for var Index := 1 to High(State.Names) do
+        State.Values[Index] := State.Inherited_(Index);
       Shell.ProjectArea.WriteProjectDetails(AFolder, State.Values[0]);
       { a configuration: written when the project has it or its values were changed }
       var Existing := Shell.ProjectArea.ProjectConfigurations(AFolder);

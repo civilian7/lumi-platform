@@ -3771,6 +3771,28 @@ begin
       (Shell.ProjectArea.ReadProjectSetting(ProjectFolder, 'keep') = '1') and (Shell.ProjectArea.ReadProjectSetting(ProjectFolder, 'defines') = 'DEMO;TRACE') and
       Shell.ProjectArea.ReadProjectFlag(ProjectFolder, 'optimize') and not Shell.ProjectArea.ReadProjectFlag(ProjectFolder, 'debugInfo'),
       TFile.ReadAllText(ProjectFolder + 'lumi.json'));
+    { build configurations inherit (Delphi's): a file of the old form (Debug with every key) - the project's range
+      checks turned on reach Debug, which did not set them itself; Debug's own optimization stays its own, and only
+      what differs is left in it }
+    TFile.WriteAllText(ProjectFolder + 'lumi.json', '{"main":"Hello.pas","optimization":2,"configuration":"Debug",' +
+      '"configurations":{"Debug":{"defines":["DEBUG"],"optimization":0,"optimize":false,"rangeChecks":false,' +
+      '"mapFile":false,"debugInfo":true}}}', TEncoding.UTF8);
+    var InheritBase := Shell.ProjectArea.ReadProjectDetails(ProjectFolder);
+    InheritBase.RangeChecks := True;
+    Shell.ProjectArea.WriteProjectDetails(ProjectFolder, InheritBase);
+    var InheritDebug := Shell.ProjectArea.ReadProjectDetails(ProjectFolder, 'Debug');
+    var InheritText := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
+    var DebugKeys := ParseJsonObject(InheritText);
+    var DebugOwn := '';
+    try
+      for var KeyIndex := 0 to DebugKeys.O['configurations'].O['Debug'].Count - 1 do
+        DebugOwn := DebugOwn + DebugKeys.O['configurations'].O['Debug'].Names[KeyIndex] + ',';
+    finally
+      DebugKeys.Free;
+    end;
+    Check('build configurations inherit', InheritDebug.RangeChecks and (InheritDebug.Optimization = 0) and
+      InheritDebug.DebugInfo and (InheritDebug.Defines = 'DEBUG') and (DebugOwn = 'defines,optimization,optimize,debugInfo,'),
+      DebugOwn + ' ' + InheritText);
     TFile.WriteAllText(ProjectFolder + 'lumi.json', OldProject, TEncoding.UTF8);
     { the options: written and read back, put on the designs }
     var Saved := TIdeOptions.Defaults;

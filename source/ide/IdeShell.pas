@@ -1405,9 +1405,10 @@ begin
 
   Tree := TTreeView.Create(Self);
   Tree.OnNodeDblClick := TreeNodeDblClick;
-  { Delphi's project manager: each node's kind as its icon, no [+]/[-] - the icon opens and closes it }
-  Tree.ExpandGlyphKind := egkNone;
-  Tree.IconTogglesExpand := True;
+  { Delphi's project manager: a bare chevron, then each node's kind as its icon }
+  Tree.ExpandGlyphKind := egkChevron;
+  Tree.ExpandGlyphGap := 4;
+  Tree.ExpandGlyphStrong := True;
   Tabs := TPageControl.Create(Self);
   Tabs.Parent := EditorArea;
   Tabs.Align := alClient;

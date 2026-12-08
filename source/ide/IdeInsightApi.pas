@@ -24,6 +24,8 @@ type
     procedure RegisterCommands;
     { the hint over a place: the debugger's value aside, the declaration's and the providers' }
     function HoverAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
+    { the same as the editor's hint window draws it: the declaration coloured, its XML doc in its parts }
+    function HoverHtmlAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
   end;
 
 { a language registered for the file's extension (language.register): its name, '' none }
@@ -159,6 +161,21 @@ begin
   var Word := AEditor.WordAtTextPosition(APosition);
   for var Answer in PluginHover(Path, APosition.Line + 1, APosition.Char, Word) do
     Result := if Result <> '' then Result + sLineBreak + Answer else Answer;
+end;
+
+function TIdeInsightApi.HoverHtmlAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
+begin
+  Result := Shell.CodeInsight.DeclarationTipHtml(AEditor, APosition);
+  var Path := Shell.ModuleApi.PathOf(AEditor);
+  if not HasInsightProvider(Path) then
+    Exit;
+
+  var Word := AEditor.WordAtTextPosition(APosition);
+  for var Answer in PluginHover(Path, APosition.Line + 1, APosition.Char, Word) do
+  begin
+    var Shown := Answer.Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;').Replace(sLineBreak, '<br>');
+    Result := if Result <> '' then Result + '<hr dotted>' + Shown else '<html>' + Shown;
+  end;
 end;
 
 { the place the arguments name (line and column from 1; none: the caret's) }

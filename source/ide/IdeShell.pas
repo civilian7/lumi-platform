@@ -11432,7 +11432,11 @@ begin
       end;
     end;
   end;
-  AInfo := InsightApi.HoverAt(TCodeEditor(ASender), APosition);
+  { a probe asks only whether there is something: the plain text is enough }
+  if AProbe then
+    AInfo := InsightApi.HoverAt(TCodeEditor(ASender), APosition)
+  else
+    AInfo := InsightApi.HoverHtmlAt(TCodeEditor(ASender), APosition);
 end;
 
 { text into the editor at APosition as one undoable step (the editor's own selection set for it - a selection

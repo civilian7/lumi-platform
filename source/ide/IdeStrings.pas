@@ -195,6 +195,7 @@ resourcestring
   SXmlDocSummary = '요약';
   SXmlDocReturns = '반환값';
   SXmlDocRemarks = '설명';
+  SXmlDocParameters = '매개변수';
   SOverridesMethod = '재정의: %s';
   SOverriddenIn = '재정의한 곳: %s';
   SImplementsMethod = '구현: %s';
@@ -807,7 +808,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..772] of TResStringItem = (
+  IdeStringItems: array[0..773] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -989,6 +990,7 @@ const
     (Res: @SXmlDocSummary; Name: 'SXmlDocSummary'),
     (Res: @SXmlDocReturns; Name: 'SXmlDocReturns'),
     (Res: @SXmlDocRemarks; Name: 'SXmlDocRemarks'),
+    (Res: @SXmlDocParameters; Name: 'SXmlDocParameters'),
     (Res: @SOverridesMethod; Name: 'SOverridesMethod'),
     (Res: @SOverriddenIn; Name: 'SOverriddenIn'),
     (Res: @SImplementsMethod; Name: 'SImplementsMethod'),

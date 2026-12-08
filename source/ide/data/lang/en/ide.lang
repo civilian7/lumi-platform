@@ -180,6 +180,7 @@ IdeStrings.SHierarchyCallees=Call&ees
 IdeStrings.SXmlDocSummary=Summary
 IdeStrings.SXmlDocReturns=Returns
 IdeStrings.SXmlDocRemarks=Remarks
+IdeStrings.SXmlDocParameters=Parameters
 IdeStrings.SOverridesMethod=Overrides %s
 IdeStrings.SOverriddenIn=Overridden in %s
 IdeStrings.SImplementsMethod=Implements %s

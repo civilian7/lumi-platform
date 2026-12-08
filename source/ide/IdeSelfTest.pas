@@ -157,9 +157,26 @@ begin
     end;
   end;
 
+  { the hover's tip (the hint window's markup): the head coloured as code, the XML doc in its parts with its code
+    coloured; the plain tip (the API's) the doc's text }
+  AEditor.Text := string.Join(sLineBreak, ['unit Shapes;', 'interface',
+    '/// <summary>Makes a <c>TCircle</c> of <see cref="ASize"/>.</summary>', '/// <param name="ASize">its size</param>',
+    '/// <returns>the new one</returns>', 'function MakeCircle(ASize: Integer): TObject;', 'implementation',
+    'function MakeCircle(ASize: Integer): TObject;', 'begin', '  Result := MakeCircle(1);', 'end;', 'end.']);
+  Pump;
+  var Html := Shell.CodeInsight.DeclarationTipHtml(AEditor, GetPosition(14, 9));
+  var Plain := Shell.CodeInsight.DeclarationTip(AEditor, GetPosition(14, 9));
+  var Keyword := '<b><span style="color:' ;
+  var HtmlOk := Html.StartsWith('<html><code>' + Keyword) and Html.Contains('>function</span></b>') and
+    Html.Contains('>MakeCircle</span>') and Html.Contains('Makes a <code>') and Html.Contains('>TCircle</span>') and
+    Html.Contains('<b>' + SRes(@SXmlDocParameters) + '</b>') and Html.Contains('>ASize</span></code> - its size') and
+    Html.Contains('<b>' + SRes(@SXmlDocReturns) + '</b> the new one') and Html.Contains('Shapes.pas (6)');
+
   AEditor.Text := TextBefore;
   AEditor.Modified := False;
   Check('tips: the comment of the declaration', Missing = '', Missing);
+  Check('tips: the hover draws the XML doc with its code coloured', HtmlOk and Plain.Contains('Makes a TCircle of ASize.'),
+    Html + ' / ' + Plain.Replace(sLineBreak, ' | '));
 end;
 
 { Edit > XML Documentation Comment: the frame written over the declaration, the caret in its summary and the editor
@@ -169,7 +186,7 @@ begin
   var TextBefore := AEditor.Text;
   AEditor.Text := string.Join(sLineBreak, ['unit Shapes;', 'interface', 'type', '  TCircle = class',
     '    procedure Draw(ACount: Integer);', '  end;', 'implementation', 'procedure TCircle.Draw(ACount: Integer);', 'begin',
-    'end;', 'end.']);
+    'end;', '', 'initialization', '  RegisterTest(TCircle);', 'end.']);
   AEditor.TextPosition := GetPosition(8, 4);
   AEditor.SetFocus;
   { the view closed (the user's layout): the command docks it again }
@@ -208,8 +225,17 @@ begin
   var Caret := AEditor.TextPosition;
   var CaretLine := AEditor.Lines[Caret.Line];
 
+  { the lines under the comment still shown (user 2026-12-09: after the comment the unit's last lines were not drawn
+    until clicked): each line a row of its own, the last one's row within the rows }
+  var LastLine := AEditor.Lines.Count - 1;
+  var LastRow := AEditor.TextToViewPosition(GetPosition(1, LastLine)).Row;
+  var RowsAfter := Format('lines %d, rows %d, last line''s row %d, visible %d', [AEditor.Lines.Count,
+    AEditor.LineNumbersCount, LastRow, AEditor.VisibleLineCount]);
+
   AEditor.Text := TextBefore;
   AEditor.Modified := False;
+  Check('xml doc: the lines under it are rows', (AEditor.Lines.Count > 0) and (LastRow = LastLine + 1) and
+    (RowsAfter.Contains(Format('rows %d,', [LastLine + 1]))), RowsAfter);
   Check('xml doc: the caret in the summary, the editor focused', Focused and (Caret.Line = 5) and
     (Trim(CaretLine) = '///') and (Caret.Char = Length(CaretLine) + 1), Format('focused %s (after the bars %s, %s, keys to %x, ' +
     'editor %x), caret %d:%d "%s"', [BoolToStr(Focused, True), BoolToStr(FocusedAfterBars, True), FocusName, KeysWindow, EditorWindow, Caret.Line, Caret.Char, CaretLine]));

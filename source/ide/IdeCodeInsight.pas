@@ -18,9 +18,10 @@ type
   private
     { the line (from 1) of the body of the routine or method ANode declares in AFileName's unit; 0 none }
     function BodyLineOf(const AFileName: string; ANode: TOutlineNode): Integer;
-    { the tip over a parameter or local: what it is, its comment (a parameter's: its <param> in the routine's XML
-      doc) and where }
-    function LocalTip(AEditor: TCodeEditor; const AFileName: string; const ALocal: TLocalDeclaration): string;
+    { ACode as the hint window draws it: in code type, coloured as the editor colours it }
+    function HighlightedCode(AEditor: TCodeEditor; const ACode: string): string;
+    { an XML doc text (a summary, a parameter's) as the hint window draws it: <c> and the names it refers to as code }
+    function XmlDocMarkup(AEditor: TCodeEditor; const AXml: string): string;
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
     ShellForm: Vcl.WinForms.TWinForm;
@@ -97,6 +98,9 @@ type
     { Delphi's declaration tip: over a name, what it is (type, routine with its parameters, property, variable
       with its type) and where (unit, line) }
     function DeclarationTip(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
+    { the same for the editor's hover (the hint window's markup): the declaration coloured as code, its XML doc in its
+      parts - the summary, the parameters, the result, the remarks - with the code in it coloured too }
+    function DeclarationTipHtml(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
     procedure GoToDeclaration;
     { Delphi's parameter hint (Ctrl+Shift+Space, and after typing ( or ,): the routine or method the caret's
       call names, its parameters with the one the caret is in marked (in AMarked between ** **); False when
@@ -174,7 +178,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, System.IOUtils, System.RegularExpressions, Vcl.Base.Dialogs, Insight.XmlDoc, Insight.Docs, Vcl.FormFile, Insight.Lexer, Insight.Metrics, Vcl.Lang, Vcl.Bar, IdeShell,
+  System.Math, System.IOUtils, System.RegularExpressions, System.UITypes, Vcl.Color, Insight.Format, Vcl.Base.Dialogs, Insight.XmlDoc, Insight.Docs, Vcl.FormFile, Insight.Lexer, Insight.Metrics, Vcl.Lang, Vcl.Bar, IdeShell,
   IdeStrings, IdeMenus, IdeInsightApi, LumiProjectFile;
 {$ENDREGION}
 
@@ -1279,78 +1283,106 @@ begin
   end;
 end;
 
-function TIdeCodeInsight.LocalTip(AEditor: TCodeEditor; const AFileName: string; const ALocal: TLocalDeclaration): string;
+type
+  { what a declaration tip shows: the declaration as code, its comment - an XML doc read into its parts (HasDoc),
+    else its text (a parameter's: its <param> text, XML) - and where it is }
+  TTipParts = record
+    Head: string;
+    HasDoc: Boolean;
+    Doc: TXmlDoc;
+    Comment: string;
+    CommentIsXml: Boolean;
+    FileName: string;
+    Line: Integer;
+  end;
+
+{ the comment over line ALine (from 1) of AFileName into AParts: its XML doc's parts when it is one, its text }
+procedure ReadTipComment(AInsight: TIdeCodeInsight; const AFileName: string; ALine: Integer; var AParts: TTipParts);
 begin
-  var Head := '';
+  AParts.Comment := AInsight.Shell.CommentAt(AFileName, ALine);
+  var Lines := AInsight.Shell.UnitText(AFileName).Replace(#13#10, #10).Split([#10]);
+  var First, Count: Integer;
+  AParts.HasDoc := FindXmlDocBlock(Lines, ALine - 1, First, Count);
+  if AParts.HasDoc then
+    AParts.Doc := ParseXmlDoc(Copy(Lines, First, Count));
+end;
+
+{ the parts of the tip over a parameter or local }
+function LocalTipParts(AInsight: TIdeCodeInsight; AEditor: TCodeEditor; const AFileName: string;
+  const ALocal: TLocalDeclaration): TTipParts;
+begin
+  Result := Default(TTipParts);
+  Result.FileName := AFileName;
+  Result.Line := ALocal.Line;
   case ALocal.Kind of
     lkParameter:
-      Head := ALocal.Name;
+      Result.Head := ALocal.Name;
     lkConst:
-      Head := 'const ' + ALocal.Name;
+      Result.Head := 'const ' + ALocal.Name;
   else
-    Head := 'var ' + ALocal.Name;
+    Result.Head := 'var ' + ALocal.Name;
   end;
 
   if ALocal.TypeText <> '' then
-    Head := Head + ': ' + ALocal.TypeText;
+    Result.Head := Result.Head + ': ' + ALocal.TypeText;
 
-  var Comment := '';
-  if ALocal.Kind = lkParameter then
+  if ALocal.Kind <> lkParameter then
   begin
-    { the routine's XML doc: over its body, else over its declaration (the class's method, the interface's routine) }
-    var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
-    var Outline := Outlines.Outline(AFileName, AEditor.Text);
-    var DocLines: TArray<Integer> := nil;
-    for var Index := 0 to Outline.Root.Count - 1 do
-    begin
-      var Body := Outline.Root[Index];
-      if (Body.Kind <> okRoutine) or (Body.Line > ALocal.Line) or (Body.EndLine < ALocal.Line) then
-        Continue;
+    Result.Comment := AInsight.Shell.CommentAt(AFileName, ALocal.Line);
+    Exit;
+  end;
 
-      DocLines := [Body.Line];
-      var Dot := LastDelimiter('.', Body.Name);
-      var Owner := if Dot > 0 then Outline.FindType(Copy(Body.Name, 1, Dot - 1)) else Outline.Root;
-      var Declared := if Assigned(Owner) then Owner.Find(Copy(Body.Name, Dot + 1, MaxInt), okMethod) else nil;
-      if (Declared = nil) and (Dot = 0) then
-        Declared := Outline.Root.Find(Body.Name, okRoutine);
-      if Assigned(Declared) and (Declared.Line <> Body.Line) then
-        DocLines := DocLines + [Declared.Line];
-    end;
+  { a parameter: its text in the routine's XML doc - over its body, else over its declaration (the class's method,
+    the interface's routine) }
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  var Outline := AInsight.Outlines.Outline(AFileName, AEditor.Text);
+  var DocLines: TArray<Integer> := nil;
+  for var Index := 0 to Outline.Root.Count - 1 do
+  begin
+    var Body := Outline.Root[Index];
+    if (Body.Kind <> okRoutine) or (Body.Line > ALocal.Line) or (Body.EndLine < ALocal.Line) then
+      Continue;
 
-    for var DocLine in DocLines do
-    begin
-      var First, Count: Integer;
-      if (Comment = '') and FindXmlDocBlock(Lines, DocLine - 1, First, Count) then
-        Comment := ParseXmlDoc(Copy(Lines, First, Count)).ParamText(ALocal.Name);
-    end;
-  end
-  else
-    Comment := Shell.CommentAt(AFileName, ALocal.Line);
+    DocLines := [Body.Line];
+    var Dot := LastDelimiter('.', Body.Name);
+    var Owner := if Dot > 0 then Outline.FindType(Copy(Body.Name, 1, Dot - 1)) else Outline.Root;
+    var Declared := if Assigned(Owner) then Owner.Find(Copy(Body.Name, Dot + 1, MaxInt), okMethod) else nil;
+    if (Declared = nil) and (Dot = 0) then
+      Declared := Outline.Root.Find(Body.Name, okRoutine);
+    if Assigned(Declared) and (Declared.Line <> Body.Line) then
+      DocLines := DocLines + [Declared.Line];
+  end;
 
-  if Length(Comment) > 800 then
-    Comment := Copy(Comment, 1, 800) + '...';
-  Result := Head + sLineBreak + (if Comment <> '' then Comment + sLineBreak else '') + ExtractFileName(AFileName) + ' (' +
-    IntToStr(ALocal.Line) + ')';
+  for var DocLine in DocLines do
+  begin
+    var First, Count: Integer;
+    if (Result.Comment = '') and FindXmlDocBlock(Lines, DocLine - 1, First, Count) then
+      Result.Comment := ParseXmlDoc(Copy(Lines, First, Count)).ParamText(ALocal.Name);
+  end;
+
+  Result.CommentIsXml := True;
 end;
 
-function TIdeCodeInsight.DeclarationTip(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
+{ the parts of the tip over the name at APosition; False when it names nothing known }
+function TipParts(AInsight: TIdeCodeInsight; AEditor: TCodeEditor; const APosition: TTextEditorTextPosition;
+  out AParts: TTipParts): Boolean;
 begin
-  Result := '';
+  AParts := Default(TTipParts);
   var Target: string;
   var Line, Column: Integer;
   var Node: TOutlineNode;
   var Local: TLocalDeclaration;
-  if not DeclarationAt(AEditor, APosition, Target, Line, Column, Node, Local) then
-    Exit;
+  if not AInsight.DeclarationAt(AEditor, APosition, Target, Line, Column, Node, Local) then
+    Exit(False);
 
   if Local.Name <> '' then
   begin
-    Result := LocalTip(AEditor, Target, Local);
-    Exit;
+    AParts := LocalTipParts(AInsight, AEditor, Target, Local);
+    Exit(True);
   end;
 
   if Node = nil then
-    Exit;
+    Exit(False);
 
   var Detail := Node.Detail;
   var Head := '';
@@ -1372,22 +1404,238 @@ begin
   else
     Head := Node.Name;
   end;
+
   { a member: its type's name in front }
   if (Node.Kind in [okMethod, okProperty, okField]) and Assigned(Node.Parent) and (Node.Parent.Kind in [okClass, okRecord, okInterface]) then
     Head := Head.Replace(' ' + Node.Name, ' ' + Node.Parent.Name + '.' + Node.Name);
-  { its comment (Help Insight), a long one cut; a routine's without one: the comment over its body }
-  var Comment := Shell.CommentAt(Target, Line);
-  if (Comment = '') and (Node.Kind in [okMethod, okRoutine]) then
+
+  AParts.Head := Head;
+  AParts.FileName := Target;
+  AParts.Line := Line;
+
+  { its comment (Help Insight); a routine's without one: the comment over its body }
+  ReadTipComment(AInsight, Target, Line, AParts);
+  if (AParts.Comment = '') and (Node.Kind in [okMethod, okRoutine]) then
   begin
-    var BodyLine := BodyLineOf(Target, Node);
+    var BodyLine := AInsight.BodyLineOf(Target, Node);
     if BodyLine > 0 then
-      Comment := Shell.CommentAt(Target, BodyLine);
+      ReadTipComment(AInsight, Target, BodyLine, AParts);
+  end;
+
+  Result := True;
+end;
+
+{ XML text as plain text: <see cref="X"/> -> X, the other tags away, the entities as characters }
+function PlainXmlDocText(const AXml: string): string;
+begin
+  Result := TRegEx.Replace(AXml, '<(?:see|paramref|typeparamref|seealso)\s+(?:cref|name)="([^"]*)"\s*/>', '$1');
+  Result := TRegEx.Replace(Result, '<[^>]*>', '');
+  Result := Trim(Result.Replace('&lt;', '<').Replace('&gt;', '>').Replace('&amp;', '&'));
+end;
+
+function TIdeCodeInsight.DeclarationTip(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
+begin
+  Result := '';
+  var Parts: TTipParts;
+  if not TipParts(Self, AEditor, APosition, Parts) then
+    Exit;
+
+  var Comment := if Parts.CommentIsXml then PlainXmlDocText(Parts.Comment) else Parts.Comment;
+  if Parts.HasDoc then
+  begin
+    { the XML doc's parts as text: the summary, "Name: text" for each parameter, the result, the remarks }
+    var Pieces: TArray<string> := nil;
+    if Trim(Parts.Doc.Summary) <> '' then
+      Pieces := Pieces + [PlainXmlDocText(Parts.Doc.Summary)];
+    for var Param in Parts.Doc.Params do
+      if Trim(Param.Text) <> '' then
+        Pieces := Pieces + [Param.Name + ': ' + PlainXmlDocText(Param.Text)];
+    if Trim(Parts.Doc.Returns) <> '' then
+      Pieces := Pieces + [PlainXmlDocText(Parts.Doc.Returns)];
+    if Trim(Parts.Doc.Remarks) <> '' then
+      Pieces := Pieces + [PlainXmlDocText(Parts.Doc.Remarks)];
+    Comment := string.Join(sLineBreak, Pieces);
   end;
 
   if Length(Comment) > 800 then
     Comment := Copy(Comment, 1, 800) + '...';
-  Result := Head + sLineBreak + (if Comment <> '' then Comment + sLineBreak else '') + ExtractFileName(Target) + ' (' +
-    IntToStr(Line) + ')';
+  Result := Parts.Head + sLineBreak + (if Comment <> '' then Comment + sLineBreak else '') + ExtractFileName(Parts.FileName) +
+    ' (' + IntToStr(Parts.Line) + ')';
+end;
+
+{ ---- the tip as the hint window draws it (Vcl.HtmlText) ---- }
+
+{ text for the hint's markup: & < > as entities }
+function HintEscape(const AText: string): string;
+begin
+  Result := AText.Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;');
+end;
+
+{ a colour as the markup's #RRGGBB }
+function HintColor(AColor: TColor): string;
+begin
+  var Rgb := ColorToRGB(AColor);
+  Result := Format('#%.2x%.2x%.2x', [Rgb and $FF, (Rgb shr 8) and $FF, (Rgb shr 16) and $FF]);
+end;
+
+{ the words a declaration's head shows as the editor shows reserved words: the reserved ones and the directives a
+  declaration has }
+function IsHeadKeyword(const AWord: string): Boolean;
+const
+  Directives = '|read|write|default|stored|index|nodefault|implements|overload|override|virtual|dynamic|abstract|' +
+    'reintroduce|static|stdcall|cdecl|register|external|forward|deprecated|platform|experimental|out|private|' +
+    'protected|public|published|strict|helper|reference|operator|';
+begin
+  Result := IsReservedWord(AWord) or Directives.Contains('|' + LowerCase(AWord) + '|');
+end;
+
+function TIdeCodeInsight.HighlightedCode(AEditor: TCodeEditor; const ACode: string): string;
+begin
+  Result := '';
+  var Colors := AEditor.Colors;
+  var Tokens := Tokenize(ACode);
+  var At := 1;
+  for var Token in Tokens do
+  begin
+    if Token.Kind = tkEnd then
+      Break;
+
+    { what is between the tokens (spaces, a comment) as it is }
+    var Start := Token.Offset + 1;
+    if Start > At then
+      Result := Result + HintEscape(Copy(ACode, At, Start - At));
+    var Text := Copy(ACode, Start, Length(Token.Text));
+    At := Start + Length(Token.Text);
+
+    var Color := Colors.EditorForeground;
+    var Bold := False;
+    case Token.Kind of
+      tkIdentifier:
+        if IsHeadKeyword(Token.Text) then
+        begin
+          Color := Colors.EditorReservedWordForeground;
+          Bold := True;
+        end
+        else
+          case NameKind(AEditor, Token.Text) of
+            't': Color := System.UITypes.TColor($807F00);
+            'r': Color := System.UITypes.TColor($265E79);
+            'f': Color := System.UITypes.TColor($801000);
+          end;
+      tkNumber:
+        Color := Colors.EditorNumberForeground;
+      tkString:
+        Color := Colors.EditorStringForeground;
+      tkSymbol:
+        Color := Colors.EditorSymbolForeground;
+      tkDirective:
+        Color := Colors.EditorDirectiveForeground;
+    end;
+
+    var Piece := '<span style="color:' + HintColor(Color) + '">' + HintEscape(Text) + '</span>';
+    Result := Result + (if Bold then '<b>' + Piece + '</b>' else Piece);
+  end;
+
+  if At <= Length(ACode) then
+    Result := Result + HintEscape(Copy(ACode, At, MaxInt));
+  Result := '<code>' + Result + '</code>';
+end;
+
+function TIdeCodeInsight.XmlDocMarkup(AEditor: TCodeEditor; const AXml: string): string;
+begin
+  { the tags' text: <c>X</c> as code, <see cref="X"/> and <paramref name="X"/> as a name in code, a paragraph (a
+    blank line, <para>) on a line of its own, the other tags' text only; the lines of a paragraph run on }
+  Result := '';
+  var Text := AXml.Replace(#13#10, #10);
+  var At := 1;
+  var InCode := False;
+  var CodeText := '';
+  for var TagFound in TRegEx.Matches(Text, '<(/?)([A-Za-z]+)([^>]*)>') do
+  begin
+    var Between := Copy(Text, At, TagFound.Index - At);
+    if InCode then
+      CodeText := CodeText + Between
+    else
+      Result := Result + HintEscape(Between);
+    At := TagFound.Index + TagFound.Length;
+
+    var Closing := TagFound.Groups[1].Value = '/';
+    var Tag := LowerCase(TagFound.Groups[2].Value);
+    var Attributes := TagFound.Groups[3].Value;
+    if Tag = 'c' then
+    begin
+      if Closing then
+      begin
+        Result := Result + HighlightedCode(AEditor, CodeText.Replace('&lt;', '<').Replace('&gt;', '>').Replace('&amp;', '&'));
+        CodeText := '';
+      end;
+
+      InCode := not Closing;
+    end
+    else if (Tag = 'see') or (Tag = 'paramref') or (Tag = 'typeparamref') or (Tag = 'seealso') then
+    begin
+      var Named := TRegEx.&Match(Attributes, '(?:cref|name)\s*=\s*"([^"]*)"');
+      if Named.Success then
+        Result := Result + HighlightedCode(AEditor, Named.Groups[1].Value);
+    end
+    else if (Tag = 'para') and not Closing and (Result <> '') then
+      Result := Result + '<br>';
+  end;
+
+  Result := Result + HintEscape(Copy(Text, At, MaxInt));
+  Result := Trim(Result.Replace(#10#10, '<br>').Replace(#10, ' '));
+  while Result.Contains('  ') do
+    Result := Result.Replace('  ', ' ');
+  Result := Result.Replace('<br> ', '<br>');
+end;
+
+function TIdeCodeInsight.DeclarationTipHtml(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
+begin
+  Result := '';
+  var Parts: TTipParts;
+  if not TipParts(Self, AEditor, APosition, Parts) then
+    Exit;
+
+  Result := '<html>' + HighlightedCode(AEditor, Parts.Head);
+  var Body := '';
+  if Parts.HasDoc then
+  begin
+    var Doc := Parts.Doc;
+    if Trim(Doc.Summary) <> '' then
+      Body := XmlDocMarkup(AEditor, Doc.Summary);
+
+    var Described: TArray<TXmlDocParam> := nil;
+    for var Param in Doc.Params do
+      if Trim(Param.Text) <> '' then
+        Described := Described + [Param];
+    if Length(Described) > 0 then
+    begin
+      Body := Body + (if Body <> '' then '<br>' else '') + '<b>' + HintEscape(SRes(@SXmlDocParameters)) + '</b>';
+      for var Param in Described do
+        Body := Body + '<br>' + HighlightedCode(AEditor, Param.Name) + ' - ' + XmlDocMarkup(AEditor, Param.Text);
+    end;
+
+    if Trim(Doc.Returns) <> '' then
+      Body := Body + (if Body <> '' then '<br>' else '') + '<b>' + HintEscape(SRes(@SXmlDocReturns)) + '</b> ' +
+        XmlDocMarkup(AEditor, Doc.Returns);
+    if Trim(Doc.Remarks) <> '' then
+      Body := Body + (if Body <> '' then '<br>' else '') + '<b>' + HintEscape(SRes(@SXmlDocRemarks)) + '</b><br>' +
+        XmlDocMarkup(AEditor, Doc.Remarks);
+  end
+  else if Parts.CommentIsXml then
+    Body := XmlDocMarkup(AEditor, Parts.Comment)
+  else if Parts.Comment <> '' then
+  begin
+    var Comment := Parts.Comment;
+    if Length(Comment) > 800 then
+      Comment := Copy(Comment, 1, 800) + '...';
+    Body := HintEscape(Comment).Replace(#13#10, '<br>').Replace(#10, '<br>');
+  end;
+
+  if Body <> '' then
+    Result := Result + '<hr dotted>' + Body;
+  Result := Result + '<hr dotted><span style="color:' + HintColor(AEditor.Colors.EditorCommentForeground) + '">' +
+    HintEscape(ExtractFileName(Parts.FileName) + ' (' + IntToStr(Parts.Line) + ')') + '</span>';
 end;
 
 function TIdeCodeInsight.DeclarationAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;

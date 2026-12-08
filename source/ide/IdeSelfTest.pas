@@ -179,6 +179,28 @@ begin
     Html + ' / ' + Plain.Replace(sLineBreak, ' | '));
 end;
 
+{ lines put in through TextBetween (as the XML doc comment is: an undo block around the change) and painted: the rows
+  the paint goes through are the new line count, not the one before (the last lines were not drawn until a click) }
+procedure TestInsertedRowsPainted(AEditor: TCodeEditor);
+begin
+  var TextBefore := AEditor.Text;
+  var Lines: TArray<string> := nil;
+  for var Index := 1 to 12 do
+    Lines := Lines + [Format('  Line%d := %d;', [Index, Index])];
+  AEditor.Text := string.Join(sLineBreak, Lines);
+  Pump;
+
+  AEditor.TextBetween[GetPosition(1, 3), GetPosition(1, 3)] := '/// a' + sLineBreak + '/// b' + sLineBreak + '/// c' + sLineBreak;
+  AEditor.Invalidate;
+  Pump;
+  var Painted := Format('lines %d, rows %d', [AEditor.Lines.Count, AEditor.LineNumbersCount]);
+  var Same := AEditor.LineNumbersCount = AEditor.Lines.Count;
+
+  AEditor.Text := TextBefore;
+  AEditor.Modified := False;
+  Check('editor: lines put in are painted rows', Same, Painted);
+end;
+
 { Edit > XML Documentation Comment: the frame written over the declaration, the caret in its summary and the editor
   keeps the focus (the XML Documentation view shown beside it does not take it) }
 procedure TestXmlDocCommand(AEditor: TCodeEditor);
@@ -721,6 +743,7 @@ begin
         Format('%s %d %d %d / %s', [WordPicked, AfterNext, AfterAll, Vertical, Typed.Replace(sLineBreak, ' | ')]));
       TestCtrlClickLinks(CaretEditor);
       TestXmlDocCommand(CaretEditor);
+      TestInsertedRowsPainted(CaretEditor);
     end
     else
       Check('several carets: next and all occurrences', False, 'no editor');

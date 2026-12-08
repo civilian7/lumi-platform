@@ -17158,6 +17158,12 @@ begin
   begin
     UpdateCollapsedBackup(AIndex, -ACount);
     FChainRebuildPending := IsLinesShared; // [SC]
+    { the rows the line numbers cache counted are stale: the next layout (the paint's) builds them again. An update
+      that ends inside an undo block (SetTextBetween) rebuilds nothing else - the paint stopped at the old count and
+      the lines under an inserted XML doc comment were not drawn until a click (user 2026-12-09) }
+    FLineNumbers.ResetCache := True;
+    InvalidateRowLayout;
+    FScrollBarsPending := True;
     Exit;
   end;
 
@@ -17214,6 +17220,12 @@ begin
   begin
     UpdateCollapsedBackup(AIndex, ACount);
     FChainRebuildPending := IsLinesShared; // [SC]
+    { the rows the line numbers cache counted are stale: the next layout (the paint's) builds them again. An update
+      that ends inside an undo block (SetTextBetween) rebuilds nothing else - the paint stopped at the old count and
+      the lines under an inserted XML doc comment were not drawn until a click (user 2026-12-09) }
+    FLineNumbers.ResetCache := True;
+    InvalidateRowLayout;
+    FScrollBarsPending := True;
     Exit;
   end;
 

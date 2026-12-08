@@ -64,6 +64,25 @@ stop = wait('stopped')
 check(stop and stop.get('reason') == 'breakpoint' and stop.get('line') == 18 and stop.get('file', '').endswith('Debuggee.pas'),
       'debugger: stops at the breakpoint', stop)
 # the Threads window's Make Current: the stopped thread again, a thread that is not there refused
+# a routine of the program called on the stopped thread (Evaluate's function calls): its result, a fifth
+# argument on the stack, a raise told and undone; the program goes on as before (the steps below)
+send({'cmd': 'call', 'routine': 'Twice', 'args': [21], 'id': 'twice'})
+called = wait('call')
+check(called and called.get('ok') and called.get('result') == '42' and called.get('routine', '').lower() == 'debuggee.twice',
+      'debugger: a call into the program', called)
+send({'cmd': 'call', 'routine': 'DebugTypes.WeightedSum', 'args': [1, 1, 1, 1, 2], 'id': 'sum'})
+summed = wait('call')
+check(summed and summed.get('result') == '20', 'debugger: a call with an argument on the stack', summed)
+send({'cmd': 'call', 'routine': 'Failing', 'args': [7], 'id': 'fail'})
+failed = wait('call')
+check(failed and failed.get('ok') is False and 'EConvertError' in failed.get('error', '') and 'code 7' in failed.get('error', ''),
+      'debugger: a call that raises', failed)
+send({'cmd': 'call', 'routine': 'NoSuchRoutine', 'id': 'none'})
+missing = wait('call')
+check(missing and missing.get('ok') is False and 'no routine' in missing.get('error', ''), 'debugger: a call to no routine', missing)
+send({'cmd': 'call', 'routine': 'Twice', 'args': [5], 'id': 'again'})
+again = wait('call')
+check(again and again.get('result') == '10', 'debugger: a call after a failed one', again)
 send({'cmd': 'thread', 'id': (stop or {}).get('thread', 0)})
 current = wait('current')
 send({'cmd': 'thread', 'id': 1})
@@ -225,9 +244,21 @@ send({'cmd': 'out'})
 returned = wait('stopped')
 check(returned and returned.get('file', '').endswith('Debuggee.pas') and returned.get('line') in (27, 28), 'debugger: runs until the routine returns',
       returned)
+# a call past its time limit: it ends when the program runs on (its late answer), the program as before
+send({'cmd': 'call', 'routine': 'Slow', 'args': [2000], 'timeout': 300, 'id': 'slow'})
+slow = wait('call')
+check(slow and slow.get('ok') is False and 'no answer' in slow.get('error', ''), 'debugger: a call past its time limit', slow)
+send({'cmd': 'call', 'routine': 'Twice', 'args': [3], 'id': 'busy'})
+busy = wait('call')
+check(busy and busy.get('ok') is False and 'earlier call' in busy.get('error', ''), 'debugger: no call while an earlier one goes on', busy)
+send({'cmd': 'next'})
+refused_step = wait('error')
+check(refused_step and 'earlier call' in refused_step.get('message', ''), 'debugger: no step while a call goes on', refused_step)
 send({'cmd': 'continue'})
 end = wait('exited')
 check(end and end.get('code') == 7, 'debugger: the program runs to its end', end)
+late = [e for e in log if isinstance(e, dict) and e.get('event') == 'call' and e.get('late')]
+check(late and late[0].get('id') == 'slow' and late[0].get('result') == '2000', 'debugger: a late call ends when the program runs', late)
 output = ''.join(e.get('text', '') for e in log if isinstance(e, dict) and e.get('event') == 'output')
 modules = [e.get('path', '') for e in log if isinstance(e, dict) and e.get('event') == 'module']
 check(any(m.lower().endswith('kernel32.dll') for m in modules) and not any(m.lower().endswith('.fpl') for m in modules),

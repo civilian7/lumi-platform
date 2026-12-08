@@ -13,6 +13,8 @@
             {"cmd":"eval","expr":"Box.Title","frame":0,"id":..}  {"cmd":"members","expr":"Box","frame":0,"id":..}  {"cmd":"runto","file":..,"line":..}
             {"cmd":"set","expr":"Count","value":"5","id":..}  {"cmd":"out"}
             {"cmd":"watch","expr":"Counter"} (a data breakpoint: stops after a write)
+            {"cmd":"call","routine":"Twice","args":[21],"id":..} (a routine of the program run on the stopped thread;
+            "address" instead of "routine"; "timeout" ms, 5000) -> {"event":"call","ok":..,"result":..,"rax":..}
             {"cmd":"break","file":..,"line":..,"condition":"Count > 2"}  {"cmd":"pause"}  {"cmd":"stop"}
   Events:   {"event":"breakpoint","file":..,"line":..,"verified":true}  {"event":"stopped","reason":..,"file":..,
             "line":..}  {"event":"stack","frames":[{"file":..,"line":..,"address":..}]}  {"event":"exception",
@@ -1421,6 +1423,195 @@ begin
     Emit(JsonObjectOf(['event', 'heap', 'id', AId, 'ok', False, 'error', Error]));
 end;
 
+{ a routine of the stopped program called on its stopped thread (Delphi's Evaluate with function calls): the
+  thread's registers kept, the call made on a frame below its stack (Win64: arguments in RCX RDX R8 R9 then on
+  the stack above 32 bytes of shadow space, the stack 16-aligned at the call), returning to an int3 on a page of
+  its own; the breakpoints are out and the other threads still meanwhile, then everything as it was. Not at an
+  exception's stop (that event cannot be delivered again after) }
+var
+  { a call past its time limit goes on when the program runs: back at its landing, the thread's registers as
+    they were at the stop (a thread taken out of a wait half way could leave a lock wrong) }
+  LateThread: Cardinal;
+  LateLanding: UInt64;
+  LateContext: TContext;
+  LateId: string;
+
+function CallInProgram(const AId: string; AAddress: UInt64; const AArguments: TArray<UInt64>; ATimeout: Cardinal;
+  out ARax: UInt64; out AXmm0: Double; out AError: string): Boolean;
+begin
+  Result := False;
+  ARax := 0;
+  AXmm0 := 0;
+  AError := '';
+  if not Stopped then
+  begin
+    AError := 'running';
+    Exit;
+  end;
+  if ResumeStatus <> DBG_CONTINUE then
+  begin
+    AError := 'stopped at an exception or a pause: calls are made at a breakpoint or a step';
+    Exit;
+  end;
+  if (LateLanding <> 0) and (LateThread = StopThread) then
+  begin
+    AError := 'the thread is still in an earlier call (it ends when the program runs)';
+    Exit;
+  end;
+
+  var Thread := ThreadOf(StopThread);
+  var Saved := ThreadContext(Thread)^;
+  var Landing := UInt64(PtrUInt(VirtualAllocEx(Process, nil, 4096, MEM_COMMIT or MEM_RESERVE, PAGE_EXECUTE_READWRITE)));
+  if Landing = 0 then
+  begin
+    AError := 'no page for the return';
+    Exit;
+  end;
+  WriteByte(Landing, $CC);
+
+  { the call's frame: well below the stopped one; the stack's arguments after the shadow space }
+  var Base := (Saved.Rsp - 2048) and not UInt64(15);
+  for var Index := 4 to High(AArguments) do
+    WriteMemory(Base + 32 + UInt64(8 * (Index - 4)), @AArguments[Index], 8);
+  var Top := Base - 8;
+  WriteMemory(Top, @Landing, 8);
+  var Call := ThreadContext(Thread);
+  Call^.Rip := AAddress;
+  Call^.Rsp := Top;
+  Call^.Rax := 0;
+  if Length(AArguments) > 0 then Call^.Rcx := AArguments[0];
+  if Length(AArguments) > 1 then Call^.Rdx := AArguments[1];
+  if Length(AArguments) > 2 then Call^.R8 := AArguments[2];
+  if Length(AArguments) > 3 then Call^.R9 := AArguments[3];
+  { no single step, no data breakpoints, the direction flag clear (the ABI's) }
+  Call^.EFlags := Call^.EFlags and not Cardinal($500);
+  Call^.Dr7 := 0;
+  SetContext(Thread, Call);
+
+  { the breakpoints out (those armed now: one re-armed after a step holds its own byte already) }
+  var Lifted: TArray<UInt64> := nil;
+  for var Breakpoint in Breakpoints do
+    if ReadByte(Breakpoint.Address) = $CC then
+    begin
+      WriteByte(Breakpoint.Address, Breakpoint.Original);
+      Lifted := Lifted + [Breakpoint.Address];
+    end;
+  var Suspended: TArray<THandle> := nil;
+  for var Pair in Threads do
+    if (Pair.Key <> StopThread) and (SuspendThread(Pair.Value) <> Cardinal(-1)) then
+      Suspended := Suspended + [Pair.Value];
+
+  Resume(StopThread, DBG_CONTINUE);
+  var Done := False;
+  var TimedOut := False;
+  var Ended := False;
+  var Until_ := GetTickCount64 + ATimeout;
+  var Event: TDebugEvent;
+  while not Done do
+  begin
+    if not TimedOut and (GetTickCount64 >= Until_) then
+    begin
+      { no answer: the thread held, the program stopped again by a break-in }
+      TimedOut := True;
+      SuspendThread(Thread);
+      DebugBreakProcess(Process);
+      Until_ := GetTickCount64 + 5000;
+    end
+    else if TimedOut and (GetTickCount64 >= Until_) then
+    begin
+      AError := 'the program did not stop again';
+      Break;
+    end;
+    if not WaitForDebugEvent(Event, 20) then
+      Continue;
+    PendingProcess := Event.dwProcessId;
+    PendingThread := Event.dwThreadId;
+    var Status: Cardinal := DBG_CONTINUE;
+    case Event.dwDebugEventCode of
+      CREATE_THREAD_DEBUG_EVENT:
+        Threads.AddOrSetValue(Event.dwThreadId, Event.CreateThread.hThread);
+      EXIT_THREAD_DEBUG_EVENT:
+        Threads.Remove(Event.dwThreadId);
+      LOAD_DLL_DEBUG_EVENT:
+        if Event.LoadDll.hFile <> 0 then
+          CloseHandle(Event.LoadDll.hFile);
+      EXIT_PROCESS_DEBUG_EVENT:
+        begin
+          AError := 'the program ended';
+          Ended := True;
+          Done := True;
+        end;
+      EXCEPTION_DEBUG_EVENT:
+        begin
+          var Code := Event.Exception.ExceptionRecord.ExceptionCode;
+          var Address := UInt64(PtrUInt(Event.Exception.ExceptionRecord.ExceptionAddress));
+          if TimedOut and (Code = EXCEPTION_BREAKPOINT) and (Address <> Landing) then
+          begin
+            AError := Format('no answer in %d ms (the call ends when the program runs)', [ATimeout]);
+            Done := True;
+          end
+          else if (Event.dwThreadId = StopThread) and (Code = EXCEPTION_BREAKPOINT) and (Address = Landing) then
+          begin
+            var Answer := ThreadContext(Thread);
+            ARax := Answer^.Rax;
+            Move(Answer^.Xmm0, AXmm0, SizeOf(Double));
+            Result := True;
+            Done := True;
+          end
+          else if Event.dwThreadId = StopThread then
+          begin
+            { the call failed: what was raised }
+            var ClassName_, Message_: string;
+            if LanguageException(Event.Exception.ExceptionRecord, ClassName_, Message_) then
+              AError := Format('%s: %s', [ClassName_, Message_])
+            else
+              AError := Format('exception $%x at $%x', [Code, Address]);
+            Done := True;
+          end
+          else
+            Status := DBG_EXCEPTION_NOT_HANDLED;
+        end;
+    end;
+    if not Done then
+      ContinueDebugEvent(Event.dwProcessId, Event.dwThreadId, Status);
+  end;
+
+  { as it was: the thread's registers, the breakpoints, the other threads; the event of now is the stop. A call
+    past its time limit is left to end: its registers when it lands }
+  if not Ended then
+  begin
+    if TimedOut then
+    begin
+      LateThread := StopThread;
+      LateLanding := Landing;
+      LateContext := Saved;
+      LateId := AId;
+      ResumeThread(Thread);
+    end
+    else
+    begin
+      var Back := ThreadContext(Thread);
+      Back^ := Saved;
+      Back^.ContextFlags := CONTEXT_FULL or CONTEXT_DEBUG_REGISTERS;
+      SetContext(Thread, Back);
+      VirtualFreeEx(Process, Pointer(PtrUInt(Landing)), 0, MEM_RELEASE);
+    end;
+    for var Address in Lifted do
+      WriteByte(Address, $CC);
+  end;
+  for var Held in Suspended do
+    ResumeThread(Held);
+  ResumeStatus := DBG_CONTINUE;
+end;
+
+{ an argument of the call command: a number or $hex (strings are not yet) }
+function CallArgument(const AText: string; out AValue: UInt64): Boolean;
+begin
+  var Value: Int64;
+  Result := TryStrToInt64(AText, Value);
+  AValue := UInt64(Value);
+end;
+
 procedure HandleCommands;
 begin
   var Command := NextCommand;
@@ -1509,6 +1700,10 @@ begin
         end;
       end;
     end
+    else if ((Name = 'out') or (Name = 'runto') or (Name = 'next') or (Name = 'step')) and Stopped and
+      (LateLanding <> 0) and (LateThread = StopThread) then
+      { its registers are the call's until it ends: a step would go through the call }
+      EmitError('the thread is still in an earlier call: run the program to let it end')
     else if Name = 'out' then
     begin
       { until the routine returns: a stopping temporary breakpoint on its return address }
@@ -1627,6 +1822,54 @@ begin
       else
         Emit(JsonObjectOf(['event', 'value', 'expr', Command.S['expr'], 'id', Command.S['id'], 'ok', False,
           'error', 'running']));
+    end
+    else if Name = 'call' then
+    begin
+      { a routine of the program called (by name or address) on the stopped thread; its RAX and XMM0 }
+      var Answer := JsonObjectOf(['event', 'call', 'id', Command.S['id']]);
+      var Error := '';
+      var Address: UInt64 := 0;
+      var Routine := Command.S['routine'];
+      if Routine <> '' then
+      begin
+        EnsureVariables;
+        var Found := Variables.FindRoutine(Routine);
+        if Found < 0 then
+          Error := 'no routine ' + Routine
+        else
+        begin
+          Address := Variables.RoutineStart(Found);
+          Answer.S['routine'] := Variables.QualifiedName(Found);
+        end;
+      end
+      else if not CallArgument(Command.S['address'], Address) or (Address = 0) then
+        Error := 'routine or address';
+      var Arguments: TArray<UInt64> := nil;
+      if (Error = '') and Command.Contains('args') then
+        for var Index := 0 to Command.A['args'].Count - 1 do
+        begin
+          var Value: UInt64;
+          if not CallArgument(Command.A['args'].Items[Index].Value, Value) then
+            Error := 'argument ' + IntToStr(Index + 1) + ': a number'
+          else
+            Arguments := Arguments + [Value];
+        end;
+      var Rax: UInt64 := 0;
+      var Xmm0: Double := 0;
+      var Timeout := if Command.Contains('timeout') then Cardinal(Command.I['timeout']) else 5000;
+      if (Error = '') and CallInProgram(Command.S['id'], Address, Arguments, Timeout, Rax, Xmm0, Error) then
+      begin
+        Answer.B['ok'] := True;
+        Answer.S['result'] := IntToStr(Int64(Rax));
+        Answer.S['rax'] := '$' + IntToHex(Rax, 16);
+        Answer.S['xmm0'] := FloatToStr(Xmm0, TFormatSettings.Invariant);
+      end
+      else
+      begin
+        Answer.B['ok'] := False;
+        Answer.S['error'] := Error;
+      end;
+      Emit(Answer);
     end
     else if Name = 'pause' then
     begin
@@ -1977,6 +2220,23 @@ begin
         begin
           var Code := Event.Exception.ExceptionRecord.ExceptionCode;
           var Address := UInt64(PtrUInt(Event.Exception.ExceptionRecord.ExceptionAddress));
+          if (Code = EXCEPTION_BREAKPOINT) and (LateLanding <> 0) and (Address = LateLanding) and
+            (Event.dwThreadId = LateThread) then
+          begin
+            { a call past its time limit has ended: its answer, the thread back where it stopped }
+            var Thread := ThreadOf(Event.dwThreadId);
+            var Answer := ThreadContext(Thread);
+            Emit(JsonObjectOf(['event', 'call', 'id', LateId, 'late', True, 'ok', True, 'result', IntToStr(Int64(Answer^.Rax)),
+              'rax', '$' + IntToHex(Answer^.Rax, 16)]));
+            Answer^ := LateContext;
+            Answer^.ContextFlags := CONTEXT_FULL or CONTEXT_DEBUG_REGISTERS;
+            SetContext(Thread, Answer);
+            VirtualFreeEx(Process, Pointer(PtrUInt(LateLanding)), 0, MEM_RELEASE);
+            LateLanding := 0;
+            LateThread := 0;
+            Resume(Event.dwThreadId, DBG_CONTINUE);
+            Continue;
+          end;
           if Code = EXCEPTION_BREAKPOINT then
           begin
             var Index := BreakpointAt(Address);

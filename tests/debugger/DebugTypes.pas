@@ -18,11 +18,34 @@ var
   Counter: Integer = 41;
 
 procedure ShowTypes;
+{ the debugger's calls: a fifth argument on the stack; a call that raises }
+function WeightedSum(A, B, C, D, E: Integer): Integer;
+function Failing(ACode: Integer): Integer;
+{ a call that takes long (the call's time limit) }
+function Slow(AMilliseconds: Integer): Integer;
 
 implementation
 
 uses
-  Classes, Variants;
+  Classes, Variants, SysUtils;
+
+function WeightedSum(A, B, C, D, E: Integer): Integer;
+begin
+  Result := A + 2 * B + 3 * C + 4 * D + 5 * E;
+end;
+
+function Failing(ACode: Integer): Integer;
+begin
+  if ACode <> 0 then
+    raise EConvertError.CreateFmt('code %d', [ACode]);
+  Result := 0;
+end;
+
+function Slow(AMilliseconds: Integer): Integer;
+begin
+  Sleep(AMilliseconds);
+  Result := AMilliseconds;
+end;
 
 procedure ShowTypes;
 var
@@ -73,6 +96,7 @@ begin
   List[0] := 5;
   List[1] := 6;
   Inc(Counter);
+  Counter := Counter + Failing(0) + Slow(0) + WeightedSum(0, 0, 0, 0, 0);
   Box.Free;
   Strings.Free;
   Items.Free;

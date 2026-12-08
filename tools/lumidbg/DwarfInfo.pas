@@ -93,6 +93,9 @@ type
     function RoutineName(ARoutine: Integer): string;
     { its unit's, its class's and its own name: Unit1.TForm1.Button1Click (the call stack) }
     function QualifiedName(ARoutine: Integer): string;
+    { the routine with code of this name: its qualified name (Unit.TClass.Method), or its end (Twice,
+      TBox.Area); -1 none }
+    function FindRoutine(const AName: string): Integer;
     { the parameters and locals of the routine at this address, Result and Self once each }
     function Locals(AAddress: UInt64; const ARegisters: TRegisters): TArray<TVariable>;
     { a name, then ".Field" and "[Index]" parts: the routine's own variables first, then the globals (this
@@ -920,6 +923,23 @@ end;
 function TDebugInfo.RoutineName(ARoutine: Integer): string;
 begin
   Result := if ARoutine < 0 then '' else Spelled(FEntries[ARoutine].Name);
+end;
+
+function TDebugInfo.FindRoutine(const AName: string): Integer;
+begin
+  Result := -1;
+  var Tail := '.' + AName;
+  for var Index := 0 to FEntries.Count - 1 do
+  begin
+    var Entry := FEntries[Index];
+    if (Entry.Tag <> TagSubprogram) or not Entry.HasRange or (Entry.Name = '') then
+      Continue;
+    var Qualified := QualifiedName(Index);
+    if SameText(Qualified, AName) then
+      Exit(Index);
+    if (Result < 0) and Qualified.EndsWith(Tail, True) then
+      Result := Index;
+  end;
 end;
 
 function TDebugInfo.QualifiedName(ARoutine: Integer): string;

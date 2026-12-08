@@ -26,7 +26,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.JsonDataObjects, Vcl.Commands, IdeTypes, IdeShell;
+  System.JsonDataObjects, Vcl.Commands, Vcl.Lang, IdeTypes, IdeStrings, IdeShell;
 {$ENDREGION}
 
 type
@@ -173,12 +173,36 @@ begin
       if Folder = '' then
         raise Exception.Create('no folder: open a project or pass folder');
       Shell.FindInFiles(ACall.ArgText('text'), ACall.ArgText('masks', '*.pas;*.dpr;*.form;*.inc'), Folder,
-        ACall.ArgText('caseSensitive', 'false') = 'true', ACall.ArgText('regex', 'false') = 'true');
+        ACall.ArgText('caseSensitive', 'false') = 'true', ACall.ArgText('regex', 'false') = 'true',
+        ACall.ArgText('skipComments', 'false') = 'true', ACall.ArgText('skipStrings', 'false') = 'true');
       var Found := TJsonArray.Create;
       for var Place in Shell.FoundAt do
         Found.Add(JsonObjectOf(['file', Place.FileName, 'line', Place.Line, 'column', Place.Column, 'text',
           Place.Message]));
       ACall.ResultDoc := JsonObjectOf(['matches', Found]);
+    end, 'search', '', '', '', Shell);
+
+  { the earlier Find in Files (the newest first), one shown again }
+  RegisterCommand('search.history', function: string begin Result := SRes(@SSearchEarlier); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Runs := TJsonArray.Create;
+      for var Index := 0 to High(Shell.SearchRuns) do
+        Runs.Add(JsonObjectOf(['index', Index, 'text', Shell.SearchRuns[Index].Text, 'masks', Shell.SearchRuns[Index].Masks,
+          'folder', Shell.SearchRuns[Index].Folder, 'count', Length(Shell.SearchRuns[Index].Found)]));
+      ACall.ResultDoc := JsonObjectOf(['runs', Runs]);
+    end, 'search', '', '', '', Shell);
+  RegisterCommand('search.showResults', function: string begin Result := SRes(@SSearchShowEarlier); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Index := ACall.ArgInt('index', 0);
+      if (Index < 0) or (Index > High(Shell.SearchRuns)) then
+        raise Exception.Create('no such search: ' + IntToStr(Index));
+      Shell.ShowSearchRun(Index);
+      var Found := TJsonArray.Create;
+      for var Place in Shell.FoundAt do
+        Found.Add(JsonObjectOf(['file', Place.FileName, 'line', Place.Line, 'column', Place.Column, 'text', Place.Message]));
+      ACall.ResultDoc := JsonObjectOf(['text', Shell.SearchRuns[Index].Text, 'matches', Found]);
     end, 'search', '', '', '', Shell);
 end;
 

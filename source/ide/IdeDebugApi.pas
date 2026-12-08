@@ -28,7 +28,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.JsonDataObjects, Vcl.Commands, IdeTypes, IdeDebugger, IdeShell;
+  System.JsonDataObjects, Vcl.Commands, Vcl.Lang, IdeTypes, IdeStrings, IdeDebugger, IdeShell;
 {$ENDREGION}
 
 type
@@ -171,6 +171,30 @@ begin
       for var Index := 0 to Debugger.ThreadList.Items.Count - 1 do
         Threads.Add(Debugger.ThreadList.Items[Index].Caption);
       ACall.ResultDoc := JsonObjectOf(['threads', Threads]);
+    end, 'debug', '', '', '', Shell);
+  { the project's exception rules (.lumi debug.json): not to stop at a class, a message, or both }
+  RegisterCommand('debug.exceptionRules', function: string begin Result := SRes(@SExceptionRules); end,
+    procedure(ACall: TCommandCall)
+    begin
+      if Shell.FFolder = '' then
+        raise Exception.Create('no project open');
+      var Rules := TJsonArray.Create;
+      for var Rule in ProjectExceptionRules(Shell.FFolder) do
+        Rules.Add(JsonObjectOf(['class', Rule.ClassName, 'message', Rule.Message]));
+      ACall.ResultDoc := JsonObjectOf(['rules', Rules]);
+    end, 'debug', '', '', '', Shell);
+  RegisterCommand('debug.ignoreException', function: string begin Result := SRes(@SExceptionIgnoreType); end,
+    procedure(ACall: TCommandCall)
+    begin
+      if Shell.FFolder = '' then
+        raise Exception.Create('no project open');
+      var Rule: TExceptionRule;
+      Rule.ClassName := ACall.ArgText('class');
+      Rule.Message := ACall.ArgText('message');
+      if (Rule.ClassName = '') and (Rule.Message = '') then
+        raise Exception.Create('a class, a message pattern or both');
+      AddExceptionRule(Shell.FFolder, Rule);
+      ACall.Result := True;
     end, 'debug', '', '', '', Shell);
   RegisterCommand('debug.locals', function: string begin Result := 'Local variables'; end,
     procedure(ACall: TCommandCall)

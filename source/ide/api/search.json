@@ -85,6 +85,14 @@
           },
           "regex": {
             "type": "boolean"
+          },
+          "skipComments": {
+            "type": "boolean",
+            "description": "the Pascal files' comments left out ({$...} directives are code)"
+          },
+          "skipStrings": {
+            "type": "boolean",
+            "description": "the Pascal files' string literals left out"
           }
         },
         "required": [
@@ -94,6 +102,81 @@
       "result": {
         "type": "object",
         "properties": {
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "search.history": {
+      "description": "The earlier Find in Files, the newest first (at most 10)",
+      "result": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "masks": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "description": "matches"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "search.showResults": {
+      "description": "An earlier Find in Files' results in Search Results again",
+      "args": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "description": "search.history's (0 the last)"
+          }
+        },
+        "required": [
+          "index"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
           "matches": {
             "type": "array",
             "items": {

@@ -82,6 +82,9 @@ type
       color, the call stack in its panel, the program's output in the messages }
     procedure DebugRun;
     procedure DebugSend(const AJson: string);
+    { Delphi's Debugger Exception Notification: the exception's class and message, Break (stay) or Continue, its
+      type or its message ignored from now on (the project's rules, .lumi debug.json; no project: Tools > Options) }
+    procedure ExceptionNotice;
     procedure DebugWatch(const AExpression: string);
     procedure DebugStep(AInto: Boolean);
     { the debugger (lumidbg) with these arguments - run <exe> or attach <id> - its events read }
@@ -166,8 +169,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.UITypes, Win32.System.Threading, Vcl.Events, Vcl.Memo, Vcl.Edit, Vcl.Samples.Spin, Vcl.Labels, Vcl.CheckControls, Vcl.Lang,
-  Vcl.InputDialog, IdeShell, IdeStrings, IdeMenus;
+  System.UITypes, System.RegularExpressions, Win32.System.Threading, Vcl.Events, Vcl.Memo, Vcl.Edit, Vcl.Samples.Spin, Vcl.Labels, Vcl.CheckControls, Vcl.Lang,
+  Vcl.InputDialog, Vcl.Buttons, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 { the placeholder child: a node that has members shows its expander before they are read }
@@ -518,7 +521,8 @@ begin
         DebugSend('{"cmd":"continue"}');
       PendingRunTo := '';
     end
-    else if (Kind = 'stopped') and (Event.S['reason'] = 'exception') and not ExceptionStops(Shell.Options, LastExceptionClass) then
+    else if (Kind = 'stopped') and (Event.S['reason'] = 'exception') and
+      not ExceptionStops(Shell.Options, LastExceptionClass, LastExceptionMessage, Shell.FFolder) then
     begin
       { an exception not to stop at (its class ignored, or language exceptions not notified): on to the program }
       Shell.Log(SRes(@SDebugExceptionIgnored, [LastExceptionClass]));
@@ -534,7 +538,13 @@ begin
         MarkCurrentThread(Event.I['thread']);
       DebugPaused := True;
       if Event.S['reason'] = 'exception' then
-        Shell.Log(SRes(@SDebugStoppedException))
+      begin
+        Shell.Log(SRes(@SDebugStoppedException));
+        { a language exception: Delphi's notification (break or continue, this type or this message ignored from
+          now on) - after this event is handled, not in a run without a person }
+        if (LastExceptionClass <> '') and not Vcl.Base.Forms.Application.Unattended then
+          Vcl.Base.Forms.Queue(procedure begin ExceptionNotice; end);
+      end
       else if Event.S['reason'] = 'pause' then
         Shell.Log(SRes(@SDebugPaused));
       ExecutionLine := Event.I['line'];
@@ -1361,6 +1371,68 @@ begin
     DebugFrame := AIndex;
     DebugSend('{"cmd":"locals","frame":' + IntToStr(AIndex) + '}');
     RefreshWatches;
+  end;
+end;
+
+procedure TIdeDebugger.ExceptionNotice;
+begin
+  if not DebugPaused or (LastExceptionClass = '') then
+    Exit;
+
+  var Dialog := Shell.ModalDialog(SRes(@SExceptionNoticeTitle), 520, 250);
+  try
+    var Said := TLabel.Create(Dialog);
+    Said.Parent := Dialog;
+    Said.WordWrap := True;
+    Said.Caption := SRes(@SExceptionNoticeText, [ExtractFileName(ExcludeTrailingPathDelimiter(Shell.FFolder)),
+      LastExceptionClass, LastExceptionMessage]);
+    Said.SetBounds(16, 14, 480, 80);
+    var IgnoreType := TCheckBox.Create(Dialog);
+    IgnoreType.Parent := Dialog;
+    IgnoreType.Caption := SRes(@SExceptionIgnoreType);
+    IgnoreType.SetBounds(16, 102, 480, 24);
+    var IgnoreMessage := TCheckBox.Create(Dialog);
+    IgnoreMessage.Parent := Dialog;
+    IgnoreMessage.Caption := SRes(@SExceptionIgnoreMessage);
+    IgnoreMessage.SetBounds(16, 130, 480, 24);
+    IgnoreMessage.Enabled := LastExceptionMessage <> '';
+    var Bar := TPanel.Create(Dialog);
+    Bar.Parent := Dialog;
+    Bar.Align := alBottom;
+    Bar.Height := 44;
+    var Continue_ := TButton.Create(Dialog);
+    Continue_.Parent := Bar;
+    Continue_.Caption := SRes(@SExceptionContinue);
+    Continue_.ModalResult := mrRetry;
+    Continue_.SetBounds(Dialog.ClientWidth - 96, 8, 84, 28);
+    var Break_ := TButton.Create(Dialog);
+    Break_.Parent := Bar;
+    Break_.Caption := SRes(@SExceptionBreak);
+    Break_.ModalResult := mrOk;
+    Break_.Default := True;
+    Break_.Cancel := True;
+    Break_.SetBounds(Dialog.ClientWidth - 188, 8, 84, 28);
+    Dialog.ActiveControl := Break_;
+
+    var Answer := Dialog.ShowModal;
+
+    { the rule: the type, or the type with this message (its text, as a pattern) }
+    if IgnoreType.Checked or IgnoreMessage.Checked then
+    begin
+      var Rule: TExceptionRule;
+      Rule.ClassName := LastExceptionClass;
+      Rule.Message := if IgnoreMessage.Checked then '^' + TRegEx.Escape(LastExceptionMessage) + '$' else '';
+      if Shell.FFolder <> '' then
+        AddExceptionRule(Shell.FFolder, Rule)
+      else
+      if Rule.Message = '' then
+        Shell.Options.IgnoredExceptions := Shell.Options.IgnoredExceptions + ';' + Rule.ClassName;
+    end;
+
+    if (Answer = mrRetry) and DebugPaused then
+      DebugRun;
+  finally
+    Dialog.Free;
   end;
 end;
 

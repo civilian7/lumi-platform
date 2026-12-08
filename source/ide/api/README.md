@@ -38,6 +38,8 @@ Arguments: `name: type`, `?` when optional.
 | `debug.callStack` | The paused program's call stack |  | frames: array?, current: integer? |
 | `debug.continue` | Continue the paused program |  |  |
 | `debug.evaluate` | Evaluate an expression in the paused program | expr: string | value: string? |
+| `debug.exceptionRules` | The project's rules for exceptions not to stop at (.lumi/debug.json ignoreExceptions) |  | rules: array? |
+| `debug.ignoreException` | A rule added: the debugger goes on at an exception of this class and/or with a message this pattern finds | class: string?, message: string? |  |
 | `debug.locals` | The paused frame's local variables |  | locals: array? |
 | `debug.pause` | Pause the running program |  |  |
 | `debug.removeBreakpoint` | Remove a source breakpoint | path: string, line: integer |  |
@@ -255,6 +257,8 @@ Arguments: `name: type`, `?` when optional.
 |---|---|---|---|
 | `file.close` | Close |  |  |
 | `file.closeAll` | Close All |  |  |
+| `file.compare` | Compare: two files (left old, right new; an open file's text is its editor's), or with right none the file on disk against its editor (none: the one in front) | left: string?, right: string?, show: boolean? | left: string?, right: string?, changes: integer?, added: integer?, removed: integer?, diff: string?, cancelled: boolean? |
+| `file.compareWith` | Compare With: a file (chosen in a dialog, or right) as the old side against the one in front | right: string?, show: boolean? | left: string?, right: string?, changes: integer?, added: integer?, removed: integer?, diff: string?, cancelled: boolean? |
 | `file.exit` | Exit |  |  |
 | `file.new.consoleApp` | Console Application - Delphi |  |  |
 | `file.new.customize` | Customize |  |  |
@@ -654,10 +658,12 @@ Arguments: `name: type`, `?` when optional.
 | `search.goToDefinition` | Go to Definition |  |  |
 | `search.goToImplementation` | Go to Implementation |  |  |
 | `search.goToLine` | Go to Line Number |  |  |
-| `search.inFiles` | Find in files | text: string, masks: string?, folder: string?, caseSensitive: boolean?, regex: boolean? | matches: array? |
+| `search.history` | The earlier Find in Files, the newest first (at most 10) |  | runs: array? |
+| `search.inFiles` | Find in files | text: string, masks: string?, folder: string?, caseSensitive: boolean?, regex: boolean?, skipComments: boolean?, skipStrings: boolean? | matches: array? |
 | `search.incremental` | Incremental Search |  |  |
 | `search.replace` | Replace |  |  |
 | `search.replaceInForms` | Replace in Forms: on the components found as Find in Forms does, a property set or removed, the class replaced (the unit's field and uses clause follow) or the components renamed by a pattern (Edit* to ed*, with the code and the forms that name them); the changes previewed in Refactorings |  |  |
+| `search.showResults` | An earlier Find in Files' results in Search Results again | index: integer | text: string?, matches: array? |
 | `search.structuralReplace` | Structural Replace: what a structural pattern matches replaced by a template naming its placeholders ($X$.Free; $X$ := nil; to FreeAndNil($X$);), previewed in Refactorings |  |  |
 | `search.structuralSearch` | Structural Search: Pascal code found by its structure - a pattern with placeholders ($X$ an expression, $X:ident$ a name, $X:stmt$ a statement, $X:stmts$ statements), whatever its spacing, line breaks, comments and case; the same placeholder twice is the same code. In the active project's units, the project group's, the open files or a folder's; the matches into Search Results |  |  |
 | `search.typeHierarchy` | Type Hierarchy |  |  |

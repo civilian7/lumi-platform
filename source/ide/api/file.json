@@ -135,6 +135,102 @@
     },
     "file.useUnit": {
       "description": "Use Unit"
+    },
+    "file.compare": {
+      "description": "Compare: two files (left old, right new; an open file's text is its editor's), or with right none the file on disk against its editor (none: the one in front)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "string",
+            "description": "none: the file in front"
+          },
+          "right": {
+            "type": "string",
+            "description": "none: the left file as saved on disk against its editor"
+          },
+          "show": {
+            "type": "boolean",
+            "description": "false: no window, only the result (default true: side by side in a window, the call returns when it closes)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "string",
+            "description": "the old side's title"
+          },
+          "right": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "integer",
+            "description": "hunks"
+          },
+          "added": {
+            "type": "integer"
+          },
+          "removed": {
+            "type": "integer"
+          },
+          "diff": {
+            "type": "string",
+            "description": "unified diff (--- +++ @@), '' when the same"
+          },
+          "cancelled": {
+            "type": "boolean",
+            "description": "compareWith: no file chosen"
+          }
+        }
+      }
+    },
+    "file.compareWith": {
+      "description": "Compare With: a file (chosen in a dialog, or right) as the old side against the one in front",
+      "args": {
+        "type": "object",
+        "properties": {
+          "right": {
+            "type": "string",
+            "description": "the file to compare with (none: a dialog)"
+          },
+          "show": {
+            "type": "boolean",
+            "description": "false: no window, only the result (default true: side by side in a window, the call returns when it closes)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "string",
+            "description": "the old side's title"
+          },
+          "right": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "integer",
+            "description": "hunks"
+          },
+          "added": {
+            "type": "integer"
+          },
+          "removed": {
+            "type": "integer"
+          },
+          "diff": {
+            "type": "string",
+            "description": "unified diff (--- +++ @@), '' when the same"
+          },
+          "cancelled": {
+            "type": "boolean",
+            "description": "compareWith: no file chosen"
+          }
+        }
+      }
     }
   }
 }

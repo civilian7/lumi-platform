@@ -652,6 +652,22 @@ resourcestring
   SEditorInsertGuid = 'GUID 넣기';
   SProjectDefaultOptions = '기본 옵션';
   SProjectBuildAllConfigurations = '모든 구성 빌드';
+  SFileCompare = '디스크 파일과 비교';
+  SFileCompareWith = '다른 파일과 비교...';
+  SCompareSaved = '%s (저장된 파일)';
+  SCompareEditing = '%s (편집 중)';
+  SDialogClose = '닫기';
+  SFindSkipComments = '주석 제외';
+  SFindSkipStrings = '문자열 제외';
+  SSearchEarlier = '이전 검색 결과';
+  SSearchShowEarlier = '이전 검색 결과 보기';
+  SExceptionNoticeTitle = '디버거 예외 알림';
+  SExceptionNoticeText = '프로젝트 %s 에서 예외 클래스 %s 가 발생했습니다.' + sLineBreak + '메시지: ''%s''';
+  SExceptionIgnoreType = '이 예외 형식 무시(&I)';
+  SExceptionIgnoreMessage = '이 메시지일 때 무시(&M)';
+  SExceptionBreak = '중단(&B)';
+  SExceptionContinue = '계속(&C)';
+  SExceptionRules = '예외 무시 규칙';
   SMenuToggleFold = '접기 토글(&G)';
   SMenuFoldUnit = '유닛 접기(&U)';
   SMenuFoldNested = '중첩 루틴 접기(&N)';
@@ -746,7 +762,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..711] of TResStringItem = (
+  IdeStringItems: array[0..727] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1385,6 +1401,22 @@ const
     (Res: @SEditorInsertGuid; Name: 'SEditorInsertGuid'),
     (Res: @SProjectDefaultOptions; Name: 'SProjectDefaultOptions'),
     (Res: @SProjectBuildAllConfigurations; Name: 'SProjectBuildAllConfigurations'),
+    (Res: @SFileCompare; Name: 'SFileCompare'),
+    (Res: @SFileCompareWith; Name: 'SFileCompareWith'),
+    (Res: @SCompareSaved; Name: 'SCompareSaved'),
+    (Res: @SCompareEditing; Name: 'SCompareEditing'),
+    (Res: @SDialogClose; Name: 'SDialogClose'),
+    (Res: @SFindSkipComments; Name: 'SFindSkipComments'),
+    (Res: @SFindSkipStrings; Name: 'SFindSkipStrings'),
+    (Res: @SSearchEarlier; Name: 'SSearchEarlier'),
+    (Res: @SSearchShowEarlier; Name: 'SSearchShowEarlier'),
+    (Res: @SExceptionNoticeTitle; Name: 'SExceptionNoticeTitle'),
+    (Res: @SExceptionNoticeText; Name: 'SExceptionNoticeText'),
+    (Res: @SExceptionIgnoreType; Name: 'SExceptionIgnoreType'),
+    (Res: @SExceptionIgnoreMessage; Name: 'SExceptionIgnoreMessage'),
+    (Res: @SExceptionBreak; Name: 'SExceptionBreak'),
+    (Res: @SExceptionContinue; Name: 'SExceptionContinue'),
+    (Res: @SExceptionRules; Name: 'SExceptionRules'),
     (Res: @SMenuToggleFold; Name: 'SMenuToggleFold'),
     (Res: @SMenuFoldUnit; Name: 'SMenuFoldUnit'),
     (Res: @SMenuFoldNested; Name: 'SMenuFoldNested'),

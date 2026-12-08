@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..589] of TApiMethod = (
+  Methods: array[0..595] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -45,6 +45,9 @@ const
     (Id: 'debug.callStack'; Schema: ''),
     (Id: 'debug.continue'; Schema: ''),
     (Id: 'debug.evaluate'; Schema: '{"type":"object","properties":{"expr":{"type":"string"}},"required":["expr"]}'),
+    (Id: 'debug.exceptionRules'; Schema: ''),
+    (Id: 'debug.ignoreException'; Schema: '{"type":"object","properties":{"class":{"type":"string"},"message":{"type":"string","description":"a' +
+      ' regular expression"}}}'),
     (Id: 'debug.locals'; Schema: ''),
     (Id: 'debug.pause'; Schema: ''),
     (Id: 'debug.removeBreakpoint'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"}},"required":["path' +
@@ -346,6 +349,13 @@ const
       'eclaration, its /// lines or its body (none: the caret''s)"}}}'),
     (Id: 'file.close'; Schema: ''),
     (Id: 'file.closeAll'; Schema: ''),
+    (Id: 'file.compare'; Schema: '{"type":"object","properties":{"left":{"type":"string","description":"none: the file in front"},"rig' +
+      'ht":{"type":"string","description":"none: the left file as saved on disk against its editor"},"show"' +
+      ':{"type":"boolean","description":"false: no window, only the result (default true: side by side in a' +
+      ' window, the call returns when it closes)"}}}'),
+    (Id: 'file.compareWith'; Schema: '{"type":"object","properties":{"right":{"type":"string","description":"the file to compare with (non' +
+      'e: a dialog)"},"show":{"type":"boolean","description":"false: no window, only the result (default tr' +
+      'ue: side by side in a window, the call returns when it closes)"}}}'),
     (Id: 'file.exit'; Schema: ''),
     (Id: 'file.new.consoleApp'; Schema: ''),
     (Id: 'file.new.customize'; Schema: ''),
@@ -717,12 +727,17 @@ const
     (Id: 'search.goToDefinition'; Schema: ''),
     (Id: 'search.goToImplementation'; Schema: ''),
     (Id: 'search.goToLine'; Schema: ''),
+    (Id: 'search.history'; Schema: ''),
     (Id: 'search.inFiles'; Schema: '{"type":"object","properties":{"text":{"type":"string"},"masks":{"type":"string","description":"*.pa' +
       's;*.dpr;*.form;*.inc by default"},"folder":{"type":"string","description":"the project''s by default"' +
-      '},"caseSensitive":{"type":"boolean"},"regex":{"type":"boolean"}},"required":["text"]}'),
+      '},"caseSensitive":{"type":"boolean"},"regex":{"type":"boolean"},"skipComments":{"type":"boolean","de' +
+      'scription":"the Pascal files'' comments left out ({$...} directives are code)"},"skipStrings":{"type"' +
+      ':"boolean","description":"the Pascal files'' string literals left out"}},"required":["text"]}'),
     (Id: 'search.incremental'; Schema: ''),
     (Id: 'search.replace'; Schema: ''),
     (Id: 'search.replaceInForms'; Schema: ''),
+    (Id: 'search.showResults'; Schema: '{"type":"object","properties":{"index":{"type":"integer","description":"search.history''s (0 the last' +
+      ')"}},"required":["index"]}'),
     (Id: 'search.structuralReplace'; Schema: ''),
     (Id: 'search.structuralSearch'; Schema: ''),
     (Id: 'search.typeHierarchy'; Schema: ''),

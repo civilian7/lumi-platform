@@ -191,6 +191,13 @@ type
   TInspectorAccess = class(TObjectInspector);
   TTreeAccess = class(TTreeView);
 
+  { one Find in Files: what was looked for and what was found, to show again }
+  TSearchRun = record
+    Text, Masks, Folder: string;
+    Found: TArray<TDiagnostic>;
+    Shown: TArray<string>;
+  end;
+
   TIdeShell = class(Vcl.WinForms.TWinForm)
   public
     { the welcome page: its tab shown, its items filled from the specification and the user's own file, customized }
@@ -360,6 +367,8 @@ type
     HeapSnapshots: THeapSnapshots;
     { Find in Forms: the component of each of FoundAt (a double click opens the form with it selected) }
     FoundComponents: TArray<string>;
+    { Find in Files' last runs, the newest first (at most 10): the search panel's menu shows them again }
+    SearchRuns: TArray<TSearchRun>;
     { the bookmarks of the open files (Ctrl+Shift+digit), a panel beside Search Results }
     Bookmarks: TListBox;
     BookmarkAt: TArray<TDiagnostic>;
@@ -630,7 +639,12 @@ type
   public
     { Delphi's Find in Files: the lines of the files under AFolder that match AMasks (';'-separated) and
       have AText (ACaseSensitive or not), into the Search Results panel; the count }
-    function FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean; ARegex: Boolean = False): Integer;
+    function FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean; ARegex: Boolean = False;
+      ASkipComments: Boolean = False; ASkipStrings: Boolean = False): Integer;
+    { an earlier Find in Files' results (SearchRuns' index) in Search Results again }
+    procedure ShowSearchRun(AIndex: Integer);
+    { the menu item's action for one of them (made here: a loop's closures would share its variable) }
+    function SearchRunHandler(AIndex: Integer): TMenuClickEvent;
     { the same files with AText (or the pattern) replaced: open ones in their editors (to save or undo),
       the others on disk; the count of lines changed, listed in Search Results }
     function ReplaceInFiles(const AText, AReplacement, AMasks, AFolder: string; ACaseSensitive, ARegex: Boolean): Integer;
@@ -1053,7 +1067,19 @@ function FindDockSplitter(AParent: Vcl.Base.Controls.TControl): TDockSplitter;
 { AText in AList, case ignored }
 function IsListed(const AText: string; const AList: TArray<string>): Boolean;
 procedure DelphiOverOptions(const ASettings: TDelphiSettings; const AParts: TArray<Boolean>; var AOptions: TIdeOptions);
-function ExceptionStops(const AOptions: TIdeOptions; const AClass: string): Boolean;
+function ExceptionStops(const AOptions: TIdeOptions; const AClass: string; const AMessage: string = '';
+  const AFolder: string = ''): Boolean;
+
+type
+  { a project's rule for exceptions not to stop at: its class ('' any) and a pattern its message has ('' any) }
+  TExceptionRule = record
+    ClassName, Message: string;
+  end;
+
+{ the project's rules (AFolder's .lumi\debug.json, ignoreExceptions) }
+function ProjectExceptionRules(const AFolder: string): TArray<TExceptionRule>;
+{ a rule added to them (the file made when there is none; the same rule not twice) }
+procedure AddExceptionRule(const AFolder: string; const ARule: TExceptionRule);
 
 implementation
 
@@ -7013,7 +7039,115 @@ begin
   Editor.SetFocus;
 end;
 
-function TIdeShell.FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean; ARegex: Boolean): Integer;
+{ a Pascal text with its comments and/or its strings' characters as spaces (the line breaks kept, so lines and
+  columns stay): what GExperts' Grep searches when it skips them. A compiler directive (a brace and a dollar) is code. }
+function MaskPascal(const AText: string; ASkipComments, ASkipStrings: Boolean): string;
+begin
+  var Masked := AText;
+  var Index := 1;
+  var Count := Length(AText);
+
+  var Blank := procedure(AFrom, ATo: Integer; ASkip: Boolean)
+    begin
+      if ASkip then
+        for var At := AFrom to Min(ATo, Count) do
+          if not CharInSet(Masked[At], [#13, #10]) then
+            Masked[At] := ' ';
+    end;
+
+  while Index <= Count do
+  begin
+    var Ch := AText[Index];
+
+    if (Ch = '/') and (Index < Count) and (AText[Index + 1] = '/') then
+    begin
+      var Stop := Index;
+      while (Stop <= Count) and not CharInSet(AText[Stop], [#13, #10]) do
+        Inc(Stop);
+      Blank(Index, Stop - 1, ASkipComments);
+      Index := Stop;
+      Continue;
+    end;
+
+    if (Ch = '{') and not ((Index < Count) and (AText[Index + 1] = '$')) then
+    begin
+      var Stop := Pos('}', AText, Index + 1);
+      if Stop = 0 then
+        Stop := Count;
+      Blank(Index, Stop, ASkipComments);
+      Index := Stop + 1;
+      Continue;
+    end;
+
+    if (Ch = '(') and (Index < Count) and (AText[Index + 1] = '*') then
+    begin
+      var Stop := Pos('*)', AText, Index + 2);
+      Stop := if Stop = 0 then Count else Stop + 1;
+      Blank(Index, Stop, ASkipComments);
+      Index := Stop + 1;
+      Continue;
+    end;
+
+    if Ch = '''' then
+    begin
+      var Stop := Index + 1;
+      { ''' and a line break: a multi-line string to the line that starts with ''' }
+      if (Copy(AText, Index, 3) = '''''''') and (Index + 3 <= Count) and CharInSet(AText[Index + 3], [#13, #10]) then
+      begin
+        var LineStart := Index + 3;
+        if Copy(AText, LineStart, 2) = #13#10 then
+          Inc(LineStart, 2)
+        else
+          Inc(LineStart);
+        Stop := Count;
+        while LineStart <= Count do
+        begin
+          var LineEnd := LineStart;
+          while (LineEnd <= Count) and (AText[LineEnd] <> #10) do
+            Inc(LineEnd);
+          var LineText := Copy(AText, LineStart, LineEnd - LineStart);
+          if TrimLeft(LineText).StartsWith('''''''') then
+          begin
+            Stop := LineStart + Length(LineText) - Length(TrimLeft(LineText)) + 2;
+            Break;
+          end;
+          LineStart := LineEnd + 1;
+        end;
+      end
+      else
+      begin
+        while Stop <= Count do
+        begin
+          if AText[Stop] = '''' then
+          begin
+            if (Stop < Count) and (AText[Stop + 1] = '''') then
+            begin
+              Inc(Stop, 2);
+              Continue;
+            end;
+            Break;
+          end;
+          if CharInSet(AText[Stop], [#13, #10]) then
+          begin
+            Dec(Stop);
+            Break;
+          end;
+          Inc(Stop);
+        end;
+      end;
+      Blank(Index, Stop, ASkipStrings);
+      Index := Stop + 1;
+      Continue;
+    end;
+
+    Inc(Index);
+  end;
+
+  Result := Masked;
+end;
+
+function TIdeShell.FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean; ARegex: Boolean;
+  ASkipComments: Boolean; ASkipStrings: Boolean): Integer;
 begin
   FoundAt := nil;
   FoundComponents := nil;
@@ -7022,11 +7156,18 @@ begin
     Exit(0);
   for var FileName in SearchFiles(AMasks, AFolder) do
     begin
-      var Lines := UnitText(FileName).Split([#10]);
+      var Text := UnitText(FileName);
+      var Extension := LowerCase(ExtractFileExt(FileName));
+      var IsPascal := (Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.inc');
+      { the comments or strings skipped: searched in the text with them blanked, the line shown as it is }
+      var Searched := if IsPascal and (ASkipComments or ASkipStrings) then MaskPascal(Text, ASkipComments, ASkipStrings)
+        else Text;
+      var Lines := Text.Split([#10]);
+      var SearchedLines := Searched.Split([#10]);
       for var LineIndex := 0 to High(Lines) do
       begin
         var Line := Lines[LineIndex].TrimRight([#13]);
-        var At := FoundIn(Line, AText, ACaseSensitive, ARegex);
+        var At := FoundIn(SearchedLines[LineIndex].TrimRight([#13]), AText, ACaseSensitive, ARegex);
         if At = 0 then
           Continue;
         var Found := Default(TDiagnostic);
@@ -7040,6 +7181,38 @@ begin
       end;
     end;
   Result := Length(FoundAt);
+
+  { kept to show again (the newest first, ten of them) }
+  var Run: TSearchRun;
+  Run.Text := AText;
+  Run.Masks := AMasks;
+  Run.Folder := AFolder;
+  Run.Found := FoundAt;
+  Run.Shown := nil;
+  for var Index := 0 to SearchResults.Items.Count - 1 do
+    Run.Shown := Run.Shown + [SearchResults.Items[Index].Caption];
+  SearchRuns := [Run] + Copy(SearchRuns, 0, 9);
+
+  ShowBottomPanel('search');
+end;
+
+function TIdeShell.SearchRunHandler(AIndex: Integer): TMenuClickEvent;
+begin
+  Result := procedure(ASender: TObject)
+    begin
+      ShowSearchRun(AIndex);
+    end;
+end;
+
+procedure TIdeShell.ShowSearchRun(AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex > High(SearchRuns)) then
+    Exit;
+  FoundAt := SearchRuns[AIndex].Found;
+  FoundComponents := nil;
+  SearchResults.Items.Clear;
+  for var Shown in SearchRuns[AIndex].Shown do
+    SearchResults.Items.Add(Shown);
   ShowBottomPanel('search');
 end;
 
@@ -7065,15 +7238,19 @@ end;
 
 procedure TIdeShell.FindInFilesDialog;
 begin
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdSearchFindInFiles)), 440, 300);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdSearchFindInFiles)), 440, 332);
   try
     var TextLabel := TLabel.Create(Dialog);
     TextLabel.Parent := Dialog;
     TextLabel.Caption := SRes(@SFindText);
     TextLabel.SetBounds(12, 12, 400, 20);
-    var Text := TEdit.Create(Dialog);
+    { the text box keeps what was looked for before (its list) }
+    var Text := TComboBox.Create(Dialog);
     Text.Parent := Dialog;
     Text.SetBounds(12, 34, 400, 28);
+    for var Run in SearchRuns do
+      if Text.Items.IndexOf(Run.Text) < 0 then
+        Text.Items.Add(Run.Text);
     { the word at the caret to start with, as Delphi }
     if Assigned(ActiveEditor) then
       Text.Text := ActiveEditor.WordAtCursor;
@@ -7093,13 +7270,22 @@ begin
     Regex.Parent := Dialog;
     Regex.Caption := SRes(@SFindRegex);
     Regex.SetBounds(220, 128, 200, 24);
+    { GExperts' Grep: the Pascal files' comments and strings left out }
+    var SkipComments := TCheckBox.Create(Dialog);
+    SkipComments.Parent := Dialog;
+    SkipComments.Caption := SRes(@SFindSkipComments);
+    SkipComments.SetBounds(12, 156, 200, 24);
+    var SkipStrings := TCheckBox.Create(Dialog);
+    SkipStrings.Parent := Dialog;
+    SkipStrings.Caption := SRes(@SFindSkipStrings);
+    SkipStrings.SetBounds(220, 156, 200, 24);
     var Replacing := TCheckBox.Create(Dialog);
     Replacing.Parent := Dialog;
     Replacing.Caption := SRes(@SFindReplaceWith);
-    Replacing.SetBounds(12, 160, 400, 24);
+    Replacing.SetBounds(12, 192, 400, 24);
     var Replacement := TEdit.Create(Dialog);
     Replacement.Parent := Dialog;
-    Replacement.SetBounds(12, 188, 400, 28);
+    Replacement.SetBounds(12, 220, 400, 28);
     Dialog.ActiveControl := Text;
     DialogButtons(Dialog);
     if Dialog.ShowModal <> mrOk then
@@ -7109,7 +7295,7 @@ begin
         CaseSensitive.Checked, Regex.Checked)
     else
       FindInFiles(Text.Text, Masks.Text, if FindInFilesFolder <> '' then FindInFilesFolder else FFolder, CaseSensitive.Checked,
-        Regex.Checked);
+        Regex.Checked, SkipComments.Checked, SkipStrings.Checked);
   finally
     Dialog.Free;
   end;
@@ -8223,6 +8409,15 @@ begin
             Lines := Lines + [List.Items[Index].Caption];
           Vcl.Clipbrd.Clipboard.AsText := string.Join(sLineBreak, Lines);
         end).Enabled := List.Items.Count > 0;
+      { Search Results: the earlier Find in Files, shown again }
+      if (List = SearchResults) and (Length(SearchRuns) > 0) then
+      begin
+        APopup.AddSeparator;
+        var Earlier := APopup.AddItem(SRes(@SSearchEarlier), nil);
+        for var RunIndex := 0 to High(SearchRuns) do
+          Earlier.AddItem(Format('%s  (%d)', [SearchRuns[RunIndex].Text, Length(SearchRuns[RunIndex].Found)]),
+            SearchRunHandler(RunIndex));
+      end;
       if CanClear then
       begin
         { Save Messages (d7studio's): the lines into a text file }
@@ -12146,7 +12341,7 @@ end;
 
 { does the debugger stop at this exception (Tools > Options > Debugger): not a language exception's (no class) -
   always; a language exception's - when they are notified of and its class is not one to ignore }
-function ExceptionStops(const AOptions: TIdeOptions; const AClass: string): Boolean;
+function ExceptionStops(const AOptions: TIdeOptions; const AClass, AMessage, AFolder: string): Boolean;
 begin
   if Trim(AClass) = '' then
     Exit(True);
@@ -12155,7 +12350,80 @@ begin
   for var Ignored in AOptions.IgnoredExceptions.Split([';', ',', ' ', #13, #10], TStringSplitOptions.ExcludeEmpty) do
     if SameText(Trim(Ignored), Trim(AClass)) then
       Exit(False);
+
+  { the project's rules: the class, the message's pattern, or both }
+  if AFolder <> '' then
+    for var Rule in ProjectExceptionRules(AFolder) do
+    begin
+      var ClassMatches := (Rule.ClassName = '') or SameText(Rule.ClassName, Trim(AClass));
+      var MessageMatches := Rule.Message = '';
+      if not MessageMatches then
+        try
+          MessageMatches := TRegEx.IsMatch(AMessage, Rule.Message);
+        except
+          { a pattern that is not one: the text itself }
+          MessageMatches := AMessage.Contains(Rule.Message);
+        end;
+      if ClassMatches and MessageMatches then
+        Exit(False);
+    end;
+
   Result := True;
+end;
+
+function ExceptionRulesFile(const AFolder: string): string;
+begin
+  Result := TPath.Combine(TPath.Combine(AFolder, '.lumi'), 'debug.json');
+end;
+
+function ProjectExceptionRules(const AFolder: string): TArray<TExceptionRule>;
+begin
+  Result := nil;
+  var RulesFile := ExceptionRulesFile(AFolder);
+  if not FileExists(RulesFile) then
+    Exit;
+  var Doc: TJsonObject := nil;
+  try
+    Doc := ParseJsonObject(TFile.ReadAllText(RulesFile));
+  except
+    Exit;
+  end;
+  try
+    if not Doc.Contains('ignoreExceptions') then
+      Exit;
+    var Rules := Doc.A['ignoreExceptions'];
+    for var Index := 0 to Rules.Count - 1 do
+    begin
+      var Rule: TExceptionRule;
+      Rule.ClassName := Rules.O[Index].S['class'];
+      Rule.Message := Rules.O[Index].S['message'];
+      if (Rule.ClassName <> '') or (Rule.Message <> '') then
+        Result := Result + [Rule];
+    end;
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure AddExceptionRule(const AFolder: string; const ARule: TExceptionRule);
+begin
+  for var Rule in ProjectExceptionRules(AFolder) do
+    if SameText(Rule.ClassName, ARule.ClassName) and (Rule.Message = ARule.Message) then
+      Exit;
+
+  var RulesFile := ExceptionRulesFile(AFolder);
+  var Doc := if FileExists(RulesFile) then ParseJsonObject(TFile.ReadAllText(RulesFile)) else TJsonObject.Create;
+  try
+    var Added := Doc.A['ignoreExceptions'].AddObject;
+    if ARule.ClassName <> '' then
+      Added.S['class'] := ARule.ClassName;
+    if ARule.Message <> '' then
+      Added.S['message'] := ARule.Message;
+    ForceDirectories(ExtractFilePath(RulesFile));
+    TFile.WriteAllText(RulesFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
 end;
 
 procedure TIdeShell.EditorLineColors(const ASender: TObject; const ALine: Integer; var AUseColors: Boolean; var AForeground: System.UITypes.TColor;

@@ -142,6 +142,12 @@ function UnchangedFolds(const ARows: TDiffRows; const AContext: Integer): TDiffF
 function DetectMovedBlocks(const ARows: TDiffRows; const AHunks: TDiffHunks;
   const AOld, ANew: TArray<string>): TDiffMoves;
 
+/// <summary>git diff 와 같은 통합 diff 텍스트 — <c>--- AOldName</c>, <c>+++ ANewName</c>, 헌크마다
+///   <c>@@ -a,b +c,d @@</c> 와 앞뒤 AContext 줄. 같으면 빈 문자열.</summary>
+/// <remarks>AHunkCount: 헌크 수(가까운 변경은 git 처럼 한 헌크로 합친다).</remarks>
+function UnifiedDiff(const AOld, ANew: TArray<string>; const AOldName, ANewName: string; AContext: Integer;
+  out AHunkCount: Integer): string;
+
 const
   PAIR_SIMILARITY = 0.4;     // 이 이상 닮아야 한 줄의 수정으로 본다
 
@@ -1093,6 +1099,81 @@ begin
     Result := LMoves.Done;
   finally
     LHeads.Free;
+  end;
+end;
+
+function UnifiedDiff(const AOld, ANew: TArray<string>; const AOldName, ANewName: string; AContext: Integer;
+  out AHunkCount: Integer): string;
+begin
+  Result := '';
+  AHunkCount := 0;
+
+  var LEdits := MyersDiff(AOld, ANew);
+  var LCount := Length(LEdits);
+
+  { the old and new line before each edit }
+  var LOldBefore, LNewBefore: TArray<Integer>;
+  SetLength(LOldBefore, LCount + 1);
+  SetLength(LNewBefore, LCount + 1);
+  for var LIndex := 0 to LCount - 1 do
+  begin
+    LOldBefore[LIndex + 1] := LOldBefore[LIndex] + (if LEdits[LIndex].Kind = sekInsert then 0 else 1);
+    LNewBefore[LIndex + 1] := LNewBefore[LIndex] + (if LEdits[LIndex].Kind = sekDelete then 0 else 1);
+  end;
+
+  var LBuilder := TStringBuilder.Create;
+  try
+    var LIndex := 0;
+    while LIndex < LCount do
+    begin
+      if LEdits[LIndex].Kind = sekEqual then
+      begin
+        Inc(LIndex);
+        Continue;
+      end;
+
+      { a hunk: from AContext lines before this change to AContext after the last change closer than 2 * AContext }
+      var LFirst := Max(0, LIndex - AContext);
+      var LLastChange := LIndex;
+      var LScan := LIndex + 1;
+      while LScan < LCount do
+      begin
+        if LEdits[LScan].Kind <> sekEqual then
+        begin
+          if LScan - LLastChange - 1 > 2 * AContext then
+            Break;
+          LLastChange := LScan;
+        end;
+        Inc(LScan);
+      end;
+      var LLast := Min(LCount - 1, LLastChange + AContext);
+
+      if AHunkCount = 0 then
+        LBuilder.Append('--- ').Append(AOldName).Append(#10).Append('+++ ').Append(ANewName).Append(#10);
+      Inc(AHunkCount);
+
+      var LOldCount := LOldBefore[LLast + 1] - LOldBefore[LFirst];
+      var LNewCount := LNewBefore[LLast + 1] - LNewBefore[LFirst];
+      var LOldStart := if LOldCount = 0 then LOldBefore[LFirst] else LOldBefore[LFirst] + 1;
+      var LNewStart := if LNewCount = 0 then LNewBefore[LFirst] else LNewBefore[LFirst] + 1;
+      LBuilder.Append(Format('@@ -%d,%d +%d,%d @@', [LOldStart, LOldCount, LNewStart, LNewCount])).Append(#10);
+
+      for var LEditIndex := LFirst to LLast do
+        case LEdits[LEditIndex].Kind of
+          sekEqual:
+            LBuilder.Append(' ').Append(AOld[LEdits[LEditIndex].AIndex]).Append(#10);
+          sekDelete:
+            LBuilder.Append('-').Append(AOld[LEdits[LEditIndex].AIndex]).Append(#10);
+          sekInsert:
+            LBuilder.Append('+').Append(ANew[LEdits[LEditIndex].BIndex]).Append(#10);
+        end;
+
+      LIndex := LLast + 1;
+    end;
+
+    Result := LBuilder.ToString;
+  finally
+    LBuilder.Free;
   end;
 end;
 

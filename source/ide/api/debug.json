@@ -331,6 +331,45 @@
           }
         }
       }
+    },
+    "debug.exceptionRules": {
+      "description": "The project's rules for exceptions not to stop at (.lumi/debug.json ignoreExceptions)",
+      "result": {
+        "type": "object",
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "class": {
+                  "type": "string",
+                  "description": "'' any class"
+                },
+                "message": {
+                  "type": "string",
+                  "description": "a regular expression the message has ('' any)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "debug.ignoreException": {
+      "description": "A rule added: the debugger goes on at an exception of this class and/or with a message this pattern finds",
+      "args": {
+        "type": "object",
+        "properties": {
+          "class": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "description": "a regular expression"
+          }
+        }
+      }
     }
   },
   "events": {

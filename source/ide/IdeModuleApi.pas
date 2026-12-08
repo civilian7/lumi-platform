@@ -62,6 +62,11 @@ type
     procedure PasteAsStrings(ACall: TCommandCall);
     { Delphi's Ctrl+Shift+G: a new GUID in place of the selection (or at the caret), as an interface's GUID attribute (the braces in brackets and quotes) }
     procedure InsertGuid(ACall: TCommandCall);
+    { a file's text as the IDE has it: its editor's (saved or not), else the file's }
+    function TextOf(const APath: string): string;
+    { GExperts' / CnPack's file compare: a file on disk against its editor, two files, or (APick) a file chosen
+      against the one in front - side by side in a window (show false: none), the result a unified diff }
+    procedure CompareFiles(ACall: TCommandCall; APick: Boolean);
   end;
 
 implementation
@@ -69,7 +74,8 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math, Vcl.WinControls, Vcl.Events, Vcl.Lang, System.JsonDataObjects, Vcl.TextEditor.Types, Vcl.TextEditor.Utils,
-  Vcl.TextEditor.Keymaps, Vcl.PageControl, Vcl.Clipbrd,
+  Vcl.TextEditor.Keymaps, Vcl.PageControl, Vcl.Clipbrd, System.IOUtils, System.UITypes, Vcl.Base.Dialogs, Vcl.Panel,
+  Vcl.Buttons, Vcl.Base.Controls, Vcl.TextEditor.Diff, Vcl.TextEditor.DiffViewer,
   Insight.Lexer, Insight.Outline,
   IdeTypes, IdeStrings, IdeShell;
 {$ENDREGION}
@@ -378,6 +384,12 @@ begin
     procedure(ACall: TCommandCall) begin Api.GoToUses(ACall); end, 'editor', '', '', '', Shell);
   RegisterCommand('editor.goToVar', function: string begin Result := SRes(@SEditorGoToVar); end,
     procedure(ACall: TCommandCall) begin Api.GoToVar(ACall); end, 'editor', '', '', '', Shell);
+
+  { file compare: the file on disk against its editor, two files, a file chosen against the one in front }
+  RegisterCommand('file.compare', function: string begin Result := SRes(@SFileCompare); end,
+    procedure(ACall: TCommandCall) begin Api.CompareFiles(ACall, False); end, 'file', '', '', '', Shell);
+  RegisterCommand('file.compareWith', function: string begin Result := SRes(@SFileCompareWith); end,
+    procedure(ACall: TCommandCall) begin Api.CompareFiles(ACall, True); end, 'file', '', '', '', Shell);
 
   RegisterCommand('editor.insertGuid', function: string begin Result := SRes(@SEditorInsertGuid); end,
     procedure(ACall: TCommandCall) begin Api.InsertGuid(ACall); end, 'editor', 'Shift+Ctrl+G', '', '', Shell);
@@ -1115,6 +1127,124 @@ begin
   Shell.EditorChanged(Editor);
 
   ACall.ResultDoc := JsonObjectOf(['text', Made, 'lines', Length(Lines)]);
+end;
+
+{ a file's text as the IDE has it: its editor's (what is typed, saved or not), else the file's on disk }
+function TIdeModuleApi.TextOf(const APath: string): string;
+begin
+  var Editor := Shell.EditorForFile(APath);
+  if Assigned(Editor) then
+    Exit(Editor.Text);
+  if not FileExists(APath) then
+    raise Exception.Create('no such file: ' + APath);
+  Result := TFile.ReadAllText(APath);
+end;
+
+{ a text's lines for a diff: the line break at the end ends the last line, it starts no empty one (git's) }
+function DiffLinesOf(const AText: string): TArray<string>;
+begin
+  Result := SplitLines(AText);
+  if (Length(Result) > 0) and (Result[High(Result)] = '') then
+    SetLength(Result, Length(Result) - 1);
+end;
+
+procedure TIdeModuleApi.CompareFiles(ACall: TCommandCall; APick: Boolean);
+begin
+  { the file: the one asked for, else the one in front }
+  var Left := ExpandFileName(ACall.ArgText('left', ACall.ArgText('path')));
+  if ACall.ArgText('left', ACall.ArgText('path')) = '' then
+  begin
+    if Shell.ActiveEditor = nil then
+      raise Exception.Create('no editor open');
+    Left := PathOf(Shell.ActiveEditor);
+  end;
+
+  { the other: given, picked (Compare With), or none - the file on disk against its editor }
+  var Right := ACall.ArgText('right');
+  if (Right = '') and APick then
+  begin
+    var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
+    try
+      if not FileDialog.Execute(Shell.Handle) then
+      begin
+        ACall.ResultDoc := JsonObjectOf(['cancelled', True]);
+        Exit;
+      end;
+      Right := FileDialog.FileName;
+    finally
+      FileDialog.Free;
+    end;
+  end;
+
+  var OldText, NewText, OldTitle, NewTitle: string;
+  if Right = '' then
+  begin
+    if not FileExists(Left) then
+      raise Exception.Create('no such file on disk: ' + Left);
+    OldText := TFile.ReadAllText(Left);
+    NewText := TextOf(Left);
+    OldTitle := SRes(@SCompareSaved, [ExtractFileName(Left)]);
+    NewTitle := SRes(@SCompareEditing, [ExtractFileName(Left)]);
+  end
+  else
+  begin
+    Right := ExpandFileName(Right);
+    { the picked file is the old side: the one in front is what is being worked on }
+    if APick then
+    begin
+      var Swap := Left;
+      Left := Right;
+      Right := Swap;
+    end;
+    OldText := TextOf(Left);
+    NewText := TextOf(Right);
+    OldTitle := Left;
+    NewTitle := Right;
+  end;
+
+  var HunkCount: Integer;
+  var Diff := UnifiedDiff(DiffLinesOf(OldText), DiffLinesOf(NewText), OldTitle, NewTitle, 3, HunkCount);
+  var Added := 0;
+  var Removed := 0;
+  for var Line in Diff.Split([#10]) do
+    if Line.StartsWith('+') and not Line.StartsWith('+++ ') then
+      Inc(Added)
+    else
+    if Line.StartsWith('-') and not Line.StartsWith('--- ') then
+      Inc(Removed);
+
+  { the window: the two side by side (read-only), Close }
+  if not SameText(ACall.ArgText('show', 'true'), 'false') then
+  begin
+    var Dialog := Shell.ModalDialog(SRes(@SFileCompare), 1100, 720);
+    try
+      Dialog.BorderStyle := bsSizeable;
+      var Bar := TPanel.Create(Dialog);
+      Bar.Parent := Dialog;
+      Bar.Align := alBottom;
+      Bar.Height := 44;
+      var Close := TButton.Create(Dialog);
+      Close.Parent := Bar;
+      Close.Caption := SRes(@SDialogClose);
+      Close.ModalResult := mrCancel;
+      Close.Cancel := True;
+      Close.Default := True;
+      Close.SetBounds(Dialog.ClientWidth - 96, 8, 84, 28);
+      Close.Anchors := [akRight, akTop];
+      var Viewer := TDiffViewer.Create(Dialog);
+      Viewer.Parent := Dialog;
+      Viewer.Align := alClient;
+      Viewer.LeftTitle := OldTitle;
+      Viewer.RightTitle := NewTitle;
+      Viewer.SetTexts(OldText, NewText);
+      Dialog.ShowModal;
+    finally
+      Dialog.Free;
+    end;
+  end;
+
+  ACall.ResultDoc := JsonObjectOf(['left', OldTitle, 'right', NewTitle, 'changes', HunkCount, 'added', Added,
+    'removed', Removed, 'diff', Diff]);
 end;
 
 end.

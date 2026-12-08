@@ -590,6 +590,24 @@ begin
     Check('debugger: language exceptions to stop at', StopsRight and not ExceptionsBack.NotifyExceptions and
       (ExceptionsBack.IgnoredExceptions = 'EAbort;EMine') and TIdeOptions.FromJson('{}').NotifyExceptions and
       (TIdeOptions.FromJson('{}').IgnoredExceptions = 'EAbort'), ExceptionOptions.ToJson);
+    { a project's exception rules (.lumi debug.json): a class, a message pattern, both; not added twice }
+    var RulesFolder := TPath.Combine(RunDir, 'lumi-rules-' + IntToStr(GetCurrentProcessId));
+    var ClassRule, MessageRule: TExceptionRule;
+    ClassRule.ClassName := 'EConvertError';
+    ClassRule.Message := '';
+    MessageRule.ClassName := 'EOSError';
+    MessageRule.Message := 'time(d)? ?out';
+    AddExceptionRule(RulesFolder, ClassRule);
+    AddExceptionRule(RulesFolder, MessageRule);
+    AddExceptionRule(RulesFolder, ClassRule);
+    var RuleOptions := TIdeOptions.Defaults;
+    var RulesRight := not ExceptionStops(RuleOptions, 'EConvertError', 'anything', RulesFolder) and
+      not ExceptionStops(RuleOptions, 'EOSError', 'the call timed out', RulesFolder) and
+      ExceptionStops(RuleOptions, 'EOSError', 'access denied', RulesFolder) and
+      ExceptionStops(RuleOptions, 'EConvertError', 'anything', '');
+    var RuleCount := Length(ProjectExceptionRules(RulesFolder));
+    TDirectory.Delete(RulesFolder, True);
+    Check('debugger: the project''s exception rules', RulesRight and (RuleCount = 2), $'{RulesRight} {RuleCount}');
     { Import Delphi Settings: the newest BDS key's values (a test's lines, Delphi 13's names) - the editor's font,
       size, Pascal tab width, the designer's, the theme, the user's own tools (not Delphi's @(IDE, ...)), the
       closed projects; over the options only the parts asked for }
@@ -1876,6 +1894,24 @@ begin
     var GuidResult := ExecuteCommand('editor.insertGuid', '{' + PathJson + ',"line":1,"column":19}');
     var GuidLine := ShapesEditor.Lines[0];
     var GuidKey := CommandForShortcut('Shift+Ctrl+G');
+
+    { file compare (no window): the editor against its file on disk, then two files as a unified diff }
+    ShapesEditor.Text := JumpBefore + sLineBreak + '// compared';
+    var SavedCompare := ExecuteCommand('file.compare', '{"left":' + JsonValueText(ShapesPath) + ',"show":false}');
+    var CompareOld := TPath.Combine(ExtractFilePath(ShapesPath), 'compare-old.txt');
+    var CompareNew := TPath.Combine(ExtractFilePath(ShapesPath), 'compare-new.txt');
+    TFile.WriteAllText(CompareOld, 'a' + sLineBreak + 'b' + sLineBreak + 'c' + sLineBreak);
+    TFile.WriteAllText(CompareNew, 'a' + sLineBreak + 'B' + sLineBreak + 'c' + sLineBreak);
+    var FilesCompare := ExecuteCommand('file.compare', '{"left":' + JsonValueText(CompareOld) + ',"right":' +
+      JsonValueText(CompareNew) + ',"show":false}');
+    var FilesDoc := TJsonObject.Parse(FilesCompare) as TJsonObject;
+    var FilesDiff := FilesDoc.S['diff'];
+    FilesDoc.Free;
+    TFile.Delete(CompareOld);
+    TFile.Delete(CompareNew);
+    Check('file compare: with the saved file, two files', SavedCompare.Contains('+// compared') and
+      (FilesDiff = '--- ' + CompareOld + #10 + '+++ ' + CompareNew + #10 + '@@ -1,3 +1,3 @@' + #10 + ' a' + #10 + '-b' + #10 +
+      '+B' + #10 + ' c' + #10), SavedCompare.Substring(0, 300) + ' / ' + FilesDiff);
     ShapesEditor.Text := JumpBefore;
     Check('editor: insert GUID (Ctrl+Shift+G)', GuidLine.StartsWith('  IFoo = interface[''{') and GuidLine.EndsWith('}'']') and
       (Length(GuidLine) = Length('  IFoo = interface') + 42) and Assigned(GuidKey) and (GuidKey.Name = 'editor.insertGuid'),
@@ -4182,6 +4218,24 @@ begin
     var FoundCount := Shell.FindInFiles('TForm1', '*.pas', ExtractFilePath(MainFile), False);
     Check('find in files', (FoundCount >= 2) and (Pos('Form1.pas(', Shell.SearchResults.Items[0].Caption) > 0),
       IntToStr(FoundCount) + ' ' + (if Shell.SearchResults.Items.Count > 0 then Shell.SearchResults.Items[0].Caption else ''));
+    { GExperts' Grep: comments and strings left out; the earlier searches shown again }
+    var GrepFolder := TPath.Combine(RunDir, 'lumi-grep-' + IntToStr(GetCurrentProcessId));
+    ForceDirectories(GrepFolder);
+    TFile.WriteAllText(TPath.Combine(GrepFolder, 'G.pas'), 'Needle := 1; // Needle' + #10 + '{ Needle' + #10 + 'Needle }' + #10 +
+      'S := ''Needle'';' + #10 + '{$IFDEF Needle}' + #10, TEncoding.UTF8);
+    var GrepAll := Shell.FindInFiles('Needle', '*.pas', GrepFolder, False);
+    var GrepCode := Shell.FindInFiles('Needle', '*.pas', GrepFolder, False, False, True, False);
+    var GrepCodeOnly := Shell.FindInFiles('Needle', '*.pas', GrepFolder, False, False, True, True);
+    var GrepCodeLines := '';
+    for var Place in Shell.FoundAt do
+      GrepCodeLines := GrepCodeLines + IntToStr(Place.Line) + ',';
+    var GrepHistory := ExecuteCommand('search.history');
+    var GrepAgain := ExecuteCommand('search.showResults', '{"index":2}');
+    TDirectory.Delete(GrepFolder, True);
+    Check('find in files: skip comments and strings, earlier searches', (GrepAll = 5) and (GrepCode = 3) and
+      (GrepCodeOnly = 2) and (GrepCodeLines = '1,5,') and GrepHistory.Contains('"count":2') and
+      (Length(Shell.FoundAt) = 5) and GrepAgain.Contains('"text":"Needle"'),
+      Format('%d %d %d [%s] ', [GrepAll, GrepCode, GrepCodeOnly, GrepCodeLines]) + GrepHistory.Substring(0, 200));
     { a bookmark set in the open unit shows in the panel }
     { the unit is open already: no tab switch (the design stays the active page) }
     var MarkEditor := Shell.EditorForFile(MainFile);

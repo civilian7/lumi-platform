@@ -185,6 +185,7 @@ Arguments: `name: type`, `?` when optional.
 | `editor.comment.block` | Toggle Block Comment | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.comment.line` | Toggle Line Comment | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.completeClass` | Complete Class |  |  |
+| `editor.copyStringsText` | Copy Raw Strings: the text of the selection's string literals ('a''b' + sLineBreak + #9'c' -> a'b, a line break, a tab, c; triple-quoted strings too) | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer?, clipboard: boolean? | text: string? |
 | `editor.deleteLine` | Delete Line | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.encoding.ansi` | ANSI |  |  |
 | `editor.encoding.utf16be` | UTF-16 BE |  |  |
@@ -203,6 +204,8 @@ Arguments: `name: type`, `?` when optional.
 | `editor.foldTypes` | Fold Types |  |  |
 | `editor.foldUnit` | Fold Unit |  |  |
 | `editor.forward` | Forward |  |  |
+| `editor.goToUses` | The caret to the end of the uses clause (before its ';') of the caret's section; Alt+Left comes back | path: string?, line: integer?, column: integer?, section: string? | path: string?, line: integer?, column: integer?, found: boolean? |
+| `editor.goToVar` | The caret to the end of the var section of the routine the caret is in (its last declaration's line); Alt+Left comes back | path: string?, line: integer?, column: integer? | path: string?, line: integer?, column: integer?, found: boolean? |
 | `editor.indent` | Block Indent | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.insertText` | Insert text (one undo step) | path: string?, line: integer?, column: integer?, text: string | path: string?, line: integer?, column: integer? |
 | `editor.joinLines` | Join Lines |  |  |
@@ -214,6 +217,7 @@ Arguments: `name: type`, `?` when optional.
 | `editor.nextChange` | Next Change (the next block of changed lines) | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer?, found: boolean? |
 | `editor.openFileAtCursor` | Open File at Cursor |  |  |
 | `editor.parameterHint` | Parameter Hint |  |  |
+| `editor.pasteAsStrings` | Paste Strings As: the text as a Pascal string expression in place of the selection (or at the caret), one undo step | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer?, text: string?, style: string? | text: string?, lines: integer? |
 | `editor.peekDefinition` | Peek Definition |  |  |
 | `editor.previousChange` | Previous Change (the previous block of changed lines) | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer?, found: boolean? |
 | `editor.rangeText` | Text of a range | path: string?, startLine: integer, startColumn: integer, endLine: integer, endColumn: integer |  |

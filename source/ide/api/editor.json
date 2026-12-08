@@ -1462,6 +1462,192 @@
           }
         }
       }
+    },
+    "editor.goToUses": {
+      "description": "The caret to the end of the uses clause (before its ';') of the caret's section; Alt+Left comes back",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "interface",
+              "implementation"
+            ],
+            "description": "none: the caret's section"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          },
+          "found": {
+            "type": "boolean",
+            "description": "False: none there, the caret stays"
+          }
+        }
+      }
+    },
+    "editor.goToVar": {
+      "description": "The caret to the end of the var section of the routine the caret is in (its last declaration's line); Alt+Left comes back",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          },
+          "found": {
+            "type": "boolean",
+            "description": "False: none there, the caret stays"
+          }
+        }
+      }
+    },
+    "editor.copyStringsText": {
+      "description": "Copy Raw Strings: the text of the selection's string literals ('a''b' + sLineBreak + #9'c' -> a'b, a line break, a tab, c; triple-quoted strings too)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          },
+          "clipboard": {
+            "type": "boolean",
+            "description": "false: only the result (default true: on the clipboard too)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "editor.pasteAsStrings": {
+      "description": "Paste Strings As: the text as a Pascal string expression in place of the selection (or at the caret), one undo step",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string",
+            "description": "none: the clipboard's"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "lines",
+              "multiline"
+            ],
+            "description": "lines (default): 'a' + sLineBreak + 'b'; multiline: one triple-quoted string"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "what was put in"
+          },
+          "lines": {
+            "type": "integer"
+          }
+        }
+      }
     }
   },
   "events": {

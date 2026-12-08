@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..587] of TApiMethod = (
+  Methods: array[0..591] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -202,6 +202,13 @@ const
       'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
       'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
     (Id: 'editor.completeClass'; Schema: ''),
+    (Id: 'editor.copyStringsText'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"},"cl' +
+      'ipboard":{"type":"boolean","description":"false: only the result (default true: on the clipboard too' +
+      ')"}}}'),
     (Id: 'editor.deleteLine'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
       'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
@@ -232,6 +239,13 @@ const
     (Id: 'editor.foldTypes'; Schema: ''),
     (Id: 'editor.foldUnit'; Schema: ''),
     (Id: 'editor.forward'; Schema: ''),
+    (Id: 'editor.goToUses'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"section":{"type' +
+      '":"string","enum":["interface","implementation"],"description":"none: the caret''s section"}}}'),
+    (Id: 'editor.goToVar'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"}}}'),
     (Id: 'editor.indent'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
       'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
@@ -266,6 +280,14 @@ const
       'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
     (Id: 'editor.openFileAtCursor'; Schema: ''),
     (Id: 'editor.parameterHint'; Schema: ''),
+    (Id: 'editor.pasteAsStrings'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"},"te' +
+      'xt":{"type":"string","description":"none: the clipboard''s"},"style":{"type":"string","enum":["lines"' +
+      ',"multiline"],"description":"lines (default): ''a'' + sLineBreak + ''b''; multiline: one triple-quoted s' +
+      'tring"}}}'),
     (Id: 'editor.peekDefinition'; Schema: ''),
     (Id: 'editor.previousChange'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +

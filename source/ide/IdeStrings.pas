@@ -645,6 +645,10 @@ resourcestring
   SFormFix = '폼 검사 결과 고치기';
   SFormNamingRules = '컴포넌트 이름 규칙';
   SFormRenameComponent = '컴포넌트 이름 바꾸기';
+  SEditorGoToUses = 'uses 절로 가기';
+  SEditorGoToVar = 'var 절로 가기';
+  SEditorCopyStringsText = '문자열 리터럴의 텍스트 복사';
+  SEditorPasteAsStrings = '문자열 리터럴로 붙여넣기';
   SMenuToggleFold = '접기 토글(&G)';
   SMenuFoldUnit = '유닛 접기(&U)';
   SMenuFoldNested = '중첩 루틴 접기(&N)';
@@ -739,7 +743,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..704] of TResStringItem = (
+  IdeStringItems: array[0..708] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1371,6 +1375,10 @@ const
     (Res: @SFormFix; Name: 'SFormFix'),
     (Res: @SFormNamingRules; Name: 'SFormNamingRules'),
     (Res: @SFormRenameComponent; Name: 'SFormRenameComponent'),
+    (Res: @SEditorGoToUses; Name: 'SEditorGoToUses'),
+    (Res: @SEditorGoToVar; Name: 'SEditorGoToVar'),
+    (Res: @SEditorCopyStringsText; Name: 'SEditorCopyStringsText'),
+    (Res: @SEditorPasteAsStrings; Name: 'SEditorPasteAsStrings'),
     (Res: @SMenuToggleFold; Name: 'SMenuToggleFold'),
     (Res: @SMenuFoldUnit; Name: 'SMenuFoldUnit'),
     (Res: @SMenuFoldNested; Name: 'SMenuFoldNested'),

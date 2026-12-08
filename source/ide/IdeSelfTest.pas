@@ -1835,6 +1835,48 @@ begin
       NextNone.Contains('"found":false') and PreviousFound.Contains('"line":5'),
       NextFound + ' / ' + NextNone + ' / ' + PreviousFound);
 
+    { CnPack's jumps: the uses clause of the caret's section, the var section of the caret's routine; the ///
+      documentation lines fold }
+    var JumpBefore := ShapesEditor.Text;
+    ShapesEditor.Text := 'unit Jumps;' + sLineBreak + 'interface' + sLineBreak + 'uses' + sLineBreak + '  A, B;' + sLineBreak +
+      '/// <summary>' + sLineBreak + '/// Doc.' + sLineBreak + '/// </summary>' + sLineBreak + 'procedure P;' + sLineBreak +
+      'implementation' + sLineBreak + 'uses C;' + sLineBreak + 'procedure P;' + sLineBreak + 'var' + sLineBreak +
+      '  X: Integer;' + sLineBreak + '  Y: string;' + sLineBreak + 'begin' + sLineBreak + '  X := 1;' + sLineBreak +
+      'end;' + sLineBreak + 'end.';
+    var UsesBelow := ExecuteCommand('editor.goToUses', '{' + PathJson + ',"line":16}');
+    var UsesAbove := ExecuteCommand('editor.goToUses', '{' + PathJson + ',"line":2}');
+    var VarFound := ExecuteCommand('editor.goToVar', '{' + PathJson + ',"line":16}');
+    var VarNone := ExecuteCommand('editor.goToVar', '{' + PathJson + ',"line":2}');
+    ShapesEditor.RescanCodeFoldingRanges;
+    var DocFolded := False;
+    for var RangeIndex := 0 to ShapesEditor.AllCodeFoldingRanges.AllCount - 1 do
+      if Assigned(ShapesEditor.AllCodeFoldingRanges[RangeIndex]) and (ShapesEditor.AllCodeFoldingRanges[RangeIndex].FromLine = 5) and
+        (ShapesEditor.AllCodeFoldingRanges[RangeIndex].ToLine = 7) then
+        DocFolded := True;
+    Check('editor: go to uses and var, /// folds', UsesBelow.Contains('"line":10,"column":7') and
+      UsesAbove.Contains('"line":4,"column":7') and VarFound.Contains('"line":14,"column":13') and
+      VarNone.Contains('"found":false') and DocFolded,
+      UsesBelow + ' / ' + UsesAbove + ' / ' + VarFound + ' / ' + VarNone + $' / folded {DocFolded}');
+
+    { Copy Raw Strings / Paste Strings As: a literal expression's text and back (not through the clipboard) }
+    ShapesEditor.Text := '  S := ''it''''s'' + sLineBreak + #9''x'';';
+    var RawResult := ExecuteCommand('editor.copyStringsText', '{' + PathJson +
+      ',"startLine":1,"startColumn":8,"endLine":1,"endColumn":37,"clipboard":false}');
+    var RawDoc := TJsonObject.Parse(RawResult) as TJsonObject;
+    var RawText := RawDoc.S['text'];
+    RawDoc.Free;
+    ShapesEditor.Text := '  S := ;';
+    ExecuteCommand('editor.pasteAsStrings', '{' + PathJson + ',"line":1,"column":8,"text":' + JsonValueText('a''b' + sLineBreak + 'c') + '}');
+    var PastedLines := ShapesEditor.Lines[0] + '|' + ShapesEditor.Lines[1];
+    ShapesEditor.Text := '  S := ;';
+    ExecuteCommand('editor.pasteAsStrings', '{' + PathJson + ',"line":1,"column":8,"style":"multiline","text":"a\nb"}');
+    var MultiText := ShapesEditor.Text;
+    ShapesEditor.Text := JumpBefore;
+    Check('editor: copy raw strings, paste strings as', (RawText = 'it''s' + sLineBreak + #9'x') and
+      (PastedLines = '  S := ''a''''b'' + sLineBreak +|       ''c'';') and
+      (MultiText.Replace(#13#10, #10) = '  S := ''''''' + #10 + '    a' + #10 + '    b' + #10 + '    '''''';'),
+      RawText + ' / ' + PastedLines + ' / ' + MultiText);
+
     { Alt+F8 / Alt+F7: the error list's rows in turn, none past the last }
     var DiagnosticsBefore := Shell.FDiagnostics;
     Shell.FDiagnostics := [];

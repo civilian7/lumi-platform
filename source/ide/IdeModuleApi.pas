@@ -49,6 +49,17 @@ type
     procedure GoToMessage(ACall: TCommandCall; AForward: Boolean);
     { GExperts' Align Lines: the lines' token (:=, :, = or the one given) in one column, one undo step }
     procedure AlignLines(ACall: TCommandCall);
+    { CnPack's jumps: the caret to the end of the uses clause of the caret's section (before its ';'), or of the
+      var section of the caret's routine; the place before is kept for Alt+Left; the result's found False when
+      there is none (the caret stays) }
+    procedure GoToUses(ACall: TCommandCall);
+    procedure GoToVar(ACall: TCommandCall);
+    { GExperts' Copy Raw Strings: the text of the selection's string literals ('a''b' + sLineBreak + #9'c': a'b,
+      a line break, a tab, c), on the clipboard too unless clipboard is false }
+    procedure CopyStringsText(ACall: TCommandCall);
+    { GExperts' Paste Strings As: the text (the clipboard's when none is given) as a Pascal string expression in
+      place of the selection: its lines joined with sLineBreak, or one triple-quoted multi-line string }
+    procedure PasteAsStrings(ACall: TCommandCall);
   end;
 
 implementation
@@ -56,7 +67,8 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math, Vcl.WinControls, Vcl.Events, Vcl.Lang, System.JsonDataObjects, Vcl.TextEditor.Types, Vcl.TextEditor.Utils,
-  Vcl.TextEditor.Keymaps, Vcl.PageControl,
+  Vcl.TextEditor.Keymaps, Vcl.PageControl, Vcl.Clipbrd,
+  Insight.Lexer, Insight.Outline,
   IdeTypes, IdeStrings, IdeShell;
 {$ENDREGION}
 
@@ -359,6 +371,18 @@ begin
   RegisterCommand('editor.alignLines', function: string begin Result := SRes(@SEditorAlignLines); end,
     procedure(ACall: TCommandCall) begin Api.AlignLines(ACall); end, 'editor', '', '', '', Shell);
 
+  { CnPack's jumps to the uses clause and the var section (Alt+Left comes back) }
+  RegisterCommand('editor.goToUses', function: string begin Result := SRes(@SEditorGoToUses); end,
+    procedure(ACall: TCommandCall) begin Api.GoToUses(ACall); end, 'editor', '', '', '', Shell);
+  RegisterCommand('editor.goToVar', function: string begin Result := SRes(@SEditorGoToVar); end,
+    procedure(ACall: TCommandCall) begin Api.GoToVar(ACall); end, 'editor', '', '', '', Shell);
+
+  { GExperts' Copy Raw Strings / Paste Strings As }
+  RegisterCommand('editor.copyStringsText', function: string begin Result := SRes(@SEditorCopyStringsText); end,
+    procedure(ACall: TCommandCall) begin Api.CopyStringsText(ACall); end, 'editor', '', '', '', Shell);
+  RegisterCommand('editor.pasteAsStrings', function: string begin Result := SRes(@SEditorPasteAsStrings); end,
+    procedure(ACall: TCommandCall) begin Api.PasteAsStrings(ACall); end, 'editor', '', '', '', Shell);
+
   { the changed lines (the margin's marks: changed since opened, saved or not), block by block }
   RegisterCommand('editor.nextChange', function: string begin Result := SRes(@SEditorNextChange); end,
     procedure(ACall: TCommandCall) begin Api.GoToChange(ACall, True); end, 'editor', '', '', '', Shell);
@@ -609,6 +633,465 @@ begin
   var Doc := PositionDoc(PathOf(Editor), Editor.TextPosition);
   Doc.B['found'] := Found;
   ACall.ResultDoc := Doc;
+end;
+{ the token index after the routine whose name is at AIndex (the word procedure ... passed): its heading, its
+  declarations (a nested routine skipped the same way), its body; AVarLast: its own var sections' last token (-1 none) }
+function SkipRoutine(const ATokens: TArray<TToken>; AIndex: Integer; out AVarLast: Integer): Integer;
+begin
+  AVarLast := -1;
+  var Index := AIndex;
+
+  { the heading: to the ';' outside its parentheses }
+  var Depth := 0;
+  while (ATokens[Index].Kind <> tkEnd) and not ((Depth = 0) and ATokens[Index].IsWord(';')) do
+  begin
+    if ATokens[Index].IsWord('(') then
+      Inc(Depth)
+    else
+    if ATokens[Index].IsWord(')') then
+      Dec(Depth);
+    Inc(Index);
+  end;
+
+  { the declarations, to the body; a local record or class (its methods' headings are not routines) to its end }
+  var InVar := False;
+  var TypeDepth := 0;
+  while ATokens[Index].Kind <> tkEnd do
+  begin
+    var Token := ATokens[Index];
+
+    if (TypeDepth = 0) and (Token.IsWord('begin') or Token.IsWord('asm')) then
+      Break;
+
+    if (TypeDepth = 0) and (Token.IsWord('forward') or Token.IsWord('external')) then
+    begin
+      while (ATokens[Index].Kind <> tkEnd) and not ATokens[Index].IsWord(';') do
+        Inc(Index);
+      Exit(Index + 1);
+    end;
+
+    var IsRoutineWord := Token.IsWord('procedure') or Token.IsWord('function') or Token.IsWord('constructor') or
+      Token.IsWord('destructor');
+    if (TypeDepth = 0) and IsRoutineWord and ATokens[Index - 1].IsWord(';') then
+    begin
+      InVar := False;
+      var NestedVar: Integer;
+      Index := SkipRoutine(ATokens, Index + 1, NestedVar);
+      Continue;
+    end;
+
+    if (TypeDepth = 0) and Token.IsWord('var') then
+      InVar := True
+    else
+    if (TypeDepth = 0) and (Token.IsWord('const') or Token.IsWord('type') or Token.IsWord('label') or
+      Token.IsWord('resourcestring') or Token.IsWord('threadvar')) then
+      InVar := False
+    else
+    begin
+      { record ... end; = class ... end, but not class of T, class; or class(TBase); }
+      var OpensType := Token.IsWord('record');
+      if (Token.IsWord('class') or Token.IsWord('interface')) and ATokens[Index - 1].IsWord('=') and
+        not ATokens[Index + 1].IsWord('of') and not ATokens[Index + 1].IsWord(';') then
+      begin
+        OpensType := True;
+        if ATokens[Index + 1].IsWord('(') then
+        begin
+          var Close := Index + 1;
+          while (ATokens[Close].Kind <> tkEnd) and not ATokens[Close].IsWord(')') do
+            Inc(Close);
+          if ATokens[Close + 1].IsWord(';') then
+            OpensType := False;
+        end;
+      end;
+
+      if OpensType then
+        Inc(TypeDepth)
+      else
+      if Token.IsWord('end') and (TypeDepth > 0) then
+        Dec(TypeDepth);
+
+      if InVar and (Token.Kind <> tkDirective) then
+        AVarLast := Index;
+    end;
+
+    Inc(Index);
+  end;
+
+  { the body: begin (asm) .. its end }
+  Depth := 0;
+  while ATokens[Index].Kind <> tkEnd do
+  begin
+    var Token := ATokens[Index];
+    if Token.IsWord('begin') or Token.IsWord('case') or Token.IsWord('try') or Token.IsWord('asm') or
+      Token.IsWord('record') then
+      Inc(Depth)
+    else
+    if Token.IsWord('end') then
+      Dec(Depth);
+    Inc(Index);
+    if Depth = 0 then
+      Break;
+  end;
+  Result := Index;
+end;
+
+{ the token at a line and column (from 1); -1 none }
+function TokenIndexAt(const ATokens: TArray<TToken>; ALine, AColumn: Integer): Integer;
+begin
+  Result := -1;
+  for var Index := 0 to High(ATokens) do
+    if (ATokens[Index].Line = ALine) and (ATokens[Index].Column = AColumn) then
+      Exit(Index);
+end;
+
+procedure TIdeModuleApi.GoToUses(ACall: TCommandCall);
+begin
+  var Editor := EditorAt(ACall);
+  var CaretLine := Editor.TextPosition.Line + 1;
+  var Found := False;
+  var Place := Editor.TextPosition;
+
+  var Tokens := Tokenize(Editor.Text);
+  var Outline := ParseOutline(Editor.Text);
+  try
+    { the caret's section (or the one asked for): a unit's implementation starts at the word }
+    var ImplementationLine := MaxInt;
+    for var Token in Tokens do
+      if Token.IsWord('implementation') then
+      begin
+        ImplementationLine := Token.Line;
+        Break;
+      end;
+    var Section := ACall.ArgText('section', if CaretLine > ImplementationLine then 'implementation' else 'interface');
+    var WantImplementation := SameText(Section, 'implementation');
+
+    var Clause: TOutlineNode := nil;
+    for var Index := 0 to Outline.Root.Count - 1 do
+      if (Outline.Root[Index].Kind = okUses) and (Outline.Root[Index].InImplementation = WantImplementation) then
+        Clause := Outline.Root[Index];
+
+    { its ';' }
+    if Assigned(Clause) then
+    begin
+      var Index := TokenIndexAt(Tokens, Clause.Line, Clause.Column);
+      if Index >= 0 then
+      begin
+        while (Tokens[Index].Kind <> tkEnd) and not Tokens[Index].IsWord(';') do
+          Inc(Index);
+        if Tokens[Index].IsWord(';') then
+        begin
+          Found := True;
+          Place := GetPosition(Tokens[Index].Column, Tokens[Index].Line - 1);
+        end;
+      end;
+    end;
+  finally
+    Outline.Free;
+  end;
+
+  if Found then
+  begin
+    if Editor = Shell.ActiveEditor then
+      Shell.RecordPlace;
+    Editor.TextPosition := Place;
+    EditorCaretMoved(Editor);
+  end;
+
+  var Doc := PositionDoc(PathOf(Editor), Editor.TextPosition);
+  Doc.B['found'] := Found;
+  ACall.ResultDoc := Doc;
+end;
+
+procedure TIdeModuleApi.GoToVar(ACall: TCommandCall);
+begin
+  var Editor := EditorAt(ACall);
+  var CaretLine := Editor.TextPosition.Line + 1;
+  var Found := False;
+  var Place := Editor.TextPosition;
+
+  var Tokens := Tokenize(Editor.Text);
+  var Outline := ParseOutline(Editor.Text);
+  try
+    { the routine with a body around the caret }
+    var Routine: TOutlineNode := nil;
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Node := Outline.Root[Index];
+      if (Node.Kind = okRoutine) and Node.InImplementation and (Node.Line <= CaretLine) and (CaretLine <= Node.EndLine) then
+        Routine := Node;
+    end;
+
+    { its var sections' last line: the caret at its end }
+    if Assigned(Routine) then
+    begin
+      var Index := TokenIndexAt(Tokens, Routine.Line, Routine.Column);
+      if Index >= 0 then
+      begin
+        var VarLast: Integer;
+        SkipRoutine(Tokens, Index, VarLast);
+        if VarLast >= 0 then
+        begin
+          Found := True;
+          var Line := Tokens[VarLast].Line - 1;
+          Place := GetPosition(Length(Editor.Lines[Line]) + 1, Line);
+        end;
+      end;
+    end;
+  finally
+    Outline.Free;
+  end;
+
+  if Found then
+  begin
+    if Editor = Shell.ActiveEditor then
+      Shell.RecordPlace;
+    Editor.TextPosition := Place;
+    EditorCaretMoved(Editor);
+  end;
+
+  var Doc := PositionDoc(PathOf(Editor), Editor.TextPosition);
+  Doc.B['found'] := Found;
+  ACall.ResultDoc := Doc;
+end;
+
+{ the text of the string literals in a piece of Pascal: 'a''b', #13 / #$0D, sLineBreak, a triple-quoted multi-line
+  string (its closing line's indentation off each line); what is between them (+, spaces, line breaks, comments,
+  other names) goes }
+function StringsTextOf(const ACode: string): string;
+begin
+  Result := '';
+  var Index := 1;
+  var Count := Length(ACode);
+
+  while Index <= Count do
+  begin
+    var Ch := ACode[Index];
+
+    { ''' and a line break: a multi-line string, to the line that starts with ''' }
+    if (Ch = '''') and (Copy(ACode, Index, 3) = '''''''') and (Index + 3 <= Count) and
+      CharInSet(ACode[Index + 3], [#13, #10]) then
+    begin
+      var LineStart := Index + 3;
+      if Copy(ACode, LineStart, 2) = #13#10 then
+        Inc(LineStart, 2)
+      else
+        Inc(LineStart);
+
+      var Content: TArray<string> := nil;
+      Index := Count + 1;
+      while LineStart <= Count do
+      begin
+        var LineEnd := LineStart;
+        while (LineEnd <= Count) and (ACode[LineEnd] <> #10) do
+          Inc(LineEnd);
+        var LineText := Copy(ACode, LineStart, LineEnd - LineStart);
+        if LineText.EndsWith(#13) then
+          SetLength(LineText, Length(LineText) - 1);
+
+        var Indent := Length(LineText) - Length(TrimLeft(LineText));
+        if TrimLeft(LineText).StartsWith('''''''') then
+        begin
+          for var ContentIndex := 0 to High(Content) do
+            Content[ContentIndex] := Copy(Content[ContentIndex], Indent + 1, MaxInt);
+          Index := LineStart + Indent + 3;
+          Break;
+        end;
+
+        Content := Content + [LineText];
+        LineStart := LineEnd + 1;
+      end;
+
+      Result := Result + string.Join(sLineBreak, Content);
+      Continue;
+    end;
+
+    if Ch = '''' then
+    begin
+      Inc(Index);
+      while Index <= Count do
+      begin
+        if ACode[Index] = '''' then
+        begin
+          if (Index < Count) and (ACode[Index + 1] = '''') then
+          begin
+            Result := Result + '''';
+            Inc(Index, 2);
+            Continue;
+          end;
+          Inc(Index);
+          Break;
+        end;
+        Result := Result + ACode[Index];
+        Inc(Index);
+      end;
+      Continue;
+    end;
+
+    { #13, #$0D }
+    if Ch = '#' then
+    begin
+      Inc(Index);
+      var Digits := '';
+      if (Index <= Count) and (ACode[Index] = '$') then
+      begin
+        Digits := '$';
+        Inc(Index);
+        while (Index <= Count) and CharInSet(ACode[Index], ['0'..'9', 'a'..'f', 'A'..'F']) do
+        begin
+          Digits := Digits + ACode[Index];
+          Inc(Index);
+        end;
+      end
+      else
+        while (Index <= Count) and CharInSet(ACode[Index], ['0'..'9']) do
+        begin
+          Digits := Digits + ACode[Index];
+          Inc(Index);
+        end;
+      var Code := StrToIntDef(Digits, -1);
+      if Code >= 0 then
+        Result := Result + Char(Code);
+      Continue;
+    end;
+
+    { comments }
+    if (Ch = '/') and (Index < Count) and (ACode[Index + 1] = '/') then
+    begin
+      while (Index <= Count) and not CharInSet(ACode[Index], [#13, #10]) do
+        Inc(Index);
+      Continue;
+    end;
+    if Ch = '{' then
+    begin
+      while (Index <= Count) and (ACode[Index] <> '}') do
+        Inc(Index);
+      Inc(Index);
+      Continue;
+    end;
+    if (Ch = '(') and (Index < Count) and (ACode[Index + 1] = '*') then
+    begin
+      var Close := Pos('*)', ACode, Index + 2);
+      Index := if Close > 0 then Close + 2 else Count + 1;
+      Continue;
+    end;
+
+    { names: sLineBreak is a line break, the others go }
+    if CharInSet(Ch, ['A'..'Z', 'a'..'z', '_']) then
+    begin
+      var Start := Index;
+      while (Index <= Count) and CharInSet(ACode[Index], ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) do
+        Inc(Index);
+      var Name := Copy(ACode, Start, Index - Start);
+      if SameText(Name, 'sLineBreak') or SameText(Name, 'System.sLineBreak') then
+        Result := Result + sLineBreak;
+      Continue;
+    end;
+
+    Inc(Index);
+  end;
+end;
+
+{ a line as a Pascal literal: quotes doubled, control characters as #n ('' for none) }
+function PascalLiteral(const ALine: string): string;
+begin
+  Result := '';
+  var InQuote := False;
+
+  for var Ch in ALine do
+    if Ch < ' ' then
+    begin
+      if InQuote then
+        Result := Result + '''';
+      InQuote := False;
+      Result := Result + '#' + IntToStr(Ord(Ch));
+    end
+    else
+    begin
+      if not InQuote then
+        Result := Result + '''';
+      InQuote := True;
+      Result := Result + (if Ch = '''' then '''''' else Ch);
+    end;
+
+  if InQuote then
+    Result := Result + ''''
+  else
+  if Result = '' then
+    Result := '''''';
+end;
+
+procedure TIdeModuleApi.CopyStringsText(ACall: TCommandCall);
+begin
+  var Editor := EditorAt(ACall);
+  var Text := StringsTextOf(Editor.SelectedText);
+
+  if not SameText(ACall.ArgText('clipboard', 'true'), 'false') then
+    Vcl.Clipbrd.Clipboard.AsText := Text;
+
+  ACall.ResultDoc := JsonObjectOf(['text', Text]);
+end;
+
+procedure TIdeModuleApi.PasteAsStrings(ACall: TCommandCall);
+begin
+  var Editor := EditorAt(ACall);
+  var Text := if ACall.HasArg('text') then ACall.ArgText('text') else Vcl.Clipbrd.Clipboard.AsText;
+  var Style := ACall.ArgText('style', 'lines');
+
+  { where the expression starts: the lines after the first go under it (a multi-line string's lines: the line's
+    indentation and two more) }
+  var Start := Editor.TextPosition;
+  if Editor.SelectionAvailable then
+  begin
+    Start := Editor.SelectionStartPosition;
+    var Finish := Editor.SelectionEndPosition;
+    if (Finish.Line < Start.Line) or ((Finish.Line = Start.Line) and (Finish.Char < Start.Char)) then
+      Start := Finish;
+  end;
+  var LineText := Editor.Lines[Start.Line];
+  var LineIndent := Length(LineText) - Length(TrimLeft(LineText));
+
+  var Lines := Text.Replace(#13#10, #10).Replace(#13, #10).Split([#10]);
+  var Made := '';
+  if SameText(Style, 'multiline') then
+  begin
+    for var Line in Lines do
+      if Line.Contains('''''''') then
+        raise Exception.Create('a line has three quotes: a multi-line string cannot hold it');
+
+    var Indent := StringOfChar(' ', LineIndent + 2);
+    Made := '''''''';
+    for var Line in Lines do
+      Made := Made + sLineBreak + (if Line = '' then '' else Indent + Line);
+    Made := Made + sLineBreak + Indent + '''''''';
+  end
+  else
+  begin
+    { a line break at the end: the last line ends with sLineBreak, no empty literal after it }
+    var TrailingBreak := (Length(Lines) > 1) and (Lines[High(Lines)] = '');
+    if TrailingBreak then
+      SetLength(Lines, Length(Lines) - 1);
+
+    var Indent := StringOfChar(' ', Max(0, Start.Char - 1));
+    for var Index := 0 to High(Lines) do
+    begin
+      var Piece := PascalLiteral(Lines[Index]);
+      if (Index < High(Lines)) or TrailingBreak then
+        Piece := Piece + ' + sLineBreak';
+      if Index < High(Lines) then
+        Piece := Piece + ' +' + sLineBreak + Indent;
+      Made := Made + Piece;
+    end;
+  end;
+
+  { in place of the selection, one undo step }
+  if Editor.SelectionAvailable then
+    Editor.SelectedText := Made
+  else
+    Editor.TextBetween[Start, Start] := Made;
+  Editor.Modified := True;
+  Shell.EditorChanged(Editor);
+
+  ACall.ResultDoc := JsonObjectOf(['text', Made, 'lines', Length(Lines)]);
 end;
 
 end.

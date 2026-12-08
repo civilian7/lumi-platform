@@ -220,6 +220,22 @@ wrong_calls = {k: (called.get(k), v) for k, v in expected.items() if called.get(
 check(not wrong_calls, 'debugger: Evaluate with function calls', wrong_calls or called)
 check(str(called.get('Box.Area(1, 2)')).startswith('error:') and 'takes 1' in called['Box.Area(1, 2)'] and
       'no method or property' in str(called.get('Box.Nope')), 'debugger: a call that does not fit is told', called)
+# reals (XMM registers, a fifth on the stack, a Single, a variable to a real), records as results (in RAX, through
+# a hidden pointer) and as const arguments (by reference), a var argument (the variable changed, then put back)
+more = {}
+for expr in ('Scaled(2.5, 4)', 'Scaled(Ratio, 2)', 'Mixed(1, 2, 3, 4, 5)', 'MakePoint(3, 4)', 'MakeTriple(5)',
+             'PointSum(Point)', 'TripleSum(Triple)', 'Bump(Count, 2)', 'Count', 'Bump(Count, -2)'):
+    send({'cmd': 'eval', 'expr': expr, 'id': expr, 'calls': True})
+    answer = wait('value')
+    more[expr] = answer and (answer.get('value') if answer.get('ok') else 'error:' + answer.get('error', ''))
+expected_more = {'Scaled(2.5, 4)': '10', 'Scaled(Ratio, 2)': '3', 'Mixed(1, 2, 3, 4, 5)': '54321',
+                 'MakePoint(3, 4)': '(X: 3; Y: 4)', 'MakeTriple(5)': '(X: 5; Y: 6; Z: 7)', 'TripleSum(Triple)': '6',
+                 'Count': '5'}
+wrong_more = {k: (more.get(k), v) for k, v in expected_more.items() if more.get(k) != v}
+check(not wrong_more, 'debugger: calls with reals, records and a var argument', wrong_more or more)
+# a record of 8 bytes as a const argument: the debug information says "by reference" though it is passed in a register
+check(str(more.get('PointSum(Point)')).startswith('error:') and 'var from const' in more['PointSum(Point)'],
+      'debugger: a small record argument refused (var or const not told)', more.get('PointSum(Point)'))
 send({'cmd': 'eval', 'expr': 'Box.Area(3)', 'id': 'nocalls'})
 nocalls = wait('value')
 check(nocalls and nocalls.get('ok') is False, 'debugger: no calls unless asked (tooltips)', nocalls)

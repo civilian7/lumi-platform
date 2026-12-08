@@ -9,6 +9,10 @@ type
   TPoint2 = record
     X, Y: Integer;
   end;
+  { a record over 8 bytes: returned through a hidden pointer }
+  TTriple = record
+    X, Y, Z: Integer;
+  end;
   TBox = class
     Width: Integer;
     Title: string;
@@ -32,6 +36,14 @@ function WeightedSum(A, B, C, D, E: Integer): Integer;
 function Failing(ACode: Integer): Integer;
 { a call that takes long (the call's time limit) }
 function Slow(AMilliseconds: Integer): Integer;
+{ reals in XMM registers (a fifth on the stack), a var argument, records as results and arguments }
+function Scaled(AValue: Double; AFactor: Single): Double;
+function Mixed(A: Integer; B: Double; C: Integer; D: Double; E: Double): Double;
+procedure Bump(var ACount: Integer; AStep: Integer);
+function MakePoint(AX, AY: Integer): TPoint2;
+function MakeTriple(ABase: Integer): TTriple;
+function PointSum(const APoint: TPoint2): Integer;
+function TripleSum(const ATriple: TTriple): Integer;
 { a string result of a routine that is not a method }
 function Greeting(const AName: string; ATimes: Integer): string;
 
@@ -72,6 +84,44 @@ begin
   Result := 0;
 end;
 
+function Scaled(AValue: Double; AFactor: Single): Double;
+begin
+  Result := AValue * AFactor;
+end;
+
+function Mixed(A: Integer; B: Double; C: Integer; D: Double; E: Double): Double;
+begin
+  Result := A + B * 10 + C * 100 + D * 1000 + E * 10000;
+end;
+
+procedure Bump(var ACount: Integer; AStep: Integer);
+begin
+  Inc(ACount, AStep);
+end;
+
+function MakePoint(AX, AY: Integer): TPoint2;
+begin
+  Result.X := AX;
+  Result.Y := AY;
+end;
+
+function MakeTriple(ABase: Integer): TTriple;
+begin
+  Result.X := ABase;
+  Result.Y := ABase + 1;
+  Result.Z := ABase + 2;
+end;
+
+function PointSum(const APoint: TPoint2): Integer;
+begin
+  Result := APoint.X + APoint.Y;
+end;
+
+function TripleSum(const ATriple: TTriple): Integer;
+begin
+  Result := ATriple.X + ATriple.Y + ATriple.Z;
+end;
+
 function Greeting(const AName: string; ATimes: Integer): string;
 begin
   Result := '';
@@ -93,6 +143,7 @@ var
   Name: string;
   Kind: TColorKind;
   Point: TPoint2;
+  Triple: TTriple;
   Box: TBox;
   Numbers: array[0..2] of Integer;
   Letter: Char;
@@ -123,6 +174,7 @@ begin
   Kind := ckGreen;
   Point.X := 10;
   Point.Y := 20;
+  Triple := MakeTriple(1);
   Box := TBox.Create;
   Box.Width := 7;
   Box.Title := 'box';
@@ -134,7 +186,8 @@ begin
   List[0] := 5;
   List[1] := 6;
   Inc(Counter);
-  Counter := Counter + Failing(0) + Slow(0) + Length(Greeting('', 0)) + Box.Area(0) + Length(Box.Caption('')) + Trunc(Box.Half) + Box.Doubled + WeightedSum(0, 0, 0, 0, 0);
+  Bump(Count, 0);
+  Counter := Counter + Failing(0) + Slow(0) + Trunc(Scaled(1, 1) + Mixed(0, 0, 0, 0, 0)) + MakePoint(0, 0).X + MakeTriple(0).X + PointSum(Point) + TripleSum(MakeTriple(0)) + Length(Greeting('', 0)) + Box.Area(0) + Length(Box.Caption('')) + Trunc(Box.Half) + Box.Doubled + WeightedSum(0, 0, 0, 0, 0);
   Box.Free;
   Strings.Free;
   Items.Free;

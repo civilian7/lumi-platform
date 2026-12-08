@@ -1544,7 +1544,7 @@ var
   LateId: string;
 
 function CallInProgram(const AId: string; AAddress: UInt64; const AArguments: TArray<UInt64>; ATimeout: Cardinal;
-  out ARax: UInt64; out AXmm0: Double; out AError: string): Boolean;
+  out ARax: UInt64; out AXmm0: Double; out AError: string; const AFloats: TArray<Boolean> = nil): Boolean;
 begin
   Result := False;
   ARax := 0;
@@ -1586,10 +1586,28 @@ begin
   Call^.Rip := AAddress;
   Call^.Rsp := Top;
   Call^.Rax := 0;
-  if Length(AArguments) > 0 then Call^.Rcx := AArguments[0];
-  if Length(AArguments) > 1 then Call^.Rdx := AArguments[1];
-  if Length(AArguments) > 2 then Call^.R8 := AArguments[2];
-  if Length(AArguments) > 3 then Call^.R9 := AArguments[3];
+  { the first four by their place: an integer register, or a real's XMM register (AFloats) }
+  for var Index := 0 to Min(3, High(AArguments)) do
+    if (Index < Length(AFloats)) and AFloats[Index] then
+    begin
+      { the register's low 8 bytes (a Single uses its low 4) }
+      var Register := Call^.Xmm0;
+      Register.Low := AArguments[Index];
+      Register.High := 0;
+      case Index of
+        0: Call^.Xmm0 := Register;
+        1: Call^.Xmm1 := Register;
+        2: Call^.Xmm2 := Register;
+        3: Call^.Xmm3 := Register;
+      end;
+    end
+    else
+      case Index of
+        0: Call^.Rcx := AArguments[0];
+        1: Call^.Rdx := AArguments[1];
+        2: Call^.R8 := AArguments[2];
+        3: Call^.R9 := AArguments[3];
+      end;
   { no single step, no data breakpoints, the direction flag clear (the ABI's) }
   Call^.EFlags := Call^.EFlags and not Cardinal($500);
   Call^.Dr7 := 0;
@@ -1785,22 +1803,39 @@ begin
   var Plan: TCallPlan;
   if not Variables.PlanCall(AExpression, Registers[16], Registers, Plan, AError) then
     Exit;
-  var Slot := ArenaTake(16);
+  var Slot := ArenaTake(Max(16, Plan.ResultSize));
   if Slot = 0 then
   begin
     AError := 'no memory in the program';
     Exit;
   end;
-  var Zero: array[0..1] of UInt64;
-  FillChar(Zero, SizeOf(Zero), 0);
-  WriteMemory(Slot, @Zero[0], 16);
+  var Zero: TBytes;
+  SetLength(Zero, Max(16, Plan.ResultSize));
+  WriteMemory(Slot, @Zero[0], Length(Zero));
   var Arguments: TArray<UInt64> := nil;
+  var Floats: TArray<Boolean> := nil;
   for var Index := 0 to High(Plan.Arguments) do
   begin
     { the hidden result's pointer: after Self in a method, first otherwise }
     if (Plan.ResultKind = rkHidden) and (Index = Ord(Plan.HasSelf)) then
+    begin
       Arguments := Arguments + [Slot];
+      Floats := Floats + [False];
+    end;
     var Argument := Plan.Arguments[Index];
+    Floats := Floats + [Argument.IsFloat];
+    if Argument.IsBytes then
+    begin
+      { a value for a parameter passed by reference: made in the program, its address }
+      var Made := ArenaTake(Length(Argument.Bytes));
+      if (Made = 0) or not WriteMemory(Made, @Argument.Bytes[0], Length(Argument.Bytes)) then
+      begin
+        AError := 'no memory in the program';
+        Exit;
+      end;
+      Arguments := Arguments + [Made];
+      Continue;
+    end;
     if Argument.IsText then
     begin
       var Made := ProgramText(Argument.Text, Argument.CharSize);
@@ -1815,10 +1850,13 @@ begin
       Arguments := Arguments + [Argument.Value];
   end;
   if (Plan.ResultKind = rkHidden) and (Length(Plan.Arguments) = Ord(Plan.HasSelf)) then
+  begin
     Arguments := Arguments + [Slot];
+    Floats := Floats + [False];
+  end;
   var Rax: UInt64;
   var Xmm0: Double;
-  if not CallInProgram(AId, Plan.Address, Arguments, 5000, Rax, Xmm0, AError) then
+  if not CallInProgram(AId, Plan.Address, Arguments, 5000, Rax, Xmm0, AError, Floats) then
     Exit;
   case Plan.ResultKind of
     rkRegister:

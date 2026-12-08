@@ -56,6 +56,12 @@ type
     IsText: Boolean;
     Text: string;
     CharSize: Integer;
+    { a real: Value its bits, in an XMM register (or its stack slot) }
+    IsFloat: Boolean;
+    { an argument passed by reference (var, const records) given as a value: these bytes made in the program, their
+      address passed }
+    IsBytes: Boolean;
+    Bytes: TBytes;
   end;
 
   { how a routine gives its result: none (a procedure), in RAX, in XMM0, or through a hidden pointer (strings:
@@ -72,6 +78,8 @@ type
     Arguments: TArray<TCallArgument>;
     ResultType: Integer;
     ResultKind: TResultKind;
+    { the result's size (the hidden result's slot) }
+    ResultSize: Integer;
   end;
 
   TDebugInfo = class
@@ -124,6 +132,13 @@ type
     function IsFieldProperty(AClass, AMember: Integer): Boolean;
     { a routine's parameters the caller gives (not Self) }
     function ParametersOf(ARoutine: Integer): TArray<Integer>;
+    { a location read through a pointer (DW_OP_deref last): a parameter passed by reference, a result through
+      a hidden pointer }
+    function ByReference(AEntry: Integer): Boolean;
+    { a real type's size (4 or 8); 0 not a real }
+    function RealSize(AType: Integer): Integer;
+    { the routine's result variable (result); -1 none (the RTL's routines: lines only) }
+    function ResultVariable(ARoutine: Integer): Integer;
 
   public
     constructor Create(ALines: TLineTable; ARead: TReadMemory);
@@ -1112,6 +1127,32 @@ begin
   end;
 end;
 
+function TDebugInfo.ByReference(AEntry: Integer): Boolean;
+begin
+  var Location := FEntries[AEntry].Location;
+  Result := (Length(Location) > 1) and (Location[High(Location)] = $06);
+end;
+
+function TDebugInfo.RealSize(AType: Integer): Integer;
+begin
+  Result := 0;
+  var Base := Resolved(AType);
+  if (Base >= 0) and (FEntries[Base].Tag = TagBase) and (FEntries[Base].Encoding = 4) and (FEntries[Base].ByteSize in [4, 8]) then
+    Result := FEntries[Base].ByteSize;
+end;
+
+function TDebugInfo.ResultVariable(ARoutine: Integer): Integer;
+begin
+  Result := -1;
+  var Child := FEntries[ARoutine].FirstChild;
+  while Child >= 0 do
+  begin
+    if (FEntries[Child].Tag = TagVariable) and SameText(FEntries[Child].Name, 'result') then
+      Exit(Child);
+    Child := FEntries[Child].NextSibling;
+  end;
+end;
+
 function TDebugInfo.ValueAt(AType: Integer; AAddress: UInt64): string;
 begin
   Result := ValueText(AType, AAddress, 0);
@@ -1271,20 +1312,16 @@ begin
   begin
     var Part := Parts[Index];
     var Parameter := TypeIndex(Parameters[Index]);
-    var Base := Resolved(Parameter);
     var Argument := Default(TCallArgument);
     var CharSize: Integer;
-    if (Base >= 0) and (FEntries[Base].Tag = TagReference) then
-    begin
-      AError := 'var arguments are not supported yet';
-      Exit;
-    end;
-    if (Base >= 0) and (FEntries[Base].Tag = TagBase) and (FEntries[Base].Encoding = 4) then
-    begin
-      AError := 'real arguments are not supported yet';
-      Exit;
-    end;
+    var Real := RealSize(Parameter);
+    var Size := SizeOf_(Parameter);
+    var ParameterBase := Resolved(Parameter);
+    if (ParameterBase >= 0) and (FEntries[ParameterBase].ByteSize > 0) then
+      Size := FEntries[ParameterBase].ByteSize;
     var Number: Int64;
+    var Fraction: Double;
+    var IsLiteral := False;
     if (Length(Part) >= 2) and (Part[1] = '''') and (Part[Length(Part)] = '''') then
     begin
       if not IsStringType(Parameter, CharSize) then
@@ -1292,48 +1329,146 @@ begin
         AError := Format('argument %d is not a string', [Index + 1]);
         Exit;
       end;
+      if ByReference(Parameters[Index]) then
+      begin
+        AError := Format('argument %d: a string variable (it is passed by reference)', [Index + 1]);
+        Exit;
+      end;
       Argument.IsText := True;
       Argument.Text := StringReplace(Copy(Part, 2, Length(Part) - 2), '''''', '''', [rfReplaceAll]);
       Argument.CharSize := CharSize;
+      APlan.Arguments := APlan.Arguments + [Argument];
+      Continue;
+    end;
+
+    { a literal's bytes as the parameter's type; a variable's address or value }
+    var Value: UInt64 := 0;
+    if (Real > 0) and TryStrToFloat(Part, Fraction, TFormatSettings.Invariant) then
+    begin
+      IsLiteral := True;
+      if Real = 4 then
+      begin
+        var Single_: Single := Fraction;
+        Move(Single_, Value, 4);
+      end
+      else
+        Move(Fraction, Value, 8);
     end
     else if TryStrToInt64(Part, Number) then
-      Argument.Value := UInt64(Number)
+    begin
+      IsLiteral := True;
+      Value := UInt64(Number);
+    end
     else if SameText(Part, 'True') then
-      Argument.Value := 1
+    begin
+      IsLiteral := True;
+      Value := 1;
+    end
     else if SameText(Part, 'False') or SameText(Part, 'nil') then
-      Argument.Value := 0
+      IsLiteral := True;
+
+    { a record of 1, 2, 4 or 8 bytes: const passes it in a register, var its address, and the debug information
+      says "by reference" for both (docs\compiler-backlog.md) - a wrong guess would let the routine write anywhere }
+    if ByReference(Parameters[Index]) and (ParameterBase >= 0) and (FEntries[ParameterBase].Tag in [TagStructure, TagArray]) and
+      (FEntries[ParameterBase].ByteSize in [1, 2, 4, 8]) then
+    begin
+      AError := Format('argument %d: a record of %d bytes is not supported (the debug information does not tell ' +
+        'var from const)', [Index + 1, FEntries[ParameterBase].ByteSize]);
+      Exit;
+    end;
+    if ByReference(Parameters[Index]) then
+    begin
+      { var, out, const records: the address }
+      if IsLiteral then
+      begin
+        if Size > 8 then
+        begin
+          AError := Format('argument %d: a variable (it is passed by reference)', [Index + 1]);
+          Exit;
+        end;
+        Argument.IsBytes := True;
+        SetLength(Argument.Bytes, Max(Size, 1));
+        Move(Value, Argument.Bytes[0], Length(Argument.Bytes));
+      end
+      else
+      begin
+        var PartAt: UInt64;
+        var PartKind: Integer;
+        if not Locate(Part, AAddress, ARegisters, PartAt, PartKind, AError) then
+          Exit;
+        Argument.Value := PartAt;
+      end;
+    end
+    else if IsLiteral then
+    begin
+      Argument.Value := Value;
+      Argument.IsFloat := Real > 0;
+    end
     else
     begin
       var PartAt: UInt64;
       var PartKind: Integer;
       if not Locate(Part, AAddress, ARegisters, PartAt, PartKind, AError) then
         Exit;
-      var Size := if IsStringType(PartKind, CharSize) then 8 else SizeOf_(PartKind);
-      if not ReadUnsigned(PartAt, Size, Argument.Value) then
+      var PartReal := RealSize(PartKind);
+      if Real > 0 then
       begin
-        AError := 'cannot read ' + Part;
-        Exit;
+        { a real (or an integer) variable to the parameter's real }
+        var Read_: Double := 0;
+        if PartReal = 4 then
+        begin
+          var Single_: Single := 0;
+          FRead(PartAt, @Single_, 4);
+          Read_ := Single_;
+        end
+        else if PartReal = 8 then
+          FRead(PartAt, @Read_, 8)
+        else
+        begin
+          var Whole: UInt64;
+          ReadUnsigned(PartAt, SizeOf_(PartKind), Whole);
+          Read_ := Int64(Whole);
+        end;
+        if Real = 4 then
+        begin
+          var Single_: Single := Read_;
+          Move(Single_, Argument.Value, 4);
+        end
+        else
+          Move(Read_, Argument.Value, 8);
+        Argument.IsFloat := True;
+      end
+      else
+      begin
+        var PartSize := if IsStringType(PartKind, CharSize) then 8 else SizeOf_(PartKind);
+        if not ReadUnsigned(PartAt, PartSize, Argument.Value) then
+        begin
+          AError := 'cannot read ' + Part;
+          Exit;
+        end;
       end;
     end;
     APlan.Arguments := APlan.Arguments + [Argument];
   end;
 
-  { the result }
+  { the result: through a hidden pointer when the routine reads it so (strings, records over 8 bytes), a real in
+    XMM0, the rest in RAX }
   APlan.ResultType := TypeIndex(APlan.Routine);
-  var ResultCharSize: Integer;
   var ResultBase := Resolved(APlan.ResultType);
+  var ResultCharSize: Integer;
+  APlan.ResultSize := 8;
+  if (ResultBase >= 0) and (FEntries[ResultBase].ByteSize > 8) then
+    APlan.ResultSize := FEntries[ResultBase].ByteSize;
+  var Variable := ResultVariable(APlan.Routine);
   if APlan.ResultType < 0 then
     APlan.ResultKind := rkNone
-  else if IsStringType(APlan.ResultType, ResultCharSize) then
+  else if (Variable >= 0) and ByReference(Variable) then
     APlan.ResultKind := rkHidden
-  else if (ResultBase >= 0) and (FEntries[ResultBase].Tag = TagBase) and (FEntries[ResultBase].Encoding = 4) then
+  else if (Variable < 0) and (IsStringType(APlan.ResultType, ResultCharSize) or (APlan.ResultSize > 8) or
+    ((ResultBase >= 0) and (UpperCase(FEntries[ResultBase].Name) = 'VARIANT'))) then
+    APlan.ResultKind := rkHidden
+  else if RealSize(APlan.ResultType) > 0 then
     APlan.ResultKind := rkFloat
-  else if (ResultBase >= 0) and ((FEntries[ResultBase].Tag in [TagStructure, TagArray]) or
-    (UpperCase(FEntries[ResultBase].Name) = 'VARIANT')) then
-  begin
-    AError := Format('results of type %s are not supported yet', [TypeName(APlan.ResultType)]);
-    Exit;
-  end
   else
     APlan.ResultKind := rkRegister;
   Result := True;

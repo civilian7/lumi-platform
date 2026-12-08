@@ -1912,6 +1912,23 @@ begin
     Check('file compare: with the saved file, two files', SavedCompare.Contains('+// compared') and
       (FilesDiff = '--- ' + CompareOld + #10 + '+++ ' + CompareNew + #10 + '@@ -1,3 +1,3 @@' + #10 + ' a' + #10 + '-b' + #10 +
       '+B' + #10 + ' c' + #10), SavedCompare.Substring(0, 300) + ' / ' + FilesDiff);
+    { CnPack's Extract Strings: a declared text keeps its name, one name for a text met twice; no letter, '' and a
+      local constant stay }
+    ShapesEditor.Text := 'unit Texts;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+      'resourcestring' + sLineBreak + '  SHello = ''Hello'';' + sLineBreak + 'procedure P;' + sLineBreak +
+      'const C = ''Const text'';' + sLineBreak + 'begin' + sLineBreak + '  Say(''Hello'');' + sLineBreak +
+      '  Say(''Save the file'' + '', '' + ''Save the file'');' + sLineBreak + '  Say('''');' + sLineBreak + 'end;' + sLineBreak +
+      'end.';
+    var StringsPreview := ExecuteCommand('refactor.extractAllStrings', '{' + PathJson + ',"preview":true}');
+    var StringsDone := ExecuteCommand('refactor.extractAllStrings', '{' + PathJson + '}');
+    var StringsText := ShapesEditor.Text.Replace(#13#10, #10);
+    Check('refactor: extract all strings', StringsPreview.Contains('"name":"StrSaveTheFile"') and
+      StringsPreview.Contains('"declared":true') and StringsDone.Contains('"changed":3') and
+      (StringsText = 'unit Texts;' + #10 + 'interface' + #10 + 'implementation' + #10 + 'resourcestring' + #10 +
+      '  SHello = ''Hello'';' + #10 + '  StrSaveTheFile = ''Save the file'';' + #10 + 'procedure P;' + #10 +
+      'const C = ''Const text'';' + #10 + 'begin' + #10 + '  Say(SHello);' + #10 +
+      '  Say(StrSaveTheFile + '', '' + StrSaveTheFile);' + #10 + '  Say('''');' + #10 + 'end;' + #10 + 'end.'),
+      StringsDone + ' / ' + StringsText.Replace(#10, ' | '));
     ShapesEditor.Text := JumpBefore;
     Check('editor: insert GUID (Ctrl+Shift+G)', GuidLine.StartsWith('  IFoo = interface[''{') and GuidLine.EndsWith('}'']') and
       (Length(GuidLine) = Length('  IFoo = interface') + 42) and Assigned(GuidKey) and (GuidKey.Name = 'editor.insertGuid'),

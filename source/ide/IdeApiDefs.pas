@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..597] of TApiMethod = (
+  Methods: array[0..599] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -223,6 +223,7 @@ const
     (Id: 'editor.encoding.utf16le'; Schema: ''),
     (Id: 'editor.encoding.utf8'; Schema: ''),
     (Id: 'editor.encoding.utf8bom'; Schema: ''),
+    (Id: 'editor.extractAllStrings'; Schema: ''),
     (Id: 'editor.findDeclaration'; Schema: ''),
     (Id: 'editor.findSymbol'; Schema: ''),
     (Id: 'editor.fold.next'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
@@ -649,6 +650,11 @@ const
     (Id: 'refactor.declareField'; Schema: ''),
     (Id: 'refactor.declareVariable'; Schema: ''),
     (Id: 'refactor.encapsulateField'; Schema: ''),
+    (Id: 'refactor.extractAllStrings'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the unit ('''' the editor in fro' +
+      'nt)"},"all":{"type":"boolean","description":"texts without a letter too"},"skip":{"type":"array","it' +
+      'ems":{"type":"integer"},"description":"the strings left (their index)"},"names":{"type":"object","de' +
+      'scription":"a text (as written, quotes and all) -> its resource''s name"},"preview":{"type":"boolean"' +
+      ',"description":"only the list"}}}'),
     (Id: 'refactor.extractConstant'; Schema: ''),
     (Id: 'refactor.extractInterface'; Schema: ''),
     (Id: 'refactor.extractInterfaceAt'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +

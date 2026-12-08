@@ -195,6 +195,7 @@ Arguments: `name: type`, `?` when optional.
 | `editor.encoding.utf16le` | UTF-16 LE |  |  |
 | `editor.encoding.utf8` | UTF-8 |  |  |
 | `editor.encoding.utf8bom` | UTF-8 BOM |  |  |
+| `editor.extractAllStrings` | Extract All Strings: the list to choose from, then refactor.extractAllStrings |  |  |
 | `editor.findDeclaration` | Find Declaration |  |  |
 | `editor.findSymbol` | Find Symbol |  |  |
 | `editor.fold.next` | Next Fold | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
@@ -577,6 +578,7 @@ Arguments: `name: type`, `?` when optional.
 | `refactor.declareField` | Declare Field |  |  |
 | `refactor.declareVariable` | Declare Variable |  |  |
 | `refactor.encapsulateField` | Encapsulate Field |  |  |
+| `refactor.extractAllStrings` | CnPack's Extract Strings: the string literals of the unit's routine bodies as resourcestrings (one name a text; a text declared already keeps its name). One undo step | path: string?, all: boolean?, skip: array?, names: object?, preview: boolean? | strings: array?, changed: integer? |
 | `refactor.extractConstant` | Extract Constant |  |  |
 | `refactor.extractInterface` | Extract Interface |  |  |
 | `refactor.extractInterfaceAt` | Extract an interface from the class at a place: its public methods and the properties read and written through methods | path: string?, line: integer?, name: string | done: boolean? |

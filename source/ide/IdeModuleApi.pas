@@ -67,6 +67,12 @@ type
     { GExperts' / CnPack's file compare: a file on disk against its editor, two files, or (APick) a file chosen
       against the one in front - side by side in a window (show false: none), the result a unified diff }
     procedure CompareFiles(ACall: TCommandCall; APick: Boolean);
+    { CnPack's Extract Strings: the string literals of the unit's routine bodies (with a letter in them; all: any)
+      as resourcestrings - one name a text, a text declared already keeps its name; skip: the texts left (as
+      preview gave them, by index); preview: only the list. One undo step }
+    procedure ExtractAllStrings(ACall: TCommandCall);
+    { the same with a list to choose from (the names can be changed there) }
+    procedure ExtractAllStringsDialog;
   end;
 
 implementation
@@ -76,7 +82,8 @@ uses
   System.Math, Vcl.WinControls, Vcl.Events, Vcl.Lang, System.JsonDataObjects, Vcl.TextEditor.Types, Vcl.TextEditor.Utils,
   Vcl.TextEditor.Keymaps, Vcl.PageControl, Vcl.Clipbrd, System.IOUtils, System.UITypes, Vcl.Base.Dialogs, Vcl.Panel,
   Vcl.Buttons, Vcl.Base.Controls, Vcl.TextEditor.Diff, Vcl.TextEditor.DiffViewer,
-  Insight.Lexer, Insight.Outline,
+  Insight.Lexer, Insight.Outline, System.Types, System.Character, System.Generics.Collections, System.Generics.Defaults, Vcl.TreeView, Vcl.Edit, Vcl.Labels,
+  IdeRefactor,
   IdeTypes, IdeStrings, IdeShell;
 {$ENDREGION}
 
@@ -397,6 +404,10 @@ begin
   { GExperts' Copy Raw Strings / Paste Strings As }
   RegisterCommand('editor.copyStringsText', function: string begin Result := SRes(@SEditorCopyStringsText); end,
     procedure(ACall: TCommandCall) begin Api.CopyStringsText(ACall); end, 'editor', '', '', '', Shell);
+  RegisterCommand('refactor.extractAllStrings', function: string begin Result := SRes(@SExtractStringsTitle); end,
+    procedure(ACall: TCommandCall) begin Api.ExtractAllStrings(ACall); end, 'refactor', '', '', '', Shell);
+  RegisterCommand('editor.extractAllStrings', function: string begin Result := SRes(@SExtractStringsMenu); end,
+    procedure(ACall: TCommandCall) begin Api.ExtractAllStringsDialog; end, 'editor', '', '', '', Shell);
   RegisterCommand('editor.pasteAsStrings', function: string begin Result := SRes(@SEditorPasteAsStrings); end,
     procedure(ACall: TCommandCall) begin Api.PasteAsStrings(ACall); end, 'editor', '', '', '', Shell);
 
@@ -653,7 +664,8 @@ begin
 end;
 { the token index after the routine whose name is at AIndex (the word procedure ... passed): its heading, its
   declarations (a nested routine skipped the same way), its body; AVarLast: its own var sections' last token (-1 none) }
-function SkipRoutine(const ATokens: TArray<TToken>; AIndex: Integer; out AVarLast: Integer): Integer;
+function SkipRoutine(const ATokens: TArray<TToken>; AIndex: Integer; out AVarLast: Integer;
+  ABodies: TList<TPoint> = nil): Integer;
 begin
   AVarLast := -1;
   var Index := AIndex;
@@ -693,7 +705,7 @@ begin
     begin
       InVar := False;
       var NestedVar: Integer;
-      Index := SkipRoutine(ATokens, Index + 1, NestedVar);
+      Index := SkipRoutine(ATokens, Index + 1, NestedVar, ABodies);
       Continue;
     end;
 
@@ -735,6 +747,7 @@ begin
   end;
 
   { the body: begin (asm) .. its end }
+  var BodyStart := Index;
   Depth := 0;
   while ATokens[Index].Kind <> tkEnd do
   begin
@@ -750,6 +763,8 @@ begin
       Break;
   end;
   Result := Index;
+  if Assigned(ABodies) then
+    ABodies.Add(Point(BodyStart, Index - 1));
 end;
 
 { the token at a line and column (from 1); -1 none }
@@ -1245,6 +1260,322 @@ begin
 
   ACall.ResultDoc := JsonObjectOf(['left', OldTitle, 'right', NewTitle, 'changes', HunkCount, 'added', Added,
     'removed', Removed, 'diff', Diff]);
+end;
+
+type
+  { a text the unit's code has: its resource's name, where it is (token lines and columns), declared already }
+  TExtractedString = record
+    Literal, Name: string;
+    Declared: Boolean;
+    Places: TArray<TPoint>;
+  end;
+
+{ the string literals of AText's routine bodies, by text in the order met; '' a not a unit (no implementation) }
+function ExtractedStringsOf(const AText: string; AAll: Boolean; out AFound: TArray<TExtractedString>): Boolean;
+begin
+  AFound := nil;
+  var Tokens := Tokenize(AText);
+  var ImplementationAt := -1;
+  for var Index := 0 to High(Tokens) do
+    if Tokens[Index].IsWord('implementation') then
+    begin
+      ImplementationAt := Index;
+      Break;
+    end;
+  if ImplementationAt < 0 then
+    Exit(False);
+
+  { the names taken; the resourcestrings declared (their text -> name) }
+  var Taken := TStringList.Create;
+  var Declared := TDictionary<string, string>.Create;
+  var Bodies := TList<TPoint>.Create;
+  var Outline := ParseOutline(AText);
+  try
+    Taken.CaseSensitive := False;
+    Taken.Sorted := True;
+    Taken.Duplicates := dupIgnore;
+    var Section := '';
+    for var Index := 0 to High(Tokens) do
+    begin
+      var Token := Tokens[Index];
+      if Token.Kind = tkIdentifier then
+      begin
+        Taken.Add(Token.Text);
+        if Token.IsWord('resourcestring') or Token.IsWord('const') or Token.IsWord('var') or Token.IsWord('type') or
+          Token.IsWord('begin') or Token.IsWord('procedure') or Token.IsWord('function') then
+          Section := LowerCase(Token.Text);
+        if (Section = 'resourcestring') and (Index + 3 <= High(Tokens)) and Tokens[Index + 1].IsWord('=') and
+          (Tokens[Index + 2].Kind = tkString) and Tokens[Index + 3].IsWord(';') then
+          Declared.AddOrSetValue(Tokens[Index + 2].Text, Token.Text);
+      end;
+    end;
+
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Node := Outline.Root[Index];
+      if (Node.Kind <> okRoutine) or not Node.InImplementation then
+        Continue;
+      var At := TokenIndexAt(Tokens, Node.Line, Node.Column);
+      if At < 0 then
+        Continue;
+      var VarLast: Integer;
+      SkipRoutine(Tokens, At, VarLast, Bodies);
+    end;
+
+    var ByText := TStringList.Create;
+    try
+      for var Body in Bodies do
+      begin
+        if Tokens[Body.X].IsWord('asm') then
+          Continue;
+        for var Index := Body.X + 1 to Body.Y - 1 do
+        begin
+          var Literal := Tokens[Index].Text;
+          { a quoted text on one line: not $'..', not a multi-line one, not '' or #13 alone }
+          if (Tokens[Index].Kind <> tkString) or not Literal.StartsWith('''') or Literal.StartsWith('''''''') or
+            (Literal = '''''') or Literal.Contains(#10) or Literal.Contains(#13) then
+            Continue;
+          var HasLetter := False;
+          for var Ch in Literal do
+            HasLetter := HasLetter or TCharacter.IsLetter(Ch);
+          if not (HasLetter or AAll) then
+            Continue;
+
+          var Found := ByText.IndexOf(Literal);
+          if Found < 0 then
+          begin
+            var Extracted: TExtractedString;
+            Extracted.Literal := Literal;
+            Extracted.Declared := Declared.ContainsKey(Literal);
+            if Extracted.Declared then
+              Extracted.Name := Declared[Literal]
+            else
+            begin
+              { a name of its own: one the unit does not have }
+              var Base := ResourceNameOf(Literal);
+              Extracted.Name := Base;
+              var Suffix := 1;
+              while Taken.IndexOf(Extracted.Name) >= 0 do
+              begin
+                Inc(Suffix);
+                Extracted.Name := Base + IntToStr(Suffix);
+              end;
+              Taken.Add(Extracted.Name);
+            end;
+            Extracted.Places := nil;
+            AFound := AFound + [Extracted];
+            Found := ByText.Add(Literal);
+          end;
+          AFound[Found].Places := AFound[Found].Places + [Point(Tokens[Index].Column, Tokens[Index].Line)];
+        end;
+      end;
+    finally
+      ByText.Free;
+    end;
+  finally
+    Outline.Free;
+    Bodies.Free;
+    Declared.Free;
+    Taken.Free;
+  end;
+  Result := True;
+end;
+
+{ the Extract All Strings list's events: the chosen string's name in the box, changed there }
+type
+  TExtractStringsList = class(TComponent)
+  public
+    Found: TArray<TExtractedString>;
+    Names: TArray<string>;
+    List: TTreeView;
+    NameEdit: TEdit;
+    Chosen: Integer;
+    function Caption(AIndex: Integer): string;
+    procedure NodeSelected(ANode: TTreeNode);
+    procedure NameChanged(ASender: TObject);
+  end;
+
+function TExtractStringsList.Caption(AIndex: Integer): string;
+begin
+  Result := Format('%s = %s  (%d)', [Names[AIndex], Found[AIndex].Literal, Length(Found[AIndex].Places)]);
+end;
+
+procedure TExtractStringsList.NodeSelected(ANode: TTreeNode);
+begin
+  Chosen := if Assigned(ANode) then List.RootNodes.IndexOf(ANode) else -1;
+  NameEdit.Enabled := (Chosen >= 0) and not Found[Chosen].Declared;
+  NameEdit.Text := if Chosen >= 0 then Names[Chosen] else '';
+end;
+
+procedure TExtractStringsList.NameChanged(ASender: TObject);
+begin
+  if (Chosen < 0) or Found[Chosen].Declared or not IsValidIdent(Trim(NameEdit.Text)) then
+    Exit;
+  Names[Chosen] := Trim(NameEdit.Text);
+  List.RootNodes[Chosen].Text := Caption(Chosen);
+end;
+
+{ AText with the texts chosen in their resources' places and declared; the places' lines end alike }
+function WithExtractedStrings(const AText: string; const AFound: TArray<TExtractedString>): string;
+begin
+  var Lines := AText.Replace(#13#10, #10).Split([#10]);
+  { the places, the right ones first on each line (the left ones keep their columns) }
+  var Edits := TList<TPoint>.Create;
+  var EditNames := TStringList.Create;
+  try
+    for var Index := 0 to High(AFound) do
+      for var Place in AFound[Index].Places do
+      begin
+        Edits.Add(Place);
+        EditNames.Add(IntToStr(Index));
+      end;
+    var Order: TArray<Integer> := nil;
+    for var Index := 0 to Edits.Count - 1 do
+      Order := Order + [Index];
+    TArray.Sort<Integer>(Order, TComparer<Integer>.Construct(
+      function(const ALeft, ARight: Integer): Integer
+      begin
+        Result := Edits[ARight].Y - Edits[ALeft].Y;
+        if Result = 0 then
+          Result := Edits[ARight].X - Edits[ALeft].X;
+      end));
+    var FirstLine := MaxInt;
+    for var Index in Order do
+    begin
+      var Place := Edits[Index];
+      var Extracted := AFound[StrToInt(EditNames[Index])];
+      var Line := Lines[Place.Y - 1];
+      Lines[Place.Y - 1] := Copy(Line, 1, Place.X - 1) + Extracted.Name + Copy(Line, Place.X + Length(Extracted.Literal), MaxInt);
+      FirstLine := Min(FirstLine, Place.Y - 1);
+    end;
+
+    var Declarations: TArray<string> := nil;
+    for var Extracted in AFound do
+      if not Extracted.Declared then
+        Declarations := Declarations + ['  ' + Extracted.Name + ' = ' + Extracted.Literal + ';'];
+    if (Declarations <> nil) and not AddImplementationDeclarations(Lines, 'resourcestring', Declarations, FirstLine) then
+      raise Exception.Create('no implementation section before the strings');
+  finally
+    EditNames.Free;
+    Edits.Free;
+  end;
+  Result := string.Join(sLineBreak, Lines);
+end;
+
+procedure TIdeModuleApi.ExtractAllStrings(ACall: TCommandCall);
+begin
+  var Editor := EditorAt(ACall);
+  var Found: TArray<TExtractedString>;
+  if not ExtractedStringsOf(Editor.Text, ACall.ArgText('all', 'false') = 'true', Found) then
+    raise Exception.Create('not a unit: no implementation');
+
+  { the names asked for (text -> name), the texts left }
+  var Kept: TArray<TExtractedString> := nil;
+  var Skipped := TStringList.Create;
+  try
+    if ACall.Args.Contains('skip') then
+      for var Index := 0 to ACall.Args.A['skip'].Count - 1 do
+        Skipped.Add(IntToStr(ACall.Args.A['skip'].I[Index]));
+    for var Index := 0 to High(Found) do
+    begin
+      if Skipped.IndexOf(IntToStr(Index)) >= 0 then
+        Continue;
+      var Extracted := Found[Index];
+      if ACall.Args.Contains('names') and ACall.Args.O['names'].Contains(Extracted.Literal) and not Extracted.Declared then
+      begin
+        Extracted.Name := ACall.Args.O['names'].S[Extracted.Literal];
+        if not IsValidIdent(Extracted.Name) then
+          raise Exception.CreateFmt('%s is not a name', [Extracted.Name]);
+      end;
+      Kept := Kept + [Extracted];
+    end;
+  finally
+    Skipped.Free;
+  end;
+
+  var List := TJsonArray.Create;
+  for var Index := 0 to High(Found) do
+  begin
+    var Places := TJsonArray.Create;
+    for var Place in Found[Index].Places do
+      Places.Add(JsonObjectOf(['line', Place.Y, 'column', Place.X]));
+    List.Add(JsonObjectOf(['index', Index, 'text', Found[Index].Literal, 'name', Found[Index].Name, 'declared',
+      Found[Index].Declared, 'places', Places]));
+  end;
+
+  var Changed := 0;
+  if (ACall.ArgText('preview', 'false') <> 'true') and (Kept <> nil) then
+  begin
+    ReplaceEditorText(Editor, WithExtractedStrings(Editor.Text, Kept));
+    for var Extracted in Kept do
+      Inc(Changed, Length(Extracted.Places));
+  end;
+  ACall.ResultDoc := JsonObjectOf(['strings', List, 'changed', Changed]);
+end;
+
+procedure TIdeModuleApi.ExtractAllStringsDialog;
+begin
+  var Editor := Shell.ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var Found: TArray<TExtractedString>;
+  if not ExtractedStringsOf(Editor.Text, False, Found) or (Found = nil) then
+  begin
+    Shell.Log(SRes(@SExtractStringsNone));
+    Exit;
+  end;
+
+  var Dialog := Shell.ModalDialog(SRes(@SExtractStringsTitle), 640, 460);
+  try
+    var Said := TLabel.Create(Dialog);
+    Said.Parent := Dialog;
+    Said.Caption := SRes(@SExtractStringsPrompt);
+    Said.SetBounds(12, 10, 616, 22);
+    var Holder := TExtractStringsList.Create(Dialog);
+    Holder.Found := Found;
+    Holder.Chosen := -1;
+    for var Extracted in Found do
+      Holder.Names := Holder.Names + [Extracted.Name];
+    var List := TTreeView.Create(Dialog);
+    List.Parent := Dialog;
+    List.ShowCheckBoxes := True;
+    List.SetBounds(12, 36, 616, 300);
+    Holder.List := List;
+    for var Index := 0 to High(Found) do
+      List.RootNodes.Add(Holder.Caption(Index)).Checked := True;
+    { the chosen one's name }
+    var NameLabel := TLabel.Create(Dialog);
+    NameLabel.Parent := Dialog;
+    NameLabel.Caption := SRes(@SPromptResourceName);
+    NameLabel.SetBounds(12, 346, 120, 24);
+    var NameEdit := TEdit.Create(Dialog);
+    NameEdit.Parent := Dialog;
+    NameEdit.SetBounds(136, 344, 300, 28);
+    Holder.NameEdit := NameEdit;
+    List.OnNodeSelected := Holder.NodeSelected;
+    NameEdit.OnChange := Holder.NameChanged;
+    Shell.DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+
+    var Skip := TJsonArray.Create;
+    var Renamed := TJsonObject.Create;
+    for var Index := 0 to High(Found) do
+    begin
+      if not List.RootNodes[Index].Checked then
+        Skip.Add(Index);
+      if Holder.Names[Index] <> Found[Index].Name then
+        Renamed.S[Found[Index].Literal] := Holder.Names[Index];
+    end;
+    var Args := JsonObjectOf(['skip', Skip, 'names', Renamed]);
+    try
+      ExecuteCommand('refactor.extractAllStrings', Args.ToJSON(True));
+    finally
+      Args.Free;
+    end;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 end.

@@ -94,6 +94,14 @@ type
     function ConfirmRefactoring(AEditor: TCodeEditor; const ABefore: string): Boolean;
   end;
 
+
+{ Delphi's name for a string's resource: Str and the text's words (StrText when it has none in A..Z) }
+function ResourceNameOf(const ALiteral: string): string;
+{ declarations at the end of the implementation's ASection (resourcestring, const) when it has one before ALimit
+  (a line, from 0), else in a new one after the implementation's uses clause; False: no implementation before it }
+function AddImplementationDeclarations(var ALines: TArray<string>; const ASection: string;
+  const ADeclarations: TArray<string>; ALimit: Integer): Boolean;
+
 implementation
 
 {$REGION 'uses'}
@@ -961,52 +969,10 @@ begin
     Exit;
   var CaretLine := AEditor.TextPosition.Line;
   var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
-  { the implementation line, and a resourcestring section right after it }
-  var Implementation_ := -1;
-  for var Index := 0 to High(Lines) do
-    if SameText(Trim(Lines[Index]), 'implementation') then
-    begin
-      Implementation_ := Index;
-      Break;
-    end;
-  if (Implementation_ < 0) or (Implementation_ >= CaretLine) then
-    Exit;
   var Line := Lines[CaretLine];
   Lines[CaretLine] := Copy(Line, 1, Start - 1) + AName + Copy(Line, Stop + 1, MaxInt);
-  var Section := -1;
-  for var Index := Implementation_ + 1 to CaretLine - 1 do
-    if SameText(Trim(Lines[Index]), ASection) then
-    begin
-      Section := Index;
-      Break;
-    end
-    else if (Trim(Lines[Index]) <> '') and not SameText(Trim(Lines[Index]), 'uses') and not Lines[Index].StartsWith('  ') then
-      Break;
-  var Declaration := '  ' + AName + ' = ' + Literal + ';';
-  if Section >= 0 then
-  begin
-    { at the end of the section }
-    var At := Section + 1;
-    while (At < Length(Lines)) and Lines[At].StartsWith('  ') and (Trim(Lines[At]) <> '') do
-      Inc(At);
-    Insert([Declaration], Lines, At);
-  end
-  else
-  begin
-    { after the implementation's uses clause when it has one }
-    var At := Implementation_ + 1;
-    while (At < Length(Lines)) and (Trim(Lines[At]) = '') do
-      Inc(At);
-    if (At < Length(Lines)) and SameText(Trim(Lines[At]), 'uses') then
-    begin
-      while (At < Length(Lines)) and not Lines[At].TrimRight.EndsWith(';') do
-        Inc(At);
-      Inc(At);
-    end
-    else
-      At := Implementation_ + 1;
-    Insert(['', ASection, Declaration], Lines, At);
-  end;
+  if not AddImplementationDeclarations(Lines, ASection, ['  ' + AName + ' = ' + Literal + ';'], CaretLine) then
+    Exit;
   ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
   Result := True;
 end;
@@ -1205,6 +1171,74 @@ begin
     ExtractResourceString(Editor, Trim(Name), 'const');
 end;
 
+function ResourceNameOf(const ALiteral: string): string;
+begin
+  Result := 'Str';
+  for var Word in Copy(ALiteral, 2, Length(ALiteral) - 2).Split([' ', '.', ',', ':', '!', '?', '-', '''']) do
+    if (Word <> '') and CharInSet(Word[1], ['A'..'Z', 'a'..'z']) and (Length(Result) < 32) then
+    begin
+      var Clean := '';
+      for var Ch in Word do
+        if CharInSet(Ch, ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
+          Clean := Clean + Ch;
+      if Clean <> '' then
+        Result := Result + UpperCase(Clean[1]) + Copy(Clean, 2, MaxInt);
+    end;
+  if Result = 'Str' then
+    Result := 'StrText';
+end;
+
+function AddImplementationDeclarations(var ALines: TArray<string>; const ASection: string;
+  const ADeclarations: TArray<string>; ALimit: Integer): Boolean;
+begin
+  { the implementation line, and a section of that kind right after it }
+  var Implementation_ := -1;
+  for var Index := 0 to High(ALines) do
+    if SameText(Trim(ALines[Index]), 'implementation') then
+    begin
+      Implementation_ := Index;
+      Break;
+    end;
+  if (Implementation_ < 0) or (Implementation_ >= ALimit) then
+    Exit(False);
+
+  var Section := -1;
+  for var Index := Implementation_ + 1 to ALimit - 1 do
+    if SameText(Trim(ALines[Index]), ASection) then
+    begin
+      Section := Index;
+      Break;
+    end
+    else if (Trim(ALines[Index]) <> '') and not SameText(Trim(ALines[Index]), 'uses') and not ALines[Index].StartsWith('  ') then
+      Break;
+
+  if Section >= 0 then
+  begin
+    { at the end of the section }
+    var At := Section + 1;
+    while (At < Length(ALines)) and ALines[At].StartsWith('  ') and (Trim(ALines[At]) <> '') do
+      Inc(At);
+    Insert(ADeclarations, ALines, At);
+  end
+  else
+  begin
+    { after the implementation's uses clause when it has one }
+    var At := Implementation_ + 1;
+    while (At < Length(ALines)) and (Trim(ALines[At]) = '') do
+      Inc(At);
+    if (At < Length(ALines)) and SameText(Trim(ALines[At]), 'uses') then
+    begin
+      while (At < Length(ALines)) and not ALines[At].TrimRight.EndsWith(';') do
+        Inc(At);
+      Inc(At);
+    end
+    else
+      At := Implementation_ + 1;
+    Insert(['', ASection] + ADeclarations, ALines, At);
+  end;
+  Result := True;
+end;
+
 procedure TIdeRefactor.ExtractResourceStringCommand;
 begin
   var Editor := Shell.ActiveEditor;
@@ -1214,20 +1248,7 @@ begin
   var Literal := Shell.StringLiteralAt(Editor, Start, Stop);
   if Literal = '' then
     Exit;
-  { Delphi's name: Str and the text's words }
-  var Name := 'Str';
-  for var Word in Copy(Literal, 2, Length(Literal) - 2).Split([' ', '.', ',', ':', '!', '?', '-', '''']) do
-    if (Word <> '') and CharInSet(Word[1], ['A'..'Z', 'a'..'z']) and (Length(Name) < 32) then
-    begin
-      var Clean := '';
-      for var Ch in Word do
-        if CharInSet(Ch, ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
-          Clean := Clean + Ch;
-      if Clean <> '' then
-        Name := Name + UpperCase(Clean[1]) + Copy(Clean, 2, MaxInt);
-    end;
-  if Name = 'Str' then
-    Name := 'StrText';
+  var Name := ResourceNameOf(Literal);
   if SCInputQuery(PlainCaption(SRes(@SCmdRefactorExtractResourceString)), SRes(@SPromptResourceName), Name) then
     ExtractResourceString(Editor, Trim(Name));
 end;

@@ -245,6 +245,69 @@
           }
         }
       }
+    },
+    "refactor.extractAllStrings": {
+      "description": "CnPack's Extract Strings: the string literals of the unit's routine bodies as resourcestrings (one name a text; a text declared already keeps its name). One undo step",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the unit ('' the editor in front)"
+          },
+          "all": {
+            "type": "boolean",
+            "description": "texts without a letter too"
+          },
+          "skip": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "the strings left (their index)"
+          },
+          "names": {
+            "type": "object",
+            "description": "a text (as written, quotes and all) -> its resource's name"
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "only the list"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "strings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "declared": {
+                  "type": "boolean"
+                },
+                "places": {
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "changed": {
+            "type": "integer",
+            "description": "places changed"
+          }
+        }
+      }
     }
   },
   "interface": {

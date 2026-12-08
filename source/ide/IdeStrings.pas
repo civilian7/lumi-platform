@@ -672,6 +672,10 @@ resourcestring
   SReplaceClassTitle = '컴포넌트 클래스 바꾸기';
   SReplaceClassPrompt = '%s (%s) 의 새 클래스:';
   SReplaceClassDropped = '새 클래스에 없는 속성을 뺐습니다: %s';
+  SExtractStringsTitle = '문자열 모두 추출';
+  SExtractStringsMenu = '문자열 모두 추출...';
+  SExtractStringsPrompt = '리소스 문자열로 옮길 문자열:';
+  SExtractStringsNone = '옮길 문자열이 없습니다';
   SMenuToggleFold = '접기 토글(&G)';
   SMenuFoldUnit = '유닛 접기(&U)';
   SMenuFoldNested = '중첩 루틴 접기(&N)';
@@ -766,7 +770,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..731] of TResStringItem = (
+  IdeStringItems: array[0..735] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1425,6 +1429,10 @@ const
     (Res: @SReplaceClassTitle; Name: 'SReplaceClassTitle'),
     (Res: @SReplaceClassPrompt; Name: 'SReplaceClassPrompt'),
     (Res: @SReplaceClassDropped; Name: 'SReplaceClassDropped'),
+    (Res: @SExtractStringsTitle; Name: 'SExtractStringsTitle'),
+    (Res: @SExtractStringsMenu; Name: 'SExtractStringsMenu'),
+    (Res: @SExtractStringsPrompt; Name: 'SExtractStringsPrompt'),
+    (Res: @SExtractStringsNone; Name: 'SExtractStringsNone'),
     (Res: @SMenuToggleFold; Name: 'SMenuToggleFold'),
     (Res: @SMenuFoldUnit; Name: 'SMenuFoldUnit'),
     (Res: @SMenuFoldNested; Name: 'SMenuFoldNested'),

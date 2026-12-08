@@ -1688,6 +1688,9 @@
           }
         }
       }
+    },
+    "editor.extractAllStrings": {
+      "description": "Extract All Strings: the list to choose from, then refactor.extractAllStrings"
     }
   },
   "events": {

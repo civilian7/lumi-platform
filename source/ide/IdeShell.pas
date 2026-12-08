@@ -17,7 +17,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeFormSearch, IdeStructSearch, IdeSpell, IdeDiagTools, IdeHeapSnapshots, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight, IdeXmlDoc,
+  IdeCommands, IdeDebugger, IdeProgramLog, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight, IdeXmlDoc,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
   IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi, IdeDesignApi;
 {$ENDREGION}
@@ -244,6 +244,8 @@ type
     Testing: TIdeTests;
     { the debugger (lumidbg) and its windows: breakpoints, call stack, locals, watches, threads, modules, CPU, the event log }
     Debugging: TIdeDebugger;
+    { the program's System.Log entries (TLogRelay), the Program Log panel }
+    ProgramLog: TIdeProgramLog;
     FFolder: string;
     FDiagnostics: TArray<TDiagnostic>;
     procedure TreeNodeDblClick(ANode: TTreeNode);
@@ -1092,7 +1094,7 @@ uses
   Vcl.TabStyleRenderer, Vcl.Controls, Vcl.Dock.Types, Vcl.Buttons, Vcl.Samples.Spin, Vcl.Labels, Insight.Lexer, Vcl.Inspector.Rtti, Vcl.Lang,
   Vcl.Themes, Vcl.Direct2D, Vcl.InputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
   Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, Vcl.ActionList, Insight.Format,
-  Vcl.MarkdownViewer, System.Process, Vcl.Svg, Vcl.Glyphs,
+  Vcl.MarkdownViewer, Vcl.LogViewer, System.Process, Vcl.Svg, Vcl.Glyphs,
   Net.Http.Fluent, Vcl.Shell.DragFiles, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
   IdeDesignArea;
 {$ENDREGION}
@@ -1331,6 +1333,7 @@ begin
   Git := TIdeGit.Create(Self);
   Testing := TIdeTests.Create(Self);
   Debugging := TIdeDebugger.Create(Self);
+  ProgramLog := TIdeProgramLog.Create(Self);
   SetBounds(40, 40, 1100, 700);
   KeyPreview := True;
   OnKeyDown := ShellKeyDown;
@@ -1690,6 +1693,14 @@ begin
   NewPanel('todo', ToDoList, BottomDock);
   Debugging.EventLog := TListBox.Create(Self);
   NewPanel('events', Debugging.EventLog, BottomDock);
+  ProgramLog.Viewer := TLogViewer.Create(Self);
+  NewPanel('programLog', ProgramLog.Viewer, BottomDock);
+  { a program run from here connected: said, and its log in front }
+  ProgramLog.OnConnected := procedure(AApp: string; AProcessId: Integer)
+    begin
+      Log(SRes(@SProgramLogConnected, [AApp, AProcessId]));
+      ShowBottomPanel('programLog');
+    end;
   Debugging.ThreadList := TListBox.Create(Self);
   Debugging.ThreadList.OnSelect := Debugging.ThreadSelect;
   NewPanel('threads', Debugging.ThreadList, BottomDock);
@@ -1908,6 +1919,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'gitHistory');
   BottomDock.Docking.DockPanel('output', daCenter, 'todo');
   BottomDock.Docking.DockPanel('output', daCenter, 'events');
+  BottomDock.Docking.DockPanel('output', daCenter, 'programLog');
   BottomDock.Docking.DockPanel('output', daCenter, 'threads');
   BottomDock.Docking.DockPanel('output', daCenter, 'modules');
   BottomDock.Docking.DockPanel('output', daCenter, 'leaks');
@@ -3013,6 +3025,7 @@ begin
     else if Panel.PanelId = 'tests' then Panel.Title := PlainCaption(SRes(@SCmdViewTestExplorer))
     else if Panel.PanelId = 'todo' then Panel.Title := PlainCaption(SRes(@SCmdViewToDoList))
     else if Panel.PanelId = 'events' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugEventLog))
+    else if Panel.PanelId = 'programLog' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugProgramLog))
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
     else if Panel.PanelId = 'modules' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugModules))
     else if Panel.PanelId = 'leaks' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugMemoryLeaks))
@@ -3949,6 +3962,7 @@ begin
   Router.Route('view.structure', procedure begin ShowDockPanel('structure'); end);
   Router.Route('view.toolPalette', procedure begin ShowDockPanel('palette'); end);
   Router.Route('view.debug.eventLog', procedure begin ShowBottomPanel('events'); end);
+  Router.Route('view.debug.programLog', procedure begin ShowBottomPanel('programLog'); end);
   Router.Route('view.debug.threads', procedure begin ShowBottomPanel('threads'); end);
   Router.Route('view.debug.modules', procedure begin ShowBottomPanel('modules'); end);
   Router.Route('view.debug.memoryLeaks', procedure begin ShowBottomPanel('leaks'); end);

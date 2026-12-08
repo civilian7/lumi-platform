@@ -1678,7 +1678,7 @@ begin
 
   FHandle := LHandle;
   LMode := PIPE_READMODE_MESSAGE;
-  if not SetNamedPipeHandleState(FHandle, LMode, nil, nil) then
+  if not SetNamedPipeHandleState(FHandle, PNAMED_PIPE_MODE(@LMode)) then
   begin
     ReportError('SetNamedPipeHandleState', GetLastError);
   end;

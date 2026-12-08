@@ -676,6 +676,7 @@ resourcestring
   SExtractStringsMenu = '문자열 모두 추출...';
   SExtractStringsPrompt = '리소스 문자열로 옮길 문자열:';
   SExtractStringsNone = '옮길 문자열이 없습니다';
+  SProgramLogConnected = '프로그램 로그 연결: %s (%d)';
   SMenuToggleFold = '접기 토글(&G)';
   SMenuFoldUnit = '유닛 접기(&U)';
   SMenuFoldNested = '중첩 루틴 접기(&N)';
@@ -770,7 +771,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..735] of TResStringItem = (
+  IdeStringItems: array[0..736] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1433,6 +1434,7 @@ const
     (Res: @SExtractStringsMenu; Name: 'SExtractStringsMenu'),
     (Res: @SExtractStringsPrompt; Name: 'SExtractStringsPrompt'),
     (Res: @SExtractStringsNone; Name: 'SExtractStringsNone'),
+    (Res: @SProgramLogConnected; Name: 'SProgramLogConnected'),
     (Res: @SMenuToggleFold; Name: 'SMenuToggleFold'),
     (Res: @SMenuFoldUnit; Name: 'SMenuFoldUnit'),
     (Res: @SMenuFoldNested; Name: 'SMenuFoldNested'),

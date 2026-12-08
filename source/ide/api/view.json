@@ -305,6 +305,9 @@
           }
         }
       }
+    },
+    "view.debug.programLog": {
+      "description": "Program Log: the System.Log entries of the program run from the IDE"
     }
   }
 }

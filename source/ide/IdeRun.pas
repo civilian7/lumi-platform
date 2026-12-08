@@ -459,7 +459,8 @@ begin
   end;
   Shell.StartLeakReport(Target);
   try
-    Running := TStartedProgram.Create(Target, SplitArguments(RunParameters), RunFolder, RunEnvironment);
+    Running := TStartedProgram.Create(Target, SplitArguments(RunParameters), RunFolder,
+      RunEnvironment + Shell.ProgramLog.RelayEnvironment);
     Shell.DiagTools.Attach(Running.ProcessID, Target);
   finally
     StopLeakReport;

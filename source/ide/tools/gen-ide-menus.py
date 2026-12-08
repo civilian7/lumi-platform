@@ -142,6 +142,7 @@ view|보기(&V)|&View|
     view.debug.threads|스레드(&T)|&Threads|Ctrl+Alt+T
     view.debug.modules|모듈(&M)|&Modules|Ctrl+Alt+M
     view.debug.eventLog|이벤트 로그(&E)|&Event Log|Ctrl+Alt+V
+    view.debug.programLog|프로그램 로그(&G)|Program Lo&g|
     view.debug.memoryLeaks|메모리 누수(&K)|Memory Lea&ks|
     view.debug.cpu|CPU 창(&P)|CPU Windows|Ctrl+Alt+C
     view.debug.diagnosticTools|진단 도구(&D)|&Diagnostic Tools|

@@ -290,7 +290,7 @@ begin
   LHints.ai_family := AF_INET;
   LHints.ai_socktype := SOCK_DGRAM;
   LInfo := nil;
-  if GetAddrInfoW(PChar(FHost), PChar(IntToStr(FPort)), LHints, LInfo) <> 0 then
+  if GetAddrInfoW(PChar(FHost), PChar(IntToStr(FPort)), @LHints, LInfo) <> 0 then
   begin
     Exit;
   end;
@@ -298,7 +298,7 @@ begin
   try
     Move(LInfo.ai_addr^, FAddr, SizeOf(FAddr));
   finally
-    FreeAddrInfoW(LInfo^);
+    FreeAddrInfoW(LInfo);
   end;
 
   FSocket := socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -308,7 +308,7 @@ end;
 function TUdpTransport.Send(const AText: string): Boolean;
 begin
   var LBytes := TEncoding.UTF8.GetBytes(AText);
-  Result := sendto(FSocket, LBytes[0], Length(LBytes), 0, PSockAddr(@FAddr), SizeOf(FAddr)) = Length(LBytes);
+  Result := sendto(FSocket, PAnsiChar(@LBytes[0]), Length(LBytes), 0, PSockAddr(@FAddr), SizeOf(FAddr)) = Length(LBytes);
 end;
 
 procedure TUdpTransport.Disconnect;

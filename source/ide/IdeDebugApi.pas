@@ -28,7 +28,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.JsonDataObjects, Vcl.Commands, Vcl.Lang, IdeTypes, IdeStrings, IdeDebugger, IdeShell;
+  System.Math, System.DateUtils, System.JsonDataObjects, Vcl.Commands, Vcl.Lang, IdeTypes, IdeStrings, IdeMenus,
+  IdeDebugger, IdeShell;
 {$ENDREGION}
 
 type
@@ -196,6 +197,35 @@ begin
       AddExceptionRule(Shell.FFolder, Rule);
       ACall.Result := True;
     end, 'debug', '', '', '', Shell);
+  { the program's log (TLogRelay): the entries from since on, a level and up, a tag, a text in them }
+  RegisterCommand('debug.log', function: string begin Result := PlainCaption(SRes(@SCmdViewDebugProgramLog)); end,
+    procedure(ACall: TCommandCall)
+    begin
+      Shell.ProgramLog.TakePending;
+      var Entries := Shell.ProgramLog.Entries;
+      var MinLevel := ACall.ArgInt('level', 0);
+      var Tag := ACall.ArgText('tag');
+      var Contains := ACall.ArgText('text');
+      var List := TJsonArray.Create;
+      for var Index := Max(0, ACall.ArgInt('since', 0)) to Entries.Count - 1 do
+      begin
+        var Entry := Entries[Index];
+        if (Ord(Entry.Level) < MinLevel) or ((Tag <> '') and not SameText(Entry.Tag, Tag)) or
+          ((Contains <> '') and not Entry.Text.Contains(Contains)) then
+          Continue;
+        var Item := JsonObjectOf(['index', Index, 'time', DateToISO8601(Entry.Timestamp, False), 'level', Ord(Entry.Level),
+          'tag', Entry.Tag, 'text', Entry.Text]);
+        if Entry.Detail <> '' then
+        begin
+          Item.S['detail'] := Entry.Detail;
+          Item.S['detailType'] := Entry.DetailType;
+        end;
+        List.Add(Item);
+      end;
+      ACall.ResultDoc := JsonObjectOf(['entries', List, 'count', Entries.Count, 'pipe', Shell.ProgramLog.PipeName]);
+    end, 'debug', '', '', '', Shell);
+  RegisterCommand('debug.logClear', function: string begin Result := 'Clear the program log'; end,
+    procedure(ACall: TCommandCall) begin Shell.ProgramLog.Clear; end, 'debug', '', '', '', Shell);
   RegisterCommand('debug.locals', function: string begin Result := 'Local variables'; end,
     procedure(ACall: TCommandCall)
     begin

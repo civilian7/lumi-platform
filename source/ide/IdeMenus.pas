@@ -119,6 +119,7 @@ resourcestring
   SCmdViewDebugThreads = '스레드(&T)';
   SCmdViewDebugModules = '모듈(&M)';
   SCmdViewDebugEventLog = '이벤트 로그(&E)';
+  SCmdViewDebugProgramLog = '프로그램 로그(&G)';
   SCmdViewDebugMemoryLeaks = '메모리 누수(&K)';
   SCmdViewDebugCpu = 'CPU 창(&P)';
   SCmdViewDebugDiagnosticTools = '진단 도구(&D)';
@@ -289,7 +290,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..314] of TMenuEntry = (
+  MenuEntries: array[0..315] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -418,6 +419,7 @@ const
     (Level: 2; Id: 'view.debug.threads'; Title: @SCmdViewDebugThreads; Shortcut: 'Ctrl+Alt+T'; IsMenu: False),
     (Level: 2; Id: 'view.debug.modules'; Title: @SCmdViewDebugModules; Shortcut: 'Ctrl+Alt+M'; IsMenu: False),
     (Level: 2; Id: 'view.debug.eventLog'; Title: @SCmdViewDebugEventLog; Shortcut: 'Ctrl+Alt+V'; IsMenu: False),
+    (Level: 2; Id: 'view.debug.programLog'; Title: @SCmdViewDebugProgramLog; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.debug.memoryLeaks'; Title: @SCmdViewDebugMemoryLeaks; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.debug.cpu'; Title: @SCmdViewDebugCpu; Shortcut: 'Ctrl+Alt+C'; IsMenu: False),
     (Level: 2; Id: 'view.debug.diagnosticTools'; Title: @SCmdViewDebugDiagnosticTools; Shortcut: ''; IsMenu: False),
@@ -807,7 +809,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..257] of TResStringItem = (
+  IdeMenuItems: array[0..258] of TResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -913,6 +915,7 @@ const
     (Res: @SCmdViewDebugThreads; Name: 'SCmdViewDebugThreads'),
     (Res: @SCmdViewDebugModules; Name: 'SCmdViewDebugModules'),
     (Res: @SCmdViewDebugEventLog; Name: 'SCmdViewDebugEventLog'),
+    (Res: @SCmdViewDebugProgramLog; Name: 'SCmdViewDebugProgramLog'),
     (Res: @SCmdViewDebugMemoryLeaks; Name: 'SCmdViewDebugMemoryLeaks'),
     (Res: @SCmdViewDebugCpu; Name: 'SCmdViewDebugCpu'),
     (Res: @SCmdViewDebugDiagnosticTools; Name: 'SCmdViewDebugDiagnosticTools'),

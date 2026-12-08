@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..599] of TApiMethod = (
+  Methods: array[0..602] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -49,6 +49,11 @@ const
     (Id: 'debug.ignoreException'; Schema: '{"type":"object","properties":{"class":{"type":"string"},"message":{"type":"string","description":"a' +
       ' regular expression"}}}'),
     (Id: 'debug.locals'; Schema: ''),
+    (Id: 'debug.log'; Schema: '{"type":"object","properties":{"since":{"type":"integer","description":"the first entry''s index (a r' +
+      'esult''s count: only the new ones)"},"level":{"type":"integer","description":"the lowest level: 0 tra' +
+      'ce, 1 debug, 2 info, 3 warning, 4 error, 5 fatal"},"tag":{"type":"string"},"text":{"type":"string","' +
+      'description":"a text the entry''s has"}}}'),
+    (Id: 'debug.logClear'; Schema: ''),
     (Id: 'debug.pause'; Schema: ''),
     (Id: 'debug.removeBreakpoint'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"}},"required":["path' +
       '","line"]}'),
@@ -811,6 +816,7 @@ const
     (Id: 'view.debug.localVariables'; Schema: ''),
     (Id: 'view.debug.memoryLeaks'; Schema: ''),
     (Id: 'view.debug.modules'; Schema: ''),
+    (Id: 'view.debug.programLog'; Schema: ''),
     (Id: 'view.debug.threads'; Schema: ''),
     (Id: 'view.debug.watches'; Schema: ''),
     (Id: 'view.desktops.debug'; Schema: ''),

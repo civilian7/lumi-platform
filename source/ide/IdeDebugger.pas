@@ -349,6 +349,8 @@ begin
     variables (lumidbg's, which the program inherits) }
   if Shell.FFolder <> '' then
     Options.Env := Shell.Runner.RunEnvironment + ['LUMIDBG_FOLDER=' + Shell.Runner.RunFolder];
+  { the program's log to the IDE (TLogRelay) }
+  Options.Env := Options.Env + Shell.ProgramLog.RelayEnvironment;
   Debugger := TProcess.Create(ExtractFilePath(Lumi) + 'lumidbg.exe', AArguments, Options);
   ThreadList.Items.Clear;
   ThreadNames.Clear;

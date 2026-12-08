@@ -370,6 +370,74 @@
           }
         }
       }
+    },
+    "debug.log": {
+      "description": "The program's log: the System.Log entries a program run from the IDE sends (TLogRelay.Install; SC_LOG_RELAY is set for it)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "integer",
+            "description": "the first entry's index (a result's count: only the new ones)"
+          },
+          "level": {
+            "type": "integer",
+            "description": "the lowest level: 0 trace, 1 debug, 2 info, 3 warning, 4 error, 5 fatal"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "a text the entry's has"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "level": {
+                  "type": "integer"
+                },
+                "tag": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "detailType": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer",
+            "description": "all the entries"
+          },
+          "pipe": {
+            "type": "string",
+            "description": "the IDE's pipe (SC_LOG_RELAY=pipe://name)"
+          }
+        }
+      }
+    },
+    "debug.logClear": {
+      "description": "The program's log emptied"
     }
   },
   "events": {

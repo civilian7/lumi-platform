@@ -30,7 +30,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions, IdeRun,
-  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, IdeFormDesigner, System.ExceptionReport, System.Process,
+  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, IdeFormDesigner, System.Log, System.Log.Relay, System.ExceptionReport, System.Process,
   System.Inspector.Attributes, Vcl.Inspector.Rtti;
 {$ENDREGION}
 
@@ -608,6 +608,34 @@ begin
     var RuleCount := Length(ProjectExceptionRules(RulesFolder));
     TDirectory.Delete(RulesFolder, True);
     Check('debugger: the project''s exception rules', RulesRight and (RuleCount = 2), $'{RulesRight} {RuleCount}');
+    { the program's log: an entry sent with TLogRelay (here, as a program run from the IDE would: SC_LOG_RELAY) comes
+      into the Program Log and debug.log }
+    var RelayEnvironment := Shell.ProgramLog.RelayEnvironment;
+    var RelaySeen := False;
+    if Length(RelayEnvironment) = 1 then
+    begin
+      SetEnvironmentVariable('SC_LOG_RELAY', PChar(Copy(RelayEnvironment[0], Pos('=', RelayEnvironment[0]) + 1, MaxInt)));
+      TLogRelay.Install('selftest');
+      try
+        TLog.Instance.Log('relayed to the IDE', llWarning, 'selftest');
+        for var Wait := 1 to 100 do
+        begin
+          Sleep(50);
+          Shell.ProgramLog.TakePending;
+          for var Entry in Shell.ProgramLog.Entries do
+            RelaySeen := RelaySeen or (Entry.Tag = 'selftest');
+          if RelaySeen then
+            Break;
+        end;
+      finally
+        TLogRelay.Uninstall;
+        SetEnvironmentVariable('SC_LOG_RELAY', nil);
+      end;
+    end;
+    var LogAnswer := ExecuteCommand('debug.log', '{"tag":"selftest","level":3}');
+    Check('debugger: the program''s log (TLogRelay to the IDE''s pipe)', RelaySeen and
+      LogAnswer.Contains('"text":"relayed to the IDE"') and (Shell.ProgramLog.Viewer.EntryCount > 0),
+      string.Join(' ', RelayEnvironment) + ' / ' + LogAnswer);
     { Import Delphi Settings: the newest BDS key's values (a test's lines, Delphi 13's names) - the editor's font,
       size, Pascal tab width, the designer's, the theme, the user's own tools (not Delphi's @(IDE, ...)), the
       closed projects; over the options only the parts asked for }

@@ -10,7 +10,7 @@ uses
   Insight.Format, Vcl.Bar, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, IdeDelphiSettings;
+  System.Consts.Core, System.FileAssoc, IdeDelphiSettings;
 {$ENDREGION}
 
 type
@@ -77,6 +77,13 @@ type
 var
   { the plugins' pages, after the IDE's own in the dialog's tree }
   PluginOptionPages: TArray<TPluginOptionPage>;
+
+{ Explorer's file types of the IDE (HKCU, only when the user turns it on in Tools > Options > IDE Environment): the
+  project file and the project group }
+function ProjectFileAssociations: TArray<TFileAssocSpec>;
+
+{ every one of them opens this lumiStudio }
+function ProjectFilesAssociated: Boolean;
 
 implementation
 
@@ -1582,6 +1589,13 @@ begin
     ProjectDesktopBox.Caption := SRes(@SOptionsProjectDesktop);
     ProjectDesktopBox.Checked := Shell.Options.ProjectDesktop;
     ProjectDesktopBox.SetBounds(16, 112, 440, 24);
+    { the registry's state, not a stored option: Explorer's own (another program may have taken the types since) }
+    var AssociatedBefore := ProjectFilesAssociated;
+    var AssociationBox := TCheckBox.Create(Dialog);
+    AssociationBox.Parent := Holder.Pages[13];
+    AssociationBox.Caption := SRes(@SOptionsFileAssociation);
+    AssociationBox.Checked := AssociatedBefore;
+    AssociationBox.SetBounds(16, 148, 520, 24);
     var RecentLabel := TLabel.Create(Dialog);
     RecentLabel.Parent := Holder.Pages[13];
     RecentLabel.Caption := SRes(@SOptionsRecentCount);
@@ -1811,6 +1825,11 @@ begin
     Shell.Options.EditorCodeLens := ViewBoxes[5].Checked;
     Shell.Options.WelcomeAtStart := WelcomeBox.Checked;
     Shell.Options.ProjectDesktop := ProjectDesktopBox.Checked;
+    { the registry touched only when the box changed, never in a test run }
+    if (AssociationBox.Checked <> AssociatedBefore) and not Vcl.Base.Forms.Application.Unattended then
+      for var Spec in ProjectFileAssociations do
+        if not TFileAssoc.Apply(Spec, AssociationBox.Checked) then
+          Shell.Log(SRes(@SLogFileAssociationFailed));
     Shell.Options.RecentCount := Round(RecentBox.Value);
     Shell.Options.NewLineEnding := if EndingBox.ItemIndex = 1 then 'lf' else 'crlf';
     Shell.Options.UnifyLineEndings := UnifyBox.Checked;
@@ -2711,6 +2730,20 @@ begin
     SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment), SRes(@SOptionsLineEndings), SRes(@SOptionsSourceOptions),
     SRes(@SOptionsSearch), SRes(@SOptionsStatusBar), SRes(@SOptionsZenMode), SRes(@SInsightTitle),
     SRes(@SOptionsEventLog), SRes(@SOptionsVisualizers), SRes(@SOptionsSymbolTables)];
+end;
+
+function ProjectFileAssociations: TArray<TFileAssocSpec>;
+begin
+  Result := [TFileAssocSpec.Make(ProjectFileExtension, 'LumiStudio.Project.1', SRes(@SFileTypeProject)),
+    TFileAssocSpec.Make('.lumigroup', 'LumiStudio.ProjectGroup.1', SRes(@SFileTypeGroup))];
+end;
+
+function ProjectFilesAssociated: Boolean;
+begin
+  Result := True;
+  for var Spec in ProjectFileAssociations do
+    if not TFileAssoc.IsRegistered(Spec) then
+      Exit(False);
 end;
 
 end.

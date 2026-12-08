@@ -768,6 +768,10 @@ IdeStrings.SPromptFileSetName=Set name:
 IdeStrings.SProjectConfigurationsNode=Build Configurations
 IdeStrings.SProjectPlatformsNode=Target Platforms
 IdeStrings.SProjectPlatformWin64=Windows 64-bit
+IdeStrings.SOptionsFileAssociation=Open .lumiproj and .lumigroup files in lumiStudio from &Explorer
+IdeStrings.SFileTypeProject=lumiStudio Project
+IdeStrings.SFileTypeGroup=lumiStudio Project Group
+IdeStrings.SLogFileAssociationFailed=The file associations could not be changed.
 # --- IdeMenus (generated) ---
 IdeMenus.SCmdFile=&File
 IdeMenus.SCmdFileNew=&New

@@ -31,7 +31,7 @@ uses
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions, IdeRun,
   Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, IdeFormDesigner, System.Log, System.Log.Relay, System.ExceptionReport, System.Process,
-  System.Inspector.Attributes, Vcl.Inspector.Rtti, IdeElevation, IdeHelp, LumiProjectFile;
+  System.Inspector.Attributes, Vcl.Inspector.Rtti, IdeElevation, IdeHelp, LumiProjectFile, System.FileAssoc, IdeSettings;
 {$ENDREGION}
 
 type
@@ -3426,6 +3426,23 @@ begin
     MenuEditor.Modified := False;
     Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
     { the main menu greys a command the IDE does not do (CPU window: done; Import Component: put off) }
+    { Explorer's file types: the project file and the group; registered, seen and removed again (a type of the test's
+      own - the real ones only when the user turns them on in Tools > Options) }
+    var AssociationSpecs := ProjectFileAssociations;
+    var TrialSpec := TFileAssocSpec.Make('.lumiselftest', 'LumiStudio.SelfTest.1', 'lumiStudio self-test');
+    var TrialRegistered := False;
+    var TrialRemoved := False;
+    try
+      TFileAssoc.Register(TrialSpec);
+      TrialRegistered := TFileAssoc.IsRegistered(TrialSpec);
+    finally
+      TFileAssoc.Unregister(TrialSpec);
+      TrialRemoved := not TFileAssoc.IsRegistered(TrialSpec);
+    end;
+    Check('options: Explorer file types', (Length(AssociationSpecs) = 2) and (AssociationSpecs[0].Extension = '.lumiproj') and
+      (AssociationSpecs[1].Extension = '.lumigroup') and TrialRegistered and TrialRemoved,
+      Format('%d specs, registered %s, removed %s', [Length(AssociationSpecs), BoolToStr(TrialRegistered, True),
+      BoolToStr(TrialRemoved, True)]));
     { F1 on a Windows API name: its own page (win32gen's table), a W function's under its Delphi name too; a name
       not in the table: a search }
     var CreateFileHelp := Win32HelpUrl('CreateFile');

@@ -553,6 +553,915 @@
           }
         }
       }
+    },
+    "editor.matchingPair": {
+      "description": "Go to Matching Bracket",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.indent": {
+      "description": "Block Indent",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.unindent": {
+      "description": "Block Unindent",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.comment.line": {
+      "description": "Toggle Line Comment",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.comment.block": {
+      "description": "Toggle Block Comment",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.case.upper": {
+      "description": "Upper Case (the selection, or the word at the caret)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.case.lower": {
+      "description": "Lower Case (the selection, or the word at the caret)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.case.title": {
+      "description": "Title Case (the selection, or the word at the caret)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.case.sentence": {
+      "description": "Sentence Case (the selection, or the word at the caret)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.moveLines.up": {
+      "description": "Move Lines Up",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.moveLines.down": {
+      "description": "Move Lines Down",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.deleteLine": {
+      "description": "Delete Line",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.bookmark.next": {
+      "description": "Next Bookmark",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.bookmark.previous": {
+      "description": "Previous Bookmark",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.fold.next": {
+      "description": "Next Fold",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.fold.previous": {
+      "description": "Previous Fold",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.nextChange": {
+      "description": "Next Change (the next block of changed lines)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          },
+          "found": {
+            "type": "boolean",
+            "description": "False: no changed line that way, the caret stays"
+          }
+        }
+      }
+    },
+    "editor.previousChange": {
+      "description": "Previous Change (the previous block of changed lines)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          },
+          "found": {
+            "type": "boolean",
+            "description": "False: no changed line that way, the caret stays"
+          }
+        }
+      }
+    },
+    "editor.alignLines": {
+      "description": "Align Lines: the selected lines' token in one column (no selection: the caret's line and its neighbours that have it), one undo step",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "a range selected first (all four, 1-based); none: the editor's selection"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          },
+          "token": {
+            "type": "string",
+            "description": "what to line up (none: the first of :=, : and = the first line has)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "aligned": {
+            "type": "integer",
+            "description": "lines changed"
+          },
+          "token": {
+            "type": "string"
+          },
+          "firstLine": {
+            "type": "integer"
+          },
+          "lastLine": {
+            "type": "integer"
+          }
+        }
+      }
     }
   },
   "events": {

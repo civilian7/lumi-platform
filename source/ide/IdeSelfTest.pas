@@ -1738,6 +1738,64 @@ begin
       ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
     end;
     Check('editor: toggle case', ToggledOk and (ShapesEditor.Lines[0] = ToggleLine), ShapesEditor.Lines[0]);
+
+    { the key commands by name (the API's): a range upper-cased, a line commented and back }
+    var ShapesPath := Shell.ModuleApi.PathOf(ShapesEditor);
+    var PathJson := '"path":' + JsonValueText(ShapesPath);
+    var NamedLine := ShapesEditor.Lines[0];
+    ExecuteCommand('editor.case.upper', '{' + PathJson + ',"startLine":1,"startColumn":1,"endLine":1,"endColumn":5}');
+    var NamedUpper := ShapesEditor.Lines[0];
+    ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
+    ExecuteCommand('editor.comment.line', '{' + PathJson + ',"line":1}');
+    var NamedComment := ShapesEditor.Lines[0];
+    ExecuteCommand('editor.comment.line', '{' + PathJson + ',"line":1}');
+    Check('editor: key commands by name', (NamedUpper = AnsiUpperCase(Copy(NamedLine, 1, 4)) + Copy(NamedLine, 5, MaxInt)) and
+      NamedComment.TrimLeft.StartsWith('//') and (ShapesEditor.Lines[0] = NamedLine),
+      NamedUpper + ' / ' + NamedComment + ' / ' + ShapesEditor.Lines[0]);
+
+    { Align Lines: := in one column, then : after the names (one undo step each) }
+    var AlignBefore := ShapesEditor.Text;
+    ShapesEditor.Text := 'begin' + sLineBreak + '  A := 1;' + sLineBreak + '  Count := 2;' + sLineBreak + '  Xy := 3;' +
+      sLineBreak + 'end;' + sLineBreak + 'var' + sLineBreak + '  A: Integer;' + sLineBreak + '  Total: string;';
+    var AlignResult := ExecuteCommand('editor.alignLines', '{' + PathJson + ',"line":3}');
+    var AssignLines := ShapesEditor.Lines[1] + '|' + ShapesEditor.Lines[2] + '|' + ShapesEditor.Lines[3];
+    ExecuteCommand('editor.alignLines', '{' + PathJson + ',"line":8}');
+    var ColonLines := ShapesEditor.Lines[6] + '|' + ShapesEditor.Lines[7];
+    Check('editor: align lines', (AssignLines = '  A     := 1;|  Count := 2;|  Xy    := 3;') and
+      (ColonLines = '  A:     Integer;|  Total: string;') and AlignResult.Contains('"aligned":2'),
+      AlignResult + ' / ' + AssignLines + ' / ' + ColonLines);
+
+    { Next / Previous Change: the changed block found, none past it }
+    ShapesEditor.Text := 'a' + sLineBreak + 'b' + sLineBreak + 'c' + sLineBreak + 'd' + sLineBreak + 'e' + sLineBreak + 'f';
+    ExecuteCommand('editor.replaceRange', '{' + PathJson + ',"startLine":5,"startColumn":1,"endLine":5,"endColumn":2,"text":"E"}');
+    var NextFound := ExecuteCommand('editor.nextChange', '{' + PathJson + ',"line":1}');
+    var NextNone := ExecuteCommand('editor.nextChange', '{' + PathJson + '}');
+    var PreviousFound := ExecuteCommand('editor.previousChange', '{' + PathJson + ',"line":6}');
+    ShapesEditor.Text := AlignBefore;
+    Check('editor: next and previous change', NextFound.Contains('"line":5') and NextFound.Contains('"found":true') and
+      NextNone.Contains('"found":false') and PreviousFound.Contains('"line":5'),
+      NextFound + ' / ' + NextNone + ' / ' + PreviousFound);
+
+    { Alt+F8 / Alt+F7: the error list's rows in turn, none past the last }
+    var DiagnosticsBefore := Shell.FDiagnostics;
+    Shell.FDiagnostics := [];
+    Shell.MessageArea.RefillErrors;
+    Shell.MessageArea.Errors.SelectedIndex := -1;
+    ExecuteCommand('messages.add', '{"text":"first","file":' + JsonValueText(ShapesPath) + ',"line":2,"severity":"Error"}');
+    ExecuteCommand('messages.add', '{"text":"second","file":' + JsonValueText(ShapesPath) + ',"line":3,"severity":"Error"}');
+    Shell.MessageArea.Errors.SelectedIndex := -1;
+    var FirstMessage := ExecuteCommand('messages.next');
+    var SecondMessage := ExecuteCommand('messages.next');
+    var PastLast := ExecuteCommand('messages.next');
+    var BackMessage := ExecuteCommand('messages.previous');
+    var MessageCaret := ShapesEditor.TextPosition.Line + 1;
+    Shell.FDiagnostics := DiagnosticsBefore;
+    Shell.MessageArea.RefillErrors;
+    Check('messages: next and previous (Alt+F8 / Alt+F7)', FirstMessage.Contains('"message":"first"') and
+      SecondMessage.Contains('"message":"second"') and PastLast.Contains('"found":false') and
+      BackMessage.Contains('"message":"first"') and (MessageCaret = 2) and
+      Assigned(CommandForShortcut('Alt+F8')) and (CommandForShortcut('Alt+F8').Name = 'messages.next'),
+      FirstMessage + ' / ' + SecondMessage + ' / ' + PastLast + ' / ' + BackMessage + ' / caret ' + IntToStr(MessageCaret));
     Check('units and forms', (Length(Shell.ProjectArea.ProjectUnits) >= 2) and (Length(Shell.ProjectArea.ProjectForms) >= 2),
       Format('units=%d forms=%d', [Length(Shell.ProjectArea.ProjectUnits), Length(Shell.ProjectArea.ProjectForms)]));
     { Ctrl+Space: the IDE's candidates beside the editor's own (Shapes.pas is open: TShape) }

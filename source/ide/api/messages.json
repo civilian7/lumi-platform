@@ -60,6 +60,76 @@
     },
     "messages.clear": {
       "description": "Clear the messages"
+    },
+    "messages.next": {
+      "description": "Next Message (Alt+F8): the error list's next row, its place in the editor",
+      "result": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean",
+            "description": "False: no row that way (at an end, or none)"
+          },
+          "count": {
+            "type": "integer",
+            "description": "the error list's rows"
+          },
+          "index": {
+            "type": "integer",
+            "description": "the row chosen (from 0)"
+          },
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "messages.previous": {
+      "description": "Previous Message (Alt+F7): the error list's previous row, its place in the editor",
+      "result": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean",
+            "description": "False: no row that way (at an end, or none)"
+          },
+          "count": {
+            "type": "integer",
+            "description": "the error list's rows"
+          },
+          "index": {
+            "type": "integer",
+            "description": "the row chosen (from 0)"
+          },
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "events": {

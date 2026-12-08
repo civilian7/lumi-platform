@@ -152,6 +152,7 @@ Arguments: `name: type`, `?` when optional.
 | Method | Description | Arguments | Result |
 |---|---|---|---|
 | `editor.addToDo` | Add To-Do Item | text: string? |  |
+| `editor.alignLines` | Align Lines: the selected lines' token in one column (no selection: the caret's line and its neighbours that have it), one undo step | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer?, token: string? | aligned: integer?, token: string?, firstLine: integer?, lastLine: integer? |
 | `editor.back` | Back |  |  |
 | `editor.bookmark.goto.0` | Bookmark 0 |  |  |
 | `editor.bookmark.goto.1` | Bookmark 1 |  |  |
@@ -163,6 +164,8 @@ Arguments: `name: type`, `?` when optional.
 | `editor.bookmark.goto.7` | Bookmark 7 |  |  |
 | `editor.bookmark.goto.8` | Bookmark 8 |  |  |
 | `editor.bookmark.goto.9` | Bookmark 9 |  |  |
+| `editor.bookmark.next` | Next Bookmark | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
+| `editor.bookmark.previous` | Previous Bookmark | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.bookmark.toggle.0` | Bookmark 0 |  |  |
 | `editor.bookmark.toggle.1` | Bookmark 1 |  |  |
 | `editor.bookmark.toggle.2` | Bookmark 2 |  |  |
@@ -174,8 +177,15 @@ Arguments: `name: type`, `?` when optional.
 | `editor.bookmark.toggle.8` | Bookmark 8 |  |  |
 | `editor.bookmark.toggle.9` | Bookmark 9 |  |  |
 | `editor.caret` | Caret position | path: string? | path: string?, line: integer?, column: integer? |
+| `editor.case.lower` | Lower Case (the selection, or the word at the caret) | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
+| `editor.case.sentence` | Sentence Case (the selection, or the word at the caret) | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
+| `editor.case.title` | Title Case (the selection, or the word at the caret) | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
+| `editor.case.upper` | Upper Case (the selection, or the word at the caret) | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.codeTemplate` | Code Templates |  |  |
+| `editor.comment.block` | Toggle Block Comment | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
+| `editor.comment.line` | Toggle Line Comment | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.completeClass` | Complete Class |  |  |
+| `editor.deleteLine` | Delete Line | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.encoding.ansi` | ANSI |  |  |
 | `editor.encoding.utf16be` | UTF-16 BE |  |  |
 | `editor.encoding.utf16le` | UTF-16 LE |  |  |
@@ -183,6 +193,8 @@ Arguments: `name: type`, `?` when optional.
 | `editor.encoding.utf8bom` | UTF-8 BOM |  |  |
 | `editor.findDeclaration` | Find Declaration |  |  |
 | `editor.findSymbol` | Find Symbol |  |  |
+| `editor.fold.next` | Next Fold | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
+| `editor.fold.previous` | Previous Fold | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.foldAll` | Fold All |  |  |
 | `editor.foldCurrent` | Fold Current Block |  |  |
 | `editor.foldMethods` | Fold Methods |  |  |
@@ -191,13 +203,19 @@ Arguments: `name: type`, `?` when optional.
 | `editor.foldTypes` | Fold Types |  |  |
 | `editor.foldUnit` | Fold Unit |  |  |
 | `editor.forward` | Forward |  |  |
+| `editor.indent` | Block Indent | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.insertText` | Insert text (one undo step) | path: string?, line: integer?, column: integer?, text: string | path: string?, line: integer?, column: integer? |
 | `editor.joinLines` | Join Lines |  |  |
 | `editor.lineEnding.crlf` | CRLF |  |  |
 | `editor.lineEnding.lf` | LF |  |  |
+| `editor.matchingPair` | Go to Matching Bracket | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
+| `editor.moveLines.down` | Move Lines Down | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
+| `editor.moveLines.up` | Move Lines Up | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
+| `editor.nextChange` | Next Change (the next block of changed lines) | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer?, found: boolean? |
 | `editor.openFileAtCursor` | Open File at Cursor |  |  |
 | `editor.parameterHint` | Parameter Hint |  |  |
 | `editor.peekDefinition` | Peek Definition |  |  |
+| `editor.previousChange` | Previous Change (the previous block of changed lines) | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer?, found: boolean? |
 | `editor.rangeText` | Text of a range | path: string?, startLine: integer, startColumn: integer, endLine: integer, endColumn: integer |  |
 | `editor.reopen.ansi` | ANSI |  |  |
 | `editor.reopen.utf16be` | UTF-16 BE |  |  |
@@ -218,6 +236,7 @@ Arguments: `name: type`, `?` when optional.
 | `editor.toggleFold` | Toggle Fold |  |  |
 | `editor.unfoldAll` | Unfold All |  |  |
 | `editor.unfoldCurrent` | Unfold Current Block |  |  |
+| `editor.unindent` | Block Unindent | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.xmlDoc` | The XML doc comment of a declaration: its parts | path: string?, line: integer? | name: string?, line: integer?, summary: string?, params: array?, returns: string?, hasResult: boolean?, remarks: string?, others: string? |
 
 | Event | Data |
@@ -400,6 +419,8 @@ Arguments: `name: type`, `?` when optional.
 | `messages.add` | Add a message: a line in the output, or with a file a diagnostic in the error list | text: string, file: string?, line: integer?, column: integer?, severity: string?, code: string? |  |
 | `messages.clear` | Clear the messages |  |  |
 | `messages.list` | Messages |  |  |
+| `messages.next` | Next Message (Alt+F8): the error list's next row, its place in the editor |  | found: boolean?, count: integer?, index: integer?, file: string?, line: integer?, column: integer?, severity: string?, message: string? |
+| `messages.previous` | Previous Message (Alt+F7): the error list's previous row, its place in the editor |  | found: boolean?, count: integer?, index: integer?, file: string?, line: integer?, column: integer?, severity: string?, message: string? |
 
 | Event | Data |
 |---|---|

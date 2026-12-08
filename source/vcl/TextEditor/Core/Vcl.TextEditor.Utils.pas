@@ -244,7 +244,7 @@ begin
     Exit('');
 
   while AText.Chars[LLength] <= ' ' do
-  if AText.Chars[LIndex] = TControlCharacters.Substitute then
+  if AText.Chars[LLength] = TControlCharacters.Substitute then
     Break
   else
     Dec(LLength);
@@ -277,7 +277,7 @@ var
 begin
   LIndex := AText.Length - 1;
 
-  if (LIndex >= 0) and (AText[LIndex] > ' ') then
+  if (LIndex >= 0) and (AText.Chars[LIndex] > ' ') then
     Result := AText
   else
   begin

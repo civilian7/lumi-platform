@@ -1256,8 +1256,16 @@ begin
   var LOwner := GetOwner;
   if LOwner is TListBox then
   begin
-    TListBox(LOwner).UpdateContentSize;
-    TListBox(LOwner).Invalidate;
+    { 주의: Items.Clear·Delete 는 TListBox.Clear 를 거치지 않는다 — 없어진 줄을 가리키는 선택·호버는 여기서 푼다
+      (남겨 두면 SelectedIndex 가 빈 목록의 0 번을 가리켜, 그 줄을 읽는 곳이 범위 밖으로 나간다). }
+    var LList := TListBox(LOwner);
+    if LList.FSelectedIndex >= LList.FItems.Count then
+      LList.FSelectedIndex := -1;
+    if LList.FHoverIndex >= LList.FItems.Count then
+      LList.FHoverIndex := -1;
+
+    LList.UpdateContentSize;
+    LList.Invalidate;
   end;
 end;
 

@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..562] of TApiMethod = (
+  Methods: array[0..583] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -130,6 +130,13 @@ const
     (Id: 'edit.undo'; Schema: ''),
     (Id: 'edit.xmlDoc'; Schema: ''),
     (Id: 'editor.addToDo'; Schema: '{"type":"object","properties":{"text":{"type":"string"}}}'),
+    (Id: 'editor.alignLines'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"},"to' +
+      'ken":{"type":"string","description":"what to line up (none: the first of :=, : and = the first line ' +
+      'has)"}}}'),
     (Id: 'editor.back'; Schema: ''),
     (Id: 'editor.bookmark.goto.0'; Schema: ''),
     (Id: 'editor.bookmark.goto.1'; Schema: ''),
@@ -141,6 +148,16 @@ const
     (Id: 'editor.bookmark.goto.7'; Schema: ''),
     (Id: 'editor.bookmark.goto.8'; Schema: ''),
     (Id: 'editor.bookmark.goto.9'; Schema: ''),
+    (Id: 'editor.bookmark.next'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
+    (Id: 'editor.bookmark.previous'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
     (Id: 'editor.bookmark.toggle.0'; Schema: ''),
     (Id: 'editor.bookmark.toggle.1'; Schema: ''),
     (Id: 'editor.bookmark.toggle.2'; Schema: ''),
@@ -153,8 +170,43 @@ const
     (Id: 'editor.bookmark.toggle.9'; Schema: ''),
     (Id: 'editor.caret'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"}}}'),
+    (Id: 'editor.case.lower'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
+    (Id: 'editor.case.sentence'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
+    (Id: 'editor.case.title'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
+    (Id: 'editor.case.upper'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
     (Id: 'editor.codeTemplate'; Schema: ''),
+    (Id: 'editor.comment.block'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
+    (Id: 'editor.comment.line'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
     (Id: 'editor.completeClass'; Schema: ''),
+    (Id: 'editor.deleteLine'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
     (Id: 'editor.encoding.ansi'; Schema: ''),
     (Id: 'editor.encoding.utf16be'; Schema: ''),
     (Id: 'editor.encoding.utf16le'; Schema: ''),
@@ -162,6 +214,16 @@ const
     (Id: 'editor.encoding.utf8bom'; Schema: ''),
     (Id: 'editor.findDeclaration'; Schema: ''),
     (Id: 'editor.findSymbol'; Schema: ''),
+    (Id: 'editor.fold.next'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
+    (Id: 'editor.fold.previous'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
     (Id: 'editor.foldAll'; Schema: ''),
     (Id: 'editor.foldCurrent'; Schema: ''),
     (Id: 'editor.foldMethods'; Schema: ''),
@@ -170,6 +232,11 @@ const
     (Id: 'editor.foldTypes'; Schema: ''),
     (Id: 'editor.foldUnit'; Schema: ''),
     (Id: 'editor.forward'; Schema: ''),
+    (Id: 'editor.indent'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
     (Id: 'editor.insertText'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; none: at the ca' +
       'ret"},"column":{"type":"integer","description":"1-based"},"text":{"type":"string"}},"required":["tex' +
@@ -177,9 +244,34 @@ const
     (Id: 'editor.joinLines'; Schema: ''),
     (Id: 'editor.lineEnding.crlf'; Schema: ''),
     (Id: 'editor.lineEnding.lf'; Schema: ''),
+    (Id: 'editor.matchingPair'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
+    (Id: 'editor.moveLines.down'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
+    (Id: 'editor.moveLines.up'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
+    (Id: 'editor.nextChange'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
     (Id: 'editor.openFileAtCursor'; Schema: ''),
     (Id: 'editor.parameterHint'; Schema: ''),
     (Id: 'editor.peekDefinition'; Schema: ''),
+    (Id: 'editor.previousChange'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
     (Id: 'editor.rangeText'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"},"startLine":{"type":"integer"},"startColumn":{"type":"integer"},' +
       '"endLine":{"type":"integer"},"endColumn":{"type":"integer"}},"required":["startLine","startColumn","' +
@@ -218,6 +310,11 @@ const
     (Id: 'editor.toggleFold'; Schema: ''),
     (Id: 'editor.unfoldAll'; Schema: ''),
     (Id: 'editor.unfoldCurrent'; Schema: ''),
+    (Id: 'editor.unindent'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
+      'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
+      'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
     (Id: 'editor.xmlDoc'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"},"line":{"type":"integer","description":"a line (from 1) of the d' +
       'eclaration, its /// lines or its body (none: the caret''s)"}}}'),
@@ -410,6 +507,8 @@ const
       't"]}'),
     (Id: 'messages.clear'; Schema: ''),
     (Id: 'messages.list'; Schema: ''),
+    (Id: 'messages.next'; Schema: ''),
+    (Id: 'messages.previous'; Schema: ''),
     (Id: 'minimap.preview.state'; Schema: ''),
     (Id: 'module.close'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"},"discard":{"type":"boolean","description":"true: close a file wi' +

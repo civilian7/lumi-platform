@@ -765,6 +765,9 @@ IdeStrings.SOptionsImported=Settings imported: %s
 IdeStrings.SFileSetSave=Save Open Files as a Set...
 IdeStrings.SFileSetOpen=Open a File Set...
 IdeStrings.SPromptFileSetName=Set name:
+IdeStrings.SProjectConfigurationsNode=Build Configurations
+IdeStrings.SProjectPlatformsNode=Target Platforms
+IdeStrings.SProjectPlatformWin64=Windows 64-bit
 # --- IdeMenus (generated) ---
 IdeMenus.SCmdFile=&File
 IdeMenus.SCmdFileNew=&New

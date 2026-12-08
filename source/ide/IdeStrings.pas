@@ -780,6 +780,9 @@ resourcestring
   SFileSetSave = '열린 파일 묶음 저장...';
   SFileSetOpen = '열린 파일 묶음 열기...';
   SPromptFileSetName = '묶음 이름:';
+  SProjectConfigurationsNode = '빌드 구성';
+  SProjectPlatformsNode = '대상 플랫폼';
+  SProjectPlatformWin64 = 'Windows 64비트';
 
 { the system's UI language as a language code: 'ko' for Korean, else 'en' }
 function SystemLanguageCode: string;
@@ -800,7 +803,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..765] of TResStringItem = (
+  IdeStringItems: array[0..768] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1566,7 +1569,10 @@ const
     (Res: @SOptionsImported; Name: 'SOptionsImported'),
     (Res: @SFileSetSave; Name: 'SFileSetSave'),
     (Res: @SFileSetOpen; Name: 'SFileSetOpen'),
-    (Res: @SPromptFileSetName; Name: 'SPromptFileSetName'));
+    (Res: @SPromptFileSetName; Name: 'SPromptFileSetName'),
+    (Res: @SProjectConfigurationsNode; Name: 'SProjectConfigurationsNode'),
+    (Res: @SProjectPlatformsNode; Name: 'SProjectPlatformsNode'),
+    (Res: @SProjectPlatformWin64; Name: 'SProjectPlatformWin64'));
 
 function IdeText(const AName: string): string;
 begin

@@ -116,8 +116,32 @@ begin
     Shell.OpenFolder(Project);
     Pump;
     var Root := TTreeNode(Shell.Tree.RootNodes.Items[0]);
-    { nothing listed: Hello.pas is the program (Project > View Source), lumi.json the project itself }
-    Check('project', Root.Children.Count = 0, 'files=' + IntToStr(Root.Children.Count));
+    { nothing listed: Hello.pas is the program (Project > View Source), lumi.json the project itself (the nodes
+      that are no file - build configurations, target platforms - aside) }
+    var FileNodes := 0;
+    for var Index := 0 to Root.Children.Count - 1 do
+      if TTreeNode(Root.Children.Items[Index]).Tag = 0 then
+        Inc(FileNodes);
+    Check('project', FileNodes = 0, 'files=' + IntToStr(FileNodes));
+
+    { Delphi's project manager: Build Configurations (the active one bold) and Target Platforms first; a double
+      click on a configuration makes it the active one }
+    var ProjectText := TFile.ReadAllText(TPath.Combine(Project, 'lumi.json'));
+    var ConfigurationsNode := TTreeNode(Root.Children.Items[0]);
+    var PlatformsNode := TTreeNode(Root.Children.Items[1]);
+    var NodesMade := (ConfigurationsNode.Tag = ProjectNodeConfigurations) and (ConfigurationsNode.Children.Count = 2) and
+      TTreeNode(ConfigurationsNode.Children.Items[0]).Bold and (PlatformsNode.Tag = ProjectNodePlatforms) and
+      (PlatformsNode.Children.Count = 1);
+    Shell.TreeNodeDblClick(TTreeNode(ConfigurationsNode.Children.Items[1]));
+    var ActiveChosen := Shell.ProjectArea.ActiveConfiguration(Project);
+    Root := TTreeNode(Shell.Tree.RootNodes.Items[0]);
+    var ReleaseBold := TTreeNode(TTreeNode(Root.Children.Items[0]).Children.Items[1]).Bold;
+    var ConfigurationsText := TTreeNode(Root.Children.Items[0]).Text;
+    TFile.WriteAllText(TPath.Combine(Project, 'lumi.json'), ProjectText);
+    Shell.FillProjectTree;
+    Root := TTreeNode(Shell.Tree.RootNodes.Items[0]);
+    Check('project tree: build configurations and platforms', NodesMade and (ActiveChosen = 'Release') and ReleaseBold and
+      ConfigurationsText.EndsWith('(Release)'), ConfigurationsText + ' active=' + ActiveChosen);
 
     { the program: Project > View Source (Delphi's; it is not in the tree) }
     ExecuteCommand('project.viewSource');

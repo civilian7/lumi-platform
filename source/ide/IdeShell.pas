@@ -114,6 +114,12 @@ const
   IdeReleasesUrl = 'https://api.github.com/repos/civilian7/lumi-platform/releases/latest';
   { Help > What's New: the releases' notes }
   IdeReleaseNotesUrl = 'https://github.com/civilian7/lumi-platform/releases';
+  { the project manager's nodes that are no file (their Tag): Build Configurations and one configuration, Target
+    Platforms and one platform }
+  ProjectNodeConfigurations = 1;
+  ProjectNodeConfiguration = 2;
+  ProjectNodePlatforms = 3;
+  ProjectNodePlatform = 4;
 
 type
   { a package's REGPROCS export: its units' Register procedures (Delphi's install step runs them) }
@@ -5801,6 +5807,42 @@ procedure TIdeShell.FillProjectTree;
       Add(ANode, FileName);
   end;
 
+  { Delphi's first two nodes of a project: its build configurations (the active one bold, a double click makes one
+    active) and its target platforms (Windows 64-bit, the only one a client is built for) }
+  procedure AddProjectSettings(ANode: TTreeNode; const AFolder: string);
+  begin
+    if not FileExists(IncludeTrailingPathDelimiter(AFolder) + 'lumi.json') then
+      Exit;
+    var Names := ProjectArea.ProjectConfigurations(AFolder);
+    { none yet: the two made at the first choice (EnsureConfigurations) }
+    if Length(Names) = 0 then
+      Names := ['Debug', 'Release'];
+    var Active := ProjectArea.ActiveConfiguration(AFolder);
+    if Active = '' then
+      Active := Names[0];
+
+    var Configurations := ANode.AddChild(SRes(@SProjectConfigurationsNode) + ' (' + Active + ')');
+    Configurations.Tag := ProjectNodeConfigurations;
+    Configurations.IconName := 'project-configurations';
+    for var Name in Names do
+    begin
+      var ConfigurationNode := Configurations.AddChild(Name);
+      ConfigurationNode.Tag := ProjectNodeConfiguration;
+      ConfigurationNode.IconName := 'project-configuration';
+      ConfigurationNode.Bold := SameText(Name, Active);
+    end;
+    Configurations.Expanded := False;
+
+    var Platforms := ANode.AddChild(SRes(@SProjectPlatformsNode) + ' (' + SRes(@SProjectPlatformWin64) + ')');
+    Platforms.Tag := ProjectNodePlatforms;
+    Platforms.IconName := 'project-platforms';
+    var PlatformNode := Platforms.AddChild(SRes(@SProjectPlatformWin64));
+    PlatformNode.Tag := ProjectNodePlatform;
+    PlatformNode.IconName := 'project-platform';
+    PlatformNode.Bold := True;
+    Platforms.Expanded := False;
+  end;
+
 begin
   Tree.RootNodes.Clear;
   if ProjectArea.GroupFile = '' then
@@ -5810,6 +5852,7 @@ begin
     var Root := TTreeNode(Tree.RootNodes.Add);
     Root.Text := ExtractFileName(FFolder);
     Root.IconName := ProjectIconOf(FFolder);
+    AddProjectSettings(Root, FFolder);
     AddSources(Root, FFolder);
     Root.Expanded := True;
     Exit;
@@ -5826,6 +5869,7 @@ begin
     ProjectNode.IconName := ProjectIconOf(Project);
     var Active := SameText(ExcludeTrailingPathDelimiter(Project), FFolder);
     ProjectNode.Bold := Active;
+    AddProjectSettings(ProjectNode, Project);
     AddSources(ProjectNode, Project);
     ProjectNode.Expanded := Active;
   end;
@@ -8642,7 +8686,8 @@ procedure TIdeShell.SetListPanelMenus;
 begin
   SetTreePanelMenu('project', Tree, TreeNodeDblClick, ['project.group.add', 'project.group.activate', '-',
     'project.add', 'project.remove', '-', 'project.compileAll', 'project.buildAll', '-', 'project.compile',
-    'project.build', 'project.syntaxCheck', '-', 'project.viewSource', 'project.options', '-', 'file.saveAll']);
+    'project.build', 'project.syntaxCheck', 'project.buildAllConfigurations', '-', 'project.viewSource', 'project.options', '-',
+    'file.saveAll']);
   SetTreePanelMenu('files', FileTree, FileTreeDblClick, ['project.add']);
   { the file explorer's own items, then the tree's (open, copy path, add to the project) }
   var FilesMenu := PanelMenuBuilds[High(PanelMenuBuilds)];
@@ -14463,6 +14508,17 @@ end;
 
 procedure TIdeShell.TreeNodeDblClick(ANode: TTreeNode);
 begin
+  { a build configuration: the active one of its project (Delphi's Activate) }
+  if Assigned(ANode) and (ANode.Tag = ProjectNodeConfiguration) then
+  begin
+    var Folder := FFolder;
+    var ProjectNode := ANode.Parent.Parent;
+    if Assigned(ProjectNode) and DirectoryExists(ProjectNode.Hint) then
+      Folder := ProjectNode.Hint;
+    ProjectArea.SetActiveConfiguration(Folder, ANode.Text);
+    FillProjectTree;
+    Exit;
+  end;
   { a project of the group: it becomes the active one (Delphi's) }
   if Assigned(ANode) and (ProjectArea.GroupFile <> '') and DirectoryExists(ANode.Hint) then
   begin
@@ -14582,6 +14638,14 @@ begin
     'M3 4h18v16H3z M3 8h18 M6 11h5v3H6z M13 11.5h5 M13 13.5h5 M6 17h12', 24, 24, SC_SVG_ICON_STROKE);
   TSvgIconRegistry.Add('project-include',
     'M14 3H5v18h14V8z M14 3v5h5 M12 11v7 M9 13h6', 24, 24, SC_SVG_ICON_STROKE);
+  TSvgIconRegistry.Add('project-configurations',
+    'M4 6h16 M4 12h16 M4 18h16 M8 4v4 M15 10v4 M10 16v4', 24, 24, SC_SVG_ICON_STROKE);
+  TSvgIconRegistry.Add('project-configuration',
+    'M4 12h16 M10 9v6', 24, 24, SC_SVG_ICON_STROKE);
+  TSvgIconRegistry.Add('project-platforms',
+    'M3 4h18v12H3z M8 20h8 M12 16v4', 24, 24, SC_SVG_ICON_STROKE);
+  TSvgIconRegistry.Add('project-platform',
+    'M4 5.5l7-1v7H4z M13 4.2l7-1.2v8.5h-7z M4 13h7v7l-7-1z M13 13h7v8l-7-1.2z', 24, 24, SC_SVG_ICON_STROKE);
   TSvgIconRegistry.Add('project-style',
     'M14 3H5v18h14V8z M14 3v5h5 M10 11c-1.5 0-1.5 1-1.5 2s-.5 1.25-1.25 1.25c.75 0 1.25.25 1.25 1.25s0 2 1.5 2'
     + ' M14 11c1.5 0 1.5 1 1.5 2s.5 1.25 1.25 1.25c-.75 0-1.25.25-1.25 1.25s0 2-1.5 2', 24, 24, SC_SVG_ICON_STROKE);

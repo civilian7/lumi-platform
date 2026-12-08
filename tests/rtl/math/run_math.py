@@ -68,7 +68,7 @@ def cross_build(level):
     assert 'unit System.Math;' in text
     with open(os.path.join(out_dir, 'src', 'MathCross.pas'), 'w', encoding='utf-8', newline='') as file:
         file.write(text.replace('unit System.Math;', 'unit MathCross;', 1))
-    return compile_program(os.path.join(TESTS, 'accuracy', 'MathAccuracy.dpr'), out_dir,
+    return compile_program(os.path.join(TESTS, 'accuracy', 'MathAccuracy.fpr'), out_dir,
                            [f'-O{level}', '-dCROSS', '-Fu' + os.path.join(out_dir, 'src'),
                             '-Fi' + os.path.join(ROOT, 'source', 'rtl', 'common')])
 
@@ -76,9 +76,9 @@ def cross_build(level):
 def main():
     os.makedirs(OUT, exist_ok=True)
     print('build ...')
-    check_exe = compile_program(os.path.join(TESTS, 'MathCheck.dpr'), os.path.join(OUT, 'check'))
-    accuracy_exe = compile_program(os.path.join(TESTS, 'accuracy', 'MathAccuracy.dpr'), os.path.join(OUT, 'accuracy'))
-    props_exe = compile_program(os.path.join(TESTS, 'props', 'MathProps.dpr'), os.path.join(OUT, 'props'), ['-O3'])
+    check_exe = compile_program(os.path.join(TESTS, 'MathCheck.fpr'), os.path.join(OUT, 'check'))
+    accuracy_exe = compile_program(os.path.join(TESTS, 'accuracy', 'MathAccuracy.fpr'), os.path.join(OUT, 'accuracy'))
+    props_exe = compile_program(os.path.join(TESTS, 'props', 'MathProps.fpr'), os.path.join(OUT, 'props'), ['-O3'])
     cross = {level: cross_build(level) for level in (1, 3)}
 
     print('dump ...')

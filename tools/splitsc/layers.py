@@ -11,7 +11,7 @@ build-studio.ps1 -Packages); the exports each unit adds, from the packages built
 units' object files.
 
   python tools\splitsc\layers.py            the plan
-  python tools\splitsc\layers.py --write    write source\vcl\*.dpk
+  python tools\splitsc\layers.py --write    write source\vcl\*.fpk
   --source   the uses from the sources (interface and implementation), not the ppus: when the packages do not
              build yet (units merged); the exports of a unit without an object file count 0 then
 """
@@ -68,13 +68,13 @@ HEAD = {
   Every unit is named here: one left out would be linked into each module that uses it. Built by lumi lib: the
   units of the application's packages in one compiler run, then the packages. }""",
     'vclctrls': """{ The standard controls (buttons, edits, lists, trees, pages, the grid ...) and what they need beyond
-  vcl: the controls an application's forms are made of (see vcl.dpk). }""",
+  vcl: the controls an application's forms are made of (see vcl.fpk). }""",
     'vclgrid': """{ The grid (Vcl.Grid) and the tree list, with what only they use: editors, filters and the filter builder,
   selection, change tracking, undo, style rules, export (CSV, Excel ...). }""",
     'vcldb': """{ The data-aware controls (edits, grids, lookups, navigator, boards ...) and the data window over REST
   (Vcl.DataWindow), with Lumi, the platform in one name: Delphi's vcldb. }""",
     'vcleditordb': """{ The text editor bound to a data set field (TextEditor\\Db: TDBTextEditor). }""",
-    'vclx': """{ The rest of the components (see vcl.dpk): docking, the inspector, viewers, dialogs ... - the IDE's and an application's. }""",
+    'vclx': """{ The rest of the components (see vcl.fpk): docking, the inspector, viewers, dialogs ... - the IDE's and an application's. }""",
     'vcleditor': """{ The text editor's core (source\\vcl\\TextEditor\\Core): the control - lines, caret, painting,
   highlighting, search, undo, folding, margins, minimap, completion. }""",
     'vcleditorcode': """{ The code editor on the text editor (TextEditor\\Code): find bar and dialog, sticky scroll, status bar,
@@ -89,7 +89,7 @@ HEAD = {
 
 def dpk_path(package):
     # a package's source: source/vcl
-    return os.path.join(SOURCE, 'vcl', package + '.dpk')
+    return os.path.join(SOURCE, 'vcl', package + '.fpk')
 
 def contained(name):
     text = open(dpk_path(name), encoding='utf-8-sig').read()

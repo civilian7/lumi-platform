@@ -5,7 +5,7 @@
 /// <remarks>
 ///   주의: <c>System.Service.pas</c> 는 이 유닛을 <b>모른다</b> — 등록은 이쪽에서 한다.
 ///   그래야 명령이 필요 없는 앱이 SCM 코드를 링크하지 않고, 순환 참조도 생기지 않는다.
-///   앱은 <c>.dpr</c> 의 <c>uses</c> 에 이 유닛을 넣기만 하면 된다.
+///   앱은 <c>.fpr</c> 의 <c>uses</c> 에 이 유닛을 넣기만 하면 된다.
 /// </remarks>
 unit System.Service.Install;
 
@@ -569,7 +569,7 @@ begin
       except
         // 주의: TDirectory.CreateDirectory 는 실패를 예외로 알린다. 그런데 여기는
         //   CreateService 가 이미 성공한 뒤다 — 예외를 그대로 올리면 TService.Run
-        //   에 except 가 없어(try..finally 뿐) 예외가 .dpr 까지 빠져나가, 서비스는
+        //   에 except 가 없어(try..finally 뿐) 예외가 .fpr 까지 빠져나가, 서비스는
         //   등록된 채 종료 코드도 없이 VCL 예외 대화상자가 뜬다. 코드로 답한다.
         on E: Exception do
         begin

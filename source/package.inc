@@ -1,4 +1,4 @@
-{ Included by every platform package (.dpk), right after the package header.
+{ Included by every platform package (.fpk), right after the package header.
 
   Package files carry no version number (rtl.fpl, vcl.fpl; 2026-12-06): an application is one .exe by default
   (.lumiproj "runtimePackages" off) and one that runs on packages carries its own beside it, so packages of two

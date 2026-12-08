@@ -13,6 +13,9 @@ uses
 
 const
   ProjectFileExtension = '.lumiproj';
+  { a program's and a package's source (Delphi's .dpr and .dpk are read too: Delphi code opened or imported) }
+  ProgramFileExtension = '.fpr';
+  PackageFileExtension = '.fpk';
 
 { the folder's project files, sorted by name (more than one: an error of lumi build) }
 function ProjectFilesIn(const AFolder: string): TArray<string>;
@@ -34,6 +37,12 @@ function IsProjectFileName(const AFileName: string): Boolean;
 
 { the project's name: its file's, else the folder's }
 function ProjectNameOf(const AFolder: string): string;
+
+{ a program's source: .fpr (Delphi's .dpr too) }
+function IsProgramFileName(const AFileName: string): Boolean;
+
+{ a package's source: .fpk (Delphi's .dpk too) }
+function IsPackageFileName(const AFileName: string): Boolean;
 
 implementation
 
@@ -105,6 +114,18 @@ begin
     Result := ChangeFileExt(ExtractFileName(ProjectFile), '')
   else
     Result := ExtractFileName(ExcludeTrailingPathDelimiter(AFolder));
+end;
+
+function IsProgramFileName(const AFileName: string): Boolean;
+begin
+  var Extension := ExtractFileExt(AFileName);
+  Result := SameText(Extension, ProgramFileExtension) or SameText(Extension, '.dpr');
+end;
+
+function IsPackageFileName(const AFileName: string): Boolean;
+begin
+  var Extension := ExtractFileExt(AFileName);
+  Result := SameText(Extension, PackageFileExtension) or SameText(Extension, '.dpk');
 end;
 
 end.

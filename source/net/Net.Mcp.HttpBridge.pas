@@ -166,7 +166,7 @@ type
     /// <param name="AConfig">앱마다 다른 것.</param>
     /// <returns>종료 코드. 정상 0, 처리하지 못한 예외 1(까닭은 stderr).</returns>
     /// <remarks>stdout 에는 JSON-RPC 메시지만 쓴다 — 다른 글이 한 줄이라도 섞이면 클라이언트가 끊는다.
-    ///   토큰은 요청마다 --token-file 에서 읽는다. 앱의 다리 .dpr 은 설정을 채워 이것 하나를 부른다.</remarks>
+    ///   토큰은 요청마다 --token-file 에서 읽는다. 앱의 다리 .fpr 은 설정을 채워 이것 하나를 부른다.</remarks>
     class function Run(const AConfig: TMcpBridgeConfig): Integer; static;
   end;
 

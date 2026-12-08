@@ -593,7 +593,7 @@ begin
       ExecutionFile := Event.S['file'];
       { the unit: the project's file of that name (the line table may hold another path) }
       var Found := ExecutionFile;
-      for var Candidate in Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder) do
+      for var Candidate in Shell.SearchFiles('*.pas;*.fpr;*.dpr', Shell.FFolder) do
         if SameText(ExtractFileName(Candidate), ExtractFileName(ExecutionFile)) then
           Found := Candidate;
       ExecutionFile := Found;
@@ -626,7 +626,7 @@ begin
         Place.FileName := Frame.S['file'];
         Place.Line := Frame.I['line'];
         Place.Column := 1;
-        for var Candidate in Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder) do
+        for var Candidate in Shell.SearchFiles('*.pas;*.fpr;*.dpr', Shell.FFolder) do
           if SameText(ExtractFileName(Candidate), ExtractFileName(Place.FileName)) then
             Place.FileName := Candidate;
         CallStackPlaces := CallStackPlaces + [Place];

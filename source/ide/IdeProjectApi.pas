@@ -94,7 +94,7 @@ begin
       if Folder = '' then
         raise Exception.Create('no project open');
       var Sources := TJsonArray.Create;
-      for var Source in Shell.SearchFiles('*.pas;*.dpr;*.form', Folder) do
+      for var Source in Shell.SearchFiles('*.pas;*.fpr;*.dpr;*.form', Folder) do
         Sources.Add(Source);
       var Projects := TJsonArray.Create;
       for var Project in Shell.ProjectArea.GroupProjects do

@@ -91,7 +91,7 @@ function RegisteredFormClasses: TArray<TPersistentClass>;
 { the palette page a class was registered on ('' none) }
 function FormClassCategory(AClass: TClass): string;
 { a component's palette icon: SVG text (24-unit, currentColor), as Delphi's .dcr bitmaps but vector -
-  the design packages register them (dcl*.dpk, the icons in source\vcl\icons) }
+  the design packages register them (dcl*.fpk, the icons in source\vcl\icons) }
 procedure RegisterFormClassIcon(AClass: TClass; const ASvg: string);
 { a file $embedstr gave (its bytes, one character each) as text: UTF-8, without a BOM }
 function DecodeEmbedded(const AEmbedded: string): string;

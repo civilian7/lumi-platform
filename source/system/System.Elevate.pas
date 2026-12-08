@@ -25,7 +25,7 @@
 ///       Result := 0;
 ///     end);
 ///
-///   // .dpr 최상단 — 폼을 만들기 전. 승격된 자식으로 떴으면 그 작업만 하고 끝난다.
+///   // .fpr 최상단 — 폼을 만들기 전. 승격된 자식으로 떴으면 그 작업만 하고 끝난다.
 ///   begin
 ///     if TElevate.HandleTask then Exit;
 ///     Application.Initialize;
@@ -128,7 +128,7 @@ type
     /// </summary>
     /// <param name="AArgs">
     ///   자식에게 줄 인자. 주의: <b>자식이 UI 를 띄우지 않고 그 일만 하고 끝나도록</b> 하는
-    ///   표식을 반드시 담으십시오(유닛 주석의 <c>.dpr</c> 관문 예시 참조). 표식이 없으면
+    ///   표식을 반드시 담으십시오(유닛 주석의 <c>.fpr</c> 관문 예시 참조). 표식이 없으면
     ///   앱이 통째로 하나 더 뜬다.
     /// </param>
     /// <param name="AOwnerWnd">UAC 동의 창의 주인 창.</param>
@@ -140,7 +140,7 @@ type
     /// <summary>이름 붙은 작업을 등록한다(그 기능이 든 유닛의 initialization 에서). 같은 이름이면 덮는다.</summary>
     class procedure RegisterTask(const AName: string; const AProc: TElevatedTaskProc); static;
     /// <summary>
-    ///   <c>.dpr</c> 최상단(폼 전)에서 부른다. 승격된 자식으로 떴으면 그 작업을 돌리고 결과를 남긴 뒤 True(종료 코드는
+    ///   <c>.fpr</c> 최상단(폼 전)에서 부른다. 승격된 자식으로 떴으면 그 작업을 돌리고 결과를 남긴 뒤 True(종료 코드는
     ///   <c>ExitCode</c>) — 부른 쪽은 곧바로 끝낸다. 아니면 아무것도 하지 않고 False.
     /// </summary>
     class function HandleTask: Boolean; overload; static;

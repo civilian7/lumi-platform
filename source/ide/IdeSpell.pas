@@ -69,7 +69,7 @@ function SpellKindOf(const AFileName: string; out AKind: TSpellKind): Boolean;
 begin
   var Extension := LowerCase(ExtractFileExt(AFileName));
   Result := True;
-  if (Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.inc') or (Extension = '.lpr') then
+  if (Extension = '.pas') or (Extension = '.fpr') or (Extension = '.dpr') or (Extension = '.fpk') or (Extension = '.dpk') or (Extension = '.inc') or (Extension = '.lpr') then
     AKind := skPascal
   else if Extension = '.form' then
     AKind := skForm

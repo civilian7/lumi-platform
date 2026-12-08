@@ -1,8 +1,8 @@
 ﻿unit IdePackageEditor;
 
-{ Delphi's Package Editor: a package's (.dpk) contains and requires listed; units added (a file, its folder on the
+{ Delphi's Package Editor: a package's (.fpk) contains and requires listed; units added (a file, its folder on the
   project's paths) and required packages added, either removed; the package compiled, installed, its options -
-  the .dpk written at once (an open editor of it shows the new text). The sections are read and written here as
+  the .fpk written at once (an open editor of it shows the new text). The sections are read and written here as
   text; the commands package.info, package.add and package.remove do the same with arguments. }
 
 interface
@@ -30,7 +30,7 @@ type
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
     ShellForm: Vcl.WinForms.TWinForm;
     constructor Create(AShell: Vcl.WinForms.TWinForm);
-    { the active project's package, else the open editor's .dpk; '' none }
+    { the active project's package, else the open editor's .fpk; '' none }
     function PackageFile: string;
     { the file's new text written (and given to its open editor) }
     procedure WritePackage(const AFileName, AText: string);
@@ -47,7 +47,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils, Vcl.WinControls, Vcl.Base.Forms, Vcl.Commands, Vcl.Base.Dialogs, System.JsonDataObjects, Vcl.Lang, Vcl.Panel, Vcl.Buttons, Vcl.ListBox,
-  Vcl.InputDialog, Vcl.TextEditor.CodeEditor, IdeShell, IdeStrings, IdeMenus;
+  Vcl.InputDialog, Vcl.TextEditor.CodeEditor, IdeShell, IdeStrings, IdeMenus, LumiProjectFile;
 {$ENDREGION}
 
 type
@@ -222,7 +222,7 @@ begin
   if Result <> '' then
     Exit;
 
-  if Assigned(Shell.Tabs.ActivePage) and SameText(ExtractFileExt(Shell.Tabs.ActivePage.Hint), '.dpk') then
+  if Assigned(Shell.Tabs.ActivePage) and IsPackageFileName(Shell.Tabs.ActivePage.Hint) then
     Result := Shell.Tabs.ActivePage.Hint;
 end;
 

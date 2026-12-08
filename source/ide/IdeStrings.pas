@@ -244,7 +244,7 @@ resourcestring
   SPromptMacroCount = '재생 횟수';
   SPackageEditorAddUnit = '유닛 추가(&A)...';
   SPackageEditorAddRequires = '필요 패키지 추가(&R)...';
-  SPackageEditorNone = '열린 패키지(.dpk)가 없습니다.';
+  SPackageEditorNone = '열린 패키지(.fpk)가 없습니다.';
   SPromptPackageName = '패키지 이름';
   SQuickFix = '빠른 수정(&Q)';
   SQuickFixUses = 'uses 에 %s 넣기';

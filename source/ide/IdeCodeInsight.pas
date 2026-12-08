@@ -165,7 +165,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math, System.IOUtils, System.RegularExpressions, Vcl.Base.Dialogs, Insight.XmlDoc, Insight.Docs, Vcl.FormFile, Insight.Lexer, Insight.Metrics, Vcl.Lang, Vcl.Bar, IdeShell,
-  IdeStrings, IdeMenus, IdeInsightApi;
+  IdeStrings, IdeMenus, IdeInsightApi, LumiProjectFile;
 {$ENDREGION}
 
 type
@@ -320,7 +320,7 @@ begin
     if Shell.FFolder = '' then
       Exit;
     { the project's classes and their first base (lower case), its units' used units (',a,b,') }
-    var AllFiles := Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder);
+    var AllFiles := Shell.SearchFiles('*.pas;*.fpr;*.dpr', Shell.FFolder);
     for var FileName in AllFiles do
     begin
       var Outline := Outlines.Outline(FileName, Shell.UnitText(FileName));
@@ -699,7 +699,7 @@ begin
   if AEditor = nil then
     Exit;
   AEditor.ClearD2DInlineHints;
-  if not EditorsParameterNames or not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
+  if not EditorsParameterNames or not ',.pas,.fpr,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
     Exit;
   { the project's routines with parameters: name=A, B, C }
   var Routines := TStringList.Create;
@@ -733,7 +733,7 @@ type
   end;
 begin
   Result := nil;
-  if not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
+  if not ',.pas,.fpr,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
     Exit;
   { the classes of the project (this file as it is in its editor): each one's first base, its methods }
   var TypeNames, TypeBases: TArray<string>;
@@ -996,7 +996,7 @@ begin
   AEditor.ClearD2DViewZones;
   if (AEditor = Shell.PeekHost) and (Length(Shell.PeekLines) > 0) then
     Shell.AddPeekZone(AEditor);
-  if not EditorsCodeLens or not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
+  if not EditorsCodeLens or not ',.pas,.fpr,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
     Exit;
   var Sources := Shell.ProjectArea.ProjectSources;
   var Outline := Outlines.Outline(AFileName, AEditor.Text);
@@ -1044,7 +1044,7 @@ begin
         var Page := Shell.Tabs.Pages[Index];
         if (Page.ControlCount = 0) or not (Page.Controls[0] is TCodeEditor) or (Page.Hint = '') then
           Continue;
-        if not (SameText(ExtractFileExt(Page.Hint), '.pas') or SameText(ExtractFileExt(Page.Hint), '.dpr')) then
+        if not (SameText(ExtractFileExt(Page.Hint), '.pas') or IsProgramFileName(Page.Hint)) then
           Continue;
         var Outline := Outlines.Outline(Page.Hint, TCodeEditor(Page.Controls[0]).Text);
         if Page.Controls[0] = AEditor then
@@ -2071,7 +2071,7 @@ end;
 function TIdeCodeInsight.InterfaceDiagnostics(AEditor: TCodeEditor; const AFileName: string): TArray<TDiagnostic>;
 begin
   Result := nil;
-  if not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
+  if not ',.pas,.fpr,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
     Exit;
 
   { its own outline: the cache's entry for the file may be made again from another text (the file's tab or disk,
@@ -2189,7 +2189,7 @@ begin
   { collected in locals (a closure cannot hold the results) }
   var Names: TArray<string> := nil;
   var Places: TArray<TCodePlace> := nil;
-  for var FileName in Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder) do
+  for var FileName in Shell.SearchFiles('*.pas;*.fpr;*.dpr', Shell.FFolder) do
   begin
     var Outline := Outlines.Outline(FileName, Shell.UnitText(FileName));
     var UnitLabel := '  - ' + ExtractFileName(FileName);

@@ -1,6 +1,6 @@
 unit IdeShell;
 
-{ lumiStudio's shell: the main window (TIdeShell) and what it is made of - moved out of lumiStudio.dpr,
+{ lumiStudio's shell: the main window (TIdeShell) and what it is made of - moved out of lumiStudio.fpr,
   which keeps the start and the self-check }
 
 interface
@@ -516,10 +516,10 @@ type
     function ApplyRename(const ASpots: TArray<TRenameSpot>; const AOldName, ANewName: string; AFormHandler: Boolean): Integer;
     { the comment written over a declaration (Insight.Docs), from its editor when it is open }
     function CommentAt(const AFileName: string; ALine: Integer): string;
-    { File > New > Package: a package project (Name.lumiproj, PackageN.dpk requiring rtl, rtlwin, ui) in a new
+    { File > New > Package: a package project (Name.lumiproj, PackageN.fpk requiring rtl, rtlwin, ui) in a new
       folder under AParent; the folder }
     function NewPackageIn(const AParent: string): string;
-    { the active project's package (its main a .dpk), or '' }
+    { the active project's package (its main a .fpk), or '' }
     function ActivePackageFile: string;
     { a unit into a package's contains (from another folder: that folder into the project's paths); False when
       it is there already or the package cannot be read }
@@ -997,9 +997,9 @@ const
 const
   { Source Options' languages (Delphi's Editor > Language) and their files }
   SourceLanguages: array[0..5] of string = ('Pascal', 'Form', 'CSS', 'JSON', 'Markdown', 'SQL');
-  SourceLanguageFiles: array[0..5] of string = ('.pas.dpr.dpk.inc.lpr.pp.', '.form.', '.css.', '.json.', '.md.', '.sql.');
+  SourceLanguageFiles: array[0..5] of string = ('.pas.fpr.fpk.dpr.dpk.inc.lpr.pp.', '.form.', '.css.', '.json.', '.md.', '.sql.');
 
-{ used by lumiStudio.dpr's start and self-check too }
+{ used by lumiStudio.fpr's start and self-check too }
 function UsesClause(const AUnits: array of string): string;
 { a program run to its end, without a window or a time limit: its exit code (-1 when it did not start) and its
   output, stderr after stdout when AWithErrors }
@@ -1061,8 +1061,9 @@ function EncodingName(AEncoding: TEncoding): string;
 
 const
   { the editor's highlighters by extension (a name in Highlighters, without .json) }
-  HighlighterKinds: array[0..24] of array[0..1] of string = (
-    ('.pas', 'Object Pascal'), ('.dpr', 'Object Pascal'), ('.dpk', 'Object Pascal'), ('.inc', 'Object Pascal'),
+  HighlighterKinds: array[0..26] of array[0..1] of string = (
+    ('.pas', 'Object Pascal'), ('.fpr', 'Object Pascal'), ('.fpk', 'Object Pascal'), ('.dpr', 'Object Pascal'),
+    ('.dpk', 'Object Pascal'), ('.inc', 'Object Pascal'),
     ('.lpr', 'Object Pascal'), ('.pp', 'Object Pascal'), ('.dfm', 'Delphi Form Module'), ('.css', 'CSS'),
     ('.json', 'JSON'), ('.md', 'Markdown'), ('.diff', 'Diff'), ('.patch', 'Diff'), ('.xml', 'XML'),
     ('.dproj', 'XML'), ('.html', 'HTML with Scripts'), ('.htm', 'HTML with Scripts'), ('.ini', 'INI'),
@@ -2512,7 +2513,7 @@ begin
         Exit;
       var Folder := Testing.NewTestProjectIn(ExtractFileDir(FFolder), FFolder);
       ProjectArea.AddProjectToGroup(Folder);
-      OpenFile(TPath.Combine(Folder, ExtractFileName(Folder) + '.dpr'));
+      OpenFile(TPath.Combine(Folder, ExtractFileName(Folder) + ProgramFileExtension));
     end, 'file', '', '', '', Self);
   RegisterCommand('file.new.testCase', function: string begin Result := SRes(@SNewTestCase); end,
     procedure(ACall: TCommandCall)
@@ -2838,7 +2839,7 @@ begin
       if (Names = nil) or (FFolder = '') then
         Exit;
       ACall.ResultDoc := JsonObjectOf(['name', Names[0], 'count',
-        FindInFiles('\b' + Names[0] + '\b', '*.pas;*.dpr;*.inc;*.form', FFolder, False, True, True, True)]);
+        FindInFiles('\b' + Names[0] + '\b', '*.pas;*.fpr;*.dpr;*.inc;*.form', FFolder, False, True, True, True)]);
     end, 'designer', '', '', '', Self);
   RegisterCommand('designer.copyAsCode', function: string begin Result := SRes(@SDesignerCopyAsCode); end,
     procedure(ACall: TCommandCall)
@@ -3457,7 +3458,7 @@ begin
         FindInFiles('\b' + Name + '\b', ExtractFileName(Tabs.ActivePage.Hint), ExtractFilePath(Tabs.ActivePage.Hint),
           False, True)
       else if FFolder <> '' then
-        FindInFiles('\b' + Name + '\b', '*.pas;*.dpr;*.inc;*.form', FFolder, False, True);
+        FindInFiles('\b' + Name + '\b', '*.pas;*.fpr;*.dpr;*.inc;*.form', FFolder, False, True);
     end);
 
   { the project's program file (the project file's main) }
@@ -3785,7 +3786,7 @@ begin
         OpenFolder(Folder)
       else
         ProjectArea.AddProjectToGroup(Folder);
-      OpenFile(TPath.Combine(Folder, ExtractFileName(Folder) + '.dpk'));
+      OpenFile(TPath.Combine(Folder, ExtractFileName(Folder) + PackageFileExtension));
     end);
 
   Router.Route('component.packageEditor', procedure begin PackageEditor.ShowEditor; end);
@@ -3822,8 +3823,9 @@ begin
       begin
         var Packages: TArray<string> := nil;
         for var Project in ProjectArea.GroupProjects do
-          for var Found in TDirectory.GetFiles(Project, '*.dpk') do
-            Packages := Packages + [Found];
+          for var Found in TDirectory.GetFiles(Project, '*.*') do
+            if IsPackageFileName(Found) then
+              Packages := Packages + [Found];
         if Packages = nil then
           Exit;
         var Chosen := if Length(Packages) = 1 then 0 else ChooseFrom(PlainCaption(SRes(@SCmdComponentInstall)), Packages);
@@ -4336,7 +4338,7 @@ begin
   Router.Route('edit.formatSource', procedure
     begin
       var Editor := ActiveEditor;
-      if (Editor = nil) or (Tabs.ActivePage = nil) or not ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(
+      if (Editor = nil) or (Tabs.ActivePage = nil) or not ',.pas,.fpr,.fpk,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(
         ',' + LowerCase(ExtractFileExt(Tabs.ActivePage.Hint)) + ',') then
         Exit;
       var Formatted: string;
@@ -4708,7 +4710,7 @@ end;
 function TIdeShell.FormatSources(const AFolder: string; AAsk: Boolean): TArray<Integer>;
 begin
   Result := [0, 0, 0];
-  var Sources := SearchFiles('*.pas;*.dpr;*.dpk;*.inc', AFolder);
+  var Sources := SearchFiles('*.pas;*.fpr;*.fpk;*.dpr;*.dpk;*.inc', AFolder);
   if Sources = nil then
     Exit;
   if AAsk and (Vcl.Base.Dialogs.ShowMessageBox(SRes(@SFormatProjectConfirm, [Length(Sources)]), mkConfirmation,
@@ -4751,7 +4753,7 @@ end;
 
 procedure TIdeShell.FormatOnSave(AEditor: TCodeEditor; const AFileName: string);
 begin
-  if not Options.FormatOnSave or not ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
+  if not Options.FormatOnSave or not ',.pas,.fpr,.fpk,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
     Exit;
   var Formatted: string;
   if not FormatPascalChecked(AEditor.Text, Settings.FormatOptionsFor(AFileName), Formatted) then
@@ -4816,7 +4818,7 @@ begin
     ToDoList.Items.Clear;
     if FFolder = '' then
       Exit;
-    for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
+    for var FileName in SearchFiles('*.pas;*.fpr;*.dpr', FFolder) do
     begin
       var Lines := UnitText(FileName).Replace(#13#10, #10).Split([#10]);
       for var Index := 0 to High(Lines) do
@@ -5063,7 +5065,7 @@ end;
 function IsSourceFile(const AFileName: string): Boolean;
 begin
   var Ext := LowerCase(ExtractFileExt(AFileName));
-  Result := (Ext = '.pas') or (Ext = '.dpr') or (Ext = '.dpk') or (Ext = '.inc') or (Ext = '.form') or (Ext = '.dfm') or
+  Result := (Ext = '.pas') or (Ext = '.fpr') or (Ext = '.dpr') or (Ext = '.fpk') or (Ext = '.dpk') or (Ext = '.inc') or (Ext = '.form') or (Ext = '.dfm') or
     (Ext = '.rc') or (Ext = '.res') or (Ext = '.groupproj') or IsProjectFileName(AFileName);
 end;
 
@@ -5382,7 +5384,7 @@ begin
     Exit;
   { the IDE's own kinds in the IDE; anything else in its own program }
   var Extension := LowerCase(ExtractFileExt(ANode.Hint));
-  if (Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.inc') or (Extension = '.form') or
+  if (Extension = '.pas') or (Extension = '.fpr') or (Extension = '.dpr') or (Extension = '.fpk') or (Extension = '.dpk') or (Extension = '.inc') or (Extension = '.form') or
     (Extension = '.json') or (Extension = '.css') or (Extension = '.md') or (Extension = '.txt') or (Extension = '.diff') then
     OpenFile(ANode.Hint)
   else
@@ -5394,7 +5396,7 @@ begin
   ClassTree.RootNodes.Clear;
   if FFolder = '' then
     Exit;
-  for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
+  for var FileName in SearchFiles('*.pas;*.fpr;*.dpr', FFolder) do
   begin
     var Outline := CodeInsight.Outlines.Outline(FileName, UnitText(FileName));
     var UnitNode: TTreeNode := nil;
@@ -5731,9 +5733,9 @@ end;
 function ProjectFileIcon(const AFileName: string): string;
 begin
   var Extension := LowerCase(ExtractFileExt(AFileName));
-  if Extension = '.dpk' then
+  if (Extension = '.fpk') or (Extension = '.dpk') then
     Result := 'project-package'
-  else if Extension = '.dpr' then
+  else if (Extension = '.fpr') or (Extension = '.dpr') then
     Result := 'project-app'
   else if Extension = '.form' then
     Result := 'project-form'
@@ -5747,7 +5749,7 @@ begin
     Result := 'file';
 end;
 
-{ a project's icon: a package (its main file a .dpk, or .lumiproj "package") or a program }
+{ a project's icon: a package (its main file a .fpk, or .lumiproj "package") or a program }
 function ProjectIconOf(const AFolder: string): string;
 begin
   Result := 'project-app';
@@ -5758,7 +5760,7 @@ begin
   if Doc = nil then
     Exit;
   try
-    if SameText(ExtractFileExt(Doc.S['main']), '.dpk') or Doc.Contains('package') then
+    if IsPackageFileName(Doc.S['main']) or Doc.Contains('package') then
       Result := 'project-package';
   finally
     Doc.Free;
@@ -5774,14 +5776,14 @@ procedure TIdeShell.FillProjectTree;
     if not DirectoryExists(AFolder) then
       Exit;
     var Programs, Units, Forms, Others: TArray<string>;
-    { the program (.lumiproj "main", a .dpr or a .pas) is the project itself: Project > View Source }
+    { the program (.lumiproj "main", a .fpr or a .pas) is the project itself: Project > View Source }
     var MainName := ProjectArea.ReadProjectSetting(AFolder, 'main');
     for var FileName in TDirectory.GetFiles(AFolder) do
     begin
       if (MainName <> '') and SameText(ExtractFileName(FileName), ExtractFileName(MainName)) then
         Continue;
       var Extension := LowerCase(ExtractFileExt(FileName));
-      if (Extension = '.dpr') or (Extension = '.dpk') then
+      if (Extension = '.fpr') or (Extension = '.dpr') or (Extension = '.fpk') or (Extension = '.dpk') then
         Programs := Programs + [FileName]
       else if Extension = '.pas' then
         Units := Units + [FileName]
@@ -6458,7 +6460,7 @@ begin
   for var Index := 0 to Tabs.PageCount - 1 do
     if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] = AEditor) then
       FileName := Tabs.Pages[Index].Hint;
-  var IsPascal := ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(',' + LowerCase(ExtractFileExt(FileName)) + ',');
+  var IsPascal := ',.pas,.fpr,.fpk,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(',' + LowerCase(ExtractFileExt(FileName)) + ',');
   { a name twice at least; Pascal's names (the case does not count), not its reserved words' }
   if IsPascal and (Word <> '') and (Length(Text) < 2000000) then
   begin
@@ -7376,7 +7378,7 @@ begin
     begin
       var Text := UnitText(FileName);
       var Extension := LowerCase(ExtractFileExt(FileName));
-      var IsPascal := (Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.inc');
+      var IsPascal := (Extension = '.pas') or (Extension = '.fpr') or (Extension = '.dpr') or (Extension = '.fpk') or (Extension = '.dpk') or (Extension = '.inc');
       { the comments or strings skipped: searched in the text with them blanked, the line shown as it is }
       var Searched := if IsPascal and (ASkipComments or ASkipStrings) then MaskPascal(Text, ASkipComments, ASkipStrings)
         else Text;
@@ -7480,7 +7482,7 @@ begin
     MaskLabel.SetBounds(12, 70, 400, 20);
     var Masks := TEdit.Create(Dialog);
     Masks.Parent := Dialog;
-    Masks.Text := '*.pas;*.dpr;*.form';
+    Masks.Text := '*.pas;*.fpr;*.dpr;*.form';
     Masks.SetBounds(12, 92, 400, 28);
     var CaseSensitive := TCheckBox.Create(Dialog);
     CaseSensitive.Parent := Dialog;
@@ -7533,7 +7535,7 @@ begin
     Log(SRes(@SSpellUnavailable, [Spell.Languages]));
     Exit;
   end;
-  for var FileName in SearchFiles('*.pas;*.dpr;*.dpk;*.inc;*.form;*.md;*.txt', AFolder) do
+  for var FileName in SearchFiles('*.pas;*.fpr;*.fpk;*.dpr;*.dpk;*.inc;*.form;*.md;*.txt', AFolder) do
   begin
     var Kind: TSpellKind;
     if not SpellKindOf(FileName, Kind) then
@@ -7583,7 +7585,7 @@ end;
 function TIdeShell.SourceSearchFiles(AScope: Integer; const AFolder: string): TArray<string>;
 begin
   Result := nil;
-  var Masks := '*.pas;*.dpr;*.dpk';
+  var Masks := '*.pas;*.fpr;*.fpk;*.dpr;*.dpk';
   case AScope of
     0:
       if FFolder <> '' then
@@ -7596,7 +7598,7 @@ begin
       for var Index := 0 to Tabs.PageCount - 1 do
       begin
         var Extension := LowerCase(ExtractFileExt(Tabs.Pages[Index].Hint));
-        if (Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') then
+        if (Extension = '.pas') or (Extension = '.fpr') or (Extension = '.dpr') or (Extension = '.fpk') or (Extension = '.dpk') then
           Result := Result + [Tabs.Pages[Index].Hint];
       end;
     3:
@@ -10750,9 +10752,9 @@ begin
     Preview.OnLinkHover := MarkdownLinkHover;
     Preview.OnContextMenu := MarkdownContextMenu;
   end;
-  if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
+  if SameText(ExtractFileExt(AFileName), '.pas') or IsProgramFileName(AFileName) then
     Result.OnCustomTokenAttribute := EditorTokenColor;
-  if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
+  if SameText(ExtractFileExt(AFileName), '.pas') or IsProgramFileName(AFileName) then
   begin
     var Bar := TNavBar.Create(Self);
     Bar.Shell := Self;
@@ -11091,8 +11093,8 @@ begin
   var Name := 'Project' + IntToStr(Number);
   var Folder := TPath.Combine(Parent, Name);
   ForceDirectories(Folder);
-  TFile.WriteAllText(NewProjectFileOf(Folder, Name), ProjectArea.NewProjectSettings(Name + '.dpr') + sLineBreak, TEncoding.UTF8);
-  Result := TPath.Combine(Folder, Name + '.dpr');
+  TFile.WriteAllText(NewProjectFileOf(Folder, Name), ProjectArea.NewProjectSettings(Name + ProgramFileExtension) + sLineBreak, TEncoding.UTF8);
+  Result := TPath.Combine(Folder, Name + ProgramFileExtension);
   WriteSourceFile(Result,
     'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE CONSOLE}' + sLineBreak + sLineBreak +
     'uses' + sLineBreak + '  SysUtils;' + sLineBreak + sLineBreak +
@@ -11128,8 +11130,8 @@ begin
   var Name := 'Project' + IntToStr(Number);
   var Folder := TPath.Combine(Parent, Name);
   ForceDirectories(Folder);
-  TFile.WriteAllText(NewProjectFileOf(Folder, Name), ProjectArea.NewProjectSettings(Name + '.dpr') + sLineBreak, TEncoding.UTF8);
-  WriteSourceFile(TPath.Combine(Folder, Name + '.dpr'),
+  TFile.WriteAllText(NewProjectFileOf(Folder, Name), ProjectArea.NewProjectSettings(Name + ProgramFileExtension) + sLineBreak, TEncoding.UTF8);
+  WriteSourceFile(TPath.Combine(Folder, Name + ProgramFileExtension),
     'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE GUI}' + sLineBreak + sLineBreak +
     'uses' + sLineBreak + '  Vcl.Base.Forms;' + sLineBreak + sLineBreak +
     'begin' + sLineBreak + '  Application.Initialize;' + sLineBreak + '  Application.Run;' + sLineBreak + 'end.' + sLineBreak);
@@ -11138,7 +11140,7 @@ begin
   OpenFolder(Folder);
   { its first form (in the program's uses), made the main one }
   FormDesigner.NewForm;
-  var Program_ := TPath.Combine(Folder, Name + '.dpr');
+  var Program_ := TPath.Combine(Folder, Name + ProgramFileExtension);
   var Text := TFile.ReadAllText(Program_, TEncoding.UTF8);
   Text := Text.Replace('  Application.Run;', '  Application.CreateForm(TForm1, Form1Instance);' + sLineBreak + '  Application.Run;');
   TFile.WriteAllText(Program_, Text, TEncoding.UTF8);
@@ -12320,7 +12322,7 @@ begin
   Result := '';
   if FFolder = '' then
     Exit;
-  var Files := SearchFiles('*.pas;*.dpr', FFolder);
+  var Files := SearchFiles('*.pas;*.fpr;*.dpr', FFolder);
   if not AUnits then
   begin
     var Parsed: TArray<TOutline> := nil;
@@ -12417,8 +12419,8 @@ begin
   var Name := 'Package' + IntToStr(Number);
   Result := TPath.Combine(AParent, Name);
   ForceDirectories(Result);
-  TFile.WriteAllText(NewProjectFileOf(Result, Name), '{ "main": "' + Name + '.dpk" }' + sLineBreak, TEncoding.UTF8);
-  TFile.WriteAllText(TPath.Combine(Result, Name + '.dpk'), 'package ' + Name + ';' + sLineBreak + sLineBreak + '{$I package.inc}' +
+  TFile.WriteAllText(NewProjectFileOf(Result, Name), '{ "main": "' + Name + '.fpk" }' + sLineBreak, TEncoding.UTF8);
+  TFile.WriteAllText(TPath.Combine(Result, Name + PackageFileExtension), 'package ' + Name + ';' + sLineBreak + sLineBreak + '{$I package.inc}' +
     sLineBreak + sLineBreak + 'requires' + sLineBreak + '  rtl,' + sLineBreak + '  rtlwin,' + sLineBreak + '  vcl;' + sLineBreak +
     sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
 end;
@@ -12426,7 +12428,7 @@ end;
 function TIdeShell.ActivePackageFile: string;
 begin
   Result := ProjectArea.ProjectMainFile;
-  if not SameText(ExtractFileExt(Result), '.dpk') then
+  if not IsPackageFileName(Result) then
     Result := '';
 end;
 
@@ -13564,7 +13566,7 @@ begin
   end;
   { the project's files }
   if (FFolder <> '') and Shown('files') then
-    for var FileName in SearchFiles('*.pas;*.dpr;*.form;*.css;*' + ProjectFileExtension, FFolder) do
+    for var FileName in SearchFiles('*.pas;*.fpr;*.dpr;*.form;*.css;*' + ProjectFileExtension, FFolder) do
     begin
       Entry.Text := ExtractFileName(FileName) + '  - ' + SRes(@SInsightFile);
       Entry.Kind := ikFile;

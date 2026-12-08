@@ -14,7 +14,7 @@ unit System.Internal.SharedTypes;
 
 { FPC's Types took these from the windows unit on Windows. In the platform the
   Windows API is the windows package below the RTL (System, this unit and the
-  Win32.* bindings, source\rtl\win32\windows.dpk), and the rtl package above it
+  Win32.* bindings, source\rtl\win32\windows.fpk), and the rtl package above it
   holds what does not depend on the system: so these depend on System alone,
   and Types, windows and Win32.* alias them - a TRect is one type wherever it
   comes from, as Delphi's System.Types.TRect is the one Winapi.Windows takes. }

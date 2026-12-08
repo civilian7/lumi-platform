@@ -2,7 +2,7 @@
 ///   로그 중계 — 이 프로세스의 로그(<c>TLog</c>)를 이름 있는 파이프로 로그뷰어 앱에 실시간으로 보낸다.
 /// </summary>
 /// <remarks>
-///   <para>앱은 <c>.dpr</c> 에서 한 줄로 켠다: <c>TLogRelay.Install;</c>. 뷰어는 <c>SCLogRelayPipeName</c> 으로
+///   <para>앱은 <c>.fpr</c> 에서 한 줄로 켠다: <c>TLogRelay.Install;</c>. 뷰어는 <c>SCLogRelayPipeName</c> 으로
 ///   <c>TIpcPipeServer</c> 를 열고 메시지(JSON)를 받는다. 여러 앱이 한 뷰어에 연결된다.</para>
 ///   <para>메시지: 처음 연결할 때 <c>{"type":"hello","app","pid","exe"}</c>, 그 뒤 로그를 묶어
 ///   <c>{"type":"batch","dropped"(앞 묶음 뒤 넘쳐 버린 건수),"items":[로그…]}</c>. 로그 한 건은

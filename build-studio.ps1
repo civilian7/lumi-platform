@@ -1,5 +1,5 @@
 param(
-  # the program to build: lumiStudio by default, or an SC pilot (tests\sc\PilotDemo*.dpr)
+  # the program to build: lumiStudio by default, or an SC pilot (tests\sc\PilotDemo*.fpr)
   [string]$Program,
   # where the units and the program go (lumiStudio: lib\win64\studio, then bin\lumiStudio.exe)
   [string]$Out,
@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
 $Toolchain = if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { 'E:\ide\MoonCompiler\toolchain' }
 $Studio = -not $Program
-if ($Studio) { $Program = Join-Path $Root 'source\ide\lumiStudio.dpr' }
+if ($Studio) { $Program = Join-Path $Root 'source\ide\lumiStudio.fpr' }
 if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else { Join-Path $Root ('out\studio-' + [IO.Path]::GetFileNameWithoutExtension($Program)) } }
 
 $roots = @('vcl', 'system', 'net', 'data', 'rtl', 'ToolsAPI', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
@@ -68,7 +68,7 @@ if ($Packages) {
     # (lumi lib) and their sources beside the IDE's below - found first, they would be compiled again here
     @("-Fu$lib") + ($pkgPaths | ForEach-Object { "-Fu$_"; "-Fi$_" }) + @("-Fi$(Join-Path $Root 'source')", "-Fp$Out", "-FU$Out", "-FE$Out", '-vq')
   $studioPackages = @(
-    @{ Name = 'idectrls'; File = 'source\ide\controls\idectrls.dpk'; Base = '160000000' })
+    @{ Name = 'idectrls'; File = 'source\ide\controls\idectrls.fpk'; Base = '160000000' })
   # the contained units in one compiler run, then each package: separate runs rebuild a shared unit
   # after another was compiled against it (docs\compiler-backlog.md)
   $contained = foreach ($p in $studioPackages) {
@@ -149,7 +149,7 @@ if ($Studio) {
     $pkgArgs = @('-n', "@$(Join-Path $lib 'base.cfg')", "@$(Join-Path $Root 'platform.cfg')", "@$(Join-Path $lib 'packages.cfg')",
       "-Fu$(Join-Path $Root 'tests\designpkg')", "-Fu$lib", "-Fi$(Join-Path $Root 'source')", "-FU$testPkg", "-FE$testPkg", '-vq')
     $pkgLog = @(& $Ppc @pkgArgs (Join-Path $Root 'tests\designpkg\CheckLamp.pas') 2>&1) +
-      @(& $Ppc @pkgArgs '-WB170000000' '-Xg' (Join-Path $Root 'tests\designpkg\checkpkg.dpk') 2>&1)
+      @(& $Ppc @pkgArgs '-WB170000000' '-Xg' (Join-Path $Root 'tests\designpkg\checkpkg.fpk') 2>&1)
     if ($pkgLog | Select-String -Pattern '(Error|Fatal):') { $pkgLog | Select-String -Pattern '(Error|Fatal):' | Select-Object -First 5 | ForEach-Object { "designpkg: $($_.Line)" } }
   }
   Copy-Item (Join-Path $Root 'third_party\win64\*.dll') $Bin -Force

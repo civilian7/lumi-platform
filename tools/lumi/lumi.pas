@@ -1241,7 +1241,7 @@ begin
   end;
 end;
 
-{ the RTL units in rtl.dpk that programs use by name (not windows, messages: the Win32.* bindings are those),
+{ the RTL units in rtl.fpk that programs use by name (not windows, messages: the Win32.* bindings are those),
   from the platform's RTL sources (source\rtl: sys\System.SysUtils.pas, ...), under the names the
   platform's code writes }
 procedure IndexRtl(AOut: TStrings);
@@ -1318,7 +1318,7 @@ begin
   Result := Length(Missing) = 0;
 end;
 
-{ The units a package (.dpk) contains, in its order. }
+{ The units a package (.fpk) contains, in its order. }
 function PackageUnits(const ADpk: string): TStringArray;
 begin
   Result := nil;
@@ -1374,7 +1374,7 @@ function PlatformDpk(const APackage: string): string;
 begin
   for var Folder in ['rtl', 'net', 'vcl', 'testing'] do
   begin
-    Result := PlatformDir + 'source\' + Folder + '\' + APackage + '.dpk';
+    Result := PlatformDir + 'source\' + Folder + '\' + APackage + '.fpk';
     if FileExists(Result) then
       Exit;
   end;
@@ -1429,7 +1429,7 @@ begin
   end;
 end;
 
-{ the design-time packages: one per run-time package with components (source\vcl\dcl*.dpk, written by
+{ the design-time packages: one per run-time package with components (source\vcl\dcl*.fpk, written by
   tools\dcl\gen_dcl.py), loaded by a design host (the IDE, lumidesign), never copied next to an application }
 function DesignPackages: TStringArray;
 var
@@ -1439,7 +1439,7 @@ begin
   var Names := TStringList.Create;
   try
     Names.Sorted := True;
-    if FindFirst(PlatformDir + 'source\vcl\dcl*.dpk', faAnyFile, SR) = 0 then
+    if FindFirst(PlatformDir + 'source\vcl\dcl*.fpk', faAnyFile, SR) = 0 then
     try
       repeat
         Names.Add(ChangeFileExt(SR.Name, ''));
@@ -1455,7 +1455,7 @@ begin
 end;
 
 { The visual library an application links: vcl (the base, with the IDE's ToolsAPI), vclctrls, vclgrid, vcldb (the data-aware
-  controls, Vcl.DataWindow, Lumi), the text editor's and Lottie (source\vcl\*.dpk; tools\splitsc\layers.py lays them
+  controls, Vcl.DataWindow, Lumi), the text editor's and Lottie (source\vcl\*.fpk; tools\splitsc\layers.py lays them
   out), built with the
   library's profile (source\vcl\vcl.cfg) as build-studio builds the IDE's: the contained units in one compiler run,
   then each package (separate runs rebuild a shared unit after another was compiled against it -
@@ -1473,7 +1473,7 @@ const
 begin
   var EditorUnits: TStringArray := nil;
   for var Editor in EditorPackages do
-    EditorUnits := EditorUnits + PackageUnits(PlatformDir + 'source\vcl\' + Editor.Name + '.dpk');
+    EditorUnits := EditorUnits + PackageUnits(PlatformDir + 'source\vcl\' + Editor.Name + '.fpk');
   { line tables only, in a file of its own (as rtl.cfg for the RTL): the error window's file and line. Full DWARF
     does not link a package holding a threadvar (docs\compiler-backlog.md, FPC_THREADVAR_RELOCATE) }
   var Profile: TStringArray := ['@' + PlatformDir + 'source\net\net.cfg', '-gw3', '-goDWARFLINETABLESONLY', '-Xg'];
@@ -1492,10 +1492,10 @@ begin
   var Paths: TStringArray := [LibDir, PlatformDir + 'tools\common'] + SourceTree(PlatformDir + 'source\vcl') +
     [PlatformDir + 'source\system', PlatformDir + 'source\data', PlatformDir + 'source\net',
     PlatformDir + 'source\ToolsAPI'];
-  var Contained: TStringArray := PackageUnits(PlatformDir + 'source\vcl\vcl.dpk') +
-    PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk') + PackageUnits(PlatformDir + 'source\vcl\vclgrid.dpk') +
-    PackageUnits(PlatformDir + 'source\vcl\vcldb.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.dpk') +
-    PackageUnits(PlatformDir + 'source\vcl\vclx.dpk') + EditorUnits;
+  var Contained: TStringArray := PackageUnits(PlatformDir + 'source\vcl\vcl.fpk') +
+    PackageUnits(PlatformDir + 'source\vcl\vclctrls.fpk') + PackageUnits(PlatformDir + 'source\vcl\vclgrid.fpk') +
+    PackageUnits(PlatformDir + 'source\vcl\vcldb.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.fpk') +
+    PackageUnits(PlatformDir + 'source\vcl\vclx.fpk') + EditorUnits;
   var Driver := LibDir + 'controls_all.pas';
   with TStringList.Create do
   try
@@ -1517,29 +1517,29 @@ begin
 
   Result := Compile(Driver, Profile, LibDir, LibDir, Paths, False);
   if Result then
-    Result := Compile(PlatformDir + 'source\vcl\vcl.dpk', ['-WB120000000'] + Profile, LibDir, LibDir, Paths, False);
+    Result := Compile(PlatformDir + 'source\vcl\vcl.fpk', ['-WB120000000'] + Profile, LibDir, LibDir, Paths, False);
   if Result then
-    Result := Compile(PlatformDir + 'source\vcl\vclctrls.dpk', ['-WB148000000'] + Profile, LibDir, LibDir, Paths,
+    Result := Compile(PlatformDir + 'source\vcl\vclctrls.fpk', ['-WB148000000'] + Profile, LibDir, LibDir, Paths,
       False);
   { the grid and the tree list, with what only they use (filters, change tracking, export ...) }
   if Result then
-    Result := Compile(PlatformDir + 'source\vcl\vclgrid.dpk', ['-WB170000000'] + Profile, LibDir, LibDir, Paths, False);
+    Result := Compile(PlatformDir + 'source\vcl\vclgrid.fpk', ['-WB170000000'] + Profile, LibDir, LibDir, Paths, False);
   { the data-aware controls (Delphi's vcldb) }
   if Result then
-    Result := Compile(PlatformDir + 'source\vcl\vcldb.dpk', ['-WB130000000'] + Profile, LibDir, LibDir, Paths, False);
+    Result := Compile(PlatformDir + 'source\vcl\vcldb.fpk', ['-WB130000000'] + Profile, LibDir, LibDir, Paths, False);
   { the text editor by what it does (source\vcl\TextEditor\Core, Code, Diff, Sql, Markdown, Db): an application requires
     what it uses }
   for var Editor in EditorPackages do
     if Result then
-      Result := Compile(PlatformDir + 'source\vcl\' + Editor.Name + '.dpk', ['-WB' + Editor.Base] + Profile, LibDir,
+      Result := Compile(PlatformDir + 'source\vcl\' + Editor.Name + '.fpk', ['-WB' + Editor.Base] + Profile, LibDir,
         LibDir, Paths, False);
   { Lottie on its own (a native library of its own, sc_thorvg.dll): only an application that uses it requires it }
   if Result then
-    Result := Compile(PlatformDir + 'source\vcl\vcllottie.dpk', ['-WB14C000000'] + Profile, LibDir, LibDir, Paths,
+    Result := Compile(PlatformDir + 'source\vcl\vcllottie.fpk', ['-WB14C000000'] + Profile, LibDir, LibDir, Paths,
       False);
   { the rest of the components (docking, the inspector, viewers, dialogs ...): the IDE's and an application's }
   if Result then
-    Result := Compile(PlatformDir + 'source\vcl\vclx.dpk', ['-WB150000000'] + Profile, LibDir, LibDir, Paths, False);
+    Result := Compile(PlatformDir + 'source\vcl\vclx.fpk', ['-WB150000000'] + Profile, LibDir, LibDir, Paths, False);
   DeleteFile(Driver);
 end;
 
@@ -1556,7 +1556,7 @@ begin
   Win32Dir := PlatformDir + 'source\rtl\win32';
   DataDir := PlatformDir + 'source\data';
   RtlDir := PlatformDir + 'source\rtl';
-  { the design-time units of the visual library (dcl*.dpk) are with it in source\vcl }
+  { the design-time units of the visual library (dcl*.fpk) are with it in source\vcl }
   DesignDir := PlatformDir + 'source\vcl';
   ToolsApiDir := PlatformDir + 'source\ToolsAPI';
   NetDir := PlatformDir + 'source\net';
@@ -1578,14 +1578,14 @@ begin
     Delphi-named wrapper (Winapi.Windows, source\rtl\win) }
   { Winapi.Windows (and the other Winapi.* units FPC's units use in place of its windows unit) were built with
     the RTL above, in lib\win64\rtl: built again here they would be a second unit of the same name }
-  Result := Compile(RtlDir + '\rtlwin.dpk', ['-WB104000000', '-Xg'], LibDir, LibDir, [LibDir, RtlDir], False);
+  Result := Compile(RtlDir + '\rtlwin.fpk', ['-WB104000000', '-Xg'], LibDir, LibDir, [LibDir, RtlDir], False);
   if not Result then
     Exit;
   { order: contained units without -FP, then the package, then the next one }
-  { the platform's JSON and HTTP (source\net, rtl.dpk's units after the RTL's) and the Delphi-named
+  { the platform's JSON and HTTP (source\net, rtl.fpk's units after the RTL's) and the Delphi-named
     Windows units they use (source\rtl\win); SC's sources name the RTL as Delphi does: net.cfg }
-  { (and the platform's own units beside rtl.dpk) }
-  for U in PackageUnits(RtlDir + '\rtl.dpk') do
+  { (and the platform's own units beside rtl.fpk) }
+  for U in PackageUnits(RtlDir + '\rtl.fpk') do
     if Result and not FileExists(LibDir + 'rtl\' + U + '.ppu') then
       { (the platform's System.* beside them: source\system holds the visual library's too) }
       for var Dir in [NetDir, PlatformDir + 'source\system', RtlDir] do
@@ -1596,41 +1596,41 @@ begin
           Break;
         end;
   if Result then
-    Result := Compile(RtlDir + '\rtl.dpk', ['-WB110000000', '-Xg', '@' + NetDir + '\net.cfg'],
+    Result := Compile(RtlDir + '\rtl.fpk', ['-WB110000000', '-Xg', '@' + NetDir + '\net.cfg'],
       LibDir, LibDir, [LibDir, NetDir, PlatformDir + 'source\system', RtlDir], False);
   { the database runtime (Delphi's dbrtl): the Data.* units of source\rtl\data, built with the RTL above }
   if Result then
-    Result := Compile(RtlDir + '\dbrtl.dpk', ['-WB118000000', '-Xg'], LibDir, LibDir, [LibDir, RtlDir], False);
+    Result := Compile(RtlDir + '\dbrtl.fpk', ['-WB118000000', '-Xg'], LibDir, LibDir, [LibDir, RtlDir], False);
   { HTTP (source\net: Net.Http.*, Net.HttpServer* over sc_http.dll / sc_httpserver.dll), out of the rtl: its units
     with net.cfg, then the package }
-  for U in PackageUnits(NetDir + '\net.dpk') do
+  for U in PackageUnits(NetDir + '\net.fpk') do
     if Result then
       Result := Compile(NetDir + '\' + U + '.pas', ['@' + NetDir + '\net.cfg'], LibDir, LibDir,
         [NetDir, PlatformDir + 'source\system', RtlDir, LibDir], False);
   if Result then
-    Result := Compile(NetDir + '\net.dpk', ['-WB11C000000', '-Xg', '@' + NetDir + '\net.cfg'], LibDir, LibDir,
+    Result := Compile(NetDir + '\net.fpk', ['-WB11C000000', '-Xg', '@' + NetDir + '\net.cfg'], LibDir, LibDir,
       [LibDir, NetDir, PlatformDir + 'source\system', RtlDir], False);
   { the visual library: ui (the base), data, controls }
   if Result then
     Result := BuildControls;
   { unit tests: fpcunit's units (source\testing, in FPC's own modes) and the runner, then their package }
-  for U in PackageUnits(TestingDir + '\testing.dpk') do
+  for U in PackageUnits(TestingDir + '\testing.fpk') do
     if Result then
       Result := Compile(TestingDir + '\' + U + IfThen(FileExists(TestingDir + '\' + U + '.pp'), '.pp', '.pas'), [],
         LibDir, LibDir, [TestingDir, LibDir], False);
   if Result then
-    Result := Compile(TestingDir + '\testing.dpk', ['-WB138000000', '-Xg'], LibDir, LibDir, [TestingDir, LibDir], False);
+    Result := Compile(TestingDir + '\testing.fpk', ['-WB138000000', '-Xg'], LibDir, LibDir, [TestingDir, LibDir], False);
   { design time: each run-time package's registration for a design host's palette, its units then the package
     (image bases from 180000000 up, 16 MB apart) }
   var DesignBase: Int64 := $180000000;
   for P in DesignPackages do
   begin
-    for U in PackageUnits(DesignDir + '\' + P + '.dpk') do
+    for U in PackageUnits(DesignDir + '\' + P + '.fpk') do
       if Result then
         Result := Compile(DesignDir + '\' + U + '.pas', ['-gw3', '-goDWARFLINETABLESONLY'], LibDir, LibDir,
           [LibDir, DesignDir], False);
     if Result then
-      Result := Compile(DesignDir + '\' + P + '.dpk', ['-WB' + IntToHex(DesignBase, 9), '-gw3', '-goDWARFLINETABLESONLY',
+      Result := Compile(DesignDir + '\' + P + '.fpk', ['-WB' + IntToHex(DesignBase, 9), '-gw3', '-goDWARFLINETABLESONLY',
         '-Xg'], LibDir, LibDir, [LibDir, DesignDir], False);
     Inc(DesignBase, $1000000);
   end;
@@ -1660,16 +1660,16 @@ begin
     var ScDirs := SourceTree(PlatformDir + 'source\vcl') + [PlatformDir + 'source\data', PlatformDir + 'source\net',
       PlatformDir + 'source\system'];
     var NetUnits: TStringArray := nil;
-    for var RtlUnit in PackageUnits(PlatformDir + 'source\rtl\rtl.dpk') do
+    for var RtlUnit in PackageUnits(PlatformDir + 'source\rtl\rtl.fpk') do
       if FileExists(PlatformDir + 'source\net\' + RtlUnit + '.pas') or
         FileExists(PlatformDir + 'source\system\' + RtlUnit + '.pas') then
         NetUnits := NetUnits + [RtlUnit];
-    for var ScUnit in PackageUnits(PlatformDir + 'source\vcl\vcl.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcldb.dpk') +
-      PackageUnits(PlatformDir + 'source\vcl\vclgrid.dpk') +
-      PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.dpk') +
-      PackageUnits(PlatformDir + 'source\vcl\vcleditor.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorcode.dpk') +
-      PackageUnits(PlatformDir + 'source\vcl\vcleditordiff.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorsql.dpk') +
-      PackageUnits(PlatformDir + 'source\vcl\vcleditormd.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditordb.dpk') +
+    for var ScUnit in PackageUnits(PlatformDir + 'source\vcl\vcl.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcldb.fpk') +
+      PackageUnits(PlatformDir + 'source\vcl\vclgrid.fpk') +
+      PackageUnits(PlatformDir + 'source\vcl\vclctrls.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.fpk') +
+      PackageUnits(PlatformDir + 'source\vcl\vcleditor.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorcode.fpk') +
+      PackageUnits(PlatformDir + 'source\vcl\vcleditordiff.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorsql.fpk') +
+      PackageUnits(PlatformDir + 'source\vcl\vcleditormd.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditordb.fpk') +
       NetUnits do
       for var ScDir in ScDirs do
         if FileExists(ScDir + '\' + ScUnit + '.pas') then
@@ -2865,7 +2865,7 @@ var
 begin
   Main := ProjectDir + JStr(Project, 'main');
   OutputExe := OutDir + ChangeFileExt(ExtractFileName(Main), '.exe');
-  { a library (an IDE plugin, say) makes a .dll; a package (a .dpk: components for the IDE) a .fpl }
+  { a library (an IDE plugin, say) makes a .dll; a package (a .fpk: components for the IDE) a .fpl }
   var IsPackage := False;
   var MainText := TStringList.Create;
   try

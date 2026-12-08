@@ -27,7 +27,7 @@ appdata.mkdir(parents=True)
 project = work / 'Project1'
 project.mkdir()
 sample = root.parent / 'samples' / 'Project1'
-for name in ('Project1.lumiproj', 'Project1.dpr', 'Form1.pas', 'Form1.form'):
+for name in ('Project1.lumiproj', 'Project1.fpr', 'Form1.pas', 'Form1.form'):
     shutil.copy(sample / name, project / name)
 notes = project / 'Notes.pas'
 notes.write_text('unit Notes;\n\ninterface\n\n// TODO: first\n\nimplementation\n\n{ todo second }\n\nend.\n',

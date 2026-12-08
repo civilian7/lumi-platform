@@ -799,7 +799,7 @@ begin
 
   // 주의: TDirectory.CreateDirectory 는 실패를 예외로 알린다. 이 함수는 Run 의 모든
   //   모드가 지나는 길목이고 Run 에는 except 가 없다(try..finally 뿐) — 여기서
-  //   예외가 새면 --status·--list 처럼 폴더가 필요하지도 않은 명령까지 .dpr 로
+  //   예외가 새면 --status·--list 처럼 폴더가 필요하지도 않은 명령까지 .fpr 로
   //   빠져나가 종료 코드 없이 예외 대화상자가 뜬다. 서비스 모드라면 그 대화상자를
   //   아무도 닫을 수 없다. 그래서 로그만 남기고 계속 간다.
   var LDataDirOk := True;

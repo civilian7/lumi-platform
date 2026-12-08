@@ -74,7 +74,7 @@
           },
           "masks": {
             "type": "string",
-            "description": "*.pas;*.dpr;*.form;*.inc by default"
+            "description": "*.pas;*.fpr;*.form;*.inc by default"
           },
           "folder": {
             "type": "string",

@@ -1,5 +1,5 @@
 param([string[]]$Only, [switch]$KeepOutput)
-# Build and run every SC pilot (tests\sc\PilotDemo*.dpr) and lumiStudio's self-check unattended:
+# Build and run every SC pilot (tests\sc\PilotDemo*.fpr) and lumiStudio's self-check unattended:
 # each checks itself (exit code, FAIL lines) and paints its window into a bitmap; a blank bitmap
 # (one color) also fails - a pilot can pass its own checks while nothing is drawn. One line per
 # program and a summary; exit code 1 when any fails.
@@ -32,7 +32,7 @@ function Test-Imports([string]$Exe) {
     }
   }
 }
-$pilots = @(Get-ChildItem $PSScriptRoot -Filter '*.dpr' | Sort-Object Name) + @(Get-Item (Join-Path $Root 'source\ide\lumiStudio.dpr'))
+$pilots = @(Get-ChildItem $PSScriptRoot -Filter '*.fpr' | Sort-Object Name) + @(Get-Item (Join-Path $Root 'source\ide\lumiStudio.fpr'))
 if ($Only) { $pilots = $pilots | Where-Object { $Only -contains $_.BaseName } }
 # every run's output (builds, the IDE self-check's projects) in the project's out\pilots, not %TEMP%
 $PilotsOut = Join-Path $Root 'out\pilots'

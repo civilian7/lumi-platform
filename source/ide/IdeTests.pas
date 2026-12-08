@@ -115,9 +115,9 @@ begin
   if ATested <> '' then
     Paths := Paths + ', ' + JsonQuote(ExcludeTrailingPathDelimiter(ExtractRelativePath(IncludeTrailingPathDelimiter(Result),
       IncludeTrailingPathDelimiter(ATested))));
-  TFile.WriteAllText(NewProjectFileOf(Result, Name), '{ "main": "' + Name + '.dpr", "paths": [' + Paths + '] }' + sLineBreak,
+  TFile.WriteAllText(NewProjectFileOf(Result, Name), '{ "main": "' + Name + ProgramFileExtension + '", "paths": [' + Paths + '] }' + sLineBreak,
     TEncoding.UTF8);
-  TFile.WriteAllText(TPath.Combine(Result, Name + '.dpr'), 'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE CONSOLE}' +
+  TFile.WriteAllText(TPath.Combine(Result, Name + ProgramFileExtension), 'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE CONSOLE}' +
     sLineBreak + sLineBreak + 'uses' + sLineBreak + '  LumiTests;' + sLineBreak + sLineBreak + 'begin' + sLineBreak + '  RunTests;' +
     sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
 end;

@@ -172,7 +172,7 @@ begin
       var Folder := ACall.ArgText('folder', Shell.FFolder);
       if Folder = '' then
         raise Exception.Create('no folder: open a project or pass folder');
-      Shell.FindInFiles(ACall.ArgText('text'), ACall.ArgText('masks', '*.pas;*.dpr;*.form;*.inc'), Folder,
+      Shell.FindInFiles(ACall.ArgText('text'), ACall.ArgText('masks', '*.pas;*.fpr;*.dpr;*.form;*.inc'), Folder,
         ACall.ArgText('caseSensitive', 'false') = 'true', ACall.ArgText('regex', 'false') = 'true',
         ACall.ArgText('skipComments', 'false') = 'true', ACall.ArgText('skipStrings', 'false') = 'true');
       var Found := TJsonArray.Create;

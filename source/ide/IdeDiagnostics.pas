@@ -80,7 +80,7 @@ uses
   Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipbrd, Vcl.Lang, Insight.Syntax, Insight.Inspections, Insight.Outline,
   Vcl.Bar, Vcl.Controls, Vcl.Dock.Types, Vcl.Buttons, Vcl.Labels, Vcl.Inspector.Rtti, Vcl.Themes, Vcl.TextEditor.KeyCommands, Vcl.Direct2D,
   Net.Http.Fluent, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
-  Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeMenus, IdeInsightApi;
+  Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeMenus, IdeInsightApi, LumiProjectFile;
 {$ENDREGION}
 
 type
@@ -187,7 +187,7 @@ function TIdeDiagnostics.PatternMarkers(AEditor: TCodeEditor; const AFileName: s
 begin
   Result := nil;
   var Extension := LowerCase(ExtractFileExt(AFileName));
-  if (Extension <> '.pas') and (Extension <> '.dpr') and (Extension <> '.dpk') then
+  if (Extension <> '.pas') and not IsProgramFileName(Extension) and not IsPackageFileName(Extension) then
     Exit;
   if FPatternsFound <> Shell.Options.StructPatterns then
   begin
@@ -350,7 +350,7 @@ begin
     if not SameText(Diagnostic.FileName, AFileName) then
       Kept := Kept + [Diagnostic];
   var Extension := LowerCase(ExtractFileExt(AFileName));
-  if (Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.pp') or (Extension = '.lpr') then
+  if (Extension = '.pas') or (Extension = '.fpr') or (Extension = '.dpr') or (Extension = '.fpk') or (Extension = '.dpk') or (Extension = '.pp') or (Extension = '.lpr') then
     for var Found in QuickSyntaxErrors(AEditor.Text) do
     begin
       var Diagnostic: TDiagnostic;
@@ -361,7 +361,7 @@ begin
       Diagnostic.Message := Found.Message;
       Kept := Kept + [Diagnostic];
     end;
-  if Shell.Options.Inspections and ((Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.pp') or
+  if Shell.Options.Inspections and ((Extension = '.pas') or (Extension = '.fpr') or (Extension = '.dpr') or (Extension = '.fpk') or (Extension = '.dpk') or (Extension = '.pp') or
     (Extension = '.lpr')) then
     for var Inspection in CodeInspections(AEditor.Text) do
     begin

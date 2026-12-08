@@ -128,7 +128,7 @@ type
     function StartBuildJob(const ACommand: string = 'build'): Integer;
     { the running build stopped (its Compiling window's Cancel): False when none is running that can be }
     function CancelRunningBuild: Boolean;
-    { a project is open: the folder has a .lumiproj or a program (.dpr) }
+    { a project is open: the folder has a .lumiproj or a program (.fpr) }
     function HasProject: Boolean;
     { lumi's JSON report: the result, the diagnostics into the error list }
     procedure ApplyBuildReport(const AReport: string);
@@ -364,7 +364,7 @@ begin
   var Uses_ := TStringList.Create;
   try
     Units.CaseSensitive := False;
-    var Files := Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder);
+    var Files := Shell.SearchFiles('*.pas;*.fpr;*.dpr', Shell.FFolder);
     for var FileName in Files do
       Units.Add(ChangeFileExt(ExtractFileName(FileName), ''));
     for var FileName in Files do
@@ -403,7 +403,7 @@ begin
   Result := nil;
   if Shell.FFolder = '' then
     Exit;
-  for var FileName in Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder) do
+  for var FileName in Shell.SearchFiles('*.pas;*.fpr;*.dpr', Shell.FFolder) do
   begin
     var Source: TSourceText;
     Source.FileName := FileName;
@@ -424,6 +424,7 @@ end;
 function TIdeProject.HasProject: Boolean;
 begin
   Result := (Shell.FFolder <> '') and DirectoryExists(Shell.FFolder) and (FileExists(ProjectFileFor(Shell.FFolder)) or
+    (Length(TDirectory.GetFiles(Shell.FFolder, '*.fpr')) > 0) or
     (Length(TDirectory.GetFiles(Shell.FFolder, '*.dpr')) > 0));
 end;
 
@@ -1386,7 +1387,7 @@ end;
 
 function TIdeProject.ProjectInformation: TArray<string>;
 begin
-  var Units := Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder);
+  var Units := Shell.SearchFiles('*.pas;*.fpr;*.dpr', Shell.FFolder);
   var LineCount := 0;
   for var FileName in Units do
     Inc(LineCount, Length(Shell.UnitText(FileName).Split([#10])));
@@ -1479,7 +1480,7 @@ begin
       Watch.Progress.Parent := Dialog;
       Watch.Progress.ShowText := True;
       Watch.Progress.SetBounds(20, 76, 380, 20);
-      Watch.ExpectedUnits := Length(Shell.SearchFiles('*.pas;*.dpr', Folder)) + 1;
+      Watch.ExpectedUnits := Length(Shell.SearchFiles('*.pas;*.fpr;*.dpr', Folder)) + 1;
       { two columns of name and number: units, lines, time | hints, warnings, errors }
       var Names := [SRes(@SBuildUnits), SRes(@SBuildLines), SRes(@SBuildElapsed), SRes(@SBuildHints),
         SRes(@SBuildWarnings), SRes(@SBuildErrors)];

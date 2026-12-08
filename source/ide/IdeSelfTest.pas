@@ -1,7 +1,7 @@
 ﻿unit IdeSelfTest;
 
 { lumiStudio's self-check: lumiStudio <bitmap>.bmp goes through the IDE unattended, writes each check to
-  <bitmap>.txt and paints the window into the bitmap (tests\sc\run_pilots.ps1) - moved out of lumiStudio.dpr }
+  <bitmap>.txt and paints the window into the bitmap (tests\sc\run_pilots.ps1) - moved out of lumiStudio.fpr }
 
 interface
 
@@ -1213,7 +1213,7 @@ begin
 
     { the package editor's sections: read past comments, a required package added before contains, a unit added and
       removed, the last required taken out with its section; package.info over the command server's way }
-    var EditedPackage := TPath.Combine(Project, 'SelfTestPkg.dpk');
+    var EditedPackage := TPath.Combine(Project, 'SelfTestPkg.fpk');
     TFile.WriteAllText(EditedPackage, '''
       package SelfTestPkg;
 
@@ -1266,7 +1266,7 @@ begin
           end;
       end);
     ExecuteCommand('component.packageEditor');
-    var WindowOk := WindowLists.EndsWith('SelfTestPkg.dpk] 2 0 ') and (Pos('..', WindowLists) = 0);
+    var WindowOk := WindowLists.EndsWith('SelfTestPkg.fpk] 2 0 ') and (Pos('..', WindowLists) = 0);
     if Assigned(PackageTab) then
     begin
       PackageTab.Modified := False;
@@ -1276,7 +1276,7 @@ begin
     var Polled := HandleCommandRequest('{"jsonrpc":"2.0","id":7,"method":"ide/events","params":{"since":' +
       IntToStr(SeqBefore) + ',"events":["module.closed"]}}');
     var EventsOk := (Heard = 'module.opened module.closed ') and (Pos('"name":"module.closed"', Polled) > 0) and
-      (Pos('"name":"module.opened"', Polled) = 0) and (Pos('SelfTestPkg.dpk', Polled) > 0);
+      (Pos('"name":"module.opened"', Polled) = 0) and (Pos('SelfTestPkg.fpk', Polled) > 0);
     Check('events: listener and ide/events', EventsOk, Heard + '| ' + Polled.Substring(0, 300));
 
     { the open API's one source (api\*.json -> IdeApiDefs): every command registered is a method there and every
@@ -2208,7 +2208,7 @@ begin
     { Project > Options' pages: the keys lumi build reads, read back the same; off and 0 left out }
     var DetailsFolder := TPath.Combine(ExtractFilePath(MainFile), 'projectdetails-check');
     ForceDirectories(DetailsFolder);
-    TFile.WriteAllText(ProjectFileFor(DetailsFolder), '{ "main": "P.dpr", "optimize": true }', TEncoding.UTF8);
+    TFile.WriteAllText(ProjectFileFor(DetailsFolder), '{ "main": "P.fpr", "optimize": true }', TEncoding.UTF8);
     var OldStyle := Shell.ProjectArea.ReadProjectDetails(DetailsFolder);
     var WantedDetails := Default(TProjectDetails);
     WantedDetails.Optimization := 3;
@@ -2418,7 +2418,7 @@ begin
       one set; a configuration's false written (it overrides the project's true) }
     var ConfigFolder := TPath.Combine(ExtractFilePath(MainFile), 'configurations-check');
     ForceDirectories(ConfigFolder);
-    TFile.WriteAllText(ProjectFileFor(ConfigFolder), '{ "main": "P.dpr", "rangeChecks": true, "defines": ["BASE"], ' +
+    TFile.WriteAllText(ProjectFileFor(ConfigFolder), '{ "main": "P.fpr", "rangeChecks": true, "defines": ["BASE"], ' +
       '"preBuild": ["echo \"a b\" > x.txt"] }', TEncoding.UTF8);
     Shell.ProjectArea.SetActiveConfiguration(ConfigFolder, 'Release');
     var MadeConfigs := string.Join(',', Shell.ProjectArea.ProjectConfigurations(ConfigFolder));
@@ -2567,15 +2567,15 @@ begin
       begin
         Result := AText.Replace(' ', '').Replace(#9, '').Replace(#13, '').Replace(#10, '');
       end;
-    var PlainSettings := Squeezed(Shell.ProjectArea.NewProjectSettings('P.dpr'));
+    var PlainSettings := Squeezed(Shell.ProjectArea.NewProjectSettings('P.fpr'));
     ForceDirectories(Shell.DefaultProjectFolder);
     Shell.ProjectArea.WriteProjectSettings(Shell.DefaultProjectFolder, '', '.;lib', '');
     Shell.ProjectArea.WriteCompilerOptions(Shell.DefaultProjectFolder, 'TRACE', True, False);
-    var DefaultSettings := Squeezed(Shell.ProjectArea.NewProjectSettings('P.dpr'));
+    var DefaultSettings := Squeezed(Shell.ProjectArea.NewProjectSettings('P.fpr'));
     TDirectory.Delete(Shell.DefaultProjectFolder, True);
     Shell.DefaultProjectFolder := KeptDefaultFolder;
     Check('project default options', PlainSettings.Contains('"paths":["."]') and
-      DefaultSettings.Contains('"main":"P.dpr"') and DefaultSettings.Contains('"paths":[".","lib"]') and
+      DefaultSettings.Contains('"main":"P.fpr"') and DefaultSettings.Contains('"paths":[".","lib"]') and
       DefaultSettings.Contains('"defines":["TRACE"]') and DefaultSettings.Contains('"optimize":true'),
       PlainSettings + ' / ' + DefaultSettings);
     { Project > Dependencies (Delphi's): what a project needs is built before it, each once, a cycle broken }
@@ -3498,7 +3498,7 @@ begin
       var PackageRoot := TPath.Combine(TPath.GetTempPath, 'lumi-newpkg-' + IntToStr(GetCurrentProcessId));
       ForceDirectories(PackageRoot);
       var PackageFolder := Shell.NewPackageIn(PackageRoot);
-      var PackageFile := TPath.Combine(PackageFolder, ExtractFileName(PackageFolder) + '.dpk');
+      var PackageFile := TPath.Combine(PackageFolder, ExtractFileName(PackageFolder) + PackageFileExtension);
       var ComponentFile := Shell.NewComponentUnit(Vcl.Buttons.TButton, 'TMyLamp', 'Samples', PackageFolder);
       var ComponentAdded := Shell.AddUnitToPackage(PackageFile, ComponentFile);
       var PackageAddedTwice := Shell.AddUnitToPackage(PackageFile, ComponentFile);
@@ -3643,8 +3643,8 @@ begin
       taken out again }
     var SecondProject := TPath.Combine(ExtractFileDir(Shell.FFolder), 'second-project');
     ForceDirectories(SecondProject);
-    TFile.WriteAllText(ProjectFileFor(SecondProject), '{ "main": "Second.dpr" }');
-    TFile.WriteAllText(TPath.Combine(SecondProject, 'Second.dpr'), 'program Second;' + sLineBreak + 'begin' + sLineBreak + 'end.');
+    TFile.WriteAllText(ProjectFileFor(SecondProject), '{ "main": "Second.fpr" }');
+    TFile.WriteAllText(TPath.Combine(SecondProject, 'Second.fpr'), 'program Second;' + sLineBreak + 'begin' + sLineBreak + 'end.');
     var FirstProject := Shell.FFolder;
     var GroupAdded := Shell.ProjectArea.AddProjectToGroup(SecondProject);
     var GroupMade := FileExists(Shell.ProjectArea.GroupFile) and (Length(Shell.ProjectArea.GroupProjects) = 2);
@@ -5869,8 +5869,8 @@ begin
       run, its failed ones run again; a double click goes to the method }
     var TestProject := TPath.Combine(RunDir, 'lumi-tests-' + IntToStr(GetTickCount64));
     ForceDirectories(TestProject);
-    TFile.WriteAllText(ProjectFileFor(TestProject), '{ "main": "CalcTestProject.dpr", "paths": ["."] }');
-    TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTestProject.dpr'), 'program CalcTestProject;' + sLineBreak +
+    TFile.WriteAllText(ProjectFileFor(TestProject), '{ "main": "CalcTestProject.fpr", "paths": ["."] }');
+    TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTestProject.fpr'), 'program CalcTestProject;' + sLineBreak +
       '{$APPTYPE CONSOLE}' + sLineBreak + 'uses' + sLineBreak + '  LumiTests, CalcTests;' + sLineBreak + 'begin' + sLineBreak +
       '  RunTests;' + sLineBreak + 'end.' + sLineBreak);
     TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTests.pas'), 'unit CalcTests;' + sLineBreak + 'interface' + sLineBreak +
@@ -5909,7 +5909,7 @@ begin
       sLineBreak + 'function Twice(A: Integer): Integer;' + sLineBreak + 'begin' + sLineBreak + '  Result := A * 2;' + sLineBreak +
       'end;' + sLineBreak + 'function Never(A: Integer): Integer;' + sLineBreak + 'begin' + sLineBreak + '  Result := -A;' + sLineBreak +
       'end;' + sLineBreak + 'end.' + sLineBreak);
-    TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTestProject.dpr'), 'program CalcTestProject;' + sLineBreak +
+    TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTestProject.fpr'), 'program CalcTestProject;' + sLineBreak +
       '{$APPTYPE CONSOLE}' + sLineBreak + 'uses' + sLineBreak + '  LumiTests, CalcTests, CalcCore;' + sLineBreak + 'begin' + sLineBreak +
       '  if Twice(1) = 2 then' + sLineBreak + '    RunTests;' + sLineBreak + 'end.' + sLineBreak);
     Shell.Testing.TestResults.Clear;
@@ -5954,8 +5954,8 @@ begin
       line 10 }
     var LeakFolder := TPath.Combine(TestProject, 'Leaky');
     ForceDirectories(LeakFolder);
-    TFile.WriteAllText(ProjectFileFor(LeakFolder), '{ "main": "Leaky.dpr", "paths": ["."], "debugInfo": true }');
-    TFile.WriteAllText(TPath.Combine(LeakFolder, 'Leaky.dpr'), 'program Leaky;' + sLineBreak + sLineBreak + 'uses Classes;' + sLineBreak +
+    TFile.WriteAllText(ProjectFileFor(LeakFolder), '{ "main": "Leaky.fpr", "paths": ["."], "debugInfo": true }');
+    TFile.WriteAllText(TPath.Combine(LeakFolder, 'Leaky.fpr'), 'program Leaky;' + sLineBreak + sLineBreak + 'uses Classes;' + sLineBreak +
       sLineBreak + 'var' + sLineBreak + '  Kept: TList;' + sLineBreak + '  Block: PInteger;' + sLineBreak + sLineBreak + 'begin' +
       sLineBreak + '  Kept := TList.Create;' + sLineBreak + '  New(Block);' + sLineBreak + 'end.' + sLineBreak);
     var LeakExe := '';
@@ -5980,13 +5980,13 @@ begin
         LeakShown := LeakShown + LeakGroup.Children[FrameIndex].Text + ' ' + LeakGroup.Children[FrameIndex].SubText + '; ';
       LeakShown := LeakShown + '] ';
     end;
-    Check('memory leaks', LeakBuilt and LeakShown.Contains('Leaky.dpr(10) Kept := TList.Create;') and
-      LeakShown.Contains('Leaky.dpr(11)') and not FileExists(ExtractFilePath(LeakExe) + 'leaks.json'), LeakShown);
+    Check('memory leaks', LeakBuilt and LeakShown.Contains('Leaky.fpr(10) Kept := TList.Create;') and
+      LeakShown.Contains('Leaky.fpr(11)') and not FileExists(ExtractFilePath(LeakExe) + 'leaks.json'), LeakShown);
     { Run with Profiler: a program that spends its time in Slow - first in the profile, its loop line under it }
     var BusyFolder := TPath.Combine(TestProject, 'Busy');
     ForceDirectories(BusyFolder);
-    TFile.WriteAllText(ProjectFileFor(BusyFolder), '{ "main": "Busy.dpr", "paths": ["."], "debugInfo": true }');
-    TFile.WriteAllText(TPath.Combine(BusyFolder, 'Busy.dpr'), 'program Busy;' + sLineBreak + '{$APPTYPE CONSOLE}' + sLineBreak +
+    TFile.WriteAllText(ProjectFileFor(BusyFolder), '{ "main": "Busy.fpr", "paths": ["."], "debugInfo": true }');
+    TFile.WriteAllText(TPath.Combine(BusyFolder, 'Busy.fpr'), 'program Busy;' + sLineBreak + '{$APPTYPE CONSOLE}' + sLineBreak +
       sLineBreak + 'function Slow(N: Integer): Int64;' + sLineBreak + 'begin' + sLineBreak + '  Result := 0;' + sLineBreak +
       '  for var I := 1 to N do' + sLineBreak + '    Result := Result + I mod 7;' + sLineBreak + 'end;' + sLineBreak + sLineBreak +
       'begin' + sLineBreak + '  var Total: Int64 := 0;' + sLineBreak + '  for var Round := 1 to 10 do' + sLineBreak +
@@ -6014,14 +6014,14 @@ begin
       end;
     end;
     Check('profiler: the hottest routine and line', BusyBuilt and ProfileText.StartsWith('Slow ') and
-      ProfileText.Contains('Busy.dpr(8)') and ProfileText.Contains('Result := Result + I mod 7;'), ProfileText);
+      ProfileText.Contains('Busy.fpr(8)') and ProfileText.Contains('Result := Result + I mod 7;'), ProfileText);
     { File > New > Test Case: Shapes' first class tested (its method Draw), in the test program's uses; it builds and
       lists the new test with the others }
     var ShapesFolder := ExtractFilePath(MainFile);
     var CaseFolder := Shell.Testing.NewTestProjectIn(TestProject, ShapesFolder);
     var CaseFile := Shell.Testing.NewTestCase(TPath.Combine(ShapesFolder, 'Shapes.pas'), CaseFolder);
     var CaseText := if FileExists(CaseFile) then TFile.ReadAllText(CaseFile) else '';
-    var CaseMain := TFile.ReadAllText(TPath.Combine(CaseFolder, ExtractFileName(CaseFolder) + '.dpr'));
+    var CaseMain := TFile.ReadAllText(TPath.Combine(CaseFolder, ExtractFileName(CaseFolder) + ProgramFileExtension));
     Shell.Testing.TestFolder := CaseFolder;
     Shell.Testing.RefreshTests;
     var CaseListed := string.Join(',', Shell.Testing.TestsFound);

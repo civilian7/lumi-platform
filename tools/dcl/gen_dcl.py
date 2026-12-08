@@ -1,11 +1,11 @@
 r"""Design-time packages, one per run-time package (Delphi's vcl -> dclstd, dbrtl -> dcldb ...): from the table
 below this writes
-  source\vcl\dcl<package>.dpk           DESIGNONLY, requires the run-time package
+  source\vcl\dcl<package>.fpk           DESIGNONLY, requires the run-time package
   source\vcl\<registration unit>.pas    Register: the components on their palette pages, with their icons
                                         (source\vcl\icons, SVG)
   source\ide\IdePaletteOrder.inc        the palette's order within a page (Delphi's), whatever order the
                                         packages load in
-lumi lib builds every source\vcl\dcl*.dpk; the IDE and lumidesign load every dcl*.fpl beside the run-time ones.
+lumi lib builds every source\vcl\dcl*.fpk; the IDE and lumidesign load every dcl*.fpl beside the run-time ones.
 A run-time package with no component (rtl, rtlwin, testing, vcleditorsql) has none.
 
   python tools\dcl\gen_dcl.py
@@ -19,17 +19,17 @@ VCL = ROOT / 'source' / 'vcl'
 # (run-time package, its dpk, registration unit, [(page, [(unit, class, icon or None)])])
 # the order within a page is Delphi's palette order (the IDE sorts by it)
 PACKAGES = [
-    ('vcl', 'source/vcl/vcl.dpk', 'Vcl.Reg', [
+    ('vcl', 'source/vcl/vcl.fpk', 'Vcl.Reg', [
         ('Standard', [('Vcl.Labels', 'TLabel', 'Label'), ('Vcl.Panel', 'TPanel', 'Panel'),
                       ('Vcl.ActionList', 'TActionList', 'ActionList')]),
         ('Additional', [('Vcl.Base.StdCtrls', 'TImage', 'Image'), ('Vcl.Labels', 'TLinkLabel', 'LinkLabel')]),
         ('Win32', [('Vcl.Base.Forms', 'TTitleBar', 'TitleBar')]),
         ('System', [('Vcl.Timers', 'TTimer', 'Timer')]),
     ]),
-    ('dbrtl', 'source/rtl/dbrtl.dpk', 'Data.DBReg', [
+    ('dbrtl', 'source/rtl/dbrtl.fpk', 'Data.DBReg', [
         ('Data Access', [('Data.DB', 'TDataSource', 'DataSource')]),
     ]),
-    ('vclctrls', 'source/vcl/vclctrls.dpk', 'Vcl.ControlsReg', [
+    ('vclctrls', 'source/vcl/vclctrls.fpk', 'Vcl.ControlsReg', [
         ('Standard', [('Vcl.Bar', 'TMenuBar', 'MenuBar'), ('Vcl.Bar', 'TPopupMenu', 'PopupMenu'),
                       ('Vcl.Edit', 'TEdit', 'Edit'), ('Vcl.Memo', 'TMemo', 'Memo'), ('Vcl.Buttons', 'TButton', 'Button'),
                       ('Vcl.CheckControls', 'TCheckBox', 'CheckBox'), ('Vcl.CheckControls', 'TRadioButton', 'RadioButton'),
@@ -52,11 +52,11 @@ PACKAGES = [
         ('Dialogs', [('Vcl.PrintDialog', 'TPrintDialog', 'PrintDialog'), ('Vcl.TaskDialog', 'TTaskDialog', 'TaskDialog')]),
         ('Data Access', [('Vcl.MemTable', 'TMemTable', 'MemDataSet')]),
     ]),
-    ('vclgrid', 'source/vcl/vclgrid.dpk', 'Vcl.GridReg', [
+    ('vclgrid', 'source/vcl/vclgrid.fpk', 'Vcl.GridReg', [
         # Delphi's StringGrid place
         ('Additional', [('Vcl.Grid', 'TGrid', 'Grid')]),
     ]),
-    ('vcldb', 'source/vcl/vcldb.dpk', 'Vcl.DBReg', [
+    ('vcldb', 'source/vcl/vcldb.fpk', 'Vcl.DBReg', [
         # Delphi's order (DBGrid, DBNavigator, DBText, DBEdit, DBMemo, DBImage, DBListBox, DBComboBox, DBCheckBox,
         # DBRadioGroup, DBLookupComboBox), then the platform's own
         ('Data Controls', [('Vcl.DBGrids', 'TDbGrid', 'Grid'), ('Vcl.DbNavigator', 'TDbNavigator', 'DbNavigator'),
@@ -72,28 +72,28 @@ PACKAGES = [
                            ('Vcl.DataControls', 'TDbSlider', 'Slider'), ('Vcl.DataControls', 'TDbRating', 'Rating'),
                            ('Vcl.DataControls', 'TDbColorButton', 'Button'), ('Vcl.DataWindow', 'TDataWindow', 'Grid')]),
     ]),
-    ('vcleditor', 'source/vcl/vcleditor.dpk', 'Vcl.TextEditorReg', [
+    ('vcleditor', 'source/vcl/vcleditor.fpk', 'Vcl.TextEditorReg', [
         ('Text Editor', [('Vcl.TextEditor', 'TTextEditor', 'Memo'),
                          ('Vcl.TextEditor.MacroRecorder', 'TTextEditorMacroRecorder', None)]),
     ]),
-    ('vcleditorcode', 'source/vcl/vcleditorcode.dpk', 'Vcl.CodeEditorReg', [
+    ('vcleditorcode', 'source/vcl/vcleditorcode.fpk', 'Vcl.CodeEditorReg', [
         ('Text Editor', [('Vcl.TextEditor.CodeEditor', 'TCodeEditor', 'Memo'),
                          ('Vcl.TextEditor.StatusBar', 'TEditorStatusBar', 'StatusBar'),
                          ('Vcl.TextEditor.HighlighterLibrary', 'THighlighterLibrary', None)]),
     ]),
-    ('vcleditordiff', 'source/vcl/vcleditordiff.dpk', 'Vcl.DiffViewerReg', [
+    ('vcleditordiff', 'source/vcl/vcleditordiff.fpk', 'Vcl.DiffViewerReg', [
         ('Text Editor', [('Vcl.TextEditor.DiffViewer', 'TDiffViewer', None)]),
     ]),
-    ('vcleditormd', 'source/vcl/vcleditormd.dpk', 'Vcl.MarkdownEditorReg', [
+    ('vcleditormd', 'source/vcl/vcleditormd.fpk', 'Vcl.MarkdownEditorReg', [
         ('Text Editor', [('Vcl.TextEditor.MarkdownSource', 'TMarkdownSourceEditor', 'Memo')]),
     ]),
-    ('vcleditordb', 'source/vcl/vcleditordb.dpk', 'Vcl.DBTextEditorReg', [
+    ('vcleditordb', 'source/vcl/vcleditordb.fpk', 'Vcl.DBTextEditorReg', [
         ('Data Controls', [('Vcl.TextEditor.DB', 'TDBTextEditor', 'Memo')]),
     ]),
-    ('vcllottie', 'source/vcl/vcllottie.dpk', 'Vcl.LottieReg', [
+    ('vcllottie', 'source/vcl/vcllottie.fpk', 'Vcl.LottieReg', [
         ('Lottie', [('Vcl.Lottie', 'TLottieViewer', None), ('Vcl.Lottie', 'TLottieButton', 'Button')]),
     ]),
-    ('vclx', 'source/vcl/vclx.dpk', 'Vcl.ExtraReg', [
+    ('vclx', 'source/vcl/vclx.fpk', 'Vcl.ExtraReg', [
         ('Additional', [('Vcl.Tabs', 'TTabSet', 'TabControl'), ('Vcl.PaintBox.Script', 'TScriptPaintBox', 'PaintBox'),
                         ('Vcl.TableSizePicker', 'TTableSizePicker', 'Grid'), ('Vcl.Inspector', 'TObjectInspector', 'ValueListEditor')]),
         ('Windows 10', [('Vcl.NavView', 'TNavView', 'TreeView')]),
@@ -329,7 +329,7 @@ for package, dpk, unit, pages in PACKAGES:
                  '  palette). Never linked into an application. }', '{$DESIGNONLY}', '{$I package.inc}', '', 'requires']
     dpk_lines += [f'  {r}' + (';' if i == len(requires) - 1 else ',') for i, r in enumerate(requires)]
     dpk_lines += ['', 'contains', f'  {unit};', '', 'end.', '']
-    write(VCL / f'dcl{package}.dpk', '\n'.join(dpk_lines))
+    write(VCL / f'dcl{package}.fpk', '\n'.join(dpk_lines))
 
 assert len(order) == len(set(order)), 'a class twice'
 assert set(DELPHI_ORDER) <= set(order), set(DELPHI_ORDER) - set(order)

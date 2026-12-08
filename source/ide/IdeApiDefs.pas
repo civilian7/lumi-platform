@@ -775,7 +775,7 @@ const
     (Id: 'search.goToLine'; Schema: ''),
     (Id: 'search.history'; Schema: ''),
     (Id: 'search.inFiles'; Schema: '{"type":"object","properties":{"text":{"type":"string"},"masks":{"type":"string","description":"*.pa' +
-      's;*.dpr;*.form;*.inc by default"},"folder":{"type":"string","description":"the project''s by default"' +
+      's;*.fpr;*.form;*.inc by default"},"folder":{"type":"string","description":"the project''s by default"' +
       '},"caseSensitive":{"type":"boolean"},"regex":{"type":"boolean"},"skipComments":{"type":"boolean","de' +
       'scription":"the Pascal files'' comments left out ({$...} directives are code)"},"skipStrings":{"type"' +
       ':"boolean","description":"the Pascal files'' string literals left out"}},"required":["text"]}'),

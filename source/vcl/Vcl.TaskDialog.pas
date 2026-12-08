@@ -440,7 +440,7 @@ type
 ///   주의: <b>창마다 지정하는 것과 다르다.</b> <c>tdiCustom</c> + <c>IconName</c> 은 <b>그
 ///    한 창</b>의 그림을 정하는 길이고, 이것은 <b>앱 전체</b>의 그림 집합을 갈아 끼우는
 ///    길이다 — 앱 고유의 아이콘 세트를 쓰는데 확인 창만 라이브러리 그림이면 그것만 튄다.
-///   주의: <c>.dpr</c> 의 <c>InitTheme</c> 옆에서 한 번 걸어 두면 된다.
+///   주의: <c>.fpr</c> 의 <c>InitTheme</c> 옆에서 한 번 걸어 두면 된다.
 ///   주의: 해석기 안에서 대화상자를 띄우지 말 것 — 그리는 도중에 불린다.
 /// </remarks>
 procedure SCSetTaskDialogIconResolver(const AResolver: TTaskDialogIconResolver);

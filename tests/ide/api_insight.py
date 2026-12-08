@@ -24,7 +24,7 @@ root = bindir.parent
 work = root / 'out' / 'insightapi'
 shutil.rmtree(work, ignore_errors=True)
 work.mkdir(parents=True)
-(work / 'Work.lumiproj').write_text('{ "main": "Main.dpr", "paths": ["."] }\n', encoding='utf-8')
+(work / 'Work.lumiproj').write_text('{ "main": "Main.fpr", "paths": ["."] }\n', encoding='utf-8')
 CALC = '''unit Calc;
 
 interface
@@ -66,7 +66,7 @@ begin
 end.
 '''
 (work / 'Calc.pas').write_text(CALC, encoding='utf-8')
-(work / 'Main.dpr').write_text(MAIN, encoding='utf-8')
+(work / 'Main.fpr').write_text(MAIN, encoding='utf-8')
 main_lines = MAIN.splitlines()
 DOT_LINE = main_lines.index('  Calc1.') + 1
 TWICE_LINE = main_lines.index('  Total := Calc1.Twice(3);') + 1
@@ -105,7 +105,7 @@ try:
             break
     time.sleep(4)
     result('ide.openFolder', {'path': str(work)})
-    main = str(work / 'Main.dpr')
+    main = str(work / 'Main.fpr')
     calc = str(work / 'Calc.pas')
     checks = {}
 
@@ -125,7 +125,7 @@ try:
     references = result('insight.references', {'path': calc, 'line': 8, 'column': 14})
     files = sorted({Path(p['file']).name for p in references['places']})
     print('references:', references['name'], len(references['places']), files)
-    checks['insight.references'] = references['name'] == 'Twice' and files == ['Calc.pas', 'Main.dpr'] and \
+    checks['insight.references'] = references['name'] == 'Twice' and files == ['Calc.pas', 'Main.fpr'] and \
         len(references['places']) >= 3
 
     hint = result('insight.parameterHint', {'path': main, 'line': SUM_LINE, 'column': 23})

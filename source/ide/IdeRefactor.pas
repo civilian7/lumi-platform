@@ -536,7 +536,7 @@ begin
         for var Index := 0 to Open.Designed.Events.Count - 1 do
           if SameText(Open.Designed.Events.ValueFromIndex[Index], AOldName) then
             AFormHandler := True;
-  for var FileName in Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder) do
+  for var FileName in Shell.SearchFiles('*.pas;*.fpr;*.dpr', Shell.FFolder) do
   begin
     var Context := Shell.ContextOfFile(FileName);
     var Own := Context.Known[0];
@@ -1053,7 +1053,7 @@ begin
     not FileExists(AUnitFile) then
     Exit;
   { every project source with the name (an open one through its editor) }
-  var Sources := Shell.SearchFiles('*.pas;*.dpr;*.dpk', ExtractFilePath(AUnitFile));
+  var Sources := Shell.SearchFiles('*.pas;*.fpr;*.fpk;*.dpr;*.dpk', ExtractFilePath(AUnitFile));
   for var Source in Sources do
   begin
     var Before := Shell.UnitText(Source);

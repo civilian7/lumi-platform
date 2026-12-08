@@ -57,8 +57,8 @@
           "name": "ViewSource",
           "command": "project.viewSource",
           "doc": {
-            "en": "The project's source (.dpr, .dpk) opened.",
-            "ko": "프로젝트 소스(.dpr, .dpk)를 연다."
+            "en": "The project's source (.fpr, .fpk) opened.",
+            "ko": "프로젝트 소스(.fpr, .fpk)를 연다."
           },
           "args": [
             {

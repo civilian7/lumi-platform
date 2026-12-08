@@ -1,0 +1,210 @@
+program XmlCheck;
+
+{ System.Xml (the pure Delphi engine, SC's SCXml of 2026-12-09): its writing and reading rules are pugixml 1.15's
+  (parse_default | parse_ws_pcdata, tab indentation) - the expected values are what that engine wrote. SC's
+  TestCore.Xml, case for case. Prints "XML OK" when every check holds. }
+
+{$APPTYPE CONSOLE}
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.IOUtils,
+  Winapi.Windows,
+  System.Xml,
+  System.Xml.Api;
+{$ENDREGION}
+
+var
+  Failures: Integer = 0;
+
+procedure Check(const AName: string; AOk: Boolean; const ADetail: string = '');
+begin
+  if AOk then
+    WriteLn('ok   ', AName)
+  else
+  begin
+    WriteLn('FAIL ', AName, ': ', ADetail);
+    Inc(Failures);
+  end;
+end;
+
+procedure Same(const AName, AExpected, AActual: string);
+begin
+  Check(AName, AExpected = AActual, 'expected "' + AExpected + '", got "' + AActual + '"');
+end;
+
+function Doc(const AXml: string): IXMLDocument;
+begin
+  Result := TXMLDocument.Create;
+  Result.LoadFromString(AXml);
+end;
+
+function Raises(const AXml: string): Boolean;
+begin
+  Result := False;
+  try
+    Doc(AXml);
+  except
+    on EXmlError do
+      Result := True;
+  end;
+end;
+
+function Bits(AValue: Double): UInt64;
+begin
+  Result := PUInt64(@AValue)^;
+end;
+
+procedure Saving;
+begin
+  Same('save: indented', '<?xml version="1.0"?>'#10'<a x="1">'#10#9'<b>t</b>'#10#9'<c />'#10'</a>'#10,
+    Doc('<a x="1"><b>t</b><c/></a>').SaveToString([xsoIndent]));
+  Same('save: raw without declaration', '<a x="1"><b>t</b><c/></a>',
+    Doc('<a x="1"><b>t</b><c/></a>').SaveToString([xsoRaw, xsoNoDecl]));
+
+  var Escaped := Doc('<a/>');
+  Escaped.Root.SetAttr('v', '&<>"''' + #9#10#13#1);
+  Escaped.Root.Text := '&<>"''' + #9#10#13#1;
+  Same('save: text and attributes escaped', '<a v="&amp;&lt;>&quot;''&#09;&#10;&#13;&#01;">&amp;&lt;&gt;"''' + #9#10#13 +
+    '&#01;</a>', Escaped.SaveToString([xsoRaw, xsoNoDecl]));
+
+  var Split := Doc('<a/>');
+  Split.Root.AppendCData('x]]>y');
+  Split.Root.AppendComment('p--q-');
+  Same('save: CDATA and comment split', '<a><![CDATA[x]]]]><![CDATA[>y]]><!--p- -q- --></a>',
+    Split.SaveToString([xsoRaw, xsoNoDecl]));
+end;
+
+procedure Reading;
+const
+  Indented = '<a>'#10#9'<b k="1">x</b>'#10#9'<c />'#10'</a>'#10;
+begin
+  Same('read: whitespace text kept (round trip)', Indented, Doc(Indented).SaveToString([xsoIndent, xsoNoDecl]));
+  Check('read: whitespace text nodes', Doc(Indented).Root.ChildCount = 5, IntToStr(Doc(Indented).Root.ChildCount));
+  Same('read: comments, instructions, doctype dropped', '<a><b/></a>',
+    Doc('<?xml version="1.0"?><!DOCTYPE a [<!ENTITY e "v">]><!--c--><a><?pi x?><!--d--><b/></a>').SaveToString([xsoRaw, xsoNoDecl]));
+
+  var Decoded := Doc('<a v="1'#9'2'#13#10'3&#10;4">&lt;&gt;&amp;&quot;&apos;&#65;&#x1F600;&foo;'#13#10'z'#13'</a>');
+  Same('read: attribute blanks normalized', '1 2 3'#10'4', Decoded.Root.GetAttr('v'));
+  Same('read: references and line ends', '<>&"''A' + #$D83D#$DE00 + '&foo;'#10'z'#10, Decoded.Root.Text);
+
+  Check('read: errors raise', Raises('<a><b></a>') and Raises('  ') and Raises('<a x=1/>'));
+
+  var Source := '<a v="one"><b>two</b></a>';
+  UniqueString(Source);
+  var Kept := TXMLDocument.Create as IXMLDocument;
+  Kept.LoadFromString(Source);
+  Source[5] := 'X';
+  Source := '';
+  Check('read: values survive the source changing', (Kept.Root.GetAttr('v') = 'one') and (Kept.Root.Child('b').Text = 'two'),
+    Kept.Root.GetAttr('v') + ' ' + Kept.Root.Child('b').Text);
+end;
+
+procedure Numbers;
+begin
+  var Written := Doc('<a/>');
+  Written.Root.SetAttrDouble('v', 0.1);
+  var Texts := Written.Root.GetAttr('v');
+  Written.Root.SetAttrDouble('v', 1E21);
+  Texts := Texts + ' ' + Written.Root.GetAttr('v');
+  Written.Root.SetAttrDouble('v', 0.0001);
+  Texts := Texts + ' ' + Written.Root.GetAttr('v');
+  Written.Root.SetAttrDouble('v', 2249999999999999.75);
+  Texts := Texts + ' ' + Written.Root.GetAttr('v');
+  Same('number: doubles with 17 digits', '0.10000000000000001 1e+21 0.0001 2249999999999999.8', Texts);
+
+  var Read := Doc('<a v="856.99000000000001" w="2.2250738585072011e-308" x="1e400" y=" -0x10"/>');
+  Check('number: read correctly rounded', (Bits(Read.Root.GetAttrDouble('v')) = UInt64($408AC7EB851EB852)) and
+    (Bits(Read.Root.GetAttrDouble('w')) = UInt64($000FFFFFFFFFFFFF)) and (Read.Root.GetAttrDouble('x') > 1E308) and
+    (Read.Root.GetAttrDouble('y') = Double(-16)),
+    Format('%x %x %g %g', [Bits(Read.Root.GetAttrDouble('v')), Bits(Read.Root.GetAttrDouble('w')),
+      Read.Root.GetAttrDouble('x'), Read.Root.GetAttrDouble('y')]));
+
+  var Ints := Doc('<a h="0x7fff" b="99999999999999999999" n="-9223372036854775809" t=" 12x"/>');
+  Check('number: integers clamped, hex read', (Ints.Root.GetAttrInt('h') = $7FFF) and (Ints.Root.GetAttrInt('b') = High(Int64)) and
+    (Ints.Root.GetAttrInt('n') = Low(Int64)) and (Ints.Root.GetAttrInt('t') = 12) and (Ints.Root.GetAttrInt('없음', 5) = 5),
+    Format('%d %d %d %d', [Ints.Root.GetAttrInt('h'), Ints.Root.GetAttrInt('b'), Ints.Root.GetAttrInt('n'), Ints.Root.GetAttrInt('t')]));
+end;
+
+procedure Paths;
+begin
+  var Tree := Doc('<r><x id="7">t1</x><x id="8"><y>z</y></x></r>');
+  Same('xpath: predicate and child', 'z', Tree.Root.XPathString('x[@id=''8'']/y'));
+  Same('xpath: absolute with position', '8', Tree.Root.XPathNode('/r/x[2]').GetAttr('id'));
+  Check('xpath: descendants', Length(Tree.Root.XPathNodes('//x')) = 2);
+  Same('xpath: attribute', '7', Tree.Root.XPathString('x/@id'));
+  Check('xpath: last() as number', Tree.Root.XPathNumber('x[last()]/@id') = 8);
+  Check('xpath: no match is false', not Tree.Root.XPathBool('q'));
+  Check('xpath: an expression it does not take matches nothing', not Tree.Root.XPathNode('count(x)').IsAssigned);
+end;
+
+procedure Engine;
+begin
+  Doc('<a/>').SaveToString;
+  var Handle := SCXML_Create;
+  try
+    Check('engine: the handle API parses', SCXML_ParseString(Handle, '<a/>') = SCXML_OK);
+  finally
+    SCXML_Destroy(Handle);
+  end;
+  Check('engine: no sc_xml.dll loaded', GetModuleHandle('sc_xml.dll') = 0);
+
+  var Path := TPath.Combine(TPath.GetTempPath, 'XmlCheck.euckr.xml');
+  var Encoding := TEncoding.GetEncoding(949);
+  try
+    TFile.WriteAllBytes(Path, Encoding.GetBytes('<?xml version="1.0" encoding="EUC-KR"?><a>한글</a>'));
+  finally
+    Encoding.Free;
+  end;
+  try
+    var FromFile := TXMLDocument.Create as IXMLDocument;
+    FromFile.LoadFromFile(Path);
+    Same('file: the declared encoding followed', '한글', FromFile.Root.Text);
+  finally
+    TFile.Delete(Path);
+  end;
+
+  { values grown and shrunk again and again, removed nodes and blocks written again: the neighbours stay whole }
+  var Edited := Doc('<a x="short"><b y="1" z="2">t</b></a>');
+  for var Round := 1 to 200 do
+  begin
+    Edited.Root.SetAttr('x', StringOfChar('v', Round mod 37));
+    Edited.Root.SetAttr('n' + IntToStr(Round mod 7), IntToStr(Round));
+  end;
+  Edited.Root.RemoveChild(Edited.Root.Child('b'));
+  for var Round := 1 to 50 do
+  begin
+    var Node := Edited.Root.AppendChild('c');
+    Node.SetAttr('k', StringOfChar('k', Round));
+    Node.Text := IntToStr(Round);
+    Edited.Root.RemoveChild(Node);
+  end;
+  Edited.Root.AppendChild('d').Text := 'end';
+  Same('edit: rewritten and reused without corruption',
+    '<a x="vvvvvvvvvvvvvvv" n1="197" n2="198" n3="199" n4="200" n5="194" n6="195" n0="196"><d>end</d></a>',
+    Edited.SaveToString([xsoRaw, xsoNoDecl]));
+end;
+
+begin
+  try
+    Saving;
+    Reading;
+    Numbers;
+    Paths;
+    Engine;
+  except
+    on E: Exception do
+    begin
+      WriteLn('FAIL exception: ', E.ClassName, ': ', E.Message);
+      Inc(Failures);
+    end;
+  end;
+  if Failures = 0 then
+    WriteLn('XML OK')
+  else
+  begin
+    WriteLn('XML FAIL ', Failures);
+    Halt(1);
+  end;
+end.

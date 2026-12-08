@@ -46,6 +46,7 @@ contains
   System.Win.RegistryExt,
   System.Xml,
   System.Xml.Api,
+  System.Xml.Dom,
   Vcl.AppEvnts,
   Vcl.BarContainer,
   Vcl.BarCustomize,

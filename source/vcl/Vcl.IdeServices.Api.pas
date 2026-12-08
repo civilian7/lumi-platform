@@ -234,8 +234,8 @@ type
   end;
 
   TSearchServices = class(TInterfacedObject, ISearchServices)
-    function InFiles(const AText, AMasks, AFolder: WideString; ACaseSensitive, ARegex: WordBool): WideString;
-      safecall;
+    function InFiles(const AText, AMasks, AFolder: WideString; ACaseSensitive, ARegex, ASkipComments,
+      ASkipStrings: WordBool): WideString; safecall;
   end;
 
   TStatusServices = class(TInterfacedObject, IStatusServices)
@@ -2449,8 +2449,8 @@ begin
   Result := WideString(Answer);
 end;
 
-function TSearchServices.InFiles(const AText, AMasks, AFolder: WideString; ACaseSensitive,
-  ARegex: WordBool): WideString;
+function TSearchServices.InFiles(const AText, AMasks, AFolder: WideString; ACaseSensitive, ARegex, ASkipComments,
+  ASkipStrings: WordBool): WideString;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
@@ -2462,6 +2462,8 @@ begin
       Args.S['folder'] := string(AFolder);
     Args.B['caseSensitive'] := ACaseSensitive;
     Args.B['regex'] := ARegex;
+    Args.B['skipComments'] := ASkipComments;
+    Args.B['skipStrings'] := ASkipStrings;
     Answer := ExecuteCommand('search.inFiles', Args.ToJSON(True));
   finally
     Args.Free;

@@ -472,8 +472,8 @@ type
   ISearchServices = interface
     ['{FF302461-5E79-4D7E-9502-256CB78FBB30}']
     { search.inFiles: Find in files }
-    function InFiles(const AText, AMasks, AFolder: WideString; ACaseSensitive, ARegex: WordBool): WideString;
-      safecall;
+    function InFiles(const AText, AMasks, AFolder: WideString; ACaseSensitive, ARegex, ASkipComments,
+      ASkipStrings: WordBool): WideString; safecall;
   end;
 
   IStatusServices = interface

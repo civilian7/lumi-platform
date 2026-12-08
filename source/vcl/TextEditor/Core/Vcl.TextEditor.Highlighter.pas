@@ -32,6 +32,8 @@ type
     FFoldKeyChars: TTextEditorCharSet;
     FFoldOpenKeyChars: TTextEditorCharSet;
     FFoldTags: Boolean;
+    FFoldCommentRuns: string;
+    FCommentRunRegionItem: TTextEditorCodeFoldingRegionItem;
     FIsSharedCloseFound: Boolean;
     FJSON: TStrings;
     FLine: PChar;
@@ -132,6 +134,10 @@ type
     property FoldKeyChars: TTextEditorCharSet read FFoldKeyChars write FFoldKeyChars;
     property FoldOpenKeyChars: TTextEditorCharSet read FFoldOpenKeyChars write FFoldOpenKeyChars;
     property FoldTags: Boolean read FFoldTags write FFoldTags default False;
+    { runs of two or more lines starting with this (Pascal: ///, the XML documentation) fold; '' none }
+    property FoldCommentRuns: string read FFoldCommentRuns write FFoldCommentRuns;
+    { the region item of those folds (made on first use, owned) }
+    function CommentRunRegionItem: TTextEditorCodeFoldingRegionItem;
     property IsSharedCloseFound: Boolean read FIsSharedCloseFound write FIsSharedCloseFound;
     property Lines: TTextEditorLines read FLines write FLines;
     property Loaded: Boolean read FLoaded write FLoaded;
@@ -229,8 +235,22 @@ begin
 
   FTemporaryTokens.Free;
   FJSON.Free;
+  FCommentRunRegionItem.Free;
 
   inherited Destroy;
+end;
+
+function TTextEditorHighlighter.CommentRunRegionItem: TTextEditorCodeFoldingRegionItem;
+begin
+  if not Assigned(FCommentRunRegionItem) then
+  begin
+    FCommentRunRegionItem := TTextEditorCodeFoldingRegionItem.Create(nil);
+    FCommentRunRegionItem.OpenToken := FFoldCommentRuns;
+    FCommentRunRegionItem.NoSubs := True;
+    FCommentRunRegionItem.ShowGuideLine := False;
+  end;
+
+  Result := FCommentRunRegionItem;
 end;
 
 procedure TTextEditorHighlighter.AddKeyChar(const AKeyCharType: TTextEditorKeyCharType; const AChar: Char);
@@ -702,6 +722,7 @@ var
 begin
   FBythonPreprocessor := False;
   FFoldTags := False;
+  FFoldCommentRuns := '';
   FMatchingPairHighlight := True;
   FFoldKeyChars := [#0];
   FFoldOpenKeyChars := [];

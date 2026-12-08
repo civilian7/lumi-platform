@@ -1129,6 +1129,9 @@ begin
         if LObject.Contains('FoldTags') and LObject.B['FoldTags'] then
           FHighlighter.FoldTags := True;
 
+        if LObject.Contains('FoldCommentRuns') then
+          FHighlighter.FoldCommentRuns := LObject['FoldCommentRuns'].Value;
+
         if LObject.Contains('MatchingPairHighlight') and not LObject.B['MatchingPairHighlight'] then
           FHighlighter.MatchingPairHighlight := False;
 

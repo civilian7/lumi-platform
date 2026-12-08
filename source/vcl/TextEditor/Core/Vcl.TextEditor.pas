@@ -11964,6 +11964,71 @@ const
   var
     LLastFoldRange: TTextEditorCodeFoldingRange;
 
+  { runs of two or more shown lines starting with the highlighter's FoldCommentRuns (Pascal's /// XML documentation:
+    the scan skips line comments, so no region item can open there): a fold each, under the innermost fold around it }
+  procedure AddCommentRunFolds;
+  var
+    LRunStart, LRunEnd: Integer;
+
+    procedure AddRun;
+    begin
+      if LRunEnd > LRunStart then
+      begin
+        var LParent: TTextEditorCodeFoldingRange := nil;
+
+        for var LRangeIndex := 0 to FCodeFoldings.AllRanges.AllCount - 1 do
+        begin
+          var LRange := FCodeFoldings.AllRanges[LRangeIndex];
+
+          if Assigned(LRange) and (LRange.FromLine < LRunStart) and (LRange.ToLine >= LRunEnd) and
+            (not Assigned(LParent) or (LRange.FromLine > LParent.FromLine)) then
+            LParent := LRange;
+        end;
+
+        if Assigned(LParent) then
+          LParent.SubCodeFoldingRanges.Add(FCodeFoldings.AllRanges, LRunStart, GetLineIndentLevel(LRunStart - 1),
+            LParent.FoldRangeLevel + 1, FHighlighter.CommentRunRegionItem, LRunEnd)
+        else
+          FCodeFoldings.AllRanges.Add(FCodeFoldings.AllRanges, LRunStart, GetLineIndentLevel(LRunStart - 1), 0,
+            FHighlighter.CommentRunRegionItem, LRunEnd);
+      end;
+
+      LRunStart := 0;
+      LRunEnd := 0;
+    end;
+
+  begin
+    LRunStart := 0;
+    LRunEnd := 0;
+
+    for var LIndex := 1 to Length(FLineNumbers.Cache) - 1 do
+    begin
+      var LLineNumber := FLineNumbers.Cache[LIndex];
+
+      { a collapsed fold (this kind kept from before, or another) is not made again }
+      var LCollapsed := (LLineNumber < Length(FCodeFoldings.RangeFromLine)) and
+        Assigned(FCodeFoldings.RangeFromLine[LLineNumber]) and FCodeFoldings.RangeFromLine[LLineNumber].Collapsed;
+
+      var LIsRunLine := not LCollapsed and (LLineNumber <= FLines.Count) and
+        Vcl.TextEditor.Utils.Trim(FLines[LLineNumber - 1]).StartsWith(FHighlighter.FoldCommentRuns);
+
+      if LIsRunLine and (LRunEnd > 0) and (LLineNumber = LRunEnd + 1) then
+        LRunEnd := LLineNumber
+      else
+      begin
+        AddRun;
+
+        if LIsRunLine then
+        begin
+          LRunStart := LLineNumber;
+          LRunEnd := LLineNumber;
+        end;
+      end;
+    end;
+
+    AddRun;
+  end;
+
   procedure ScanCodeFolds;
   var
     LPreviousLine: Integer;
@@ -12129,6 +12194,9 @@ const
           end;
         end;
       end;
+
+      if not FHighlighter.FoldCommentRuns.IsEmpty then
+        AddCommentRunFolds;
     finally
       LCodeFoldingRangeIndexList.Free;
       LOpenTokenSkipFoldRangeList.Free;
@@ -27753,7 +27821,13 @@ procedure TCustomTextEditor.SetFocus;
 begin
   if CanFocus then
   begin
-    Winapi.Windows.SetFocus(Handle);
+    { the keyboard focus belongs to the window the editor is in: its own Handle is a message-only window (it has no
+      window of its own), and focusing that took the focus off the IDE's window and gave it back - the window
+      blinked inactive at every jump (Ctrl+Shift+Up held down) }
+    var LWindow := WindowControl;
+
+    if Assigned(LWindow) and (Winapi.Windows.GetFocus <> LWindow.Handle) then
+      Winapi.Windows.SetFocus(LWindow.Handle);
 
     inherited;
   end;

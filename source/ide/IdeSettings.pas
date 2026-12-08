@@ -702,6 +702,14 @@ end;
 procedure TIdeSettings.ApplyOptions;
 begin
   ApplyDockOptions;
+  { View > Editor's toggles, as kept }
+  Shell.EditorsMinimap := Shell.Options.EditorMinimap or Shell.Options.EditorMinimapLarge;
+  Shell.EditorsMinimapLarge := Shell.Options.EditorMinimapLarge;
+  Shell.EditorsWordWrap := Shell.Options.EditorWordWrap;
+  Shell.EditorsStickyScroll := Shell.Options.EditorStickyScroll;
+  Shell.CodeInsight.EditorsParameterNames := Shell.Options.EditorParameterNames;
+  Shell.CodeInsight.EditorsCodeLens := Shell.Options.EditorCodeLens;
+  Shell.ApplyEditorView;
   ApplyStatusParts;
   { the Object Inspector's look (Tools > Options > Object Inspector) }
   Shell.Instances.Visible := Shell.Options.InspectorInstances;
@@ -1187,6 +1195,22 @@ begin
     MarginBox.Max := 400;
     MarginBox.Value := Shell.Options.EditorRightMarginColumn;
     MarginBox.SetBounds(16, 182, 120, 28);
+    { View > Editor's toggles (the menu's captions): two columns under the margin }
+    var ViewIds: TArray<string> := ['view.wordWrap', 'view.minimap', 'view.minimapLarge', 'view.stickyScroll',
+      'view.parameterNames', 'view.codeLens'];
+    var ViewValues := [Shell.Options.EditorWordWrap, Shell.Options.EditorMinimap, Shell.Options.EditorMinimapLarge,
+      Shell.Options.EditorStickyScroll, Shell.Options.EditorParameterNames, Shell.Options.EditorCodeLens];
+    var ViewBoxes: TArray<TCheckBox> := nil;
+    for var ViewIndex := 0 to High(ViewIds) do
+    begin
+      var Box := TCheckBox.Create(Dialog);
+      Box.Parent := Holder.Pages[11];
+      var Command := FindCommand(ViewIds[ViewIndex]);
+      Box.Caption := if Assigned(Command) then PlainCaption(Command.Caption) else ViewIds[ViewIndex];
+      Box.Checked := ViewValues[ViewIndex];
+      Box.SetBounds(16 + (ViewIndex mod 2) * 240, 226 + (ViewIndex div 2) * 28, 230, 24);
+      ViewBoxes := ViewBoxes + [Box];
+    end;
     { Key Mappings (Delphi's: one keymap chosen; the menu's Tools > Keymap the same) }
     var KeymapChoice := RadioGroupOf(Dialog, SRes(@SOptionsKeyMappings),
       [PlainCaption(FindCommand('tools.keymap.default').Caption), PlainCaption(FindCommand('tools.keymap.visualStudio').Caption)],
@@ -1422,6 +1446,12 @@ begin
     Shell.Options.EditorActiveLine := DisplayBoxes[3].Checked;
     Shell.Options.EditorRightMargin := DisplayBoxes[4].Checked;
     Shell.Options.EditorRightMarginColumn := Round(MarginBox.Value);
+    Shell.Options.EditorWordWrap := ViewBoxes[0].Checked;
+    Shell.Options.EditorMinimap := ViewBoxes[1].Checked;
+    Shell.Options.EditorMinimapLarge := ViewBoxes[2].Checked;
+    Shell.Options.EditorStickyScroll := ViewBoxes[3].Checked;
+    Shell.Options.EditorParameterNames := ViewBoxes[4].Checked;
+    Shell.Options.EditorCodeLens := ViewBoxes[5].Checked;
     Shell.Options.WelcomeAtStart := WelcomeBox.Checked;
     Shell.Options.ProjectDesktop := ProjectDesktopBox.Checked;
     Shell.Options.RecentCount := Round(RecentBox.Value);

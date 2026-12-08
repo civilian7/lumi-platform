@@ -998,8 +998,9 @@ begin
       var LargeOff := (NotesEditor.Minimap.Width = 140) and (NotesEditor.Fonts.Minimap.Size = 1);
       Check('large minimap', LargeOn and LargeOff, BoolToStr(LargeOn, True) + ' ' + BoolToStr(LargeOff, True));
 
+      { the menu kept it in the options: put back there too }
       Shell.EditorsMinimap := MinimapBefore;
-      Shell.ApplyEditorView;
+      Shell.KeepEditorView;
 
       { the macro library: a macro recorded (one Z), saved, played twice, exported and imported under another name,
         moved, renamed, both deleted }
@@ -3255,13 +3256,16 @@ begin
     ExecuteCommand('view.stickyScroll');
     Check('view: sticky scroll', StickyMade and (MenuEditor.FindComponent('StickyScroll') = nil), BoolToStr(StickyMade, True));
     { View > Minimap and Word Wrap: on for the open editors, then off again }
+    var ViewStart := Format('start: minimap %s/%s, wrap %s/%s, large %s', [BoolToStr(Shell.EditorsMinimap, True),
+      BoolToStr(MenuEditor.MinimapVisible, True), BoolToStr(Shell.EditorsWordWrap, True),
+      BoolToStr(MenuEditor.WordWrapActive, True), BoolToStr(Shell.EditorsMinimapLarge, True)]);
     ExecuteCommand('view.minimap');
     ExecuteCommand('view.wordWrap');
     var ViewOn := MenuEditor.MinimapVisible and MenuEditor.WordWrapActive;
     ExecuteCommand('view.minimap');
     ExecuteCommand('view.wordWrap');
     Check('view: minimap and word wrap', ViewOn and not MenuEditor.MinimapVisible and not MenuEditor.WordWrapActive,
-      BoolToStr(ViewOn, True));
+      BoolToStr(ViewOn, True) + ' ' + ViewStart);
     { Format Source: white space only (strings and comments as they were) }
     { the formatter's options: a step of 4, no blank lines, no space after commas, reserved words in lower case }
     var FormatChoice := TFormatOptions.Default;
@@ -3861,6 +3865,26 @@ begin
     Shell.Settings.ApplyOptions;
     Check('options', (ReadBack.GridSize = 8) and not ReadBack.SnapLines and ReadBack.ShowGrid and
       (NewDesign.Designer.Grid = 8) and not NewDesign.Designer.SnapLines, Saved.ToJson);
+    { View > Editor's toggles kept in the options: word wrap and code lens turned on by the menu are in them, come
+      back from their JSON and are put on again by ApplyOptions; turned off again after }
+    var WrapWas := Shell.EditorsWordWrap;
+    var LensWas := Shell.CodeInsight.EditorsCodeLens;
+    if not WrapWas then
+      ExecuteCommand('view.wordWrap');
+    if not LensWas then
+      ExecuteCommand('view.codeLens');
+    var ViewKept := TIdeOptions.FromJson(Shell.Options.ToJson);
+    Shell.EditorsWordWrap := False;
+    Shell.CodeInsight.EditorsCodeLens := False;
+    Shell.Options := ViewKept;
+    Shell.Settings.ApplyOptions;
+    var ViewBack := Shell.EditorsWordWrap and Shell.CodeInsight.EditorsCodeLens;
+    if not WrapWas then
+      ExecuteCommand('view.wordWrap');
+    if not LensWas then
+      ExecuteCommand('view.codeLens');
+    Check('editor view toggles kept', ViewKept.EditorWordWrap and ViewKept.EditorCodeLens and ViewBack and
+      (Shell.EditorsWordWrap = WrapWas) and (Shell.Options.EditorWordWrap = WrapWas), ViewKept.ToJson);
     { the design style sheet (Tools > Options): the designed form's controls drawn with it, in the platform's CSS
       (variables resolved), the IDE's own look not }
     var DesignSheetFile := ExtractFilePath(MainFile) + 'design-test.css';

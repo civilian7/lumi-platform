@@ -62,6 +62,9 @@ type
       tab, the cursor past a line's end, the right margin and its column, the current line's highlight }
     EditorTabsToSpaces, EditorSmartTabs, EditorPastEndOfLine, EditorRightMargin, EditorActiveLine: Boolean;
     EditorRightMarginColumn: Integer;
+    { View > Editor's toggles, kept (Tools > Options > Editor Display shows them too): the minimap, its large form,
+      word wrap, sticky scroll, the parameter names' hints, the code lens }
+    EditorMinimap, EditorMinimapLarge, EditorWordWrap, EditorStickyScroll, EditorParameterNames, EditorCodeLens: Boolean;
     { Tools > Options > IDE Environment (Delphi's): the Welcome Page at startup, the Reopen menu's length }
     WelcomeAtStart: Boolean;
     { Delphi's autosave of the project desktop: the views' layout kept with the project, put back when it opens }
@@ -247,7 +250,9 @@ begin
     InspectorGridLines, 'inspectorGutter', InspectorGutter, 'inspectorHints', InspectorHints, 'autoRecover', AutoRecover,
     'autoRecoverMinutes', AutoRecoverMinutes, 'editorTabsToSpaces', EditorTabsToSpaces, 'editorSmartTabs', EditorSmartTabs,
     'editorPastEndOfLine', EditorPastEndOfLine, 'editorRightMargin', EditorRightMargin, 'editorRightMarginColumn',
-    EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine, 'welcomeAtStart', WelcomeAtStart, 'projectDesktop', ProjectDesktop, 'recentCount',
+    EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine, 'editorMinimap', EditorMinimap, 'editorMinimapLarge',
+    EditorMinimapLarge, 'editorWordWrap', EditorWordWrap, 'editorStickyScroll', EditorStickyScroll, 'editorParameterNames',
+    EditorParameterNames, 'editorCodeLens', EditorCodeLens, 'welcomeAtStart', WelcomeAtStart, 'projectDesktop', ProjectDesktop, 'recentCount',
     RecentCount, 'newLineEnding', NewLineEnding, 'unifyLineEndings', UnifyLineEndings, 'languageTabs', LanguageTabs,
     'searchCase', SearchCase, 'searchWholeWords', SearchWholeWords, 'searchWrap', SearchWrap, 'searchHighlight',
     SearchHighlight, 'hiddenStatusParts', HiddenStatusParts, 'zenHideMenu', ZenHideMenu, 'zenHideTools', ZenHideTools,
@@ -361,6 +366,12 @@ begin
       Result.EditorRightMarginColumn := EnsureRange(Doc.I['editorRightMarginColumn'], 20, 400);
     if Doc.Contains('editorActiveLine') then
       Result.EditorActiveLine := Doc.B['editorActiveLine'];
+    Result.EditorMinimap := Doc.Contains('editorMinimap') and Doc.B['editorMinimap'];
+    Result.EditorMinimapLarge := Doc.Contains('editorMinimapLarge') and Doc.B['editorMinimapLarge'];
+    Result.EditorWordWrap := Doc.Contains('editorWordWrap') and Doc.B['editorWordWrap'];
+    Result.EditorStickyScroll := Doc.Contains('editorStickyScroll') and Doc.B['editorStickyScroll'];
+    Result.EditorParameterNames := Doc.Contains('editorParameterNames') and Doc.B['editorParameterNames'];
+    Result.EditorCodeLens := Doc.Contains('editorCodeLens') and Doc.B['editorCodeLens'];
     if Doc.Contains('welcomeAtStart') then
       Result.WelcomeAtStart := Doc.B['welcomeAtStart'];
     if Doc.Contains('projectDesktop') then

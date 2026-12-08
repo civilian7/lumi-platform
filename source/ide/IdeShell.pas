@@ -708,6 +708,8 @@ type
     procedure TabMenuPopup(Sender: TObject);
     { the open editors get the View menu's minimap and word wrap }
     procedure ApplyEditorView;
+    { View > Editor's toggles as they are now: shown, and kept in the options }
+    procedure KeepEditorView;
     { the minimap's width and characters: View > Large Minimap's or the usual }
     procedure ApplyMinimapSize(AEditor: TCodeEditor);
     { Peek Definition (Alt+F12): the declaration of the name at the caret under its line, again or Esc closes it }
@@ -4180,44 +4182,45 @@ begin
       Editor.TextPosition := Caret;
     end);
 
-  { the editors' minimap and word wrap: on or off for every open editor and the ones opened after }
+  { the editors' minimap and word wrap: on or off for every open editor and the ones opened after, kept in the
+    options (Tools > Options > Editor Display the same) }
   Router.Route('view.minimapLarge', procedure
     begin
       EditorsMinimapLarge := not EditorsMinimapLarge;
       { a large minimap is a minimap shown }
       if EditorsMinimapLarge then
         EditorsMinimap := True;
-      ApplyEditorView;
+      KeepEditorView;
     end);
 
   Router.Route('view.minimap', procedure
     begin
       EditorsMinimap := not EditorsMinimap;
-      ApplyEditorView;
+      KeepEditorView;
     end);
 
   Router.Route('view.stickyScroll', procedure
     begin
       EditorsStickyScroll := not EditorsStickyScroll;
-      ApplyEditorView;
+      KeepEditorView;
     end);
 
   Router.Route('view.parameterNames', procedure
     begin
       CodeInsight.EditorsParameterNames := not CodeInsight.EditorsParameterNames;
-      ApplyEditorView;
+      KeepEditorView;
     end);
 
   Router.Route('view.codeLens', procedure
     begin
       CodeInsight.EditorsCodeLens := not CodeInsight.EditorsCodeLens;
-      ApplyEditorView;
+      KeepEditorView;
     end);
 
   Router.Route('view.wordWrap', procedure
     begin
       EditorsWordWrap := not EditorsWordWrap;
-      ApplyEditorView;
+      KeepEditorView;
     end);
 
   Router.Route('view.toggleFormUnit', procedure begin FormDesigner.ToggleFormUnit; end);
@@ -6310,6 +6313,18 @@ procedure TIdeShell.ApplyMinimapSize(AEditor: TCodeEditor);
 begin
   AEditor.Minimap.Width := if EditorsMinimapLarge then 240 else 140;
   AEditor.Fonts.Minimap.Size := if EditorsMinimapLarge then 2 else 1;
+end;
+
+procedure TIdeShell.KeepEditorView;
+begin
+  Options.EditorMinimap := EditorsMinimap;
+  Options.EditorMinimapLarge := EditorsMinimapLarge;
+  Options.EditorWordWrap := EditorsWordWrap;
+  Options.EditorStickyScroll := EditorsStickyScroll;
+  Options.EditorParameterNames := CodeInsight.EditorsParameterNames;
+  Options.EditorCodeLens := CodeInsight.EditorsCodeLens;
+  Settings.SaveOptions;
+  ApplyEditorView;
 end;
 
 procedure TIdeShell.ApplyEditorView;

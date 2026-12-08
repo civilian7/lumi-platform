@@ -508,6 +508,26 @@ resourcestring
   SFormReplaceRename = '이름 바꾸기';
   SFormReplaceWith = '새 값';
   SFormFound = '폼에서 찾기: %d개';
+  SProjectPageApplication = '응용 프로그램';
+  SProjectPageVersionInfo = '버전 정보';
+  SProjectTitle = '제목';
+  SProjectIcon = '아이콘';
+  SProjectOutputDir = '출력 폴더';
+  SProjectManifest = '매니페스트';
+  SProjectManifestAuto = '자동 생성';
+  SProjectManifestNone = '없음';
+  SProjectManifestCustom = '사용자 지정 파일';
+  SProjectExecutionLevel = '실행 수준';
+  SProjectLevelInvoker = '호출자 권한(asInvoker)';
+  SProjectLevelHighest = '가능한 최고 권한(highestAvailable)';
+  SProjectLevelAdmin = '관리자 권한 필요(requireAdministrator)';
+  SProjectIncludeVersion = '버전 정보 포함';
+  SProjectVersion = '버전';
+  SProjectVersionLanguage = '언어';
+  SProjectCompany = '회사';
+  SProjectFileDescription = '파일 설명';
+  SProjectProductName = '제품 이름';
+  SProjectCopyright = '저작권';
   SProjectPageBuildEvents = '빌드 이벤트';
   SProjectPreBuild = '빌드 전 명령';
   SProjectPostBuild = '빌드 후 명령';
@@ -690,7 +710,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..655] of TResStringItem = (
+  IdeStringItems: array[0..675] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1191,6 +1211,26 @@ const
     (Res: @SConfigAskDelete; Name: 'SConfigAskDelete'),
     (Res: @SConfigName; Name: 'SConfigName'),
     (Res: @SLogConfigsBuilt; Name: 'SLogConfigsBuilt'),
+    (Res: @SProjectPageApplication; Name: 'SProjectPageApplication'),
+    (Res: @SProjectPageVersionInfo; Name: 'SProjectPageVersionInfo'),
+    (Res: @SProjectTitle; Name: 'SProjectTitle'),
+    (Res: @SProjectIcon; Name: 'SProjectIcon'),
+    (Res: @SProjectOutputDir; Name: 'SProjectOutputDir'),
+    (Res: @SProjectManifest; Name: 'SProjectManifest'),
+    (Res: @SProjectManifestAuto; Name: 'SProjectManifestAuto'),
+    (Res: @SProjectManifestNone; Name: 'SProjectManifestNone'),
+    (Res: @SProjectManifestCustom; Name: 'SProjectManifestCustom'),
+    (Res: @SProjectExecutionLevel; Name: 'SProjectExecutionLevel'),
+    (Res: @SProjectLevelInvoker; Name: 'SProjectLevelInvoker'),
+    (Res: @SProjectLevelHighest; Name: 'SProjectLevelHighest'),
+    (Res: @SProjectLevelAdmin; Name: 'SProjectLevelAdmin'),
+    (Res: @SProjectIncludeVersion; Name: 'SProjectIncludeVersion'),
+    (Res: @SProjectVersion; Name: 'SProjectVersion'),
+    (Res: @SProjectVersionLanguage; Name: 'SProjectVersionLanguage'),
+    (Res: @SProjectCompany; Name: 'SProjectCompany'),
+    (Res: @SProjectFileDescription; Name: 'SProjectFileDescription'),
+    (Res: @SProjectProductName; Name: 'SProjectProductName'),
+    (Res: @SProjectCopyright; Name: 'SProjectCopyright'),
     (Res: @SProjectPageBuildEvents; Name: 'SProjectPageBuildEvents'),
     (Res: @SProjectPreBuild; Name: 'SProjectPreBuild'),
     (Res: @SProjectPostBuild; Name: 'SProjectPostBuild'),

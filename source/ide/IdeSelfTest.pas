@@ -3793,6 +3793,22 @@ begin
     Check('build configurations inherit', InheritDebug.RangeChecks and (InheritDebug.Optimization = 0) and
       InheritDebug.DebugInfo and (InheritDebug.Defines = 'DEBUG') and (DebugOwn = 'defines,optimization,optimize,debugInfo,'),
       DebugOwn + ' ' + InheritText);
+    { Application and Version Info: written into lumi.json (defaults left out, an unknown version string kept) and
+      read back }
+    var AppSettings := Shell.ProjectArea.ReadProjectApplication(ProjectFolder);
+    AppSettings.Title := '고객 관리';
+    AppSettings.OutputDir := 'bin\$(CONFIG)';
+    AppSettings.ExecutionLevel := 'requireAdministrator';
+    AppSettings.VersionIncluded := True;
+    AppSettings.Version := '2.1.0.7';
+    AppSettings.VersionStrings := ['CompanyName=Lumi', 'Comments=kept', 'ProductName='];
+    Shell.ProjectArea.WriteProjectApplication(ProjectFolder, AppSettings);
+    var AppText := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
+    var AppBack := Shell.ProjectArea.ReadProjectApplication(ProjectFolder);
+    Check('project application settings', (AppBack.Title = '고객 관리') and (AppBack.OutputDir = 'bin\$(CONFIG)') and
+      (AppBack.Manifest = 'auto') and (AppBack.ExecutionLevel = 'requireAdministrator') and AppBack.VersionIncluded and
+      (AppBack.Version = '2.1.0.7') and (AppBack.Language = 1042) and (string.Join(';', AppBack.VersionStrings) =
+      'CompanyName=Lumi;Comments=kept') and not AppText.Contains('"manifest"'), AppText);
     TFile.WriteAllText(ProjectFolder + 'lumi.json', OldProject, TEncoding.UTF8);
     { the options: written and read back, put on the designs }
     var Saved := TIdeOptions.Defaults;

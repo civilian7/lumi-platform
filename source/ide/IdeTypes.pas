@@ -65,6 +65,22 @@ type
     PreBuild, PostBuild: string;
   end;
 
+  { Delphi's Project Options > Application and Version Info (lumi.json "title", "icon", "outputDir", "manifest",
+    "executionLevel", "versionInfo"): what lumi build puts in the program - the project's own, not a configuration's }
+  TProjectApplication = record
+    Title, Icon, OutputDir: string;
+    { auto (the default), none, or the custom file's name }
+    Manifest: string;
+    { asInvoker (the default), highestAvailable, requireAdministrator }
+    ExecutionLevel: string;
+    { the version information: included or not, its version ("1.0.0.0"), its language (an LCID: 1042 Korean), its
+      strings (CompanyName=...) }
+    VersionIncluded: Boolean;
+    Version: string;
+    Language: Integer;
+    VersionStrings: TArray<string>;
+  end;
+
   { a code template (Delphi's live templates, Ctrl+J): its keyword, what it is, its text ('|' the caret) }
   TCodeTemplate = record
     Name: string;

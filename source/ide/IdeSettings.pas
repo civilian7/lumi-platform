@@ -268,6 +268,44 @@ type
     procedure TreeSelected(Sender: TObject);
   end;
 
+  { Project Options > Application: the icon's browse button, the manifest's file box only for a custom one }
+  TApplicationPage = class(TComponent)
+  public
+    Icon, ManifestFile: TEdit;
+    ManifestKind: TComboBox;
+    Window: HWND;
+    procedure BrowseIcon(Sender: TObject);
+    procedure KindChange(Sender: TObject);
+  end;
+
+procedure TApplicationPage.BrowseIcon(Sender: TObject);
+begin
+  var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
+  try
+    FileDialog.Filter := 'Icon (*.ico)|*.ico';
+    if FileDialog.Execute(Window) then
+      Icon.Text := FileDialog.FileName;
+  finally
+    FileDialog.Free;
+  end;
+end;
+
+procedure TApplicationPage.KindChange(Sender: TObject);
+begin
+  ManifestFile.Enabled := ManifestKind.ItemIndex = 2;
+end;
+
+{ ALanguage's name as Windows says it (in the user's language) }
+function LanguageName(ALanguage: Integer): string;
+begin
+  var Buffer: array[0..127] of WideChar;
+  var Length_ := GetLocaleInfoW(Cardinal(ALanguage), LOCALE_SLOCALIZEDDISPLAYNAME, @Buffer[0], Length(Buffer));
+  if Length_ > 1 then
+    SetString(Result, PWideChar(@Buffer[0]), Length_ - 1)
+  else
+    Result := IntToStr(ALanguage);
+end;
+
 procedure TOptionsPages.TreeSelected(Sender: TObject);
 begin
   var Node := Tree.SelectedNode;
@@ -1521,13 +1559,18 @@ begin
     Holder.Tree.Parent := Dialog;
     Holder.Tree.Align := alLeft;
     Holder.Tree.Width := 170;
+    { a page's number stays (project.optionsPage's page); the tree shows them in Delphi's order }
     var Titles := [SRes(@SProjectPageGeneral), SRes(@SProjectPageCompiler), SRes(@SProjectPageHints),
-      SRes(@SProjectPageLinker), SRes(@SProjectPageRun), SRes(@SProjectPageBuildEvents)];
-    for var Index := 0 to High(Titles) do
+      SRes(@SProjectPageLinker), SRes(@SProjectPageRun), SRes(@SProjectPageBuildEvents), SRes(@SProjectPageApplication),
+      SRes(@SProjectPageVersionInfo)];
+    for var Shown in [0, 1, 2, 3, 5, 6, 7, 4] do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
-      Node.Text := Titles[Index];
-      Node.Hint := IntToStr(Index);
+      Node.Text := Titles[Shown];
+      Node.Hint := IntToStr(Shown);
+    end;
+    for var Index := 0 to High(Titles) do
+    begin
       var Page := TPanel.Create(Dialog);
       Page.Parent := Dialog;
       Page.Align := alClient;
@@ -1649,6 +1692,102 @@ begin
     Macros.Caption := SRes(@SProjectBuildMacros) + ': $(OUTPUTPATH) $(OUTPUTDIR) $(OUTPUTNAME) $(OUTPUTFILENAME) ' +
       '$(OUTPUTEXT) $(PROJECTPATH) $(PROJECTDIR) $(PROJECTNAME) $(PROJECTFILENAME) $(PROJECTEXT) $(CONFIG) $(PLATFORM)';
     Macros.SetBounds(16, 270, 460, 44);
+    { Application: the title, the icon, the output folder, the manifest (Delphi's Application > Appearance and
+      Manifest; Building > Output directory) - the project's own, the same in every configuration }
+    var Application_ := Shell.ProjectArea.ReadProjectApplication(AFolder);
+    var AppPage := TApplicationPage.Create(Dialog);
+    AppPage.Window := Dialog.Handle;
+    var EditOn := function(APage: TPanel; const ACaption, AText: string; ATop, AWidth: Integer): TEdit
+      begin
+        LabelOn(APage, ACaption, ATop);
+        Result := TEdit.Create(Dialog);
+        Result.Parent := APage;
+        Result.Text := AText;
+        Result.SetBounds(16, ATop + 22, AWidth, 28);
+      end;
+    var TitleBox := EditOn(Holder.Pages[6], SRes(@SProjectTitle), Application_.Title, 12, 460);
+    AppPage.Icon := EditOn(Holder.Pages[6], SRes(@SProjectIcon), Application_.Icon, 70, 420);
+    var IconButton := TButton.Create(Dialog);
+    IconButton.Parent := Holder.Pages[6];
+    IconButton.Caption := '...';
+    IconButton.SetBounds(442, 92, 34, 28);
+    IconButton.OnClick := AppPage.BrowseIcon;
+    var OutputBox := EditOn(Holder.Pages[6], SRes(@SProjectOutputDir), Application_.OutputDir, 128, 460);
+    LabelOn(Holder.Pages[6], SRes(@SProjectManifest), 186);
+    AppPage.ManifestKind := TComboBox.Create(Dialog);
+    AppPage.ManifestKind.Parent := Holder.Pages[6];
+    AppPage.ManifestKind.SetBounds(16, 208, 160, 28);
+    AppPage.ManifestKind.Items.Add(SRes(@SProjectManifestAuto));
+    AppPage.ManifestKind.Items.Add(SRes(@SProjectManifestNone));
+    AppPage.ManifestKind.Items.Add(SRes(@SProjectManifestCustom));
+    AppPage.ManifestFile := TEdit.Create(Dialog);
+    AppPage.ManifestFile.Parent := Holder.Pages[6];
+    AppPage.ManifestFile.SetBounds(186, 208, 290, 28);
+    if SameText(Application_.Manifest, 'auto') then
+      AppPage.ManifestKind.ItemIndex := 0
+    else if SameText(Application_.Manifest, 'none') then
+      AppPage.ManifestKind.ItemIndex := 1
+    else
+    begin
+      AppPage.ManifestKind.ItemIndex := 2;
+      AppPage.ManifestFile.Text := Application_.Manifest;
+    end;
+    AppPage.KindChange(nil);
+    AppPage.ManifestKind.OnChange := AppPage.KindChange;
+    LabelOn(Holder.Pages[6], SRes(@SProjectExecutionLevel), 244);
+    var LevelBox := TComboBox.Create(Dialog);
+    LevelBox.Parent := Holder.Pages[6];
+    LevelBox.SetBounds(16, 266, 320, 28);
+    var LevelNames: TArray<string> := ['asInvoker', 'highestAvailable', 'requireAdministrator'];
+    LevelBox.Items.Add(SRes(@SProjectLevelInvoker));
+    LevelBox.Items.Add(SRes(@SProjectLevelHighest));
+    LevelBox.Items.Add(SRes(@SProjectLevelAdmin));
+    LevelBox.ItemIndex := 0;
+    for var Index := 0 to High(LevelNames) do
+      if SameText(LevelNames[Index], Application_.ExecutionLevel) then
+        LevelBox.ItemIndex := Index;
+    { Version Info: the version, its language, Delphi's usual strings (others in lumi.json are kept) }
+    var VersionBox := BoxOn(Holder.Pages[7], SRes(@SProjectIncludeVersion), Application_.VersionIncluded, 16, 12);
+    var VersionText := EditOn(Holder.Pages[7], SRes(@SProjectVersion), Application_.Version, 44, 160);
+    LabelOn(Holder.Pages[7], SRes(@SProjectVersionLanguage), 102);
+    var LanguageBox := TComboBox.Create(Dialog);
+    LanguageBox.Parent := Holder.Pages[7];
+    LanguageBox.SetBounds(16, 124, 320, 28);
+    var Languages: TArray<Integer> := [1042, 1033, 1041, 2052, 1028, 1031, 1036, 3082];
+    var LanguageAt := -1;
+    for var Index := 0 to High(Languages) do
+      if Languages[Index] = Application_.Language then
+        LanguageAt := Index;
+    if LanguageAt < 0 then
+    begin
+      Languages := Languages + [Application_.Language];
+      LanguageAt := High(Languages);
+    end;
+    for var Language in Languages do
+      LanguageBox.Items.Add(LanguageName(Language));
+    LanguageBox.ItemIndex := LanguageAt;
+    var StringKeys: TArray<string> := ['CompanyName', 'FileDescription', 'ProductName', 'LegalCopyright'];
+    var StringCaptions := [SRes(@SProjectCompany), SRes(@SProjectFileDescription), SRes(@SProjectProductName),
+      SRes(@SProjectCopyright)];
+    var StringBoxes: TArray<TEdit> := nil;
+    var OtherStrings: TArray<string> := nil;
+    for var Pair in Application_.VersionStrings do
+    begin
+      var Known := False;
+      for var Key in StringKeys do
+        if SameText(Copy(Pair, 1, Pos('=', Pair) - 1), Key) then
+          Known := True;
+      if not Known then
+        OtherStrings := OtherStrings + [Pair];
+    end;
+    for var Index := 0 to High(StringKeys) do
+    begin
+      var Value := '';
+      for var Pair in Application_.VersionStrings do
+        if SameText(Copy(Pair, 1, Pos('=', Pair) - 1), StringKeys[Index]) then
+          Value := Copy(Pair, Pos('=', Pair) + 1, MaxInt);
+      StringBoxes := StringBoxes + [EditOn(Holder.Pages[7], StringCaptions[Index], Value, 160 + Index * 56, 460)];
+    end;
     State.Defines := Defines;
     State.Messages := MessagesBox;
     State.Level := Level;
@@ -1678,16 +1817,33 @@ begin
     State.MarkOwn;
     State.Configs.OnChange := State.ConfigChange;
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
-    if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
-    begin
-      Holder.Tree.SelectNode(TTreeNode(Holder.Tree.RootNodes[APage]));
-      Holder.TreeSelected(nil);
-    end;
+    if APage > 0 then
+      for var Index := 0 to Holder.Tree.RootNodes.Count - 1 do
+        if TTreeNode(Holder.Tree.RootNodes[Index]).Hint = IntToStr(APage) then
+        begin
+          Holder.Tree.SelectNode(TTreeNode(Holder.Tree.RootNodes[Index]));
+          Holder.TreeSelected(nil);
+        end;
     Dialog.ActiveControl := if Defaults then Edits[1] else Edits[0];
     if Dialog.ShowModal = mrOk then
     begin
       Shell.ProjectArea.WriteProjectSettings(AFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
       Shell.WriteLeakReportWanted(AFolder, LeakBox.Checked);
+      Application_.Title := TitleBox.Text;
+      Application_.Icon := AppPage.Icon.Text;
+      Application_.OutputDir := OutputBox.Text;
+      Application_.Manifest := if AppPage.ManifestKind.ItemIndex = 1 then 'none'
+        else if (AppPage.ManifestKind.ItemIndex = 2) and (Trim(AppPage.ManifestFile.Text) <> '') then AppPage.ManifestFile.Text
+        else 'auto';
+      Application_.ExecutionLevel := LevelNames[Max(0, LevelBox.ItemIndex)];
+      Application_.VersionIncluded := VersionBox.Checked;
+      Application_.Version := VersionText.Text;
+      if LanguageBox.ItemIndex >= 0 then
+        Application_.Language := Languages[LanguageBox.ItemIndex];
+      Application_.VersionStrings := OtherStrings;
+      for var Index := 0 to High(StringKeys) do
+        Application_.VersionStrings := Application_.VersionStrings + [StringKeys[Index] + '=' + StringBoxes[Index].Text];
+      Shell.ProjectArea.WriteProjectApplication(AFolder, Application_);
       State.Values[State.Shown] := State.Harvest;
       { each configuration with what it inherits from the project's values as typed (then only its own are
         written: WriteProjectDetails) }

@@ -105,6 +105,9 @@ type
     procedure WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
     { the compiler options in lumi.json: "defines" (';'-separated here), "optimize", "debugInfo" }
     function ReadProjectFlag(const AFolder, AName: string): Boolean;
+    { Project Options > Application and Version Info: read and written in lumi.json (other keys kept) }
+    function ReadProjectApplication(const AFolder: string): TProjectApplication;
+    procedure WriteProjectApplication(const AFolder: string; const AApplication: TProjectApplication);
     procedure WriteCompilerOptions(const AFolder, ADefines: string; AOptimize, ADebugInfo: Boolean);
     { Delphi's Project | Information: the project's source lines and units, the last build's state and
       program size; as name/value lines (for the dialog and for tests) }
@@ -639,6 +642,95 @@ begin
     end
     else
       Result := Doc.S[AName];
+  finally
+    Doc.Free;
+  end;
+end;
+
+function TIdeProject.ReadProjectApplication(const AFolder: string): TProjectApplication;
+begin
+  Result := Default(TProjectApplication);
+  Result.Manifest := 'auto';
+  Result.ExecutionLevel := 'asInvoker';
+  Result.Version := '1.0.0.0';
+  Result.Language := 1042;
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    Result.Title := Doc.S['title'];
+    Result.Icon := Doc.S['icon'];
+    Result.OutputDir := Doc.S['outputDir'];
+    if Doc.S['manifest'] <> '' then
+      Result.Manifest := Doc.S['manifest'];
+    if Doc.S['executionLevel'] <> '' then
+      Result.ExecutionLevel := Doc.S['executionLevel'];
+    Result.VersionIncluded := Doc.Types['versionInfo'] = jdtObject;
+    if Result.VersionIncluded then
+    begin
+      var Info := Doc.O['versionInfo'];
+      if Info.S['version'] <> '' then
+        Result.Version := Info.S['version'];
+      if Info.Contains('language') then
+        Result.Language := Info.I['language'];
+      if Info.Types['strings'] = jdtObject then
+        for var Index := 0 to Info.O['strings'].Count - 1 do
+          Result.VersionStrings := Result.VersionStrings + [Info.O['strings'].Names[Index] + '=' +
+            Info.O['strings'].S[Info.O['strings'].Names[Index]]];
+    end;
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeProject.WriteProjectApplication(const AFolder: string; const AApplication: TProjectApplication);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var Doc: TJsonObject := nil;
+  if FileExists(ProjectFile) then
+    Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    { a text: its key, or none when it is empty or the default }
+    var SetText := procedure(const AName, AValue, ADefault: string)
+      begin
+        if (Trim(AValue) = '') or SameText(Trim(AValue), ADefault) then
+        begin
+          if Doc.Contains(AName) then
+            Doc.Remove(AName);
+        end
+        else
+          Doc.S[AName] := Trim(AValue);
+      end;
+    SetText('title', AApplication.Title, '');
+    SetText('icon', AApplication.Icon, '');
+    SetText('outputDir', AApplication.OutputDir, '');
+    SetText('manifest', AApplication.Manifest, 'auto');
+    SetText('executionLevel', AApplication.ExecutionLevel, 'asInvoker');
+    if not AApplication.VersionIncluded then
+    begin
+      if Doc.Contains('versionInfo') then
+        Doc.Remove('versionInfo');
+    end
+    else
+    begin
+      var Info := Doc.O['versionInfo'];
+      Info.S['version'] := Trim(AApplication.Version);
+      Info.I['language'] := AApplication.Language;
+      if Info.Contains('strings') then
+        Info.Remove('strings');
+      for var Pair in AApplication.VersionStrings do
+      begin
+        var Equals := Pos('=', Pair);
+        if (Equals > 1) and (Trim(Copy(Pair, Equals + 1, MaxInt)) <> '') then
+          Info.O['strings'].S[Copy(Pair, 1, Equals - 1)] := Trim(Copy(Pair, Equals + 1, MaxInt));
+      end;
+    end;
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
   finally
     Doc.Free;
   end;
@@ -1656,6 +1748,14 @@ procedure TIdeProject.CleanProject(AUnitsOnly: Boolean);
 begin
   if Shell.FFolder = '' then
     Exit;
+  { a program built into an output folder of its own (lumi.json "outputDir"): only that file goes - the folder may
+    hold other things }
+  var OwnOutput := ReadProjectApplication(Shell.FFolder).OutputDir <> '';
+  if not AUnitsOnly and OwnOutput and (Shell.LastOutput <> '') and FileExists(Shell.LastOutput) then
+  begin
+    DeleteFile(Shell.LastOutput);
+    Shell.Log(SRes(@SProjectCleaned, [Shell.LastOutput]));
+  end;
   { only the project's own build output (lumi build: out\, its units out\dcu\) }
   var Target := TPath.Combine(TPath.Combine(Shell.FFolder, 'out'), if AUnitsOnly then 'dcu' else '');
   Target := ExcludeTrailingPathDelimiter(Target);

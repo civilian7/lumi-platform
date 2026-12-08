@@ -1889,6 +1889,16 @@ begin
   ProjectStripSymbols := JFlag(Project, 'stripSymbols', False);
   ProjectStackSize := JNumber(Project, 'stackSize', 0);
   ProjectRuntimePackages := JFlag(Project, 'runtimePackages', False);
+  { Delphi's output directory: where the program (and the files it reads beside it) goes - out\ when not set; the
+    units stay in out\dcu. $(CONFIG) is the build configuration (Delphi's .\$(Platform)\$(Config)) }
+  var OutputSetting := JStr(Project, 'outputDir').Replace('$(CONFIG)', BuiltConfig, [rfReplaceAll, rfIgnoreCase])
+    .Replace('$(Config)', BuiltConfig, [rfReplaceAll]);
+  if Trim(OutputSetting) <> '' then
+  begin
+    var Rooted := ((Length(OutputSetting) > 1) and (OutputSetting[2] = ':')) or OutputSetting.StartsWith('\\') or
+      OutputSetting.StartsWith('/');
+    OutDir := IncludeTrailingPathDelimiter(ExpandFileName(if Rooted then OutputSetting else ProjectDir + OutputSetting));
+  end;
 end;
 
 { The library's symbol index plus the project's own units (marked *). }
@@ -2258,20 +2268,181 @@ begin
   Result := ErrorCount = 0;
 end;
 
+{ AText as an .rc wide string: fpcres reads an .rc's bytes as ANSI ('?' for every byte of a Korean letter), so
+  every character past ASCII as \xHHHH }
+function RcWide(const AText: string): string;
+begin
+  Result := 'L"';
+  for var Character in AText do
+    if Character = '"' then
+      Result := Result + '""'
+    else if Character = '\' then
+      Result := Result + '\\'
+    else if (Ord(Character) < 32) or (Ord(Character) > 126) then
+      Result := Result + '\x' + IntToHex(Ord(Character), 4)
+    else
+      Result := Result + Character;
+  Result := Result + '"';
+end;
+
+{ the manifest a program gets (Delphi's "auto generate"): Common Controls 6, the execution level asked
+  (lumi.json "executionLevel": asInvoker, highestAvailable, requireAdministrator), Windows 10 and 11, per-monitor
+  DPI v2, long paths }
+function AutoManifest(const ALevel: string): string;
+begin
+  Result := '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + LineEnding +
+    '<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">' + LineEnding +
+    '  <dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" ' +
+    'version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/></dependentAssembly></dependency>' + LineEnding +
+    '  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges>' +
+    '<requestedExecutionLevel level="' + ALevel + '" uiAccess="false"/></requestedPrivileges></security></trustInfo>' + LineEnding +
+    '  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1"><application>' +
+    '<supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/></application></compatibility>' + LineEnding +
+    '  <application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings>' + LineEnding +
+    '    <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>' + LineEnding +
+    '    <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>' + LineEnding +
+    '    <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>' + LineEnding +
+    '  </windowsSettings></application>' + LineEnding +
+    '</assembly>' + LineEnding;
+end;
+
+{ "1.2.3.4" as the version's four numbers (missing ones 0) }
+function VersionNumbers(const AText: string): TArray<Integer>;
+begin
+  Result := [0, 0, 0, 0];
+  var Parts := AText.Split(['.']);
+  for var Index := 0 to High(Parts) do
+    if Index <= 3 then
+      Result[Index] := StrToIntDef(Trim(Parts[Index]), 0);
+end;
+
+function PrepareResourcesScript(AGenerated: TStringList): Boolean; forward;
+
 // lumi.json's "resources" (a list of file, name, type: Delphi's Resources and Images) into the program: a .rc
 // of them, fpcres makes it a .res, a unit of the build's own (LumiResources, in out\dcu) links it and the
 // compiler adds that unit to the program (--project-uses). TResourceStream reads them by name.
-function PrepareResources(const APaths: array of string): Boolean;
+// A program also gets what Delphi's Application and Version Info pages make: its manifest ("manifest": auto, the
+// default; none; or a file), its icon ("icon": MAINICON), its title ("title": the LUMITITLE string
+// Application.Title reads) and its version information ("versionInfo": version, language, strings).
+function PrepareResources(const APaths: array of string; AProgram: Boolean): Boolean;
 begin
   Result := True;
-  if Project.Types['resources'] <> jdtArray then
-    Exit;
-  var List := Project.A['resources'];
-  if List.Count = 0 then
-    Exit;
+  DeleteFile(DcuDir + 'LumiResources.pas');
+  var Generated := TStringList.Create;
+  try
+    if AProgram then
+    begin
+      var Manifest := JStr(Project, 'manifest');
+      if (Manifest = '') or SameText(Manifest, 'auto') then
+      begin
+        var Level := JStr(Project, 'executionLevel');
+        if not (SameText(Level, 'highestAvailable') or SameText(Level, 'requireAdministrator')) then
+          Level := 'asInvoker';
+        ForceDirectories(DcuDir);
+        with TStringList.Create do
+        try
+          Text := AutoManifest(Level);
+          WriteBOM := False;
+          SaveToFile(DcuDir + 'program.manifest', TEncoding.UTF8);
+        finally
+          Free;
+        end;
+        Generated.Add('1 24 "' + (DcuDir + 'program.manifest').Replace('\', '/') + '"');
+      end
+      else if not SameText(Manifest, 'none') then
+      begin
+        var ManifestFile := ExpandFileName(ProjectDir + Manifest);
+        if not FileExists(ManifestFile) then
+        begin
+          AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0013', 'manifest file not found: ' + ManifestFile);
+          Exit(False);
+        end;
+        Generated.Add('1 24 "' + ManifestFile.Replace('\', '/') + '"');
+      end;
+      var Icon := JStr(Project, 'icon');
+      if Icon <> '' then
+      begin
+        var IconFile := ExpandFileName(ProjectDir + Icon);
+        if not FileExists(IconFile) then
+        begin
+          AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0013', 'icon file not found: ' + IconFile);
+          Exit(False);
+        end;
+        Generated.Add('MAINICON ICON "' + IconFile.Replace('\', '/') + '"');
+      end;
+      var Title := JStr(Project, 'title');
+      if Title <> '' then
+      begin
+        Generated.Add('STRINGTABLE');
+        Generated.Add('BEGIN');
+        Generated.Add('  64000, ' + RcWide(Title));
+        Generated.Add('END');
+      end;
+      if Project.Types['versionInfo'] = jdtObject then
+      begin
+        var Info := Project.O['versionInfo'];
+        var Numbers := VersionNumbers(JStr(Info, 'version'));
+        var Dotted := Format('%d.%d.%d.%d', [Numbers[0], Numbers[1], Numbers[2], Numbers[3]]);
+        var Commas := Format('%d,%d,%d,%d', [Numbers[0], Numbers[1], Numbers[2], Numbers[3]]);
+        var Language := JNumber(Info, 'language', 1042);
+        var Block := IntToHex(Language, 4) + '04B0';
+        Generated.Add('1 VERSIONINFO');
+        Generated.Add('FILEVERSION ' + Commas);
+        Generated.Add('PRODUCTVERSION ' + Commas);
+        Generated.Add('FILEFLAGSMASK 0x3F');
+        Generated.Add('FILEFLAGS 0x0');
+        Generated.Add('FILEOS 0x40004');
+        Generated.Add('FILETYPE 0x1');
+        Generated.Add('FILESUBTYPE 0x0');
+        Generated.Add('BEGIN');
+        Generated.Add('  BLOCK "StringFileInfo"');
+        Generated.Add('  BEGIN');
+        Generated.Add('    BLOCK "' + Block + '"');
+        Generated.Add('    BEGIN');
+        { Delphi's keys: FileVersion and ProductVersion from the version unless given }
+        var Strings: TJsonObject := nil;
+        if Info.Types['strings'] = jdtObject then
+          Strings := Info.O['strings'];
+        var HasFile := Assigned(Strings) and Strings.Contains('FileVersion');
+        var HasProduct := Assigned(Strings) and Strings.Contains('ProductVersion');
+        if not HasFile then
+          Generated.Add('      VALUE "FileVersion", ' + RcWide(Dotted));
+        if not HasProduct then
+          Generated.Add('      VALUE "ProductVersion", ' + RcWide(Dotted));
+        if Assigned(Strings) then
+          for var Index := 0 to Strings.Count - 1 do
+            Generated.Add('      VALUE "' + Strings.Names[Index] + '", ' + RcWide(Strings.S[Strings.Names[Index]]));
+        Generated.Add('    END');
+        Generated.Add('  END');
+        Generated.Add('  BLOCK "VarFileInfo"');
+        Generated.Add('  BEGIN');
+        Generated.Add('    VALUE "Translation", 0x' + IntToHex(Language, 4) + ', 1200');
+        Generated.Add('  END');
+        Generated.Add('END');
+      end;
+    end;
+    if (Project.Types['resources'] <> jdtArray) or (Project.A['resources'].Count = 0) then
+      if Generated.Count = 0 then
+        Exit;
+    Result := PrepareResourcesScript(Generated);
+  finally
+    Generated.Free;
+  end;
+end;
+
+{ the .rc (the generated lines, then lumi.json's "resources") into out\dcu\resources.res and its unit }
+function PrepareResourcesScript(AGenerated: TStringList): Boolean;
+begin
+  Result := True;
+  var List: TJsonArray := nil;
+  if Project.Types['resources'] = jdtArray then
+    List := Project.A['resources'];
   var Script := TStringList.Create;
   try
-    for var Index := 0 to List.Count - 1 do
+    Script.Add('#pragma code_page(65001)');
+    Script.AddStrings(AGenerated);
+    { lumi.json's "resources" (none: List is nil and the loop does not run) }
+    for var Index := 0 to (if Assigned(List) then List.Count else 0) - 1 do
     begin
       var Item := List.O[Index];
       var FileName := ExpandFileName(ProjectDir + JStr(Item, 'file'));
@@ -2662,7 +2833,8 @@ begin
   if not SyntaxOnly and not RunBuildEvents('preBuild', Main) then
     Exit(False);
   PrepareDcu(ProjectPaths);
-  if not PrepareResources(ProjectPaths) then
+  { a syntax check links nothing: no resources }
+  if not SyntaxOnly and not PrepareResources(ProjectPaths, not IsPackage and SameText(ExtractFileExt(OutputExe), '.exe')) then
     Exit(False);
   { a package: its units first, in one run (the compiler stops on a package whose units it has not compiled -
     internal error 2026032615; build-studio does the same) }
@@ -3647,7 +3819,7 @@ begin
     { units with line information apart: a debug build (coverage, the debugger) never takes a release build's
       units, which have none }
     if ProjectDebugInfo then
-      DcuDir := OutDir + 'dcu-debug\';
+      DcuDir := ProjectDir + 'out\dcu-debug\';
     if Rebuild then
       ClearDir(DcuDir);
 

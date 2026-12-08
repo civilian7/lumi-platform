@@ -99,13 +99,20 @@ begin
       AEditor.UpdateCtrlLink(AShift, At.X + 3, At.Y + 3);
       Result := AEditor.HasLinkWord;
     end;
+  var HandAt: TFunc<Integer, Integer, Boolean> := function(AChar, ALine: Integer): Boolean
+    begin
+      var At := AEditor.ViewPositionToPixels(AEditor.TextToViewPosition(GetPosition(AChar, ALine)));
+      Result := AEditor.MouseCursorHandleAt(Point(At.X + 3, At.Y + 3)) = LoadCursorW(0, IDC_HAND);
+    end;
 
   var OnName := LinkAt(6, 2, [ssCtrl]);
+  var HandOnName := HandAt(6, 2);
   var NameWord := AEditor.WordAtTextPosition(GetPosition(6, 2));
   var OnReserved := LinkAt(2, 2, [ssCtrl]);
   var OnComment := LinkAt(5, 1, [ssCtrl]);
   var WithoutCtrl := LinkAt(6, 2, []);
   var WithShift := LinkAt(6, 2, [ssCtrl, ssShift]);
+  var HandWithout := HandAt(6, 2);
   AEditor.ClearLinkWord;
 
   AEditor.Text := TextBefore;
@@ -114,6 +121,9 @@ begin
     not OnComment and not WithoutCtrl and not WithShift, Format('enabled %s, name %s (%s), reserved %s, comment %s, ' +
     'no Ctrl %s, Ctrl+Shift %s', [BoolToStr(AEditor.CtrlClickLinks, True), BoolToStr(OnName, True), NameWord,
     BoolToStr(OnReserved, True), BoolToStr(OnComment, True), BoolToStr(WithoutCtrl, True), BoolToStr(WithShift, True)]));
+  { the window asks the control for the pointer (CursorHandleAt): the hand over the link, not without it }
+  Check('editor: the hand over a linked name', HandOnName and not HandWithout, Format('linked %s, unlinked %s',
+    [BoolToStr(HandOnName, True), BoolToStr(HandWithout, True)]));
 end;
 
 { UI work from another thread through the form (Vcl.UiThread): RunOnUi reaches it, RunOnUiAndWait brings a value

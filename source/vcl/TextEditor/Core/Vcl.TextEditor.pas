@@ -1360,7 +1360,13 @@ type
     procedure ShowCaret;
     procedure UndoItem;
     procedure UpdateMouseCursor;
+    { the pointer for where it is now (0: none of the editor's) - UpdateMouseCursor sets it, and the window asks
+      for it (CursorHandleAt): the editor's Handle is a message-only window, its WM_SETCURSOR never comes }
+    function MouseCursorHandle: HCURSOR;
   public
+    { the pointer over APoint (client coordinates) }
+    function MouseCursorHandleAt(const APoint: TPoint): HCURSOR;
+    function CursorHandleAt(X, Y: Single): HCURSOR; override;
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     // 클래스 레벨 접근: 가장 최근 포커스를 받은 에디터·전체 인스턴스 목록
@@ -23884,7 +23890,15 @@ begin
   end;
 end;
 
-procedure TCustomTextEditor.UpdateMouseCursor;
+function TCustomTextEditor.MouseCursorHandle: HCURSOR;
+var
+  LPoint: TPoint;
+begin
+  Winapi.Windows.GetCursorPos(LPoint);
+  Result := MouseCursorHandleAt(ScreenToClient(LPoint));
+end;
+
+function TCustomTextEditor.MouseCursorHandleAt(const APoint: TPoint): HCURSOR;
 var
   LCursorPoint: TPoint;
   LWidth: Integer;
@@ -23894,8 +23908,7 @@ var
   LSelectionAvailable: Boolean;
   LNewCursor: TCursor;
 begin
-  Winapi.Windows.GetCursorPos(LCursorPoint);
-  LCursorPoint := ScreenToClient(LCursorPoint);
+  LCursorPoint := APoint;
 
   // [SC] 분할 상자 위(또는 끄는 중) — 나뉠 선의 방향 커서.
   begin
@@ -23905,11 +23918,11 @@ begin
     begin
       if LSplitDirection = esdTopBottom then
       begin
-        SetCursor(Screen.Cursors[crVSplit]);
+        Result := Screen.Cursors[crVSplit];
       end
       else
       begin
-        SetCursor(Screen.Cursors[crHSplit]);
+        Result := Screen.Cursors[crHSplit];
       end;
 
       Exit;
@@ -23921,8 +23934,7 @@ begin
   if FScrollBars.VThumbDragging or FScrollBars.HThumbDragging or
     PtInRect(GetVScrollBarHitRect, LCursorPoint) or PtInRect(GetHScrollBarHitRect, LCursorPoint) then
   begin
-    SetCursor(Screen.Cursors[crArrow]);
-    Exit;
+    Exit(Screen.Cursors[crArrow]);
   end;
 
   Inc(LCursorPoint.X, 4);
@@ -23945,23 +23957,23 @@ begin
     //   ScrollCursors[-1] 을 읽는다. 조건이 인덱싱의 가드인 자리는 반드시 if 문이다.
     if LCursorIndex = -1 then
     begin
-      SetCursor(0);
+      Result := 0;
     end
     else
     begin
-      SetCursor(FMouse.ScrollCursors[LCursorIndex]);
+      Result := FMouse.ScrollCursors[LCursorIndex];
     end;
   end
   else
   if (LCursorPoint.X > LWidth) and (LCursorPoint.X < LWidth + FLeftMargin.GetWidth + FCodeFolding.GetWidth) then
-    SetCursor(Screen.Cursors[FLeftMargin.Cursor])
+    Result := Screen.Cursors[FLeftMargin.Cursor]
   else
   if FMinimap.Visible and (LCursorPoint.X > LMinimapLeft) and (LCursorPoint.X < LMinimapRight) then
-    SetCursor(Screen.Cursors[FMinimap.Cursor])
+    Result := Screen.Cursors[FMinimap.Cursor]
   else
   if FSearch.Map.Visible and ((FSearch.Map.Align = saRight) and
     (LCursorPoint.X > Width - FSearch.Map.GetWidth) or (FSearch.Map.Align = saLeft) and (LCursorPoint.X <= FSearch.Map.GetWidth)) then
-    SetCursor(Screen.Cursors[FSearch.Map.Cursor])
+    Result := Screen.Cursors[FSearch.Map.Cursor]
   else
   begin
     LSelectionAvailable := GetSelectionAvailable;
@@ -23989,8 +24001,21 @@ begin
       LNewCursor := Cursor;
 
     FKeyboardHandler.ExecuteMouseCursor(Self, LTextPosition, LNewCursor);
-    SetCursor(Screen.Cursors[LNewCursor]);
+    Result := Screen.Cursors[LNewCursor];
   end;
+end;
+
+procedure TCustomTextEditor.UpdateMouseCursor;
+begin
+  SetCursor(MouseCursorHandle);
+end;
+
+function TCustomTextEditor.CursorHandleAt(X, Y: Single): HCURSOR;
+begin
+  if csDesigning in ComponentState then
+    Result := inherited CursorHandleAt(X, Y)
+  else
+    Result := MouseCursorHandle;
 end;
 
 { Public declarations }

@@ -183,6 +183,9 @@ type
     procedure FocusMoved(AFocused: Boolean);
     { The pointer shape over (X, Y); the default is Cursor. }
     function CursorAt(X, Y: Single): TCursor; virtual;
+    { The pointer over (X, Y) as the window sets it (0: the window's own); the default is CursorAt's. For a control
+      whose shapes are not all TCursor values (loaded ones, an editor's scroll arrows). }
+    function CursorHandleAt(X, Y: Single): HCURSOR; virtual;
     procedure FocusChanged(AFocused: Boolean); virtual;
     procedure Tick; virtual;
     procedure LayoutChildren; virtual;
@@ -1092,6 +1095,7 @@ procedure TControl.MouseEnter; begin end;
 function TControl.WantKeys: TWantKeys; begin Result := []; end;
 procedure TControl.ContextPopup(X, Y: Single; var AHandled: Boolean); begin end;
 function TControl.CursorAt(X, Y: Single): TCursor; begin Result := FCursor; end;
+function TControl.CursorHandleAt(X, Y: Single): HCURSOR; begin Result := CursorHandle(CursorAt(X, Y)); end;
 procedure TControl.Invalidate; begin Changed; end;
 
 procedure TControl.MouseButtonDown(AButton: TMouseButton; X, Y: Single; AShift: TShiftState);
@@ -2083,7 +2087,7 @@ begin
           GetCursorPos(Pt);
           ScreenToClient(FHandle, Pt);
           C := Target(Pt.X / Scale, Pt.Y / Scale, LX, LY);
-          var Shape := CursorHandle(C.CursorAt(LX, LY));
+          var Shape := C.CursorHandleAt(LX, LY);
           if Shape <> 0 then
           begin
             SetCursor(Shape);

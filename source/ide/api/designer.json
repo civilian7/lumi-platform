@@ -55,6 +55,15 @@
     "designer.align.tops": {
       "description": "Align top edges"
     },
+    "designer.copyAsCode": {
+      "description": "Copy the selected components as the code that makes them at run time (form.toCode) to the clipboard"
+    },
+    "designer.copyNames": {
+      "description": "Copy the selected components' names (one a line) to the clipboard; the result the same text"
+    },
+    "designer.findReferences": {
+      "description": "Find the selected component's name in the project's code and forms (Search Results); result {name, count}"
+    },
     "designer.formText": {
       "description": "Form file text",
       "result": {

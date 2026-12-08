@@ -645,6 +645,25 @@
           }
         }
       }
+    },
+    "form.toCode": {
+      "description": "Components to Code: the components (none named: the selection) and their children as Pascal that makes them at run time - Create(Self), Parent, properties, events; a collection or file() left as a comment. Result {code, declarations}",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form file (none: the one in the designer)"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the components (none: the selected ones)"
+          }
+        }
+      }
     }
   },
   "interface": {

@@ -49,6 +49,12 @@ type
     procedure GoToMessage(ACall: TCommandCall; AForward: Boolean);
     { GExperts' Align Lines: the lines' token (:=, :, = or the one given) in one column, one undo step }
     procedure AlignLines(ACall: TCommandCall);
+    { GExperts' Reverse Statement: the selected lines' (the caret's) assignments the other way round - A := B; as
+      B := A; - their indent and comments kept, one undo step; lines without := stay }
+    procedure SwapAssignment(ACall: TCommandCall);
+    { CnPack's Copy as HTML: the selection (none: the whole text) highlighted as the editor shows it, as HTML on the
+      clipboard with the plain text (clipboard false: only the result's html) }
+    procedure CopyAsHtml(ACall: TCommandCall);
     { CnPack's jumps: the caret to the end of the uses clause of the caret's section (before its ';'), or of the
       var section of the caret's routine; the place before is kept for Alt+Left; the result's found False when
       there is none (the caret stays) }
@@ -385,6 +391,10 @@ begin
 
   RegisterCommand('editor.alignLines', function: string begin Result := SRes(@SEditorAlignLines); end,
     procedure(ACall: TCommandCall) begin Api.AlignLines(ACall); end, 'editor', '', '', '', Shell);
+  RegisterCommand('editor.swapAssignment', function: string begin Result := SRes(@SEditorSwapAssignment); end,
+    procedure(ACall: TCommandCall) begin Api.SwapAssignment(ACall); end, 'editor', '', '', '', Shell);
+  RegisterCommand('editor.copyAsHtml', function: string begin Result := SRes(@SEditorCopyAsHtml); end,
+    procedure(ACall: TCommandCall) begin Api.CopyAsHtml(ACall); end, 'editor', '', '', '', Shell);
 
   { CnPack's jumps to the uses clause and the var section (Alt+Left comes back) }
   RegisterCommand('editor.goToUses', function: string begin Result := SRes(@SEditorGoToUses); end,
@@ -604,6 +614,102 @@ begin
   end;
 
   ACall.ResultDoc := JsonObjectOf(['aligned', Aligned, 'token', Token, 'firstLine', First + 1, 'lastLine', Last + 1]);
+end;
+
+{ a line's code and its comment (// or a brace comment that is not a directive), outside string literals }
+procedure SplitComment(const ALine: string; out ACode, AComment: string);
+begin
+  var Index := 1;
+  while Index <= Length(ALine) do
+  begin
+    var Ch := ALine[Index];
+    if Ch = '''' then
+    begin
+      Inc(Index);
+      while (Index <= Length(ALine)) and (ALine[Index] <> '''') do
+        Inc(Index);
+    end
+    else if ((Ch = '/') and (Copy(ALine, Index, 2) = '//')) or ((Ch = '{') and (Copy(ALine, Index, 2) <> '{$')) then
+      Break;
+    Inc(Index);
+  end;
+  ACode := Copy(ALine, 1, Index - 1);
+  AComment := Copy(ALine, Index, MaxInt);
+end;
+
+procedure TIdeModuleApi.SwapAssignment(ACall: TCommandCall);
+begin
+  var Editor := EditorAt(ACall);
+
+  { the selected lines (a selection ending at a line's start does not take that line), else the caret's }
+  var First := Editor.TextPosition.Line;
+  var Last := First;
+  if Editor.SelectionAvailable then
+  begin
+    var Start := Editor.SelectionStartPosition;
+    var Finish := Editor.SelectionEndPosition;
+    if (Finish.Line < Start.Line) or ((Finish.Line = Start.Line) and (Finish.Char < Start.Char)) then
+    begin
+      var Swap := Start;
+      Start := Finish;
+      Finish := Swap;
+    end;
+    First := Start.Line;
+    Last := Finish.Line;
+    if (Last > First) and (Finish.Char <= 1) then
+      Dec(Last);
+  end;
+
+  var Swapped := 0;
+  var Lines: TArray<string> := nil;
+  for var Line := First to Last do
+  begin
+    var Text := Editor.Lines[Line];
+    var Code, Comment: string;
+    SplitComment(Text, Code, Comment);
+    var At := TokenAt(Code, ':=');
+    if At > 0 then
+    begin
+      var Indent := Copy(Code, 1, Length(Code) - Length(TrimLeft(Code)));
+      var Left := Trim(Copy(Code, 1, At - 1));
+      var Right := Trim(Copy(Code, At + 2, MaxInt));
+      var Ending := '';
+      if Right.EndsWith(';') then
+      begin
+        Ending := ';';
+        Right := TrimRight(Copy(Right, 1, Length(Right) - 1));
+      end;
+      { the space before the comment as it was }
+      var Gap := Copy(Code, Length(TrimRight(Code)) + 1, MaxInt);
+      if (Left <> '') and (Right <> '') then
+      begin
+        Text := Indent + Right + ' := ' + Left + Ending + (if Comment <> '' then Gap + Comment else '');
+        Inc(Swapped);
+      end;
+    end;
+    Lines := Lines + [Text];
+  end;
+
+  if Swapped > 0 then
+  begin
+    var Start := GetPosition(1, First);
+    var Finish := GetPosition(Length(Editor.Lines[Last]) + 1, Last);
+    Editor.TextBetween[Start, Finish] := string.Join(sLineBreak, Lines);
+    Editor.Modified := True;
+    Shell.EditorChanged(Editor);
+  end;
+
+  ACall.ResultDoc := JsonObjectOf(['swapped', Swapped, 'firstLine', First + 1, 'lastLine', Last + 1]);
+end;
+
+procedure TIdeModuleApi.CopyAsHtml(ACall: TCommandCall);
+begin
+  var Editor := EditorAt(ACall);
+  var Html := Editor.TextToHTML(True);
+  var Plain := if Editor.SelectionAvailable then Editor.SelectedText else Editor.Text;
+  if not SameText(ACall.ArgText('clipboard', 'true'), 'false') then
+    Editor.SetClipboardText(Plain, Html);
+  ACall.ResultDoc := JsonObjectOf(['html', Html, 'length', Length(Plain)]);
 end;
 
 procedure TIdeModuleApi.GoToMessage(ACall: TCommandCall; AForward: Boolean);

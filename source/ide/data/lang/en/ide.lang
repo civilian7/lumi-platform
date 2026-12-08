@@ -745,6 +745,13 @@ IdeStrings.SElevateCancelled=Cancelled: administrator rights were not given
 IdeStrings.SElevateFailed=Could not do it as administrator: %s
 IdeStrings.SElevateNoDebugger=The debugger started as administrator did not connect
 IdeStrings.SShellCaptionAdmin= (Administrator)
+IdeStrings.SEditorSwapAssignment=Swap Assignment
+IdeStrings.SEditorCopyAsHtml=Copy as HTML
+IdeStrings.SFixWarnOff=Turn off %s on this line
+IdeStrings.SDesignerCopyNames=Copy Name
+IdeStrings.SDesignerFindReferences=Find References in Code
+IdeStrings.SDesignerCopyAsCode=Copy as Code
+IdeStrings.SSurroundTemplate=Template...
 # --- IdeMenus (generated) ---
 IdeMenus.SCmdFile=&File
 IdeMenus.SCmdFileNew=&New

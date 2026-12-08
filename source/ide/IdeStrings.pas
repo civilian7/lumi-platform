@@ -760,6 +760,13 @@ resourcestring
   SElevateFailed = '관리자 권한으로 하지 못했습니다: %s';
   SElevateNoDebugger = '관리자 권한의 디버거가 연결되지 않았습니다';
   SShellCaptionAdmin = ' (관리자)';
+  SEditorSwapAssignment = '대입 뒤집기';
+  SEditorCopyAsHtml = 'HTML 로 복사';
+  SFixWarnOff = '이 줄에서 %s 끄기';
+  SDesignerCopyNames = '이름 복사';
+  SDesignerFindReferences = '코드에서 참조 찾기';
+  SDesignerCopyAsCode = '코드로 복사';
+  SSurroundTemplate = '템플릿...';
 
 { the system's UI language as a language code: 'ko' for Korean, else 'en' }
 function SystemLanguageCode: string;
@@ -780,7 +787,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..745] of TResStringItem = (
+  IdeStringItems: array[0..752] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1526,7 +1533,14 @@ const
     (Res: @SElevateCancelled; Name: 'SElevateCancelled'),
     (Res: @SElevateFailed; Name: 'SElevateFailed'),
     (Res: @SElevateNoDebugger; Name: 'SElevateNoDebugger'),
-    (Res: @SShellCaptionAdmin; Name: 'SShellCaptionAdmin'));
+    (Res: @SShellCaptionAdmin; Name: 'SShellCaptionAdmin'),
+    (Res: @SEditorSwapAssignment; Name: 'SEditorSwapAssignment'),
+    (Res: @SEditorCopyAsHtml; Name: 'SEditorCopyAsHtml'),
+    (Res: @SFixWarnOff; Name: 'SFixWarnOff'),
+    (Res: @SDesignerCopyNames; Name: 'SDesignerCopyNames'),
+    (Res: @SDesignerFindReferences; Name: 'SDesignerFindReferences'),
+    (Res: @SDesignerCopyAsCode; Name: 'SDesignerCopyAsCode'),
+    (Res: @SSurroundTemplate; Name: 'SSurroundTemplate'));
 
 function IdeText(const AName: string): string;
 begin

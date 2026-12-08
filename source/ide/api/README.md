@@ -82,6 +82,9 @@ Arguments: `name: type`, `?` when optional.
 | `designer.align.spaceAcross` | Space equally horizontally |  |  |
 | `designer.align.spaceDown` | Space equally vertically |  |  |
 | `designer.align.tops` | Align top edges |  |  |
+| `designer.copyAsCode` | Copy the selected components as the code that makes them at run time (form.toCode) to the clipboard |  |  |
+| `designer.copyNames` | Copy the selected components' names (one a line) to the clipboard; the result the same text |  |  |
+| `designer.findReferences` | Find the selected component's name in the project's code and forms (Search Results); result {name, count} |  |  |
 | `designer.formText` | Form file text |  |  |
 | `designer.hideNonVisual` | Hide Non-Visual Components |  |  |
 | `designer.replaceClass` | Replace Class: the selected components' new class, chosen in a dialog (form.replaceClass) |  |  |
@@ -137,6 +140,8 @@ Arguments: `name: type`, `?` when optional.
 | `edit.surround.begin` | Surround with begin..end |  |  |
 | `edit.surround.for` | Surround with for |  |  |
 | `edit.surround.if` | Surround with if..then |  |  |
+| `edit.surround.ifdef` | Surround with {$IFDEF} |  |  |
+| `edit.surround.template` | Surround with a code template that takes the selection ($SELECTION$): the one named, else one chosen | name: string? |  |
 | `edit.surround.tryExcept` | Surround with try..except |  |  |
 | `edit.surround.tryFinally` | Surround with try..finally |  |  |
 | `edit.surround.while` | Surround with while |  |  |
@@ -190,6 +195,7 @@ Arguments: `name: type`, `?` when optional.
 | `editor.comment.block` | Toggle Block Comment | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.comment.line` | Toggle Line Comment | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.completeClass` | Complete Class |  |  |
+| `editor.copyAsHtml` | Copy as HTML: the selection (none: the whole text) highlighted as the editor shows it, on the clipboard as HTML with the plain text; result {html, length} | path: string?, line: integer?, startLine: integer?, endLine: integer?, clipboard: boolean? |  |
 | `editor.copyStringsText` | Copy Raw Strings: the text of the selection's string literals ('a''b' + sLineBreak + #9'c' -> a'b, a line break, a tab, c; triple-quoted strings too) | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer?, clipboard: boolean? | text: string? |
 | `editor.deleteLine` | Delete Line | path: string?, line: integer?, column: integer?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer? | path: string?, line: integer?, column: integer? |
 | `editor.encoding.ansi` | ANSI |  |  |
@@ -240,6 +246,7 @@ Arguments: `name: type`, `?` when optional.
 | `editor.setText` | Set editor text | path: string?, text: string |  |
 | `editor.setXmlDoc` | Write a declaration's XML doc comment (undoable); the parts not given stay | path: string?, line: integer?, summary: string?, params: object?, returns: string?, remarks: string? |  |
 | `editor.sortLines` | Sort Lines |  |  |
+| `editor.swapAssignment` | Swap Assignment (GExperts' Reverse Statement): the selected lines' (the caret's) A := B as B := A, indent and comments kept, one undo step; result {swapped, firstLine, lastLine} | path: string?, line: integer?, startLine: integer?, endLine: integer? |  |
 | `editor.text` | Editor text | path: string? | path: string?, text: string?, modified: boolean?, line: integer?, column: integer? |
 | `editor.toggleCase` | Toggle Case |  |  |
 | `editor.toggleDeclaration` | Toggle Declaration and Implementation |  |  |
@@ -332,6 +339,7 @@ Arguments: `name: type`, `?` when optional.
 | `form.selection` | The selected components | path: string? | names: array? |
 | `form.setBounds` | Move and size a control (what is not given stays) | path: string?, name: string, left: integer?, top: integer?, width: integer?, height: integer? |  |
 | `form.tabOrder` | Set the tab order of controls (in this order) | path: string?, names: array |  |
+| `form.toCode` | Components to Code: the components (none named: the selection) and their children as Pascal that makes them at run time - Create(Self), Parent, properties, events; a collection or file() left as a comment. Result {code, declarations} | path: string?, names: array? |  |
 
 ## git
 

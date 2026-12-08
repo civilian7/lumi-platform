@@ -81,6 +81,34 @@
     "editor.completeClass": {
       "description": "Complete Class"
     },
+    "editor.copyAsHtml": {
+      "description": "Copy as HTML: the selection (none: the whole text) highlighted as the editor shows it, on the clipboard as HTML with the plain text; result {html, length}",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "1-based; with endLine: the range selected first"
+          },
+          "endLine": {
+            "type": "integer",
+            "description": "1-based, the range's last line"
+          },
+          "clipboard": {
+            "type": "boolean",
+            "description": "false: only the result, the clipboard left as it is"
+          }
+        }
+      }
+    },
     "editor.encoding.ansi": {
       "description": "ANSI"
     },
@@ -179,6 +207,30 @@
     },
     "editor.sortLines": {
       "description": "Sort Lines"
+    },
+    "editor.swapAssignment": {
+      "description": "Swap Assignment (GExperts' Reverse Statement): the selected lines' (the caret's) A := B as B := A, indent and comments kept, one undo step; result {swapped, firstLine, lastLine}",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; the caret put here first (none: where it is)"
+          },
+          "startLine": {
+            "type": "integer",
+            "description": "1-based; with endLine: the range selected first"
+          },
+          "endLine": {
+            "type": "integer",
+            "description": "1-based, the range's last line"
+          }
+        }
+      }
     },
     "editor.text": {
       "description": "Editor text",

@@ -19,7 +19,7 @@ implementation
 uses
   { first: its names (TStyleSheet ...) do not hide the platform's }
   Vcl.Style,
-  System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils,
+  System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils, System.UITypes,
   Winapi.Windows, Winapi.ActiveX, Winapi.ShellAPI, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
   Vcl.Commands, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
   System.JsonDataObjects, Net.Http.Fluent, Vcl.Shell.DragFiles, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
@@ -1839,6 +1839,34 @@ begin
     ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
     Check('surround and duplicate', Surrounded and SurroundText.StartsWith('try|  ') and (Pos('|finally|end;', SurroundText) > 0) and
       SurroundUndone and Duplicated and (ShapesEditor.Text = SurroundBefore), SurroundText);
+    { an IFDEF directive around the caret's line (not indented in), a $SELECTION$ template by its name; each one undo step }
+    ShapesEditor.SelectionStartPosition := GetPosition(1, 0);
+    ShapesEditor.SelectionEndPosition := GetPosition(1, 0);
+    ShapesEditor.TextPosition := GetPosition(1, 0);
+    var FirstLine := ShapesEditor.Lines[0];
+    var IfdefDone := Shell.SurroundWith(ShapesEditor, 'ifdef');
+    var IfdefText := ShapesEditor.Lines[0] + '|' + ShapesEditor.Lines[1] + '|' + ShapesEditor.Lines[2];
+    ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
+    var IfdefUndone := ShapesEditor.Text = SurroundBefore;
+    ShapesEditor.TextPosition := GetPosition(1, 0);
+    var TemplateDone := Shell.SurroundWithTemplate(ShapesEditor, 'ifdefs');
+    var SurroundTemplateText := ShapesEditor.Lines[0] + '|' + ShapesEditor.Lines[1] + '|' + ShapesEditor.Lines[2];
+    { a template is a snippet (its places to fill): the text put back as it was }
+    ShapesEditor.Text := SurroundBefore;
+    Check('surround with {$IFDEF} and with a template', IfdefDone and (IfdefText = '{$IFDEF }|' + FirstLine + '|{$ENDIF}') and
+      TemplateDone and (SurroundTemplateText = '{$IFDEF }|' + FirstLine + '|{$ENDIF}') and IfdefUndone,
+      IfdefText + ' // ' + SurroundTemplateText);
+    { flow control: Exit and raise red and bold, another name not }
+    var FlowColor: System.UITypes.TColor := 0;
+    var FlowStyles: TFontStyles := [];
+    var FlowUnderline: TTextEditorUnderline := ulNone;
+    var FlowUnderlineColor: System.UITypes.TColor := 0;
+    var FlowBack: System.UITypes.TColor := $FFFFFF;
+    Shell.EditorTokenColor(ShapesEditor, 'Exit', 0, 1, FlowColor, FlowBack, FlowStyles, FlowUnderline, FlowUnderlineColor);
+    var ExitBold := TFontStyle.fsBold in FlowStyles;
+    FlowStyles := [];
+    Shell.EditorTokenColor(ShapesEditor, 'Exited', 0, 1, FlowColor, FlowBack, FlowStyles, FlowUnderline, FlowUnderlineColor);
+    Check('editor: flow control words marked', ExitBold and not (TFontStyle.fsBold in FlowStyles), '');
     { a keystroke macro: "ab" recorded, played once more at the line's start - "abab" }
     var MacroBefore := ShapesEditor.Text;
     ShapesEditor.TextPosition := GetPosition(1, 0);
@@ -1923,6 +1951,36 @@ begin
     Check('editor: align lines', (AssignLines = '  A     := 1;|  Count := 2;|  Xy    := 3;') and
       (ColonLines = '  A:     Integer;|  Total: string;') and AlignResult.Contains('"aligned":2'),
       AlignResult + ' / ' + AssignLines + ' / ' + ColonLines);
+
+    { Swap Assignment: two lines turned round, the comment kept, a line without := left; Copy as HTML: the text in it }
+    ShapesEditor.Text := 'begin' + sLineBreak + '  A := B; // keep' + sLineBreak + '  X.Y := Z(1);' + sLineBreak + '  Go;' +
+      sLineBreak + 'end;';
+    ShapesEditor.SelectionStartPosition := GetPosition(1, 1);
+    ShapesEditor.SelectionEndPosition := GetPosition(1, 4);
+    var SwapResult := ExecuteCommand('editor.swapAssignment', '{' + PathJson + '}');
+    var SwappedLines := ShapesEditor.Lines[1] + '|' + ShapesEditor.Lines[2] + '|' + ShapesEditor.Lines[3];
+    ShapesEditor.SelectionStartPosition := GetPosition(1, 0);
+    ShapesEditor.SelectionEndPosition := GetPosition(1, 0);
+    var HtmlResult := ExecuteCommand('editor.copyAsHtml', '{' + PathJson + ',"clipboard":false}');
+    Check('editor: swap assignment, copy as HTML', SwapResult.Contains('"swapped":2') and
+      (SwappedLines = '  B := A; // keep|  Z(1) := X.Y;|  Go;') and HtmlResult.Contains('keep') and HtmlResult.Contains('<span'),
+      SwapResult + ' / ' + SwappedLines + ' / ' + Copy(HtmlResult, 1, 120));
+
+    { $WARN: a numbered warning's fix puts its line between PUSH/WARN and POP; an error has none }
+    var WarnDiagnostic: TDiagnostic;
+    WarnDiagnostic.FileName := ShapesPath;
+    WarnDiagnostic.Line := 3;
+    WarnDiagnostic.Column := 3;
+    WarnDiagnostic.Severity := 'warning';
+    WarnDiagnostic.Message := '(4035) Mixing signed expressions and longwords gives a 64bit result';
+    WarnDiagnostic.Code := 'FPC';
+    var WarnFixes := Shell.Diagnostics.WarningOffFixes(ShapesEditor, WarnDiagnostic, 2);
+    WarnDiagnostic.Severity := 'error';
+    var ErrorFixes := Shell.Diagnostics.WarningOffFixes(ShapesEditor, WarnDiagnostic, 2);
+    Check('quick fix: a warning off on its line', (Length(WarnFixes) = 1) and (ErrorFixes = nil) and
+      (WarnFixes[0].NewText = '  {$PUSH}{$WARN 4035 OFF}' + sLineBreak + '  Z(1) := X.Y;' + sLineBreak + '  {$POP}' + sLineBreak) and
+      (WarnFixes[0].Range.StartLine = 3) and (WarnFixes[0].Range.EndLine = 4),
+      if WarnFixes = nil then 'none' else WarnFixes[0].NewText);
 
     { Next / Previous Change: the changed block found, none past it }
     ShapesEditor.Text := 'a' + sLineBreak + 'b' + sLineBreak + 'c' + sLineBreak + 'd' + sLineBreak + 'e' + sLineBreak + 'f';
@@ -3026,6 +3084,22 @@ begin
       not RenamedBack.Contains('btnSave'),
       ComponentRenamed + ' handler=' + RenamedHandler + ' / ' + RenamedFormUnit.Replace(#13, '').Replace(#10, ' / ') + ' // back: ' +
       RenamedBack.Replace(#13, '').Replace(#10, ' / '));
+    { GExperts' Components to Code: a panel and its child (Parent the panel), a text of lines, an object value's
+      property, a collection left as a comment; a component not named not there }
+    var CodeDeclarations: string;
+    var Quotes3 := StringOfChar('"', 3);
+    var ComponentsCode := FormComponentsCode('format 1' + #10 + 'form F: TF {' + #10 + '  P: TPanel {' + #10 +
+      '    Bounds = (1, 2, 3, 4)' + #10 + '    Caption = "it''s \"x\""' + #10 + '    Font = {' + #10 + '      Size = 10' + #10 +
+      '    }' + #10 + '    L: TLabel {' + #10 + '      Caption = ' + Quotes3 + #10 + '        a' + #10 + '        b' + #10 +
+      '        ' + Quotes3 + #10 + '      Visible = false' + #10 + '      OnClick = LClick' + #10 + '    }' + #10 + '    Cols = [' + #10 +
+      '      {' + #10 + '        Width = 3' + #10 + '      }' + #10 + '    ]' + #10 + '  }' + #10 + '  Q: TTimer {' + #10 +
+      '    Interval = 5' + #10 + '  }' + #10 + '}' + #10, ['P'],
+      function(AName: string): Boolean begin Result := AName <> 'Q'; end, CodeDeclarations);
+    var ExpectedCode := 'P := TPanel.Create(Self);|P.Name := ''P'';|P.Parent := Self;|P.SetBounds(1, 2, 3, 4);|' +
+      'P.Caption := ''it''''s "x"'';|P.Font.Size := 10;||L := TLabel.Create(Self);|L.Name := ''L'';|L.Parent := P;|' +
+      'L.Caption := ''a'' + sLineBreak + ''b'';|L.Visible := False;|L.OnClick := LClick;|// P.Cols: a collection, not converted';
+    Check('components to code', (ComponentsCode.Replace(sLineBreak, '|') = ExpectedCode) and
+      (CodeDeclarations = 'P: TPanel;' + sLineBreak + 'L: TLabel;' + sLineBreak), ComponentsCode.Replace(sLineBreak, '|'));
     { GExperts' Replace Components: the text (a value of lines, a brace in a string, a child block), then Button1
       a check box with its handler and field, and one undo back (the unit too) }
     var ReplaceDropped: TArray<string>;

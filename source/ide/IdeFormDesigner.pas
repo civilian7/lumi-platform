@@ -120,6 +120,8 @@ type
     procedure TabOrderDialog;
     { GExperts' Replace Components: the selected components' new class, chosen from the form classes (form.replaceClass) }
     procedure ReplaceClassDialog;
+    { the selected components' names (not the form's own), in the selection's order }
+    function SelectedNames: TArray<string>;
     { the Align dialog's choice: 0 no change; across 1 lefts 2 centers 3 rights 4 space equally 5 center in
       window; down 1 tops 2 centers 3 bottoms 4 space equally 5 center in window }
     procedure ApplyAlign(AAcross, ADown: Integer);
@@ -183,6 +185,14 @@ function ClassChainOf(AComponent: TComponent): TArray<string>;
   ANewClass has not (the first part of a path; Bounds, ClientSize, DesignPosition kept) left out - ADropped
   their names; what is inside it (child components) stays. An exception when there is no such component }
 function ReplaceFormClassText(const AText, AName: string; ANewClass: TClass; out ADropped: TArray<string>): string;
+
+{ GExperts' Components to Code: the named components of a form text (their children too) as the Pascal code that
+  makes them at run time - Create(Self), Parent (AIsControl says which are controls: a nested one's parent is the
+  block around it, a top one's Self), the properties and events of their blocks (Bounds as SetBounds, ClientSize as
+  ClientWidth / ClientHeight, a multi-line text joined with sLineBreak, an object value's properties by their
+  path); a collection, a file() value and other groups left as comments. ADeclarations: the fields' lines }
+function FormComponentsCode(const AText: string; const ANames: TArray<string>; const AIsControl: TFunc<string, Boolean>;
+  out ADeclarations: string): string;
 { a unit's form class with the field AName of the type ATypeName ("A, B: TButton" split); False: no such field }
 function RetypeFormField(var AText: string; const AFormClass, AName, ATypeName: string): Boolean;
 
@@ -634,6 +644,219 @@ begin
   Result := Count + 1;
 end;
 
+{ a form text's string value (quoted, with the form syntax's escapes: quote, backslash, n, t, u and a code) as a Pascal expression: quoted runs, line breaks as
+  sLineBreak, other control characters as #n }
+function FormStringToPascal(const AValue: string): string;
+begin
+  var Text := '';
+  var Index := 2;
+  while Index < Length(AValue) do
+  begin
+    var Ch := AValue[Index];
+    if (Ch = '\') and (Index + 1 < Length(AValue)) then
+    begin
+      Inc(Index);
+      case AValue[Index] of
+        'n': Ch := #10;
+        't': Ch := #9;
+        'u':
+          begin
+            var Close := Pos('}', AValue, Index);
+            var Code := StrToIntDef('$' + Copy(AValue, Index + 2, Close - Index - 2), 63);
+            Text := Text + Char(Code);
+            Index := Close + 1;
+            Continue;
+          end;
+      else
+        Ch := AValue[Index];
+      end;
+    end;
+    Text := Text + Ch;
+    Inc(Index);
+  end;
+  { the parts: a quoted run, sLineBreak, #n }
+  var Parts: TArray<string> := nil;
+  var Run := '';
+  for var Ch in Text + #0 do
+    if (Ch < ' ') then
+    begin
+      if Run <> '' then
+        Parts := Parts + ['''' + Run.Replace('''', '''''') + ''''];
+      Run := '';
+      if Ch = #10 then
+        Parts := Parts + ['sLineBreak']
+      else if Ch <> #0 then
+        Parts := Parts + ['#' + IntToStr(Ord(Ch))];
+    end
+    else
+      Run := Run + Ch;
+  Result := string.Join(' + ', Parts);
+  if Result = '' then
+    Result := '''''';
+end;
+
+function FormComponentsCode(const AText: string; const ANames: TArray<string>; const AIsControl: TFunc<string, Boolean>;
+  out ADeclarations: string): string;
+type
+  TFrame = record
+    { the component's name (Self: the form), the path before a property of an object value }
+    Name: string;
+    Prefix: string;
+    Emitted: Boolean;
+    IsObject: Boolean;
+  end;
+begin
+  Result := '';
+  ADeclarations := '';
+  var Lines := AText.Replace(#13#10, #10).Split([#10]);
+  var Stack: TArray<TFrame> := nil;
+  var Output: TArray<string> := nil;
+
+  var Wanted := function(const AName: string): Boolean
+    begin
+      Result := False;
+      for var Name in ANames do
+        Result := Result or SameText(Name, AName);
+    end;
+
+  var Index := 0;
+  while Index <= High(Lines) do
+  begin
+    var Line := Trim(Lines[Index]);
+    Inc(Index);
+    if (Line = '') or Line.StartsWith('//') or Line.StartsWith('format ') then
+      Continue;
+    var Top := if Stack = nil then Default(TFrame) else Stack[High(Stack)];
+
+    if Line = '}' then
+    begin
+      if Stack <> nil then
+        SetLength(Stack, Length(Stack) - 1);
+      Continue;
+    end;
+
+    { the form's own block }
+    if Line.StartsWith('form ') and Line.EndsWith('{') then
+    begin
+      var Frame := Default(TFrame);
+      Frame.Name := 'Self';
+      Stack := Stack + [Frame];
+      Continue;
+    end;
+
+    { a component: Name: TClass {, or inherited Name { (made by the base form) }
+    if Line.EndsWith('{') and not Line.Contains('=') then
+    begin
+      var Header := Trim(Copy(Line, 1, Length(Line) - 1));
+      var Frame := Default(TFrame);
+      var Inherited_ := Header.StartsWith('inherited ');
+      var ClassName_ := '';
+      if Inherited_ then
+        Frame.Name := Trim(Copy(Header, Length('inherited ') + 1, MaxInt))
+      else
+      begin
+        Frame.Name := Trim(Copy(Header, 1, Pos(':', Header) - 1));
+        ClassName_ := Trim(Copy(Header, Pos(':', Header) + 1, MaxInt));
+      end;
+      Frame.Emitted := (Stack <> nil) and (Top.Emitted or Wanted(Frame.Name));
+      if Frame.Emitted then
+      begin
+        if Output <> nil then
+          Output := Output + [''];
+        if not Inherited_ then
+        begin
+          Output := Output + [Frame.Name + ' := ' + ClassName_ + '.Create(Self);', Frame.Name + '.Name := ''' + Frame.Name + ''';'];
+          ADeclarations := ADeclarations + Frame.Name + ': ' + ClassName_ + ';' + sLineBreak;
+        end;
+        if not Inherited_ and Assigned(AIsControl) and AIsControl(Frame.Name) then
+          Output := Output + [Frame.Name + '.Parent := ' + Top.Name + ';'];
+      end;
+      Stack := Stack + [Frame];
+      Continue;
+    end;
+
+    var Equals := Pos('=', Line);
+    if (Equals = 0) or (Stack = nil) then
+      Continue;
+    var Path := Trim(Copy(Line, 1, Equals - 1));
+    var Value := Trim(Copy(Line, Equals + 1, MaxInt));
+    var Target := Top.Name + '.' + Top.Prefix + Path;
+
+    { an object value: its properties by the path }
+    if Value = '{' then
+    begin
+      var Frame := Top;
+      Frame.Prefix := Top.Prefix + Path + '.';
+      Frame.IsObject := True;
+      Stack := Stack + [Frame];
+      Continue;
+    end;
+
+    { a multi-line text: the lines up to the closing """, its indent taken off }
+    if Value = '"""' then
+    begin
+      var Parts: TArray<string> := nil;
+      while (Index <= High(Lines)) and (Trim(Lines[Index]) <> '"""') do
+      begin
+        Parts := Parts + [Lines[Index]];
+        Inc(Index);
+      end;
+      var Margin := if Index <= High(Lines) then Length(Lines[Index]) - Length(TrimLeft(Lines[Index])) else 0;
+      Inc(Index);
+      var Joined := '';
+      for var Part := 0 to High(Parts) do
+        Joined := Joined + (if Part > 0 then '\n' else '') + Copy(Parts[Part], Margin + 1, MaxInt).Replace('\', '\\').Replace('"', '\"');
+      if Top.Emitted then
+        Output := Output + [Target + ' := ' + FormStringToPascal('"' + Joined + '"') + ';'];
+      Continue;
+    end;
+
+    { a collection (or a list over lines): left as a comment, its lines skipped }
+    if (Value = '[') or (Value.StartsWith('[') and not Value.EndsWith(']')) then
+    begin
+      var Depth := 1;
+      while (Index <= High(Lines)) and (Depth > 0) do
+      begin
+        var Inner := Trim(Lines[Index]);
+        if Inner.EndsWith('[') then
+          Inc(Depth);
+        if Inner.StartsWith(']') then
+          Dec(Depth);
+        Inc(Index);
+      end;
+      if Top.Emitted then
+        Output := Output + ['// ' + Target + ': a collection, not converted'];
+      Continue;
+    end;
+
+    if not Top.Emitted then
+      Continue;
+    if Value.StartsWith('"') then
+      Output := Output + [Target + ' := ' + FormStringToPascal(Value) + ';']
+    else if Value.StartsWith('(') then
+    begin
+      var Items := Copy(Value, 2, Length(Value) - 2).Split([',']);
+      for var Item := 0 to High(Items) do
+        Items[Item] := Trim(Items[Item]);
+      if SameText(Path, 'Bounds') and (Length(Items) = 4) and not Top.IsObject then
+        Output := Output + [Top.Name + '.SetBounds(' + string.Join(', ', Items) + ');']
+      else if SameText(Path, 'ClientSize') and (Length(Items) = 2) and not Top.IsObject then
+        Output := Output + [Top.Name + '.ClientWidth := ' + Items[0] + ';', Top.Name + '.ClientHeight := ' + Items[1] + ';']
+      else
+        Output := Output + ['// ' + Target + ' = ' + Value];
+    end
+    else if Value.StartsWith('file(') then
+      Output := Output + ['// ' + Target + ' = ' + Value + ': load it at run time']
+    else if SameText(Value, 'true') then
+      Output := Output + [Target + ' := True;']
+    else if SameText(Value, 'false') then
+      Output := Output + [Target + ' := False;']
+    else
+      Output := Output + [Target + ' := ' + Value + ';'];
+  end;
+  Result := string.Join(sLineBreak, Output);
+end;
+
 function ReplaceFormClassText(const AText, AName: string; ANewClass: TClass; out ADropped: TArray<string>): string;
 begin
   ADropped := nil;
@@ -814,6 +1037,20 @@ begin
   end;
 end;
 
+function TIdeFormDesigner.SelectedNames: TArray<string>;
+begin
+  Result := nil;
+  var Design := ActiveDesign;
+  if Design = nil then
+    Exit;
+  for var Index := 0 to Design.Designer.SelectionCount - 1 do
+  begin
+    var Component := Design.Designer.ComponentOf(Design.Designer.Selection[Index]);
+    if Assigned(Component) and (Component <> Design.Surface) and (Component.Name <> '') then
+      Result := Result + [Component.Name];
+  end;
+end;
+
 function TIdeFormDesigner.DesignMenuLayout: TArray<string>;
 begin
   Result := ['>' + SRes(@SCmdEdit), 'edit.undo', 'edit.redo', '-', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete',
@@ -822,6 +1059,8 @@ begin
   var Design := ActiveDesign;
   if Assigned(Design) and Assigned(Design.Designer.Selected) and (Design.Designer.Selected <> Design.Surface) then
     Result := Result + ['>' + SRes(@SMenuControl), 'edit.bringToFront', 'edit.sendToBack', '-', 'designer.replaceClass', '<'];
+  if Assigned(Design) and Assigned(Design.Designer.Selected) and (Design.Designer.Selected <> Design.Surface) then
+    Result := Result + ['designer.copyNames', 'designer.copyAsCode', 'designer.findReferences'];
   Result := Result + ['-',
     '>' + SRes(@SMenuPosition), 'edit.alignToGrid', '-', 'edit.align', 'edit.size', 'edit.scale', '<',
     '>' + SRes(@SCmdEditFlipChildren), 'edit.flipChildren.all', 'edit.flipChildren.selected', '<', '-',

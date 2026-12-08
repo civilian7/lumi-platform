@@ -91,6 +91,21 @@
     "edit.surround.if": {
       "description": "Surround with if..then"
     },
+    "edit.surround.ifdef": {
+      "description": "Surround with {$IFDEF}"
+    },
+    "edit.surround.template": {
+      "description": "Surround with a code template that takes the selection ($SELECTION$): the one named, else one chosen",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "the template's name (none: a list to choose from)"
+          }
+        }
+      }
+    },
     "edit.surround.tryExcept": {
       "description": "Surround with try..except"
     },

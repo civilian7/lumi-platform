@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..603] of TApiMethod = (
+  Methods: array[0..611] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -86,6 +86,9 @@ const
     (Id: 'designer.align.spaceAcross'; Schema: ''),
     (Id: 'designer.align.spaceDown'; Schema: ''),
     (Id: 'designer.align.tops'; Schema: ''),
+    (Id: 'designer.copyAsCode'; Schema: ''),
+    (Id: 'designer.copyNames'; Schema: ''),
+    (Id: 'designer.findReferences'; Schema: ''),
     (Id: 'designer.formText'; Schema: ''),
     (Id: 'designer.hideNonVisual'; Schema: ''),
     (Id: 'designer.replaceClass'; Schema: ''),
@@ -134,6 +137,9 @@ const
     (Id: 'edit.surround.begin'; Schema: ''),
     (Id: 'edit.surround.for'; Schema: ''),
     (Id: 'edit.surround.if'; Schema: ''),
+    (Id: 'edit.surround.ifdef'; Schema: ''),
+    (Id: 'edit.surround.template'; Schema: '{"type":"object","properties":{"name":{"type":"string","description":"the template''s name (none: a l' +
+      'ist to choose from)"}}}'),
     (Id: 'edit.surround.tryExcept'; Schema: ''),
     (Id: 'edit.surround.tryFinally'; Schema: ''),
     (Id: 'edit.surround.while'; Schema: ''),
@@ -213,6 +219,12 @@ const
       'pe":"integer","description":"a range selected first (all four, 1-based); none: the editor''s selectio' +
       'n"},"startColumn":{"type":"integer"},"endLine":{"type":"integer"},"endColumn":{"type":"integer"}}}'),
     (Id: 'editor.completeClass'; Schema: ''),
+    (Id: 'editor.copyAsHtml'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"startLine":{"type":"integer","description":"1-based; with endLine: ' +
+      'the range selected first"},"endLine":{"type":"integer","description":"1-based, the range''s last line' +
+      '"},"clipboard":{"type":"boolean","description":"false: only the result, the clipboard left as it is"' +
+      '}}}'),
     (Id: 'editor.copyStringsText'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
       'ere first (none: where it is)"},"column":{"type":"integer","description":"1-based"},"startLine":{"ty' +
@@ -340,6 +352,11 @@ const
       'ype":"object","description":"parameter name -> its text"},"returns":{"type":"string"},"remarks":{"ty' +
       'pe":"string"}}}'),
     (Id: 'editor.sortLines'; Schema: ''),
+    (Id: 'editor.swapAssignment'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; the caret put h' +
+      'ere first (none: where it is)"},"startLine":{"type":"integer","description":"1-based; with endLine: ' +
+      'the range selected first"},"endLine":{"type":"integer","description":"1-based, the range''s last line' +
+      '"}}}'),
     (Id: 'editor.text'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"}}}'),
     (Id: 'editor.toggleCase'; Schema: ''),
@@ -465,6 +482,9 @@ const
     (Id: 'form.tabOrder'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
       's unit ('''' or none: the one in front)"},"names":{"type":"array","items":{"type":"string"}}},"require' +
       'd":["names"]}'),
+    (Id: 'form.toCode'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form file (none: the one i' +
+      'n the designer)"},"names":{"type":"array","items":{"type":"string"},"description":"the components (n' +
+      'one: the selected ones)"}}}'),
     (Id: 'git.blame'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"}},"required":["path' +
       '","line"]}'),
     (Id: 'git.blameLine'; Schema: ''),

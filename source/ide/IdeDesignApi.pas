@@ -1006,6 +1006,29 @@ begin
         'fields', Fields, 'unit', UnitFile]);
     end, 'designer', '', '', '', Shell);
 
+  { GExperts' Components to Code: the components (none named: the selection) and their children as the code that
+    makes them at run time }
+  RegisterCommand('form.toCode', function: string begin Result := SRes(@SDesignerCopyAsCode); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := DesignFor(ACall);
+      var Names := NamesOf(ACall, 'names');
+      if Names = nil then
+        Names := Designer.SelectedNames;
+      if Names = nil then
+        raise Exception.Create('no component named or selected');
+      for var Name in Names do
+        if ComponentFor(Design, Name) = Design.Surface then
+          raise Exception.Create('the form itself is its unit''s: name its components');
+      var Declarations: string;
+      var Code := FormComponentsCode(Design.Designer.Save, Names,
+        function(AName: string): Boolean
+        begin
+          Result := Design.Surface.FindComponent(AName) is Vcl.Base.Controls.TControl;
+        end, Declarations);
+      ACall.ResultDoc := JsonObjectOf(['code', Code, 'declarations', Declarations]);
+    end, 'designer', '', '', '', Shell);
+
   RegisterCommand('form.creationOrder', function: string begin Result := 'Set the creation order'; end,
     procedure(ACall: TCommandCall)
     begin

@@ -63,6 +63,9 @@ type
     procedure ApplyQuickFix(AEditor: TCodeEditor; const AFix: string);
     procedure QuickFixCommand;
     { a diagnostic's quick fixes (the editor's marker fixes): text the editor puts, or a refactoring the IDE makes (#1 id) }
+    { a compiler warning or hint with its number ("(4035) ..."): the line between the directives PUSH, WARN n OFF and POP
+      (CnPack's Insert $WARN, kept to the one line) }
+    function WarningOffFixes(AEditor: TCodeEditor; const ADiagnostic: TDiagnostic; ALine0: Integer): TArray<TEditorMarkerFix>;
     function DiagnosticFixes(AEditor: TCodeEditor; const ADiagnostic: TDiagnostic; ALine0, AColumn0: Integer;
       ASole: Boolean): TArray<TEditorMarkerFix>;
     procedure ApplyEditorFix(AEditor: TCodeEditor; const AFix: TEditorMarkerFix);
@@ -475,12 +478,36 @@ begin
       Marker.Title := '';
       Marker.Severity := if IsError then esError else if IsHint then esHint else esWarning;
       Marker.Faded := Faded;
-      Marker.Fixes := DiagnosticFixes(Editor, Diagnostic, Line0, Max(0, Diagnostic.Column - 1), Sole);
+      Marker.Fixes := DiagnosticFixes(Editor, Diagnostic, Line0, Max(0, Diagnostic.Column - 1), Sole) +
+        WarningOffFixes(Editor, Diagnostic, Line0);
       Markers := Markers + [Marker];
     end;
     Markers := Markers + SpellingMarkers(Editor, Page.Hint) + PatternMarkers(Editor, Page.Hint);
     Editor.SetMarkers(Markers);
   end;
+end;
+
+function TIdeDiagnostics.WarningOffFixes(AEditor: TCodeEditor; const ADiagnostic: TDiagnostic;
+  ALine0: Integer): TArray<TEditorMarkerFix>;
+begin
+  Result := nil;
+  if SameText(ADiagnostic.Severity, 'error') or not ADiagnostic.Message.StartsWith('(') or (ALine0 < 0) or
+    (ALine0 + 1 >= AEditor.Lines.Count) then
+    Exit;
+  var Number := Copy(ADiagnostic.Message, 2, Pos(')', ADiagnostic.Message) - 2);
+  if (Number = '') or (StrToIntDef(Number, -1) < 0) then
+    Exit;
+  var LineText := AEditor.Lines[ALine0];
+  var Indent := Copy(LineText, 1, Length(LineText) - Length(TrimLeft(LineText)));
+  var Fix: TEditorMarkerFix;
+  Fix.Title := Format(SRes(@SFixWarnOff), [Number]);
+  Fix.Range.StartLine := ALine0 + 1;
+  Fix.Range.StartColumn := 1;
+  Fix.Range.EndLine := ALine0 + 2;
+  Fix.Range.EndColumn := 1;
+  Fix.NewText := Indent + '{$PUSH}{$WARN ' + Number + ' OFF}' + sLineBreak + LineText + sLineBreak + Indent + '{$POP}' +
+    sLineBreak;
+  Result := [Fix];
 end;
 
 function TIdeDiagnostics.DiagnosticFixes(AEditor: TCodeEditor; const ADiagnostic: TDiagnostic; ALine0, AColumn0: Integer;

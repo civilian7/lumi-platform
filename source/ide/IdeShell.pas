@@ -843,6 +843,9 @@ type
     { Delphi's Surround: the selected lines (the caret's) inside begin/end, try/finally, try/except, if, for or
       while ('begin', 'finally', 'except', 'if', 'for', 'while'), the caret where the code goes; one undo step }
     function SurroundWith(AEditor: TCodeEditor; const AKind: string): Boolean;
+    { the selection inside a code template that has $SELECTION$: the one named, else one chosen from them; False
+      when there is none (or none was chosen) }
+    function SurroundWithTemplate(AEditor: TCodeEditor; const AName: string): Boolean;
     { the caret's line once more below it }
     function DuplicateLine(AEditor: TCodeEditor): Boolean;
     procedure CustomizeToolBar;
@@ -2618,6 +2621,13 @@ begin
     procedure(ACall: TCommandCall) begin SurroundWith(ActiveEditor, 'if'); end, 'edit', '', '', '', Self);
   RegisterCommand('edit.surround.for', function: string begin Result := SRes(@SSurroundWith) + ' for'; end,
     procedure(ACall: TCommandCall) begin SurroundWith(ActiveEditor, 'for'); end, 'edit', '', '', '', Self);
+  RegisterCommand('edit.surround.ifdef', function: string begin Result := SRes(@SSurroundWith) + ' {$IFDEF}'; end,
+    procedure(ACall: TCommandCall) begin SurroundWith(ActiveEditor, 'ifdef'); end, 'edit', '', '', '', Self);
+  { the code templates that take the selection ($SELECTION$, templates.json - the user's too): one chosen, or
+    the one named }
+  RegisterCommand('edit.surround.template', function: string begin Result := SRes(@SSurroundWith) + ' ' +
+    SRes(@SSurroundTemplate); end,
+    procedure(ACall: TCommandCall) begin SurroundWithTemplate(ActiveEditor, ACall.ArgText('name')); end, 'edit', '', '', '', Self);
   RegisterCommand('edit.surround.while', function: string begin Result := SRes(@SSurroundWith) + ' while'; end,
     procedure(ACall: TCommandCall) begin SurroundWith(ActiveEditor, 'while'); end, 'edit', '', '', '', Self);
   RegisterCommand('git.status', function: string begin Result := 'The project''s git branch and changed files'; end,
@@ -2804,6 +2814,47 @@ begin
     procedure(ACall: TCommandCall) begin StartPage.FillWelcome; end, 'view', '', '', '', Self);
   RegisterCommand('designer.replaceClass', function: string begin Result := SRes(@SReplaceClassMenu); end,
     procedure(ACall: TCommandCall) begin FormDesigner.ReplaceClassDialog; end, 'designer', '', '', '', Self);
+  { GExperts' Copy Component Names, CnPack's Find Component References, GExperts' Components to Code }
+  RegisterCommand('designer.copyNames', function: string begin Result := SRes(@SDesignerCopyNames); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Names := FormDesigner.SelectedNames;
+      if Names <> nil then
+        Vcl.Clipbrd.Clipboard.AsText := string.Join(sLineBreak, Names);
+      ACall.Result := string.Join(sLineBreak, Names);
+    end, 'designer', '', '', '', Self);
+  RegisterCommand('designer.findReferences', function: string begin Result := SRes(@SDesignerFindReferences); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Names := FormDesigner.SelectedNames;
+      if (Names = nil) or (FFolder = '') then
+        Exit;
+      ACall.ResultDoc := JsonObjectOf(['name', Names[0], 'count',
+        FindInFiles('\b' + Names[0] + '\b', '*.pas;*.dpr;*.inc;*.form', FFolder, False, True, True, True)]);
+    end, 'designer', '', '', '', Self);
+  RegisterCommand('designer.copyAsCode', function: string begin Result := SRes(@SDesignerCopyAsCode); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Names := FormDesigner.SelectedNames;
+      if Names = nil then
+        Exit;
+      var Args := TJsonObject.Create;
+      try
+        for var Name in Names do
+          Args.A['names'].Add(Name);
+        var Answer := ExecuteCommand('form.toCode', Args.ToJSON(True));
+        var Doc := ParseJsonObject(Answer);
+        try
+          if Assigned(Doc) and (Doc.S['code'] <> '') then
+            Vcl.Clipbrd.Clipboard.AsText := Doc.S['code'];
+        finally
+          Doc.Free;
+        end;
+        ACall.Result := Answer;
+      finally
+        Args.Free;
+      end;
+    end, 'designer', '', '', '', Self);
   RegisterCommand('designer.revertToInherited', function: string begin Result := SRes(@SRevertToInherited); end,
     procedure(ACall: TCommandCall) begin RevertToInherited; end, 'designer', '', '', '', Self);
   RegisterCommand('designer.hideNonVisual', function: string begin Result := SRes(@SHideNonVisual); end,
@@ -4729,6 +4780,14 @@ begin
   for var Ch in AText do
     if not CharInSet(Ch, ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
       Exit;
+  { the words that leave the flow (GExperts' / CnPack's flow control highlighting): red, bold }
+  if SameText(AText, 'Exit') or SameText(AText, 'Break') or SameText(AText, 'Continue') or SameText(AText, 'Halt') or
+    SameText(AText, 'raise') then
+  begin
+    AForegroundColor := System.UITypes.TColor($1E1EB4);
+    AStyles := AStyles + [TFontStyle.fsBold];
+    Exit;
+  end;
   { a routine's own parameter or local: purple (over a field of the same name) }
   if CodeInsight.IsLocalName(TCodeEditor(ASender), ALine, AText) then
   begin
@@ -6116,7 +6175,7 @@ begin
       'refactor.convertToFormat', 'refactor.completeCase', 'refactor.removeWith', 'refactor.syncEdit', '-',
       'refactor.pullMembersUp', 'refactor.pushMembersDown', '-', 'refactor.cleanUses', 'refactor.findUnit', '<',
     '>' + SRes(@SMenuSurround), 'edit.surround.begin', '-', 'edit.surround.tryFinally', 'edit.surround.tryExcept', '-',
-      'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<',
+      'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '-', 'edit.surround.ifdef', 'edit.surround.template', '<',
     'editor.completeClass', 'edit.formatSource', '-',
     'edit.cut', 'edit.copy', 'edit.paste', '-',
     'editor.toggleCase', '>' + SRes(@SMenuSelection), 'edit.expandSelection', 'edit.shrinkSelection', '-', 'edit.selectNextOccurrence', 'edit.selectAllOccurrences', '-', 'edit.addCaretAbove',
@@ -11547,6 +11606,15 @@ begin
     CaretLine := 1 + Length(Inner) + 2;
     CaretChar := Length(Indent) + 5;
   end
+  else if AKind = 'ifdef' then
+  begin
+    { a directive's lines stay where the code is (not indented) }
+    Inner := Copy(Lines, First, Last - First + 1);
+    Head := [Indent + '{$IFDEF }'];
+    Tail := [Indent + '{$ENDIF}'];
+    CaretLine := 0;
+    CaretChar := Length(Indent) + 9;
+  end
   else if (AKind = 'if') or (AKind = 'for') or (AKind = 'while') then
   begin
     var Opening := if AKind = 'if' then 'if  then' else if AKind = 'for' then 'for var I := 0 to  do' else 'while  do';
@@ -13653,6 +13721,52 @@ begin
   finally
     Item.Free;
   end;
+end;
+
+function TIdeShell.SurroundWithTemplate(AEditor: TCodeEditor; const AName: string): Boolean;
+begin
+  Result := False;
+  if AEditor = nil then
+    Exit;
+  var Fitting: TArray<TCodeTemplate> := nil;
+  for var Template in CodeTemplates do
+    if Pos('$SELECTION$', Template.Text) > 0 then
+      Fitting := Fitting + [Template];
+
+  var Chosen := -1;
+  if AName <> '' then
+  begin
+    for var Index := 0 to High(Fitting) do
+      if SameText(Fitting[Index].Name, AName) then
+        Chosen := Index;
+  end
+  else if not Vcl.Base.Forms.Application.Unattended then
+  begin
+    var Texts: TArray<string> := nil;
+    for var Template in Fitting do
+      Texts := Texts + [Template.Name + '  - ' + Template.Description];
+    Chosen := ChooseFrom(SRes(@SCodeTemplates), Texts);
+  end;
+  if (Chosen < 0) or (Chosen > High(Fitting)) then
+    Exit;
+
+  { the whole lines of the selection (the caret's line without one), as Surround With takes them }
+  var First := AEditor.TextPosition.Line;
+  var Last := First;
+  if AEditor.SelectionAvailable then
+  begin
+    First := Min(AEditor.SelectionStartPosition.Line, AEditor.SelectionEndPosition.Line);
+    Last := Max(AEditor.SelectionStartPosition.Line, AEditor.SelectionEndPosition.Line);
+    var Ending := if AEditor.SelectionEndPosition.Line >= AEditor.SelectionStartPosition.Line then
+      AEditor.SelectionEndPosition else AEditor.SelectionStartPosition;
+    if (Last > First) and (Ending.Char <= 1) then
+      Dec(Last);
+  end;
+  var Indent := Copy(AEditor.Lines[First], 1, Length(AEditor.Lines[First]) - Length(TrimLeft(AEditor.Lines[First])));
+  AEditor.SelectionStartPosition := GetPosition(Length(Indent) + 1, First);
+  AEditor.SelectionEndPosition := GetPosition(Length(AEditor.Lines[Last]) + 1, Last);
+  InsertTemplate(AEditor, Fitting[Chosen], False);
+  Result := True;
 end;
 
 procedure TIdeShell.CodeTemplateCommand;

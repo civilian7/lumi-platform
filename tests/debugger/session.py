@@ -277,6 +277,24 @@ check(armed and armed.get('ok') and armed.get('size') == 4 and watched and watch
       watched.get('line') in (types_line, types_line + 1), 'debugger: a data breakpoint', (armed, watched))
 send({'cmd': 'watch', 'expr': 'Counter', 'clear': True})
 wait('watch')
+# in a method: Self's fields by their own names (Delphi: Width for Self.Width), a local still first
+area_line = next(i + 1 for i, line in enumerate(open(ROOT / 'tests' / 'debugger' / 'DebugTypes.pas', encoding='utf-8'))
+                 if 'Result := Width * AHeight;' in line)
+send({'cmd': 'break', 'file': 'DebugTypes.pas', 'line': area_line})
+wait('breakpoint')
+send({'cmd': 'continue'})
+in_method = wait('stopped')
+implicit = {}
+for expr in ('Width', 'Title', 'AHeight', 'Self.Width'):
+    send({'cmd': 'eval', 'expr': expr, 'id': expr})
+    answer = wait('value')
+    implicit[expr] = answer and (answer.get('value') if answer.get('ok') else 'error')
+check(in_method and in_method.get('line') == area_line and
+      implicit == {'Width': '7', 'Title': "'box'", 'AHeight': '0', 'Self.Width': '7'},
+      "debugger: in a method, Self's fields by their names", (in_method, implicit))
+send({'cmd': 'clear', 'file': 'DebugTypes.pas', 'line': area_line})
+send({'cmd': 'out'})
+wait('stopped')
 send({'cmd': 'out'})
 returned = wait('stopped')
 check(returned and returned.get('file', '').endswith('Debuggee.pas') and returned.get('line') in (27, 28), 'debugger: runs until the routine returns',

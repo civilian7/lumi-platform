@@ -66,6 +66,9 @@ try:
                                      'endColumn': len(first_line) + 1})['result']
     checks['editor.rangeText: the first line'] = text == first_line
 
+    # the caret elsewhere: the text goes where line and column say (it went to the caret: an empty range had no
+    # selection)
+    call('editor.setCaret', {'path': unit, 'line': 3, 'column': 1})
     call('editor.insertText', {'path': unit, 'line': 1, 'column': 1, 'text': '{ api } '})
     after_insert = call('editor.rangeText', {'path': unit, 'startLine': 1, 'startColumn': 1, 'endLine': 1,
                                              'endColumn': 9})['result']

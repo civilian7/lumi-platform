@@ -1610,6 +1610,19 @@ begin
       Found := Variable;
       Break;
     end;
+  { in a method: Self's fields by their own name (Edit1.Text for Self.Edit1.Text), before the globals - Delphi's
+    order }
+  if (Found < 0) and not SameText(Head, 'Self') then
+    for var Variable in VariablesOf(Routine) do
+      if SameText(FEntries[Variable].Name, 'this') or SameText(DisplayName(Variable, Routine), 'Self') then
+      begin
+        var SelfError: string;
+        if Locate('Self.' + Text, AAddress, ARegisters, AAt, AType, SelfError) then
+          Exit(True);
+        AAt := 0;
+        AType := -1;
+        Break;
+      end;
   if Found < 0 then
   begin
     var UnitOf := Routine;

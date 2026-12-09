@@ -23,9 +23,57 @@ root = bindir.parent
 work = root / 'out' / 'designapi'
 shutil.rmtree(work, ignore_errors=True)
 work.mkdir(parents=True)
-sample = root.parent / 'samples' / 'Project1'
-for name in ('Project1.lumiproj', 'Project1.fpr', 'Form1.pas', 'Form1.form'):
-    shutil.copy(sample / name, work / name)
+# the project: a form with a panel (written here - the samples folder outside the repository kept Delphi's names)
+(work / 'Project1.lumiproj').write_text('{ "main": "Project1.fpr", "paths": ["."] }\n', encoding='utf-8')
+(work / 'Project1.fpr').write_text('''program Project1;
+
+{$APPTYPE GUI}
+
+uses
+  Vcl.Base.Forms, Form1;
+
+begin
+  Application.Initialize;
+  Application.CreateForm(TForm1, Form1Instance);
+  Application.Run;
+end.
+''', encoding='utf-8')
+(work / 'Form1.pas').write_text('''unit Form1;
+
+interface
+
+uses
+  Classes, Vcl.Base.Forms, Vcl.FormFile, Vcl.Panel;
+
+type
+  TForm1 = class(TForm)
+  published
+    Panel1: TPanel;
+  end;
+
+var
+  Form1Instance: TForm1;
+
+implementation
+
+{$embedstr Form1Def 'Form1.form'}
+
+initialization
+  RegisterFormDef(TForm1, Form1Def, 'Form1.form');
+
+end.
+''', encoding='utf-8')
+(work / 'Form1.form').write_text('''format 1
+
+form Form1: TForm1 {
+  Height = 480
+  Caption = "Form1"
+  Panel1: TPanel {
+    Bounds = (40, 60, 560, 316)
+    Caption = "Panel1"
+  }
+}
+''', encoding='utf-8')
 FPC = Path(r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\fpc.exe')
 build = subprocess.run([str(FPC), '@' + str(root / 'platform.cfg'), '-Fu' + str(root / 'source' / 'vcl'),
                         '-Fu' + str(root / 'source' / 'ToolsAPI'), '-FE' + str(work), '-FU' + str(work),

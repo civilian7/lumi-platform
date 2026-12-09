@@ -1,4 +1,4 @@
-unit IdeShell;
+﻿unit IdeShell;
 
 { lumiStudio's shell: the main window (TIdeShell) and what it is made of - moved out of lumiStudio.fpr,
   which keeps the start and the self-check }
@@ -727,7 +727,8 @@ type
     { a unit's text: its editor's when open, else the file's }
     function UnitText(const AUnitFile: string): string;
     { a unit's text changed: in its editor when open (and on disk too with AToDisk), else on disk }
-    procedure SetUnitText(const AUnitFile, AText: string; AToDisk: Boolean);
+    { AFollowCaret: the caret stays on its text (lines added above it: the designer's fields) - else on its line }
+    procedure SetUnitText(const AUnitFile, AText: string; AToDisk: Boolean; AFollowCaret: Boolean = False);
     { an undo step that changed the unit as well as the form: the form text before, the unit before and
       after (Delphi undoes the code the designer wrote with the form) }
     procedure AddUnitUndoStep(ADesign: TDesign; const AFormBefore, AUnitBefore, AUnitAfter: string);
@@ -1095,7 +1096,7 @@ function LanguageTabsOf(const AList, ALanguage: string; out AWidth: Integer; out
 function LineEndingName(ABreak: TTextEditorLineBreak): string;
 function LineEndingOf(AEditor: TCodeEditor; out AMixed, AAny: Boolean): TTextEditorLineBreak;
 function PixelsAsBitmap(AWidth, AHeight: Integer; const APixels: TArray<Cardinal>): TMemoryStream;
-procedure ReplaceEditorText(AEditor: TCodeEditor; const AText: string);
+procedure ReplaceEditorText(AEditor: TCodeEditor; const AText: string; AFollowCaret: Boolean = False);
 function SameCode(const A, B: string): Boolean;
 function SourceLanguageOf(const AFileName: string): Integer;
 function SplitArguments(const AText: string): TArray<string>;
@@ -7283,7 +7284,7 @@ end;
 
 { an editor's whole text replaced as one undoable step (not Text :=, which clears the undo history and
   scrolls to the top); the caret back where it was }
-procedure ReplaceEditorText(AEditor: TCodeEditor; const AText: string);
+procedure ReplaceEditorText(AEditor: TCodeEditor; const AText: string; AFollowCaret: Boolean);
 begin
   var Caret := AEditor.TextPosition;
   if AEditor.Lines.Count = 0 then
@@ -7291,10 +7292,20 @@ begin
     AEditor.Text := AText;
     Exit;
   end;
+  { the caret stays on its text: in the lines after the change (a field the designer added above it), moved by
+    the lines added or taken out }
+  var Before := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  var After := AText.Replace(#13#10, #10).Split([#10]);
+  var Tail := 0;
+  while (Tail < Length(Before)) and (Tail < Length(After)) and
+    (Before[High(Before) - Tail] = After[High(After) - Tail]) do
+    Inc(Tail);
   var Last := AEditor.Lines.Count - 1;
   AEditor.TextPosition := GetPosition(1, 0);
   AEditor.TextBetween[GetPosition(1, 0), GetPosition(Length(AEditor.Lines[Last]) + 1, Last)] := AText;
-  if Caret.Line < AEditor.Lines.Count then
+  if AFollowCaret and (Caret.Line >= Length(Before) - Tail) then
+    Caret.Line := Caret.Line + Length(After) - Length(Before);
+  if (Caret.Line >= 0) and (Caret.Line < AEditor.Lines.Count) then
     AEditor.TextPosition := Caret;
 end;
 
@@ -8502,12 +8513,12 @@ begin
       Exit(TCodeEditor(Tabs.Pages[Index].Controls[0]));
 end;
 
-procedure TIdeShell.SetUnitText(const AUnitFile, AText: string; AToDisk: Boolean);
+procedure TIdeShell.SetUnitText(const AUnitFile, AText: string; AToDisk: Boolean; AFollowCaret: Boolean);
 begin
   var Editor := EditorForFile(AUnitFile);
   if Assigned(Editor) then
   begin
-    ReplaceEditorText(Editor, AText);
+    ReplaceEditorText(Editor, AText, AFollowCaret);
   end;
   if AToDisk or (Editor = nil) then
     TFile.WriteAllText(AUnitFile, AText, TEncoding.UTF8);

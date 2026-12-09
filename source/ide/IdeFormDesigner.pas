@@ -172,7 +172,9 @@ type
     procedure KeepPaletteUsage;
     { the form class's fields follow the form (Delphi adds one per component it places), the
       components' units in uses }
-    procedure SyncFormFields(ADesign: TDesign);
+    { the unit's fields as the form's components (added, renamed, deleted); AToDisk: written (saving) - else
+      only its editor when it is open }
+    procedure SyncFormFields(ADesign: TDesign; AToDisk: Boolean = True);
     { the component classes a form file can use (Vcl.FormFile's registry) }
     procedure FillPalette;
     { the palette: Enter or a double click adds the class to the form (Delphi) }
@@ -202,7 +204,7 @@ implementation
 uses
   System.IOUtils, System.UITypes, System.TypInfo, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, System.Lang,
   Vcl.ListBox, Vcl.Commands, Vcl.ComboBox, Vcl.Labels, System.RegularExpressions, System.JsonDataObjects, IdeShell, IdeStrings,
-  IdeMenus;
+  IdeMenus, IdeDesignApi;
 {$ENDREGION}
 
 type
@@ -428,7 +430,8 @@ begin
   end
   else
     ADesign.RedoTexts.Add(ADesign.SavedText);
-  RemakeDesign(ADesign, Parts[0]);
+  { the fields as the form now is (a component put on and undone: its field goes) }
+  SyncFormFields(RemakeDesign(ADesign, Parts[0]), False);
 end;
 
 procedure TIdeFormDesigner.RedoDesign(ADesign: TDesign);
@@ -446,7 +449,7 @@ begin
   end
   else
     ADesign.UndoTexts.Add(ADesign.SavedText);
-  RemakeDesign(ADesign, Parts[0]);
+  SyncFormFields(RemakeDesign(ADesign, Parts[0]), False);
 end;
 
 procedure TIdeFormDesigner.ApplyAlign(AAcross, ADown: Integer);
@@ -1563,7 +1566,7 @@ begin
       Open.Backdrop.Redraw;
 end;
 
-procedure TIdeFormDesigner.SyncFormFields(ADesign: TDesign);
+procedure TIdeFormDesigner.SyncFormFields(ADesign: TDesign; AToDisk: Boolean);
 begin
   var UnitFile := ChangeFileExt(ADesign.FileName, '.pas');
   if not FileExists(UnitFile) then
@@ -1588,6 +1591,8 @@ begin
       not seen, and the same fields were added again) }
     var DeclaredFields := TStringList.Create;
     DeclaredFields.CaseSensitive := False;
+    { each field's type, by its name (lower case) }
+    var FieldTypes := TStringList.Create;
     for var Index := ClassLine to ClassEnd do
     begin
       var Declaration := LowerCase(StringReplace(Lines[Index], ' ', '', [rfReplaceAll]));
@@ -1597,12 +1602,82 @@ begin
       if (Colon = 0) or Declaration.StartsWith('procedure') or Declaration.StartsWith('function') or
         Declaration.StartsWith('property') or Declaration.StartsWith('constructor') or Declaration.StartsWith('destructor') then
         Continue;
+      var FieldType := Copy(Declaration, Colon + 1, MaxInt).TrimRight([';']);
       for var FieldName in Copy(Declaration, 1, Colon - 1).Split([',']) do
         if FieldName <> '' then
+        begin
           DeclaredFields.Add(FieldName);
+          FieldTypes.Values[FieldName] := FieldType;
+        end;
     end;
     var UsesNeeded := TStringList.Create;
     try
+      { a component renamed (the inspector's Name, Delphi): its field, the one of its class no component has, is
+        renamed through the unit - not a second field beside it, the old one left without a component (LUMI1012).
+        Only when it is that one: one component of the class without a field and one such field }
+      var Missing := TStringList.Create;
+      var Orphans := TStringList.Create;
+      try
+        for var Index := 0 to ADesign.Surface.ComponentCount - 1 do
+        begin
+          var Component := ADesign.Surface.Components[Index];
+          if (Component.Name <> '') and not ADesign.Designer.IsInherited(Component) and
+            (DeclaredFields.IndexOf(Component.Name) < 0) then
+            Missing.AddObject(LowerCase(Component.ClassName), Component);
+        end;
+        for var FieldName in DeclaredFields do
+          if ADesign.Surface.FindComponent(FieldName) = nil then
+            Orphans.Add(FieldTypes.Values[FieldName] + '=' + FieldName);
+        for var Index := 0 to Missing.Count - 1 do
+        begin
+          var ClassKey := Missing[Index];
+          var SameClassMissing := 0;
+          for var Other in Missing do
+            if Other = ClassKey then
+              Inc(SameClassMissing);
+          var Candidates: TArray<string> := nil;
+          for var Orphan in Orphans do
+            if Orphan.StartsWith(ClassKey + '=') then
+              Candidates := Candidates + [Copy(Orphan, Length(ClassKey) + 2, MaxInt)];
+          if (SameClassMissing <> 1) or (Length(Candidates) <> 1) then
+            Continue;
+          var NewName := TComponent(Missing.Objects[Index]).Name;
+          var UseCount := 0;
+          Lines.Text := RenameIdentifier(Lines.Text, Candidates[0], NewName, UseCount);
+          DeclaredFields.Delete(DeclaredFields.IndexOf(Candidates[0]));
+          DeclaredFields.Add(NewName);
+          Orphans.Delete(Orphans.IndexOf(ClassKey + '=' + Candidates[0]));
+          { the handlers' keys follow it: Old.OnClick -> New.OnClick }
+          var Events := ADesign.Designed.Events;
+          for var EventIndex := 0 to Events.Count - 1 do
+            if Events.Names[EventIndex].StartsWith(Candidates[0] + '.', True) then
+              Events[EventIndex] := NewName + Copy(Events[EventIndex], Length(Candidates[0]) + 1, MaxInt);
+          Changed := True;
+        end;
+        { a component deleted: its field goes too (Delphi) - a line of its own, of a component class; another
+          kind of line is the user's (LUMI1012 tells) }
+        for var Orphan in Orphans do
+        begin
+          var OrphanName := Copy(Orphan, Pos('=', Orphan) + 1, MaxInt);
+          var OrphanClass := GetClass(Copy(Orphan, 1, Pos('=', Orphan) - 1));
+          if (OrphanClass = nil) or not OrphanClass.InheritsFrom(TComponent) then
+            Continue;
+          for var Index := ClassLine + 1 to (if InsertAt < Lines.Count then InsertAt else Lines.Count) - 1 do
+            if TRegEx.IsMatch(Lines[Index], '^\s*' + OrphanName + '\s*:\s*[\w.]+\s*;\s*$', [roIgnoreCase]) then
+            begin
+              Lines.Delete(Index);
+              Dec(InsertAt);
+              DeclaredFields.Delete(DeclaredFields.IndexOf(OrphanName));
+              Changed := True;
+              Break;
+            end;
+        end;
+      finally
+        Orphans.Free;
+        Missing.Free;
+      end;
+      { the renames moved no line: the places stand }
+
       for var Index := 0 to ADesign.Surface.ComponentCount - 1 do
       begin
         var Component := ADesign.Surface.Components[Index];
@@ -1636,10 +1711,15 @@ begin
           end;
     finally
       UsesNeeded.Free;
+      FieldTypes.Free;
       DeclaredFields.Free;
     end;
     if Changed then
-      Shell.SetUnitText(UnitFile, Lines.Text, True);
+      Shell.SetUnitText(UnitFile, Lines.Text, AToDisk, True)
+    { saving: the fields are in the unit's editor already (added as the form changed) - the file gets them with the
+      form's, as before (the form and its unit saved together, Delphi) }
+    else if AToDisk and not SameCode(Lines.Text, TFile.ReadAllText(UnitFile, TEncoding.UTF8)) then
+      TFile.WriteAllText(UnitFile, Lines.Text, TEncoding.UTF8);
   finally
     Lines.Free;
   end;
@@ -1924,6 +2004,10 @@ begin
           Open.SavedText := Now;
         end;
       end;
+      { a component put on, or renamed: its field in the unit at once, as Delphi (code insight knows it; it was
+        added only on saving) }
+      if not RemakingDesign and not Assigned(Open.TextEditor) then
+        SyncFormFields(Open, False);
       { the title bar shows the form's caption and size }
       if Assigned(Open.Backdrop) then
         Open.Backdrop.Redraw;

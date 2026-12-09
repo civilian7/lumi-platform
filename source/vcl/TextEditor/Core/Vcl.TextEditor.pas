@@ -13085,6 +13085,10 @@ begin
   FUndoList.BeginBlock;
   try
     FUndoList.AddChange(crCaret, TextPosition, FPosition.SelectionStart, FPosition.SelectionStart, '', FSelection.ActiveMode);
+    // SC: 빈 범위(삽입)는 선택이 없어 SelectedText 가 캐럿 자리에 넣는다 - 캐럿을 그 자리로 먼저 옮긴다
+    //   (editor.insertText 가 줄 인자를 무시하고 캐럿에 넣던 원인)
+    if (ATextBeginPosition.Line = ATextEndPosition.Line) and (ATextBeginPosition.Char = ATextEndPosition.Char) then
+      TextPosition := ATextBeginPosition;
     FPosition.SelectionStart := ATextBeginPosition;
     FPosition.SelectionEnd := ATextEndPosition;
 

@@ -1,4 +1,4 @@
-unit IdeDesignApi;
+﻿unit IdeDesignApi;
 
 { The open API's seventh stage (ToolsAPI v2): the form designer - a form opened, its components (a tree by
   parent), added, deleted, moved and sized, their properties read and written, the selection, event handlers made
@@ -21,6 +21,9 @@ type
     constructor Create(AShell: Vcl.WinForms.TWinForm);
     procedure RegisterCommands;
   end;
+
+{ AText with the identifier AOld (any case, a whole word, not in a string or a comment) as ANew }
+function RenameIdentifier(const AText, AOld, ANew: string; out ACount: Integer): string;
 
 implementation
 

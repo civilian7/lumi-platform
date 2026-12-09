@@ -46,7 +46,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, Vcl.WinControls, Vcl.Base.Forms, Vcl.Commands, Vcl.Base.Dialogs, System.JsonDataObjects, System.Lang, Vcl.Panel, Vcl.Buttons, Vcl.ListBox,
+  System.IOUtils, System.Math, Vcl.WinControls, Vcl.Base.Forms, Vcl.Commands, Vcl.Base.Dialogs, System.JsonDataObjects, System.Lang, Vcl.Panel, Vcl.Buttons, Vcl.ListBox,
   Vcl.InputDialog, Vcl.TextEditor.CodeEditor, IdeShell, IdeStrings, IdeMenus, LumiProjectFile;
 {$ENDREGION}
 
@@ -276,23 +276,19 @@ begin
     Exit;
   end;
 
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdComponentPackageEditor)).TrimRight(['.']) + ' - ' + ExtractFileName(FileName), 600, 460);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdComponentPackageEditor)).TrimRight(['.']) + ' - ' + ExtractFileName(FileName), dsLarge);
   try
     var ContainsLabel := TPanel.Create(Dialog);
     ContainsLabel.Parent := Dialog;
     ContainsLabel.Caption := PackageContains;
-    ContainsLabel.SetBounds(12, 8, 230, 22);
     var ContainsList := TListBox.Create(Dialog);
     ContainsList.Parent := Dialog;
-    ContainsList.SetBounds(12, 32, 230, 330);
 
     var RequiresLabel := TPanel.Create(Dialog);
     RequiresLabel.Parent := Dialog;
     RequiresLabel.Caption := PackageRequires;
-    RequiresLabel.SetBounds(252, 8, 220, 22);
     var RequiresList := TListBox.Create(Dialog);
     RequiresList.Parent := Dialog;
-    RequiresList.SetBounds(252, 32, 220, 330);
 
     var Fill: TProc := procedure
       begin
@@ -306,16 +302,15 @@ begin
       end;
     Fill();
 
-    { the buttons down the right side }
-    var Top := 32;
+    { the buttons down the right side (a gap before the project's), all as wide as the widest caption }
+    var Buttons: TArray<TButton> := nil;
     var AddButton: TFunc<PResStringRec, TProc, TButton> := function(ATitle: PResStringRec; AAction: TProc): TButton
       begin
         Result := TButton.Create(Dialog);
         Result.Parent := Dialog;
         Result.Caption := PlainCaption(SRes(ATitle));
-        Result.SetBounds(484, Top, 104, 28);
         Result.OnClick := ToolButtonHandler(AAction);
-        Top := Top + 34;
+        Buttons := Buttons + [Result];
       end;
 
     AddButton(@SPackageEditorAddUnit, procedure
@@ -346,12 +341,24 @@ begin
         Fill();
       end);
 
-    Top := Top + 12;
     AddButton(@SCmdProjectCompile, procedure begin ExecuteCommand('project.compile'); end);
     AddButton(@SCmdComponentInstallPackages, procedure begin ExecuteCommand('component.installPackages'); end);
     AddButton(@SCmdProjectOptions, procedure begin ExecuteCommand('project.options'); end);
 
     Shell.DialogButtons(Dialog);
+    var ButtonWidth := 104;
+    for var Button in Buttons do
+      ButtonWidth := Max(ButtonWidth, Button.PreferredWidth);
+    var ButtonLeft := Dialog.ClientWidth - 16 - ButtonWidth;
+    for var Index := 0 to High(Buttons) do
+      Buttons[Index].SetBounds(ButtonLeft, 40 + Index * 36 + (if Index >= 3 then 16 else 0), ButtonWidth, 28);
+    { the two lists side by side, their names above them }
+    var ListWidth := (ButtonLeft - 16 - 16 - 16) div 2;
+    var ListHeight := Dialog.ClientHeight - 44 - 16 - 40;
+    ContainsLabel.SetBounds(16, 16, ListWidth, 20);
+    ContainsList.SetBounds(16, 40, ListWidth, ListHeight);
+    RequiresLabel.SetBounds(32 + ListWidth, 16, ListWidth, 20);
+    RequiresList.SetBounds(32 + ListWidth, 40, ListWidth, ListHeight);
     Dialog.ShowModal;
   finally
     Dialog.Free;

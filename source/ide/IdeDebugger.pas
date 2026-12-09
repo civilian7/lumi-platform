@@ -1003,16 +1003,16 @@ begin
   var Strings: TArray<string>;
   if not DebugStrings(AExpression, Strings) then
     Exit;
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SStringsVisualizer)).Replace('...', '') + ': ' + AExpression, 520, 420);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SStringsVisualizer)).Replace('...', '') + ': ' + AExpression, dsMedium);
   try
     Dialog.BorderStyle := bsSizeable;
     var Shown := TMemo.Create(Dialog);
     Shown.Parent := Dialog;
-    Shown.Align := alClient;
     Shown.ReadOnly := True;
     Shown.ScrollBars := ssBoth;
     Shown.WordWrap := False;
     Shown.Text := string.Join(sLineBreak, Strings);
+    Shell.ArrangeDialog(Dialog, []);
     Dialog.ShowModal;
   finally
     Dialog.Free;
@@ -1043,15 +1043,15 @@ procedure TIdeDebugger.ShowInspector(const AExpression: string);
 begin
   if not DebugPaused or (Trim(AExpression) = '') then
     Exit;
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdRunInspect)).Replace('...', '') + ': ' + Trim(AExpression), 460, 480);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdRunInspect)).Replace('...', '') + ': ' + Trim(AExpression), dsMedium);
   try
     Dialog.BorderStyle := bsSizeable;
     var Tree := TTreeView.Create(Dialog);
     Tree.Parent := Dialog;
-    Tree.Align := alClient;
     Tree.OnNodeExpand := DebugNodeExpand;
     Tree.OnNodeDblClick := InspectorNodeDblClick;
     FillInspector(Tree, Trim(AExpression));
+    Shell.ArrangeDialog(Dialog, []);
     Dialog.ShowModal;
   finally
     Dialog.Free;
@@ -1319,21 +1319,17 @@ begin
   var Extra := BreakpointExtra(AKey);
   var Dialog := Shell.ModalDialog(if APlace = bpShown then SRes(@SBreakpointProperties)
     else if APlace = bpSource then PlainCaption(SRes(@SCmdRunAddBreakpointSource))
-    else PlainCaption(SRes(@SCmdRunAddBreakpointAddress)), 460, if APlace = bpShown then 410 else 450);
+    else PlainCaption(SRes(@SCmdRunAddBreakpointAddress)), dsSmall);
   try
     var Bar := Pos('|', AKey);
-    var Top := 40;
     var AddEdit := function(const ACaption, AText: string): TEdit
       begin
         var Caption := TLabel.Create(Dialog);
         Caption.Parent := Dialog;
         Caption.Caption := ACaption;
-        Caption.SetBounds(16, Top + 4, 120, 20);
         Result := TEdit.Create(Dialog);
         Result.Parent := Dialog;
         Result.Text := AText;
-        Result.SetBounds(140, Top, 296, 28);
-        Top := Top + 38;
       end;
     { the place: shown, or filled in (a file and a line; an address) }
     var FileBox: TEdit := nil;
@@ -1345,52 +1341,42 @@ begin
       Place.Parent := Dialog;
       Place.Caption := if IsAddressKey(AKey) then SRes(@SBreakpointAddress) + ' ' + Copy(AKey, 2, Bar - 2)
         else Format('%s(%s)', [ExtractFileName(Copy(AKey, 1, Bar - 1)), Copy(AKey, Bar + 1, MaxInt)]);
-      Place.SetBounds(16, 12, 420, 20);
     end
     else
     begin
-      Top := 12;
       if APlace = bpSource then
       begin
         FileBox := AddEdit(SRes(@SBreakpointFileName), Copy(AKey, 1, Bar - 1));
         var LineLabel := TLabel.Create(Dialog);
         LineLabel.Parent := Dialog;
         LineLabel.Caption := SRes(@SBreakpointLine);
-        LineLabel.SetBounds(16, Top + 4, 120, 20);
         LineBox := TSpinEdit.Create(Dialog);
         LineBox.Parent := Dialog;
         LineBox.Min := 1;
         LineBox.Max := 10000000;
         LineBox.Value := Max(1, StrToIntDef(Copy(AKey, Bar + 1, MaxInt), 1));
-        LineBox.SetBounds(140, Top, 120, 28);
-        Top := Top + 38;
       end
       else
         AddressBox := AddEdit(SRes(@SBreakpointAddress), '$');
-      Top := Top + 8;
     end;
     var ConditionBox := AddEdit(SRes(@SPromptCondition), BreakpointConditions.Values[AKey]);
     var PassLabel := TLabel.Create(Dialog);
     PassLabel.Parent := Dialog;
     PassLabel.Caption := SRes(@SBreakpointPassCount);
-    PassLabel.SetBounds(16, Top + 4, 120, 20);
     var PassBox := TSpinEdit.Create(Dialog);
     PassBox.Parent := Dialog;
     PassBox.Min := 0;
     PassBox.Max := 1000000;
     PassBox.Value := Extra.I['passCount'];
-    PassBox.SetBounds(140, Top, 120, 28);
-    Top := Top + 38;
     var GroupBox := AddEdit(SRes(@SBreakpointGroup), Extra.S['group']);
     var BreakBox := TCheckBox.Create(Dialog);
     BreakBox.Parent := Dialog;
     BreakBox.Caption := SRes(@SBreakpointBreak);
     BreakBox.Checked := not Extra.Contains('break') or Extra.B['break'];
-    BreakBox.SetBounds(140, Top, 296, 24);
-    Top := Top + 34;
     var LogBox := AddEdit(SRes(@SBreakpointLogMessage), Extra.S['log']);
     var EvalBox := AddEdit(SRes(@SBreakpointEvalExpression), Extra.S['eval']);
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
 
@@ -1533,27 +1519,21 @@ begin
   if not DebugPaused or (LastExceptionClass = '') then
     Exit;
 
-  var Dialog := Shell.ModalDialog(SRes(@SExceptionNoticeTitle), 520, 250);
+  var Dialog := Shell.ModalDialog(SRes(@SExceptionNoticeTitle), dsSmall);
   try
     var Said := TLabel.Create(Dialog);
     Said.Parent := Dialog;
     Said.WordWrap := True;
     Said.Caption := SRes(@SExceptionNoticeText, [ExtractFileName(ExcludeTrailingPathDelimiter(Shell.FFolder)),
       LastExceptionClass, LastExceptionMessage]);
-    Said.SetBounds(16, 14, 480, 80);
     var IgnoreType := TCheckBox.Create(Dialog);
     IgnoreType.Parent := Dialog;
     IgnoreType.Caption := SRes(@SExceptionIgnoreType);
-    IgnoreType.SetBounds(16, 102, 480, 24);
     var IgnoreMessage := TCheckBox.Create(Dialog);
     IgnoreMessage.Parent := Dialog;
     IgnoreMessage.Caption := SRes(@SExceptionIgnoreMessage);
-    IgnoreMessage.SetBounds(16, 130, 480, 24);
     IgnoreMessage.Enabled := LastExceptionMessage <> '';
-    var Bar := TPanel.Create(Dialog);
-    Bar.Parent := Dialog;
-    Bar.Align := alBottom;
-    Bar.Height := 44;
+    var Bar := Shell.DialogBar(Dialog);
     var Continue_ := TButton.Create(Dialog);
     Continue_.Parent := Bar;
     Continue_.Caption := SRes(@SExceptionContinue);
@@ -1568,6 +1548,7 @@ begin
     Break_.SetBounds(Dialog.ClientWidth - 188, 8, 84, 28);
     Dialog.ActiveControl := Break_;
 
+    Shell.ArrangeDialog(Dialog, []);
     var Answer := Dialog.ShowModal;
 
     { the rule: the type, or the type with this message (its text, as a pattern) }

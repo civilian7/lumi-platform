@@ -133,15 +133,15 @@ begin
   { unattended (a test, a script through the open API): no dialog }
   if Assigned(Vcl.Base.Forms.Application) and Vcl.Base.Forms.Application.Unattended then
     Exit;
-  var Dialog := Shell.ModalDialog(SRes(@SRefactorPreview), 640, 400);
+  var Dialog := Shell.ModalDialog(SRes(@SRefactorPreview), dsLarge);
   try
     var Changes := TListBox.Create(Dialog);
     Changes.Parent := Dialog;
-    Changes.Align := alClient;
     Changes.Font.Name := 'Consolas';
     for var Line in Shell.ChangedLines(ABefore, AEditor.Text) do
       Changes.Items.Add(Line);
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     Result := Dialog.ShowModal = mrOk;
   finally
     Dialog.Free;
@@ -408,15 +408,15 @@ begin
     Exit;
   end;
   { Delphi's: the ones to take out, each with a box (all checked) }
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdRefactorCleanUses)), 320, 360);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdRefactorCleanUses)), dsMedium);
   try
     var Boxes := TListBox.Create(Dialog);
     Boxes.Parent := Dialog;
-    Boxes.Align := alClient;
     Boxes.ShowCheckBoxes := True;
     for var Name in Unused do
       Boxes.Items.Add(Name).Checked := True;
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     var Chosen: TArray<string> := nil;
@@ -607,20 +607,17 @@ begin
   if Vcl.Base.Forms.Application.Unattended then
     Exit;
   { the new name over the places it changes (Delphi's refactoring preview) }
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdRefactorRename)), 560, 420);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdRefactorRename)), dsMedium);
   try
     var NameLabel := TLabel.Create(Dialog);
     NameLabel.Parent := Dialog;
     NameLabel.Caption := SRes(@SRenameNewName);
-    NameLabel.SetBounds(12, 12, 520, 20);
     var NewName := TEdit.Create(Dialog);
     NewName.Parent := Dialog;
     NewName.Text := OldName;
-    NewName.SetBounds(12, 34, 520, 28);
     { a box per place: one left out keeps the old name }
     var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
-    List.SetBounds(12, 72, 520, 250);
     List.ShowCheckBoxes := True;
     for var Spot in Spots do
       List.Items.Add(Format('%s(%d): %s', [ExtractFileName(Spot.FileName), Spot.Line, Spot.Text]));
@@ -628,6 +625,7 @@ begin
       List.Items[SpotIndex].Checked := True;
     Dialog.ActiveControl := NewName;
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     var Wanted := Trim(NewName.Text);
@@ -1903,18 +1901,17 @@ begin
     SameText(Copy(TrimLeft(LineText), 1, Length(Name)), Name);
   if not IsAssignment and not Vcl.Base.Forms.Application.Unattended then
   begin
-    var Dialog := Shell.ModalDialog(PlainCaption(SRes(if AField then @SCmdRefactorDeclareField else @SCmdRefactorDeclareVariable)), 420, 170);
+    var Dialog := Shell.ModalDialog(PlainCaption(SRes(if AField then @SCmdRefactorDeclareField else @SCmdRefactorDeclareVariable)), dsSmall);
     try
       var TypeLabel := TLabel.Create(Dialog);
       TypeLabel.Parent := Dialog;
       TypeLabel.Caption := Name + ': ';
-      TypeLabel.SetBounds(12, 16, 390, 20);
       var TypeEdit := TEdit.Create(Dialog);
       TypeEdit.Parent := Dialog;
       TypeEdit.Text := TypeName;
-      TypeEdit.SetBounds(12, 40, 390, 28);
       Dialog.ActiveControl := TypeEdit;
       Shell.DialogButtons(Dialog);
+      Shell.ArrangeDialog(Dialog, []);
       if Dialog.ShowModal <> mrOk then
         Exit;
       TypeName := Trim(TypeEdit.Text);

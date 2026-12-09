@@ -493,13 +493,17 @@ procedure TIdeFormDesigner.AlignDialog;
 begin
   if (ActiveDesign = nil) or (ActiveDesign.Designer.SelectionCount = 0) then
     Exit;
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdEditAlign)), 460, 290);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdEditAlign)), dsMedium);
   try
     var Across := RadioGroupOf(Dialog, SRes(@SAlignAcross), [SRes(@SNoChange), SRes(@SAlignLefts), SRes(@SAlignCenters),
       SRes(@SAlignRights), SRes(@SSpaceEqually), SRes(@SCenterInWindow)], 12, 210);
     var Down := RadioGroupOf(Dialog, SRes(@SAlignDown), [SRes(@SNoChange), SRes(@SAlignTops), SRes(@SAlignCenters),
       SRes(@SAlignBottoms), SRes(@SSpaceEqually), SRes(@SCenterInWindow)], 232, 210);
     Shell.DialogButtons(Dialog);
+    { Delphi's: across and down side by side }
+    var Column := (Dialog.ClientWidth - 48) div 2;
+    ArrangeRows(Dialog, 16, 16, Column, 0, [Down]);
+    ArrangeRows(Dialog, 32 + Column, 16, Column, 0, [Across]);
     if Dialog.ShowModal = mrOk then
       ApplyAlign(Across.ItemIndex, Down.ItemIndex);
   finally
@@ -514,11 +518,10 @@ begin
   if Design = nil then
     Exit;
   var Order := Design.Designer.NonVisualComponents;
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdEditCreationOrder)), 340, 380);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdEditCreationOrder)), dsMedium);
   try
     var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
-    List.SetBounds(12, 12, 230, 300);
     for var Component in Order do
       List.Items.Add(Component.Name + ': ' + Component.ClassName);
     var Move := procedure(ADelta: Integer)
@@ -537,16 +540,15 @@ begin
     var Up := TButton.Create(Dialog);
     Up.Parent := Dialog;
     Up.Caption := #$2191;
-    Up.SetBounds(252, 12, 72, 28);
     Up.OnClick := TabOrderMoveHandler(Move, -1);
     var Down := TButton.Create(Dialog);
     Down.Parent := Dialog;
     Down.Caption := #$2193;
-    Down.SetBounds(252, 46, 72, 28);
     Down.OnClick := TabOrderMoveHandler(Move, 1);
     if List.Items.Count > 0 then
       List.SelectedIndex := 0;
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal = mrOk then
       Design.Designer.SetCreationOrder(Order);
   finally
@@ -564,11 +566,10 @@ begin
   if Assigned(Design.Designer.Selected) and Design.Designer.Selected.AcceptsControls then
     Container := Design.Designer.Selected;
   var Order := Shell.TabStops(Container);
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdEditTabOrder)), 340, 380);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdEditTabOrder)), dsMedium);
   try
     var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
-    List.SetBounds(12, 12, 230, 300);
     for var Control in Order do
       List.Items.Add(Control.Name + ': ' + Control.ClassName);
     var Move := procedure(ADelta: Integer)
@@ -587,16 +588,15 @@ begin
     var Up := TButton.Create(Dialog);
     Up.Parent := Dialog;
     Up.Caption := #$2191;
-    Up.SetBounds(252, 12, 72, 28);
     Up.OnClick := TabOrderMoveHandler(Move, -1);
     var Down := TButton.Create(Dialog);
     Down.Parent := Dialog;
     Down.Caption := #$2193;
-    Down.SetBounds(252, 46, 72, 28);
     Down.OnClick := TabOrderMoveHandler(Move, 1);
     if List.Items.Count > 0 then
       List.SelectedIndex := 0;
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal = mrOk then
       ApplyTabOrder(Order);
   finally
@@ -992,17 +992,15 @@ begin
   if Names = nil then
     Exit;
 
-  var Dialog := Shell.ModalDialog(SRes(@SReplaceClassTitle), 420, 170);
+  var Dialog := Shell.ModalDialog(SRes(@SReplaceClassTitle), dsSmall);
   try
     var Said := TLabel.Create(Dialog);
     Said.Parent := Dialog;
     Said.Caption := SRes(@SReplaceClassPrompt, [string.Join(', ', Names), First.ClassName]);
-    Said.SetBounds(12, 12, 396, 24);
     { the classes of its kind (a control's: controls), by name; typed in as well }
     var Classes := TComboBox.Create(Dialog);
     Classes.Parent := Dialog;
     Classes.Style := cbsDropDown;
-    Classes.SetBounds(12, 42, 396, 28);
     var ClassNames := TStringList.Create;
     try
       ClassNames.Sorted := True;
@@ -1019,6 +1017,7 @@ begin
     end;
     Shell.DialogButtons(Dialog);
     Dialog.ActiveControl := Classes;
+    Shell.ArrangeDialog(Dialog, []);
     if (Dialog.ShowModal <> mrOk) or (Trim(Classes.Text) = '') then
       Exit;
 

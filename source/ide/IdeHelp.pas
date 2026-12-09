@@ -169,10 +169,9 @@ end;
 
 procedure TIdeHelp.AboutDialog;
 begin
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdHelpAbout)), 576, 600);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdHelpAbout)), dsLarge);
   try
-    { the client: the splash's 560 x 320 picture over the information }
-    Dialog.ClientWidth := 560;
+    { the splash's picture (320 high) over the information }
     var Picture := TIdeSplash.Create(Dialog);
     Picture.Parent := Dialog;
     Picture.Align := alTop;
@@ -183,18 +182,15 @@ begin
       [FormatDateTime('yyyy-mm-dd', FileDateToDateTime(FileAge(ParamStr(0))))]);
     var Info := TMemo.Create(Dialog);
     Info.Parent := Dialog;
-    Info.Align := alClient;
     Info.ReadOnly := True;
     Info.Text := AboutText;
     { Copy at the left (the information as text, for a report), OK at the right }
-    var Bar := TPanel.Create(Dialog);
-    Bar.Parent := Dialog;
-    Bar.Align := alBottom;
-    Bar.Height := 44;
+    var Bar := Shell.DialogBar(Dialog);
+    Info.SetBounds(16, Picture.Height + 16, Dialog.ClientWidth - 32, Dialog.ClientHeight - Bar.Height - Picture.Height - 32);
     var CopyButton := TButton.Create(Dialog);
     CopyButton.Parent := Bar;
     CopyButton.Caption := SRes(@SAboutCopy);
-    CopyButton.SetBounds(12, 8, 96, 28);
+    CopyButton.SetBounds(16, 8, 96, 28);
     CopyButton.OnClick := ToolButtonHandler(procedure
       begin
         Vcl.Clipbrd.Clipboard.AsText := AboutText;

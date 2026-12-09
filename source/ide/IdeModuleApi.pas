@@ -1337,7 +1337,7 @@ begin
   { the window: the two side by side (read-only), Close }
   if not SameText(ACall.ArgText('show', 'true'), 'false') then
   begin
-    var Dialog := Shell.ModalDialog(SRes(@SFileCompare), 1100, 720);
+    var Dialog := Shell.ModalDialog(SRes(@SFileCompare), dsView);
     try
       Dialog.BorderStyle := bsSizeable;
       var Bar := TPanel.Create(Dialog);
@@ -1631,12 +1631,11 @@ begin
     Exit;
   end;
 
-  var Dialog := Shell.ModalDialog(SRes(@SExtractStringsTitle), 640, 460);
+  var Dialog := Shell.ModalDialog(SRes(@SExtractStringsTitle), dsMedium);
   try
     var Said := TLabel.Create(Dialog);
     Said.Parent := Dialog;
     Said.Caption := SRes(@SExtractStringsPrompt);
-    Said.SetBounds(12, 10, 616, 22);
     var Holder := TExtractStringsList.Create(Dialog);
     Holder.Found := Found;
     Holder.Chosen := -1;
@@ -1645,7 +1644,6 @@ begin
     var List := TTreeView.Create(Dialog);
     List.Parent := Dialog;
     List.ShowCheckBoxes := True;
-    List.SetBounds(12, 36, 616, 300);
     Holder.List := List;
     for var Index := 0 to High(Found) do
       List.RootNodes.Add(Holder.Caption(Index)).Checked := True;
@@ -1653,14 +1651,13 @@ begin
     var NameLabel := TLabel.Create(Dialog);
     NameLabel.Parent := Dialog;
     NameLabel.Caption := SRes(@SPromptResourceName);
-    NameLabel.SetBounds(12, 346, 120, 24);
     var NameEdit := TEdit.Create(Dialog);
     NameEdit.Parent := Dialog;
-    NameEdit.SetBounds(136, 344, 300, 28);
     Holder.NameEdit := NameEdit;
     List.OnNodeSelected := Holder.NodeSelected;
     NameEdit.OnChange := Holder.NameChanged;
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
 

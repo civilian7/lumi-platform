@@ -697,8 +697,8 @@ begin
         SendMessage(Shell.Handle, WM_KEYDOWN, VK_RETURN, 0);
       end);
     var Accepted := SCInputQuery('Dialog inside', 'A name:', DialogAnswer);
-    var LargeDialog := Shell.ModalDialog('Large', 620, 420);
-    var SmallDialog := Shell.ModalDialog('Small', 260, 150);
+    var LargeDialog := Shell.ModalDialog('Large', dsLarge);
+    var SmallDialog := Shell.ModalDialog('Small', dsSmall);
     var LargeInWindow := not Assigned(LargeDialog.ModalHost);
     var SmallInside := Assigned(SmallDialog.ModalHost);
     LargeDialog.Free;
@@ -3175,23 +3175,29 @@ begin
             Vcl.WinForms.TWinForm(Shell.Components[ComponentIndex]).Modal then
           begin
             var Window := Vcl.WinForms.TWinForm(Shell.Components[ComponentIndex]);
-            for var ControlIndex := 0 to Window.ControlCount - 1 do
-            begin
-              var Control := Window.Controls[ControlIndex];
-              if Control is TTreeView then
+            { the tree and the pages at any depth (the tree, a line and the pages' area in a body) }
+            var Walk: TProc<Vcl.WinControls.TWinControl>;
+            Walk := procedure(AParent: Vcl.WinControls.TWinControl)
               begin
-                var Nodes := TTreeView(Control).RootNodes;
-                PluginPageSeen := PluginPageSeen + IntToStr(Nodes.Count) + ':' + TTreeNode(Nodes[Nodes.Count - 1]).Text + ' ';
-              end;
-              { the page shown: the plugin's, its text box given a value }
-              if (Control is Vcl.WinControls.TWinControl) and Control.Visible and not (Control is TTreeView) then
-                for var Inner := 0 to Vcl.WinControls.TWinControl(Control).ControlCount - 1 do
-                  if Vcl.WinControls.TWinControl(Control).Controls[Inner] is TEdit then
+                for var ControlIndex := 0 to AParent.ControlCount - 1 do
+                begin
+                  var Control := AParent.Controls[ControlIndex];
+                  if Control is TTreeView then
                   begin
-                    TEdit(Vcl.WinControls.TWinControl(Control).Controls[Inner]).Text := 'typed';
+                    var Nodes := TTreeView(Control).RootNodes;
+                    PluginPageSeen := PluginPageSeen + IntToStr(Nodes.Count) + ':' + TTreeNode(Nodes[Nodes.Count - 1]).Text + ' ';
+                  end
+                  { the page shown: the plugin's, its text box given a value }
+                  else if (Control is TEdit) and AParent.Visible then
+                  begin
+                    TEdit(Control).Text := 'typed';
                     PluginPageSeen := PluginPageSeen + 'edit ';
-                  end;
-            end;
+                  end
+                  else if (Control is Vcl.WinControls.TWinControl) and Control.Visible then
+                    Walk(Vcl.WinControls.TWinControl(Control));
+                end;
+              end;
+            Walk(Window);
             Window.ModalResult := mrOk;
           end;
       end);

@@ -548,11 +548,10 @@ begin
     if not SameText(Project, Shell.FFolder) then
       Others := Others + [Project];
   var Needed := DependenciesOf(Shell.FFolder);
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdProjectDependencies)) + ' - ' + ExtractFileName(Shell.FFolder), 480, 340);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdProjectDependencies)) + ' - ' + ExtractFileName(Shell.FFolder), dsMedium);
   try
     var Boxes := TListBox.Create(Dialog);
     Boxes.Parent := Dialog;
-    Boxes.Align := alClient;
     Boxes.ShowCheckBoxes := True;
     for var Index := 0 to High(Others) do
     begin
@@ -562,6 +561,7 @@ begin
           Boxes.Items[Index].Checked := True;
     end;
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     var Kept: TArray<string> := nil;
@@ -1021,11 +1021,10 @@ begin
   if Shell.FFolder = '' then
     Exit;
   var Items := ReadResources(Shell.FFolder);
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdProjectResources)), 560, 380);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdProjectResources)), dsMedium);
   try
     var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
-    List.SetBounds(12, 12, 536, 270);
     var Fill := procedure
       begin
         List.Items.Clear;
@@ -1036,7 +1035,6 @@ begin
     var Add := TButton.Create(Dialog);
     Add.Parent := Dialog;
     Add.Caption := SRes(@SToolAdd);
-    Add.SetBounds(12, 292, 96, 28);
     Add.OnClick := ToolButtonHandler(procedure
       begin
         var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
@@ -1054,7 +1052,6 @@ begin
     var Remove := TButton.Create(Dialog);
     Remove.Parent := Dialog;
     Remove.Caption := SRes(@SToolRemove);
-    Remove.SetBounds(116, 292, 96, 28);
     Remove.OnClick := ToolButtonHandler(procedure
       begin
         var At := List.SelectedIndex;
@@ -1065,6 +1062,7 @@ begin
         end;
       end);
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal = mrOk then
       WriteResources(Shell.FFolder, Items);
   finally
@@ -1406,7 +1404,7 @@ begin
     Exit;
   var Lines := ProjectInformation;
   var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdProjectInformation)) + ' - ' +
-    ExtractFileName(ExcludeTrailingPathDelimiter(Shell.FFolder)), 520, 80 + Length(Lines) * 26);
+    ExtractFileName(ExcludeTrailingPathDelimiter(Shell.FFolder)), dsMedium);
   try
     for var Index := 0 to High(Lines) do
     begin
@@ -1453,12 +1451,13 @@ begin
   else
   begin
     { Delphi's Compiling window: the build runs beside it, telling each unit (lumi --progress) }
-    var Dialog := Shell.ModalDialog(SRes(@SBuildCompiling), 420, 270);
+    var Dialog := Shell.ModalDialog(SRes(@SBuildCompiling), dsSmall);
     var Watch := TBuildWatch.Create(Dialog);
     RunningWatch := Watch;
     try
       Watch.Shell := Shell;
       Watch.Dialog := Dialog;
+      var Wide := Dialog.ClientWidth - 32;
       var NewLabel := function(ALeft, ATop, AWidth: Integer; ARight: Boolean): TLabel
         begin
           Result := TLabel.Create(Dialog);
@@ -1469,9 +1468,9 @@ begin
           Result.SetBounds(ALeft, ATop, AWidth, 20);
         end;
       { the project, then what the compiler is doing in larger type }
-      NewLabel(20, 16, 380, False).Caption := SRes(@SBuildProject) + ': ' +
+      NewLabel(16, 16, Wide, False).Caption := SRes(@SBuildProject) + ': ' +
         ExtractFileName(ExcludeTrailingPathDelimiter(Folder));
-      Watch.StateLabel := NewLabel(20, 42, 380, False);
+      Watch.StateLabel := NewLabel(16, 42, Wide, False);
       Watch.StateLabel.Height := 26;
       Watch.StateLabel.Font.Size := 12;
       Watch.StateLabel.Font.Style := [TFontStyle.fsBold];
@@ -1479,18 +1478,19 @@ begin
       Watch.Progress := TProgressBar.Create(Dialog);
       Watch.Progress.Parent := Dialog;
       Watch.Progress.ShowText := True;
-      Watch.Progress.SetBounds(20, 76, 380, 20);
+      Watch.Progress.SetBounds(16, 76, Wide, 20);
       Watch.ExpectedUnits := Length(Shell.SearchFiles('*.pas;*.fpr;*.dpr', Folder)) + 1;
       { two columns of name and number: units, lines, time | hints, warnings, errors }
       var Names := [SRes(@SBuildUnits), SRes(@SBuildLines), SRes(@SBuildElapsed), SRes(@SBuildHints),
         SRes(@SBuildWarnings), SRes(@SBuildErrors)];
       var Values: TArray<TLabel> := nil;
+      var ColumnWidth := (Wide - 16) div 2;
       for var Index := 0 to 5 do
       begin
-        var Column := Index div 3;
+        var Left := 16 + (Index div 3) * (ColumnWidth + 16);
         var Top := 112 + (Index mod 3) * 24;
-        NewLabel(20 + Column * 200, Top, 90, False).Caption := Names[Index];
-        Values := Values + [NewLabel(110 + Column * 200, Top, 80, True)];
+        NewLabel(Left, Top, ColumnWidth div 2, False).Caption := Names[Index];
+        Values := Values + [NewLabel(Left + ColumnWidth div 2, Top, ColumnWidth - ColumnWidth div 2, True)];
       end;
       Watch.UnitsLabel := Values[0];
       Watch.LinesLabel := Values[1];
@@ -1500,20 +1500,19 @@ begin
       Watch.ErrorsLabel := Values[5];
       Watch.ShowCounts;
       { the button row: the option at the left, the button at the right }
-      var Bar := TPanel.Create(Dialog);
-      Bar.Parent := Dialog;
-      Bar.Align := alBottom;
-      Bar.Height := 48;
+      var Bar := Shell.DialogBar(Dialog);
       var CloseOnSuccess := TCheckBox.Create(Dialog);
       CloseOnSuccess.Parent := Bar;
       CloseOnSuccess.Caption := SRes(@SBuildCloseOnSuccess);
       CloseOnSuccess.Checked := Shell.Options.CloseOnSuccess;
-      CloseOnSuccess.SetBounds(16, 12, 260, 24);
+      CloseOnSuccess.SetBounds(16, 10, Wide - 100, 24);
       CloseOnSuccess.OnClick := Watch.CloseOnSuccessClick;
       Watch.Button := TButton.Create(Dialog);
       Watch.Button.Parent := Bar;
       Watch.Button.Caption := SRes(@SDialogCancel);
-      Watch.Button.SetBounds(Dialog.ClientWidth - 100, 10, 84, 28);
+      Watch.Button.SetBounds(Dialog.ClientWidth - 96, 8, 84, 28);
+      { a Small dialog: as high as the counts and the bar }
+      Dialog.ClientHeight := 112 + 3 * 24 + 16 + Bar.Height;
       Watch.Button.OnClick := Watch.ButtonClick;
       Dialog.ActiveControl := Watch.Button;
       Watch.Timer := Vcl.Timers.TTimer.Create(Dialog);

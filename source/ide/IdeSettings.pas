@@ -770,12 +770,11 @@ begin
     begin
       Result := if AFlag = 'True' then SRes(@SImportDelphiOn) else if AFlag = 'False' then SRes(@SImportDelphiOff) else '-';
     end;
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdToolsImportDelphiSettings)), 560, 300);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdToolsImportDelphiSettings)), dsSmall);
   try
     var Heading := TLabel.Create(Dialog);
     Heading.Parent := Dialog;
     Heading.Caption := SRes(@SImportDelphiFrom, [Settings.Version]);
-    Heading.SetBounds(16, 12, 520, 20);
     var Texts := [SRes(@SImportDelphiEditor, [Settings.EditorFont, Settings.EditorFontSize, Settings.TabWidth]),
       SRes(@SImportDelphiDesigner, [Settings.GridSize, YesNo(Settings.ShowGrid), YesNo(Settings.Guidelines),
         YesNo(Settings.ShowNonVisual)]),
@@ -790,12 +789,12 @@ begin
       var Box := TCheckBox.Create(Dialog);
       Box.Parent := Dialog;
       Box.Caption := Texts[Index];
-      Box.SetBounds(16, 44 + Index * 30, 520, 24);
       { what Delphi has: checked; an empty list: not }
       Box.Checked := not (((Index = 3) and (Settings.Tools = nil)) or ((Index = 4) and (Settings.Projects = nil)));
       Boxes := Boxes + [Box];
     end;
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     var Parts: TArray<Boolean> := nil;
@@ -1132,14 +1131,13 @@ end;
 
 procedure TIdeSettings.OptionsDialog(APage: Integer);
 begin
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdToolsOptions)), 760, 440);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdToolsOptions)), dsLarge);
   try
+    { Project Options' layout: the pages in a tree, a line, the page; each page's rows arranged before it shows }
     var Holder := TOptionsPages.Create(Dialog);
     Shell.DialogButtons(Dialog);
-    Holder.Tree := TTreeView.Create(Dialog);
-    Holder.Tree.Parent := Dialog;
-    Holder.Tree.Align := alLeft;
-    Holder.Tree.Width := 180;
+    var Work := SideBody(Dialog, 180, Holder.Tree);
+    var Wide := Dialog.ClientWidth - Holder.Tree.Width - 2 - 32;
     var Titles := OptionsPageTitles;
     for var Index := 0 to High(Titles) do
     begin
@@ -1147,7 +1145,7 @@ begin
       Node.Text := Titles[Index];
       Node.Hint := IntToStr(Index);
       var Page := TPanel.Create(Dialog);
-      Page.Parent := Dialog;
+      Page.Parent := Work;
       Page.Align := alClient;
       Page.Visible := Index = 0;
       Holder.Pages := Holder.Pages + [Page];
@@ -1161,7 +1159,7 @@ begin
       Node.Text := PluginPage.Title;
       Node.Hint := IntToStr(Length(Holder.Pages));
       var Page := TPanel.Create(Dialog);
-      Page.Parent := Dialog;
+      Page.Parent := Work;
       Page.Align := alClient;
       Page.Visible := False;
       Holder.Pages := Holder.Pages + [Page];
@@ -1783,6 +1781,20 @@ begin
         LanguageTabBox.Value := LanguageWidths[LanguageShown];
         TabCharBox.Checked := LanguageTabChars[LanguageShown];
       end);
+    { every page's rows; the formatter's preview on the right of its page }
+    var FormatterWide := 260;
+    var Names := 0;
+    for var Page in Holder.Pages do
+      if Page <> FormatPage then
+        Names := Max(Names, NamesWidth(Page));
+    for var Page in Holder.Pages do
+      if Page = FormatPage then
+        ArrangeRows(Page, 16, 12, FormatterWide, 0, [PreviewLabel, Formatter.Preview])
+      else
+        ArrangeRows(Page, 16, 12, Wide, Dialog.ClientHeight - 44 - 16, [], Names);
+    PreviewLabel.SetBounds(16 + FormatterWide + 16, 12, Wide - FormatterWide - 16, 20);
+    Formatter.Preview.SetBounds(16 + FormatterWide + 16, 36, Wide - FormatterWide - 16,
+      Dialog.ClientHeight - 44 - 36 - 16);
     Holder.Tree.OnNodeSelected := Holder.NodeSelected;
     { the page shown has its node chosen in the tree (the first one too) }
     if (APage = 0) and (Holder.Tree.RootNodes.Count > 0) then
@@ -1999,33 +2011,13 @@ begin
     Shell.ProjectArea.EnsureConfigurations(AFolder);
   var Caption := if Defaults then SRes(@SProjectDefaultOptions) else
     SRes(@SProjectOptionsFor, [ExtractFileName(ExcludeTrailingPathDelimiter(AFolder))]);
-  var Dialog := Shell.ModalDialog(Caption, 720, 580);
+  var Dialog := Shell.ModalDialog(Caption, dsLarge);
   try
     { Delphi's Project Options: the pages in a tree on the left, a line between it and the page, a line above the
       buttons }
     var Holder := TOptionsPages.Create(Dialog);
     Shell.DialogButtons(Dialog);
-    var Body := TPanel.Create(Dialog);
-    Body.Parent := Dialog;
-    Body.Align := alClient;
-    var FooterLine := TBevel.Create(Dialog);
-    FooterLine.Parent := Body;
-    FooterLine.Shape := bkBottomLine;
-    FooterLine.Align := alBottom;
-    FooterLine.Height := 2;
-    Holder.Tree := TTreeView.Create(Dialog);
-    Holder.Tree.Parent := Body;
-    Holder.Tree.Align := alLeft;
-    Holder.Tree.Width := 180;
-    var TreeLine := TBevel.Create(Dialog);
-    TreeLine.Parent := Body;
-    TreeLine.Shape := bkRightLine;
-    TreeLine.Align := alLeft;
-    TreeLine.Width := 2;
-    TreeLine.Left := Holder.Tree.Width;
-    var Work := TPanel.Create(Dialog);
-    Work.Parent := Body;
-    Work.Align := alClient;
+    var Work := SideBody(Dialog, 180, Holder.Tree);
     { a page's number stays (project.optionsPage's page); the tree shows them in Delphi's order }
     var Titles := [SRes(@SProjectPageGeneral), SRes(@SProjectPageCompiler), SRes(@SProjectPageHints),
       SRes(@SProjectPageLinker), SRes(@SProjectPageRun), SRes(@SProjectPageBuildEvents), SRes(@SProjectPageApplication),
@@ -2061,8 +2053,8 @@ begin
 
     { Delphi's pages: a name on the left, its box on the right, every box as wide and as high; the grids fill the
       page; the buttons with words all as wide as the widest caption }
-    var Wide := Dialog.ClientWidth - Holder.Tree.Width - TreeLine.Width - 32;
-    var PageHeight := Dialog.ClientHeight - 44 - FooterLine.Height - ConfigBar.Height;
+    var Wide := Dialog.ClientWidth - Holder.Tree.Width - 2 - 32;
+    var PageHeight := Dialog.ClientHeight - 44 - ConfigBar.Height;
     var LabelWidth := 150;
     var FieldLeft := 16 + LabelWidth + 8;
     var FieldWidth := Wide - LabelWidth - 8;
@@ -2456,12 +2448,13 @@ begin
       end;
     ManagerButton.OnClick := ToolButtonHandler(procedure
       begin
-        var Manager := Shell.ModalDialog(PlainCaption(SRes(@SConfigManager)), 520, 340);
+        var Manager := Shell.ModalDialog(PlainCaption(SRes(@SConfigManager)), dsMedium);
         try
+          var Bar := Shell.DialogBar(Manager);
           var ButtonLeft := Manager.ClientWidth - 16 - ButtonWidth;
           var List := TListBox.Create(Manager);
           List.Parent := Manager;
-          List.SetBounds(16, 16, ButtonLeft - 24, Manager.ClientHeight - 32);
+          List.SetBounds(16, 16, ButtonLeft - 32, Manager.ClientHeight - Bar.Height - 32);
           { the configurations (not the project's own), the active one marked; AIndex chosen (State.Names') }
           var RefillList := procedure(AIndex: Integer)
             begin
@@ -2561,11 +2554,11 @@ begin
               RefillList(Chosen);
             end);
           var CloseButton := TButton.Create(Manager);
-          CloseButton.Parent := Manager;
+          CloseButton.Parent := Bar;
           CloseButton.Caption := SRes(@SDialogClose);
           CloseButton.ModalResult := mrOk;
           CloseButton.Cancel := True;
-          CloseButton.SetBounds(ButtonLeft, Manager.ClientHeight - 16 - RowHeight, ButtonWidth, RowHeight);
+          CloseButton.SetBounds(Manager.ClientWidth - 96, 8, 84, 28);
           Manager.ActiveControl := List;
           Manager.ShowModal;
         finally

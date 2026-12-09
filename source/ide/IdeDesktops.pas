@@ -101,17 +101,17 @@ end;
 procedure TIdeDesktops.DebugDesktopDialog;
 begin
   var Names := SavedDesktops;
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsSetDebug)), 360, 160);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsSetDebug)), dsSmall);
   try
     var Choice := TComboBox.Create(Dialog);
     Choice.Parent := Dialog;
-    Choice.SetBounds(16, 20, 320, 28);
     { <None> (Delphi's): no desktop of its own for debugging }
     Choice.Items.Add(SRes(@SDesktopNone));
     for var Name in Names do
       Choice.Items.Add(Name);
     Choice.ItemIndex := Max(0, Choice.Items.IndexOf(Shell.Options.DebugDesktop));
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     Shell.Options.DebugDesktop := if Choice.ItemIndex > 0 then Choice.Items[Choice.ItemIndex] else '';
@@ -124,16 +124,16 @@ end;
 procedure TIdeDesktops.StartupDesktopDialog;
 begin
   var Names := SavedDesktops;
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsStartup)), 360, 160);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsStartup)), dsSmall);
   try
     var Choice := TComboBox.Create(Dialog);
     Choice.Parent := Dialog;
-    Choice.SetBounds(16, 20, 320, 28);
     Choice.Items.Add(SRes(@SDesktopLastSession));
     for var Name in Names do
       Choice.Items.Add(Name);
     Choice.ItemIndex := Max(0, Choice.Items.IndexOf(Shell.Options.StartupDesktop));
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     Shell.Options.StartupDesktop := if Choice.ItemIndex > 0 then Choice.Items[Choice.ItemIndex] else '';
@@ -231,15 +231,15 @@ end;
 procedure TIdeDesktops.DeleteDesktopsDialog;
 begin
   var Names := SavedDesktops;
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsDelete)), 320, 360);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsDelete)), dsMedium);
   try
     var Boxes := TListBox.Create(Dialog);
     Boxes.Parent := Dialog;
-    Boxes.Align := alClient;
     Boxes.ShowCheckBoxes := True;
     for var Name in Names do
       Boxes.Items.Add(Name);
     Shell.DialogButtons(Dialog);
+    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     for var Index := 0 to High(Names) do

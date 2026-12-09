@@ -27,6 +27,14 @@ function IsStringListValue(const AText: string): Boolean;
 
 type
 
+  { the dialogs' sizes, four and no other (Small: as high as what it holds) }
+  TDialogSize = (
+    dsSmall,
+    dsMedium,
+    dsLarge,
+    dsView
+  );
+
   { View > New Edit Window: a window of its own on an open file's text, freed when it is closed }
   TEditWindow = class(Vcl.WinForms.TWinForm)
   public
@@ -791,7 +799,15 @@ type
     procedure ApplySize(AWidthHow: Integer; AWidth: Single; AHeightHow: Integer; AHeight: Single);
     { the tab stops of a container in their tab order, and that order set }
     function TabStops(AParent: Vcl.Base.Controls.TControl): TArray<Vcl.Base.Controls.TControl>;
-    function ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.WinForms.TWinForm;
+    { a dialog of a standard size: Small 400 (as high as ArrangeDialog makes it), Medium 560 x 420, Large 720 x 580
+      (a page tree, a list and its details), View 1100 x 720 and sizeable }
+    function ModalDialog(const ACaption: string; ASize: TDialogSize): Vcl.WinForms.TWinForm;
+    { a dialog's rows (ArrangeRows over its whole width, its buttons below): a Small one as high as they are, a larger
+      one's last list or memo down to its buttons. AKeep keep their bounds }
+    procedure ArrangeDialog(ADialog: Vcl.WinForms.TWinForm; const AKeep: array of TControl);
+    { a list and its details (Configure Tools): the list on the left down to its buttons (a row under it, sharing its
+      width), the other controls' rows on the right }
+    procedure ArrangeListBeside(ADialog: Vcl.WinForms.TWinForm; AList: TControl; const AButtons: array of TControl);
     { Check for Updates' answer: the question above the release's notes as the Markdown preview shows them (links in
       the browser), OK downloads (AAsset) or opens the release's page }
     function UpdateDialog(const ATag, ANotes, AAsset: string): Vcl.WinForms.TWinForm;
@@ -810,6 +826,8 @@ type
       (lumidbg where); false: none found }
     function FindErrorAt(const AAddress: string): Boolean;
     procedure DialogButtons(ADialog: Vcl.WinForms.TWinForm);
+    { the bar at a dialog's bottom for its buttons (a line above it): DialogButtons', or a dialog's own buttons }
+    function DialogBar(ADialog: Vcl.WinForms.TWinForm): TPanel;
     { another editor tab: its design shows or hides at once }
     procedure EditorTabChanged(ASender: TObject; ATabIndex: Integer);
     { an event's handler (AMethodName: the given one, '' the table's or Button1Click): declared in
@@ -1043,6 +1061,19 @@ function FormValueText(const ALine: string): string;
 function SameDetails(const A, B: TProjectDetails): Boolean;
 function RadioGroupOf(ADialog: Vcl.WinForms.TWinForm; const ACaption: string; const AItems: array of string;
   ALeft, AWidth: Integer): TRadioGroup;
+{ every dialog's layout (Delphi's, IdeSettings' Project Options first): AArea's controls in their order from ATop, AWide
+  wide - a name on the left and its box on the right (every box as wide and as high, a number's narrower, a '...'
+  button at its right end); a box of several lines (a memo, a list) under its name as wide as the area; check boxes,
+  radio groups and a lone text from the left; a run of buttons in a row, all as wide as the widest caption. AKeep (and
+  an aligned control) keep their bounds. The last box of several lines grows down to ABottom (0: it keeps its height),
+  the rows after it moved down with it. ANameWidth: the names' column (0: as wide as AArea's widest name - a dialog's
+  pages share NamesWidth's). The bottom of the last row. }
+function ArrangeRows(AArea: TWinControl; ALeft, ATop, AWide, ABottom: Integer; const AKeep: array of TControl;
+  ANameWidth: Integer = 0): Integer;
+{ the widest name of a row (a label before a box) in AArea, in the font it is drawn with, and its gap }
+function NamesWidth(AArea: TWinControl): Integer;
+{ a dialog with its pages in a tree on the left: the tree, a line, the page area (a panel to put the pages in) }
+function SideBody(ADialog: Vcl.WinForms.TWinForm; ATreeWidth: Integer; out ATree: TTreeView): TPanel;
 function TextFix(const ATitle: string; ALine0, AFrom, ATo: Integer; const AText: string): TEditorMarkerFix;
 function IsSelfAssignment(const AStatement: string): Boolean;
 function IdeFix(const ATitle, AId: string): TEditorMarkerFix;
@@ -1144,7 +1175,7 @@ uses
   Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, Vcl.ActionList, Insight.Format,
   Vcl.MarkdownViewer, Vcl.LogViewer, System.Process, Vcl.Svg, Vcl.Glyphs,
   Net.Http.Fluent, Vcl.Shell.DragFiles, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
-  IdeDesignArea, LumiProjectFile;
+  IdeDesignArea, LumiProjectFile, Vcl.Bevel;
 {$ENDREGION}
 
 type
@@ -3470,11 +3501,10 @@ end;
 { Delphi's Customize: every button with a check box (checked: shown) }
 procedure TIdeShell.CustomizeToolBar;
 begin
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdViewToolbarsCustomize)), 360, 460);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdViewToolbarsCustomize)), dsMedium);
   try
     var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
-    List.SetBounds(12, 12, 336, 380);
     List.ShowCheckBoxes := True;
     var Hidden := ',' + LowerCase(Options.HiddenTools) + ',';
     { the buttons (not the groups' separators), in the list's order }
@@ -3490,6 +3520,7 @@ begin
       List.Items.Add(Title).Checked := Pos(',' + LowerCase(Tool.Id) + ',', Hidden) = 0;
     end;
     DialogButtons(Dialog);
+    ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     { the whole bars stay as they were; the buttons as checked }
@@ -4767,11 +4798,10 @@ begin
     OpenListed := OpenListed or SameText(Folder, FFolder);
   if (FFolder <> '') and not OpenListed then
     Folders := Folders + [FFolder];
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdFileOpenFavorite)), 480, 340);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdFileOpenFavorite)), dsMedium);
   try
     var Boxes := TListBox.Create(Dialog);
     Boxes.Parent := Dialog;
-    Boxes.Align := alClient;
     Boxes.ShowCheckBoxes := True;
     for var Index := 0 to High(Folders) do
     begin
@@ -4779,6 +4809,7 @@ begin
       Boxes.Items[Index].Checked := Index < Favorites;
     end;
     DialogButtons(Dialog);
+    ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     var Kept: TArray<string> := nil;
@@ -5186,11 +5217,10 @@ end;
 procedure TIdeShell.ConfigureToolsDialog;
 begin
   var Tools_ := Copy(ExternalTools);
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsConfigureTools)), 560, 400);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsConfigureTools)), dsMedium);
   try
     var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
-    List.SetBounds(12, 12, 200, 300);
     var Labels := [SRes(@SToolTitle), SRes(@SToolProgram), SRes(@SToolParameters)];
     var Edits: TArray<TEdit> := nil;
     for var Index := 0 to 2 do
@@ -5198,16 +5228,13 @@ begin
       var Caption := TLabel.Create(Dialog);
       Caption.Parent := Dialog;
       Caption.Caption := Labels[Index];
-      Caption.SetBounds(224, 12 + Index * 60, 320, 20);
       var Edit := TEdit.Create(Dialog);
       Edit.Parent := Dialog;
-      Edit.SetBounds(224, 34 + Index * 60, 320, 28);
       Edits := Edits + [Edit];
     end;
     var Hint := TLabel.Create(Dialog);
     Hint.Parent := Dialog;
     Hint.Caption := '$EDNAME  $PATH  $PROJECT  $LINE  $COL';
-    Hint.SetBounds(224, 196, 320, 20);
     var Shown := -1;
     { the edits keep what is typed in the tool shown }
     var Keep := procedure
@@ -5236,7 +5263,6 @@ begin
     var Add := TButton.Create(Dialog);
     Add.Parent := Dialog;
     Add.Caption := SRes(@SToolAdd);
-    Add.SetBounds(12, 320, 96, 28);
     Add.OnClick := ToolButtonHandler(procedure
       begin
         Keep();
@@ -5250,7 +5276,6 @@ begin
     var Remove := TButton.Create(Dialog);
     Remove.Parent := Dialog;
     Remove.Caption := SRes(@SToolRemove);
-    Remove.SetBounds(116, 320, 96, 28);
     Remove.OnClick := ToolButtonHandler(procedure
       begin
         if (Shown < 0) or (Shown > High(Tools_)) then
@@ -5266,6 +5291,7 @@ begin
       Show(0);
     end;
     DialogButtons(Dialog);
+    ArrangeListBeside(Dialog, List, [Add, Remove]);
     if Dialog.ShowModal <> mrOk then
       Exit;
     Keep();
@@ -6338,19 +6364,47 @@ begin
   MarkdownPopup.Popup(At.X, At.Y);
 end;
 
-function TIdeShell.ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.WinForms.TWinForm;
+function TIdeShell.ModalDialog(const ACaption: string; ASize: TDialogSize): Vcl.WinForms.TWinForm;
+const
+  Widths: array[TDialogSize] of Integer = (400, 560, 720, 1100);
+  Heights: array[TDialogSize] of Integer = (200, 420, 580, 720);
 begin
   Result := Vcl.WinForms.TWinForm.CreateNew(Self);
   { a menu item's '...' is not the dialog's title }
   Result.Caption := ACaption.TrimRight(['.']).Trim;
-  Result.BorderStyle := bsDialog;
+  Result.BorderStyle := if ASize = dsView then bsSizeable else bsDialog;
   Result.Position := poOwnerFormCenter;
-  Result.SetBounds(0, 0, AWidth, AHeight);
+  Result.SetBounds(0, 0, Widths[ASize], Heights[ASize]);
+  Result.Tag := Ord(ASize);
+end;
+
+procedure TIdeShell.ArrangeListBeside(ADialog: Vcl.WinForms.TWinForm; AList: TControl; const AButtons: array of TControl);
+begin
+  var ListWidth := (ADialog.ClientWidth - 32) * 2 div 5;
+  var Bottom := ADialog.ClientHeight - 44 - 16;
+  var Keep: TArray<TControl> := [AList];
+  var ButtonWidth := (ListWidth - 8 * (Length(AButtons) - 1)) div Max(Length(AButtons), 1);
+  for var Index := 0 to High(AButtons) do
+  begin
+    AButtons[Index].SetBounds(16 + Index * (ButtonWidth + 8), Bottom - 28, ButtonWidth, 28);
+    Keep := Keep + [AButtons[Index]];
+  end;
+  AList.SetBounds(16, 16, ListWidth, Bottom - 16 - (if Length(AButtons) > 0 then 36 else 0));
+  ArrangeRows(ADialog, 16 + ListWidth + 16, 16, ADialog.ClientWidth - 32 - ListWidth - 16, 0, Keep);
+end;
+
+procedure TIdeShell.ArrangeDialog(ADialog: Vcl.WinForms.TWinForm; const AKeep: array of TControl);
+begin
+  var Small := ADialog.Tag = Ord(dsSmall);
+  var Bottom := ArrangeRows(ADialog, 16, 16, ADialog.ClientWidth - 32,
+    if Small then 0 else ADialog.ClientHeight - 44 - 16, AKeep);
+  if Small then
+    ADialog.ClientHeight := Bottom + 16 + 44;
 end;
 
 function TIdeShell.UpdateDialog(const ATag, ANotes, AAsset: string): Vcl.WinForms.TWinForm;
 begin
-  Result := ModalDialog(PlainCaption(SRes(@SCmdHelpCheckUpdates)), 640, 520);
+  Result := ModalDialog(PlainCaption(SRes(@SCmdHelpCheckUpdates)), dsView);
   Result.BorderStyle := bsSizeable;
   var Question := TLabel.Create(Result);
   Question.Parent := Result;
@@ -6370,12 +6424,23 @@ begin
 end;
 
 { OK and Cancel at the bottom right (Delphi's dialogs) }
+function TIdeShell.DialogBar(ADialog: Vcl.WinForms.TWinForm): TPanel;
+begin
+  Result := TPanel.Create(ADialog);
+  Result.Parent := ADialog;
+  Result.Align := alBottom;
+  Result.Height := 44;
+  { a line between the dialog and its buttons }
+  var Line := TBevel.Create(ADialog);
+  Line.Parent := Result;
+  Line.Shape := bkTopLine;
+  Line.Align := alTop;
+  Line.Height := 2;
+end;
+
 procedure TIdeShell.DialogButtons(ADialog: Vcl.WinForms.TWinForm);
 begin
-  var Bar := TPanel.Create(ADialog);
-  Bar.Parent := ADialog;
-  Bar.Align := alBottom;
-  Bar.Height := 44;
+  var Bar := DialogBar(ADialog);
   var Cancel := TButton.Create(ADialog);
   Cancel.Parent := Bar;
   Cancel.Caption := SRes(@SDialogCancel);
@@ -6421,11 +6486,215 @@ begin
   Result.SetBounds(ALeft, 12, AWidth, 190);
 end;
 
+type
+  { a label's style (NamesWidth measures a name in the font it is drawn with) }
+  TStyledLabel = class(TLabel);
+
+function NamesWidth(AArea: TWinControl): Integer;
+begin
+  Result := 80;
+  for var Index := 0 to AArea.ControlCount - 2 do
+  begin
+    var Item := AArea.Controls[Index];
+    var Next := AArea.Controls[Index + 1];
+    if not (Item is TLabel) or not Item.Visible or not ((Next is TCustomEdit) or (Next is TComboBox)) or (Next is TMemo) then
+      Continue;
+    var Name := TLabel(Item);
+    Name.WordWrap := False;
+    var Measure := TD2DCanvas.Create;
+    try
+      Measure.PPI := 96;
+      { the font it is drawn with: the style sheet's when it says one (TLabel's paint), else its Font }
+      var Style := TStyledLabel(Name).ResolvedStyle(ssNormal);
+      Measure.SetFont(SCPickStr(Style.FontName, Name.Font.Name), SCPickInt(Style.FontSize, Name.Font.Size),
+        fsBold in Name.Font.Style, fsItalic in Name.Font.Style);
+      { the text as drawn: the accelerator's '&' gone, its '(T)' kept (PlainCaption drops both) }
+      var Drawn: string := Name.Caption;
+      Result := Max(Result, Measure.TextWidth(Drawn.Replace('&&', #1).Replace('&', '').Replace(#1, '&')) + 24);
+    finally
+      Measure.Free;
+    end;
+  end;
+end;
+
+function ArrangeRows(AArea: TWinControl; ALeft, ATop, AWide, ABottom: Integer; const AKeep: array of TControl;
+  ANameWidth: Integer = 0): Integer;
+const
+  RowHeight = 28;
+  RowStep = 40;
+  CheckStep = 28;
+  NumberWidth = 120;
+  BrowseWidth = 34;
+begin
+  var Items: TArray<TControl> := nil;
+  for var Index := 0 to AArea.ControlCount - 1 do
+  begin
+    var Item := AArea.Controls[Index];
+    var Kept := (Item.Align <> alNone) or not Item.Visible;
+    for var Keep in AKeep do
+      if Keep = Item then
+        Kept := True;
+    if not Kept then
+      Items := Items + [Item];
+  end;
+
+  var IsField := function(AControl: TControl): Boolean
+    begin
+      Result := ((AControl is TCustomEdit) or (AControl is TComboBox)) and not (AControl is TMemo);
+    end;
+  var IsBrowse := function(AControl: TControl): Boolean
+    begin
+      Result := (AControl is TButton) and (TButton(AControl).Caption = '...');
+    end;
+  var IsName := function(AIndex: Integer): Boolean
+    begin
+      Result := (Items[AIndex] is TLabel) and (AIndex < High(Items)) and IsField(Items[AIndex + 1]);
+    end;
+
+  { the names' column: as wide as the widest name (half the area at most) }
+  var LabelWidth := if ANameWidth > 0 then ANameWidth else NamesWidth(AArea);
+  LabelWidth := Min(LabelWidth, AWide div 2);
+  var FieldLeft := ALeft + LabelWidth;
+  var FieldWidth := AWide - LabelWidth;
+
+  { the buttons in a run: all as wide as the widest caption }
+  var ButtonWidth := 84;
+  for var Item in Items do
+    if (Item is TButton) and not IsBrowse(Item) then
+      ButtonWidth := Max(ButtonWidth, TButton(Item).PreferredWidth);
+
+  var Top := ATop;
+  var Bottom := ATop;
+  var Grown: TControl := nil;
+  var GrownAt := 0;
+  var Index := 0;
+  while Index <= High(Items) do
+  begin
+    var Item := Items[Index];
+    if not (Item is TLabel) and not (Item is TCheckBox) and not (Item is TButton) and not (Item is TRadioGroup) and
+      not IsField(Item) then
+    begin
+      Grown := Item;
+      GrownAt := Index;
+    end;
+    if IsName(Index) then
+    begin
+      var Field := Items[Index + 1];
+      Item.SetBounds(ALeft, Top + 4, LabelWidth - 8, 20);
+      var Wide := if Field is TSpinEdit then Min(NumberWidth, FieldWidth) else FieldWidth;
+      if (Index + 2 <= High(Items)) and IsBrowse(Items[Index + 2]) then
+      begin
+        Items[Index + 2].SetBounds(FieldLeft + FieldWidth - BrowseWidth, Top, BrowseWidth, RowHeight);
+        Wide := FieldWidth - BrowseWidth - 6;
+        Inc(Index);
+      end;
+      Field.SetBounds(FieldLeft, Top, Wide, RowHeight);
+      Inc(Top, RowStep);
+      Inc(Index, 2);
+      Continue;
+    end;
+    if IsField(Item) then
+    begin
+      { a box without a name: under the row before's box, or (after a check box, alone) from the left }
+      var UnderRow := (Index > 0) and IsField(Items[Index - 1]);
+      var Left := if UnderRow then FieldLeft else ALeft;
+      var Wide := if UnderRow then FieldWidth else AWide;
+      if Item is TSpinEdit then
+        Wide := Min(NumberWidth, Wide);
+      Item.SetBounds(Left, Top, Wide, RowHeight);
+      Inc(Top, RowStep);
+    end
+    else if Item is TLabel then
+    begin
+      { a name over a box of several lines, or a text of its own: as wide as the area }
+      var Text := TLabel(Item);
+      var Over := (Index < High(Items)) and not (Items[Index + 1] is TLabel) and not (Items[Index + 1] is TCheckBox)
+        and not (Items[Index + 1] is TButton) and not (Items[Index + 1] is TRadioGroup);
+      if Over then
+      begin
+        Text.SetBounds(ALeft, Top, AWide, 20);
+        Inc(Top, 24);
+      end
+      else
+      begin
+        Text.WordWrap := True;
+        Text.SetBounds(ALeft, Top, AWide, Max(Text.Height, 20));
+        Inc(Top, Max(Text.Height, 20) + 12);
+      end;
+    end
+    else if Item is TCheckBox then
+    begin
+      Item.SetBounds(ALeft, Top, AWide, 24);
+      Inc(Top, CheckStep);
+      if (Index < High(Items)) and not (Items[Index + 1] is TCheckBox) then
+        Inc(Top, RowStep - CheckStep);
+    end
+    else if Item is TRadioGroup then
+    begin
+      Item.SetBounds(ALeft, Top, AWide, 36 + TRadioGroup(Item).Items.Count * 26);
+      Inc(Top, Item.Height + 12);
+    end
+    else if Item is TButton then
+    begin
+      { a run of buttons in a row }
+      var Left := ALeft;
+      while (Index <= High(Items)) and (Items[Index] is TButton) do
+      begin
+        Items[Index].SetBounds(Left, Top, ButtonWidth, RowHeight);
+        Inc(Left, ButtonWidth + 8);
+        Inc(Index);
+      end;
+      Inc(Top, RowStep);
+      Continue;
+    end
+    else
+    begin
+      { a box of several lines: as wide as the area, as high as it was }
+      Item.SetBounds(ALeft, Top, AWide, Item.Height);
+      Inc(Top, Item.Height + 12);
+    end;
+    Inc(Index);
+  end;
+  for var Placed in Items do
+    Bottom := Max(Bottom, Placed.Top + Placed.Height);
+
+  { the last box of several lines down to ABottom, what is under it with it }
+  if Assigned(Grown) and (ABottom > Bottom) then
+  begin
+    var Extra := ABottom - Bottom;
+    Grown.Height := Grown.Height + Extra;
+    for var After := GrownAt + 1 to High(Items) do
+      Items[After].Top := Items[After].Top + Extra;
+    Inc(Bottom, Extra);
+  end;
+  Result := Bottom;
+end;
+
+function SideBody(ADialog: Vcl.WinForms.TWinForm; ATreeWidth: Integer; out ATree: TTreeView): TPanel;
+begin
+  var Body := TPanel.Create(ADialog);
+  Body.Parent := ADialog;
+  Body.Align := alClient;
+  ATree := TTreeView.Create(ADialog);
+  ATree.Parent := Body;
+  ATree.Align := alLeft;
+  ATree.Width := ATreeWidth;
+  var Line := TBevel.Create(ADialog);
+  Line.Parent := Body;
+  Line.Shape := bkRightLine;
+  Line.Align := alLeft;
+  Line.Width := 2;
+  Line.Left := ATreeWidth;
+  Result := TPanel.Create(ADialog);
+  Result.Parent := Body;
+  Result.Align := alClient;
+end;
+
 procedure TIdeShell.SizeDialog;
 begin
   if (FormDesigner.ActiveDesign = nil) or (FormDesigner.ActiveDesign.Designer.SelectionCount = 0) then
     Exit;
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdEditSize)), 460, 290);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdEditSize)), dsMedium);
   try
     var Width := RadioGroupOf(Dialog, SRes(@SSizeWidth), [SRes(@SNoChange), SRes(@SShrinkToSmallest),
       SRes(@SGrowToLargest), SRes(@SSizeValue)], 12, 210);
@@ -6436,14 +6705,16 @@ begin
     WidthValue.Min := 1;
     WidthValue.Max := 10000;
     WidthValue.Value := FormDesigner.ActiveDesign.Designer.Selected.Width;
-    WidthValue.SetBounds(12, 206, 210, 28);
     var HeightValue := TSpinEdit.Create(Dialog);
     HeightValue.Parent := Dialog;
     HeightValue.Min := 1;
     HeightValue.Max := 10000;
     HeightValue.Value := FormDesigner.ActiveDesign.Designer.Selected.Height;
-    HeightValue.SetBounds(232, 206, 210, 28);
     DialogButtons(Dialog);
+    { Delphi's: the width's choices and the height's side by side }
+    var Column := (Dialog.ClientWidth - 48) div 2;
+    ArrangeRows(Dialog, 16, 16, Column, 0, [Height, HeightValue]);
+    ArrangeRows(Dialog, 32 + Column, 16, Column, 0, [Width, WidthValue]);
     if Dialog.ShowModal = mrOk then
       ApplySize(Width.ItemIndex, WidthValue.Value, Height.ItemIndex, HeightValue.Value);
   finally
@@ -6455,15 +6726,15 @@ procedure TIdeShell.ScaleDialog;
 begin
   if FormDesigner.ActiveDesign = nil then
     Exit;
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdEditScale)), 260, 150);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdEditScale)), dsSmall);
   try
     var Percent := TSpinEdit.Create(Dialog);
     Percent.Parent := Dialog;
     Percent.Min := 10;
     Percent.Max := 1000;
     Percent.Value := 100;
-    Percent.SetBounds(12, 16, 120, 28);
     DialogButtons(Dialog);
+    ArrangeDialog(Dialog, []);
     if Dialog.ShowModal = mrOk then
       FormDesigner.ActiveDesign.Designer.ScaleSelection(Round(Percent.Value));
   finally
@@ -7688,18 +7959,16 @@ end;
 
 procedure TIdeShell.FindInFilesDialog;
 begin
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdSearchFindInFiles)), 440, 332);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdSearchFindInFiles)), dsMedium);
   try
     var TextLabel := TLabel.Create(Dialog);
     TextLabel.Parent := Dialog;
     TextLabel.Caption := SRes(@SFindText);
-    TextLabel.SetBounds(12, 12, 400, 20);
     { the text box keeps what was looked for before (its list) }
     var Text := TComboBox.Create(Dialog);
     Text.Parent := Dialog;
     { typed in, or one of the earlier texts (the box's default is a list only) }
     Text.Style := cbsDropDown;
-    Text.SetBounds(12, 34, 400, 28);
     for var Run in SearchRuns do
       if Text.Items.IndexOf(Run.Text) < 0 then
         Text.Items.Add(Run.Text);
@@ -7709,37 +7978,30 @@ begin
     var MaskLabel := TLabel.Create(Dialog);
     MaskLabel.Parent := Dialog;
     MaskLabel.Caption := SRes(@SFindMask);
-    MaskLabel.SetBounds(12, 70, 400, 20);
     var Masks := TEdit.Create(Dialog);
     Masks.Parent := Dialog;
     Masks.Text := '*.pas;*.fpr;*.dpr;*.form';
-    Masks.SetBounds(12, 92, 400, 28);
     var CaseSensitive := TCheckBox.Create(Dialog);
     CaseSensitive.Parent := Dialog;
     CaseSensitive.Caption := SRes(@SFindCase);
-    CaseSensitive.SetBounds(12, 128, 200, 24);
     var Regex := TCheckBox.Create(Dialog);
     Regex.Parent := Dialog;
     Regex.Caption := SRes(@SFindRegex);
-    Regex.SetBounds(220, 128, 200, 24);
     { GExperts' Grep: the Pascal files' comments and strings left out }
     var SkipComments := TCheckBox.Create(Dialog);
     SkipComments.Parent := Dialog;
     SkipComments.Caption := SRes(@SFindSkipComments);
-    SkipComments.SetBounds(12, 156, 200, 24);
     var SkipStrings := TCheckBox.Create(Dialog);
     SkipStrings.Parent := Dialog;
     SkipStrings.Caption := SRes(@SFindSkipStrings);
-    SkipStrings.SetBounds(220, 156, 200, 24);
     var Replacing := TCheckBox.Create(Dialog);
     Replacing.Parent := Dialog;
     Replacing.Caption := SRes(@SFindReplaceWith);
-    Replacing.SetBounds(12, 192, 400, 24);
     var Replacement := TEdit.Create(Dialog);
     Replacement.Parent := Dialog;
-    Replacement.SetBounds(12, 220, 400, 28);
     Dialog.ActiveControl := Text;
     DialogButtons(Dialog);
+    ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     if Replacing.Checked then
@@ -7919,15 +8181,13 @@ const
 procedure TIdeShell.StructuralSearchDialog(AReplace: Boolean);
 begin
   var Caption := PlainCaption(SRes(if AReplace then @SCmdSearchStructuralReplace else @SCmdSearchStructuralSearch));
-  var Dialog := ModalDialog(Caption, 560, if AReplace then 430 else 370);
+  var Dialog := ModalDialog(Caption, dsMedium);
   try
-    var Top := 12;
     var LabelAt := procedure(const ACaption: string)
       begin
         var Caption_ := TLabel.Create(Dialog);
         Caption_.Parent := Dialog;
         Caption_.Caption := ACaption;
-        Caption_.SetBounds(12, Top, 532, 20);
       end;
     LabelAt(SRes(@SStructSaved));
     { the list: none, the ready-made patterns, then the user's (Options.StructPatterns) }
@@ -7946,27 +8206,19 @@ begin
         Saved.ItemIndex := 0;
       end;
     FillSaved();
-    Saved.SetBounds(12, Top + 22, 532, 28);
-    Inc(Top, 58);
     LabelAt(SRes(@SStructPattern));
     var PatternBox := TEdit.Create(Dialog);
     PatternBox.Parent := Dialog;
-    PatternBox.SetBounds(12, Top + 22, 532, 28);
-    Inc(Top, 58);
     var WithBox: TEdit := nil;
     if AReplace then
     begin
       LabelAt(SRes(@SStructReplacement));
       WithBox := TEdit.Create(Dialog);
       WithBox.Parent := Dialog;
-      WithBox.SetBounds(12, Top + 22, 532, 28);
-      Inc(Top, 58);
     end;
     var AsInspection := TCheckBox.Create(Dialog);
     AsInspection.Parent := Dialog;
     AsInspection.Caption := SRes(@SStructAsInspection);
-    AsInspection.SetBounds(12, Top, 532, 24);
-    Inc(Top, 32);
     Saved.OnChange := ToolButtonHandler(procedure
       begin
         var Index := Saved.ItemIndex - 1;
@@ -7994,15 +8246,12 @@ begin
         Settings.SaveOptions;
         Diagnostics.ShowDiagnostics;
       end;
-    var ButtonLeft := 12;
     var PatternButton := procedure(const ACaption: string; const AAction: TProc)
       begin
         var Button := TButton.Create(Dialog);
         Button.Parent := Dialog;
         Button.Caption := ACaption;
-        Button.SetBounds(ButtonLeft, Top, 124, 28);
         Button.OnClick := ToolButtonHandler(AAction);
-        Inc(ButtonLeft, 136);
       end;
     { save: the pattern (its replacement, whether an inspection) in place of a saved one with the same pattern }
     PatternButton(SRes(@SStructSave), procedure
@@ -8070,7 +8319,6 @@ begin
           SaveDialog.Free;
         end;
       end);
-    Inc(Top, 42);
     LabelAt(SRes(@SFormFindScope));
     var Scope := TComboBox.Create(Dialog);
     Scope.Parent := Dialog;
@@ -8078,13 +8326,12 @@ begin
       SRes(@SFormFindScopeFolder)] do
       Scope.Items.Add(Item);
     Scope.ItemIndex := 0;
-    Scope.SetBounds(12, Top + 22, 160, 28);
     var Folder := TEdit.Create(Dialog);
     Folder.Parent := Dialog;
     Folder.Text := if FindInFilesFolder <> '' then FindInFilesFolder else FFolder;
-    Folder.SetBounds(184, Top + 22, 360, 28);
     Dialog.ActiveControl := PatternBox;
     DialogButtons(Dialog);
+    ArrangeDialog(Dialog, []);
     if (Dialog.ShowModal <> mrOk) or (Trim(PatternBox.Text) = '') then
       Exit;
     var Files := SourceSearchFiles(Max(0, Scope.ItemIndex), Trim(Folder.Text));
@@ -8174,63 +8421,49 @@ end;
 procedure TIdeShell.FindInFormsDialog(AReplace: Boolean);
 begin
   var Caption := PlainCaption(SRes(if AReplace then @SCmdSearchReplaceInForms else @SCmdSearchFindInForms));
-  var Dialog := ModalDialog(Caption, 520, if AReplace then 430 else 340);
+  var Dialog := ModalDialog(Caption, dsMedium);
   try
-    var Top := 12;
-    var Row := function(const ACaption: string; ALeft, AWidth: Integer): TEdit
+    var Row := function(const ACaption: string): TEdit
       begin
         var Caption_ := TLabel.Create(Dialog);
         Caption_.Parent := Dialog;
         Caption_.Caption := ACaption;
-        Caption_.SetBounds(ALeft, Top, AWidth, 20);
         Result := TEdit.Create(Dialog);
         Result.Parent := Dialog;
-        Result.SetBounds(ALeft, Top + 22, AWidth, 28);
       end;
-    var ComboAt := function(ALeft, AWidth: Integer; const AItems: array of string): TComboBox
+    var ComboAt := function(const AItems: array of string): TComboBox
       begin
         Result := TComboBox.Create(Dialog);
         Result.Parent := Dialog;
         for var Item in AItems do
           Result.Items.Add(Item);
         Result.ItemIndex := 0;
-        Result.SetBounds(ALeft, Top + 22, AWidth, 28);
       end;
-    var ClassBox := Row(SRes(@SFormFindClass), 12, 300);
+    var ClassBox := Row(SRes(@SFormFindClass));
     var Descendants := TCheckBox.Create(Dialog);
     Descendants.Parent := Dialog;
     Descendants.Caption := SRes(@SFormFindDescendants);
-    Descendants.SetBounds(324, Top + 24, 180, 24);
     { the selected component's class to start with }
     if Assigned(FormDesigner.ActiveDesign) and (InspectedCount = 1) and Assigned(Inspector.Component) then
       ClassBox.Text := Inspector.Component.ClassName;
-    Inc(Top, 58);
-    var NameBox := Row(SRes(@SFormFindName), 12, 492);
-    Inc(Top, 58);
-    var PropertyBox := Row(SRes(@SFormFindProperty), 12, 240);
-    var ValueBox := Row(SRes(@SFormFindValue), 264, 240);
-    Inc(Top, 58);
+    var NameBox := Row(SRes(@SFormFindName));
+    var PropertyBox := Row(SRes(@SFormFindProperty));
+    var ValueBox := Row(SRes(@SFormFindValue));
     var ModeLabel := TLabel.Create(Dialog);
     ModeLabel.Parent := Dialog;
     ModeLabel.Caption := SRes(@SFormFindMode);
-    ModeLabel.SetBounds(12, Top, 240, 20);
-    var Mode := ComboAt(12, 240, [SRes(@SFormFindModeContains), SRes(@SFormFindModeWhole), SRes(@SFormFindModeRegex)]);
+    var Mode := ComboAt([SRes(@SFormFindModeContains), SRes(@SFormFindModeWhole), SRes(@SFormFindModeRegex)]);
     var CaseSensitive := TCheckBox.Create(Dialog);
     CaseSensitive.Parent := Dialog;
     CaseSensitive.Caption := SRes(@SFindCase);
-    CaseSensitive.SetBounds(264, Top + 24, 240, 24);
-    Inc(Top, 58);
     var ScopeLabel := TLabel.Create(Dialog);
     ScopeLabel.Parent := Dialog;
     ScopeLabel.Caption := SRes(@SFormFindScope);
-    ScopeLabel.SetBounds(12, Top, 240, 20);
-    var Scope := ComboAt(12, 160, [SRes(@SFormFindScopeProject), SRes(@SFormFindScopeGroup), SRes(@SFormFindScopeOpen),
+    var Scope := ComboAt([SRes(@SFormFindScopeProject), SRes(@SFormFindScopeGroup), SRes(@SFormFindScopeOpen),
       SRes(@SFormFindScopeFolder)]);
     var Folder := TEdit.Create(Dialog);
     Folder.Parent := Dialog;
     Folder.Text := if FindInFilesFolder <> '' then FindInFilesFolder else FFolder;
-    Folder.SetBounds(184, Top + 22, 320, 28);
-    Inc(Top, 58);
     var Action: TComboBox := nil;
     var WithBox: TEdit := nil;
     if AReplace then
@@ -8238,15 +8471,13 @@ begin
       var ActionLabel := TLabel.Create(Dialog);
       ActionLabel.Parent := Dialog;
       ActionLabel.Caption := SRes(@SFormReplaceAction);
-      ActionLabel.SetBounds(12, Top, 200, 20);
-      Action := ComboAt(12, 200, [SRes(@SFormReplaceSet), SRes(@SFormReplaceRemove), SRes(@SFormReplaceClass),
+      Action := ComboAt([SRes(@SFormReplaceSet), SRes(@SFormReplaceRemove), SRes(@SFormReplaceClass),
         SRes(@SFormReplaceRename)]);
-      var Saved := Top;
-      WithBox := Row(SRes(@SFormReplaceWith), 224, 280);
-      Top := Saved;
+      WithBox := Row(SRes(@SFormReplaceWith));
     end;
     Dialog.ActiveControl := ClassBox;
     DialogButtons(Dialog);
+    ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     var Query := Default(TFormQuery);
@@ -10070,11 +10301,10 @@ end;
 
 function TIdeShell.ConfigurePalette(AShow: Boolean): Vcl.WinForms.TWinForm;
 begin
-  var Dialog := ModalDialog(PlainCaption(SRes(@SMenuConfigurePalette)), 320, 440);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SMenuConfigurePalette)), dsMedium);
   var Classes := Palette.AllClasses;
   var Boxes := TListBox.Create(Dialog);
   Boxes.Parent := Dialog;
-  Boxes.Align := alClient;
   Boxes.ShowCheckBoxes := True;
   for var ItemClass in Classes do
     Boxes.Items.Add(ItemClass.ClassName).Checked := not Palette.IsHidden(ItemClass);
@@ -10083,6 +10313,7 @@ begin
   if not AShow then
     Exit;
   try
+    ArrangeDialog(Dialog, []);
     if Dialog.ShowModal = mrOk then
       for var Index := 0 to High(Classes) do
         Palette.SetHidden(Classes[Index], not Boxes.Items[Index].Checked);
@@ -10197,11 +10428,10 @@ begin
       if Length(TDirectory.GetFiles(Folder, '*.form')) > 0 then
         Old := Old + [ExtractFileName(Folder)];
   var Items := Copy(Old);
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsRepository)), 480, 400);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsRepository)), dsMedium);
   try
     var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
-    List.SetBounds(12, 12, 452, 300);
     for var Item in Items do
       List.Items.Add(Item);
     { the list's rows: the items not deleted, in order }
@@ -10219,7 +10449,6 @@ begin
     var Rename := TButton.Create(Dialog);
     Rename.Parent := Dialog;
     Rename.Caption := SRes(@SFilesRename);
-    Rename.SetBounds(12, 320, 140, 28);
     Rename.OnClick := ToolButtonHandler(procedure
       begin
         var Index := RowItem(List.SelectedIndex);
@@ -10239,7 +10468,6 @@ begin
     var Remove := TButton.Create(Dialog);
     Remove.Parent := Dialog;
     Remove.Caption := SRes(@SToolRemove);
-    Remove.SetBounds(160, 320, 96, 28);
     Remove.OnClick := ToolButtonHandler(procedure
       begin
         var Row := List.SelectedIndex;
@@ -10253,6 +10481,7 @@ begin
         List.Items.Delete(Row);
       end);
     DialogButtons(Dialog);
+    ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     ApplyRepositoryChanges(Old, Items);
@@ -10341,15 +10570,15 @@ end;
 procedure TIdeShell.CustomizeNewMenu;
 begin
   var Items := RepositoryItems;
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdFileNewCustomize)), 320, 360);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdFileNewCustomize)), dsMedium);
   try
     var Boxes := TListBox.Create(Dialog);
     Boxes.Parent := Dialog;
-    Boxes.Align := alClient;
     Boxes.ShowCheckBoxes := True;
     for var Title in Items do
       Boxes.Items.Add(Title).Checked := IsListed(Title, NewMenuItems);
     DialogButtons(Dialog);
+    ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     NewMenuItems := nil;
@@ -10366,17 +10595,15 @@ end;
 procedure TIdeShell.TemplateLibrariesDialog;
 begin
   var Folders := Copy(TemplateLibraries);
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsTemplateLibraries)), 560, 400);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsTemplateLibraries)), dsMedium);
   try
     var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
-    List.SetBounds(12, 12, 532, 300);
     for var Folder in Folders do
       List.Items.Add(Folder);
     var Add := TButton.Create(Dialog);
     Add.Parent := Dialog;
     Add.Caption := SRes(@SToolAdd);
-    Add.SetBounds(12, 320, 96, 28);
     Add.OnClick := ToolButtonHandler(procedure
       begin
         var FolderDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
@@ -10394,7 +10621,6 @@ begin
     var Remove := TButton.Create(Dialog);
     Remove.Parent := Dialog;
     Remove.Caption := SRes(@SToolRemove);
-    Remove.SetBounds(116, 320, 96, 28);
     Remove.OnClick := ToolButtonHandler(procedure
       begin
         var Index := List.SelectedIndex;
@@ -10404,6 +10630,7 @@ begin
         List.Items.Delete(Index);
       end);
     DialogButtons(Dialog);
+    ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     TemplateLibraries := Folders;
@@ -10670,13 +10897,12 @@ end;
 
 procedure TIdeShell.InstallPackagesDialog;
 begin
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdComponentInstallPackages)), 560, 400);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdComponentInstallPackages)), dsMedium);
   try
     var Paths: TArray<string> := nil;
     var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
     List.ShowCheckBoxes := True;
-    List.SetBounds(12, 12, 420, 300);
     var AddRow: TProc<string, Boolean> := procedure(AFile: string; AChecked: Boolean)
       begin
         Paths := Paths + [AFile];
@@ -10691,7 +10917,6 @@ begin
     var Add := TButton.Create(Dialog);
     Add.Parent := Dialog;
     Add.Caption := SRes(@SToolAdd);
-    Add.SetBounds(444, 12, 100, 28);
     Add.OnClick := ToolButtonHandler(procedure
       begin
         var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
@@ -10711,7 +10936,6 @@ begin
     var Remove := TButton.Create(Dialog);
     Remove.Parent := Dialog;
     Remove.Caption := SRes(@SToolRemove);
-    Remove.SetBounds(444, 46, 100, 28);
     Remove.OnClick := ToolButtonHandler(procedure
       begin
         var At := List.SelectedIndex;
@@ -10723,7 +10947,6 @@ begin
     var ShowIt := TButton.Create(Dialog);
     ShowIt.Parent := Dialog;
     ShowIt.Caption := PlainCaption(SRes(@SPackagesShowInFolder));
-    ShowIt.SetBounds(444, 80, 100, 28);
     ShowIt.OnClick := ToolButtonHandler(procedure
       begin
         var At := List.SelectedIndex;
@@ -10731,6 +10954,7 @@ begin
           ShellExecuteW(0, 'open', 'explorer.exe', PWideChar(UnicodeString('/select,"' + Paths[At] + '"')), nil, SW_SHOWNORMAL);
       end);
     DialogButtons(Dialog);
+    ArrangeDialog(Dialog, []);
     if Dialog.ShowModal <> mrOk then
       Exit;
     var Enabled: TArray<Boolean> := nil;

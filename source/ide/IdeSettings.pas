@@ -1999,15 +1999,33 @@ begin
     Shell.ProjectArea.EnsureConfigurations(AFolder);
   var Caption := if Defaults then SRes(@SProjectDefaultOptions) else
     SRes(@SProjectOptionsFor, [ExtractFileName(ExcludeTrailingPathDelimiter(AFolder))]);
-  var Dialog := Shell.ModalDialog(Caption, 820, 580);
+  var Dialog := Shell.ModalDialog(Caption, 720, 580);
   try
-    { Delphi's Project Options: the pages in a tree on the left }
+    { Delphi's Project Options: the pages in a tree on the left, a line between it and the page, a line above the
+      buttons }
     var Holder := TOptionsPages.Create(Dialog);
     Shell.DialogButtons(Dialog);
+    var Body := TPanel.Create(Dialog);
+    Body.Parent := Dialog;
+    Body.Align := alClient;
+    var FooterLine := TBevel.Create(Dialog);
+    FooterLine.Parent := Body;
+    FooterLine.Shape := bkBottomLine;
+    FooterLine.Align := alBottom;
+    FooterLine.Height := 2;
     Holder.Tree := TTreeView.Create(Dialog);
-    Holder.Tree.Parent := Dialog;
+    Holder.Tree.Parent := Body;
     Holder.Tree.Align := alLeft;
     Holder.Tree.Width := 180;
+    var TreeLine := TBevel.Create(Dialog);
+    TreeLine.Parent := Body;
+    TreeLine.Shape := bkRightLine;
+    TreeLine.Align := alLeft;
+    TreeLine.Width := 2;
+    TreeLine.Left := Holder.Tree.Width;
+    var Work := TPanel.Create(Dialog);
+    Work.Parent := Body;
+    Work.Align := alClient;
     { a page's number stays (project.optionsPage's page); the tree shows them in Delphi's order }
     var Titles := [SRes(@SProjectPageGeneral), SRes(@SProjectPageCompiler), SRes(@SProjectPageHints),
       SRes(@SProjectPageLinker), SRes(@SProjectPageRun), SRes(@SProjectPageBuildEvents), SRes(@SProjectPageApplication),
@@ -2024,7 +2042,7 @@ begin
     for var Index := 0 to High(Titles) do
     begin
       var Page := TPanel.Create(Dialog);
-      Page.Parent := Dialog;
+      Page.Parent := Work;
       Page.Align := alClient;
       Page.Visible := Index = 0;
       Holder.Pages := Holder.Pages + [Page];
@@ -2032,7 +2050,7 @@ begin
     { the build configuration whose values the compiler, hints and linker pages show (Delphi's Target) }
     var State := TProjectOptionsState.Create(Dialog);
     var ConfigBar := TPanel.Create(Dialog);
-    ConfigBar.Parent := Dialog;
+    ConfigBar.Parent := Work;
     ConfigBar.Align := alTop;
     ConfigBar.Height := 54;
     var ConfigLine := TBevel.Create(Dialog);
@@ -2043,8 +2061,8 @@ begin
 
     { Delphi's pages: a name on the left, its box on the right, every box as wide and as high; the grids fill the
       page; the buttons with words all as wide as the widest caption }
-    var Wide := Dialog.ClientWidth - Holder.Tree.Width - 32;
-    var PageHeight := Dialog.ClientHeight - 44 - ConfigBar.Height;
+    var Wide := Dialog.ClientWidth - Holder.Tree.Width - TreeLine.Width - 32;
+    var PageHeight := Dialog.ClientHeight - 44 - FooterLine.Height - ConfigBar.Height;
     var LabelWidth := 150;
     var FieldLeft := 16 + LabelWidth + 8;
     var FieldWidth := Wide - LabelWidth - 8;

@@ -116,11 +116,11 @@ def capture(hwnd, name):
                     '$i.Save("%s")' % (outdir / (name + '.png'))], timeout=30)
 
 
-# the top bar (IdeSettings.ProjectOptionsOnce): right of the 180 wide page tree, the target's box from 174 (the pages'
+# the top bar (IdeSettings.ProjectOptionsOnce): right of the 180 wide page tree and its line, the target's box from 174 (the pages'
 # boxes' left) and Configuration Manager at the right end; in the manager (520 wide) its buttons in a column on the right
-BAR = 180
+BAR = 182
 TARGET = (BAR + 300, 26)
-MANAGER = (BAR + 550, 26)
+MANAGER = (BAR + 460, 26)
 NEW = (424, 30)
 ACTIVE = (424, 138)
 

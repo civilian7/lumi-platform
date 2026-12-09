@@ -8,7 +8,9 @@ param(
   # which applications link too); bin gets the .fpl files
   [switch]$Packages,
   # the program's hints shown too (with -Packages): a unit of its uses not used (5023) ...
-  [switch]$Hints
+  [switch]$Hints,
+  # every unit compiled again: the output folder emptied first (otherwise only what changed, and what depends on it)
+  [switch]$Clean
 )
 # Build lumiStudio (codename seoul) - or another program on the SC components - statically:
 # the compiler profile source\vcl\vcl.cfg (the Vcl.* aliases), the platform's sources
@@ -38,9 +40,18 @@ if ($Studio) {
   & python -I (Join-Path $Root 'source\ide\tools\gen-tools-api.py')
   if ($LASTEXITCODE -ne 0) { throw 'gen-tools-api failed' }
 }
-# a fresh folder each time: an old ppu of the pinned memory manager crashes the compiler
-if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
+# the units already in the folder are kept: the compiler recompiles a changed one and those that depend on it. Not
+# when they were made otherwise: by another compiler (its codegen is not in the ppu's checks), with or without
+# -Packages, under another profile - the folder is emptied then (and with -Clean)
+$PpcFile = Get-Item (Join-Path $Toolchain 'bin\x86_64-win64\ppcx64.exe')
+$stampFile = Join-Path $Out 'build.stamp'
+$stamp = "$($PpcFile.FullName) $($PpcFile.Length) $($PpcFile.LastWriteTimeUtc.Ticks) packages=$Packages " +
+  ((Get-Content (Join-Path $Root 'source\vcl\vcl.cfg')) -join ' ')
+if ((Test-Path $Out) -and ($Clean -or -not (Test-Path $stampFile) -or ((Get-Content $stampFile -Raw).Trim() -ne $stamp))) {
+  Remove-Item $Out -Recurse -Force
+}
 New-Item -ItemType Directory -Force $Out | Out-Null
+Set-Content $stampFile $stamp -Encoding utf8
 # lumiStudio's icon (MAINICON, source\ide\lumiStudio.ico): its .rc made a .res by the
 # toolchain's fpcres beside it (the compiler finds a {$R} file only by its source; *.res is ignored by git)
 if ([IO.Path]::GetFileNameWithoutExtension($Program) -eq 'lumiStudio') {
@@ -85,7 +96,10 @@ if ($Packages) {
   $steps += @{ What = 'program'; Args = @(if ($Hints) { '-vh' }) + @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPdbrtl', '-FPnet', '-FPvcl', '-FPvclctrls', '-FPvclgrid', '-FPvcldb', '-FPvcleditor', '-FPvcleditorcode', '-FPvcleditordiff', '-FPvcleditorsql', '-FPvcleditormd', '-FPvcleditordb') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
   $log = @()
   foreach ($step in $steps) {
+    $stepStarted = Get-Date
     $log = & $Ppc @common @($step.Args) 2>&1 | ForEach-Object { "$_" }
+    # LUMI_BUILD_TIMES=1: each step's time
+    if ($env:LUMI_BUILD_TIMES) { Write-Host ("  [{0}] {1:N1} s" -f $step.What, ((Get-Date) - $stepStarted).TotalSeconds) }
     if ($log | Select-String -Pattern '(Error|Fatal):') { $log = @("[$($step.What)] did not build") + $log; break }
   }
   if ($Hints) { $log | Select-String -Pattern 'Hint:' | ForEach-Object { $_.Line } }
@@ -103,7 +117,9 @@ if (-not (Test-Path $exe) -or $errors) {
 }
 # its debug file without the symbol table and .debug_frame nothing reads
 $dbg = [IO.Path]::ChangeExtension($exe, '.dbg')
+$slimStarted = Get-Date
 if (Test-Path $dbg) { & (Join-Path $Root 'bin\lumi.exe') dbg slim $dbg | Out-Null }
+if ($env:LUMI_BUILD_TIMES) { Write-Host ("  [dbg slim] {0:N1} s" -f ((Get-Date) - $slimStarted).TotalSeconds) }
 
 # the run-time data beside a program: SC's text (lang\<code>.lang + lang\ui\<code>.lang), the IDE's,
 # the editor's syntax definitions

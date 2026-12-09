@@ -3034,9 +3034,9 @@ begin
       Format('design %s, button %d, timer %s, built %s', [BoolToStr(Assigned(ModuleDesign), True), ModuleComponents,
       BoolToStr(ModuleTimer, True), BoolToStr(Shell.LastBuildOk, True)]));
     { a frame placed on a form: its own file makes its components (owned by it), the form's file places it }
-    RegisterFormDef(TCheckFrame, 'format 1' + #10 + 'form CheckFrame: TCheckFrame {' + #10 + '  Width = 200' + #10 +
+    RegisterFormText(TCheckFrame, 'format 1' + #10 + 'form CheckFrame: TCheckFrame {' + #10 + '  Width = 200' + #10 +
       '  FrameEdit: TEdit {' + #10 + '    Left = 4' + #10 + '  }' + #10 + '}' + #10, 'CheckFrame.form');
-    RegisterFormDef(TCheckFrameHost, 'format 1' + #10 + 'form CheckFrameHost: TCheckFrameHost {' + #10 +
+    RegisterFormText(TCheckFrameHost, 'format 1' + #10 + 'form CheckFrameHost: TCheckFrameHost {' + #10 +
       '  PlacedFrame: TCheckFrame {' + #10 + '    Left = 10' + #10 + '  }' + #10 + '}' + #10, 'CheckFrameHost.form');
     var FrameHost := TCheckFrameHost.Create(nil);
     try
@@ -3059,7 +3059,7 @@ begin
     var UsedBuilt := Shell.LastBuildOk;
     Check('object repository', AddedToRepository and RepositoryListed and Assigned(UsedDesign) and
       (UsedDesign.Designed.FormClassName = 'TForm2') and UsedUnit.Contains('unit Unit4;') and
-      UsedUnit.Contains('TForm2 = class(TForm)') and UsedUnit.Contains('Form2Def') and not UsedUnit.Contains('Form1') and not UsedUnit.Contains('Unit1') and UsedBuilt,
+      UsedUnit.Contains('TForm2 = class(TForm)') and UsedUnit.Contains('{$R *.form}') and not UsedUnit.Contains('Form1') and not UsedUnit.Contains('Unit1') and UsedBuilt,
       Format('added %s listed %s built %s', [BoolToStr(AddedToRepository, True), BoolToStr(RepositoryListed, True),
         BoolToStr(UsedBuilt, True)]) + ' ' + Copy(UsedUnit.Replace(#10, ' / '), 1, 200));
     if Assigned(UsedDesign) then

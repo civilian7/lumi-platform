@@ -684,7 +684,7 @@ end;
 
 { AOut receives the program or package, AUnitOut the compiled units. }
 function Compile(const ASource: string; const AExtra: array of string; const AOut, AUnitOut: string;
-  const AUnitPaths: array of string; AUsePackages: Boolean; const ACwd: string = ''): Boolean;
+  const AUnitPaths: array of string; AUsePackages: Boolean; const ACwd: string = ''; ALinkPackages: Boolean = True): Boolean;
 var
   Args: TStringList;
   Output, P: string;
@@ -771,7 +771,7 @@ begin
         Args.Add('-gl');
       end;
       Args.Add('-Fu' + LibDir);
-      if ProjectRuntimePackages then
+      if ProjectRuntimePackages and ALinkPackages then
         for P in PlatformPackages do
           Args.Add('-FP' + P);
     end;
@@ -1847,14 +1847,62 @@ begin
     ' packages=' + BoolToStr(ProjectRuntimePackages, True);
 end;
 
+{ the files the unit AUnitPath (its lines ALines) embeds ($embedstr Name 'file') and links ($R 'file', $R *.form:
+  the unit's name with that extension), full paths }
+function UnitFiles(const AUnitPath: string; ALines: TStringList): TArray<string>;
+begin
+  Result := nil;
+  var Dir := ExtractFilePath(ExpandFileName(AUnitPath));
+  for var Line in ALines do
+  begin
+    var Upper := UpperCase(Line);
+    var At := Pos('{$EMBEDSTR', Upper);
+    var Named := '';
+    if At > 0 then
+    begin
+      var Rest := Copy(Line, At, MaxInt);
+      var Opening := Pos('''', Rest);
+      var Closing := Pos('''', Rest, Opening + 1);
+      if (Opening > 0) and (Closing > Opening) then
+        Named := Copy(Rest, Opening + 1, Closing - Opening - 1);
+    end
+    else
+    begin
+      At := Pos('{$R ', Upper);
+      if At = 0 then
+        Continue;
+      var Rest := Trim(Copy(Line, At + 4, MaxInt));
+      var Closing := Pos('}', Rest);
+      if Closing = 0 then
+        Continue;
+      Named := Trim(Copy(Rest, 1, Closing - 1)).DeQuotedString;
+      if Named.StartsWith('*.') then
+        Named := ChangeFileExt(ExtractFileName(AUnitPath), Copy(Named, 2, MaxInt));
+    end;
+    if Named <> '' then
+      Result := Result + [ExpandFileName(Dir + Named)];
+  end;
+end;
+
 procedure PrepareDcu(const ASourceDirs: array of string);
 var
   StampFile, Old, D, F, Embedded, Ppu: string;
   L: TStringList;
   SR: TSearchRec;
-  I, P, Q: Integer;
 begin
   ForceDirectories(DcuDir);
+  { compiled units left beside the program by an older layout (they go to out\dcu): the compiler looks in its working
+    folder first, and one of a unit -Fa loads cannot be compiled again there (docs\compiler-backlog.md) }
+  if not SameText(IncludeTrailingPathDelimiter(ExpandFileName(DcuDir)), IncludeTrailingPathDelimiter(ExpandFileName(OutDir))) and
+    (FindFirst(OutDir + '*.ppu', faAnyFile, SR) = 0) then
+  try
+    repeat
+      DeleteFile(OutDir + SR.Name);
+      DeleteFile(OutDir + ChangeFileExt(SR.Name, '.o'));
+    until FindNext(SR) <> 0;
+  finally
+    FindClose(SR);
+  end;
   StampFile := DcuDir + 'build.stamp';
   Old := '';
   L := TStringList.Create;
@@ -1871,8 +1919,8 @@ begin
       L.WriteBOM := False;
       L.SaveToFile(StampFile);
     end;
-    { A unit embeds its form file with $embedstr, which the compiler does not
-      track as a dependency: drop the unit when its form file is newer. }
+    { A unit embeds files ($embedstr) and links them ($R *.form), which the compiler does not track as its
+      dependencies: drop the unit when one of them is newer. }
     for D in ASourceDirs do
       if FindFirst(IncludeTrailingPathDelimiter(D) + '*.pas', faAnyFile, SR) = 0 then
       try
@@ -1882,20 +1930,9 @@ begin
           if not FileExists(Ppu) then
             Continue;
           L.LoadFromFile(F, TEncoding.UTF8);
-          for I := 0 to L.Count - 1 do
-          begin
-            P := Pos('{$EMBEDSTR', UpperCase(L[I]));
-            if P = 0 then
-              Continue;
-            Embedded := Copy(L[I], P, MaxInt);
-            P := Pos('''', Embedded);
-            Q := Pos('''', Copy(Embedded, P + 1, MaxInt));
-            if (P = 0) or (Q = 0) then
-              Continue;
-            Embedded := ExpandFileName(IncludeTrailingPathDelimiter(D) + Copy(Embedded, P + 1, Q - 1));
+          for Embedded in UnitFiles(F, L) do
             if FileExists(Embedded) and (FileTime(Embedded) > FileTime(Ppu)) then
               DeleteFile(Ppu);
-          end;
         until FindNext(SR) <> 0;
       finally
         FindClose(SR);
@@ -2058,7 +2095,7 @@ begin
   Result := False;
 end;
 
-{ The unit (in the project's folders) that embeds the form file AFormFile with $embedstr. }
+{ The unit (in the project's folders) that links the form file AFormFile ($R *.form). }
 function UnitEmbedding(const AFormFile: string): string;
 begin
   Result := '';
@@ -2073,8 +2110,8 @@ begin
         repeat
           var UnitPath := IncludeTrailingPathDelimiter(Dir) + Search.Name;
           Lines.LoadFromFile(UnitPath, TEncoding.UTF8);
-          for var Line in Lines do
-            if (Pos('{$EMBEDSTR', UpperCase(Line)) > 0) and (Pos('''' + LowerCase(AFormFile) + '''', LowerCase(Line)) > 0) then
+          for var Linked in UnitFiles(UnitPath, Lines) do
+            if SameText(ExtractFileName(Linked), ExtractFileName(AFormFile)) then
               Exit(UnitPath);
         until FindNext(Search) <> 0;
       finally
@@ -2231,6 +2268,113 @@ begin
   end;
 end;
 
+var
+  { the unit PrepareFormsUnit made ('' none): -Fa adds it to the program, to the package's contained units }
+  FormsUnitName: string;
+
+{ the class a form file's header names ("form Form1: TForm1 {" - TForm1); '' none }
+function FormFileClass(const AFormFile: string): string;
+begin
+  Result := '';
+  var Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(AFormFile, TEncoding.UTF8);
+    for var Line in Lines do
+    begin
+      var Trimmed := Trim(Line);
+      if (Trimmed = '') or Trimmed.StartsWith('//') or Trimmed.StartsWith('format ') then
+        Continue;
+      if Trimmed.StartsWith('form ') and (Pos(':', Trimmed) > 0) then
+      begin
+        var Rest := Trim(Copy(Trimmed, Pos(':', Trimmed) + 1, MaxInt));
+        var Length := 0;
+        while (Length < Rest.Length) and CharInSet(Rest[Length + 1], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+          Inc(Length);
+        Result := Copy(Rest, 1, Length);
+      end;
+      Exit;
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+{ is AName in ANames, in any case }
+function NameIn(const AName: string; const ANames: array of string): Boolean;
+begin
+  for var Name in ANames do
+    if SameText(Name, AName) then
+      Exit(True);
+  Result := False;
+end;
+
+{ The project's forms registered by name (Delphi's RegisterClasses, which a Delphi program writes itself): a unit of
+  the build's own in out\dcu, from the form files in the project's folders - each one's class, in the unit that
+  declares it. A package's (AMain the program or package): only its contained units' (AContained), each package its own unit (its name in it). }
+procedure PrepareFormsUnit(const AMain: string; const AContained: TStringArray);
+begin
+  FormsUnitName := '';
+  var Units: TArray<string> := nil;
+  var Classes: TArray<string> := nil;
+  for var Dir in ProjectPaths do
+  begin
+    var Search: TSearchRec;
+    if FindFirst(IncludeTrailingPathDelimiter(Dir) + '*.form', faAnyFile, Search) <> 0 then
+      Continue;
+    try
+      repeat
+        var FormClass := FormFileClass(IncludeTrailingPathDelimiter(Dir) + Search.Name);
+        if FormClass = '' then
+          Continue;
+        { a class the program declares: the program registers it (no unit to use) }
+        var Declaring := UnitDeclaring(FormClass);
+        if (Declaring = '') or SameText(ExpandFileName(Declaring), ExpandFileName(AMain)) then
+          Continue;
+        var UnitName := ChangeFileExt(ExtractFileName(Declaring), '');
+        if (Length(AContained) > 0) and not NameIn(UnitName, AContained) then
+          Continue;
+        if NameIn(FormClass, Classes) then
+          Continue;
+        Classes := Classes + [FormClass];
+        if not NameIn(UnitName, Units) then
+          Units := Units + [UnitName];
+      until FindNext(Search) <> 0;
+    finally
+      FindClose(Search);
+    end;
+  end;
+  if Length(Classes) = 0 then
+    Exit;
+  var Owner := ChangeFileExt(ExtractFileName(AMain), '');
+  for var Index := 1 to Owner.Length do
+    if not CharInSet(Owner[Index], ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
+      Owner[Index] := '_';
+  FormsUnitName := 'LumiForms_' + Owner;
+  var Text := 'unit ' + FormsUnitName + ';' + LineEnding + LineEnding +
+    '{ made by lumi build from the project''s form files: their classes, found by name (FindClass) and checked by' + LineEnding +
+    '  --formcheck; each form''s text is its unit''s $R *.form }' + LineEnding + LineEnding +
+    'interface' + LineEnding + LineEnding + 'implementation' + LineEnding + LineEnding +
+    'uses' + LineEnding + '  Vcl.FormFile, ' + string.Join(', ', Units) + ';' + LineEnding + LineEnding +
+    'initialization' + LineEnding + '  RegisterForms([' + string.Join(', ', Classes) + ']);' + LineEnding + LineEnding +
+    'end.' + LineEnding;
+  var Path := DcuDir + FormsUnitName + '.pas';
+  var Lines := TStringList.Create;
+  try
+    { unchanged: not written, the unit not compiled again }
+    if FileExists(Path) then
+    begin
+      Lines.LoadFromFile(Path, TEncoding.UTF8);
+      if Lines.Text = Text then
+        Exit;
+    end;
+    Lines.Text := Text;
+    Lines.WriteBOM := False;
+    Lines.SaveToFile(Path, TEncoding.UTF8);
+  finally
+    Lines.Free;
+  end;
+end;
+
 { Does the project register form files or style sheets? Only then is there
   anything for --formcheck (and only then is the program run for it). }
 function ProjectHasForms: Boolean;
@@ -2247,7 +2391,7 @@ begin
       try
         repeat
           L.LoadFromFile(IncludeTrailingPathDelimiter(D) + SR.Name, TEncoding.UTF8);
-          if (Pos('RegisterFormDef', L.Text) > 0) or (Pos('RegisterFormStyle', L.Text) > 0) or
+          if (FormsUnitName <> '') or (Pos('RegisterFormText', L.Text) > 0) or (Pos('RegisterFormStyle', L.Text) > 0) or
             (Pos('RegisterAppStyle', L.Text) > 0) then
             Exit(True);
         until FindNext(SR) <> 0;
@@ -2967,6 +3111,26 @@ begin
   if not SyntaxOnly and not PrepareResources(ProjectPaths, not IsPackage and SameText(ExtractFileExt(OutputExe), '.exe')) then
     Exit(False);
   Phase('resources');
+  { the forms' classes registered by name: a unit of the build's own (a package's: of its contained units) }
+  FormsUnitName := '';
+  if not SyntaxOnly then
+    PrepareFormsUnit(Main, if IsPackage then PackageUnits(Main) else nil);
+  var FormsArgs: TArray<string> := nil;
+  if FormsUnitName <> '' then
+  begin
+    FormsArgs := ['-Fu' + DcuDir, '-Fa' + FormsUnitName];
+    { compiled first: the compiler loads a -Fa unit as it does a package's contained ones, from its compiled unit
+      only (Internal error 2026032615 otherwise - docs\compiler-backlog.md); against the library's units, not linked
+      to its packages (a unit compiled alone with -FP stops the compiler: Internal error 2013053103); a program's with
+      the project's options (its units are compiled here first: debug information, defines) }
+    Say('  compile the forms'' registration');
+    var FormsCompiled := if IsPackage then
+      Compile(DcuDir + FormsUnitName + '.pas', ['-Fu' + LibDir], DcuDir, DcuDir, ProjectPaths, False)
+    else
+      Compile(DcuDir + FormsUnitName + '.pas', ['-Fu' + DcuDir], DcuDir, DcuDir, ProjectPaths, True, '', False);
+    if not FormsCompiled then
+      Exit(False);
+  end;
   { a package: its units first, in one run (the compiler stops on a package whose units it has not compiled -
     internal error 2026032615; build-studio does the same) }
   if IsPackage and not SyntaxOnly then
@@ -3019,7 +3183,7 @@ begin
     begin
       { made beside its units, then moved out: with -FE elsewhere the compiler does not find the units' objects
         (docs\compiler-backlog.md) }
-      Compiled := Compile(Main, ['-Fu' + LibDir], DcuDir, DcuDir, ProjectPaths, False);
+      Compiled := Compile(Main, ['-Fu' + LibDir] + FormsArgs, DcuDir, DcuDir, ProjectPaths, False);
       if Compiled then
       begin
         ForceDirectories(OutDir);
@@ -3046,8 +3210,8 @@ begin
     end
     else
       { the resources' unit, when there is one, is in out\dcu }
-      Compiled := Compile(Main, if FileExists(DcuDir + 'LumiResources.pas') then ['-Fu' + DcuDir] else [], OutDir, DcuDir,
-        ProjectPaths, True);
+      Compiled := Compile(Main, (if FileExists(DcuDir + 'LumiResources.pas') then ['-Fu' + DcuDir] else []) + FormsArgs,
+        OutDir, DcuDir, ProjectPaths, True);
   finally
     StreamCompiler := False;
   end;

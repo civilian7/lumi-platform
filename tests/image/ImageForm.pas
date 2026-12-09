@@ -17,9 +17,6 @@ var
 
 implementation
 
-{$embedstr ImageFormDef 'ImageForm.form'}
-
-initialization
-  RegisterFormDef(TImageForm, ImageFormDef, 'ImageForm.form');
+{$R *.form}
 
 end.

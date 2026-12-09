@@ -422,12 +422,14 @@ begin
   var Parts := ADesign.UndoTexts[ADesign.UndoTexts.Count - 1].Split([#0]);
   ADesign.UndoTexts.Delete(ADesign.UndoTexts.Count - 1);
   var Unit_ := ChangeFileExt(ADesign.FileName, '.pas');
-  if Length(Parts) = 3 then
+  if Length(Parts) >= 3 then
   begin
-    ADesign.RedoTexts.Add(ADesign.SavedText + #0 + Parts[1] + #0 + Parts[2]);
-    { the unit back too - unless it was changed since (then the code stays, the form goes back) }
+    var CaretAfter := if Length(Parts) >= 4 then Parts[3] else '';
+    ADesign.RedoTexts.Add(ADesign.SavedText + #0 + Parts[1] + #0 + Parts[2] + #0 + CaretAfter);
+    { the unit back too - unless it was changed since (then the code stays, the form goes back); the caret stays on
+      its text }
     if SameCode(Shell.UnitText(Unit_), Parts[2]) then
-      Shell.SetUnitText(Unit_, Parts[1], False);
+      Shell.SetUnitText(Unit_, Parts[1], False, True);
   end
   else
     ADesign.RedoTexts.Add(ADesign.SavedText);
@@ -442,11 +444,16 @@ begin
   var Parts := ADesign.RedoTexts[ADesign.RedoTexts.Count - 1].Split([#0]);
   ADesign.RedoTexts.Delete(ADesign.RedoTexts.Count - 1);
   var Unit_ := ChangeFileExt(ADesign.FileName, '.pas');
-  if Length(Parts) = 3 then
+  if Length(Parts) >= 3 then
   begin
-    ADesign.UndoTexts.Add(ADesign.SavedText + #0 + Parts[1] + #0 + Parts[2]);
+    var CaretAfter := if Length(Parts) >= 4 then Parts[3] else '';
+    ADesign.UndoTexts.Add(ADesign.SavedText + #0 + Parts[1] + #0 + Parts[2] + #0 + CaretAfter);
+    { the code again, the caret where it was when the code was written }
     if SameCode(Shell.UnitText(Unit_), Parts[1]) then
+    begin
       Shell.SetUnitText(Unit_, Parts[2], False);
+      Shell.PlaceUnitCaret(Unit_, CaretAfter);
+    end;
   end
   else
     ADesign.UndoTexts.Add(ADesign.SavedText);
@@ -2016,7 +2023,7 @@ begin
   Shell.RefreshStructure;
 end;
 
-{ a platform form: its unit (the class, the form file embedded and registered) and its form file }
+{ a platform form: its unit (the class; $R *.form links the form file, as Delphi's .dfm) and its form file }
 function TIdeFormDesigner.NewForm: string;
 begin
   var Name := Shell.FreeFormName('Form');
@@ -2026,12 +2033,11 @@ begin
   Shell.WriteSourceFile(Folder + UnitName + '.pas',
     'unit ' + UnitName + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    UsesClause(['Classes', 'Vcl.Base.Forms', 'Vcl.FormFile', 'Vcl.Labels', 'Vcl.Edit', 'Vcl.Buttons']) + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'Vcl.Base.Forms', 'Vcl.Labels', 'Vcl.Edit', 'Vcl.Buttons']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TForm)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'var' + sLineBreak + '  ' + Name + ': T' + Name + ';' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
-    '{$embedstr ' + Name + 'Def ''' + UnitName + '.form''}' + sLineBreak + sLineBreak +
-    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + UnitName + '.form'');' + sLineBreak + sLineBreak +
+    '{$R *.form}' + sLineBreak + sLineBreak +
     'end.' + sLineBreak);
   TFile.WriteAllText(Folder + UnitName + '.form',
     'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 + '  Caption = "' + Name + '"' + #10 +

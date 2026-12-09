@@ -31,6 +31,8 @@ implementation
 
 {$embedstr BaseDesignDef 'BaseDesign.form'}
 {$embedstr DesignFormDefText 'DesignForm.form'}
+{$R 'BaseDesign.form'}
+{$R 'DesignForm.form'}
 
 { $embedstr gives the file's bytes, one character each: the text is their UTF-8 }
 function DecodeEmbedded(const AEmbedded: string): string;
@@ -56,9 +58,5 @@ procedure TBaseDesignForm.OkClick(Sender: TObject);
 begin
   Inc(Clicks);
 end;
-
-initialization
-  RegisterFormDef(TBaseDesignForm, BaseDesignDef, 'BaseDesign.form');
-  RegisterFormDef(TDesignForm, DesignFormDefText, 'DesignForm.form');
 
 end.

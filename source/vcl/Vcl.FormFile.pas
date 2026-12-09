@@ -54,10 +54,12 @@ type
 
   EFormFileError = class(Exception);
 
-{ Called from a form unit's initialization with the form file embedded by
-  the $embedstr directive (two-argument form). $embedstr keeps the file's bytes one
-  character per byte; they are decoded from UTF-8 here. }
-procedure RegisterFormDef(AClass: TClass; const AEmbedded, AFileName: string);
+{ The form classes of a program or a package: the unit lumi build makes from the project's form files calls it
+  (Delphi's RegisterClasses). Each is found by its name (FindClass, a frame a form file places) and --formcheck
+  checks it. A form's text is its unit's $R *.form: the resource named as its class, in its class's module. }
+procedure RegisterForms(const AClasses: array of TPersistentClass);
+{ A form's text given here, not by a resource (tests, a form made in code); AFileName is what diagnostics name }
+procedure RegisterFormText(AClass: TClass; const AText, AFileName: string);
 { --formcheck <out.json>: check every registered form, write the diagnostics
   as a JSON array, set ExitCode (0 = clean). Returns True when it handled
   the command line, and the program should then stop. }
@@ -161,7 +163,7 @@ function ComponentsWithoutField(AForm: TComponent): TStringArray;
 implementation
 
 uses
-  Vcl.Base.Graphics, Win32.System.Memory, System.Lang;
+  Vcl.Base.Graphics, Win32.System.Memory, Win32.System.LibraryLoader, System.Lang;
 
 const
   { the form file format this parser reads (the file's first line: format 1) }
@@ -224,6 +226,8 @@ type
 
 var
   GDefs: TList;
+  { the classes RegisterForms registered, in that order }
+  GForms: TList;
 
 threadvar
   { while a prototype is made: LoadRegisteredForm applies nothing (the
@@ -1270,12 +1274,58 @@ begin
   end;
 end;
 
+{ a resource of AModule as text (UTF-8, no BOM); '' when there is none }
+function ResourceText(AModule: HMODULE; const AName: string; AType: PWideChar): string;
+begin
+  Result := '';
+  var Info := FindResourceW(AModule, PWideChar(UnicodeString(AName)), AType);
+  if Info = 0 then
+    Exit;
+  var Data := LockResource(LoadResource(AModule, Info));
+  if Data = nil then
+    Exit;
+  var Bytes: RawByteString;
+  SetLength(Bytes, SizeofResource(AModule, Info));
+  if Length(Bytes) > 0 then
+    Move(Data^, Bytes[1], Length(Bytes));
+  SetCodePage(Bytes, CP_UTF8, False);
+  Result := UTF8Decode(Bytes);
+  if (Result <> '') and (Result[1] = #$FEFF) then
+    Delete(Result, 1, 1);
+end;
+
+{ AClass's form: one given before (RegisterFormText, a resource read before), else the resource its unit's
+  $R *.form linked into its module - named as the class (Delphi's .dfm), its file's name beside it (FORMFILE) }
 function FindFormDef(AClass: TClass): TFormDef;
 begin
   for var Index := 0 to GDefs.Count - 1 do
     if TFormDef(GDefs[Index]).FormClass = AClass then
       Exit(TFormDef(GDefs[Index]));
   Result := nil;
+  if (AClass = nil) or not AClass.InheritsFrom(TComponent) then
+    Exit;
+  var Module := FindResourceHInstance(FindClassHInstance(AClass));
+  if Module = 0 then
+    Exit;
+  var ResourceName := UpperCase(string(AClass.ClassName));
+  var Text := ResourceText(Module, ResourceName, PWideChar(10) { RT_RCDATA });
+  if Text = '' then
+    Exit;
+  Result := TFormDef.Create;
+  Result.FormClass := AClass;
+  Result.Text := Text;
+  Result.FileName := Trim(ResourceText(Module, ResourceName, 'FORMFILE'));
+  if Result.FileName = '' then
+    Result.FileName := Copy(string(AClass.ClassName), 2, MaxInt) + '.form';
+  GDefs.Add(Result);
+end;
+
+{ the forms RegisterForms named: read now (a check goes through GDefs) }
+procedure LoadRegisteredFormDefs;
+begin
+  if Assigned(GForms) then
+    for var Index := 0 to GForms.Count - 1 do
+      FindFormDef(TClass(GForms[Index]));
 end;
 
 { the components the form files of AClass and its ancestors declare: name=type }
@@ -1474,15 +1524,28 @@ begin
     Delete(Result, 1, 1);
 end;
 
-procedure RegisterFormDef(AClass: TClass; const AEmbedded, AFileName: string);
-var
-  D: TFormDef;
+procedure RegisterForms(const AClasses: array of TPersistentClass);
 begin
-  D := TFormDef.Create;
-  D.FormClass := AClass;
-  D.Text := DecodeEmbedded(AEmbedded);
-  D.FileName := AFileName;
-  GDefs.Add(D);
+  if GForms = nil then
+    GForms := TList.Create;
+  for var FormClass in AClasses do
+  begin
+    if GForms.IndexOf(FormClass) < 0 then
+      GForms.Add(FormClass);
+    if GetClass(FormClass.ClassName) = nil then
+      RegisterClass(FormClass);
+  end;
+end;
+
+procedure RegisterFormText(AClass: TClass; const AText, AFileName: string);
+begin
+  var Def := TFormDef.Create;
+  Def.FormClass := AClass;
+  Def.Text := AText;
+  if (Def.Text <> '') and (Def.Text[1] = #$FEFF) then
+    Delete(Def.Text, 1, 1);
+  Def.FileName := AFileName;
+  GDefs.Add(Def);
   { a frame's class is named by the form files it is placed on: found by its name }
   if AClass.InheritsFrom(TPersistent) and (GetClass(AClass.ClassName) = nil) then
     RegisterClass(TPersistentClass(AClass));
@@ -2360,6 +2423,7 @@ var
   Styles: TStyleDiagnostics;
 begin
   Result := nil;
+  LoadRegisteredFormDefs;
   for I := 0 to GDefs.Count - 1 do
   begin
     D := TFormDef(GDefs[I]);
@@ -2606,6 +2670,7 @@ begin
     if Assigned(GFormClasses) then
       for var Index := 0 to GFormClasses.Count - 1 do
         AddSchemaClass(TClass(GFormClasses[Index]), Classes);
+    LoadRegisteredFormDefs;
     Output.Add('{"format":1,"forms":[');
     if Assigned(GDefs) then
       for var Index := 0 to GDefs.Count - 1 do
@@ -2679,6 +2744,10 @@ begin
     for var Index := GFormClasses.Count - 1 downto 0 do
       if InModule(GFormClasses[Index], AModule) then
         GFormClasses.Delete(Index);
+  if Assigned(GForms) then
+    for var Index := GForms.Count - 1 downto 0 do
+      if InModule(GForms[Index], AModule) then
+        GForms.Delete(Index);
   for var Index := GDefs.Count - 1 downto 0 do
     if InModule(TFormDef(GDefs[Index]).FormClass, AModule) then
     begin
@@ -2696,6 +2765,7 @@ finalization
   for I := 0 to GDefs.Count - 1 do
     TFormDef(GDefs[I]).Free;
   GDefs.Free;
+  GForms.Free;
   GFormClassCategories.Free;
   GComponentDescriptions.Free;
 

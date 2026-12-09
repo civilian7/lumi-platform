@@ -38,7 +38,7 @@ var
 
 implementation
 
-{$embedstr CustomerFormDef 'CustomerForm.form'}
+{$R *.form}
 {$embedstr CustomerFormCss 'CustomerForm.css'}
 
 const
@@ -108,7 +108,6 @@ begin
 end;
 
 initialization
-  RegisterFormDef(TCustomerForm, CustomerFormDef, 'CustomerForm.form');
   RegisterFormStyle(TCustomerForm, CustomerFormCss, 'CustomerForm.css');
 
 end.

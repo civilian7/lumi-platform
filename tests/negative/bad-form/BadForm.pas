@@ -20,7 +20,7 @@ var
 
 implementation
 
-{$embedstr BadFormDef 'BadForm.form'}
+{$R *.form}
 {$embedstr BadFormCss 'BadForm.css'}
 
 procedure TBadForm.OkClick(Sender: TObject);
@@ -28,7 +28,6 @@ begin
 end;
 
 initialization
-  RegisterFormDef(TBadForm, BadFormDef, 'BadForm.form');
   RegisterFormStyle(TBadForm, BadFormCss, 'BadForm.css');
 
 end.

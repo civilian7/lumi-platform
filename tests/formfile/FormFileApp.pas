@@ -118,7 +118,8 @@ begin
 end;
 
 {$embedstr TestFormText 'Test.form'}
-{$embedstr DerivedFormText 'Derived.form'}
+{$R 'Test.form'}
+{$R 'Derived.form'}
 
 procedure Check(const AName: string; AOk: Boolean; const ADetail: string);
 begin
@@ -159,8 +160,8 @@ begin
   if CheckSyntaxFiles then
     Exit;
   RegisterFormClasses([TTestThing]);
-  RegisterFormDef(TTestRoot, TestFormText, 'Test.form');
-  RegisterFormDef(TTestDerived, DerivedFormText, 'Derived.form');
+  { classes the program declares: no unit for lumi's registration to use }
+  RegisterForms([TTestRoot, TTestDerived]);
   { lumi build checks the registered forms through this }
   if HandleFormCheck then
     Exit;

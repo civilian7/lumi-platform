@@ -735,6 +735,10 @@ type
     { an undo step that changed the unit as well as the form: the form text before, the unit before and
       after (Delphi undoes the code the designer wrote with the form) }
     procedure AddUnitUndoStep(ADesign: TDesign; const AFormBefore, AUnitBefore, AUnitAfter: string);
+    { the caret in a unit's editor as "line,column" ('' not open) - an undo step keeps where the code was written }
+    function UnitCaret(const AUnitFile: string): string;
+    { the caret of a unit's editor put at ACaret ("line,column", as UnitCaret gives) }
+    procedure PlaceUnitCaret(const AUnitFile, ACaret: string);
     { the methods of a design's form class that take (Sender: TObject), as its unit declares them }
     function HandlerMethods(ADesign: TDesign; const AParams: string = ''): TArray<string>;
     { Delphi: typing a new name over a handler only this event uses renames the method (declaration and
@@ -8516,6 +8520,25 @@ begin
       Exit(TCodeEditor(Tabs.Pages[Index].Controls[0]));
 end;
 
+function TIdeShell.UnitCaret(const AUnitFile: string): string;
+begin
+  Result := '';
+  var Editor := EditorForFile(AUnitFile);
+  if Assigned(Editor) then
+    Result := IntToStr(Editor.TextPosition.Line) + ',' + IntToStr(Editor.TextPosition.Char);
+end;
+
+procedure TIdeShell.PlaceUnitCaret(const AUnitFile, ACaret: string);
+begin
+  var Editor := EditorForFile(AUnitFile);
+  var Parts := ACaret.Split([',']);
+  if (Editor = nil) or (Length(Parts) <> 2) then
+    Exit;
+  var Line := StrToIntDef(Parts[0], -1);
+  if (Line >= 0) and (Line < Editor.Lines.Count) then
+    Editor.TextPosition := GetPosition(StrToIntDef(Parts[1], 1), Line);
+end;
+
 procedure TIdeShell.SetUnitText(const AUnitFile, AText: string; AToDisk: Boolean; AFollowCaret: Boolean);
 begin
   var Editor := EditorForFile(AUnitFile);
@@ -8527,12 +8550,13 @@ begin
     TFile.WriteAllText(AUnitFile, AText, TEncoding.UTF8);
 end;
 
-{ an undo step: the form text, then (when the unit changed too) #0 unit before #0 unit after }
+{ an undo step: the form text, then (when the unit changed too) #0 unit before #0 unit after #0 the caret after (the
+  code written: redo puts it back there) }
 procedure TIdeShell.AddUnitUndoStep(ADesign: TDesign; const AFormBefore, AUnitBefore, AUnitAfter: string);
 begin
   if (ADesign = nil) or (ADesign.UndoTexts = nil) then
     Exit;
-  ADesign.UndoTexts.Add(AFormBefore + #0 + AUnitBefore + #0 + AUnitAfter);
+  ADesign.UndoTexts.Add(AFormBefore + #0 + AUnitBefore + #0 + AUnitAfter + #0 + UnitCaret(ChangeFileExt(ADesign.FileName, '.pas')));
   if ADesign.UndoTexts.Count > 100 then
     ADesign.UndoTexts.Delete(0);
   ADesign.RedoTexts.Clear;
@@ -10879,8 +10903,6 @@ begin
   { the form file: the event's handler }
   Design.Designed.Events.Values[Key] := MethodName;
   Design.Modified := True;
-  { one undo step: the form and the code written for it }
-  AddUnitUndoStep(Design, FormBefore, UnitBefore, UnitText(UnitFile));
   { the caret in the body }
   var Editor := EditorForFile(UnitFile);
   if Assigned(Editor) then
@@ -10888,6 +10910,8 @@ begin
     Editor.TextPosition := GetPosition(3, BodyLine + (if FromAncestor then 3 else 2));
     Editor.SetFocus;
   end;
+  { one undo step: the form and the code written for it (redo puts the caret back in the body) }
+  AddUnitUndoStep(Design, FormBefore, UnitBefore, UnitText(UnitFile));
 end;
 
 function TIdeShell.OpenFile(const AFileName: string): TCodeEditor;
@@ -11416,12 +11440,11 @@ begin
   WriteSourceFile(Folder + UnitName + '.pas',
     'unit ' + UnitName + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    UsesClause(['Classes', 'Vcl.Base.ExtCtrls', 'Vcl.FormFile']) + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'Vcl.Base.ExtCtrls']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TDataModule)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'var' + sLineBreak + '  ' + Name + ': T' + Name + ';' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
-    '{$embedstr ' + Name + 'Def ''' + UnitName + '.form''}' + sLineBreak + sLineBreak +
-    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + UnitName + '.form'');' + sLineBreak + sLineBreak +
+    '{$R *.form}' + sLineBreak + sLineBreak +
     'end.' + sLineBreak);
   TFile.WriteAllText(Folder + UnitName + '.form',
     'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 +
@@ -11441,11 +11464,10 @@ begin
   WriteSourceFile(Folder + UnitName + '.pas',
     'unit ' + UnitName + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    UsesClause(['Classes', 'Vcl.Base.ExtCtrls', 'Vcl.FormFile', 'Vcl.Labels', 'Vcl.Edit', 'Vcl.Buttons']) + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'Vcl.Base.ExtCtrls', 'Vcl.Labels', 'Vcl.Edit', 'Vcl.Buttons']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TFrame)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
-    '{$embedstr ' + Name + 'Def ''' + UnitName + '.form''}' + sLineBreak + sLineBreak +
-    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + UnitName + '.form'');' + sLineBreak + sLineBreak +
+    '{$R *.form}' + sLineBreak + sLineBreak +
     'end.' + sLineBreak);
   TFile.WriteAllText(Folder + UnitName + '.form',
     'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 +

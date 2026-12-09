@@ -1,4 +1,4 @@
-{
+﻿{
 
     This file is part of the Free Pascal run time library.
     Copyright (c) 1999-2000 by Florian Klaempfl
@@ -4146,6 +4146,10 @@ procedure InitializePackage(Module: HMODULE);
 procedure FinalizePackage(Module: HMODULE);
 function LoadPackage(const Name: string): HMODULE;
 procedure UnloadPackage(Module: HMODULE);
+{ Delphi's: the module (the program or a package) whose image holds AClass - where its form file's resource is }
+function FindClassHInstance(AClass: TClass): HMODULE;
+{ Delphi's: the module whose resources AInstance's are (a language's resource module there; here AInstance) }
+function FindResourceHInstance(AInstance: HMODULE): HMODULE;
 
 procedure GetFormatSettings;
 procedure GetLocaleFormatSettings(LCID: Integer; var FormatSettings: TFormatSettings); platform;
@@ -4293,6 +4297,23 @@ function LoadPackage(const Name: string): HMODULE;
       FreeLibrary(Result);
       raise;
     end;
+  end;
+
+
+function FindClassHInstance(AClass: TClass): HMODULE;
+  var
+    Module: HMODULE;
+  begin
+    Result:=0;
+    if (AClass<>nil) and GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS or
+      GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,PWideChar(Pointer(AClass)),Module) then
+      Result:=Module;
+  end;
+
+
+function FindResourceHInstance(AInstance: HMODULE): HMODULE;
+  begin
+    Result:=AInstance;
   end;
 
 

@@ -56,10 +56,7 @@ var
 
 implementation
 
-{$embedstr Form1Def 'Form1.form'}
-
-initialization
-  RegisterFormDef(TForm1, Form1Def, 'Form1.form');
+{$R 'Form1.form'}
 
 end.
 ''', encoding='utf-8')

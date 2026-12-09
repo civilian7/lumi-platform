@@ -123,6 +123,8 @@ type
     function PageClasses(const APage: string): TArray<TClass>;
     { a component's icon (nil: none - a letter tile) }
     function IconFor(AClass: TClass): TSvgIcon;
+    { a component's icon as its SVG text ('' none): for another list that draws it (the Component List) }
+    function IconSvgOf(AClass: TClass): string;
     { Delphi's Jump to Category: the page unfolded, its row chosen and shown }
     procedure JumpToPage(const APage: string);
     function IsFavorite(AClass: TClass): Boolean;
@@ -349,6 +351,11 @@ begin
       Result := SvgIconOf(Svg);
   end;
   FIcons.Add(AClass, Result);
+end;
+
+function TIdeToolPalette.IconSvgOf(AClass: TClass): string;
+begin
+  Result := if Assigned(FIconOf) then FIconOf(AClass) else '';
 end;
 
 procedure TIdeToolPalette.SetClasses(const AClasses: TArray<TClass>; const APageOf: TFunc<TClass, string>;

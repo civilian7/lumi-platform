@@ -10,7 +10,7 @@ uses
   System.SysUtils, System.Classes, System.UITypes, System.RegularExpressions, Winapi.Windows, Winapi.Messages,
   Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Graphics,
   Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.Designer, Vcl.Timers, System.JsonDataObjects, Vcl.TreeView, Vcl.Memo, Vcl.ListBox,
-  Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Insight.Outline, Vcl.Tabs,
+  Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Vcl.Labels, Insight.Outline, Vcl.Tabs,
   Vcl.Inspector, Vcl.Inspector.Editors, Vcl.Inspector.Types, Vcl.Bar, Vcl.Terminal, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.SharedEditors, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.StatusBar, Vcl.ImageBox,
   LumiPe, LumiAbi, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.XmlDoc, Insight.Diagram, Vcl.Mermaid,
@@ -162,7 +162,13 @@ type
     { every item, and the indexes of the ones the filter lets through (the list's rows) }
     Names: TArray<string>;
     Shown: TArray<Integer>;
+    { each item's icon (the icon registry's name) and its description, under the list; nil: none }
+    Icons, Details: TArray<string>;
+    Detail: TLabel;
     procedure Refill;
+    { the chosen row's description under the list }
+    procedure ShowDetail;
+    procedure ListSelect(ASender: TObject; AIndex: Integer);
     procedure FilterChange(Sender: TObject);
     procedure ItemDblClick(ASender: TObject; AIndex: Integer);
     procedure DialogKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -459,7 +465,10 @@ type
     LastOutput: string;
     { Alt+G: the line number asked, the caret there }
     procedure GoToLineAsked;
-    function ChooseFrom(const ACaption: string; const AItems: TArray<string>): Integer;
+    function ChooseFrom(const ACaption: string; const AItems: TArray<string>): Integer; overload;
+    { AIcons: each item's icon (the icon registry's name), ADetails: each one's description, shown under the list
+      for the chosen row; nil: none }
+    function ChooseFrom(const ACaption: string; const AItems, AIcons, ADetails: TArray<string>): Integer; overload;
     { Delphi's IDE Insight (Ctrl+.): the commands (with their keys), the project's files and the palette's
       components in one list, filtered as typed; the chosen one runs, opens or is picked for the form }
     function InsightEntries: TArray<TInsightEntry>;
@@ -1118,7 +1127,7 @@ uses
   Vcl.Style,
   System.IOUtils, System.Math, System.TypInfo, System.Masks, System.Generics.Collections, Win32.System.Threading, Win32.System.Memory,
   Win32.UI.Shell, Win32.System.Ole, Vcl.Base.Dialogs, Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipbrd, Vcl.FormFile, Vcl.CommandServer, Vcl.Events,
-  Vcl.TabStyleRenderer, Vcl.Controls, Vcl.Dock.Types, Vcl.Buttons, Vcl.Samples.Spin, Vcl.Labels, Insight.Lexer, Vcl.Inspector.Rtti, System.Lang,
+  Vcl.TabStyleRenderer, Vcl.Controls, Vcl.Dock.Types, Vcl.Buttons, Vcl.Samples.Spin, Insight.Lexer, Vcl.Inspector.Rtti, System.Lang,
   Vcl.Themes, Vcl.Direct2D, Vcl.InputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
   Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, Vcl.ActionList, Insight.Format,
   Vcl.MarkdownViewer, Vcl.LogViewer, System.Process, Vcl.Svg, Vcl.Glyphs,
@@ -4369,12 +4378,26 @@ begin
           if not Palette.IsHidden(PaletteClass) then
             Names.AddObject(PaletteClass.ClassName, TObject(PaletteClass));
         var Shown: TArray<string> := nil;
+        var Icons: TArray<string> := nil;
+        var Details: TArray<string> := nil;
         for var Index := 0 to Names.Count - 1 do
         begin
+          var ItemClass := TClass(Names.Objects[Index]);
           Shown := Shown + [Names[Index]];
-          Classes_ := Classes_ + [TClass(Names.Objects[Index])];
+          Classes_ := Classes_ + [ItemClass];
+          { the palette's icon, by a name of its own in the icon registry (made once) }
+          var IconName := 'palette.' + ItemClass.ClassName;
+          if not TSvgIconRegistry.Contains(IconName) then
+          begin
+            var Svg := Palette.IconSvgOf(ItemClass);
+            if Svg <> '' then
+              TSvgIconRegistry.AddSvg(IconName, Svg);
+          end;
+          Icons := Icons + [if TSvgIconRegistry.Contains(IconName) then IconName else ''];
+          { the description its registration gave (the palette's tooltip) }
+          Details := Details + [if Assigned(Palette.DescriptionOf) then Palette.DescriptionOf(ItemClass) else ''];
         end;
-        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdViewComponentList)), Shown);
+        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdViewComponentList)), Shown, Icons, Details);
         if (Chosen >= 0) and (Chosen <= High(Classes_)) then
           FormDesigner.PalettePlace(Palette, Classes_[Chosen]);
       finally
@@ -13612,12 +13635,27 @@ begin
       Insert(Score, Scores, Place);
     end;
     for var Index in Shown do
-      List.Items.Add(ExtractFileName(Names[Index]));
+      List.Items.Add(ExtractFileName(Names[Index]), if Index <= High(Icons) then Icons[Index] else '');
   finally
     List.Items.EndUpdate;
   end;
   if Length(Shown) > 0 then
     List.SelectedIndex := 0;
+  ShowDetail;
+end;
+
+procedure TListChoice.ShowDetail;
+begin
+  if Detail = nil then
+    Exit;
+
+  var Row := List.SelectedIndex;
+  Detail.Caption := if (Row >= 0) and (Row <= High(Shown)) and (Shown[Row] <= High(Details)) then Details[Shown[Row]] else '';
+end;
+
+procedure TListChoice.ListSelect(ASender: TObject; AIndex: Integer);
+begin
+  ShowDetail;
 end;
 
 procedure TListChoice.FilterChange(Sender: TObject);
@@ -13652,12 +13690,14 @@ begin
       begin
         if List.SelectedIndex > 0 then
           List.SelectedIndex := List.SelectedIndex - 1;
+        ShowDetail;
         Key := 0;
       end;
     VK_DOWN:
       begin
         if List.SelectedIndex < High(Shown) then
           List.SelectedIndex := List.SelectedIndex + 1;
+        ShowDetail;
         Key := 0;
       end;
   end;
@@ -13665,12 +13705,18 @@ end;
 
 function TIdeShell.ChooseFrom(const ACaption: string; const AItems: TArray<string>): Integer;
 begin
+  Result := ChooseFrom(ACaption, AItems, nil, nil);
+end;
+
+function TIdeShell.ChooseFrom(const ACaption: string; const AItems, AIcons, ADetails: TArray<string>): Integer;
+begin
   Result := -1;
   var Choice := TListChoice.Create;
   try
     Choice.Chosen := -1;
     Choice.Dialog := Vcl.WinForms.TWinForm.CreateNew(Self);
-    Choice.Dialog.Caption := ACaption;
+    { a menu's title as the window's: without its "..." (the menu's "a window opens") }
+    Choice.Dialog.Caption := if ACaption.EndsWith('...') then Copy(ACaption, 1, Length(ACaption) - 3) else ACaption;
     Choice.Dialog.Position := poOwnerFormCenter;
     Choice.Dialog.SetBounds(0, 0, 360, 420);
     Choice.Dialog.KeyPreview := True;
@@ -13682,9 +13728,25 @@ begin
     Choice.Filter.SearchIcon := True;
     Choice.Filter.Margins.SetBounds(0, 0, 0, 3);
     Choice.Filter.OnChange := Choice.FilterChange;
+    { the chosen item's description under the list (its height: three lines) }
+    if ADetails <> nil then
+    begin
+      Choice.Dialog.SetBounds(0, 0, 420, 480);
+      Choice.Detail := TLabel.Create(Choice.Dialog);
+      Choice.Detail.Parent := Choice.Dialog;
+      Choice.Detail.Align := alBottom;
+      Choice.Detail.AutoSize := False;
+      Choice.Detail.WordWrap := True;
+      Choice.Detail.Height := 54;
+      Choice.Detail.AlignWithMargins := True;
+      Choice.Detail.Margins.SetBounds(2, 6, 2, 2);
+      Choice.Details := ADetails;
+    end;
     Choice.List := TListBox.Create(Choice.Dialog);
     Choice.List.Parent := Choice.Dialog;
     Choice.List.Align := alClient;
+    Choice.List.OnSelect := Choice.ListSelect;
+    Choice.Icons := AIcons;
     Choice.Names := AItems;
     Choice.Refill;
     Choice.List.OnDblClickItem := Choice.ItemDblClick;

@@ -608,6 +608,15 @@ begin
       Probe.Refill;
       Check('list filter', (ByPart = 1) and (Probe.List.Items.Count = 1) and (Probe.Shown[0] = 1),
         Format('%d %d', [ByPart, Probe.List.Items.Count]));
+      { the Component List's rows: each its icon, the chosen one's description under the list }
+      Probe.Detail := TLabel.Create(Probe.Dialog);
+      Probe.Detail.Parent := Probe.Dialog;
+      Probe.Icons := ['', 'palette.TButton', ''];
+      Probe.Details := ['first', 'second', 'third'];
+      Probe.Refill;
+      Check('list icon and description', (Probe.List.Items[0].IconName = 'palette.TButton') and
+        (Probe.Detail.Caption = 'second') and (Shell.Palette.IconSvgOf(Vcl.Buttons.TButton) <> ''),
+        Probe.List.Items[0].IconName + ' / ' + Probe.Detail.Caption);
     finally
       Probe.Dialog.Free;
       Probe.Free;

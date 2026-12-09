@@ -434,7 +434,7 @@ Arguments: `name: type`, `?` when optional.
 | `menu.addItem` | Add a command to a main menu | menu: string, command: string, after: string? |  |
 | `menu.context` | The context menu opened last: what it was opened on |  | context: string?, item: string?, file: string?, line: integer? |
 | `menu.contexts` | The context menus a command can be added to |  | contexts: array? |
-| `menu.hot` | The highlighted item of the open main or context menu (the innermost popup): its command, title, whether it opens a submenu; open: false when no menu is open. For tests that pick items with the real keyboard |  | open: boolean?, command: string?, title: string?, submenu: boolean? |
+| `menu.hot` | The highlighted item of the open main or context menu (the innermost popup): its command, title, whether it opens a submenu; open: false when no menu is open. bar: true when the main menu bar is in its keyboard mode (F10, Alt alone, Esc in a top menu) - no popup, menu (file, edit ...) and title the highlighted top menu. For tests that pick items with the real keyboard |  | open: boolean?, bar: boolean?, menu: string?, command: string?, title: string?, submenu: boolean? |
 | `menu.items` | A main menu's items: their command, title, whether they can run, whether they are checked (a toggle on); a submenu's items | menu: string | items: array? |
 | `menu.removeItem` | Take a command off the main menus, the context menus and the tool bar (those added by menu.addItem, menu.addContextItem, toolbar.addButton) | command: string |  |
 

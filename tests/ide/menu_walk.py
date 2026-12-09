@@ -202,8 +202,11 @@ def hot():
 
 
 def escape_menus():
-    for _ in range(4):
-        if not hot().get('open'):
+    """Esc until no menu is open - Esc in a top menu leaves the menu bar highlighted (its keyboard mode, as Windows'
+    menus), one more leaves it"""
+    for _ in range(5):
+        now = hot()
+        if not now.get('open') and not now.get('bar'):
             return
         key(0x1B)
         time.sleep(0.15)
@@ -214,8 +217,11 @@ def pick(menu_index, submenus, command):
     (menu.hot) - into submenus with Right - and Enter only on exactly the command wanted. Nothing is pressed blind:
     a menu that changed (a Reopen list filled, an item disabled) cannot make another command run"""
     VK_F10, VK_RIGHT, VK_DOWN, VK_RETURN = 0x79, 0x27, 0x28, 0x0D
+    # F10 highlights the first menu on the bar (it opens none, as Windows' menus); Right to the menu, Down opens it
     key(VK_F10)
     time.sleep(0.25)
+    if not hot().get('bar'):
+        raise Missed('F10 did not highlight the menu bar')
     for _ in range(menu_index):
         key(VK_RIGHT, True)
     key(VK_DOWN, True)

@@ -334,7 +334,7 @@ type
     function RemoveItem(const ACommand: WideString): Integer; safecall;
     { menu.items: A main menu's items: their command, title, whether they can run, whether they are checked (a toggle on); a submenu's items }
     function Items(const AMenu: WideString): WideString; safecall;
-    { menu.hot: The highlighted item of the open main or context menu (the innermost popup): its command, title, whether it opens a submenu; open: false when no menu is open. For tests that pick items with the real keyboard }
+    { menu.hot: The highlighted item of the open main or context menu (the innermost popup): its command, title, whether it opens a submenu; open: false when no menu is open. bar: true when the main menu bar is in its keyboard mode (F10, Alt alone, Esc in a top menu) - no popup, menu (file, edit ...) and title the highlighted top menu. For tests that pick items with the real keyboard }
     function Hot: WideString; safecall;
   end;
 

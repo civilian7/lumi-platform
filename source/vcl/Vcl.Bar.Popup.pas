@@ -68,6 +68,25 @@ var
   /// <summary>메뉴를 연 창 안 오버레이로 띄울지(기본 False — 제 창). 오버레이 경로는 남겨 두었다.</summary>
   GMenusInsideWindow: Boolean = False;
 
+  /// <summary>
+  ///   다음에 뜨는 팝업을 키보드로 열었다는 표시. 팝업은 뜰 때 이것을 보고 첫 항목을 강조한 뒤 지운다(윈도우 메뉴와
+  ///   같다 — 키보드로 열면 첫 항목, 마우스로 열면 강조 없음).
+  /// </summary>
+  /// <remarks>
+  ///   주의: 키보드로 여는 자리에서 세우고, 마우스로 여는 자리에서 지운다. 세운 뒤 팝업이 뜨지 않으면 남아 있다가
+  ///   다음 마우스 열기에서 지워진다.
+  /// </remarks>
+  GMenuOpenedByKey: Boolean;
+
+/// <summary>
+///   지금 눌려 있는 메뉴 키를 「이미 처리함」으로, 떼어진 키를 「안 눌림」으로 맞춘다.
+/// </summary>
+/// <remarks>
+///   주의: 새 메뉴 루프를 시작할 때 부른다. 메뉴를 연 키(F10 뒤 ↓, 닫은 Esc)를 아직 누르고 있으면, 키를 폴링하는
+///   루프가 그것을 막 눌린 키로 보고 한 번 더 처리한다. 자동반복 시각도 함께 정한다.
+/// </remarks>
+procedure SCMenuSyncKeyEdges;
+
 /// <summary>
 ///   열린 팝업이 모두 연 창 안의 오버레이로 떠 있는가(제 창 없이). 열린 것이 없으면 False.
 /// </summary>
@@ -230,6 +249,7 @@ type
     function OverlayShadow: Boolean; override;
   private
     procedure WMActivate(var AMsg: TWMActivate); message WM_ACTIVATE;
+    procedure WMMouseActivate(var AMsg: TWMMouseActivate); message WM_MOUSEACTIVATE;
     procedure WMDpiChanged(var AMsg: TWMDpi); message WM_DPICHANGED;
     procedure CMSCUIAExpand(var AMsg: TMessage); message CM_SCUIA_EXPAND;
   protected
@@ -355,6 +375,35 @@ end;
 function HasActivePopup: Boolean;
 begin
   Result := (GActivePopups <> nil) and (GActivePopups.Count > 0);
+end;
+
+{ 메뉴 루프가 보는 키 — 화살표·Enter·Home·End·Esc·F10·Alt·글자·숫자. }
+function IsMenuKey(AVK: Integer): Boolean;
+begin
+  case AVK of
+    VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_RETURN, VK_HOME, VK_END, VK_ESCAPE, VK_F10, VK_MENU,
+    Ord('A')..Ord('Z'), Ord('0')..Ord('9'):
+      Result := True;
+  else
+    Result := False;
+  end;
+end;
+
+procedure SCMenuSyncKeyEdges;
+begin
+  for var LVk := 0 to 255 do
+    if IsMenuKey(LVk) then
+    begin
+      if GetAsyncKeyState(LVk) >= 0 then
+        GMenuPolledKeyDown[LVk] := False
+      else if not GMenuPolledKeyDown[LVk] then
+      begin
+        { 주의: 자동반복 시각도 정한다 — 남은 옛 시각이 지나 있으면 아직 누르고 있는 화살표를 곧바로 「반복」으로 한 번
+          더 처리한다(F10 → ↓ 로 연 팝업이 둘째 항목에 가 있었다, SC) }
+        GMenuPolledKeyDown[LVk] := True;
+        GMenuKeyNextRepeat[LVk] := GetTickCount + 400;
+      end;
+    end;
 end;
 
 function ActivePopupHotItem: TObject;
@@ -585,7 +634,10 @@ begin
     Invalidate)이 창 전체를 다시 그릴 때마다 자식 영역까지 덮어 그려, 자식이 뒤늦게 스스로
     다시 그릴 때까지 깜빡인다. }
   AParams.Style := WS_POPUP or WS_CLIPCHILDREN;
-  AParams.ExStyle := WS_EX_TOPMOST or WS_EX_TOOLWINDOW;
+  { 주의: <b>활성화되지 않는 창</b>이다(윈도우 메뉴와 같다) — 메뉴가 떠 있는 동안에도 연 폼이 활성 창으로 남고,
+    포커스도 원래 컨트롤에 그대로 있다. 키는 루프가 스레드의 키 메시지로 읽으므로 포커스가 필요 없다. 얹은 컨트롤을
+    누를 때만 활성화를 허용한다(WMMouseActivate). }
+  AParams.ExStyle := WS_EX_TOPMOST or WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE;
   AParams.WindowClass.Style := AParams.WindowClass.Style or CS_DROPSHADOW;
 end;
 
@@ -1243,7 +1295,12 @@ var
       if IsSubmenu then
         ClosePopup
       else
+      begin
+        { 맨 위 팝업: 메뉴바 강조로 돌아간다 — 한 번 더 Esc 를 눌러야 메뉴를 나간다(윈도우 메뉴와 같다) }
+        if GActiveMenuBar <> nil then
+          GActiveMenuBar.ReturnToBar;
         CloseAllBarPopups;
+      end;
       Exit(True);
     end;
 
@@ -1317,17 +1374,29 @@ begin
 
   GActivePopups.Add(Self);
 
+  { 키보드로 열었으면 첫 항목을 강조한다(윈도우 메뉴와 같다) }
+  var LOpenedByKey := GMenuOpenedByKey;
+  GMenuOpenedByKey := False;
+  if LOpenedByKey then
+    for var LFirst := 0 to FItems.Count - 1 do
+      if FItems[LFirst].Visible and FItems[LFirst].Enabled and not FItems[LFirst].IsSeparator and
+        not FItems[LFirst].IsControl then
+      begin
+        SetHotIndex(LFirst);
+        Break;
+      end;
+
+  { 이 팝업을 연 키를 아직 누르고 있으면 루프가 그것을 새로 눌린 키로 보지 않게 한다 }
+  SCMenuSyncKeyEdges;
+
   { VCL Show 대신 Win32 직접 표시 — "Cannot change Visible" 재진입 방지.
-    SW_SHOW(활성) 로 표시 — NOACTIVATE 면 키보드 포커스가 없어 ←/→/↑/↓/Enter 의
-    WM_KEYDOWN 이 생성되지 않는다(특히 마우스로 연 경우 메인폼이 foreground 를 잃어
-    키 입력이 갈 곳이 없음; ESC 만 GetAsyncKeyState 폴링으로 동작). 활성 표시 +
-    SetForegroundWindow + SetFocus 로 팝업이 키보드 포커스를 확실히 갖게 한다.
+    주의: <b>활성화하지 않고</b> 띄운다(SW_SHOWNOACTIVATE) — 윈도우 메뉴처럼 연 폼이 활성 창으로 남고 포커스도
+    그대로다. 예전에는 SW_SHOW + SetForegroundWindow + SetFocus 로 팝업이 포커스를 가져가, 메뉴를 열 때마다 폼
+    캡션이 비활성으로 바뀌고 편집기 커서가 사라졌다. 키는 아래 루프가 스레드의 키 메시지로 읽고(포커스가 연 폼에
+    있으므로 이 스레드로 온다) 꺼내 버리므로 폼의 칸에 글자가 들어가지 않는다.
     주의: 창은 제 창으로 띄울 때만 만든다(아래) — 먼저 만들면 폼 안 오버레이로 띄울 수 없다. }
-  { 마우스로 메뉴바를 클릭해 연 경우 VCL 이 메뉴바에 마우스 캡처(SetCapture)를
-    걸어둔 상태다. 캡처가 살아있으면 아래 SetForegroundWindow/SetFocus 가 무효가
-    되어 팝업이 키보드 포커스를 받지 못한다(→ ←/→/↑/↓ 가 안 먹고 ESC 하드웨어
-    폴링만 동작). 캡처를 해제해 팝업이 포커스를 확보하게 한다. F10/Alt 경로엔
-    캡처가 없으므로 무해. }
+  { 마우스로 메뉴바를 클릭해 연 경우 메뉴바에 마우스 캡처가 걸려 있다 — 살아 있으면 팝업 위 클릭이 메뉴바로 간다.
+    해제한다. F10/Alt 경로엔 캡처가 없으므로 무해. }
   ReleaseCapture;
 
   { 연 창(포그라운드 폼) 안에 들어가면 그 폼의 오버레이로 띄운다 — GPUI 처럼 창 없이. 활성화가 옮겨 가지
@@ -1341,16 +1410,15 @@ begin
 
     { 등장 페이드 — 보이기 전에 투명하게 만들어 두어야 첫 프레임이 번쩍이지 않는다. }
     SCFadeInPopupPrepare(Self);
-    ShowWindow(Handle, SW_SHOW);
+    ShowWindow(Handle, SW_SHOWNOACTIVATE);
     Visible := True;
     SCFadeInPopupRun(Self);
-
-    SetForegroundWindow(Handle);
-    Winapi.Windows.SetFocus(Handle);
   end;
 
   var LMouseReleased := False;
-  var LEscWasUp := True;
+  { 우리가 앞일 때만 '다른 프로그램이 앞으로 왔다'를 본다 — 처음부터 뒤인 프로세스(무인 실행·API 로 연 메뉴)는
+    열자마자 닫혔다 }
+  var LWasForeground := MenuKeysAreOurs;
   try
     while Visible and not FClosing do
     begin
@@ -1430,6 +1498,16 @@ begin
       if Application.Terminated then
         Break;
 
+      { 다른 프로그램이 앞으로 오면 닫는다(윈도우 메뉴와 같다). 주의: 팝업이 활성 창이 아니므로 WA_INACTIVE 로는
+        알 수 없다 — 전경 창의 프로세스를 본다. 같은 프로세스의 창(얹은 컨트롤의 드롭다운 등)은 둔다. }
+      if MenuKeysAreOurs then
+        LWasForeground := True
+      else if LWasForeground and (GetForegroundWindow <> 0) then
+      begin
+        CloseAllBarPopups;
+        Break;
+      end;
+
       { 하위 메뉴 지연 — 위 FSubmenuDue 의 주의 }
       OpenSubmenuWhenDue;
       if not Visible or FClosing then
@@ -1446,21 +1524,23 @@ begin
         처리했다고 표시하고, 키를 뗄 때 푼다. }
       if not LKeysAsMessages and MenuKeysAreOurs and (GetAsyncKeyState(VK_ESCAPE) < 0) then
       begin
-        if LEscWasUp and not GMenuPolledKeyDown[VK_ESCAPE] then
+        if not GMenuPolledKeyDown[VK_ESCAPE] then
         begin
           GMenuPolledKeyDown[VK_ESCAPE] := True;
           if IsSubmenu then
             ClosePopup
           else
+          begin
+            { 맨 위 팝업: 메뉴바 강조로 돌아간다(위 MenuKeyMessage 와 같다) }
+            if GActiveMenuBar <> nil then
+              GActiveMenuBar.ReturnToBar;
             CloseAllBarPopups;
+          end;
           Break;
         end;
       end
       else
-      begin
-        LEscWasUp := True;
         GMenuPolledKeyDown[VK_ESCAPE] := False;
-      end;
 
       { 마우스 버튼 릴리스 감지 후부터 밖 클릭 체크 }
       if not LMouseReleased then
@@ -1962,6 +2042,7 @@ begin
 
     if LItem.HasChildren then
     begin
+      GMenuOpenedByKey := False;
       OpenSubmenu(LIndex);
       Exit;
     end;
@@ -2125,7 +2206,10 @@ begin
         if LItem.Enabled and not LItem.IsSeparator then
         begin
           if LItem.HasChildren then
-            OpenSubmenu(FHotIndex)
+          begin
+            GMenuOpenedByKey := True;
+            OpenSubmenu(FHotIndex);
+          end
           else
           begin
             { 팝업을 먼저 닫고 OnClick 실행 (모달 다이얼로그 데드락 방지) }
@@ -2160,6 +2244,7 @@ begin
     end;
   VK_RIGHT:
     begin
+      GMenuOpenedByKey := True;
       if (FHotIndex >= 0) and FItems[FHotIndex].HasChildren then
       begin
         // 현재 항목이 서브메뉴면 깊이 진입
@@ -2187,6 +2272,7 @@ begin
       if GActiveMenuBar <> nil then
       begin
         { 맨 위 팝업: 왼쪽 인접 탑 메뉴로 전환. }
+        GMenuOpenedByKey := True;
         GActiveMenuBar.OpenAdjacent(-1);
         CloseAllBarPopups;
       end
@@ -2234,6 +2320,7 @@ begin
               begin
                 SetHotIndex(J);
                 Invalidate;
+                GMenuOpenedByKey := True;
                 OpenSubmenu(J);
               end
               else
@@ -2406,7 +2493,10 @@ begin
     FSubmenuDue := 0;
   end;
   if (FPendingSubmenuIndex >= 0) and (FPendingSubmenuIndex = FHotIndex) then
+  begin
+    GMenuOpenedByKey := False;
     OpenSubmenu(FPendingSubmenuIndex);
+  end;
 end;
 
 procedure TPopupWindow.WMTimer(var AMsg: TWMTimer);
@@ -2418,7 +2508,10 @@ begin
     FSubMenuTimer := 0;
     FSubmenuDue := 0;
     if (FPendingSubmenuIndex >= 0) and (FPendingSubmenuIndex = FHotIndex) then
+    begin
+      GMenuOpenedByKey := False;
       OpenSubmenu(FPendingSubmenuIndex);
+    end;
   end
   else
   if AMsg.TimerID = 2 then
@@ -2487,9 +2580,27 @@ begin
   Invalidate;
 end;
 
+procedure TPopupWindow.WMMouseActivate(var AMsg: TWMMouseActivate);
+begin
+  { 메뉴 항목을 눌러도 활성화하지 않는다 — 연 폼이 활성 창으로 남는다.
+    주의: 얹은 컨트롤(검색 칸·콤보)을 누를 때만 활성화한다 — 글자를 받으려면 실제 포커스가 필요하다. }
+  var LPt: TPoint;
+  GetCursorPos(LPt);
+  var LHit := WindowFromPoint(LPt);
+  if (LHit <> 0) and (LHit <> Handle) and IsChild(Handle, LHit) then
+    AMsg.Result := MA_ACTIVATE
+  else
+    AMsg.Result := MA_NOACTIVATE;
+end;
+
 procedure TPopupWindow.WMActivate(var AMsg: TWMActivate);
 begin
   inherited;
+
+  { 얹은 컨트롤을 눌러 이 창이 활성화되면 연 폼의 캡션이 비활성으로 바뀐다 — 다시 활성으로 그리게 한다
+    (드롭다운이 열린 동안 주인 캡션을 유지하는 관용구) }
+  if (AMsg.Active <> WA_INACTIVE) and (GetWindow(Handle, GW_OWNER) <> 0) then
+    SendMessage(GetAncestor(GetWindow(Handle, GW_OWNER), GA_ROOTOWNER), WM_NCACTIVATE, 1, 0);
 
   if AMsg.Active = WA_INACTIVE then
   begin

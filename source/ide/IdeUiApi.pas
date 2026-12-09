@@ -270,7 +270,18 @@ begin
     procedure(ACall: TCommandCall)
     begin
       var Item := TMenuItem(ActivePopupHotItem);
-      if Item = nil then
+      { the menu bar's keyboard mode (F10, Alt alone, Esc in the top menu): no popup, a top menu highlighted }
+      if (Item = nil) and not HasActivePopup and Shell.Menu.KeyboardMode then
+      begin
+        var Top := Shell.Menu.KeyboardHotItem;
+        var TopId := '';
+        for var Index := 0 to High(MenuIds) do
+          if (Index < Shell.Menu.Items.Count) and (Shell.Menu.Items[Index] = Top) then
+            TopId := MenuIds[Index];
+        ACall.ResultDoc := JsonObjectOf(['open', False, 'bar', True, 'menu', TopId, 'title',
+          if Assigned(Top) then PlainCaption(Top.Caption) else '']);
+      end
+      else if Item = nil then
         ACall.ResultDoc := JsonObjectOf(['open', HasActivePopup])
       else
         ACall.ResultDoc := JsonObjectOf(['open', True, 'command', Item.Name, 'title', PlainCaption(Item.Caption),

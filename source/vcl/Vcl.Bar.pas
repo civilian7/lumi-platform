@@ -1544,6 +1544,9 @@ type
     FOpenIndex: Integer;
     FShowFocusRect: Boolean;
     FTrackingMenu: Boolean;
+    /// <summary>열린 메뉴가 닫히면 메뉴바 강조(키보드 모드)로 돌아간다 — 맨 위 팝업에서 Esc 를 눌렀다.</summary>
+    FReturnToBar: Boolean;
+    FKeyboardMode: Boolean;
 
     procedure DoItemLayout;
     procedure SetMaxWidth(AValue: Integer);
@@ -1552,7 +1555,23 @@ type
     procedure ShowOverflow;
     procedure SetShowFocusRect(AValue: Boolean);
     function  FindItemAt(AX, AY: Integer): Integer;
-    procedure OpenMenu(AIndex: Integer);
+    /// <summary>
+    ///   메뉴를 연다. <c>ABarMode</c> 면 팝업 없이 메뉴바만 강조한 키보드 모드로 시작한다(F10·Alt 단독).
+    /// </summary>
+    procedure OpenMenu(AIndex: Integer; ABarMode: Boolean = False);
+    /// <summary>
+    ///   메뉴바 키보드 모드 — 팝업 없이 항목을 강조하고 키를 읽는다. 열 항목의 번호를 돌려주고, 메뉴를 나가면 -1.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 메뉴바는 키보드 포커스를 받지 않으므로(누름이 포커스를 남긴다) 팝업 루프처럼 스레드의 키 메시지를 직접
+    ///   꺼내 읽고 버린다 — 포커스 컨트롤에 글자가 들어가지 않는다. 마우스 단추를 누르면 그 메시지를 남겨 두고
+    ///   나간다 — 누른 자리가 평소대로 처리한다.
+    /// </remarks>
+    function  TrackBarKeys(AIndex: Integer): Integer;
+    /// <summary>TrackBarKeys 의 키 읽기 — 열 항목의 번호, 나가면 -1.</summary>
+    function  ReadBarKeys: Integer;
+    /// <summary>키보드 강조를 옮긴다 — 강조 항목만 hot 으로 칠한다.</summary>
+    procedure SetKeyboardHot(AIndex: Integer);
     /// <summary>
     ///   강조 항목을 바꾼다. 마우스 이동뿐 아니라 <b>키보드 탐색</b>으로도 옮겨지므로,
     ///   대입 지점이 흩어지지 않도록 여기로 모은다(전환 시작도 여기서 한 번만 한다).
@@ -1648,6 +1667,16 @@ type
     ///   현재 열린 메뉴를 기준으로 ADelta(±1) 방향의 인접 메뉴를 FNextOpenIndex에 예약합니다.
     /// </summary>
     procedure OpenAdjacent(ADelta: Integer);
+    /// <summary>
+    ///   열린 메뉴가 닫히면 메뉴바 강조로 돌아가게 한다. 맨 위 팝업의 Esc 가 부른다.
+    /// </summary>
+    procedure ReturnToBar;
+    /// <summary>
+    ///   팝업 없이 메뉴바만 강조한 키보드 모드(F10·Alt 단독, 맨 위 팝업의 Esc 뒤)인가.
+    /// </summary>
+    function KeyboardMode: Boolean;
+    /// <summary>키보드 모드에서 강조한 최상위 항목, 아니면 nil(시험·진단용).</summary>
+    function KeyboardHotItem: TMenuItem;
     /// <summary>
     ///   항목 배치를 다시 계산하도록 표시하고 재도장합니다. 외부에서 최상위 항목의 Visible/
     ///   순서/개수를 바꾼 뒤(예: 문서 유무에 따른 '파일' 메뉴 스위칭) 호출해 숨긴 항목의 슬롯이
@@ -1932,6 +1961,9 @@ var
   GMenuKeyPopups: TList<TPopupMenu> = nil;
   { Alt 를 혼자 눌렀는지 — 다른 키·마우스가 끼면 풀린다. }
   GMenuKeyAltArmed: Boolean = False;
+  { 메뉴바 키보드 모드를 나가게 한 키(F10·Alt) — 그 키의 남은 메시지(자동반복·뗌)를 라우터가 다시 메뉴 켜기로 보거나
+    창에 보내지 않게(Alt 뗌이 DefWindowProc 의 시스템 메뉴로 가지 않게) 뗄 때까지 삼킨다. }
+  GMenuBarExitKey: Word = 0;
 
 function MenuKeyGetMsgProc(ACode: Integer; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
 begin
@@ -2211,6 +2243,19 @@ begin
   var LVk := Word(AMsg.wParam);
   var LDown := (AMsg.message = WM_KEYDOWN) or (AMsg.message = WM_SYSKEYDOWN);
 
+  if GMenuBarExitKey <> 0 then
+  begin
+    if LVk = GMenuBarExitKey then
+    begin
+      GMenuKeyAltArmed := False;
+      if not LDown then
+        GMenuBarExitKey := 0;
+      Exit(True);
+    end;
+    if GetKeyState(GMenuBarExitKey) >= 0 then
+      GMenuBarExitKey := 0;
+  end;
+
   if LVk = VK_MENU then
   begin
     if LDown then
@@ -2294,6 +2339,21 @@ begin
   var LItem := FindShortcutItem(LForm, AMsg.hwnd, LShortCut);
   if LItem = nil then
   begin
+    { Alt+글자: 단축키가 없으면 메뉴바의 그 니모닉 메뉴를 연다(윈도우 메뉴와 같다 — 단축키가 먼저).
+      주의: 이 프레임워크는 CM_DIALOGCHAR 를 폼 아래로 뿌리지 않는다 — 여기서 메뉴바에 보낸다. 없으면 캡션의 & 가
+      밑줄만 그리는 거짓 약속이었다(Alt+E 가 아무것도 열지 않았다). }
+    if LAlt and not LCtrl and (((LVk >= Ord('A')) and (LVk <= Ord('Z'))) or ((LVk >= Ord('0')) and (LVk <= Ord('9')))) then
+    begin
+      var LBar := FindKeyboardBar(LForm);
+      if (LBar <> nil) and LBar.Enabled and LBar.Visible then
+        for var I := 0 to LBar.FItems.Count - 1 do
+          if LBar.FItems[I].Visible and LBar.FItems[I].Enabled and
+            (GetCaptionAccelerator(LBar.FItems[I].Caption) = Char(LVk)) then
+          begin
+            PostMessage(LBar.Handle, CM_DIALOGCHAR, LVk, 0);
+            Exit(True);
+          end;
+    end;
     Exit;
   end;
 
@@ -2380,6 +2440,7 @@ begin
 
   if (LIndex >= 0) and (LIndex <> GActiveMenuBar.FOpenIndex) and GActiveMenuBar.FItems[LIndex].Enabled then
   begin
+    GMenuOpenedByKey := False;
     GActiveMenuBar.FNextOpenIndex := LIndex;
     Result := True;
   end;
@@ -6919,7 +6980,7 @@ begin
     OpenMenu(AIndex);
 end;
 
-procedure TMenuBar.OpenMenu(AIndex: Integer);
+procedure TMenuBar.OpenMenu(AIndex: Integer; ABarMode: Boolean);
 var
   LPt: TPoint;
   LItem: TMenuItem;
@@ -6939,8 +7000,21 @@ begin
   FTrackingMenu := True;
 
   try
-    while (AIndex >= 0) and (AIndex < FItems.Count) do
+    while True do
     begin
+      if ABarMode then
+      begin
+        ABarMode := False;
+        AIndex := TrackBarKeys(AIndex);
+        if AIndex < 0 then
+          Break;
+        GMenuOpenedByKey := True;
+      end;
+
+      if (AIndex < 0) or (AIndex >= FItems.Count) then
+        Break;
+
+      FReturnToBar := False;
       LItem := FItems[AIndex];
       if not LItem.HasChildren then
         Break;
@@ -6973,13 +7047,24 @@ begin
         FItems[FOpenIndex].State := [];
       end;
 
+      var LClosed := FOpenIndex;
       AIndex := FNextOpenIndex;
+      if (AIndex < 0) and FReturnToBar then
+      begin
+        { 맨 위 팝업에서 Esc — 닫은 메뉴 자리를 강조한 채 메뉴바 키보드 모드로 }
+        FReturnToBar := False;
+        ABarMode := True;
+        AIndex := LClosed;
+      end;
     end;
   finally
     GSCPopupTrackFunc := LSavedTrackFunc;
     GActiveMenuBar := nil;
     FOpenIndex := -1;
     FTrackingMenu := False;
+    FReturnToBar := False;
+    for var I := 0 to FItems.Count - 1 do
+      FItems[I].State := [];
 
     { 주의: 추적이 끝나면 <b>지금 커서 자리</b>로 hot 을 다시 잡는다. FHotIndex 를 그대로
       두면, 항목을 눌러 팝업이 닫힐 때 포인터는 이미 메뉴바를 떠나 있고(대개 그 자리에서
@@ -7128,7 +7213,10 @@ begin
 
     var LIndex := FindItemAt(AX, AY);
     if LIndex >= 0 then
+    begin
+      GMenuOpenedByKey := False;
       OpenMenu(LIndex);
+    end;
   end;
 end;
 
@@ -7189,6 +7277,7 @@ begin
 
     { 주의: 겹치는 글자가 있어도 첫 번째를 연다 — KeyDown 은 포커스를 쥔 채 같은 키를
       되풀이하는 상황이라 순환이 맞지만, Alt+글자는 한 번에 열려야 한다. }
+    GMenuOpenedByKey := True;
     OpenMenu(I);
     AMsg.Result := 1;
 
@@ -7221,21 +7310,169 @@ begin
     Exit;
   end;
 
-  SetHotIndex(LFirstIndex);
+  { 윈도우 메뉴와 같이 F10·Alt 단독은 첫 메뉴를 강조만 하고 펼치지 않는다. 메뉴바는 키보드 포커스를 받지 않으므로
+    키는 메뉴바 키보드 모드(TrackBarKeys)가 직접 읽는다. }
+  OpenMenu(LFirstIndex, True);
+end;
+
+procedure TMenuBar.ReturnToBar;
+begin
+  FReturnToBar := True;
+end;
+
+function TMenuBar.KeyboardMode: Boolean;
+begin
+  Result := FKeyboardMode;
+end;
+
+function TMenuBar.KeyboardHotItem: TMenuItem;
+begin
+  Result := nil;
+  if FKeyboardMode and (FHotIndex >= 0) and (FHotIndex < FItems.Count) then
+    Result := FItems[FHotIndex];
+end;
+
+procedure TMenuBar.SetKeyboardHot(AIndex: Integer);
+begin
+  SetHotIndex(AIndex);
   for var I := 0 to FItems.Count - 1 do
-  begin
-    if I = FHotIndex then
+    if I = AIndex then
       FItems[I].State := [bisHot]
     else
       FItems[I].State := [];
+  Invalidate;
+end;
+
+function TMenuBar.TrackBarKeys(AIndex: Integer): Integer;
+begin
+  Result := -1;
+  FOpenIndex := -1;
+  SetKeyboardHot(AIndex);
+  FKeyboardMode := True;
+  try
+    Result := ReadBarKeys;
+  finally
+    FKeyboardMode := False;
+  end;
+end;
+
+function TMenuBar.ReadBarKeys: Integer;
+
+  { ADelta 방향의 다음 고를 수 있는 항목. 끝에서는 반대쪽으로 돈다. }
+  function NextIndex(AFrom, ADelta: Integer): Integer;
+  begin
+    Result := AFrom;
+    for var LStep := 1 to FItems.Count do
+    begin
+      var LIdx := ((AFrom + ADelta * LStep) mod FItems.Count + FItems.Count) mod FItems.Count;
+      if FItems[LIdx].Visible and FItems[LIdx].Enabled then
+        Exit(LIdx);
+    end;
   end;
 
-  Invalidate;
+  { 글자·숫자 키에 니모닉이 맞는 항목, 없으면 -1 }
+  function MnemonicIndex(AVk: Word): Integer;
+  begin
+    for var I := 0 to FItems.Count - 1 do
+      if FItems[I].Visible and FItems[I].Enabled and (GetCaptionAccelerator(FItems[I].Caption) = Char(AVk)) then
+        Exit(I);
+    Result := -1;
+  end;
 
-  { 메뉴바는 캡션바 자식이라 실제 키보드 포커스를 받지 못한다. 따라서 F10 으로
-    활성화하면 첫 메뉴를 바로 펼쳐, 팝업의 모달 루프(키 직접 처리)가 ←/→/↑/↓/
-    Enter/Esc 를 받게 한다. OpenMenu 의 while 루프가 ←/→ 인접 전환을 이어 처리. }
-  OpenMenu(LFirstIndex);
+begin
+  Result := -1;
+  var LWasForeground := False;
+  while not Application.Terminated do
+  begin
+    { 다른 프로그램이 앞으로 오면 나간다(팝업 루프와 같다 — 우리가 앞이었을 때만) }
+    var LFgPid: DWORD := 0;
+    var LFg := GetForegroundWindow;
+    if LFg <> 0 then
+      GetWindowThreadProcessId(LFg, LFgPid);
+    if (LFg <> 0) and (LFgPid = GetCurrentProcessId) then
+      LWasForeground := True
+    else if LWasForeground and (LFg <> 0) then
+      Exit;
+
+    var LMsg: TMsg;
+    if not PeekMessage(LMsg, 0, 0, 0, PM_NOREMOVE) then
+    begin
+      Sleep(10);
+      { 다른 스레드의 Synchronize 가 기다리지 않게(팝업 루프와 같다) }
+      CheckSynchronize;
+      Continue;
+    end;
+
+    case LMsg.message of
+      WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN, WM_NCLBUTTONDOWN, WM_NCRBUTTONDOWN, WM_NCMBUTTONDOWN:
+        { 누른 자리가 평소대로 처리하게 메시지를 남겨 두고 나간다 }
+        Exit;
+    end;
+
+    { 주의: 엿본 메시지를 거르지 않고 꺼낸다(맨 앞의 것 = 방금 엿본 것). 창·종류로 걸러 지우는 PeekMessage 가 키
+      메시지를 지우지 못하고 False 를 낸 채 위의 것을 다시 처리해, 화살표 한 번에 두 칸씩 움직였다 }
+    if not PeekMessage(LMsg, 0, 0, 0, PM_REMOVE) then
+      Continue;
+    case LMsg.message of
+      WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN, WM_NCLBUTTONDOWN, WM_NCRBUTTONDOWN, WM_NCMBUTTONDOWN:
+        begin
+          { 엿본 뒤에 들어온 누름: 평소대로 보내고 나간다 }
+          TranslateMessage(LMsg);
+          DispatchMessage(LMsg);
+          Exit;
+        end;
+    end;
+    if LMsg.message = WM_QUIT then
+    begin
+      PostQuitMessage(Integer(LMsg.wParam));
+      Exit;
+    end;
+
+    { 키 메시지는 여기서 읽고 버린다 — 보내면 포커스 컨트롤에 글자가 들어간다 }
+    if (LMsg.message < WM_KEYFIRST) or (LMsg.message > WM_KEYLAST) then
+    begin
+      TranslateMessage(LMsg);
+      DispatchMessage(LMsg);
+      Continue;
+    end;
+
+    if (LMsg.message <> WM_KEYDOWN) and (LMsg.message <> WM_SYSKEYDOWN) then
+      Continue;
+
+    var LVk := Word(LMsg.wParam);
+    { IME 가 켜져 있으면 글자가 VK_PROCESSKEY 로 온다 — 스캔 코드로 키를 찾는다 }
+    if LVk = VK_PROCESSKEY then
+      LVk := Word(MapVirtualKeyW(Cardinal((LMsg.lParam shr 16) and $FF), MAPVK_VSC_TO_VK));
+    var LRepeat := (LMsg.lParam and (1 shl 30)) <> 0;
+
+    case LVk of
+      VK_LEFT:
+        SetKeyboardHot(NextIndex(FHotIndex, -1));
+      VK_RIGHT:
+        SetKeyboardHot(NextIndex(FHotIndex, 1));
+    else
+      { 화살표 말고는 누른 채 반복되는 것을 새 누름으로 보지 않는다(이 모드를 켠 F10 의 자동반복도) }
+      if LRepeat then
+        Continue;
+      case LVk of
+        VK_ESCAPE:
+          Exit;
+        VK_F10, VK_MENU:
+          begin
+            GMenuBarExitKey := LVk;
+            Exit;
+          end;
+        VK_DOWN, VK_UP, VK_RETURN:
+          Exit(FHotIndex);
+        Ord('A')..Ord('Z'), Ord('0')..Ord('9'):
+          begin
+            var LMnemonic := MnemonicIndex(LVk);
+            if LMnemonic >= 0 then
+              Exit(LMnemonic);
+          end;
+      end;
+    end;
+  end;
 end;
 
 procedure TMenuBar.OpenAdjacent(ADelta: Integer);
@@ -7351,6 +7588,7 @@ begin
     begin
       if FHotIndex >= 0 then
       begin
+        GMenuOpenedByKey := True;
         OpenMenu(FHotIndex);
         AKey := 0;
       end;
@@ -7395,6 +7633,7 @@ begin
 
             if GetCaptionAccelerator(FItems[I].Caption) = LCh then
             begin
+              GMenuOpenedByKey := True;
               OpenMenu(I);
               AKey := 0;
               Break;

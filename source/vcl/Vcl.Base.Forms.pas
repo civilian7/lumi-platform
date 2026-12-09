@@ -966,7 +966,9 @@ begin
     R.Top := 0;
     SetWindowPos(FHandle, 0, 0, 0, 0, 0, SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
   end;
-  SetWindowPos(FHandle, 0, 0, 0, R.Right - R.Left, R.Bottom - R.Top, SWP_NOMOVE or SWP_NOZORDER);
+  { the size only: making the window does not activate it (Show does, by its ShowWindow) - a window that must not
+    take the activation (a menu: WS_EX_NOACTIVATE) was made active here }
+  SetWindowPos(FHandle, 0, 0, 0, R.Right - R.Left, R.Bottom - R.Top, SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
   { a place set before the window existed (a popup at the item it opens from):
     Left and Top are screen pixels, as a VCL form's; 0, 0 leaves it to Windows }
   if (Left <> 0) or (Top <> 0) then

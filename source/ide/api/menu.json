@@ -117,12 +117,18 @@
       }
     },
     "menu.hot": {
-      "description": "The highlighted item of the open main or context menu (the innermost popup): its command, title, whether it opens a submenu; open: false when no menu is open. For tests that pick items with the real keyboard",
+      "description": "The highlighted item of the open main or context menu (the innermost popup): its command, title, whether it opens a submenu; open: false when no menu is open. bar: true when the main menu bar is in its keyboard mode (F10, Alt alone, Esc in a top menu) - no popup, menu (file, edit ...) and title the highlighted top menu. For tests that pick items with the real keyboard",
       "result": {
         "type": "object",
         "properties": {
           "open": {
             "type": "boolean"
+          },
+          "bar": {
+            "type": "boolean"
+          },
+          "menu": {
+            "type": "string"
           },
           "command": {
             "type": "string"

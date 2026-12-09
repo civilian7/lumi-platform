@@ -4490,6 +4490,19 @@ begin
     var SentCommand := Shell.Debugging.BreakpointCommand('menu-test.pas|3');
     Check('breakpoint properties: sent', SentCommand.Contains('"passCount":3') and SentCommand.Contains('"break":false') and
       SentCommand.Contains('"log":"here"') and SentCommand.Contains('"eval":"Count"') and SentCommand.Contains('"condition":"Count > 1"'), SentCommand);
+    { Delphi's address breakpoint: its key next to the lines', the debugger's commands for it, its row in the list }
+    var AddressKey := Shell.Debugging.AddressKey('$1000016A0');
+    Shell.Debugging.DebugBreakpoints.Add(AddressKey);
+    Shell.Debugging.BreakpointConditions.Values[AddressKey] := 'Count > 1';
+    Shell.Debugging.RefreshBreakpointList;
+    var AddressRow := Shell.Debugging.BreakpointList.Items[Shell.Debugging.DebugBreakpoints.IndexOf(AddressKey)].Caption;
+    var AddressSent := Shell.Debugging.BreakpointCommand(AddressKey);
+    var AddressCleared := Shell.Debugging.ClearCommand(AddressKey);
+    Shell.Debugging.DeleteBreakpoints([AddressKey]);
+    Check('address breakpoint', (AddressKey = '@$00000001000016A0|0') and (Shell.Debugging.AddressKey('nowhere') = '') and
+      AddressSent.StartsWith('{"cmd":"breakAddress","address":"$00000001000016A0"') and AddressSent.Contains('"condition":"Count > 1"') and
+      (AddressCleared = '{"cmd":"clearAddress","address":"$00000001000016A0"}') and AddressRow.Contains('$00000001000016A0') and
+      (Shell.Debugging.DebugBreakpoints.IndexOf(AddressKey) < 0), AddressSent + ' / ' + AddressCleared + ' / ' + AddressRow);
     Shell.Debugging.SetBreakpointGroupEnabled('G1', False);
     var GroupOff := not Shell.Debugging.BreakpointEnabled('menu-test.pas|3');
     Shell.Debugging.SetBreakpointGroupEnabled('g1', True);

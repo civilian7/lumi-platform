@@ -625,7 +625,7 @@ const
     (Level: 1; Id: 'run.addWatch'; Title: @SCmdRunAddWatch; Shortcut: 'Ctrl+F5'; IsMenu: False; When: ''),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False; When: ''),
     (Level: 1; Id: 'run.addBreakpoint'; Title: @SCmdRunAddBreakpoint; Shortcut: ''; IsMenu: True; When: ''),
-    (Level: 2; Id: 'run.addBreakpoint.source'; Title: @SCmdRunAddBreakpointSource; Shortcut: ''; IsMenu: False; When: 'code'),
+    (Level: 2; Id: 'run.addBreakpoint.source'; Title: @SCmdRunAddBreakpointSource; Shortcut: ''; IsMenu: False; When: ''),
     (Level: 2; Id: 'run.addBreakpoint.address'; Title: @SCmdRunAddBreakpointAddress; Shortcut: ''; IsMenu: False; When: 'debugging'),
     (Level: 2; Id: 'run.addBreakpoint.data'; Title: @SCmdRunAddBreakpointData; Shortcut: ''; IsMenu: False; When: 'debugging'),
     (Level: 2; Id: 'run.addBreakpoint.module'; Title: @SCmdRunAddBreakpointModule; Shortcut: ''; IsMenu: False; When: ''),

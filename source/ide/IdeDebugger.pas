@@ -14,6 +14,9 @@ uses
 {$ENDREGION}
 
 type
+  { what the breakpoint dialog's top line is: the place shown, or one to fill in (Add Breakpoint) }
+  TBreakpointPlace = (bpShown, bpSource, bpAddress);
+
   TIdeDebugger = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
@@ -152,14 +155,25 @@ type
     function DebugMembers(const AExpression: string): TJsonObject;
     function WatchIndexOf(ANode: TTreeNode): Integer;
     function BreakpointCommand(const AKey: string): string;
+    { the debugger's command that takes the breakpoint off (a line's, an address's) }
+    function ClearCommand(const AKey: string): string;
+    { Delphi's address breakpoint: its key in DebugBreakpoints ('@$<16 hex digits>|0', next to the lines'
+      'file|line'); '' when AText is not an address ("$..." or decimal) }
+    function AddressKey(const AText: string): string;
+    function IsAddressKey(const AKey: string): Boolean;
+    { Run > Add Breakpoint > Source / Address: the properties dialog with the place to fill in (the caret's file and
+      line, the address typed); True when one was added }
+    function AddBreakpointDialog(AAddress: Boolean): Boolean;
     procedure RefreshBreakpointList;
     procedure BreakpointDblClick(ASender: TObject; AIndex: Integer);
     { the CPU window from the debugger's cpu event: registers two a line, the code bytes at RIP, the stack }
     procedure FillCpu(AEvent: TJsonObject);
     { a breakpoint's properties (Delphi's): its extras' object (the caller frees it), one of them set }
     function BreakpointExtra(const AKey: string): TJsonObject;
-    { the breakpoint properties dialog: condition, pass count, group, break, log message, eval expression }
-    function BreakpointPropertiesDialog(const AKey: string): Boolean;
+    { the breakpoint properties dialog: condition, pass count, group, break, log message, eval expression.
+      APlace: the place shown (bpShown) or filled in - a file and a line, or an address; AKey the breakpoint's key
+      then (its default place in, the one chosen out) }
+    function BreakpointPropertiesDialog(var AKey: string; APlace: TBreakpointPlace = bpShown): Boolean;
     { the breakpoints of a group, all on or off (Delphi's Enable Group / Disable Group) }
     procedure SetBreakpointGroupEnabled(const AGroup: string; AEnabled: Boolean);
     { a module load breakpoint on or off (the debugger told when it runs) }
@@ -177,7 +191,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.UITypes, System.RegularExpressions, Win32.System.Threading, Vcl.Events, Vcl.Memo, Vcl.Edit, Vcl.Samples.Spin, Vcl.Labels, Vcl.CheckControls, System.Lang,
+  System.UITypes, System.Math, System.RegularExpressions, Win32.System.Threading, Vcl.Events, Vcl.Memo, Vcl.Edit, Vcl.Samples.Spin, Vcl.Labels, Vcl.CheckControls, System.Lang,
   Vcl.InputDialog, Vcl.Buttons, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -1105,10 +1119,38 @@ begin
 end;
 
 { the debugger's break command for "file|line" (with its condition) }
+function TIdeDebugger.IsAddressKey(const AKey: string): Boolean;
+begin
+  Result := AKey.StartsWith('@');
+end;
+
+function TIdeDebugger.AddressKey(const AText: string): string;
+begin
+  var Address: UInt64;
+  if not TryStrToUInt64(Trim(AText), Address) or (Address = 0) then
+    Exit('');
+
+  Result := '@$' + IntToHex(Address, 16) + '|0';
+end;
+
+function TIdeDebugger.ClearCommand(const AKey: string): string;
+begin
+  var Bar := Pos('|', AKey);
+  if IsAddressKey(AKey) then
+    Result := '{"cmd":"clearAddress","address":' + JsonQuote(Copy(AKey, 2, Bar - 2)) + '}'
+  else
+    Result := '{"cmd":"clear","file":' + JsonQuote(ExtractFileName(Copy(AKey, 1, Bar - 1))) + ',"line":' +
+      Copy(AKey, Bar + 1, MaxInt) + '}';
+end;
+
 function TIdeDebugger.BreakpointCommand(const AKey: string): string;
 begin
   var Bar := Pos('|', AKey);
-  Result := '{"cmd":"break","file":' + JsonQuote(ExtractFileName(Copy(AKey, 1, Bar - 1))) + ',"line":' + Copy(AKey, Bar + 1, MaxInt);
+  if IsAddressKey(AKey) then
+    Result := '{"cmd":"breakAddress","address":' + JsonQuote(Copy(AKey, 2, Bar - 2))
+  else
+    Result := '{"cmd":"break","file":' + JsonQuote(ExtractFileName(Copy(AKey, 1, Bar - 1))) + ',"line":' +
+      Copy(AKey, Bar + 1, MaxInt);
   var Condition := BreakpointConditions.Values[AKey];
   if Condition <> '' then
     Result := Result + ',"condition":' + JsonQuote(Condition);
@@ -1143,12 +1185,10 @@ begin
     DisabledBreakpoints.Add(AKey);
   if DebugRunning then
   begin
-    var Bar := Pos('|', AKey);
     if AEnabled then
       DebugSend(BreakpointCommand(AKey))
     else
-      DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(Copy(AKey, 1, Bar - 1))) + ',"line":' +
-        Copy(AKey, Bar + 1, MaxInt) + '}');
+      DebugSend(ClearCommand(AKey));
   end;
   RefreshBreakpointList;
   for var Index := 0 to Shell.Tabs.PageCount - 1 do
@@ -1175,11 +1215,7 @@ begin
     BreakpointConditions.Values[Key] := '';
     BreakpointExtras.Values[Key] := '';
     if DebugRunning then
-    begin
-      var Bar := Pos('|', Key);
-      DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(Copy(Key, 1, Bar - 1))) + ',"line":' +
-        Copy(Key, Bar + 1, MaxInt) + '}');
-    end;
+      DebugSend(ClearCommand(Key));
   end;
   RefreshBreakpointList;
   { the gutter marks }
@@ -1200,7 +1236,8 @@ begin
     for var Key in DebugBreakpoints do
     begin
       var Bar := Pos('|', Key);
-      var Text := Format('%s(%s)', [ExtractFileName(Copy(Key, 1, Bar - 1)), Copy(Key, Bar + 1, MaxInt)]);
+      var Text := if IsAddressKey(Key) then SRes(@SBreakpointAddress) + ' ' + Copy(Key, 2, Bar - 2)
+        else Format('%s(%s)', [ExtractFileName(Copy(Key, 1, Bar - 1)), Copy(Key, Bar + 1, MaxInt)]);
       var Condition := BreakpointConditions.Values[Key];
       if Condition <> '' then
         Text := Text + '   ' + Condition;
@@ -1237,8 +1274,7 @@ begin
     Exit;
   if DebugRunning then
   begin
-    var Bar := Pos('|', Key);
-    DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(Copy(Key, 1, Bar - 1))) + ',"line":' + Copy(Key, Bar + 1, MaxInt) + '}');
+    DebugSend(ClearCommand(Key));
     DebugSend(BreakpointCommand(Key));
   end;
   RefreshBreakpointList;
@@ -1251,17 +1287,41 @@ begin
     Result := TJsonObject.Create;
 end;
 
-function TIdeDebugger.BreakpointPropertiesDialog(const AKey: string): Boolean;
+function TIdeDebugger.AddBreakpointDialog(AAddress: Boolean): Boolean;
+begin
+  { the caret's file and line to start from (an address: none) }
+  var Key := '';
+  if not AAddress and Assigned(Shell.ActiveEditor) and Assigned(Shell.Tabs.ActivePage) then
+    { as the file is named (the dialog shows it; the key it makes is lower case) }
+    Key := Shell.Tabs.ActivePage.Hint + '|' + IntToStr(Shell.ActiveEditor.TextPosition.Line + 1);
+  Result := BreakpointPropertiesDialog(Key, if AAddress then bpAddress else bpSource);
+  if not Result then
+    Exit;
+
+  if DebugRunning then
+  begin
+    DebugSend(ClearCommand(Key));
+    DebugSend(BreakpointCommand(Key));
+  end;
+  RefreshBreakpointList;
+
+  if not AAddress then
+  begin
+    var Editor := Shell.EditorForFile(Copy(Key, 1, Pos('|', Key) - 1));
+    if Assigned(Editor) then
+      Editor.Invalidate;
+  end;
+end;
+
+function TIdeDebugger.BreakpointPropertiesDialog(var AKey: string; APlace: TBreakpointPlace): Boolean;
 begin
   Result := False;
   var Extra := BreakpointExtra(AKey);
-  var Dialog := Shell.ModalDialog(SRes(@SBreakpointProperties), 460, 410);
+  var Dialog := Shell.ModalDialog(if APlace = bpShown then SRes(@SBreakpointProperties)
+    else if APlace = bpSource then PlainCaption(SRes(@SCmdRunAddBreakpointSource))
+    else PlainCaption(SRes(@SCmdRunAddBreakpointAddress)), 460, if APlace = bpShown then 410 else 450);
   try
     var Bar := Pos('|', AKey);
-    var Place := TLabel.Create(Dialog);
-    Place.Parent := Dialog;
-    Place.Caption := Format('%s(%s)', [ExtractFileName(Copy(AKey, 1, Bar - 1)), Copy(AKey, Bar + 1, MaxInt)]);
-    Place.SetBounds(16, 12, 420, 20);
     var Top := 40;
     var AddEdit := function(const ACaption, AText: string): TEdit
       begin
@@ -1275,6 +1335,40 @@ begin
         Result.SetBounds(140, Top, 296, 28);
         Top := Top + 38;
       end;
+    { the place: shown, or filled in (a file and a line; an address) }
+    var FileBox: TEdit := nil;
+    var LineBox: TSpinEdit := nil;
+    var AddressBox: TEdit := nil;
+    if APlace = bpShown then
+    begin
+      var Place := TLabel.Create(Dialog);
+      Place.Parent := Dialog;
+      Place.Caption := if IsAddressKey(AKey) then SRes(@SBreakpointAddress) + ' ' + Copy(AKey, 2, Bar - 2)
+        else Format('%s(%s)', [ExtractFileName(Copy(AKey, 1, Bar - 1)), Copy(AKey, Bar + 1, MaxInt)]);
+      Place.SetBounds(16, 12, 420, 20);
+    end
+    else
+    begin
+      Top := 12;
+      if APlace = bpSource then
+      begin
+        FileBox := AddEdit(SRes(@SBreakpointFileName), Copy(AKey, 1, Bar - 1));
+        var LineLabel := TLabel.Create(Dialog);
+        LineLabel.Parent := Dialog;
+        LineLabel.Caption := SRes(@SBreakpointLine);
+        LineLabel.SetBounds(16, Top + 4, 120, 20);
+        LineBox := TSpinEdit.Create(Dialog);
+        LineBox.Parent := Dialog;
+        LineBox.Min := 1;
+        LineBox.Max := 10000000;
+        LineBox.Value := Max(1, StrToIntDef(Copy(AKey, Bar + 1, MaxInt), 1));
+        LineBox.SetBounds(140, Top, 120, 28);
+        Top := Top + 38;
+      end
+      else
+        AddressBox := AddEdit(SRes(@SBreakpointAddress), '$');
+      Top := Top + 8;
+    end;
     var ConditionBox := AddEdit(SRes(@SPromptCondition), BreakpointConditions.Values[AKey]);
     var PassLabel := TLabel.Create(Dialog);
     PassLabel.Parent := Dialog;
@@ -1299,6 +1393,18 @@ begin
     Shell.DialogButtons(Dialog);
     if Dialog.ShowModal <> mrOk then
       Exit;
+
+    { a new one: its key from the place filled in (nothing added when it is not a place) }
+    if APlace <> bpShown then
+    begin
+      AKey := if APlace = bpSource then
+        (if Trim(FileBox.Text) = '' then '' else LowerCase(Trim(FileBox.Text)) + '|' + IntToStr(Round(LineBox.Value)))
+        else AddressKey(AddressBox.Text);
+      if AKey = '' then
+        Exit;
+      if DebugBreakpoints.IndexOf(AKey) < 0 then
+        DebugBreakpoints.Add(AKey);
+    end;
     BreakpointConditions.Values[AKey] := Trim(ConditionBox.Text);
     var Changed := TJsonObject.Create;
     try

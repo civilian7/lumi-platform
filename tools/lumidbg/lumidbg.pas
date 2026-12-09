@@ -18,6 +18,8 @@
             {"cmd":"call","routine":"Twice","args":[21],"id":..} (a routine of the program run on the stopped thread;
             "address" instead of "routine"; "timeout" ms, 5000) -> {"event":"call","ok":..,"result":..,"rax":..}
             {"cmd":"break","file":..,"line":..,"condition":"Count > 2"}  {"cmd":"pause"}  {"cmd":"stop"}
+            {"cmd":"breakAddress","address":"$1000016A0"} (an address breakpoint: the same properties as a line's)
+            -> {"event":"breakpoint","address":..,"file":..,"line":..,"verified":..}  {"cmd":"clearAddress","address":..}
   Events:   {"event":"breakpoint","file":..,"line":..,"verified":true}  {"event":"stopped","reason":..,"file":..,
             "line":..}  {"event":"stack","frames":[{"file":..,"line":..,"address":..}]}  {"event":"exception",
             "code":..,"address":..}  {"event":"output","text":..}  {"event":"exited","code":..}  {"event":"error",..}
@@ -478,6 +480,44 @@ begin
   var Breakpoint := Breakpoints[Index];
   Breakpoint.RunTo := True;
   Breakpoints[Index] := Breakpoint;
+end;
+
+{ Delphi's address breakpoint: int3 at a code address (a process address, "$..." or decimal), its line when the
+  line table knows it; verified False when the address cannot be read }
+procedure SetAddressBreakpoint(AAddress: UInt64; const ACondition: string; APassCount: Integer; ANoBreak: Boolean;
+  const ALog, AEval: string);
+begin
+  var Probe: Byte;
+  var Readable := ReadMemory(AAddress, @Probe, 1);
+  var FileName := '';
+  var Line := 0;
+  if Readable then
+  begin
+    if not Lines.LineOf(UInt64(Int64(AAddress) - LoadOffset), FileName, Line) then
+    begin
+      FileName := '';
+      Line := 0;
+    end;
+    Arm(AAddress, FileName, Line, False);
+    var Index := BreakpointAt(AAddress);
+    var Breakpoint := Breakpoints[Index];
+    Breakpoint.Condition := ACondition;
+    Breakpoint.PassCount := APassCount;
+    Breakpoint.Hits := 0;
+    Breakpoint.NoBreak := ANoBreak;
+    Breakpoint.LogText := ALog;
+    Breakpoint.EvalText := AEval;
+    Breakpoints[Index] := Breakpoint;
+  end;
+  Emit(JsonObjectOf(['event', 'breakpoint', 'address', '$' + IntToHex(AAddress, 16), 'file', FileName, 'line', Line,
+    'verified', Readable]));
+end;
+
+procedure ClearAddressBreakpoint(AAddress: UInt64);
+begin
+  var Index := BreakpointAt(AAddress);
+  if (Index >= 0) and not Breakpoints[Index].Temporary then
+    Disarm(Index);
 end;
 
 procedure ClearBreakpoint(const AFile: string; ALine: Integer);
@@ -1890,6 +1930,17 @@ begin
         RequestedBreaks.Values[LowerCase(ExtractFileName(Command.S['file'])) + '|' + IntToStr(Command.I['line'])] := Asked;
         BreakpointElsewhere(Asked, '', 0);
       end;
+    end
+    else if (Name = 'breakAddress') or (Name = 'clearAddress') then
+    begin
+      var Address: UInt64;
+      if not TryStrToUInt64(Command.S['address'], Address) or (Address = 0) then
+        EmitError(Name + ': an address ("$..." or decimal)')
+      else if Name = 'breakAddress' then
+        SetAddressBreakpoint(Address, Command.S['condition'], Command.I['passCount'],
+          not (not Command.Contains('break') or Command.B['break']), Command.S['log'], Command.S['eval'])
+      else
+        ClearAddressBreakpoint(Address);
     end
     else if Name = 'set' then
     begin

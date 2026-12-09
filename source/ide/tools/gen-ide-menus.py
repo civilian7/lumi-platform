@@ -317,7 +317,7 @@ run|실행(&R)|&Run|
   run.addWatch|조사식 추가(&W)...|Add &Watch...|Ctrl+F5
   -
   run.addBreakpoint|중단점 추가(&B)|Add &Breakpoint|
-    run.addBreakpoint.source|소스 중단점(&S)...|&Source Breakpoint...||code
+    run.addBreakpoint.source|소스 중단점(&S)...|&Source Breakpoint...|
     run.addBreakpoint.address|주소 중단점(&A)...|&Address Breakpoint...||debugging
     run.addBreakpoint.data|데이터 중단점(&D)...|&Data Breakpoint...||debugging
     run.addBreakpoint.module|모듈 로드 중단점(&M)...|&Module Load Breakpoint...|

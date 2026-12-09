@@ -281,6 +281,25 @@ send({'cmd': 'out'})
 returned = wait('stopped')
 check(returned and returned.get('file', '').endswith('Debuggee.pas') and returned.get('line') in (27, 28), 'debugger: runs until the routine returns',
       returned)
+# an address breakpoint (Delphi's): line 30's code address - the line table's plus the load offset the first stop
+# shows (line 18's address there against the table's) - stops there; cleared, it is gone
+def table_address(line):
+    told = subprocess.run([str(ROOT / 'bin' / 'lumidbg.exe'), 'lines', str(EXE), 'Debuggee.pas:%d' % line],
+                          capture_output=True, text=True).stdout
+    return int(json.loads(told)['addresses'][0].lstrip('$'), 16)
+offset = int((stop or {}).get('address', '$0').lstrip('$'), 16) - table_address(18)
+line30 = table_address(30) + offset
+send({'cmd': 'breakAddress', 'address': '$%X' % line30})
+address_set = wait('breakpoint')
+send({'cmd': 'continue'})
+address_stop = wait('stopped')
+send({'cmd': 'clearAddress', 'address': '$%X' % line30})
+send({'cmd': 'breakAddress', 'address': 'nowhere'})
+address_refused = wait('error')
+check(address_set and address_set.get('verified') and address_set.get('line') == 30 and address_stop and
+      address_stop.get('reason') == 'breakpoint' and address_stop.get('line') == 30 and address_refused and
+      'an address' in address_refused.get('message', ''), 'debugger: an address breakpoint',
+      (address_set, address_stop, address_refused))
 # a call past its time limit: it ends when the program runs on (its late answer), the program as before
 send({'cmd': 'call', 'routine': 'Slow', 'args': [2000], 'timeout': 300, 'id': 'slow'})
 slow = wait('call')

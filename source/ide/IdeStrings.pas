@@ -617,6 +617,9 @@ resourcestring
   SBreakpointBreak = '멈춤';
   SBreakpointLogMessage = '메시지 기록';
   SBreakpointEvalExpression = '식 평가';
+  SBreakpointFileName = '파일 이름';
+  SBreakpointLine = '줄 번호';
+  SBreakpointAddress = '주소';
   SMenuEnableGroup = '그룹 켜기(&G)';
   SMenuDisableGroup = '그룹 끄기(&R)';
   SModuleBreakOnLoad = '로드 시 중단(&B)';
@@ -807,7 +810,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..772] of TResStringItem = (
+  IdeStringItems: array[0..775] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1407,6 +1410,9 @@ const
     (Res: @SCallStackViewLocals; Name: 'SCallStackViewLocals'),
     (Res: @SBreakpointProperties; Name: 'SBreakpointProperties'),
     (Res: @SBreakpointPassCount; Name: 'SBreakpointPassCount'),
+    (Res: @SBreakpointFileName; Name: 'SBreakpointFileName'),
+    (Res: @SBreakpointLine; Name: 'SBreakpointLine'),
+    (Res: @SBreakpointAddress; Name: 'SBreakpointAddress'),
     (Res: @SBreakpointGroup; Name: 'SBreakpointGroup'),
     (Res: @SBreakpointBreak; Name: 'SBreakpointBreak'),
     (Res: @SBreakpointLogMessage; Name: 'SBreakpointLogMessage'),

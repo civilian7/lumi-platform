@@ -3924,6 +3924,10 @@ begin
       Debugging.SetModuleBreakpoint(Module, True);
   end);
 
+  { Delphi's Add Source Breakpoint / Add Address Breakpoint: the properties dialog with the place to fill in }
+  Router.Route('run.addBreakpoint.source', procedure begin Debugging.AddBreakpointDialog(False); end);
+  Router.Route('run.addBreakpoint.address', procedure begin Debugging.AddBreakpointDialog(True); end);
+
   Router.Route('run.addBreakpoint.data', procedure
   begin
     { Delphi's data breakpoint: a variable's writes stop the program (paused: its address is known) }

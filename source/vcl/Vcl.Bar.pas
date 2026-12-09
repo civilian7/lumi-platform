@@ -4375,6 +4375,13 @@ begin
       Exit(False);
     end;
 
+    { 주의: 메뉴 막대의 맨 위 메뉴는 예외 — 항목이 모두 회색이어도 열린다(Windows 메뉴와 같다). 회색으로 두면
+      키보드가 건너뛰고 Alt+글자도 듣지 않아, 지금 무엇을 못 하는지 볼 길이 없었다(파일이 없을 때의 편집 메뉴). }
+    if Assigned(Collection) and (Collection.Owner is TMenuBar) then
+    begin
+      Exit(True);
+    end;
+
     for var LChild in FItems do
     begin
       if (not LChild.IsSeparator) and LChild.GetEnabled then

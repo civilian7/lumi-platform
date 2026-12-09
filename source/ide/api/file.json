@@ -11,19 +11,19 @@
       "description": "Exit"
     },
     "file.new.consoleApp": {
-      "description": "Console Application - Delphi"
+      "description": "Console Application"
     },
     "file.new.customize": {
       "description": "Customize"
     },
     "file.new.dataModule": {
-      "description": "Data Module - Delphi"
+      "description": "Data Module"
     },
     "file.new.form": {
-      "description": "Form - Delphi"
+      "description": "Form"
     },
     "file.new.frame": {
-      "description": "Frame - Delphi"
+      "description": "Frame"
     },
     "file.new.item.1": {
       "description": ""
@@ -89,7 +89,7 @@
       "description": "Other"
     },
     "file.new.package": {
-      "description": "Package - Delphi"
+      "description": "Package"
     },
     "file.new.testCase": {
       "description": "Test Case"
@@ -98,10 +98,10 @@
       "description": "Test Project"
     },
     "file.new.unit": {
-      "description": "Unit - Delphi"
+      "description": "Unit"
     },
     "file.new.vclApp": {
-      "description": "Windows VCL Application - Delphi"
+      "description": "Windows VCL Application"
     },
     "file.open": {
       "description": "Open"

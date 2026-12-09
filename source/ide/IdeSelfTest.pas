@@ -2386,9 +2386,13 @@ begin
         PauseRefused := True;
     end;
     var TargetRan := ExecuteCommand('editor.goToUses', '{' + PathJson + '}') <> '';
+    { the bar's top menus open even when their items are all greyed (Windows' menus) }
+    var TopsEnabled := True;
+    for var Index := 0 to Shell.Menu.Items.Count - 1 do
+      TopsEnabled := TopsEnabled and Shell.Menu.Items[Index].Enabled;
     Check('command context', Assigned(RunMenu) and not RunMenu.FindByName('run.pause').Enabled and
       not FindCommand('run.pause').IsAvailable and not FindCommand('edit.tabOrder').IsAvailable and
-      FindCommand('search.find').IsAvailable and PauseRefused and TargetRan and not RunShortcut('Ctrl+F2'),
+      FindCommand('search.find').IsAvailable and PauseRefused and TargetRan and not RunShortcut('Ctrl+F2') and TopsEnabled,
       'menu ' + BoolToStr(Assigned(RunMenu), True) + ' refused ' + BoolToStr(PauseRefused, True));
 
     { an open API query (not a menu or tool command): no action.executed }

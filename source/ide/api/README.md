@@ -271,11 +271,11 @@ Arguments: `name: type`, `?` when optional.
 | `file.compare` | Compare: two files (left old, right new; an open file's text is its editor's), or with right none the file on disk against its editor (none: the one in front) | left: string?, right: string?, show: boolean? | left: string?, right: string?, changes: integer?, added: integer?, removed: integer?, diff: string?, cancelled: boolean? |
 | `file.compareWith` | Compare With: a file (chosen in a dialog, or right) as the old side against the one in front | right: string?, show: boolean? | left: string?, right: string?, changes: integer?, added: integer?, removed: integer?, diff: string?, cancelled: boolean? |
 | `file.exit` | Exit |  |  |
-| `file.new.consoleApp` | Console Application - Delphi |  |  |
+| `file.new.consoleApp` | Console Application |  |  |
 | `file.new.customize` | Customize |  |  |
-| `file.new.dataModule` | Data Module - Delphi |  |  |
-| `file.new.form` | Form - Delphi |  |  |
-| `file.new.frame` | Frame - Delphi |  |  |
+| `file.new.dataModule` | Data Module |  |  |
+| `file.new.form` | Form |  |  |
+| `file.new.frame` | Frame |  |  |
 | `file.new.item.1` |  |  |  |
 | `file.new.item.10` |  |  |  |
 | `file.new.item.11` |  |  |  |
@@ -297,11 +297,11 @@ Arguments: `name: type`, `?` when optional.
 | `file.new.item.8` |  |  |  |
 | `file.new.item.9` |  |  |  |
 | `file.new.other` | Other |  |  |
-| `file.new.package` | Package - Delphi |  |  |
+| `file.new.package` | Package |  |  |
 | `file.new.testCase` | Test Case |  |  |
 | `file.new.testProject` | Test Project |  |  |
-| `file.new.unit` | Unit - Delphi |  |  |
-| `file.new.vclApp` | Windows VCL Application - Delphi |  |  |
+| `file.new.unit` | Unit |  |  |
+| `file.new.vclApp` | Windows VCL Application |  |  |
 | `file.open` | Open |  |  |
 | `file.openFavorite.properties` | Properties |  |  |
 | `file.openFromVersionControl` | Open From Version Control |  |  |

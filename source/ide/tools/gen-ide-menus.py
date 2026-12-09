@@ -19,13 +19,13 @@ from pathlib import Path
 MENU = r"""
 file|파일(&F)|&File|
   file.new|새로 만들기(&N)|&New|
-    file.new.vclApp|VCL 폼 애플리케이션 - Delphi|Windows VCL Application - Delphi|
-    file.new.consoleApp|콘솔 애플리케이션 - Delphi|Console Application - Delphi|
-    file.new.package|패키지 - Delphi|Package - Delphi|
-    file.new.unit|유닛 - Delphi|Unit - Delphi|
-    file.new.form|폼 - Delphi|Form - Delphi|
-    file.new.frame|프레임 - Delphi|Frame - Delphi|
-    file.new.dataModule|데이터 모듈 - Delphi|Data Module - Delphi|
+    file.new.vclApp|VCL 폼 애플리케이션(&V)|Windows &VCL Application|
+    file.new.consoleApp|콘솔 애플리케이션(&L)|Conso&le Application|
+    file.new.package|패키지(&P)|&Package|
+    file.new.unit|유닛(&U)|&Unit|
+    file.new.form|폼(&F)|&Form|
+    file.new.frame|프레임(&R)|F&rame|
+    file.new.dataModule|데이터 모듈(&D)|&Data Module|
     -
     file.new.other|기타(&O)...|&Other...|
     file.new.customize|사용자 지정(&C)...|&Customize...|

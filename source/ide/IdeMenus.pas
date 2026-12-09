@@ -16,13 +16,13 @@ uses
 resourcestring
   SCmdFile = '파일(&F)';
   SCmdFileNew = '새로 만들기(&N)';
-  SCmdFileNewVclApp = 'VCL 폼 애플리케이션 - Delphi';
-  SCmdFileNewConsoleApp = '콘솔 애플리케이션 - Delphi';
-  SCmdFileNewPackage = '패키지 - Delphi';
-  SCmdFileNewUnit = '유닛 - Delphi';
-  SCmdFileNewForm = '폼 - Delphi';
-  SCmdFileNewFrame = '프레임 - Delphi';
-  SCmdFileNewDataModule = '데이터 모듈 - Delphi';
+  SCmdFileNewVclApp = 'VCL 폼 애플리케이션(&V)';
+  SCmdFileNewConsoleApp = '콘솔 애플리케이션(&L)';
+  SCmdFileNewPackage = '패키지(&P)';
+  SCmdFileNewUnit = '유닛(&U)';
+  SCmdFileNewForm = '폼(&F)';
+  SCmdFileNewFrame = '프레임(&R)';
+  SCmdFileNewDataModule = '데이터 모듈(&D)';
   SCmdFileNewOther = '기타(&O)...';
   SCmdFileNewCustomize = '사용자 지정(&C)...';
   SCmdFileOpen = '열기(&O)...';

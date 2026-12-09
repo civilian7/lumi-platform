@@ -238,6 +238,21 @@ begin
     WriteLn(S);
 end;
 
+var
+  PhaseClock: QWord;
+
+{ LUMI_BUILD_TIMES=1: each step of a build and its time, on standard error (as build-studio's) }
+procedure Phase(const AName: string);
+begin
+  if GetEnvironmentVariable('LUMI_BUILD_TIMES') = '' then
+    Exit;
+
+  var Now_ := GetTickCount64;
+  if PhaseClock <> 0 then
+    WriteLn(ErrOutput, Format('  [%s] %d ms', [AName, Now_ - PhaseClock]));
+  PhaseClock := Now_;
+end;
+
 { ---- running tools ---- }
 
 { a line of the compiler's --diagnostics=json (doc/COMPILER_DIAGNOSTICS_JSON.md in MoonCompiler) as its text form,
@@ -500,8 +515,11 @@ begin
 end;
 
 { file(line,col) Error: message  /  file(line) Fatal: message }
+procedure LoadSymbols; forward;
+
 { The units that declare AName: the project's first, then the platform's
-  (UI, Data), the RTL with Net.*, the Windows API. }
+  (UI, Data), the RTL with Net.*, the Windows API. The index is read the first time one is asked for (a build
+  without errors asks for none: 75 000 lines, 0.2 s of every build). }
 function DeclaringUnits(const AName: string): TStringArray;
 var
   I: Integer;
@@ -511,7 +529,7 @@ var
 begin
   Result := nil;
   if not Assigned(Symbols) then
-    Exit;
+    LoadSymbols;
   for R := 0 to High(Ranked) do Ranked[R] := nil;
   Key := UpperCase(AName) + #9;
   Symbols.Find(Key, I);
@@ -2929,11 +2947,14 @@ begin
   finally
     MainText.Free;
   end;
+  Phase('read main source');
   CheckModes(ProjectPaths);
+  Phase('check modes');
   if ErrorCount > 0 then
     Exit(False);
   if not LibReady then
     Exit(False);
+  Phase('library ready');
   { its file: name.fpl (with package.inc's LIBSUFFIX if it has one) }
   if IsPackage then
     OutputExe := OutDir + FplName(ChangeFileExt(ExtractFileName(Main), ''));
@@ -2941,9 +2962,11 @@ begin
   if not SyntaxOnly and not RunBuildEvents('preBuild', Main) then
     Exit(False);
   PrepareDcu(ProjectPaths);
+  Phase('prepare units');
   { a syntax check links nothing: no resources }
   if not SyntaxOnly and not PrepareResources(ProjectPaths, not IsPackage and SameText(ExtractFileExt(OutputExe), '.exe')) then
     Exit(False);
+  Phase('resources');
   { a package: its units first, in one run (the compiler stops on a package whose units it has not compiled -
     internal error 2026032615; build-studio does the same) }
   if IsPackage and not SyntaxOnly then
@@ -3028,6 +3051,7 @@ begin
   finally
     StreamCompiler := False;
   end;
+  Phase('compile');
   if not Compiled then
     Exit(False);
   { a warning the project makes an error (warningsAsErrors): the compiler built, the build fails }
@@ -3038,7 +3062,9 @@ begin
   { the program runs on bin's packages (lumi lib puts them there), nothing beside it }
   if not CheckPackageImports(OutputExe, RuntimeDir) then
     Exit(False);
+  Phase('package imports');
   CopyFormFiles;
+  Phase('form files');
   { a test program (LumiTests.RunTests) is not an application: an application's units on its path do not make it
     answer --formcheck }
   var MainSourceLines := TStringList.Create;
@@ -3053,6 +3079,7 @@ begin
   begin
     Say('  check forms');
     Result := FormCheck;
+    Phase('form check');
   end
   else
     Result := ErrorCount = 0;
@@ -3940,8 +3967,10 @@ begin
       ClearDir(DcuDir);
 
     { nothing changed since the last build that succeeded: not built again }
+    Phase('');
     var MaySkip := MaySkipBuild(Command);
     var Inputs := if MaySkip then InputsFingerprint(ProjectDir + JStr(Project, 'main')) else '';
+    Phase('inputs');
     var Skipped := MaySkip and not Rebuild and TakeUpToDate(Inputs);
     if Skipped then
     begin
@@ -3952,7 +3981,8 @@ begin
     begin
       { a build that fails, or one of another kind, leaves no record: the next one builds }
       DeleteFile(DcuDir + UpToDateFile);
-      LoadSymbols;
+      { the symbol index: read again when a diagnostic asks (DeclaringUnits) - the project's files may have changed }
+      FreeAndNil(Symbols);
 
       { --fix: apply the reported uses fixes and build again, a few rounds }
       Round := 0;
@@ -3969,6 +3999,7 @@ begin
 
       if MaySkip and Ok and (ErrorCount = 0) then
         SaveUpToDate(Inputs);
+      Phase('done');
     end;
 
     if Ok and (Command = 'run') then

@@ -6247,6 +6247,30 @@ begin
       (if Assigned(NewDesign) then NewDesign.Surface.Caption else 'no design: ' + BackResult + ' shown=' + BoolToStr(TextShown, True)) +
       ' coloured=' + BoolToStr(TextColoured, True));
     Shell.SaveAll;
+    { a file dropped from Explorer opens in the editor: WM_DROPFILES as the shell sends it (an HDROP the window
+      frees), through the form's OnDropFiles }
+    var PageBeforeDrop := Shell.Tabs.ActivePage;
+    var DroppedFile := TPath.Combine(TPath.GetTempPath, 'lumi-dropped-check.txt');
+    TFile.WriteAllText(DroppedFile, 'dropped', TEncoding.UTF8);
+    var DropList := DroppedFile + #0#0;
+    var DropMemory := GlobalAlloc(GHND, 20 + Length(DropList) * SizeOf(WideChar));
+    var DropHeader := PCardinal(GlobalLock(DropMemory));
+    DropHeader^ := 20;  { DROPFILES.pFiles: the names after the 20-byte header }
+    PLongBool(PByte(DropHeader) + 16)^ := True;  { fWide }
+    Move(PWideChar(DropList)^, (PByte(DropHeader) + 20)^, Length(DropList) * SizeOf(WideChar));
+    GlobalUnlock(DropMemory);
+    SendMessage(Shell.Handle, WM_DROPFILES, WPARAM(DropMemory), 0);
+    var DroppedOpen := False;
+    for var PageIndex := 0 to Shell.Tabs.PageCount - 1 do
+      if SameText(Shell.Tabs.Pages[PageIndex].Hint, DroppedFile) then
+        DroppedOpen := Shell.Tabs.ActivePage = Shell.Tabs.Pages[PageIndex];
+    Check('dropped from Explorer: the file opens', DroppedOpen and Assigned(Shell.ActiveEditor) and
+      (Trim(Shell.ActiveEditor.Text) = 'dropped'), if Assigned(Shell.Tabs.ActivePage) then Shell.Tabs.ActivePage.Hint else 'no tab');
+    if DroppedOpen then
+      ExecuteCommand('file.close');
+    DeleteFile(DroppedFile);
+    { the steps below go on with the page they had }
+    Shell.Tabs.ActivePage := PageBeforeDrop;
     { the project tree as Delphi's: the form under its unit, not beside it }
     Shell.FillProjectTree;
     var FormUnder := '';

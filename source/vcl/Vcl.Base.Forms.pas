@@ -40,6 +40,8 @@ type
 
   { closing it may go on (CanClose, True when called) }
   TCloseQueryEvent = procedure(Sender: TObject; var CanClose: Boolean) of object;
+  { files dropped on the form from Explorer (or another program): their full paths, the point in the form's units }
+  TDropFilesEvent = procedure(Sender: TObject; const AFiles: TArray<string>; X, Y: Single) of object;
 
   TForm = class(TWinControl)
   private
@@ -60,6 +62,7 @@ type
     FOnClose: TNotifyEvent;
     FOnCloseQuery: TCloseQueryEvent;
     FOnDestroy, FOnHide, FOnActivate, FOnDeactivate: TNotifyEvent;
+    FOnDropFiles: TDropFilesEvent;
     FClosed: Boolean;
     { shown inside another window (ShowInside): on its overlay layer, no window of its own }
     FInsideHost: TWinControl;
@@ -67,6 +70,8 @@ type
     FStartPosition: TFormStartPosition;
     FDesignedLeft, FDesignedTop: Integer;
     FRememberState, FStateTried, FRestoreMaximized: Boolean;
+    procedure SetOnDropFiles(AValue: TDropFilesEvent);
+    procedure AcceptDroppedFiles;
     function ShowModalInside(AHost: TWinControl): Integer;
     { OnCloseQuery's answer (True without a handler) }
     function CloseAllowed: Boolean;
@@ -169,6 +174,8 @@ type
     { the window became the active one (OnDeactivate: another window did) }
     property OnActivate: TNotifyEvent read FOnActivate write FOnActivate;
     property OnDeactivate: TNotifyEvent read FOnDeactivate write FOnDeactivate;
+    { files dropped on it (from Explorer): with a handler the window takes drops, without one it does not }
+    property OnDropFiles: TDropFilesEvent read FOnDropFiles write SetOnDropFiles;
   end;
   TFormClass = class of TForm;
 
@@ -989,11 +996,34 @@ begin
       GetSystemMetrics(SM_YVIRTUALSCREEN), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
   ApplyFrameScheme(FHandle);
   SetTimer(FHandle, CaretTimerId, 530, nil);
+  AcceptDroppedFiles;
   HandleCreated;
 end;
 
 procedure TForm.HandleCreated;
 begin
+end;
+
+{ the window takes dropped files while OnDropFiles has a handler; run as administrator too (Explorer's drop is
+  a message from a less trusted process: let it through) }
+procedure TForm.AcceptDroppedFiles;
+begin
+  if FHandle = 0 then
+    Exit;
+  DragAcceptFiles(FHandle, Assigned(FOnDropFiles));
+  if Assigned(FOnDropFiles) then
+  begin
+    ChangeWindowMessageFilterEx(FHandle, WM_DROPFILES, MSGFLT_ALLOW, nil);
+    ChangeWindowMessageFilterEx(FHandle, WM_COPYDATA, MSGFLT_ALLOW, nil);
+    { WM_COPYGLOBALDATA: what the drop's data comes with }
+    ChangeWindowMessageFilterEx(FHandle, $0049, MSGFLT_ALLOW, nil);
+  end;
+end;
+
+procedure TForm.SetOnDropFiles(AValue: TDropFilesEvent);
+begin
+  FOnDropFiles := AValue;
+  AcceptDroppedFiles;
 end;
 
 procedure TForm.EmbedIn(AWindow: HWND);
@@ -1574,6 +1604,28 @@ begin
         SetNcHot(nil);
     end;
   case AMsg of
+    WM_DROPFILES:
+      begin
+        var Drop := HDROP(AWParam);
+        try
+          var Files: TArray<string> := nil;
+          for var Index := 0 to Integer(DragQueryFileW(Drop, $FFFFFFFF, nil, 0)) - 1 do
+          begin
+            var Name: UnicodeString;
+            SetLength(Name, DragQueryFileW(Drop, Index, nil, 0));
+            if Length(Name) > 0 then
+              DragQueryFileW(Drop, Index, PWideChar(Name), Length(Name) + 1);
+            Files := Files + [string(Name)];
+          end;
+          var DropPoint: TPoint;
+          DragQueryPoint(Drop, DropPoint);
+          if Assigned(FOnDropFiles) and (Length(Files) > 0) then
+            FOnDropFiles(Self, Files, DropPoint.X / Scale, DropPoint.Y / Scale);
+        finally
+          DragFinish(Drop);
+        end;
+        Exit;
+      end;
     WM_NCACTIVATE:
       { a popup of the program's taking the foreground: the frame stays as it is (drawn active). Otherwise the
         default (the else below): a branch here that did nothing left the window's activation undone - every

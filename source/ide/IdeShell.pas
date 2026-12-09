@@ -654,6 +654,10 @@ type
     procedure BuildToolBar;
     procedure ChooseFolder;
     procedure ChooseFile;
+    { files dropped on the IDE from Explorer, opened (Delphi's): a project or group file or a folder as the project,
+      any other file in the editor (a form file in the designer) }
+    procedure OpenDroppedFiles(const AFiles: TArray<string>);
+    procedure FilesDropped(Sender: TObject; const AFiles: TArray<string>; X, Y: Single);
     { the message loop's look at each message: WM_DROPFILES on the IDE's window }
     procedure ApplicationMessage(var Msg: Win32.UI.WindowsAndMessaging.MSG; var Handled: Boolean);
     { dropped files at a point on the screen: over the project manager into the project, else opened }
@@ -1371,6 +1375,8 @@ begin
       TObjectInspector(AInspector).OnGetEditorClass := DesignShell.InspectorEditorClass;
     end;
   StartPage := TIdeStartPage.Create(Self);
+  { files dropped from Explorer open }
+  OnDropFiles := FilesDropped;
   MacroLibrary := TIdeMacros.Create(Self);
   PackageEditor := TIdePackageEditor.Create(Self);
   MinimapPreview := TIdeMinimapPreview.Create(Self);
@@ -4851,6 +4857,27 @@ begin
         if DirectoryExists(AFolder) then
           OpenFolder(AFolder);
       end));
+end;
+
+procedure TIdeShell.OpenDroppedFiles(const AFiles: TArray<string>);
+begin
+  { the project first (one: the last named), then the files - in the project just opened }
+  var Project := '';
+  for var FileName in AFiles do
+    if DirectoryExists(FileName) or IsProjectFileName(FileName) or SameText(ExtractFileExt(FileName), '.lumigroup') then
+      Project := FileName;
+  if Project <> '' then
+    OpenFolder(Project);
+  for var FileName in AFiles do
+    if FileExists(FileName) and not IsProjectFileName(FileName) and not SameText(ExtractFileExt(FileName), '.lumigroup') then
+      OpenFile(FileName);
+end;
+
+procedure TIdeShell.FilesDropped(Sender: TObject; const AFiles: TArray<string>; X, Y: Single);
+begin
+  OpenDroppedFiles(AFiles);
+  { the IDE in front: the drop came from another window }
+  SetForegroundWindow(Handle);
 end;
 
 procedure TIdeShell.ChooseFile;

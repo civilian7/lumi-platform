@@ -11,7 +11,7 @@ program PilotDemo11;
 
 uses
   SysUtils, Classes, Rtti, Winapi.Windows, Vcl.WinForms, Vcl.WinControls,
-  Vcl.Base.Forms, Vcl.Base.Controls, Vcl.Base.StdCtrls, Vcl.FormFile, Vcl.Designer,
+  Vcl.Base.Forms, Vcl.Base.Controls, Vcl.Base.StdCtrls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer,
   Vcl.Controls, Vcl.Edit, Vcl.Inspector, Vcl.Inspector.Types;
 
 const

@@ -16,6 +16,7 @@ uses
   System.Classes,
   System.Lang,
   Vcl.FormFile,
+  Vcl.FormFile.Design,
   Vcl.Bar,
   Vcl.Edit,
   Vcl.Memo,

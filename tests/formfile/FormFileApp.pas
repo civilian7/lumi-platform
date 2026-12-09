@@ -4,7 +4,7 @@ program FormFileApp;
   malformed text gives its diagnostic code. Prints one line per check. }
 
 uses
-  SysUtils, Classes, Vcl.Base.Graphics, Vcl.FormFile;
+  SysUtils, Classes, Vcl.Base.Graphics, Vcl.FormFile, Vcl.FormFile.Design, Vcl.FormFile.Check;
 
 type
   TTestMode = (tmSlow, tmFast);

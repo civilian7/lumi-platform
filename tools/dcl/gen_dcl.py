@@ -288,7 +288,7 @@ for package, dpk, unit, pages in PACKAGES:
              f'  design package dcl{package}, never in an application: a design host (the IDE, lumidesign) loads the',
              '  package and calls Register through its REGPROCS table. }', '',
              'interface', '', 'procedure Register;', '', 'implementation', '',
-             "{$REGION 'uses'}", 'uses', '  System.Classes,', '  System.Lang,', '  Vcl.FormFile,']
+             "{$REGION 'uses'}", 'uses', '  System.Classes,', '  System.Lang,', '  Vcl.FormFile,', '  Vcl.FormFile.Design,']
     lines += [f'  {u}' + (';' if i == len(units) - 1 else ',') for i, u in enumerate(units)]
     lines += ['{$ENDREGION}', '']
     # the descriptions: Korean compiled in, the language files (data\lang) by key Unit.Name
@@ -322,7 +322,7 @@ for package, dpk, unit, pages in PACKAGES:
 
     requires = [r for r in ['rtlwin', 'rtl'] + requires_of(dpk) + [package] if r]
     if 'vcl' not in requires:
-        requires.append('vcl')   # Vcl.FormFile: the palette's registry
+        requires.append('vcl')   # Vcl.FormFile, Vcl.FormFile.Design: the palette's registry
     requires = list(dict.fromkeys(requires))
     dpk_lines = [f'package dcl{package};', '',
                  f'{{ {GENERATED}', f'  Design-time package of {package}: registers its components with a design host (the IDE\'s',

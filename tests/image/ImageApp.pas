@@ -7,7 +7,7 @@ program ImageApp;
 {$APPTYPE GUI}
 
 uses
-  SysUtils, Classes, Vcl.Styles, Vcl.Base.Forms, Vcl.FormFile, ImageForm;
+  SysUtils, Classes, Vcl.Styles, Vcl.Base.Forms, ImageForm;
 
 { the color ($RRGGBB) at form coordinate X, Y of a screenshot }
 function PixelAt(AForm: TForm; X, Y: Single; const AFile: string): Cardinal;
@@ -53,8 +53,6 @@ end;
 
 begin
   Application.Initialize;
-  if HandleFormCheck then
-    Exit;
   Application.Unattended := True;
   Application.CreateForm(TImageForm, ImageFormInstance);
   Report := TStringList.Create;

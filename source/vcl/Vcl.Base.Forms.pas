@@ -2096,10 +2096,25 @@ begin
   DWriteFactory;
 end;
 
+var
+  GFormCheckAsked: Boolean;
+
+{ lumi build's --formcheck, before the program makes its first form: the check runs and the program ends
+  (Vcl.FormFile.Check, which lumi links into a program with forms, sets RunFormCheck) }
+procedure AnswerFormCheck;
+begin
+  if GFormCheckAsked then
+    Exit;
+  GFormCheckAsked := True;
+  if Assigned(RunFormCheck) and RunFormCheck then
+    Halt(ExitCode);
+end;
+
 procedure TApplication.CreateForm(AClass: TFormClass; out AReference);
 var
   F: TForm;
 begin
+  AnswerFormCheck;
   F := AClass.Create(Self);
   TForm(AReference) := F;
   if FMainForm = nil then
@@ -2113,6 +2128,7 @@ end;
 
 procedure TApplication.Run;
 begin
+  AnswerFormCheck;
   if Assigned(FMainForm) then
     FMainForm.Show;
   while not FTerminated do

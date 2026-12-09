@@ -9,7 +9,7 @@ program DesignerApp;
 
 uses
   SysUtils, Classes, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse, Win32.System.SystemServices, Win32.Macros,
-  Vcl.Styles, Vcl.Base.Controls, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Labels, Vcl.Buttons, Vcl.Edit, Vcl.CheckControls, Vcl.Panel, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, DesignForms;
+  Vcl.Styles, Vcl.Base.Controls, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Labels, Vcl.Buttons, Vcl.Edit, Vcl.CheckControls, Vcl.Panel, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer, Vcl.Timers, DesignForms;
 
 var
   Report: TStringList;
@@ -84,8 +84,6 @@ end;
 
 begin
   Application.Initialize;
-  if HandleFormCheck then
-    Exit;
   Application.Unattended := True;
   Report := TStringList.Create;
   Application.CreateForm(TDesignForm, DesignFormInstance);

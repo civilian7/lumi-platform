@@ -24,7 +24,7 @@ interface
 
 uses
   SysUtils, Classes, Math, TypInfo, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
-  Win32.Graphics.Gdi, Win32.Macros, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls, Vcl.FormFile, Vcl.Commands, Vcl.Clipbrd, Vcl.Base.Forms;
+  Win32.Graphics.Gdi, Win32.Macros, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Commands, Vcl.Clipbrd, Vcl.Base.Forms;
 
 type
   TDesignDrag = (ddNone, ddMove, ddResize, ddPlace, ddBand);

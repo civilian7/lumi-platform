@@ -16,6 +16,7 @@ uses
   System.Classes,
   System.Lang,
   Vcl.FormFile,
+  Vcl.FormFile.Design,
   Vcl.Tabs,
   Vcl.PaintBox.Script,
   Vcl.TableSizePicker,

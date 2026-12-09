@@ -31,12 +31,16 @@ unit Vcl.FormFile;
     anything. Every problem the loader would hit at run time - unknown class,
     property, enum value, event handler or component reference - is reported
     as a diagnostic with file, line, column and a stable code, so the build
-    fails instead of the running application. *)
+    fails instead of the running application.
+
+  This unit is what a running program needs (read, find, apply). Vcl.FormFile.Check checks every form and writes
+  the schema (--formcheck: lumi build links it); Vcl.FormFile.Design writes a form back (the designer's save) and
+  holds the palette's icons and descriptions (design time). *)
 
 interface
 
 uses
-  SysUtils, Classes, TypInfo, Vcl.Styles;
+  SysUtils, Classes, TypInfo;
 
 type
   TFormDiagnostic = record
@@ -60,18 +64,12 @@ type
 procedure RegisterForms(const AClasses: array of TPersistentClass);
 { A form's text given here, not by a resource (tests, a form made in code); AFileName is what diagnostics name }
 procedure RegisterFormText(AClass: TClass; const AText, AFileName: string);
-{ --formcheck <out.json>: check every registered form, write the diagnostics
-  as a JSON array, set ExitCode (0 = clean). Returns True when it handled
-  the command line, and the program should then stop. }
-function HandleFormCheck: Boolean;
-{ What --formcheck does: every registered form checked, the diagnostics written to AReportFile as a JSON array and
-  the schema beside it (formschema.json); True when there are none. A host that loaded a package (lumidesign
-  packagecheck) checks the package's forms with it. }
-function WriteFormCheck(const AReportFile: string): Boolean;
+var
+  { --formcheck, answered before the program makes its first form (Application.CreateForm, Run): Vcl.FormFile.Check
+    sets it - lumi build links that unit into a program with forms. True: the check ran, the program ends }
+  RunFormCheck: function: Boolean;
 { Apply the registered definition of AForm's class, if there is one. }
 procedure LoadRegisteredForm(AForm: TComponent);
-{ Check every registered definition against RTTI. }
-function CheckRegisteredForms: TFormDiagnostics;
 { Check one definition text against RTTI (used by tests and tools). }
 function CheckFormText(ARootClass: TClass; const AText, AFileName: string): TFormDiagnostics;
 { Where a form file's file("...") values are read: below FormFileBaseDir (the
@@ -83,12 +81,6 @@ function ResolveFormFile(const AFormFileName, APath: string): string;
 
 { The syntax of a form file only, no class needed (converted files, editors). }
 function CheckFormSyntax(const AText, AFileName: string): TFormDiagnostics;
-{ The schema of the form files as JSON: every registered form (class, file,
-  base) and every class a form file can name or reach, with its published
-  properties (kind, enumeration and set members, the class of an object).
-  --formcheck writes it beside its report as formschema.json, for editors
-  (completion) and tools. }
-function FormSchemaJson: string;
 { Register component classes usable in form files. }
 { ACategory: the palette page they go on (Delphi's RegisterComponents('Standard', ...)); '' none }
 procedure RegisterFormClasses(const AClasses: array of TPersistentClass; const ACategory: string = '');
@@ -96,82 +88,49 @@ procedure RegisterFormClasses(const AClasses: array of TPersistentClass; const A
 function RegisteredFormClasses: TArray<TPersistentClass>;
 { the palette page a class was registered on ('' none) }
 function FormClassCategory(AClass: TClass): string;
-{ a component's palette icon: SVG text (24-unit, currentColor), as Delphi's .dcr bitmaps but vector -
-  the design packages register them (dcl*.fpk, the icons in source\vcl\icons) }
-procedure RegisterFormClassIcon(AClass: TClass; const ASvg: string);
 { a file $embedstr gave (its bytes, one character each) as text: UTF-8, without a BOM }
 function DecodeEmbedded(const AEmbedded: string): string;
-{ its SVG ('' none) }
-function FormClassIcon(AClass: TClass): string;
-{ what a component is for, in a sentence (Delphi's registration has no place for it): the palette's tooltip, the
-  design host's listing (lumidesign palette), the IDE's API. A resourcestring, so it follows the language (its
-  key Unit.Name in data\lang\<code>.lang). A design package registers it in Register and takes it back in its
-  finalization (the string lives in the package) }
-procedure RegisterComponentDescription(AClass: TClass; ADescription: PResStringRec);
-procedure UnregisterComponentDescription(AClass: TClass);
-{ in the current language ('' none) }
-function ComponentDescription(AClass: TClass): string;
-{ AForm as a form file in the platform's syntax, written the one way: only the
-  values that differ from the form its base forms make (a new instance with
-  the ancestors' form files applied), Bounds as one bundle, no coordinates an
-  Align decides, TabOrder only where it differs from the declaration order,
-  properties in declaration order and events last. The same state gives the
-  same text. AOriginal: the text the form was loaded from - its comments are
-  kept, before (or at the end of) the line of the same component or
-  property; a comment whose line is gone goes to the end of the form. }
-function SaveFormFile(AForm: TComponent; const AOriginal: string = ''): string;
-{ Apply a form file text to AForm (its base forms' files first): what a
-  designer reloads after editing. Raises EFormFileError on diagnostics. }
-procedure LoadFormText(AForm: TComponent; const AText, AFileName: string);
+{ ---- the engine, for Vcl.FormFile.Check and Vcl.FormFile.Design (not for applications) ---- }
+
+const
+  { the form file format this parser reads (the file's first line: format 1) }
+  FormFormatVersion = '1';
+
 type
-  { A form opened by a design host that does not have its class (an IDE
-    has TForm, not the application's TCustomerForm): the file is applied to
-    ARoot, an instance of a class the host has, after its base forms' files
-    (ABaseTexts, the farthest first). The class name, the extends and the
-    event handlers' names are kept and written back by Save - the same text
-    the application's own class would save. No class check and no field
-    check (the build does those). }
-  TDesignedForm = class
-  private
-    FRoot: TComponent;
-    FFormClassName, FBaseClassName, FOriginal, FFileName: string;
-    FBaseTexts: TArray<string>;
-    FEvents, FBaseEvents: TStringList;
-    FInheritedNames: TArray<string>;
-    FDiagnostics: TFormDiagnostics;
-  public
-    constructor Create(ARoot: TComponent; const AText, AFileName: string; const ABaseTexts: array of string);
-    destructor Destroy; override;
-    { the form file now: only what differs from the base forms, deterministic,
-      the original's comments kept }
-    function Save: string;
-    property Root: TComponent read FRoot;
-    property FormClassName: string read FFormClassName;
-    property BaseClassName: string read FBaseClassName;
-    { Component.Event=Handler, as the files say }
-    property Events: TStringList read FEvents;
-    { the same, as the base forms alone say (an inherited form's handlers that are its ancestors') }
-    property BaseEvents: TStringList read FBaseEvents;
-    { the components the base forms make }
-    property InheritedNames: TArray<string> read FInheritedNames;
-    property Diagnostics: TFormDiagnostics read FDiagnostics;
+  { a form's text: a resource found for its class, or given (RegisterFormText) }
+  TFormFileDef = class
+    FormClass: TClass;
+    Text, FileName: string;
   end;
 
-{ For a designer: the components a new AFormClass has before its own form
-  file (its base forms' and its constructor's) - kept, not deleted; and the
-  components of AForm that have no published field of that name (the unit
-  needs one: LUMI1012). }
-function BaseFormComponentNames(AFormClass: TClass): TStringArray;
-function ComponentsWithoutField(AForm: TComponent): TStringArray;
+{ AClass's form text (its resource is read the first time), nil none }
+function FindFormDef(AClass: TClass): TFormFileDef;
+{ every form RegisterForms and RegisterFormText named, their texts read }
+function RegisteredFormDefs: TArray<TFormFileDef>;
+{ AText checked against ARootClass and applied to ARoot (nil: checked only); its diagnostics }
+function WalkFormText(ARootClass: TClass; ARoot: TComponent; const AText, AFileName: string): TFormDiagnostics;
+{ the published component fields of AClass and its ancestors: name=class }
+procedure AddPublishedComponentFields(AClass: TClass; AList: TStringList);
+{ an event's owner in the design's table: a component's name (Button1.OnClick), a collection item's path
+  (Popup1.Items[0].OnClick - SC's menu items); '' none }
+function DesignEventPath(AInstance: TObject): string;
+{ the class a form file's header names and its extends ('' none), and the file's syntax errors }
+function ParseFormHeader(const AText, AFileName: string; out AClassName, ABaseClassName: string): TFormDiagnostics;
+{ the names of the components a form file declares, nested ones too }
+function FormFileComponentNames(const AText: string): TStringArray;
+function FormFileJsonEscape(const AText: string): string;
+
+threadvar
+  { a designer's load or save (Vcl.FormFile.Design's TDesignedForm): no class check, events go to FormDesignEvents }
+  FormDesignActive: Boolean;
+  FormDesignEvents: TStringList;
+  { while a prototype is made: LoadRegisteredForm applies nothing (the writer applies the base forms itself) }
+  FormMakingPrototype: Boolean;
 
 implementation
 
 uses
   Vcl.Base.Graphics, Win32.System.Memory, Win32.System.LibraryLoader, System.Lang;
-
-const
-  { the form file format this parser reads (the file's first line: format 1) }
-  FormFormatVersion = '1';
 
 { an event's owner in the design's table: a component's name (Button1.OnClick), a collection item's path
   (Popup1.Items[0].OnClick - SC's menu items); '' none }
@@ -213,11 +172,6 @@ type
     destructor Destroy; override;
   end;
 
-  TFormDef = class
-    FormClass: TClass;
-    Text, FileName: string;
-  end;
-
   { reaches TComponent.SetParentComponent (protected) }
   TComponentAccess = class(TComponent);
 
@@ -233,20 +187,12 @@ var
   { the classes RegisterForms registered, in that order }
   GForms: TList;
 
-threadvar
-  { while a prototype is made: LoadRegisteredForm applies nothing (the
-    writer applies the base forms itself) }
-  GMakingPrototype: Boolean;
-  { a design load or save in progress (TDesignedForm): events go to GDesignEvents }
-  GDesign: TDesignedForm;
-  GDesignEvents: TStringList;
-
-function JsonEscape(const S: string): string;
+function FormFileJsonEscape(const AText: string): string;
 var
   C: Char;
 begin
   Result := '';
-  for C in S do
+  for C in AText do
     case C of
       '"': Result := Result + '\"';
       '\': Result := Result + '\\';
@@ -269,10 +215,10 @@ end;
 function TFormDiagnostic.ToJson: string;
 begin
   Result := Format('{"file":"%s","line":%d,"column":%d,"severity":"error","code":"%s","message":"%s"',
-    [JsonEscape(FileName), Line, Col, Code, JsonEscape(Message)]);
+    [FormFileJsonEscape(FileName), Line, Col, Code, FormFileJsonEscape(Message)]);
   if FixField <> '' then
     Result := Result + Format(',"fix":{"addField":"%s","type":"%s","unit":"%s","class":"%s"}',
-      [JsonEscape(FixField), JsonEscape(FixType), JsonEscape(FixUnit), JsonEscape(FixClass)]);
+      [FormFileJsonEscape(FixField), FormFileJsonEscape(FixType), FormFileJsonEscape(FixUnit), FormFileJsonEscape(FixClass)]);
   Result := Result + '}';
 end;
 
@@ -1132,13 +1078,13 @@ begin
       else if Apply and Assigned(AInstance) then
         SetUnicodeStrProp(AInstance, Info, AProp.Value);
     tkMethod:
-      if Assigned(GDesign) then
+      if FormDesignActive then
       begin
         { design: the handler's name is kept, nothing runs }
         if AProp.Kind <> vkIdent then
           Error(AProp.Line, AProp.Col, 'LUMI1005', Format('%s.%s: a handler is a method name', [Owner, AName]))
-        else if Assigned(GDesignEvents) and (DesignEventPath(AInstance) <> '') then
-          GDesignEvents.Values[DesignEventPath(AInstance) + '.' + AName] := AProp.Value;
+        else if Assigned(FormDesignEvents) and (DesignEventPath(AInstance) <> '') then
+          FormDesignEvents.Values[DesignEventPath(AInstance) + '.' + AName] := AProp.Value;
       end
       else
       begin
@@ -1300,11 +1246,11 @@ end;
 
 { AClass's form: one given before (RegisterFormText, a resource read before), else the resource its unit's
   $R *.form linked into its module - named as the class (Delphi's .dfm), its file's name beside it (FORMFILE) }
-function FindFormDef(AClass: TClass): TFormDef;
+function FindFormDef(AClass: TClass): TFormFileDef;
 begin
   for var Index := 0 to GDefs.Count - 1 do
-    if TFormDef(GDefs[Index]).FormClass = AClass then
-      Exit(TFormDef(GDefs[Index]));
+    if TFormFileDef(GDefs[Index]).FormClass = AClass then
+      Exit(TFormFileDef(GDefs[Index]));
   Result := nil;
   if (AClass = nil) or not AClass.InheritsFrom(TComponent) then
     Exit;
@@ -1315,7 +1261,7 @@ begin
   var Text := ResourceText(Module, ResourceName, PWideChar(10) { RT_RCDATA });
   if Text = '' then
     Exit;
-  Result := TFormDef.Create;
+  Result := TFormFileDef.Create;
   Result.FormClass := AClass;
   Result.Text := Text;
   Result.FileName := Trim(ResourceText(Module, ResourceName, 'FORMFILE'));
@@ -1369,7 +1315,7 @@ begin
 end;
 
 { the published component fields of AClass and its ancestors: name=class }
-procedure AddPublishedFields(AClass: TClass; AList: TStringList);
+procedure AddPublishedComponentFields(AClass: TClass; AList: TStringList);
 begin
   var Current := AClass;
   while Assigned(Current) and (Current <> TComponent) do
@@ -1404,12 +1350,12 @@ begin
     try
       if Assigned(Node) then
       begin
-        if not Assigned(GDesign) and not SameText(Node.TypeName, string(ARootClass.ClassName)) then
+        if not FormDesignActive and not SameText(Node.TypeName, string(ARootClass.ClassName)) then
           Parser.Error(Node.Line, Node.Col, 'LUMI1009', Format('the file describes %s but is registered for %s',
             [Node.TypeName, ARootClass.ClassName]));
         Walker.Parser := Parser;
         { extends: the class's own parent, whose form file is there }
-        if Assigned(GDesign) and Assigned(ARoot) then
+        if FormDesignActive and Assigned(ARoot) then
         begin
           { design: the base forms' files are applied already - their components are in ARoot }
           for var Index := 0 to ARoot.ComponentCount - 1 do
@@ -1437,7 +1383,7 @@ begin
         Walker.Apply := Assigned(ARoot);
         Walker.Root := ARoot;
         { the form's name, as Delphi's loader sets it }
-        if Assigned(ARoot) and ((ARoot.ClassType = ARootClass) or Assigned(GDesign)) and (Node.Name <> '') then
+        if Assigned(ARoot) and ((ARoot.ClassType = ARootClass) or FormDesignActive) and (Node.Name <> '') then
           ARoot.Name := Node.Name;
         { handlers are looked up on the instance's class: a base form's handlers
           are its methods too }
@@ -1459,14 +1405,14 @@ begin
         { one name in two places: the form file's components and the class's
           published fields agree (the last form of the chain only: a base form
           is checked with its own class) }
-        if not Assigned(GDesign) and (not Assigned(ARoot) or (ARoot.ClassType = ARootClass)) then
+        if not FormDesignActive and (not Assigned(ARoot) or (ARoot.ClassType = ARootClass)) then
         begin
           var Fields := TStringList.Create;
           var Components := TStringList.Create;
           try
             Fields.CaseSensitive := False;
             Components.CaseSensitive := False;
-            AddPublishedFields(ARootClass, Fields);
+            AddPublishedComponentFields(ARootClass, Fields);
             Components.AddStrings(Walker.BaseComponents);
             Walker.AddComponents(Node, Components);
             for var Index := 0 to Components.Count - 1 do
@@ -1543,7 +1489,7 @@ end;
 
 procedure RegisterFormText(AClass: TClass; const AText, AFileName: string);
 begin
-  var Def := TFormDef.Create;
+  var Def := TFormFileDef.Create;
   Def.FormClass := AClass;
   Def.Text := AText;
   if (Def.Text <> '') and (Def.Text[1] = #$FEFF) then
@@ -1558,9 +1504,9 @@ end;
 { a form and its bases: the base form files first, the class's own last }
 procedure LoadRegisteredForm(AForm: TComponent);
 begin
-  if GMakingPrototype then
+  if FormMakingPrototype then
     Exit;
-  var Chain: TArray<TFormDef> := nil;
+  var Chain: TArray<TFormFileDef> := nil;
   var FormClass := AForm.ClassType;
   while Assigned(FormClass) do
   begin
@@ -1582,760 +1528,6 @@ begin
   end;
 end;
 
-{ ---- writing (the designer's save) ---- }
-
-{ the base forms' files applied to AForm, its own class's left out }
-procedure ApplyBaseForms(AForm: TComponent);
-begin
-  var Chain: TArray<TFormDef> := nil;
-  var FormClass := AForm.ClassType.ClassParent;
-  while Assigned(FormClass) do
-  begin
-    var Def := FindFormDef(FormClass);
-    if Assigned(Def) then
-      Chain := [Def] + Chain;
-    FormClass := FormClass.ClassParent;
-  end;
-  for var Def in Chain do
-  begin
-    var Diags := Walk(Def.FormClass, AForm, Def.Text, Def.FileName);
-    if Length(Diags) > 0 then
-      raise EFormFileError.Create(Diags[0].ToText);
-  end;
-end;
-
-procedure LoadFormText(AForm: TComponent; const AText, AFileName: string);
-begin
-  ApplyBaseForms(AForm);
-  var Diags := Walk(AForm.ClassType, AForm, AText, AFileName);
-  if Length(Diags) > 0 then
-  begin
-    var Message := '';
-    for var Diag in Diags do
-      Message := Message + Diag.ToText + LineEnding;
-    raise EFormFileError.Create(Message);
-  end;
-end;
-
-{ "text" with the syntax's escapes (one line) }
-function QuoteText(const AText: string): string;
-begin
-  Result := '"';
-  for var Ch in AText do
-    case Ch of
-      '"': Result := Result + '\"';
-      '\': Result := Result + '\\';
-      #9: Result := Result + '\t';
-      #10: Result := Result + '\n';
-      #13: ;
-    else
-      if Ch < ' ' then
-        Result := Result + '\u{' + IntToHex(Ord(Ch), 4) + '}'
-      else
-        Result := Result + Ch;
-    end;
-  Result := Result + '"';
-end;
-
-type
-  TFormWriter = class
-    Output: TStringList;
-    Root: TComponent;
-    function Pad(AIndent: Integer): string;
-    function TextLiteral(const AText: string; AIndent: Integer): string;
-    function ScalarText(AInstance: TObject; AInfo: PPropInfo; AIndent: Integer): string;
-    function SameValue(AInstance, APrototype: TObject; AInfo: PPropInfo): Boolean;
-    procedure WriteValueLines(const AName, AValue: string; AIndent: Integer);
-    function ObjectLines(AInstance, APrototype: TObject; AIndent: Integer): TArray<string>;
-    function CollectionText(ACollection: TCollection; AIndent: Integer): TArray<string>;
-    procedure WriteProps(AInstance, APrototype: TObject; AIndent: Integer; AExpectedTabOrder: Integer);
-    procedure WriteChildren(AParent: TComponent; APrototypeRoot: TComponent; AIndent: Integer);
-  end;
-
-{ a text as the syntax writes it: "..." on one line, a """ block when it has several }
-function TFormWriter.TextLiteral(const AText: string; AIndent: Integer): string;
-begin
-  if Pos(#10, AText) = 0 then
-    Exit(QuoteText(AText));
-  { the block's lines indented one level past the property }
-  Result := '"""';
-  for var BlockLine in AText.Replace(#13, '').Split([#10]) do
-    Result := Result + #10 + Pad(AIndent + 1) + BlockLine;
-  Result := Result + #10 + Pad(AIndent + 1) + '"""';
-end;
-
-function TFormWriter.Pad(AIndent: Integer): string;
-begin
-  Result := StringOfChar(' ', AIndent * 2);
-end;
-
-{ the value of a scalar property as the syntax writes it ('' when it cannot be written) }
-function TFormWriter.ScalarText(AInstance: TObject; AInfo: PPropInfo; AIndent: Integer): string;
-begin
-  var Settings := DefaultFormatSettings;
-  Settings.DecimalSeparator := '.';
-  var TypeData := AInfo^.PropType;
-  case TypeData^.Kind of
-    tkInteger, tkChar, tkWChar:
-      Result := IntToStr(GetOrdProp(AInstance, AInfo));
-    tkInt64, tkQWord:
-      Result := IntToStr(GetInt64Prop(AInstance, AInfo));
-    tkFloat:
-      Result := FloatToStr(GetFloatProp(AInstance, AInfo), Settings);
-    tkBool:
-      Result := if GetOrdProp(AInstance, AInfo) <> 0 then 'true' else 'false';
-    tkEnumeration:
-      Result := GetEnumName(TypeData, GetOrdProp(AInstance, AInfo));
-    tkSet:
-      begin
-        var ElementType := GetTypeData(TypeData)^.CompType;
-        var Mask := GetOrdProp(AInstance, AInfo);
-        var Names := '';
-        for var Ordinal := GetTypeData(ElementType)^.MinValue to GetTypeData(ElementType)^.MaxValue do
-          if (Ordinal < 64) and (Mask and (Int64(1) shl Ordinal) <> 0) then
-            Names := Names + (if Names = '' then '' else ', ') + GetEnumName(ElementType, Ordinal);
-        Result := '[' + Names + ']';
-      end;
-    tkSString, tkLString, tkAString, tkUString, tkWString:
-      Result := TextLiteral(GetUnicodeStrProp(AInstance, AInfo), AIndent);
-    tkMethod:
-      begin
-        var Method := GetMethodProp(AInstance, AInfo);
-        Result := if Assigned(Method.Code) and Assigned(Root) then string(Root.MethodName(Method.Code)) else '';
-      end;
-    tkClass:
-      begin
-        var Value := GetObjectProp(AInstance, AInfo);
-        Result := if (Value is TComponent) and (TComponent(Value).Owner = Root) and (TComponent(Value).Name <> '') then
-          TComponent(Value).Name else '';
-      end;
-  else
-    Result := '';
-  end;
-end;
-
-function TFormWriter.SameValue(AInstance, APrototype: TObject; AInfo: PPropInfo): Boolean;
-begin
-  if not Assigned(APrototype) then
-    Exit(False);
-  var PrototypeInfo := GetPropInfo(APrototype, string(AInfo^.Name));
-  if PrototypeInfo = nil then
-    Exit(False);
-  { a reference compares by name: the prototype's component is another object }
-  if AInfo^.PropType^.Kind = tkClass then
-  begin
-    var Value := GetObjectProp(AInstance, AInfo);
-    var PrototypeValue := GetObjectProp(APrototype, PrototypeInfo);
-    if (Value is TComponent) or (PrototypeValue is TComponent) then
-      Exit(((Value = nil) and (PrototypeValue = nil)) or ((Value is TComponent) and (PrototypeValue is TComponent) and
-        SameText(TComponent(Value).Name, TComponent(PrototypeValue).Name)));
-  end;
-  if AInfo^.PropType^.Kind = tkMethod then
-  begin
-    var Method := GetMethodProp(AInstance, AInfo);
-    var PrototypeMethod := GetMethodProp(APrototype, PrototypeInfo);
-    Exit(Method.Code = PrototypeMethod.Code);
-  end;
-  Result := ScalarText(AInstance, AInfo, 0) = ScalarText(APrototype, PrototypeInfo, 0);
-end;
-
-procedure TFormWriter.WriteValueLines(const AName, AValue: string; AIndent: Integer);
-begin
-  var ValueLines := AValue.Split([#10]);
-  Output.Add(Pad(AIndent) + AName + ' = ' + ValueLines[0]);
-  for var Index := 1 to High(ValueLines) do
-    Output.Add(ValueLines[Index]);
-end;
-
-{ the properties of a nested object that differ from the prototype's, as lines }
-function TFormWriter.ObjectLines(AInstance, APrototype: TObject; AIndent: Integer): TArray<string>;
-begin
-  var Saved := Output;
-  Output := TStringList.Create;
-  try
-    WriteProps(AInstance, APrototype, AIndent, -1);
-    Result := Output.ToStringArray;
-  finally
-    Output.Free;
-    Output := Saved;
-  end;
-end;
-
-{ a collection, every item with the values that differ from a new item's }
-function TFormWriter.CollectionText(ACollection: TCollection; AIndent: Integer): TArray<string>;
-begin
-  Result := nil;
-  for var Index := 0 to ACollection.Count - 1 do
-  begin
-    var Item := ACollection.Items[Index];
-    var Fresh := TCollectionItemClass(Item.ClassType).Create(nil);
-    try
-      Result := Result + [Pad(AIndent) + '{'] + ObjectLines(Item, Fresh, AIndent + 1) + [Pad(AIndent) + '}'];
-    finally
-      Fresh.Free;
-    end;
-  end;
-end;
-
-procedure TFormWriter.WriteProps(AInstance, APrototype: TObject; AIndent: Integer; AExpectedTabOrder: Integer);
-begin
-  var List: PPropList := nil;
-  { declaration order (FPC sorts by name unless told not to); tkAny: FPC's
-    tkProperties leaves the events out }
-  var Count := GetPropList(AInstance.ClassInfo, tkAny, nil, False);
-  if Count = 0 then
-    Exit;
-  GetMem(List, Count * SizeOf(PPropInfo));
-  try
-    GetPropList(AInstance.ClassInfo, tkAny, List, False);
-    { the coordinates an Align decides are not written; the others as one Bounds }
-    var AlignInfo := GetPropInfo(AInstance, 'Align');
-    var AlignName := if Assigned(AlignInfo) and (AlignInfo^.PropType^.Kind = tkEnumeration) then
-      GetEnumName(AlignInfo^.PropType, GetOrdProp(AInstance, AlignInfo)) else '';
-    var Layout: TArray<string> := nil;
-    if SameText(AlignName, 'alClient') then
-      Layout := ['Left', 'Top', 'Width', 'Height']
-    else if SameText(AlignName, 'alTop') or SameText(AlignName, 'alBottom') then
-      Layout := ['Left', 'Top', 'Width']
-    else if SameText(AlignName, 'alLeft') or SameText(AlignName, 'alRight') then
-      Layout := ['Left', 'Top', 'Height'];
-    var BoundsNames: TArray<string> := ['Left', 'Top', 'Width', 'Height'];
-    { the form itself: its Left and Top are where its window is (state, not design) }
-    if AInstance = Root then
-      Layout := Layout + ['Left', 'Top'];
-    var HasBounds := (Layout = nil) and Assigned(GetPropInfo(AInstance, 'Left')) and
-      Assigned(GetPropInfo(AInstance, 'Top')) and Assigned(GetPropInfo(AInstance, 'Width')) and
-      Assigned(GetPropInfo(AInstance, 'Height'));
-    var Events := TStringList.Create;
-    try
-      for var Index := 0 to Count - 1 do
-      begin
-        var Info := List^[Index];
-        var Name := string(Info^.Name);
-        { a component's name is its header (Button1: TButton); a collection item's (a field definition's) is a value }
-        if SameText(Name, 'Name') and (AInstance is TComponent) then
-          Continue;
-        var InLayout := False;
-        for var LayoutName in Layout do
-          if SameText(Name, LayoutName) then
-            InLayout := True;
-        if InLayout then
-          Continue;
-        if HasBounds and (SameText(Name, 'Top') or SameText(Name, 'Width') or SameText(Name, 'Height')) then
-          Continue;
-        if HasBounds and SameText(Name, 'Left') then
-        begin
-          var Differs := False;
-          for var BoundsName in BoundsNames do
-            if not SameValue(AInstance, APrototype, GetPropInfo(AInstance, BoundsName)) then
-              Differs := True;
-          if Differs then
-            { integer or floating (a platform control's units are Single) }
-            Output.Add(Format('%sBounds = (%s, %s, %s, %s)', [Pad(AIndent),
-              ScalarText(AInstance, GetPropInfo(AInstance, 'Left'), 0), ScalarText(AInstance, GetPropInfo(AInstance, 'Top'), 0),
-              ScalarText(AInstance, GetPropInfo(AInstance, 'Width'), 0), ScalarText(AInstance, GetPropInfo(AInstance, 'Height'), 0)]));
-          Continue;
-        end;
-        if SameText(Name, 'TabOrder') and (AExpectedTabOrder >= 0) and (Info^.PropType^.Kind in [tkInteger, tkInt64]) and
-          (GetOrdProp(AInstance, Info) = AExpectedTabOrder) then
-          Continue;
-        { the property's stored specifier, as Delphi's writer asks it (SC's Font: not written while it is the
-          default one) }
-        if not IsStoredProp(AInstance, Info) then
-          Continue;
-        case Info^.PropType^.Kind of
-          tkClass:
-            begin
-              var Value := GetObjectProp(AInstance, Info);
-              var PrototypeValue: TObject := nil;
-              if Assigned(APrototype) and Assigned(GetPropInfo(APrototype, Name)) then
-                PrototypeValue := GetObjectProp(APrototype, Name);
-              if Value is TComponent then
-              begin
-                if not SameValue(AInstance, APrototype, Info) then
-                  Output.Add(Pad(AIndent) + Name + ' = ' + ScalarText(AInstance, Info, AIndent));
-              end
-              else if Value is TPicture then
-              begin
-                { a picture is the file it came from }
-                var Theirs := if PrototypeValue is TPicture then TPicture(PrototypeValue).SourceName else '';
-                if (TPicture(Value).SourceName <> '') and (TPicture(Value).SourceName <> Theirs) then
-                  Output.Add(Pad(AIndent) + Name + ' = file(' + QuoteText(TPicture(Value).SourceName) + ')');
-              end
-              else if Value is TStrings then
-              begin
-                { a string list is its lines, as a text }
-                var Mine := TStrings(Value).Text;
-                var Theirs := if PrototypeValue is TStrings then TStrings(PrototypeValue).Text else '';
-                if Mine <> Theirs then
-                  WriteValueLines(Name, TextLiteral(Mine.TrimRight([#13, #10]), AIndent), AIndent);
-              end
-              else if Value is TCollection then
-              begin
-                var Mine := CollectionText(TCollection(Value), AIndent + 1);
-                var Theirs: TArray<string> := nil;
-                if PrototypeValue is TCollection then
-                  Theirs := CollectionText(TCollection(PrototypeValue), AIndent + 1);
-                if string.Join(#10, Mine) <> string.Join(#10, Theirs) then
-                begin
-                  Output.Add(Pad(AIndent) + Name + ' = [');
-                  Output.AddStrings(Mine);
-                  Output.Add(Pad(AIndent) + ']');
-                end;
-              end
-              else if Value is TPersistent then
-              begin
-                var Inner := ObjectLines(Value, PrototypeValue, AIndent + 1);
-                if Length(Inner) > 0 then
-                begin
-                  Output.Add(Pad(AIndent) + Name + ' = {');
-                  Output.AddStrings(Inner);
-                  Output.Add(Pad(AIndent) + '}');
-                end;
-              end
-              else if (Value = nil) and Assigned(PrototypeValue) and (PrototypeValue is TComponent) then
-                { a reference cleared: no syntax for nil yet - left as the prototype's }
-                ;
-            end;
-          tkMethod:
-            if Assigned(GDesign) then
-            begin
-              { design: the handlers are names in a table }
-              if DesignEventPath(AInstance) <> '' then
-              begin
-                var Key := DesignEventPath(AInstance) + '.' + Name;
-                var Mine := GDesign.FEvents.Values[Key];
-                if (Mine <> '') and (Mine <> GDesign.FBaseEvents.Values[Key]) then
-                  Events.Add(Pad(AIndent) + Name + ' = ' + Mine);
-              end;
-            end
-            else if not SameValue(AInstance, APrototype, Info) and (ScalarText(AInstance, Info, AIndent) <> '') then
-              Events.Add(Pad(AIndent) + Name + ' = ' + ScalarText(AInstance, Info, AIndent));
-        else
-          if Assigned(Info^.SetProc) and not SameValue(AInstance, APrototype, Info) then
-          begin
-            var Text := ScalarText(AInstance, Info, AIndent);
-            if Text <> '' then
-              WriteValueLines(Name, Text, AIndent);
-          end;
-        end;
-      end;
-      Output.AddStrings(Events);
-    finally
-      Events.Free;
-    end;
-  finally
-    FreeMem(List);
-  end;
-end;
-
-{ the components whose parent is AParent (the root: no parent, or the root),
-  in the order the root owns them; a component the base forms made is an
-  "inherited" block, written only when it changed or holds new ones }
-procedure TFormWriter.WriteChildren(AParent: TComponent; APrototypeRoot: TComponent; AIndent: Integer);
-begin
-  var TabIndex := 0;
-  for var Index := 0 to Root.ComponentCount - 1 do
-  begin
-    var Component := Root.Components[Index];
-    var Parent := Component.GetParentComponent;
-    if (Parent <> AParent) and not ((AParent = Root) and (Parent = nil)) then
-      Continue;
-    var Expected := -1;
-    if Assigned(GetPropInfo(Component, 'TabOrder')) then
-    begin
-      Expected := TabIndex;
-      Inc(TabIndex);
-    end;
-    var Prototype: TComponent := nil;
-    if Assigned(APrototypeRoot) and (Component.Name <> '') then
-      Prototype := APrototypeRoot.FindComponent(Component.Name);
-    if Assigned(Prototype) then
-    begin
-      var Mark := Output.Count;
-      Output.Add(Pad(AIndent) + 'inherited ' + Component.Name + ' {');
-      var Before := Output.Count;
-      WriteProps(Component, Prototype, AIndent + 1, Expected);
-      WriteChildren(Component, APrototypeRoot, AIndent + 1);
-      if Output.Count = Before then
-        { unchanged: no block }
-        while Output.Count > Mark do
-          Output.Delete(Output.Count - 1)
-      else
-        Output.Add(Pad(AIndent) + '}');
-      Continue;
-    end;
-    Output.Add(Pad(AIndent) + Component.Name + ': ' + Component.ClassName + ' {');
-    var Fresh := TComponentClass(Component.ClassType).Create(nil);
-    try
-      WriteProps(Component, Fresh, AIndent + 1, Expected);
-    finally
-      Fresh.Free;
-    end;
-    { a non-visual component: where the designer shows it }
-    if (GetPropInfo(Component, 'Left') = nil) and (Component.DesignInfo <> 0) then
-      Output.Add(Format('%sDesignPosition = (%d, %d)', [Pad(AIndent + 1), Component.DesignInfo and $FFFF,
-        (Component.DesignInfo shr 16) and $FFFF]));
-    WriteChildren(Component, APrototypeRoot, AIndent + 1);
-    Output.Add(Pad(AIndent) + '}');
-  end;
-end;
-
-{ ---- comments kept on save ----
-  Every line of a form file gets a key: the path of the blocks it is in and
-  the component or property it starts ("Root/First/Items/#2/Caption"). The
-  comments of the original text are attached to the key of the line after
-  them (or of their own line, at its end) and put back where the written
-  text has the same key. }
-
-type
-  TKeyedLine = record
-    Key: string;          // '' for a closing brace, a blank line or a comment
-    Comment: string;      // a comment line ('' otherwise)
-    Trailing: string;     // a comment at the line's end
-  end;
-
-{ where a // or /* comment starts outside "...", 0 when there is none }
-function CommentStart(const ALine: string): Integer;
-begin
-  var InText := False;
-  var Index := 1;
-  while Index <= Length(ALine) do
-  begin
-    var Ch := ALine[Index];
-    if InText then
-    begin
-      if Ch = '\' then
-        Inc(Index)
-      else if Ch = '"' then
-        InText := False;
-    end
-    else if Ch = '"' then
-      InText := True
-    else if (Ch = '/') and (Index < Length(ALine)) and (ALine[Index + 1] in ['/', '*']) then
-      Exit(Index);
-    Inc(Index);
-  end;
-  Result := 0;
-end;
-
-function KeyLines(const ALines: TArray<string>): TArray<TKeyedLine>;
-begin
-  SetLength(Result, Length(ALines));
-  var Stack := TStringList.Create;
-  var ItemCounts := TStringList.Create;   // per open list: items so far
-  try
-    var InBlock := False;      // inside a """ text
-    var InComment := False;    // inside a /* */ over lines
-    for var Index := 0 to High(ALines) do
-    begin
-      Result[Index] := Default(TKeyedLine);
-      var Line := Trim(ALines[Index]);
-      if InBlock then
-      begin
-        if Line.EndsWith('"""') then
-          InBlock := False;
-        Continue;
-      end;
-      if InComment then
-      begin
-        Result[Index].Comment := Line;
-        if Pos('*/', Line) > 0 then
-          InComment := False;
-        Continue;
-      end;
-      if Line.StartsWith('//') or Line.StartsWith('/*') then
-      begin
-        Result[Index].Comment := Line;
-        InComment := Line.StartsWith('/*') and (Pos('*/', Line) = 0);
-        Continue;
-      end;
-      var At := CommentStart(Line);
-      if At > 0 then
-      begin
-        Result[Index].Trailing := Trim(Copy(Line, At, MaxInt));
-        Line := Trim(Copy(Line, 1, At - 1));
-      end;
-      if (Line = '') or Line.StartsWith('format ') then
-        Continue;
-      if (Line[1] = '}') or (Line[1] = ']') then
-      begin
-        if Stack.Count > 0 then
-          Stack.Delete(Stack.Count - 1);
-        Continue;
-      end;
-      var Path := string.Join('/', Stack.ToStringArray);
-      var Name := '';
-      var Opens := Line.EndsWith('{') or Line.EndsWith('[');
-      if Line = '{' then
-      begin
-        { an item of a list: its place in it }
-        var Count := StrToIntDef(ItemCounts.Values[Path], 0) + 1;
-        ItemCounts.Values[Path] := IntToStr(Count);
-        Name := '#' + IntToStr(Count);
-      end
-      else if Line.StartsWith('form ') then
-        Name := Trim(Copy(Line, 6, Pos(':', Line) - 6))
-      else if Line.StartsWith('inherited ') then
-        Name := Trim(Copy(Line, 11, Length(Line) - 11).TrimRight(['{', ' ']))
-      else
-      begin
-        var Equals := Pos('=', Line);
-        var Colon := Pos(':', Line);
-        if (Equals > 0) and ((Colon = 0) or (Equals < Colon)) then
-          Name := Trim(Copy(Line, 1, Equals - 1))
-        else if Colon > 0 then
-          Name := Trim(Copy(Line, 1, Colon - 1));
-        { a """ text: its lines are not keyed }
-        if (Equals > 0) and (Trim(Copy(Line, Equals + 1, MaxInt)) = '"""') then
-          InBlock := True;
-      end;
-      Result[Index].Key := Path + '/' + Name;
-      if Opens then
-        Stack.Add(Name);
-    end;
-  finally
-    ItemCounts.Free;
-    Stack.Free;
-  end;
-end;
-
-function KeepComments(const AOriginal, AWritten: string): string;
-begin
-  var Original := AOriginal.Replace(#13, '').Split([#10]);
-  var Written := AWritten.Replace(#13, '').Split([#10]);
-  var OriginalKeys := KeyLines(Original);
-  var WrittenKeys := KeyLines(Written);
-  { the comments before each key, and at its end }
-  var Before := TStringList.Create;
-  var After := TStringList.Create;
-  var Orphans := TStringList.Create;
-  var Output := TStringList.Create;
-  try
-    var Pending := TStringList.Create;
-    try
-      for var Index := 0 to High(OriginalKeys) do
-      begin
-        if OriginalKeys[Index].Comment <> '' then
-          Pending.Add(OriginalKeys[Index].Comment)
-        else if OriginalKeys[Index].Key <> '' then
-        begin
-          if Pending.Count > 0 then
-            Before.Values[OriginalKeys[Index].Key] := Pending.Text;
-          Pending.Clear;
-          if OriginalKeys[Index].Trailing <> '' then
-            After.Values[OriginalKeys[Index].Key] := OriginalKeys[Index].Trailing;
-        end;
-      end;
-      Orphans.AddStrings(Pending);
-    finally
-      Pending.Free;
-    end;
-    { keys the written text no longer has: their comments are orphans }
-    var WrittenSet := TStringList.Create;
-    try
-      WrittenSet.Sorted := True;
-      for var Keyed in WrittenKeys do
-        if Keyed.Key <> '' then
-          WrittenSet.Add(Keyed.Key);
-      for var Index := 0 to Before.Count - 1 do
-        if WrittenSet.IndexOf(Before.Names[Index]) < 0 then
-          Orphans.Text := Orphans.Text + Before.ValueFromIndex[Index];
-      for var Index := 0 to After.Count - 1 do
-        if WrittenSet.IndexOf(After.Names[Index]) < 0 then
-          Orphans.Add(After.ValueFromIndex[Index]);
-    finally
-      WrittenSet.Free;
-    end;
-    { the last closing brace of the form: where orphans go }
-    var LastBrace := High(Written);
-    while (LastBrace > 0) and (Trim(Written[LastBrace]) <> '}') do
-      Dec(LastBrace);
-    for var Index := 0 to High(Written) do
-    begin
-      var Line := Written[Index];
-      var Indent := Copy(Line, 1, Length(Line) - Length(TrimLeft(Line)));
-      if (Index = LastBrace) and (Orphans.Count > 0) then
-        for var Orphan in Orphans do
-          Output.Add(Indent + '  ' + Orphan);
-      var Key := WrittenKeys[Index].Key;
-      if Key <> '' then
-      begin
-        var BeforeIndex := Before.IndexOfName(Key);
-        if BeforeIndex >= 0 then
-          for var Comment in Before.ValueFromIndex[BeforeIndex].TrimRight([#13, #10]).Split([#10]) do
-            Output.Add(Indent + Comment.TrimRight([#13]));
-        var AfterIndex := After.IndexOfName(Key);
-        if AfterIndex >= 0 then
-          Line := Line + ' ' + After.ValueFromIndex[AfterIndex];
-      end;
-      Output.Add(Line);
-    end;
-    { Text ends every line; the written text's own last line break is kept by its empty last item }
-    Result := string.Join(#10, Output.ToStringArray);
-  finally
-    Output.Free;
-    Orphans.Free;
-    After.Free;
-    Before.Free;
-  end;
-end;
-
-{ ---- TDesignedForm ---- }
-
-constructor TDesignedForm.Create(ARoot: TComponent; const AText, AFileName: string; const ABaseTexts: array of string);
-begin
-  inherited Create;
-  FRoot := ARoot;
-  FOriginal := AText;
-  FFileName := AFileName;
-  FBaseTexts := nil;
-  for var BaseText in ABaseTexts do
-    FBaseTexts := FBaseTexts + [BaseText];
-  FEvents := TStringList.Create;
-  FBaseEvents := TStringList.Create;
-  { the class and the base it names }
-  var Parser := TParser.Create;
-  try
-    Parser.FileName := AFileName;
-    var Node := Parser.Parse(AText);
-    try
-      if Assigned(Node) then
-      begin
-        FFormClassName := Node.TypeName;
-        FBaseClassName := Node.BaseTypeName;
-      end;
-    finally
-      Node.Free;
-    end;
-    FDiagnostics := Parser.Diags;
-  finally
-    Parser.Free;
-  end;
-  if Length(FDiagnostics) > 0 then
-    Exit;
-  GDesign := Self;
-  try
-    { the base forms first: what they make is inherited }
-    GDesignEvents := FBaseEvents;
-    for var BaseText in FBaseTexts do
-      FDiagnostics := FDiagnostics + Walk(ARoot.ClassType, ARoot, BaseText, AFileName);
-    FInheritedNames := nil;
-    for var Index := 0 to ARoot.ComponentCount - 1 do
-      if ARoot.Components[Index].Name <> '' then
-        FInheritedNames := FInheritedNames + [ARoot.Components[Index].Name];
-    FEvents.Assign(FBaseEvents);
-    GDesignEvents := FEvents;
-    FDiagnostics := FDiagnostics + Walk(ARoot.ClassType, ARoot, AText, AFileName);
-  finally
-    GDesign := nil;
-    GDesignEvents := nil;
-  end;
-end;
-
-destructor TDesignedForm.Destroy;
-begin
-  FBaseEvents.Free;
-  FEvents.Free;
-  inherited Destroy;
-end;
-
-function TDesignedForm.Save: string;
-begin
-  GDesign := Self;
-  try
-    Result := SaveFormFile(FRoot, FOriginal);
-  finally
-    GDesign := nil;
-    GDesignEvents := nil;
-  end;
-end;
-
-function BaseFormComponentNames(AFormClass: TClass): TStringArray;begin
-  Result := nil;
-  GMakingPrototype := True;
-  var Prototype: TComponent;
-  try
-    Prototype := TComponentClass(AFormClass).Create(nil);
-  finally
-    GMakingPrototype := False;
-  end;
-  try
-    ApplyBaseForms(Prototype);
-    for var Index := 0 to Prototype.ComponentCount - 1 do
-      if Prototype.Components[Index].Name <> '' then
-        Result := Result + [Prototype.Components[Index].Name];
-  finally
-    Prototype.Free;
-  end;
-end;
-
-function ComponentsWithoutField(AForm: TComponent): TStringArray;
-begin
-  Result := nil;
-  var Fields := TStringList.Create;
-  try
-    Fields.CaseSensitive := False;
-    AddPublishedFields(AForm.ClassType, Fields);
-    for var Index := 0 to AForm.ComponentCount - 1 do
-    begin
-      var Name := AForm.Components[Index].Name;
-      if (Name <> '') and (Fields.IndexOfName(Name) < 0) then
-        Result := Result + [Name];
-    end;
-  finally
-    Fields.Free;
-  end;
-end;
-
-function SaveFormFile(AForm: TComponent; const AOriginal: string): string;
-begin
-  { the prototype: a new instance with only the base forms' files }
-  GMakingPrototype := True;
-  var Prototype: TComponent;
-  try
-    Prototype := TComponentClass(AForm.ClassType).Create(nil);
-  finally
-    GMakingPrototype := False;
-  end;
-  var Writer := TFormWriter.Create;
-  Writer.Output := TStringList.Create;
-  try
-    if Assigned(GDesign) then
-    begin
-      { design: the base forms are texts the host gave; their handlers are known already }
-      GDesignEvents := nil;
-      for var BaseText in GDesign.FBaseTexts do
-        Walk(Prototype.ClassType, Prototype, BaseText, GDesign.FFileName);
-    end
-    else
-      ApplyBaseForms(Prototype);
-    Writer.Root := AForm;
-    Writer.Output.Add('format ' + FormFormatVersion);
-    Writer.Output.Add('');
-    var Header := 'form ' + AForm.Name + ': ' + AForm.ClassName;
-    if Assigned(GDesign) then
-    begin
-      Header := 'form ' + AForm.Name + ': ' + GDesign.FFormClassName;
-      if GDesign.FBaseClassName <> '' then
-        Header := Header + ' extends ' + GDesign.FBaseClassName;
-    end
-    else if Assigned(AForm.ClassType.ClassParent) and Assigned(FindFormDef(AForm.ClassType.ClassParent)) then
-      Header := Header + ' extends ' + AForm.ClassType.ClassParent.ClassName;
-    Writer.Output.Add(Header + ' {');
-    Writer.WriteProps(AForm, Prototype, 1, -1);
-    Writer.WriteChildren(AForm, Prototype, 1);
-    Writer.Output.Add('}');
-    Writer.Output.LineBreak := #10;
-    Result := Writer.Output.Text;
-    if AOriginal <> '' then
-      Result := KeepComments(AOriginal, Result);
-  finally
-    Writer.Output.Free;
-    Writer.Free;
-    Prototype.Free;
-  end;
-end;
 function ResolveFormFile(const AFormFileName, APath: string): string;
 begin
   var Base := ExtractFilePath(AFormFileName);
@@ -2361,133 +1553,11 @@ begin
   Result := Walk(ARootClass, nil, AText, AFileName);
 end;
 
-{ ---- style sheets (Vcl.Styles), checked with the forms ---- }
-
-{ A type selector names a control class: a registered class or form class,
-  or one of their ancestors (Button, Form, Control). }
-function StyleTypeKnown(const AName: string): Boolean;
-var
-  I: Integer;
-  C: TClass;
-begin
-  if (GetClass('T' + AName) <> nil) or SameText(AName, 'Control') or SameText(AName, 'WinControl') or
-    SameText(AName, 'Form') then
-    Exit(True);
-  for I := 0 to GDefs.Count - 1 do
-  begin
-    C := TFormDef(GDefs[I]).FormClass;
-    while Assigned(C) do
-    begin
-      if SameText(string(C.ClassName), 'T' + AName) then
-        Exit(True);
-      C := C.ClassParent;
-    end;
-  end;
-  Result := False;
-end;
-
-procedure AddComponentNames(ANode: TObjNode; var ANames: TStringArray);
-begin
-  for var Index := 0 to ANode.Children.Count - 1 do
-  begin
-    var Child := TObjNode(ANode.Children[Index]);
-    SetLength(ANames, Length(ANames) + 1);
-    ANames[High(ANames)] := Child.Name;
-    AddComponentNames(Child, ANames);
-  end;
-end;
-
-{ The component names a form file declares (the #name selectors of its sheet). }
-function StyleFormNames(AFormClass: TClass): TStringArray;
-begin
-  Result := nil;
-  for var Index := 0 to GDefs.Count - 1 do
-    if AFormClass.InheritsFrom(TFormDef(GDefs[Index]).FormClass) then
-    begin
-      var Parser := TParser.Create;
-      try
-        var Node := Parser.Parse(TFormDef(GDefs[Index]).Text);
-        try
-          if Assigned(Node) then
-            AddComponentNames(Node, Result);
-        finally
-          Node.Free;
-        end;
-      finally
-        Parser.Free;
-      end;
-    end;
-end;
-
-function CheckRegisteredForms: TFormDiagnostics;
-var
-  I, J, N: Integer;
-  D: TFormDef;
-  Part: TFormDiagnostics;
-  Styles: TStyleDiagnostics;
-begin
-  Result := nil;
-  LoadRegisteredFormDefs;
-  for I := 0 to GDefs.Count - 1 do
-  begin
-    D := TFormDef(GDefs[I]);
-    Part := CheckFormText(D.FormClass, D.Text, D.FileName);
-    N := Length(Result);
-    SetLength(Result, N + Length(Part));
-    for J := 0 to High(Part) do
-      Result[N + J] := Part[J];
-  end;
-  Styles := CheckStyles(StyleTypeKnown, StyleFormNames);
-  N := Length(Result);
-  SetLength(Result, N + Length(Styles));
-  for J := 0 to High(Styles) do
-  begin
-    Result[N + J].FileName := Styles[J].FileName;
-    Result[N + J].Line := Styles[J].Line;
-    Result[N + J].Col := Styles[J].Col;
-    Result[N + J].Code := Styles[J].Code;
-    Result[N + J].Message := Styles[J].Message;
-  end;
-end;
-
-function WriteFormCheck(const AReportFile: string): Boolean;
-begin
-  var Diags := CheckRegisteredForms;
-  var Output := TStringList.Create;
-  try
-    Output.Add('[');
-    for var Index := 0 to High(Diags) do
-      Output.Add('  ' + Diags[Index].ToJson + (if Index < High(Diags) then ',' else ''));
-    Output.Add(']');
-    Output.WriteBOM := False;
-    Output.SaveToFile(AReportFile, TEncoding.UTF8);
-    { the schema beside the report: what an editor completes form files with }
-    Output.Text := FormSchemaJson;
-    Output.SaveToFile(ExtractFilePath(ExpandFileName(AReportFile)) + 'formschema.json', TEncoding.UTF8);
-  finally
-    Output.Free;
-  end;
-  Result := Length(Diags) = 0;
-end;
-
-function HandleFormCheck: Boolean;
-begin
-  Result := False;
-  for var Index := 1 to ParamCount do
-    if ParamStr(Index) = '--formcheck' then
-    begin
-      Result := True;
-      ExitCode := if WriteFormCheck(ParamStr(ParamCount)) then 0 else 1;
-      Exit;
-    end;
-end;
-
 var
   GFormClasses: TList;
 
 var
   GFormClassCategories: TStringList;
-  GFormClassIconTexts: TArray<string>;
 
 procedure RegisterFormClasses(const AClasses: array of TPersistentClass; const ACategory: string);
 var
@@ -2508,62 +1578,6 @@ begin
   end;
 end;
 
-procedure RegisterFormClassIcon(AClass: TClass; const ASvg: string);
-begin
-  { name #0 text (an SVG holds '=' and line breaks: not a Values pair); the last one wins }
-  GFormClassIconTexts := GFormClassIconTexts + [string(AClass.ClassName) + #0 + ASvg];
-end;
-
-var
-  { class name -> its description's resourcestring (Objects) }
-  GComponentDescriptions: TStringList;
-
-procedure RegisterComponentDescription(AClass: TClass; ADescription: PResStringRec);
-begin
-  if (AClass = nil) or (ADescription = nil) then
-    Exit;
-  if GComponentDescriptions = nil then
-  begin
-    GComponentDescriptions := TStringList.Create;
-    GComponentDescriptions.CaseSensitive := False;
-  end;
-  var Index := GComponentDescriptions.IndexOf(AClass.ClassName);
-  if Index < 0 then
-    GComponentDescriptions.AddObject(AClass.ClassName, TObject(ADescription))
-  else
-    GComponentDescriptions.Objects[Index] := TObject(ADescription);
-end;
-
-procedure UnregisterComponentDescription(AClass: TClass);
-begin
-  if (AClass = nil) or (GComponentDescriptions = nil) then
-    Exit;
-  var Index := GComponentDescriptions.IndexOf(AClass.ClassName);
-  if Index >= 0 then
-    GComponentDescriptions.Delete(Index);
-end;
-
-function ComponentDescription(AClass: TClass): string;
-begin
-  Result := '';
-  if (AClass = nil) or (GComponentDescriptions = nil) then
-    Exit;
-  var Index := GComponentDescriptions.IndexOf(AClass.ClassName);
-  if Index >= 0 then
-    Result := SRes(PResStringRec(GComponentDescriptions.Objects[Index]));
-end;
-
-function FormClassIcon(AClass: TClass): string;
-begin
-  Result := '';
-  if AClass = nil then
-    Exit;
-  var Key := string(AClass.ClassName) + #0;
-  for var Index := High(GFormClassIconTexts) downto 0 do
-    if GFormClassIconTexts[Index].StartsWith(Key) then
-      Exit(Copy(GFormClassIconTexts[Index], Length(Key) + 1, MaxInt));
-end;
-
 function FormClassCategory(AClass: TClass): string;
 begin
   Result := if Assigned(GFormClassCategories) and Assigned(AClass) then
@@ -2576,152 +1590,6 @@ begin
   if Assigned(GFormClasses) then
     for var Index := 0 to GFormClasses.Count - 1 do
       Result := Result + [TPersistentClass(GFormClasses[Index])];
-end;
-
-{ the classes a form file can name or reach, by name }
-procedure AddSchemaClass(AClass: TClass; AClasses: TStringList);
-begin
-  if (AClass = nil) or not AClass.InheritsFrom(TPersistent) or (AClasses.IndexOf(AClass.ClassName) >= 0) then
-    Exit;
-  AClasses.AddObject(AClass.ClassName, TObject(AClass));
-  { the component fields of a form class }
-  var Current := AClass;
-  while Assigned(Current) and (Current <> TComponent) do
-  begin
-    var Table := PVmtFieldTable(PVmt(Current)^.vFieldTable);
-    if Assigned(Table) and Assigned(Table^.ClassTab) then
-      for var Index := 0 to Table^.ClassTab^.Count - 1 do
-        AddSchemaClass(TClass(Pointer(Table^.ClassTab^.ClassRef[Index])^), AClasses);
-    Current := Current.ClassParent;
-  end;
-  { the classes of its object properties }
-  var Count := GetPropList(AClass.ClassInfo, tkAny, nil, False);
-  if Count = 0 then
-    Exit;
-  var List: PPropList;
-  GetMem(List, Count * SizeOf(PPropInfo));
-  try
-    GetPropList(AClass.ClassInfo, tkAny, List, False);
-    for var Index := 0 to Count - 1 do
-      if List^[Index]^.PropType^.Kind = tkClass then
-        AddSchemaClass(GetTypeData(List^[Index]^.PropType)^.ClassType, AClasses);
-  finally
-    FreeMem(List);
-  end;
-end;
-
-function MemberNames(ATypeInfo: PTypeInfo): string;
-begin
-  Result := '';
-  var Data := GetTypeData(ATypeInfo);
-  for var Ordinal := Data^.MinValue to Data^.MaxValue do
-    Result := Result + (if Result = '' then '' else ',') + '"' + JsonEscape(GetEnumName(ATypeInfo, Ordinal)) + '"';
-end;
-
-function PropSchemaJson(AInfo: PPropInfo): string;
-begin
-  var TypeInfo := AInfo^.PropType;
-  var Kind := '';
-  var Extra := '';
-  case TypeInfo^.Kind of
-    tkInteger, tkInt64, tkQWord, tkChar, tkWChar: Kind := 'integer';
-    tkFloat: Kind := 'number';
-    tkBool: Kind := 'boolean';
-    tkSString, tkLString, tkAString, tkUString, tkWString: Kind := 'text';
-    tkEnumeration:
-      begin
-        Kind := 'enum';
-        Extra := ',"values":[' + MemberNames(TypeInfo) + ']';
-      end;
-    tkSet:
-      begin
-        Kind := 'set';
-        Extra := ',"values":[' + MemberNames(GetTypeData(TypeInfo)^.CompType) + ']';
-      end;
-    tkMethod: Kind := 'event';
-    tkClass:
-      begin
-        var PropClass := GetTypeData(TypeInfo)^.ClassType;
-        if PropClass.InheritsFrom(TComponent) then
-          Kind := 'reference'
-        else if PropClass.InheritsFrom(TCollection) then
-          Kind := 'collection'
-        else if PropClass.InheritsFrom(TStrings) then
-          Kind := 'lines'
-        else if PropClass.InheritsFrom(TPicture) then
-          Kind := 'picture'
-        else
-          Kind := 'object';
-        Extra := ',"class":"' + JsonEscape(PropClass.ClassName) + '"';
-      end;
-  else
-    Kind := 'other';
-  end;
-  Result := '{"name":"' + JsonEscape(string(AInfo^.Name)) + '","kind":"' + Kind + '"' + Extra + '}';
-end;
-
-function FormSchemaJson: string;
-begin
-  var Classes := TStringList.Create;
-  var Output := TStringList.Create;
-  try
-    Classes.Sorted := True;
-    Classes.CaseSensitive := False;
-    if Assigned(GFormClasses) then
-      for var Index := 0 to GFormClasses.Count - 1 do
-        AddSchemaClass(TClass(GFormClasses[Index]), Classes);
-    LoadRegisteredFormDefs;
-    Output.Add('{"format":1,"forms":[');
-    if Assigned(GDefs) then
-      for var Index := 0 to GDefs.Count - 1 do
-      begin
-        var Def := TFormDef(GDefs[Index]);
-        AddSchemaClass(Def.FormClass, Classes);
-        var BaseName := if Assigned(Def.FormClass.ClassParent) then Def.FormClass.ClassParent.ClassName else '';
-        { its component fields (name: class), the base forms' too: what an inherited block is }
-        var Fields := TStringList.Create;
-        var FieldsJson := '';
-        try
-          AddPublishedFields(Def.FormClass, Fields);
-          for var FieldIndex := 0 to Fields.Count - 1 do
-            FieldsJson := FieldsJson + (if FieldsJson = '' then '' else ',') + '"' + JsonEscape(Fields.Names[FieldIndex]) +
-              '":"' + JsonEscape(Fields.ValueFromIndex[FieldIndex]) + '"';
-        finally
-          Fields.Free;
-        end;
-        Output.Add(Format('  {"class":"%s","file":"%s","base":"%s","fields":{%s}}%s', [JsonEscape(Def.FormClass.ClassName),
-          JsonEscape(Def.FileName), JsonEscape(BaseName), FieldsJson, if Index < GDefs.Count - 1 then ',' else '']));
-      end;
-    Output.Add('],"classes":{');
-    for var Index := 0 to Classes.Count - 1 do
-    begin
-      var SchemaClass := TClass(Classes.Objects[Index]);
-      var Props := '';
-      var Count := GetPropList(SchemaClass.ClassInfo, tkAny, nil, False);
-      if Count > 0 then
-      begin
-        var List: PPropList;
-        GetMem(List, Count * SizeOf(PPropInfo));
-        try
-          GetPropList(SchemaClass.ClassInfo, tkAny, List, False);
-          for var PropIndex := 0 to Count - 1 do
-            Props := Props + (if Props = '' then '' else ',') + PropSchemaJson(List^[PropIndex]);
-        finally
-          FreeMem(List);
-        end;
-      end;
-      var ParentName := if Assigned(SchemaClass.ClassParent) then SchemaClass.ClassParent.ClassName else '';
-      Output.Add(Format('  "%s":{"parent":"%s","component":%s,"props":[%s]}%s', [JsonEscape(SchemaClass.ClassName),
-        JsonEscape(ParentName), if SchemaClass.InheritsFrom(TComponent) then 'true' else 'false', Props,
-        if Index < Classes.Count - 1 then ',' else '']));
-    end;
-    Output.Add('}}');
-    Output.LineBreak := #10;
-    Result := Output.Text;
-  finally
-    Output.Free;
-    Classes.Free;
-  end;
 end;
 
 var
@@ -2738,6 +1606,70 @@ begin
   Result := (HMODULE(Info.AllocationBase) = AModule) or (Info.State <> MEM_COMMIT);
 end;
 
+function RegisteredFormDefs: TArray<TFormFileDef>;
+begin
+  LoadRegisteredFormDefs;
+  Result := nil;
+  for var Index := 0 to GDefs.Count - 1 do
+    Result := Result + [TFormFileDef(GDefs[Index])];
+end;
+
+function WalkFormText(ARootClass: TClass; ARoot: TComponent; const AText, AFileName: string): TFormDiagnostics;
+begin
+  Result := Walk(ARootClass, ARoot, AText, AFileName);
+end;
+
+function ParseFormHeader(const AText, AFileName: string; out AClassName, ABaseClassName: string): TFormDiagnostics;
+begin
+  AClassName := '';
+  ABaseClassName := '';
+  var Parser := TParser.Create;
+  try
+    Parser.FileName := AFileName;
+    var Node := Parser.Parse(AText);
+    try
+      if Assigned(Node) then
+      begin
+        AClassName := Node.TypeName;
+        ABaseClassName := Node.BaseTypeName;
+      end;
+    finally
+      Node.Free;
+    end;
+    Result := Parser.Diags;
+  finally
+    Parser.Free;
+  end;
+end;
+
+function FormFileComponentNames(const AText: string): TStringArray;
+
+  procedure AddNames(ANode: TObjNode);
+  begin
+    for var Index := 0 to ANode.Children.Count - 1 do
+    begin
+      var Child := TObjNode(ANode.Children[Index]);
+      Result := Result + [Child.Name];
+      AddNames(Child);
+    end;
+  end;
+
+begin
+  Result := nil;
+  var Parser := TParser.Create;
+  try
+    var Node := Parser.Parse(AText);
+    try
+      if Assigned(Node) then
+        AddNames(Node);
+    finally
+      Node.Free;
+    end;
+  finally
+    Parser.Free;
+  end;
+end;
+
 procedure FormFileModuleUnload(AModule: HMODULE);
 begin
   if Assigned(GFormClasses) then
@@ -2749,9 +1681,9 @@ begin
       if InModule(GForms[Index], AModule) then
         GForms.Delete(Index);
   for var Index := GDefs.Count - 1 downto 0 do
-    if InModule(TFormDef(GDefs[Index]).FormClass, AModule) then
+    if InModule(TFormFileDef(GDefs[Index]).FormClass, AModule) then
     begin
-      TFormDef(GDefs[Index]).Free;
+      TFormFileDef(GDefs[Index]).Free;
       GDefs.Delete(Index);
     end;
 end;
@@ -2763,10 +1695,9 @@ initialization
 finalization
   RemoveModuleUnloadProc(FormFileModuleUnload);
   for I := 0 to GDefs.Count - 1 do
-    TFormDef(GDefs[I]).Free;
+    TFormFileDef(GDefs[I]).Free;
   GDefs.Free;
   GForms.Free;
   GFormClassCategories.Free;
-  GComponentDescriptions.Free;
 
 end.

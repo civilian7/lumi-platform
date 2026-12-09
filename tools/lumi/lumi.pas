@@ -2308,6 +2308,39 @@ begin
   Result := False;
 end;
 
+{ the project's sources register a form's text or a style sheet themselves (a form made in code, a test) }
+function SourcesRegisterForms: Boolean;
+var
+  D: string;
+  SR: TSearchRec;
+  L: TStringList;
+begin
+  Result := False;
+  L := TStringList.Create;
+  try
+    for D in ProjectPaths do
+      if FindFirst(IncludeTrailingPathDelimiter(D) + '*.pas', faAnyFile, SR) = 0 then
+      try
+        repeat
+          L.LoadFromFile(IncludeTrailingPathDelimiter(D) + SR.Name, TEncoding.UTF8);
+          if (Pos('RegisterFormText', L.Text) > 0) or (Pos('RegisterFormStyle', L.Text) > 0) or
+            (Pos('RegisterAppStyle', L.Text) > 0) then
+            Exit(True);
+        until FindNext(SR) <> 0;
+      finally
+        FindClose(SR);
+      end;
+  finally
+    L.Free;
+  end;
+end;
+
+{ the build checks the forms (--formcheck): PrepareFormsUnit made the unit that links the check }
+function ProjectHasForms: Boolean;
+begin
+  Result := FormsUnitName <> '';
+end;
+
 { The project's forms registered by name (Delphi's RegisterClasses, which a Delphi program writes itself): a unit of
   the build's own in out\dcu, from the form files in the project's folders - each one's class, in the unit that
   declares it. A package's (AMain the program or package): only its contained units' (AContained), each package its own unit (its name in it). }
@@ -2343,7 +2376,7 @@ begin
       FindClose(Search);
     end;
   end;
-  if Length(Classes) = 0 then
+  if (Length(Classes) = 0) and not SourcesRegisterForms then
     Exit;
   var Owner := ChangeFileExt(ExtractFileName(AMain), '');
   for var Index := 1 to Owner.Length do
@@ -2352,10 +2385,11 @@ begin
   FormsUnitName := 'LumiForms_' + Owner;
   var Text := 'unit ' + FormsUnitName + ';' + LineEnding + LineEnding +
     '{ made by lumi build from the project''s form files: their classes, found by name (FindClass) and checked by' + LineEnding +
-    '  --formcheck; each form''s text is its unit''s $R *.form }' + LineEnding + LineEnding +
+    '  --formcheck (Vcl.FormFile.Check, linked here); each form''s text is its unit''s $R *.form }' + LineEnding + LineEnding +
     'interface' + LineEnding + LineEnding + 'implementation' + LineEnding + LineEnding +
-    'uses' + LineEnding + '  Vcl.FormFile, ' + string.Join(', ', Units) + ';' + LineEnding + LineEnding +
-    'initialization' + LineEnding + '  RegisterForms([' + string.Join(', ', Classes) + ']);' + LineEnding + LineEnding +
+    'uses' + LineEnding + '  ' + string.Join(', ', ['Vcl.FormFile', 'Vcl.FormFile.Check'] + Units) + ';' + LineEnding + LineEnding +
+    'initialization' + LineEnding +
+    (if Length(Classes) > 0 then '  RegisterForms([' + string.Join(', ', Classes) + ']);' + LineEnding else '') + LineEnding +
     'end.' + LineEnding;
   var Path := DcuDir + FormsUnitName + '.pas';
   var Lines := TStringList.Create;
@@ -2377,32 +2411,6 @@ end;
 
 { Does the project register form files or style sheets? Only then is there
   anything for --formcheck (and only then is the program run for it). }
-function ProjectHasForms: Boolean;
-var
-  D: string;
-  SR: TSearchRec;
-  L: TStringList;
-begin
-  Result := False;
-  L := TStringList.Create;
-  try
-    for D in ProjectPaths do
-      if FindFirst(IncludeTrailingPathDelimiter(D) + '*.pas', faAnyFile, SR) = 0 then
-      try
-        repeat
-          L.LoadFromFile(IncludeTrailingPathDelimiter(D) + SR.Name, TEncoding.UTF8);
-          if (FormsUnitName <> '') or (Pos('RegisterFormText', L.Text) > 0) or (Pos('RegisterFormStyle', L.Text) > 0) or
-            (Pos('RegisterAppStyle', L.Text) > 0) then
-            Exit(True);
-        until FindNext(SR) <> 0;
-      finally
-        FindClose(SR);
-      end;
-  finally
-    L.Free;
-  end;
-end;
-
 { The files a form file names with file("...") go beside the program, at the
   same path below it: Vcl.FormFile reads them from there, and the form check
   reports the ones that are missing (LUMI1013). The project's language files too. }

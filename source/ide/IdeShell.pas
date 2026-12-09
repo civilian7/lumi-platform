@@ -604,7 +604,7 @@ type
     { a form's, a data module's or a frame's name (Delphi: Form2 in Unit3.pas): the first APrefix<n> no form file
       in the folder names and no unit is called }
     function FreeFormName(const APrefix: string): string;
-    { Delphi adds a new form to the project: the program's uses (and its form check) }
+    { Delphi adds a new form to the project: the program's uses }
     procedure AddToProgram(const AUnitName: string);
     { the project tree: the group, its projects, the active one's files; without a group the project's files }
     procedure FillProjectTree;
@@ -11311,10 +11311,7 @@ begin
   var Lines := TStringList.Create;
   try
     Lines.LoadFromFile(MainFile, TEncoding.UTF8);
-    var Text := LowerCase(Lines.Text);
     var Needed: TArray<string> := [AUnitName];
-    if not Text.Contains('vcl.formfile') then
-      Needed := ['Vcl.FormFile'] + Needed;
     { the uses clause after "program X;" - or a new one }
     var UsesLine := -1;
     var ProgramLine := -1;
@@ -11353,15 +11350,6 @@ begin
       for var Added := 0 to High(Clause) do
         Lines.Insert(ProgramLine + 2 + Added, Clause[Added]);
     end;
-    { the form check first thing in the program's block (its last "begin") }
-    if not Text.Contains('handleformcheck') then
-      for var Index := Lines.Count - 1 downto 0 do
-        if LowerCase(Trim(Lines[Index])) = 'begin' then
-        begin
-          Lines.Insert(Index + 1, '  if HandleFormCheck then');
-          Lines.Insert(Index + 2, '    Exit;');
-          Break;
-        end;
     Lines.WriteBOM := False;
     Lines.SaveToFile(MainFile, TEncoding.UTF8);
   finally

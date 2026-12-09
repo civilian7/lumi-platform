@@ -1261,4 +1261,16 @@ end;
 
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  AsyncResStrings: array[0..1] of TResStringItem;
+
+initialization
+  AsyncResStrings[0].Res := @SOperationCancelled; AsyncResStrings[0].Name := 'SOperationCancelled';
+  AsyncResStrings[1].Res := @SAwaitNotAllowedOnMainThread; AsyncResStrings[1].Name := 'SAwaitNotAllowedOnMainThread';
+  SCRegisterResStrings('System.Async', AsyncResStrings);
+
+finalization
+  SCUnregisterResStrings(AsyncResStrings);
+
 end.

@@ -542,7 +542,18 @@ begin
 end;
 {$ENDREGION}
 
+
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  ConcurrentResStrings: array[0..1] of TResStringItem;
+
 initialization
+  ConcurrentResStrings[0].Res := @SBlockingQueueEnqueueAfterComplete; ConcurrentResStrings[0].Name := 'SBlockingQueueEnqueueAfterComplete';
+  ConcurrentResStrings[1].Res := @SBlockingQueueDequeueAfterCompleteEmpty; ConcurrentResStrings[1].Name := 'SBlockingQueueDequeueAfterCompleteEmpty';
+  SCRegisterResStrings('System.Concurrent', ConcurrentResStrings);
   IsMultiThread := True;   // 동시성 프리미티브 — Delphi MM 락 보장(BeginThread 외 스레드 대비)
+
+finalization
+  SCUnregisterResStrings(ConcurrentResStrings);
 
 end.

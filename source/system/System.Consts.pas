@@ -1,4 +1,5 @@
-﻿{ 이 파일은 gen-resstrings.ps1 이 생성합니다. 직접 고치지 마세요. }
+﻿{ SC 의 gen-resstrings.ps1 이 만든 것을 이어 받아 여기서 고친다. rtl 유닛은 자기 initialization 에서 등록하므로 여기 없다
+  (rtl 만 쓰는 모듈에서도 번역되게, 2026-12-09). }
 unit System.Consts;
 
 interface
@@ -16,7 +17,6 @@ implementation
 uses
   System.Lang,
   System.FileAssoc,
-  System.Manifest,
   System.Win.RegistryExt;
 {$ENDREGION}
 
@@ -24,7 +24,6 @@ uses
   address a typed constant cannot hold }
 var
   CSCFileAssocItems: array[0..4] of TResStringItem;
-  CSCManifestItems: array[0..0] of TResStringItem;
   CSCRegistryItems: array[0..0] of TResStringItem;
 
 procedure FillTables;
@@ -34,7 +33,6 @@ begin
   CSCFileAssocItems[2].Res := @SFileAssocChangeFailed; CSCFileAssocItems[2].Name := 'SFileAssocChangeFailed';
   CSCFileAssocItems[3].Res := @SFileAssocRegistryWriteFailedFormat; CSCFileAssocItems[3].Name := 'SFileAssocRegistryWriteFailedFormat';
   CSCFileAssocItems[4].Res := @SFileAssocUrlProtocolChangeFailed; CSCFileAssocItems[4].Name := 'SFileAssocUrlProtocolChangeFailed';
-  CSCManifestItems[0].Res := @SManifestJsonArrayFieldMismatch; CSCManifestItems[0].Name := 'SManifestJsonArrayFieldMismatch';
   CSCRegistryItems[0].Res := @SRegistryLastErrorFormat; CSCRegistryItems[0].Name := 'SRegistryLastErrorFormat';
 end;
 
@@ -42,14 +40,12 @@ procedure Register;
 begin
   FillTables;
   SCRegisterResStrings('System.FileAssoc', CSCFileAssocItems);
-  SCRegisterResStrings('System.Manifest', CSCManifestItems);
   SCRegisterResStrings('System.Win.RegistryExt', CSCRegistryItems);
 end;
 
 procedure Unregister;
 begin
   SCUnregisterResStrings(CSCFileAssocItems);
-  SCUnregisterResStrings(CSCManifestItems);
   SCUnregisterResStrings(CSCRegistryItems);
 end;
 

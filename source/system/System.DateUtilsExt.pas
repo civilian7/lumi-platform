@@ -2120,5 +2120,25 @@ end;
 
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  DateUtilsExtResStrings: array[0..10] of TResStringItem;
+
+initialization
+  DateUtilsExtResStrings[0].Res := @SNonExistentDate; DateUtilsExtResStrings[0].Name := 'SNonExistentDate';
+  DateUtilsExtResStrings[1].Res := @SSerialNumberOutOfRange; DateUtilsExtResStrings[1].Name := 'SSerialNumberOutOfRange';
+  DateUtilsExtResStrings[2].Res := @SNonExistentTime; DateUtilsExtResStrings[2].Name := 'SNonExistentTime';
+  DateUtilsExtResStrings[3].Res := @SMillisecondOutOfDayRange; DateUtilsExtResStrings[3].Name := 'SMillisecondOutOfDayRange';
+  DateUtilsExtResStrings[4].Res := @SOffsetOutOfRange; DateUtilsExtResStrings[4].Name := 'SOffsetOutOfRange';
+  DateUtilsExtResStrings[5].Res := @SIso8601ParseFailed; DateUtilsExtResStrings[5].Name := 'SIso8601ParseFailed';
+  DateUtilsExtResStrings[6].Res := @STimeZoneNotFound; DateUtilsExtResStrings[6].Name := 'STimeZoneNotFound';
+  DateUtilsExtResStrings[7].Res := @SLocalTimeZoneReadFailed; DateUtilsExtResStrings[7].Name := 'SLocalTimeZoneReadFailed';
+  DateUtilsExtResStrings[8].Res := @STimeZoneRuleReadFailed; DateUtilsExtResStrings[8].Name := 'STimeZoneRuleReadFailed';
+  DateUtilsExtResStrings[9].Res := @SUtcToLocalConversionFailed; DateUtilsExtResStrings[9].Name := 'SUtcToLocalConversionFailed';
+  DateUtilsExtResStrings[10].Res := @SLocalToUtcConversionFailed; DateUtilsExtResStrings[10].Name := 'SLocalToUtcConversionFailed';
+  SCRegisterResStrings('System.DateUtilsExt', DateUtilsExtResStrings);
+
+finalization
+  SCUnregisterResStrings(DateUtilsExtResStrings);
 
 end.

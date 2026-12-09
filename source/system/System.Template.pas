@@ -1379,4 +1379,17 @@ begin
 end;
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  TemplateResStrings: array[0..2] of TResStringItem;
+
+initialization
+  TemplateResStrings[0].Res := @STemplateRenderRecursionDepthExceeded; TemplateResStrings[0].Name := 'STemplateRenderRecursionDepthExceeded';
+  TemplateResStrings[1].Res := @STemplateSetDataFromJsonRootNotObject; TemplateResStrings[1].Name := 'STemplateSetDataFromJsonRootNotObject';
+  TemplateResStrings[2].Res := @STemplateFileNotFound; TemplateResStrings[2].Name := 'STemplateFileNotFound';
+  SCRegisterResStrings('System.Template', TemplateResStrings);
+
+finalization
+  SCUnregisterResStrings(TemplateResStrings);
+
 end.

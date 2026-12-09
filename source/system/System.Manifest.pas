@@ -378,4 +378,15 @@ end;
 
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  ManifestResStrings: array[0..0] of TResStringItem;
+
+initialization
+  ManifestResStrings[0].Res := @SManifestJsonArrayFieldMismatch; ManifestResStrings[0].Name := 'SManifestJsonArrayFieldMismatch';
+  SCRegisterResStrings('System.Manifest', ManifestResStrings);
+
+finalization
+  SCUnregisterResStrings(ManifestResStrings);
+
 end.

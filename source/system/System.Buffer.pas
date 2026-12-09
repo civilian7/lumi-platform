@@ -643,4 +643,19 @@ begin
 end;
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  BufferResStrings: array[0..4] of TResStringItem;
+
+initialization
+  BufferResStrings[0].Res := @SByteBufferSizeLimitExceeded; BufferResStrings[0].Name := 'SByteBufferSizeLimitExceeded';
+  BufferResStrings[1].Res := @SByteBufferReadBoundsExceeded; BufferResStrings[1].Name := 'SByteBufferReadBoundsExceeded';
+  BufferResStrings[2].Res := @SByteBufferPositionOutOfRange; BufferResStrings[2].Name := 'SByteBufferPositionOutOfRange';
+  BufferResStrings[3].Res := @SRingBufferCapacityMustBePositive; BufferResStrings[3].Name := 'SRingBufferCapacityMustBePositive';
+  BufferResStrings[4].Res := @SRingBufferEmpty; BufferResStrings[4].Name := 'SRingBufferEmpty';
+  SCRegisterResStrings('System.Buffer', BufferResStrings);
+
+finalization
+  SCUnregisterResStrings(BufferResStrings);
+
 end.

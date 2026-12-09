@@ -429,4 +429,18 @@ begin
 end;
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  SyncObjsExtResStrings: array[0..3] of TResStringItem;
+
+initialization
+  SyncObjsExtResStrings[0].Res := @SSyncObjsLockReentrantAssert; SyncObjsExtResStrings[0].Name := 'SSyncObjsLockReentrantAssert';
+  SyncObjsExtResStrings[1].Res := @SSyncObjsLockNotOwnedAssert; SyncObjsExtResStrings[1].Name := 'SSyncObjsLockNotOwnedAssert';
+  SyncObjsExtResStrings[2].Res := @SSyncObjsLockReadWhileExclusiveAssert; SyncObjsExtResStrings[2].Name := 'SSyncObjsLockReadWhileExclusiveAssert';
+  SyncObjsExtResStrings[3].Res := @SSyncObjsLockNoCopy; SyncObjsExtResStrings[3].Name := 'SSyncObjsLockNoCopy';
+  SCRegisterResStrings('System.SyncObjsExt', SyncObjsExtResStrings);
+
+finalization
+  SCUnregisterResStrings(SyncObjsExtResStrings);
+
 end.

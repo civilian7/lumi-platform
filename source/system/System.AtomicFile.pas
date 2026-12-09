@@ -236,4 +236,15 @@ end;
 
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  AtomicFileResStrings: array[0..0] of TResStringItem;
+
+initialization
+  AtomicFileResStrings[0].Res := @SAtomicFileTempDeleteFailed; AtomicFileResStrings[0].Name := 'SAtomicFileTempDeleteFailed';
+  SCRegisterResStrings('System.AtomicFile', AtomicFileResStrings);
+
+finalization
+  SCUnregisterResStrings(AtomicFileResStrings);
+
 end.

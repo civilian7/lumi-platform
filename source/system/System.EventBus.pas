@@ -709,4 +709,15 @@ begin
 end;
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  EventBusResStrings: array[0..0] of TResStringItem;
+
+initialization
+  EventBusResStrings[0].Res := @SEventBusSubscribeHandlerNil; EventBusResStrings[0].Name := 'SEventBusSubscribeHandlerNil';
+  SCRegisterResStrings('System.EventBus', EventBusResStrings);
+
+finalization
+  SCUnregisterResStrings(EventBusResStrings);
+
 end.

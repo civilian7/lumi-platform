@@ -768,7 +768,16 @@ begin
 end;
 {$ENDREGION}
 
+
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  GlobalResStrings: array[0..2] of TResStringItem;
+
 initialization
+  GlobalResStrings[0].Res := @SGlobalPortableBlockedBySystemInstall; GlobalResStrings[0].Name := 'SGlobalPortableBlockedBySystemInstall';
+  GlobalResStrings[1].Res := @SGlobalPortableMarkerNote; GlobalResStrings[1].Name := 'SGlobalPortableMarkerNote';
+  GlobalResStrings[2].Res := @SGlobalInstalledMarkerNote; GlobalResStrings[2].Name := 'SGlobalInstalledMarkerNote';
+  SCRegisterResStrings('System.Global', GlobalResStrings);
   // 크래시 엔진(rtl-only System.CrashReport)의 로그경로·헤드리스 판정 콜백을 System.Global 로 배선한다.
   // System.Global 은 실앱이 경로 때문에 반드시 정적 링크하므로, 이 initialization 은 dead-strip 되지 않는다.
   // 주의: 콜백 자리는 System.CrashHooks 에 있다. System.CrashReport 를 직접 물면 크래시 리포트를 쓰지 않는
@@ -784,5 +793,8 @@ initialization
     begin
       Result := TGlobal.AutoMode;
     end;
+
+finalization
+  SCUnregisterResStrings(GlobalResStrings);
 
 end.

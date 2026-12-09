@@ -328,4 +328,18 @@ begin
 {$ENDIF}
 end;
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  ContextRegistryResStrings: array[0..3] of TResStringItem;
+
+initialization
+  ContextRegistryResStrings[0].Res := @SContextRegistry_01; ContextRegistryResStrings[0].Name := 'SContextRegistry_01';
+  ContextRegistryResStrings[1].Res := @SContextRegistry_02; ContextRegistryResStrings[1].Name := 'SContextRegistry_02';
+  ContextRegistryResStrings[2].Res := @SContextRegistry_03; ContextRegistryResStrings[2].Name := 'SContextRegistry_03';
+  ContextRegistryResStrings[3].Res := @SContextRegistry_04; ContextRegistryResStrings[3].Name := 'SContextRegistry_04';
+  SCRegisterResStrings('System.ContextRegistry', ContextRegistryResStrings);
+
+finalization
+  SCUnregisterResStrings(ContextRegistryResStrings);
+
 end.

@@ -425,7 +425,8 @@ uses
   System.Math,
   System.Character,
   Winapi.ShellAPI,
-  System.Log;
+  System.Log,
+  System.Lang;
 {$ENDREGION}
 
 function SCWheelNotches(var ARem: Integer; AWheelDelta: Integer): Integer;
@@ -1514,5 +1515,22 @@ begin
 end;
 
 {$ENDREGION}
+
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  UtilsResStrings: array[0..6] of TResStringItem;
+
+initialization
+  UtilsResStrings[0].Res := @SRandomStrCharSetEmpty; UtilsResStrings[0].Name := 'SRandomStrCharSetEmpty';
+  UtilsResStrings[1].Res := @SRandomStrRngFailed; UtilsResStrings[1].Name := 'SRandomStrRngFailed';
+  UtilsResStrings[2].Res := @SShellExecOK; UtilsResStrings[2].Name := 'SShellExecOK';
+  UtilsResStrings[3].Res := @SShellExecEmptyTarget; UtilsResStrings[3].Name := 'SShellExecEmptyTarget';
+  UtilsResStrings[4].Res := @SShellExecVirtualFolder; UtilsResStrings[4].Name := 'SShellExecVirtualFolder';
+  UtilsResStrings[5].Res := @SShellExecFailed; UtilsResStrings[5].Name := 'SShellExecFailed';
+  UtilsResStrings[6].Res := @SUtilsShellExecuteCodeFormat; UtilsResStrings[6].Name := 'SUtilsShellExecuteCodeFormat';
+  SCRegisterResStrings('System.Utils', UtilsResStrings);
+
+finalization
+  SCUnregisterResStrings(UtilsResStrings);
 
 end.

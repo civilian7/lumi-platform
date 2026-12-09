@@ -419,7 +419,8 @@ implementation
 {$REGION 'uses'}
 uses
   System.Character
-  ;
+  ,
+  System.Lang;
 {$ENDREGION}
 
 var
@@ -1188,5 +1189,18 @@ begin
 
   FRegEx.Options := LOptions;
 end;
+
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  RegExExtResStrings: array[0..2] of TResStringItem;
+
+initialization
+  RegExExtResStrings[0].Res := @SRegExInvalidIndexType; RegExExtResStrings[0].Name := 'SRegExInvalidIndexType';
+  RegExExtResStrings[1].Res := @SRegExIndexOutOfBounds; RegExExtResStrings[1].Name := 'SRegExIndexOutOfBounds';
+  RegExExtResStrings[2].Res := @SRegExInvalidGroupName; RegExExtResStrings[2].Name := 'SRegExInvalidGroupName';
+  SCRegisterResStrings('System.RegExExt', RegExExtResStrings);
+
+finalization
+  SCUnregisterResStrings(RegExExtResStrings);
 
 end.

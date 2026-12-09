@@ -225,4 +225,15 @@ begin
 end;
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  RandomResStrings: array[0..0] of TResStringItem;
+
+initialization
+  RandomResStrings[0].Res := @SRandomNextIntBoundMustBePositive; RandomResStrings[0].Name := 'SRandomNextIntBoundMustBePositive';
+  SCRegisterResStrings('System.Random', RandomResStrings);
+
+finalization
+  SCUnregisterResStrings(RandomResStrings);
+
 end.

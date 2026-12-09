@@ -2955,4 +2955,17 @@ end;
 
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  YamlResStrings: array[0..2] of TResStringItem;
+
+initialization
+  YamlResStrings[0].Res := @SYamlNestingDepthExceeded; YamlResStrings[0].Name := 'SYamlNestingDepthExceeded';
+  YamlResStrings[1].Res := @SYamlNodeBudgetExceeded; YamlResStrings[1].Name := 'SYamlNodeBudgetExceeded';
+  YamlResStrings[2].Res := @SYamlReadFileFailed; YamlResStrings[2].Name := 'SYamlReadFileFailed';
+  SCRegisterResStrings('System.Yaml', YamlResStrings);
+
+finalization
+  SCUnregisterResStrings(YamlResStrings);
+
 end.

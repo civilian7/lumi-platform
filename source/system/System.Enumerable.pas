@@ -331,4 +331,15 @@ end;
 
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  EnumerableResStrings: array[0..0] of TResStringItem;
+
+initialization
+  EnumerableResStrings[0].Res := @SEnumerableFirstNoMatchingElement; EnumerableResStrings[0].Name := 'SEnumerableFirstNoMatchingElement';
+  SCRegisterResStrings('System.Enumerable', EnumerableResStrings);
+
+finalization
+  SCUnregisterResStrings(EnumerableResStrings);
+
 end.

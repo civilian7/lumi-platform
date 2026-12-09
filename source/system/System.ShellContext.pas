@@ -906,4 +906,20 @@ begin
 end;
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  ShellContextResStrings: array[0..5] of TResStringItem;
+
+initialization
+  ShellContextResStrings[0].Res := @SShellContextThread; ShellContextResStrings[0].Name := 'SShellContextThread';
+  ShellContextResStrings[1].Res := @SShellContextWindowKey; ShellContextResStrings[1].Name := 'SShellContextWindowKey';
+  ShellContextResStrings[2].Res := @SShellContextHandlerNil; ShellContextResStrings[2].Name := 'SShellContextHandlerNil';
+  ShellContextResStrings[3].Res := @SShellContextDepth; ShellContextResStrings[3].Name := 'SShellContextDepth';
+  ShellContextResStrings[4].Res := @SShellContextHandlerFailed; ShellContextResStrings[4].Name := 'SShellContextHandlerFailed';
+  ShellContextResStrings[5].Res := @SShellContextKeyEmpty; ShellContextResStrings[5].Name := 'SShellContextKeyEmpty';
+  SCRegisterResStrings('System.ShellContext', ShellContextResStrings);
+
+finalization
+  SCUnregisterResStrings(ShellContextResStrings);
+
 end.

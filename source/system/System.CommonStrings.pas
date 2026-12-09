@@ -34,4 +34,37 @@ resourcestring
 
 implementation
 
+uses
+  System.Lang;
+
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  CommonStringsResStrings: array[0..19] of TResStringItem;
+
+initialization
+  CommonStringsResStrings[0].Res := @SCommonOK; CommonStringsResStrings[0].Name := 'SCommonOK';
+  CommonStringsResStrings[1].Res := @SCommonCancel; CommonStringsResStrings[1].Name := 'SCommonCancel';
+  CommonStringsResStrings[2].Res := @SCommonClose; CommonStringsResStrings[2].Name := 'SCommonClose';
+  CommonStringsResStrings[3].Res := @SCommonYes; CommonStringsResStrings[3].Name := 'SCommonYes';
+  CommonStringsResStrings[4].Res := @SCommonNo; CommonStringsResStrings[4].Name := 'SCommonNo';
+  CommonStringsResStrings[5].Res := @SCommonApply; CommonStringsResStrings[5].Name := 'SCommonApply';
+  CommonStringsResStrings[6].Res := @SCommonHelp; CommonStringsResStrings[6].Name := 'SCommonHelp';
+  CommonStringsResStrings[7].Res := @SCommonSave; CommonStringsResStrings[7].Name := 'SCommonSave';
+  CommonStringsResStrings[8].Res := @SCommonOpen; CommonStringsResStrings[8].Name := 'SCommonOpen';
+  CommonStringsResStrings[9].Res := @SCommonDelete; CommonStringsResStrings[9].Name := 'SCommonDelete';
+  CommonStringsResStrings[10].Res := @SCommonRename; CommonStringsResStrings[10].Name := 'SCommonRename';
+  CommonStringsResStrings[11].Res := @SCommonCopy; CommonStringsResStrings[11].Name := 'SCommonCopy';
+  CommonStringsResStrings[12].Res := @SCommonPaste; CommonStringsResStrings[12].Name := 'SCommonPaste';
+  CommonStringsResStrings[13].Res := @SCommonCut; CommonStringsResStrings[13].Name := 'SCommonCut';
+  CommonStringsResStrings[14].Res := @SCommonUndo; CommonStringsResStrings[14].Name := 'SCommonUndo';
+  CommonStringsResStrings[15].Res := @SCommonRedo; CommonStringsResStrings[15].Name := 'SCommonRedo';
+  CommonStringsResStrings[16].Res := @SCommonSelectAll; CommonStringsResStrings[16].Name := 'SCommonSelectAll';
+  CommonStringsResStrings[17].Res := @SCommonFind; CommonStringsResStrings[17].Name := 'SCommonFind';
+  CommonStringsResStrings[18].Res := @SCommonReplace; CommonStringsResStrings[18].Name := 'SCommonReplace';
+  CommonStringsResStrings[19].Res := @SCommonSettings; CommonStringsResStrings[19].Name := 'SCommonSettings';
+  SCRegisterResStrings('System.CommonStrings', CommonStringsResStrings);
+
+finalization
+  SCUnregisterResStrings(CommonStringsResStrings);
+
 end.

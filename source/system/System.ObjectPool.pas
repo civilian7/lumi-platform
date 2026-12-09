@@ -320,4 +320,15 @@ end;
 
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  ObjectPoolResStrings: array[0..0] of TResStringItem;
+
+initialization
+  ObjectPoolResStrings[0].Res := @SObjectPoolFactoryRequired; ObjectPoolResStrings[0].Name := 'SObjectPoolFactoryRequired';
+  SCRegisterResStrings('System.ObjectPool', ObjectPoolResStrings);
+
+finalization
+  SCUnregisterResStrings(ObjectPoolResStrings);
+
 end.

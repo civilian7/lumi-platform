@@ -1493,4 +1493,17 @@ end;
 
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  ArrayUtilsResStrings: array[0..2] of TResStringItem;
+
+initialization
+  ArrayUtilsResStrings[0].Res := @SSpanCreateRangeExceeded; ArrayUtilsResStrings[0].Name := 'SSpanCreateRangeExceeded';
+  ArrayUtilsResStrings[1].Res := @SSpanIndexOutOfRange; ArrayUtilsResStrings[1].Name := 'SSpanIndexOutOfRange';
+  ArrayUtilsResStrings[2].Res := @SSpanSliceRangeExceeded; ArrayUtilsResStrings[2].Name := 'SSpanSliceRangeExceeded';
+  SCRegisterResStrings('System.ArrayUtils', ArrayUtilsResStrings);
+
+finalization
+  SCUnregisterResStrings(ArrayUtilsResStrings);
+
 end.

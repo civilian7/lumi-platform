@@ -563,4 +563,18 @@ begin
   end;
 end;
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  EnumHelperResStrings: array[0..3] of TResStringItem;
+
+initialization
+  EnumHelperResStrings[0].Res := @SEnumHelperNoRtti; EnumHelperResStrings[0].Name := 'SEnumHelperNoRtti';
+  EnumHelperResStrings[1].Res := @SEnumHelperSetOfEnumOnly; EnumHelperResStrings[1].Name := 'SEnumHelperSetOfEnumOnly';
+  EnumHelperResStrings[2].Res := @SEnumHelperBadOrdinalFmt; EnumHelperResStrings[2].Name := 'SEnumHelperBadOrdinalFmt';
+  EnumHelperResStrings[3].Res := @SEnumHelperBadValueFmt; EnumHelperResStrings[3].Name := 'SEnumHelperBadValueFmt';
+  SCRegisterResStrings('System.EnumHelper', EnumHelperResStrings);
+
+finalization
+  SCUnregisterResStrings(EnumHelperResStrings);
+
 end.

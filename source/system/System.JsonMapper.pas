@@ -122,6 +122,9 @@ type
 
 implementation
 
+uses
+  System.Lang;
+
 
 {$REGION 'attributes'}
 
@@ -552,5 +555,19 @@ begin
 end;
 
 {$ENDREGION}
+
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  JsonMapperResStrings: array[0..3] of TResStringItem;
+
+initialization
+  JsonMapperResStrings[0].Res := @SJsonSerializeRecursionDepthExceeded; JsonMapperResStrings[0].Name := 'SJsonSerializeRecursionDepthExceeded';
+  JsonMapperResStrings[1].Res := @SJsonRequiredFieldMissing; JsonMapperResStrings[1].Name := 'SJsonRequiredFieldMissing';
+  JsonMapperResStrings[2].Res := @SFromJsonTMustBeRecordOrClass; JsonMapperResStrings[2].Name := 'SFromJsonTMustBeRecordOrClass';
+  JsonMapperResStrings[3].Res := @SFromJsonRootNotObject; JsonMapperResStrings[3].Name := 'SFromJsonRootNotObject';
+  SCRegisterResStrings('System.JsonMapper', JsonMapperResStrings);
+
+finalization
+  SCUnregisterResStrings(JsonMapperResStrings);
 
 end.

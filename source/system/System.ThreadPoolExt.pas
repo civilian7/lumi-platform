@@ -524,9 +524,24 @@ begin
 end;
 {$ENDREGION}
 
+
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  ThreadPoolExtResStrings: array[0..4] of TResStringItem;
+
 initialization
+  ThreadPoolExtResStrings[0].Res := @SCreateThreadpoolFailed; ThreadPoolExtResStrings[0].Name := 'SCreateThreadpoolFailed';
+  ThreadPoolExtResStrings[1].Res := @STrySubmitThreadpoolCallbackFailed; ThreadPoolExtResStrings[1].Name := 'STrySubmitThreadpoolCallbackFailed';
+  ThreadPoolExtResStrings[2].Res := @SCreateThreadpoolTimerFailed; ThreadPoolExtResStrings[2].Name := 'SCreateThreadpoolTimerFailed';
+  ThreadPoolExtResStrings[3].Res := @SCreateThreadpoolWaitFailed; ThreadPoolExtResStrings[3].Name := 'SCreateThreadpoolWaitFailed';
+  ThreadPoolExtResStrings[4].Res := @SCreateThreadpoolIoFailed; ThreadPoolExtResStrings[4].Name := 'SCreateThreadpoolIoFailed';
+  SCRegisterResStrings('System.ThreadPoolExt', ThreadPoolExtResStrings);
   // Windows Thread Pool 콜백 스레드는 BeginThread 를 우회하므로 Delphi MM 의
   // IsMultiThread 가 자동 설정되지 않는다. 이 유닛 로드 = 멀티스레드 확정이므로
   // 여기서 강제 활성화 → 콜백 내 힙 할당의 락을 보장(Create/QueueWork 양 경로 커버).
   IsMultiThread := True;
+
+finalization
+  SCUnregisterResStrings(ThreadPoolExtResStrings);
+
 end.

@@ -119,7 +119,8 @@ implementation
 {$REGION 'uses'}
 uses
   System.Classes,
-  System.Threading;
+  System.Threading,
+  System.Lang;
 {$ENDREGION}
 
 {$POINTERMATH ON}
@@ -1716,5 +1717,16 @@ begin
   SetLength(Result, LOutLen);
 end;
 {$ENDREGION}
+
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  Base64ResStrings: array[0..0] of TResStringItem;
+
+initialization
+  Base64ResStrings[0].Res := @SInvalidBase64Char; Base64ResStrings[0].Name := 'SInvalidBase64Char';
+  SCRegisterResStrings('System.Base64', Base64ResStrings);
+
+finalization
+  SCUnregisterResStrings(Base64ResStrings);
 
 end.

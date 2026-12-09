@@ -1585,8 +1585,13 @@ begin
   { the platform's JSON and HTTP (source\net, rtl.fpk's units after the RTL's) and the Delphi-named
     Windows units they use (source\rtl\win); SC's sources name the RTL as Delphi does: net.cfg }
   { (and the platform's own units beside rtl.fpk) }
+  { a unit already compiled in this run (a unit before it in rtl.fpk uses it) is not compiled again: compiled as the
+    main file it gets a new .ppu, the units built on it are then out of date and the package's compile wants them
+    compiled again (internal error 2026032615: System.Settings over System.Yaml, 2026-12-09) }
+  var LibStarted := DateTimeToFileDate(Now) - 2;
   for U in PackageUnits(RtlDir + '\rtl.fpk') do
-    if Result and not FileExists(LibDir + 'rtl\' + U + '.ppu') then
+    if Result and not FileExists(LibDir + 'rtl\' + U + '.ppu') and
+      not (FileExists(LibDir + U + '.ppu') and (FileAge(LibDir + U + '.ppu') >= LibStarted)) then
       { (the platform's System.* beside them: source\system holds the visual library's too) }
       for var Dir in [NetDir, PlatformDir + 'source\system', RtlDir] do
         if FileExists(Dir + '\' + U + '.pas') then

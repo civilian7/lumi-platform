@@ -2777,4 +2777,42 @@ begin
 end;
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  ProcessResStrings: array[0..27] of TResStringItem;
+
+initialization
+  ProcessResStrings[0].Res := @SProcessCreateJobObjectFailed; ProcessResStrings[0].Name := 'SProcessCreateJobObjectFailed';
+  ProcessResStrings[1].Res := @SProcessUpdateAttrHandleListFailed; ProcessResStrings[1].Name := 'SProcessUpdateAttrHandleListFailed';
+  ProcessResStrings[2].Res := @SProcessInitAttrListFailed; ProcessResStrings[2].Name := 'SProcessInitAttrListFailed';
+  ProcessResStrings[3].Res := @SProcessInitAttrListNoSize; ProcessResStrings[3].Name := 'SProcessInitAttrListNoSize';
+  ProcessResStrings[4].Res := @SProcessCreateProcessFailed; ProcessResStrings[4].Name := 'SProcessCreateProcessFailed';
+  ProcessResStrings[5].Res := @SProcessAssignJobObjectFailed; ProcessResStrings[5].Name := 'SProcessAssignJobObjectFailed';
+  ProcessResStrings[6].Res := @SProcessResumeThreadFailed; ProcessResStrings[6].Name := 'SProcessResumeThreadFailed';
+  ProcessResStrings[7].Res := @SProcessResumeThreadRecover; ProcessResStrings[7].Name := 'SProcessResumeThreadRecover';
+  ProcessResStrings[8].Res := @SProcessOutputReadFailedRepeatedly; ProcessResStrings[8].Name := 'SProcessOutputReadFailedRepeatedly';
+  ProcessResStrings[9].Res := @SProcessStdinLockTimeout; ProcessResStrings[9].Name := 'SProcessStdinLockTimeout';
+  ProcessResStrings[10].Res := @SProcessOutputLineTooLong; ProcessResStrings[10].Name := 'SProcessOutputLineTooLong';
+  ProcessResStrings[11].Res := @SProcessStderrOverflowTruncated; ProcessResStrings[11].Name := 'SProcessStderrOverflowTruncated';
+  ProcessResStrings[12].Res := @SProcessCreatePipeStdoutFailed; ProcessResStrings[12].Name := 'SProcessCreatePipeStdoutFailed';
+  ProcessResStrings[13].Res := @SProcessCreatePipeStderrFailed; ProcessResStrings[13].Name := 'SProcessCreatePipeStderrFailed';
+  ProcessResStrings[14].Res := @SProcessOpenNulFailedStdin; ProcessResStrings[14].Name := 'SProcessOpenNulFailedStdin';
+  ProcessResStrings[15].Res := @SProcessGetExitCodeFailed; ProcessResStrings[15].Name := 'SProcessGetExitCodeFailed';
+  ProcessResStrings[16].Res := @SProcessTimeoutKilledTree; ProcessResStrings[16].Name := 'SProcessTimeoutKilledTree';
+  ProcessResStrings[17].Res := @SProcessSnapshotFailed; ProcessResStrings[17].Name := 'SProcessSnapshotFailed';
+  ProcessResStrings[18].Res := @SProcessNotStartedRead; ProcessResStrings[18].Name := 'SProcessNotStartedRead';
+  ProcessResStrings[19].Res := @SProcessTimedOutRestart; ProcessResStrings[19].Name := 'SProcessTimedOutRestart';
+  ProcessResStrings[20].Res := @SProcessUnresponsiveKilled; ProcessResStrings[20].Name := 'SProcessUnresponsiveKilled';
+  ProcessResStrings[21].Res := @SProcessOpenNulFailedConsole; ProcessResStrings[21].Name := 'SProcessOpenNulFailedConsole';
+  ProcessResStrings[22].Res := @SProcessAlreadyStarted; ProcessResStrings[22].Name := 'SProcessAlreadyStarted';
+  ProcessResStrings[23].Res := @SProcessCreatePipeStdinFailed; ProcessResStrings[23].Name := 'SProcessCreatePipeStdinFailed';
+  ProcessResStrings[24].Res := @SProcessNotStartedWrite; ProcessResStrings[24].Name := 'SProcessNotStartedWrite';
+  ProcessResStrings[25].Res := @SProcessStdinClosed; ProcessResStrings[25].Name := 'SProcessStdinClosed';
+  ProcessResStrings[26].Res := @SProcessStdinWriteFailed; ProcessResStrings[26].Name := 'SProcessStdinWriteFailed';
+  ProcessResStrings[27].Res := @SProcessStdinWroteZeroBytes; ProcessResStrings[27].Name := 'SProcessStdinWroteZeroBytes';
+  SCRegisterResStrings('System.Process', ProcessResStrings);
+
+finalization
+  SCUnregisterResStrings(ProcessResStrings);
+
 end.

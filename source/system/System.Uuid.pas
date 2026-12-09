@@ -153,4 +153,15 @@ end;
 
 {$ENDREGION}
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  UuidResStrings: array[0..0] of TResStringItem;
+
+initialization
+  UuidResStrings[0].Res := @SUuidSecureRandomFailed; UuidResStrings[0].Name := 'SUuidSecureRandomFailed';
+  SCRegisterResStrings('System.Uuid', UuidResStrings);
+
+finalization
+  SCUnregisterResStrings(UuidResStrings);
+
 end.

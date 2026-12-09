@@ -331,7 +331,8 @@ uses
   System.IOUtils,
   System.NetEncoding,
   System.Types,
-  System.Utils;
+  System.Utils,
+  System.Lang;
 {$ENDREGION}
 
 {$REGION 'Standalone'}
@@ -1278,5 +1279,17 @@ begin
   Log(AText, llWarning, ATag);
 end;
 {$ENDREGION}
+
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  LogResStrings: array[0..1] of TResStringItem;
+
+initialization
+  LogResStrings[0].Res := @SLogSubscriberException; LogResStrings[0].Name := 'SLogSubscriberException';
+  LogResStrings[1].Res := @SLogHandlerException; LogResStrings[1].Name := 'SLogHandlerException';
+  SCRegisterResStrings('System.Log', LogResStrings);
+
+finalization
+  SCUnregisterResStrings(LogResStrings);
 
 end.

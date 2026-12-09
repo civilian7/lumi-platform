@@ -493,4 +493,15 @@ begin
   Result := LPrev[Length(B)];
 end;
 
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  StringsExtResStrings: array[0..0] of TResStringItem;
+
+initialization
+  StringsExtResStrings[0].Res := @SHammingLengthMismatch; StringsExtResStrings[0].Name := 'SHammingLengthMismatch';
+  SCRegisterResStrings('System.StringsExt', StringsExtResStrings);
+
+finalization
+  SCUnregisterResStrings(StringsExtResStrings);
+
 end.

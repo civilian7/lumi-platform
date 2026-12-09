@@ -666,7 +666,18 @@ begin
 end;
 {$ENDREGION}
 
+
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  ResilienceResStrings: array[0..1] of TResStringItem;
+
 initialization
+  ResilienceResStrings[0].Res := @SRetryUnreachable; ResilienceResStrings[0].Name := 'SRetryUnreachable';
+  ResilienceResStrings[1].Res := @SCircuitBreakerOpen; ResilienceResStrings[1].Name := 'SCircuitBreakerOpen';
+  SCRegisterResStrings('System.Resilience', ResilienceResStrings);
   IsMultiThread := True;   // 동시 사용 + Debounce 타이머 스레드 콜백 대비(Delphi MM 락 보장)
+
+finalization
+  SCUnregisterResStrings(ResilienceResStrings);
 
 end.

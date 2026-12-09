@@ -376,7 +376,17 @@ begin
 end;
 {$ENDREGION}
 
+
+{ the messages in the current language (an rtl unit: registered here, not by a package's Consts unit) }
+var
+  CacheResStrings: array[0..0] of TResStringItem;
+
 initialization
+  CacheResStrings[0].Res := @SCacheCapacityMustBeNonNegative; CacheResStrings[0].Name := 'SCacheCapacityMustBeNonNegative';
+  SCRegisterResStrings('System.Cache', CacheResStrings);
   IsMultiThread := True;   // 동시 사용 대비(Delphi MM 락 보장)
+
+finalization
+  SCUnregisterResStrings(CacheResStrings);
 
 end.

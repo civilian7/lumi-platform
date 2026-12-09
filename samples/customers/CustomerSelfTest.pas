@@ -518,10 +518,10 @@ begin
       end;
     end;
     Application.ProcessMessages;
-    if (AEdit.Text <> Model) or (AEdit.CaretPos <> Caret) then
+    if (AEdit.Text <> Model) or (AEdit.SelStart <> Caret) then
     begin
       ADetail := Format('key %d (%s): text "%s" caret %d, expected "%s" caret %d',
-        [I, Desc, AEdit.Text, AEdit.CaretPos, Model, Caret]);
+        [I, Desc, AEdit.Text, AEdit.SelStart, Model, Caret]);
       Exit(False);
     end;
   end;
@@ -691,7 +691,7 @@ begin
       T.Check(F.SearchEdit.Focused, 'click focuses the edit', '');
       TypeText(F, '박지호');
       T.Check(F.SearchEdit.Text = '박지호', 'Korean typed into the edit', F.SearchEdit.Text);
-      T.Check(F.SearchEdit.CaretPos = 3, 'caret after the typed text', IntToStr(F.SearchEdit.CaretPos));
+      T.Check(F.SearchEdit.SelStart = 3, 'caret after the typed text', IntToStr(F.SearchEdit.SelStart));
       T.Check(F.Status.Caption = '박지호: 3번째 행', 'OnChange finds the row', F.Status.Caption);
       PressKey(F, VK_BACK);
       T.Check(F.SearchEdit.Text = '박지', 'backspace', F.SearchEdit.Text);
@@ -718,7 +718,7 @@ begin
       { 2. edit the second customer's phone through the grid: double-click, type, Enter }
       NewPhone := '010-9999-' + FormatDateTime('nnss', Now);
       Click(F.Grid, 22 + 60 + 150 + 20, 30 + 28 * 1 + 14, True);
-      T.Check(F.Grid.Editing, 'double-click starts editing', $'row={F.Grid.Row} col={F.Grid.Col}');
+      T.Check(F.Grid.EditorMode, 'double-click starts editing', $'row={F.Grid.Row} col={F.Grid.Col}');
       for I := 1 to 20 do PressKey(F, VK_BACK);
       TypeText(F, NewPhone);
       PressKey(F, VK_RETURN);
@@ -729,7 +729,7 @@ begin
       Click(F.AddButton, 10, 10);
       Row := F.Customers.RowCount - 1;
       T.Check(F.Customers.RowCount = 6, 'add button inserts a row',
-        $'rows={F.Customers.RowCount} status={F.Status.Caption} add.left={F.AddButton.Left:0:0} retrieve.left={F.RetrieveButton.Left:0:0}');
+        $'rows={F.Customers.RowCount} status={F.Status.Caption} add.left={F.AddButton.Left:0} retrieve.left={F.RetrieveButton.Left:0}');
       async begin
         F.Customers.SetValue(Row, 'name', '한지민');
         F.Customers.SetValue(Row, 'phone', '010-1111-2222');

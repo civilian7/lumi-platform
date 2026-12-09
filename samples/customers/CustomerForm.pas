@@ -69,8 +69,7 @@ end;
 
 procedure TCustomerForm.SaveClick(Sender: TObject);
 begin
-  if Grid.Editing then
-    Grid.CommitEdit;
+  Grid.EditorMode := False;
   if Customers.ModifiedCount = 0 then
   begin
     Status.Caption := '바뀐 내용이 없습니다.';

@@ -2237,6 +2237,7 @@ type
     procedure SetDefaultRowHeight(AValue: Integer);
     procedure SetBorderEdges(const AValue: TBorderEdges);
     procedure SetOptions(AValue: TGridOptions);
+    procedure SetEditorMode(AValue: Boolean);
     procedure SetSelectionMode(AValue: TSelectionMode);
     procedure SetDetailColumns(AValue: TGridColumns);
     function  IsColumnsStored: Boolean;
@@ -2930,6 +2931,12 @@ type
     ///   닫는 것이 맞다 — 치던 값을 잃는 편이 남의 행을 덮어쓰는 것보다 낫다.
     /// </remarks>
     procedure CloseEdit(AAccept: Boolean);
+
+    /// <summary>
+    ///   셀 편집기가 열려 있는가(델파이 그리드와 같은 이름). True 를 넣으면 현재 셀의 편집기를 열고,
+    ///   False 를 넣으면 입력한 값을 반영하고 닫는다(<see cref="CloseEdit"/>(True)).
+    /// </summary>
+    property EditorMode: Boolean read FEditing write SetEditorMode;
 
     /// <summary>
     ///   컬럼 너비를 데이터에 맞게 자동 조정합니다.
@@ -5872,6 +5879,17 @@ end;
 procedure TCustomGrid.CloseEdit(AAccept: Boolean);
 begin
   HideEditor(AAccept);
+end;
+
+procedure TCustomGrid.SetEditorMode(AValue: Boolean);
+begin
+  if AValue = FEditing then
+    Exit;
+
+  if AValue then
+    ShowEditor
+  else
+    HideEditor(True);
 end;
 
 procedure TCustomGrid.AutoFitColumn(AColIndex: Integer);

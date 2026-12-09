@@ -92,11 +92,11 @@ try:
     step('new application: Project1 made and opened', project.is_dir() and
          Path(info['folder']).resolve() == project.resolve(), info)
     files = sorted(p.name for p in project.iterdir())
-    step('its files', any(f.endswith('.lumiproj') for f in files) and 'Form1.pas' in files and 'Form1.form' in files,
+    step('its files', any(f.endswith('.lumiproj') for f in files) and 'Unit1.pas' in files and 'Unit1.form' in files,
          files)
 
     # the form: an edit, a button, a label
-    opened = result('form.open', {'path': str(project / 'Form1.form')})
+    opened = result('form.open', {'path': str(project / 'Unit1.form')})
     step('form.open', opened.get('class') == 'TForm1', opened)
     names = [result('form.add', {'class': 'TEdit', 'x': 16, 'y': 16}),
              result('form.add', {'class': 'TButton', 'x': 16, 'y': 56}),
@@ -107,7 +107,7 @@ try:
     create = result('form.createHandler', {'component': 'Form1', 'event': 'OnCreate'})
     step('handlers made', handler == 'Button1Click' and create == 'FormCreate', (handler, create))
 
-    unit = project / 'Form1.pas'
+    unit = project / 'Unit1.pas'
     text = editor_text(unit)
     step('the fields at once, not saved yet (Delphi)', 'Edit1: TEdit;' in text and 'Button1: TButton;' in text and
          'Label1: TLabel;' in text, text)
@@ -126,6 +126,8 @@ try:
 
     result('ide.openFile', {'path': str(unit)})
     text = editor_text(unit)
+    step('Delphi''s names: Form1 in Unit1, its variable Form1', 'unit Unit1;' in text and 'Form1: TForm1;' in text and
+         'CreateForm(TForm1, Form1)' in (project / 'Project1.fpr').read_text(encoding='utf-8-sig'), text)
     step('the unit declares both handlers', 'procedure Button1Click(Sender: TObject);' in text and
          'procedure FormCreate(Sender: TObject);' in text, text)
 

@@ -87,7 +87,8 @@ type
     { where it was asked for (screen pixels): a test checks the designer's point against the press }
     DesignPopupAt: TPoint;
     constructor Create(AShell: Vcl.WinForms.TWinForm);
-    procedure NewForm;
+    { File > New > Form: Delphi's names (Form2 in Unit3.pas, its variable Form2); the form's name }
+    function NewForm: string;
     { a .form file in the designer (its base forms' files from the same folder) }
     function OpenDesign(const AFileName: string): TDesign;
     function ActiveDesign: TDesign;
@@ -2016,27 +2017,29 @@ begin
 end;
 
 { a platform form: its unit (the class, the form file embedded and registered) and its form file }
-procedure TIdeFormDesigner.NewForm;
+function TIdeFormDesigner.NewForm: string;
 begin
-  var Name := Shell.FreeName('Form', '.pas');
+  var Name := Shell.FreeFormName('Form');
+  var UnitName := Shell.FreeName('Unit', '.pas');
+  Result := Name;
   var Folder := IncludeTrailingPathDelimiter(Shell.FFolder);
-  Shell.WriteSourceFile(Folder + Name + '.pas',
-    'unit ' + Name + ';' + sLineBreak + sLineBreak +
+  Shell.WriteSourceFile(Folder + UnitName + '.pas',
+    'unit ' + UnitName + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
     UsesClause(['Classes', 'Vcl.Base.Forms', 'Vcl.FormFile', 'Vcl.Labels', 'Vcl.Edit', 'Vcl.Buttons']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TForm)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
-    'var' + sLineBreak + '  ' + Name + 'Instance: T' + Name + ';' + sLineBreak + sLineBreak +
+    'var' + sLineBreak + '  ' + Name + ': T' + Name + ';' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
-    '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
-    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + Name + '.form'');' + sLineBreak + sLineBreak +
+    '{$embedstr ' + Name + 'Def ''' + UnitName + '.form''}' + sLineBreak + sLineBreak +
+    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + UnitName + '.form'');' + sLineBreak + sLineBreak +
     'end.' + sLineBreak);
-  TFile.WriteAllText(Folder + Name + '.form',
+  TFile.WriteAllText(Folder + UnitName + '.form',
     'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 + '  Caption = "' + Name + '"' + #10 +
     '  Width = 640' + #10 + '  Height = 480' + #10 + '}' + #10, TEncoding.UTF8);
-  Shell.AddToProgram(Name);
+  Shell.AddToProgram(UnitName);
   Shell.OpenFolder(Shell.FFolder);
-  Shell.OpenFile(Folder + Name + '.pas');
-  OpenDesign(Folder + Name + '.form');
+  Shell.OpenFile(Folder + UnitName + '.pas');
+  OpenDesign(Folder + UnitName + '.form');
 end;
 
 end.

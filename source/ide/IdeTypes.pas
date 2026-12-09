@@ -71,7 +71,7 @@ type
   end;
 
   { a form (or data module) of the project Project Options > Forms can create at the start: its unit, its class,
-    the unit's variable of it (Form1Instance) }
+    the unit's variable of it (Form1) }
   TProjectForm = record
     UnitName, UnitFile, FormClass, Variable: string;
   end;

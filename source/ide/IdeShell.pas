@@ -601,6 +601,9 @@ type
     { File > New > Frame: a TFrame unit and its .form file, opened in the designer }
     procedure NewFrame;
     function FreeName(const APrefix, AExtension: string): string;
+    { a form's, a data module's or a frame's name (Delphi: Form2 in Unit3.pas): the first APrefix<n> no form file
+      in the folder names and no unit is called }
+    function FreeFormName(const APrefix: string): string;
     { Delphi adds a new form to the project: the program's uses (and its form check) }
     procedure AddToProgram(const AUnitName: string);
     { the project tree: the group, its projects, the active one's files; without a group the project's files }
@@ -10368,29 +10371,43 @@ begin
   var Forms := TDirectory.GetFiles(Source, '*.form');
   if Length(Forms) = 0 then
     Exit;
-  var OldName := ChangeFileExt(ExtractFileName(Forms[0]), '');
+  var OldUnitName := ChangeFileExt(ExtractFileName(Forms[0]), '');
   var OldUnit := ChangeFileExt(Forms[0], '.pas');
   if not FileExists(OldUnit) then
     Exit;
-  { its name without the number ("Form1" -> "Form"), the project's next free one }
+  { the form's name in its file ("form Form1: TForm1 {"); the unit's own (Unit1, Delphi's) may be another }
+  var OldName := OldUnitName;
+  for var Line in TFile.ReadAllLines(Forms[0], TEncoding.UTF8) do
+    if Trim(Line).StartsWith('form ') and (Pos(':', Line) > 0) then
+    begin
+      OldName := Trim(Copy(Trim(Line), 6, Pos(':', Trim(Line)) - 6));
+      Break;
+    end;
+  { the form's name without the number ("Form1" -> "Form"), the project's next free one; the unit the next UnitN }
   var Prefix := OldName;
   while (Prefix <> '') and CharInSet(Prefix[Length(Prefix)], ['0'..'9']) do
     Delete(Prefix, Length(Prefix), 1);
   if Prefix = '' then
-    Prefix := 'Unit';
-  var NewName := FreeName(Prefix, '.pas');
-  { the unit, the class, the form and what is named after them (Form1Def, 'Form1.form'): renamed as a word
-    and as the start of one }
+    Prefix := 'Form';
+  var NewName := FreeFormName(Prefix);
+  var NewUnitName := FreeName('Unit', '.pas');
+  { the class, the form and what is named after them (Form1Def): renamed as a word and as the start of one; then
+    the unit's name (unit Unit1; 'Unit1.form') }
   var Renamer := TRegEx.Create('\b(T?)' + OldName + '([^0-9]|$)');
   var UnitText := Renamer.Replace(TFile.ReadAllText(OldUnit, TEncoding.UTF8), '$1' + NewName + '$2');
   var FormText := Renamer.Replace(TFile.ReadAllText(Forms[0], TEncoding.UTF8), '$1' + NewName + '$2');
+  if not SameText(OldUnitName, OldName) then
+    UnitText := TRegEx.Create('\b' + OldUnitName + '\b').Replace(UnitText, NewUnitName)
+  else
+    UnitText := UnitText.Replace('''' + NewName + '.form''', '''' + NewUnitName + '.form''').Replace('unit ' + NewName + ';',
+      'unit ' + NewUnitName + ';');
   var Folder := IncludeTrailingPathDelimiter(FFolder);
-  TFile.WriteAllText(Folder + NewName + '.pas', UnitText, TEncoding.UTF8);
-  TFile.WriteAllText(Folder + NewName + '.form', FormText, TEncoding.UTF8);
-  AddToProgram(NewName);
+  TFile.WriteAllText(Folder + NewUnitName + '.pas', UnitText, TEncoding.UTF8);
+  TFile.WriteAllText(Folder + NewUnitName + '.form', FormText, TEncoding.UTF8);
+  AddToProgram(NewUnitName);
   OpenFolder(FFolder);
-  OpenFile(Folder + NewName + '.pas');
-  Result := FormDesigner.OpenDesign(Folder + NewName + '.form');
+  OpenFile(Folder + NewUnitName + '.pas');
+  Result := FormDesigner.OpenDesign(Folder + NewUnitName + '.form');
 end;
 
 { a Register procedure's RegisterComponents: onto the palette's list, on that page }
@@ -11142,6 +11159,34 @@ begin
   Result := APrefix + IntToStr(Number);
 end;
 
+function TIdeShell.FreeFormName(const APrefix: string): string;
+begin
+  var Folder := IncludeTrailingPathDelimiter(FFolder);
+  { the names the folder's form files give their forms ("form Form1: TForm1 {") }
+  var Taken := TStringList.Create;
+  try
+    Taken.CaseSensitive := False;
+    if DirectoryExists(Folder) then
+      for var FormFile in TDirectory.GetFiles(Folder, '*.form') do
+        for var Line in TFile.ReadAllLines(FormFile, TEncoding.UTF8) do
+        begin
+          var Trimmed := Trim(Line);
+          if Trimmed.StartsWith('form ') and (Pos(':', Trimmed) > 0) then
+          begin
+            Taken.Add(Trim(Copy(Trimmed, 6, Pos(':', Trimmed) - 6)));
+            Break;
+          end;
+        end;
+    var Number := 1;
+    { a unit of the name too (Form1.pas, made before): its name and the variable's would clash }
+    while (Taken.IndexOf(APrefix + IntToStr(Number)) >= 0) or FileExists(Folder + APrefix + IntToStr(Number) + '.pas') do
+      Inc(Number);
+    Result := APrefix + IntToStr(Number);
+  finally
+    Taken.Free;
+  end;
+end;
+
 procedure TIdeShell.NewUnit;
 begin
   var Name := FreeName('Unit', '.pas');
@@ -11338,10 +11383,11 @@ begin
     ProjectArea.AddProjectToGroup(Folder);
   OpenFolder(Folder);
   { its first form (in the program's uses), made the main one }
-  FormDesigner.NewForm;
+  var MainForm := FormDesigner.NewForm;
   var Program_ := TPath.Combine(Folder, Name + ProgramFileExtension);
   var Text := TFile.ReadAllText(Program_, TEncoding.UTF8);
-  Text := Text.Replace('  Application.Run;', '  Application.CreateForm(TForm1, Form1Instance);' + sLineBreak + '  Application.Run;');
+  Text := Text.Replace('  Application.Run;', '  Application.CreateForm(T' + MainForm + ', ' + MainForm + ');' + sLineBreak +
+    '  Application.Run;');
   TFile.WriteAllText(Program_, Text, TEncoding.UTF8);
   for var Index := 0 to Tabs.PageCount - 1 do
     if SameText(Tabs.Pages[Index].Hint, Program_) and (Tabs.Pages[Index].ControlCount > 0) and
@@ -11363,47 +11409,51 @@ end;
 
 procedure TIdeShell.NewDataModule;
 begin
-  var Name := FreeName('DataModule', '.pas');
+  { Delphi's names: DataModule1 in Unit2.pas }
+  var Name := FreeFormName('DataModule');
+  var UnitName := FreeName('Unit', '.pas');
   var Folder := IncludeTrailingPathDelimiter(FFolder);
-  WriteSourceFile(Folder + Name + '.pas',
-    'unit ' + Name + ';' + sLineBreak + sLineBreak +
+  WriteSourceFile(Folder + UnitName + '.pas',
+    'unit ' + UnitName + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
     UsesClause(['Classes', 'Vcl.Base.ExtCtrls', 'Vcl.FormFile']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TDataModule)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
-    'var' + sLineBreak + '  ' + Name + 'Instance: T' + Name + ';' + sLineBreak + sLineBreak +
+    'var' + sLineBreak + '  ' + Name + ': T' + Name + ';' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
-    '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
-    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + Name + '.form'');' + sLineBreak + sLineBreak +
+    '{$embedstr ' + Name + 'Def ''' + UnitName + '.form''}' + sLineBreak + sLineBreak +
+    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + UnitName + '.form'');' + sLineBreak + sLineBreak +
     'end.' + sLineBreak);
-  TFile.WriteAllText(Folder + Name + '.form',
+  TFile.WriteAllText(Folder + UnitName + '.form',
     'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 +
     '  Width = 320' + #10 + '  Height = 240' + #10 + '}' + #10, TEncoding.UTF8);
-  AddToProgram(Name);
+  AddToProgram(UnitName);
   OpenFolder(FFolder);
-  OpenFile(Folder + Name + '.pas');
-  FormDesigner.OpenDesign(Folder + Name + '.form');
+  OpenFile(Folder + UnitName + '.pas');
+  FormDesigner.OpenDesign(Folder + UnitName + '.form');
 end;
 
 procedure TIdeShell.NewFrame;
 begin
-  var Name := FreeName('Frame', '.pas');
+  { Delphi's names: Frame1 in Unit3.pas (no variable: a frame is placed on forms) }
+  var Name := FreeFormName('Frame');
+  var UnitName := FreeName('Unit', '.pas');
   var Folder := IncludeTrailingPathDelimiter(FFolder);
-  WriteSourceFile(Folder + Name + '.pas',
-    'unit ' + Name + ';' + sLineBreak + sLineBreak +
+  WriteSourceFile(Folder + UnitName + '.pas',
+    'unit ' + UnitName + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
     UsesClause(['Classes', 'Vcl.Base.ExtCtrls', 'Vcl.FormFile', 'Vcl.Labels', 'Vcl.Edit', 'Vcl.Buttons']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TFrame)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
-    '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
-    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + Name + '.form'');' + sLineBreak + sLineBreak +
+    '{$embedstr ' + Name + 'Def ''' + UnitName + '.form''}' + sLineBreak + sLineBreak +
+    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + UnitName + '.form'');' + sLineBreak + sLineBreak +
     'end.' + sLineBreak);
-  TFile.WriteAllText(Folder + Name + '.form',
+  TFile.WriteAllText(Folder + UnitName + '.form',
     'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 +
     '  Width = 320' + #10 + '  Height = 240' + #10 + '}' + #10, TEncoding.UTF8);
-  AddToProgram(Name);
+  AddToProgram(UnitName);
   OpenFolder(FFolder);
-  OpenFile(Folder + Name + '.pas');
-  FormDesigner.OpenDesign(Folder + Name + '.form');
+  OpenFile(Folder + UnitName + '.pas');
+  FormDesigner.OpenDesign(Folder + UnitName + '.form');
 end;
 
 function TIdeShell.TypeNameIn(const AContext: TCodeContext; const AName: string; ALine: Integer): string;

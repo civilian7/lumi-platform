@@ -2553,14 +2553,14 @@ begin
     ExecuteCommand('file.new.form');
     var NewDesign := Shell.FormDesigner.ActiveDesign;
     Check('new form', Assigned(NewDesign) and (Length(Shell.FormDesigner.Designs) = DesignsBefore + 1) and
-      FileExists(ExtractFilePath(MainFile) + 'Form1.pas') and (NewDesign.Designed.FormClassName = 'TForm1') and
+      FileExists(ExtractFilePath(MainFile) + 'Unit1.pas') and (NewDesign.Designed.FormClassName = 'TForm1') and
       (NewDesign.Surface.Caption = 'Form1'),
       if Assigned(NewDesign) then NewDesign.FileName + ' caption=' + NewDesign.Surface.Caption else 'no design');
     { File > New > Frame: a TFrame unit and its form file, in the designer; the project still checks }
     ExecuteCommand('file.new.frame');
     var FrameDesign := Shell.FormDesigner.ActiveDesign;
-    var FrameUnitText := if FileExists(ExtractFilePath(MainFile) + 'Frame1.pas') then
-      TFile.ReadAllText(ExtractFilePath(MainFile) + 'Frame1.pas', TEncoding.UTF8) else '';
+    var FrameUnitText := if FileExists(ExtractFilePath(MainFile) + 'Unit2.pas') then
+      TFile.ReadAllText(ExtractFilePath(MainFile) + 'Unit2.pas', TEncoding.UTF8) else '';
     Shell.ProjectArea.BuildProject('check');
     Check('new frame', Assigned(FrameDesign) and (FrameDesign.Designed.FormClassName = 'TFrame1') and
       FrameUnitText.Contains('= class(TFrame)') and Shell.LastBuildOk,
@@ -3006,8 +3006,8 @@ begin
       button does not; the project still checks (the data module's file against its class) }
     ExecuteCommand('file.new.dataModule');
     var ModuleDesign := Shell.FormDesigner.ActiveDesign;
-    var ModuleUnitText := if FileExists(ExtractFilePath(MainFile) + 'DataModule1.pas') then
-      TFile.ReadAllText(ExtractFilePath(MainFile) + 'DataModule1.pas', TEncoding.UTF8) else '';
+    var ModuleUnitText := if FileExists(ExtractFilePath(MainFile) + 'Unit3.pas') then
+      TFile.ReadAllText(ExtractFilePath(MainFile) + 'Unit3.pas', TEncoding.UTF8) else '';
     var ModuleComponents := -1;
     var ModuleIsData := Assigned(ModuleDesign) and ModuleDesign.IsDataModule and
       (ModuleDesign.Designed.FormClassName = 'TDataModule1');
@@ -3050,16 +3050,16 @@ begin
     { Project > Add to Repository, then the item from New Items: copied in as Form2 (unit, class and form
       renamed), added to the program, and the project still checks; the test's own repository, removed after }
     Shell.RepositoryFolder := TPath.Combine(ExtractFilePath(MainFile), 'repository-check');
-    var AddedToRepository := Shell.AddToRepository(ExtractFilePath(MainFile) + 'Form1.form', 'CheckItem');
+    var AddedToRepository := Shell.AddToRepository(ExtractFilePath(MainFile) + 'Unit1.form', 'CheckItem');
     var RepositoryListed := string.Join(',', Shell.RepositoryItems) = 'CheckItem';
     var UsedDesign := Shell.UseRepositoryItem('CheckItem');
-    var UsedUnit := if FileExists(ExtractFilePath(MainFile) + 'Form2.pas') then
-      TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form2.pas', TEncoding.UTF8) else '';
+    var UsedUnit := if FileExists(ExtractFilePath(MainFile) + 'Unit4.pas') then
+      TFile.ReadAllText(ExtractFilePath(MainFile) + 'Unit4.pas', TEncoding.UTF8) else '';
     Shell.ProjectArea.BuildProject('check');
     var UsedBuilt := Shell.LastBuildOk;
     Check('object repository', AddedToRepository and RepositoryListed and Assigned(UsedDesign) and
-      (UsedDesign.Designed.FormClassName = 'TForm2') and UsedUnit.Contains('unit Form2;') and
-      UsedUnit.Contains('TForm2 = class(TForm)') and UsedUnit.Contains('Form2Def') and not UsedUnit.Contains('Form1') and UsedBuilt,
+      (UsedDesign.Designed.FormClassName = 'TForm2') and UsedUnit.Contains('unit Unit4;') and
+      UsedUnit.Contains('TForm2 = class(TForm)') and UsedUnit.Contains('Form2Def') and not UsedUnit.Contains('Form1') and not UsedUnit.Contains('Unit1') and UsedBuilt,
       Format('added %s listed %s built %s', [BoolToStr(AddedToRepository, True), BoolToStr(RepositoryListed, True),
         BoolToStr(UsedBuilt, True)]) + ' ' + Copy(UsedUnit.Replace(#10, ' / '), 1, 200));
     if Assigned(UsedDesign) then
@@ -3205,7 +3205,7 @@ begin
     Check('debugger options: event log, symbols', ThreadLeftOut and LengthKept and SymbolsSet,
       Format('thread %s length %s symbols %s', [BoolToStr(ThreadLeftOut, True), BoolToStr(LengthKept, True), BoolToStr(SymbolsSet, True)]));
     { Tools > Repository: an item of its own renamed, then deleted (CheckItem is the later checks') }
-    Shell.AddToRepository(ExtractFilePath(MainFile) + 'Form1.form', 'RenameCheck');
+    Shell.AddToRepository(ExtractFilePath(MainFile) + 'Unit1.form', 'RenameCheck');
     Shell.ApplyRepositoryChanges(['RenameCheck'], ['Renamed']);
     var RenamedListed := string.Join(',', Shell.RepositoryItems);
     Shell.ApplyRepositoryChanges(['Renamed'], ['']);
@@ -3239,7 +3239,7 @@ begin
     { Tools > Template Libraries: a library folder's item listed after the user's and found there }
     var LibraryFolder := TPath.Combine(ExtractFilePath(MainFile), 'library-check');
     ForceDirectories(TPath.Combine(LibraryFolder, 'TeamItem'));
-    TFile.Copy(ExtractFilePath(MainFile) + 'Form1.form', TPath.Combine(LibraryFolder, 'TeamItem\Form1.form'), True);
+    TFile.Copy(ExtractFilePath(MainFile) + 'Unit1.form', TPath.Combine(LibraryFolder, 'TeamItem\Form1.form'), True);
     Shell.TemplateLibraries := [LibraryFolder];
     var LibraryItems := string.Join(',', Shell.RepositoryItems);
     var LibraryItemFolder := Shell.RepositoryItemFolder('TeamItem');
@@ -3473,32 +3473,32 @@ begin
     { double click on a button: OnClick's handler in the unit and the form file, and it builds }
     var ButtonName := ExecuteCommand('designer.add', '{"class":"TButton","x":16,"y":16}');
     Shell.FormDesigner.DesignDefaultAction(NewDesign.Designer);
-    var FormUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    var FormUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas');
     { undo takes the handler out of the unit too, redo puts it back }
     { undo and redo make the design again: found again by its file }
     var DesignFile := NewDesign.FileName;
     Shell.FormDesigner.UndoDesign(NewDesign);
     for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
-    var UndoneUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    var UndoneUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas');
     Shell.FormDesigner.RedoDesign(NewDesign);
     for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
-    var RedoneUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    var RedoneUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas');
     Check('undo with the code', not UndoneUnit.Contains('Button1Click') and SameCode(RedoneUnit, FormUnit) and
       (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'Button1Click'), UndoneUnit.Replace(#10, ' / '));
     { a component renamed with its code: the unit's field and uses, its handler's key (the handler keeps its
       name), then back for the steps below }
     { (the handler's editor keeps its caret: the steps below type at it) }
-    var HandlerEditor := Shell.EditorForFile(ExtractFilePath(MainFile) + 'Form1.pas');
+    var HandlerEditor := Shell.EditorForFile(ExtractFilePath(MainFile) + 'Unit1.pas');
     var HandlerCaret := if Assigned(HandlerEditor) then HandlerEditor.TextPosition else Default(TTextEditorTextPosition);
     var HandlerLines := if Assigned(HandlerEditor) then HandlerEditor.Lines.Count else 0;
     var ComponentRenamed := ExecuteCommand('form.renameComponent', '{"path":' + JsonValueText(DesignFile) +
       ',"name":"Button1","newName":"btnSave"}');
-    var RenamedFormUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    var RenamedFormUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas');
     for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
     var RenamedHandler := NewDesign.Designed.Events.Values['btnSave.OnClick'];
     ExecuteCommand('form.renameComponent', '{"path":' + JsonValueText(DesignFile) + ',"name":"btnSave","newName":"Button1"}');
     for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
-    var RenamedBack := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    var RenamedBack := Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas');
     { (the field the rename made the designer write moved the lines under it) }
     if Assigned(HandlerEditor) then
       HandlerEditor.TextPosition := GetPosition(HandlerCaret.Char, HandlerCaret.Line + HandlerEditor.Lines.Count - HandlerLines);
@@ -3601,13 +3601,13 @@ begin
     var ReplaceTextRight := (ClassReplacedText = 'form F: TF {' + #10 + '  B: TComponent {' + #10 + '    Bounds = (1, 2, 3, 4)' + #10 +
       '    Tag = 3' + #10 + '    L: TLabel {' + #10 + '      Caption = "c"' + #10 + '    }' + #10 + '  }' + #10 + '}' + #10) and
       (string.Join(',', ReplaceDropped) = 'Caption,Hint,Font.Size');
-    var UnitBeforeReplace := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    var UnitBeforeReplace := Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas');
     var ReplaceAnswer := ExecuteCommand('form.replaceClass', '{"path":' + JsonValueText(DesignFile) +
       ',"names":["Button1"],"class":"TCheckBox"}');
     for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
     var ReplacedComponent := NewDesign.Surface.FindComponent('Button1');
     var ReplacedClass := if Assigned(ReplacedComponent) then ReplacedComponent.ClassName else 'none';
-    var ReplacedUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    var ReplacedUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas');
     var ReplacedHandler := NewDesign.Designed.Events.Values['Button1.OnClick'];
     Shell.FormDesigner.UndoDesign(NewDesign);
     for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
@@ -3615,7 +3615,7 @@ begin
     var UndoneClass := if Assigned(UndoneComponent) then UndoneComponent.ClassName else 'none';
     Check('replace a component''s class (form text, unit, undo)', ReplaceTextRight and (ReplacedClass = 'TCheckBox') and
       ReplacedUnit.Contains('Button1: TCheckBox') and (ReplacedHandler = 'Button1Click') and (UndoneClass = 'TButton') and
-      SameCode(Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas'), UnitBeforeReplace),
+      SameCode(Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas'), UnitBeforeReplace),
       Format('text %s [%s] %s %s handler=%s undone %s ', [BoolToStr(ReplaceTextRight, True), string.Join(',', ReplaceDropped),
       ReplacedClass, BoolToStr(ReplacedUnit.Contains('Button1: TCheckBox'), True), ReplacedHandler, UndoneClass]) + ReplaceAnswer +
       ' // ' + ClassReplacedText.Replace(#10, ' / '));
@@ -3645,10 +3645,10 @@ begin
     { a statement in the body (the caret's line), so saving keeps the handler }
     Shell.ActiveEditor.Lines[Shell.ActiveEditor.TextPosition.Line] := '  Close;';
     Shell.SaveAll;
-    var FormFileText := TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form1.form', TEncoding.UTF8);
+    var FormFileText := TFile.ReadAllText(ExtractFilePath(MainFile) + 'Unit1.form', TEncoding.UTF8);
     Check('double click: the handler', (ButtonName = '"Button1"') and (Pos('procedure Button1Click(Sender: TObject);', FormUnit) > 0) and
       (Pos('procedure TForm1.Button1Click(Sender: TObject);', FormUnit) > 0) and (Pos('OnClick = Button1Click', FormFileText) > 0) and
-      SameText(ExtractFileName(Shell.Tabs.ActivePage.Hint), 'Form1.pas'), FormFileText.Replace(#10, ' / '));
+      SameText(ExtractFileName(Shell.Tabs.ActivePage.Hint), 'Unit1.pas'), FormFileText.Replace(#10, ' / '));
     { the palette and the form: pick TEdit, click the form - it is there, named and showing its name;
       the inspector's event column: a typed handler name goes into the code and the form file }
     Shell.Tabs.ActivePage := NewDesign.Page;
@@ -4725,7 +4725,7 @@ begin
       EventItem.Kind := iikEvent;
       var Typed := EventEditor.SetValueText('NameChanged');
       var Shown := EventEditor.GetValueText;
-      var EditUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+      var EditUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas');
       Check('inspector: an event handler by name', Typed and (Shown = 'NameChanged') and
         (Pos('procedure TForm1.NameChanged(Sender: TObject);', EditUnit) > 0), Shown);
     finally
@@ -4751,7 +4751,7 @@ begin
     var Handlers := Shell.HandlerMethods(NewDesign);
     Check('event list', string.Join(',', Handlers).Contains('Button1Click'), string.Join(',', Handlers));
     var Renamed := Shell.RenameEventHandler(NewDesign, 'Button1.OnClick', 'OkClick');
-    var RenamedText := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    var RenamedText := Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas');
     Check('event rename', Renamed and (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'OkClick') and
       RenamedText.Contains('procedure OkClick(Sender: TObject);') and RenamedText.Contains('procedure TForm1.OkClick(Sender: TObject);') and
       not RenamedText.Contains('Button1Click'), RenamedText);
@@ -4759,7 +4759,7 @@ begin
     var RenameFile_ := NewDesign.FileName;
     Shell.FormDesigner.UndoDesign(NewDesign);
     for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, RenameFile_) then NewDesign := Open;
-    var UnrenamedText := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    var UnrenamedText := Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas');
     Check('event rename: undone with the code', (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'Button1Click') and
       UnrenamedText.Contains('procedure TForm1.Button1Click(Sender: TObject);') and not UnrenamedText.Contains('OkClick'),
       NewDesign.Designed.Events.Values['Button1.OnClick']);
@@ -4961,7 +4961,7 @@ begin
       (Pos('.text-2xl {', SCUtilityStyleSheetCss) > 0), IntToHex(Utility.Bg, 6) + ' ' + IntToStr(Utility.Radius));
     { Find in Files: the form class's name in the project's units }
     var FoundCount := Shell.FindInFiles('TForm1', '*.pas', ExtractFilePath(MainFile), False);
-    Check('find in files', (FoundCount >= 2) and (Pos('Form1.pas(', Shell.SearchResults.Items[0].Caption) > 0),
+    Check('find in files', (FoundCount >= 2) and (Pos('Unit1.pas(', Shell.SearchResults.Items[0].Caption) > 0),
       IntToStr(FoundCount) + ' ' + (if Shell.SearchResults.Items.Count > 0 then Shell.SearchResults.Items[0].Caption else ''));
     { GExperts' Grep: comments and strings left out; the earlier searches shown again }
     var GrepFolder := TPath.Combine(RunDir, 'lumi-grep-' + IntToStr(GetCurrentProcessId));
@@ -5033,7 +5033,7 @@ begin
       var MenuName := DesignedMenu.Name;
       DesignedMenu.AddItem('Open');
       Shell.CreateEventHandler(NewDesign, DesignedMenu.Items[0], 'OnClick');
-      var MenuUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+      var MenuUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas');
       var MenuFormText := NewDesign.Designer.Save;
       var HandlerName := MenuName + 'OpenClick';
       Check('menu designer: an item''s handler', MenuUnit.Contains('procedure ' + HandlerName + '(Sender: TObject);') and
@@ -5053,7 +5053,7 @@ begin
       for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, MenuDesignFile) then NewDesign := Open;
       Shell.FormDesigner.UndoDesign(NewDesign);
       for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, MenuDesignFile) then NewDesign := Open;
-      Check('menu designer: the handler undone', not Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas').Contains(HandlerName) and
+      Check('menu designer: the handler undone', not Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas').Contains(HandlerName) and
         (NewDesign.Surface.FindComponent(MenuName) = nil), '');
     end
     else
@@ -5135,7 +5135,7 @@ begin
       NewDesign.Designer.RefreshTiles;
       Shell.CreateEventHandler(NewDesign, Action, 'OnExecute');
       var ListFormText := NewDesign.Designer.Save;
-      var ListUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+      var ListUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Unit1.pas');
       var ListAt := Pos(ListName + ': TActionList {', ListFormText);
       var ActionAt := Pos('Action1: TAction {', ListFormText);
       Check('action list: its actions inside it', (ListAt > 0) and (ActionAt > ListAt) and
@@ -6257,10 +6257,10 @@ begin
         for var Index := 0 to AParent.Children.Count - 1 do
         begin
           var Node := TTreeNode(AParent.Children.Items[Index]);
-          if Node.Text = 'Form1.form' then
+          if Node.Text = 'Unit1.form' then
             FormBeside := True;
           for var Inner := 0 to Node.Children.Count - 1 do
-            if TTreeNode(Node.Children.Items[Inner]).Text = 'Form1.form' then
+            if TTreeNode(Node.Children.Items[Inner]).Text = 'Unit1.form' then
               FormUnder := Node.Text;
           if not SameText(ExtractFileExt(Node.Text), '.pas') then
             LookNodes(Node);
@@ -6268,23 +6268,23 @@ begin
       end;
     for var Index := 0 to Shell.Tree.RootNodes.Count - 1 do
       LookNodes(TTreeNode(Shell.Tree.RootNodes.Items[Index]));
-    Check('project tree: the form under its unit', (FormUnder = 'Form1.pas') and not FormBeside,
+    Check('project tree: the form under its unit', (FormUnder = 'Unit1.pas') and not FormBeside,
       FormUnder + ' beside=' + BoolToStr(FormBeside, True));
     ExecuteCommand('file.close');
     var BuiltWithForm := ExecuteCommand('ide.build');
     Check('new form in the program: it builds', (Pos('"ok":true', BuiltWithForm) > 0) and
-      (Pos('Form1', TFile.ReadAllText(MainFile, TEncoding.UTF8)) > 0),
+      (Pos('Unit1', TFile.ReadAllText(MainFile, TEncoding.UTF8)) > 0),
       { a failed build: its first error, and the form's unit as built }
       Copy(BuiltWithForm, Max(1, Pos('"severity":"error"', BuiltWithForm) - 150), 500) + ' // ' +
-      (if FileExists(ExtractFilePath(MainFile) + 'Form1.pas') then
-        TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form1.pas', TEncoding.UTF8).Replace(#13, '').Replace(#10, ' / ')
+      (if FileExists(ExtractFilePath(MainFile) + 'Unit1.pas') then
+        TFile.ReadAllText(ExtractFilePath(MainFile) + 'Unit1.pas', TEncoding.UTF8).Replace(#13, '').Replace(#10, ' / ')
       else ''));
     var TabsBefore := Shell.Tabs.PageCount;
     ExecuteCommand('file.new.unit');
     Check('new unit and close', (Length(Shell.FormDesigner.Designs) = DesignsBefore) and (Shell.Tabs.PageCount = TabsBefore + 1) and
-      FileExists(ExtractFilePath(MainFile) + 'Unit1.pas'), Format('designs=%d tabs=%d', [Length(Shell.FormDesigner.Designs), Shell.Tabs.PageCount]));
+      FileExists(ExtractFilePath(MainFile) + 'Unit5.pas'), Format('designs=%d tabs=%d', [Length(Shell.FormDesigner.Designs), Shell.Tabs.PageCount]));
     ExecuteCommand('file.close');
-    for var Made in ['Form1.pas', 'Form1.form', 'Unit1.pas'] do
+    for var Made in ['Unit1.pas', 'Unit1.form', 'Unit5.pas'] do
       SysUtils.DeleteFile(ExtractFilePath(MainFile) + Made);
     { the Test Explorer: a test project (LumiTests and a TTestCase with a pass, a failure and an error) listed,
       run, its failed ones run again; a double click goes to the method }

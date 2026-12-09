@@ -426,6 +426,10 @@ const
   OverlayShadowSize = 8;
   { in Win32.UI.Controls (commctrl.h), which this unit does not otherwise need }
   WM_MOUSELEAVE = $02A3;
+  { in Win32.System.SystemServices (winuser.h): the buttons still down, in a mouse message's wParam }
+  MK_LBUTTON = $0001;
+  MK_RBUTTON = $0002;
+  MK_MBUTTON = $0010;
 
 var
   GLock: CRITICAL_SECTION;
@@ -1510,7 +1514,7 @@ begin
               FFocused := Surface;
             end;
           WM_LBUTTONUP, WM_RBUTTONUP, WM_MBUTTONUP:
-            if GetKeyState(VK_LBUTTON) or GetKeyState(VK_RBUTTON) or GetKeyState(VK_MBUTTON) >= 0 then
+            if AWParam and (MK_LBUTTON or MK_RBUTTON or MK_MBUTTON) = 0 then
             begin
               FCapture := nil;
               ReleaseCapture;
@@ -2010,8 +2014,9 @@ begin
       begin
         var Button := case AMsg of WM_RBUTTONUP: mbRight; WM_MBUTTONUP: mbMiddle; else mbLeft;
         C := Target(MouseX, MouseY, LX, LY);
-        { the capture ends with the last button released }
-        if GetKeyState(VK_LBUTTON) or GetKeyState(VK_RBUTTON) or GetKeyState(VK_MBUTTON) >= 0 then
+        { the capture ends with the last button released: the message says which are still down (GetKeyState is the
+          thread's input state, which can lag the message - a capture left behind took the next press elsewhere) }
+        if AWParam and (MK_LBUTTON or MK_RBUTTON or MK_MBUTTON) = 0 then
         begin
           FCapture := nil;
           ReleaseCapture;
@@ -2026,6 +2031,10 @@ begin
         if Button = mbRight then
           AHandled := False;
       end;
+    WM_CAPTURECHANGED:
+      { the window lost the mouse (another took it, or it was released): no control holds it either }
+      if HWND(ALParam) <> FHandle then
+        FCapture := nil;
     WM_LBUTTONDBLCLK:
       begin
         C := Target(MouseX, MouseY, LX, LY);

@@ -19,6 +19,7 @@ uses
   System.Classes,
   System.Generics.Collections,
   Winapi.Windows,
+  Winapi.Messages,
   Vcl.WinControls,
   Vcl.ButtonEdit,
   Vcl.Direct2D,
@@ -287,6 +288,10 @@ type
     /// </remarks>
     function  IsReadOnly: Boolean; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    { the list open: Enter picks its line, Esc closes it (not the dialog's default or cancel button) }
+    procedure CMWantSpecialKey(var AMsg: TWMKey); message CM_WANTSPECIALKEY;
+    { the list shown (its popup open) }
+    function ListOpen: Boolean;
     /// <summary>
     ///   <c>cbsDropDownList</c> 에서 글자를 누르면 그 글자로 시작하는 항목으로 건너뛴다
     ///   (윈도우 콤보의 타입어헤드). 편집 가능한 스타일에서는 타이핑이 곧 입력이므로
@@ -507,6 +512,7 @@ implementation
 
 {$REGION 'uses'}
 uses
+  System.Math,
   Vcl.ControlEvents;   { SCEventCheckOwner }
 {$ENDREGION}
 
@@ -980,8 +986,74 @@ begin
   Result := True;
 end;
 
-procedure TComboBox.KeyDown(var Key: Word; Shift: TShiftState);
+function TComboBox.ListOpen: Boolean;
 begin
+  Result := Assigned(FListBox) and Assigned(FListBox.Parent);
+end;
+
+procedure TComboBox.CMWantSpecialKey(var AMsg: TWMKey);
+begin
+  inherited;
+  if ListOpen and ((AMsg.CharCode = VK_RETURN) or (AMsg.CharCode = VK_ESCAPE)) then
+    AMsg.Result := 1;
+end;
+
+procedure TComboBox.KeyDown(var Key: Word; Shift: TShiftState);
+
+  { the line AFrom + AStep on, past the lines not to be chosen (a separator, a heading, one turned off); -1 when
+    none is left that way }
+  function LineFrom(AFrom, AStep: Integer): Integer;
+  begin
+    Result := AFrom + AStep;
+    while (Result >= 0) and (Result < FListBox.Items.Count) and (FListBox.Items[Result].IsSeparator or
+      FListBox.Items[Result].IsGroupHeader or not FListBox.Items[Result].Enabled) do
+      Inc(Result, AStep);
+    if (Result < 0) or (Result >= FListBox.Items.Count) then
+      Result := -1;
+  end;
+
+begin
+  { the list open: the keys move its chosen line and Enter picks it (Windows' combo: the value changes on Enter,
+    not on each line passed - the list's own keys pick at once), Esc closes it }
+  if ListOpen and not (ssAlt in Shift) then
+    case Key of
+      VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT, VK_HOME, VK_END:
+        begin
+          var Page := Max(1, FDropDownCount - 1);
+          var Line := -1;
+          case Key of
+            VK_UP: Line := LineFrom(FListBox.SelectedIndex, -1);
+            VK_DOWN: Line := LineFrom(FListBox.SelectedIndex, 1);
+            VK_PRIOR: Line := LineFrom(Max(FListBox.SelectedIndex - Page, 0) + 1, -1);
+            VK_NEXT: Line := LineFrom(Min(FListBox.SelectedIndex + Page, FListBox.Items.Count - 1) - 1, 1);
+            VK_HOME: Line := LineFrom(-1, 1);
+            VK_END: Line := LineFrom(FListBox.Items.Count, -1);
+          end;
+          if Line >= 0 then
+            FListBox.SelectedIndex := Line;
+          Key := 0;
+
+          Exit;
+        end;
+      VK_RETURN:
+        begin
+          Key := 0;
+          if FListBox.SelectedIndex >= 0 then
+            ListSelect(FListBox, FListBox.SelectedIndex)
+          else
+            ListCancel(FListBox);
+
+          Exit;
+        end;
+      VK_ESCAPE:
+        begin
+          Key := 0;
+          ListCancel(FListBox);
+
+          Exit;
+        end;
+    end;
+
   { Alt+Down / F4 — 어느 스타일에서나 목록을 연다(윈도우 콤보의 관용). }
   if ((Key = VK_DOWN) and (ssAlt in Shift)) or (Key = VK_F4) then
   begin
@@ -1422,7 +1494,15 @@ begin
 
   SetDropdownHeight(LVisCount * FListBox.ItemHeight + 4);
 
+  { the current value's line shown chosen (Windows' combo): the arrow keys go on from it }
   FListBox.SelectedIndex := -1;
+  var LCurrent := CurrentItemIndex;
+  for var LLine := 0 to High(FDropSource) do
+    if (FDropSource[LLine] = LCurrent) and (LLine < FListBox.Items.Count) then
+    begin
+      FListBox.SelectedIndex := LLine;
+      Break;
+    end;
   Result := True;
 end;
 

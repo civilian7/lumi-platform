@@ -5373,6 +5373,38 @@ begin
       Pump;
       Check('drop-down inside the window', ListOpened and ListInside and not HasActivePopupControl,
         'opened=' + BoolToStr(ListOpened, True) + ' inside=' + BoolToStr(ListInside, True) + ' at ' + ListPlace);
+      { the list open, the keys through the window (a dialog's Enter and Esc go to its buttons first): Up moves from
+        the current line (shown chosen), the value kept until Enter picks it; Esc closes the list only }
+      Bar.Types.SetFocus;
+      var IndexWhileOpen := -1;
+      var EscClosed := False;
+      Vcl.Base.Forms.Queue(procedure
+        begin
+          SendMessage(Shell.Handle, WM_KEYDOWN, VK_UP, 1);
+          IndexWhileOpen := Bar.Types.ItemIndex;
+          SendMessage(Shell.Handle, WM_KEYDOWN, VK_RETURN, 1);
+        end);
+      Bar.Types.ShowDropdown;
+      Pump;
+      var IndexPicked := Bar.Types.ItemIndex;
+      var ClosedOnEnter := not HasActivePopupControl;
+      var DropLeftOpen := False;
+      Vcl.Base.Forms.Queue(procedure
+        begin
+          SendMessage(Shell.Handle, WM_KEYDOWN, VK_ESCAPE, 1);
+          { the list not closed by it: closed here, after the key's turn }
+          Vcl.Base.Forms.Queue(procedure
+            begin
+              DropLeftOpen := HasActivePopupControl;
+              SCCloseUnrelatedPopups(nil);
+            end);
+        end);
+      Bar.Types.ShowDropdown;
+      Pump;
+      EscClosed := not DropLeftOpen and not HasActivePopupControl;
+      Check('drop-down keys', (IndexWhileOpen = 1) and (IndexPicked = 0) and ClosedOnEnter and EscClosed,
+        Format('open %d picked %d enter %s esc %s', [IndexWhileOpen, IndexPicked, BoolToStr(ClosedOnEnter, True),
+        BoolToStr(EscClosed, True)]));
       { the page that was in front, for the checks after this one }
       Shell.Tabs.ActivePage := NavPageBefore;
       Pump;

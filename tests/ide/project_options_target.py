@@ -117,7 +117,8 @@ def capture(hwnd, name):
 
 
 # the top bar (IdeSettings.ProjectOptionsOnce): right of the 180 wide page tree and its line, the target's box from 174 (the pages'
-# boxes' left) and Configuration Manager at the right end; in the manager (520 wide) its buttons in a column on the right
+# boxes' left) and Configuration Manager at the right end; in the manager (Medium, 560 wide) its buttons in a column on
+# the right
 BAR = 182
 TARGET = (BAR + 300, 26)
 MANAGER = (BAR + 460, 26)
@@ -162,8 +163,9 @@ def main():
     guard(manager)
     key(0x1B)
     time.sleep(0.8)
-    # the target: the defaults (the line after the configurations; 77 is shown, the last of them)
+    # the target: the defaults (the line after the configurations; the list opens on 77, the active one)
     click(dialog, *TARGET)
+    time.sleep(0.6)
     key(0x28)
     key(0x0D)
     defaults = wait_window('기본 옵션')
@@ -174,7 +176,7 @@ def main():
     guard(defaults)
     key(0x1B)
     time.sleep(1)
-    project = json.loads((work / 'Work.lumiproj').read_text(encoding='utf-8-sig'))
+    project = json.loads(next(work.glob('*.lumiproj')).read_text(encoding='utf-8-sig'))
     ok = '77' in project.get('configurations', {}) and project.get('configuration') == '77' and \
         not any(t.startswith('기본 옵션') for t in windows().values())
     print('ok  ' if ok else 'FAIL', 'options target: a configuration made and made active, written on switching to the '

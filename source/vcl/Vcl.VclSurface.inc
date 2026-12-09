@@ -729,6 +729,10 @@ begin
   if Code and (DLGC_WANTARROWS or DLGC_WANTALLKEYS) <> 0 then Include(Result, wkArrows);
   if Code and (DLGC_WANTTAB or DLGC_WANTALLKEYS) <> 0 then Include(Result, wkTab);
   if Code and DLGC_WANTALLKEYS <> 0 then Result := Result + [wkEnter, wkEscape];
+  { VCL's CNKeyDown asks CM_WANTSPECIALKEY before CM_DIALOGKEY: a control answering it takes the key itself (an
+    edit's SpecialKeys, a combo with its list open) - not the default or cancel button }
+  if Perform(CM_WANTSPECIALKEY, VK_RETURN, 0) <> 0 then Include(Result, wkEnter);
+  if Perform(CM_WANTSPECIALKEY, VK_ESCAPE, 0) <> 0 then Include(Result, wkEscape);
 end;
 
 procedure SC_SURFACE_CLASS.EnabledChanged;

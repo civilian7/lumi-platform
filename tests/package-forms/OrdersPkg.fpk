@@ -1,0 +1,12 @@
+package OrdersPkg;
+
+{ a business package: its form registers itself (lumi's LumiForms_OrdersPkg) and lumi build checks it }
+
+requires
+  rtl,
+  vcl;
+
+contains
+  OrderForm;
+
+end.

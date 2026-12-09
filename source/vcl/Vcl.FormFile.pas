@@ -64,6 +64,10 @@ procedure RegisterFormText(AClass: TClass; const AText, AFileName: string);
   as a JSON array, set ExitCode (0 = clean). Returns True when it handled
   the command line, and the program should then stop. }
 function HandleFormCheck: Boolean;
+{ What --formcheck does: every registered form checked, the diagnostics written to AReportFile as a JSON array and
+  the schema beside it (formschema.json); True when there are none. A host that loaded a package (lumidesign
+  packagecheck) checks the package's forms with it. }
+function WriteFormCheck(const AReportFile: string): Boolean;
 { Apply the registered definition of AForm's class, if there is one. }
 procedure LoadRegisteredForm(AForm: TComponent);
 { Check every registered definition against RTTI. }
@@ -2446,38 +2450,34 @@ begin
   end;
 end;
 
+function WriteFormCheck(const AReportFile: string): Boolean;
+begin
+  var Diags := CheckRegisteredForms;
+  var Output := TStringList.Create;
+  try
+    Output.Add('[');
+    for var Index := 0 to High(Diags) do
+      Output.Add('  ' + Diags[Index].ToJson + (if Index < High(Diags) then ',' else ''));
+    Output.Add(']');
+    Output.WriteBOM := False;
+    Output.SaveToFile(AReportFile, TEncoding.UTF8);
+    { the schema beside the report: what an editor completes form files with }
+    Output.Text := FormSchemaJson;
+    Output.SaveToFile(ExtractFilePath(ExpandFileName(AReportFile)) + 'formschema.json', TEncoding.UTF8);
+  finally
+    Output.Free;
+  end;
+  Result := Length(Diags) = 0;
+end;
+
 function HandleFormCheck: Boolean;
-var
-  I, J: Integer;
-  Diags: TFormDiagnostics;
-  Out: TStringList;
-  Line: string;
 begin
   Result := False;
-  for I := 1 to ParamCount do
-    if ParamStr(I) = '--formcheck' then
+  for var Index := 1 to ParamCount do
+    if ParamStr(Index) = '--formcheck' then
     begin
       Result := True;
-      Diags := CheckRegisteredForms;
-      Out := TStringList.Create;
-      try
-        Out.Add('[');
-        for J := 0 to High(Diags) do
-        begin
-          Line := '  ' + Diags[J].ToJson;
-          if J < High(Diags) then Line := Line + ',';
-          Out.Add(Line);
-        end;
-        Out.Add(']');
-        Out.WriteBOM := False;
-        Out.SaveToFile(ParamStr(ParamCount), TEncoding.UTF8);
-        { the schema beside the report: what an editor completes form files with }
-        Out.Text := FormSchemaJson;
-        Out.SaveToFile(ExtractFilePath(ExpandFileName(ParamStr(ParamCount))) + 'formschema.json', TEncoding.UTF8);
-      finally
-        Out.Free;
-      end;
-      if Length(Diags) > 0 then ExitCode := 1 else ExitCode := 0;
+      ExitCode := if WriteFormCheck(ParamStr(ParamCount)) then 0 else 1;
       Exit;
     end;
 end;

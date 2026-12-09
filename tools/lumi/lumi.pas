@@ -2473,7 +2473,8 @@ begin
   end;
 end;
 
-function FormCheck: Boolean;
+{ AIsPackage: a package does not run - the design host loads it and checks its forms (lumidesign packagecheck) }
+function FormCheck(AIsPackage: Boolean): Boolean;
 var
   Report, Output: string;
   Data: TJsonArray;
@@ -2483,7 +2484,10 @@ var
 begin
   Report := OutDir + 'formcheck.json';
   DeleteFile(Report);
-  RunTool(OutputExe, ['--formcheck', Report], OutDir, Output);
+  if AIsPackage then
+    RunTool(ExtractFilePath(ParamStr(0)) + 'lumidesign.exe', ['packagecheck', OutputExe, Report], OutDir, Output)
+  else
+    RunTool(OutputExe, ['--formcheck', Report], OutDir, Output);
   if not FileExists(Report) then
   begin
     AddDiag(OutputExe, 0, 0, 'error', 'LUMI0003', 'form check did not run: ' + Trim(Output));
@@ -3242,7 +3246,7 @@ begin
   if ProjectHasForms and not IsTestProgram then
   begin
     Say('  check forms');
-    Result := FormCheck;
+    Result := FormCheck(IsPackage);
     Phase('form check');
   end
   else

@@ -31,6 +31,12 @@ program lumidesign;
                                  the base forms, Bounds as one bundle, comments
                                  kept): printed, written back, or (--check) exit
                                  1 when it is not in that form already
+    lumidesign packagecheck Package.fpl Report.json   a package's forms, as
+                                 --formcheck checks a program's (lumi build of a
+                                 package runs it): the package loaded - its
+                                 forms' registration (lumi's LumiForms_ unit)
+                                 runs - each checked against its class, the
+                                 report and formschema.json written; unloaded
 
   With --json the result is one JSON object on stdout.
   Exit code: 0 success, 1 failed check, 2 usage. *)
@@ -628,6 +634,22 @@ begin
   Result := Failures = 0;
 end;
 
+{ packagecheck: the package's forms checked in this process, on the same Vcl.FormFile (the vcl package's) }
+function PackageCheck: Boolean;
+begin
+  if ParamCount < 3 then
+    raise Exception.Create('usage: lumidesign packagecheck Package.fpl Report.json');
+  var PackageFile := ExpandFileName(ParamStr(2));
+  { its form files' file("...") values: beside the package, as beside a program }
+  FormFileBaseDir := ExtractFilePath(PackageFile);
+  var Package := LoadPackage(PackageFile);
+  try
+    Result := WriteFormCheck(ExpandFileName(ParamStr(3)));
+  finally
+    UnloadPackage(Package);
+  end;
+end;
+
 var
   Command: string;
   I: Integer;
@@ -650,6 +672,8 @@ begin
       Ok := FormCheck
     else if Command = 'fmt' then
       Ok := Fmt
+    else if Command = 'packagecheck' then
+      Ok := PackageCheck
     else if Command = 'check' then
     begin
       Ok := CheckContract;
@@ -661,7 +685,7 @@ begin
     else
     begin
       WriteLn('usage: lumidesign palette|check [--json] | schema [Class ...] | formcheck File.form ... [--json] | ' +
-        'fmt File.form ... [--write | --check]');
+        'fmt File.form ... [--write | --check] | packagecheck Package.fpl Report.json');
       Halt(2);
     end;
   except

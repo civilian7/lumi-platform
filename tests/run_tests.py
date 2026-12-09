@@ -83,6 +83,24 @@ for item in sorted(expected):
     check(item in got, f'bad form: {item[2]} at line {item[1]}')
 check(got <= expected | expected_css, 'bad form: no unexpected diagnostics', str(sorted(got - expected - expected_css)))
 
+import shutil, tempfile
+# 2b'. a package's forms: lumi build checks them too (lumidesign packagecheck loads the package - a package
+#      does not run), its forms registered by the package itself; a mistake is a build error at its line
+code, result = lumi('build', ROOT / 'tests' / 'package-forms')
+schema = ROOT / 'tests' / 'package-forms' / 'out' / 'formschema.json'
+check(code == 0 and result.get('ok') and not result.get('diagnostics') and schema.exists() and
+      'TOrderForm' in schema.read_text(encoding='utf-8'), 'package forms: checked, the build passes',
+      str(result.get('diagnostics', [])))
+bad_package = Path(tempfile.mkdtemp(prefix='package-forms-', dir=TEST_OUT))
+for name in ('package-forms.lumiproj', 'OrdersPkg.fpk', 'OrderForm.pas', 'OrderForm.form'):
+    shutil.copy(ROOT / 'tests' / 'package-forms' / name, bad_package / name)
+form_text = (bad_package / 'OrderForm.form').read_text(encoding='utf-8')
+(bad_package / 'OrderForm.form').write_text(form_text.replace('Caption = "Save"', 'Colour = 255')
+                                            .replace('OnClick = SaveClick', 'OnClick = NoSuchClick'), encoding='utf-8')
+code, result = lumi('build', bad_package)
+got = codes_at(result)
+check(code == 1 and ('OrderForm.form', 6, 'LUMI1002') in got and ('OrderForm.form', 7, 'LUMI1005') in got,
+      'package forms: a mistake is a build error at its line', str(sorted(got)))
 
 # 2d. uses: a missing unit is named by the build (fix addUses), an unused one
 #     is reported (fix removeUses), and lumi build --fix applies both

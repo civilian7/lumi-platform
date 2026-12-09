@@ -1,0 +1,9 @@
+format 1
+
+form OrderForm: TOrderForm {
+  Caption = "Order"
+  Save: TButton {
+    Caption = "Save"
+    OnClick = SaveClick
+  }
+}

@@ -671,6 +671,7 @@
     "Ranges": [
       {
         "Options": {
+      "FoldSections": ["private", "protected", "public", "published", "strict private", "strict protected", "automated"],
           "EscapeChar": "&",
           "HideGuideLineAtFirstColumn": true
         },

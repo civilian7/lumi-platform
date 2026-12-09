@@ -34,6 +34,8 @@ type
     FFoldTags: Boolean;
     FFoldCommentRuns: string;
     FCommentRunRegionItem: TTextEditorCodeFoldingRegionItem;
+    FFoldSections: TArray<string>;
+    FSectionRegionItem: TTextEditorCodeFoldingRegionItem;
     FIsSharedCloseFound: Boolean;
     FJSON: TStrings;
     FLine: PChar;
@@ -138,6 +140,11 @@ type
     property FoldCommentRuns: string read FFoldCommentRuns write FFoldCommentRuns;
     { the region item of those folds (made on first use, owned) }
     function CommentRunRegionItem: TTextEditorCodeFoldingRegionItem;
+    { a class's or a record's sections fold, a line opening each (Pascal: private, strict private, public,
+      published ...: lower case, words one space apart), to the next one or the end; none: no sections }
+    property FoldSections: TArray<string> read FFoldSections write FFoldSections;
+    { the region item of those folds (made on first use, owned) }
+    function SectionRegionItem: TTextEditorCodeFoldingRegionItem;
     property IsSharedCloseFound: Boolean read FIsSharedCloseFound write FIsSharedCloseFound;
     property Lines: TTextEditorLines read FLines write FLines;
     property Loaded: Boolean read FLoaded write FLoaded;
@@ -236,6 +243,7 @@ begin
   FTemporaryTokens.Free;
   FJSON.Free;
   FCommentRunRegionItem.Free;
+  FSectionRegionItem.Free;
 
   inherited Destroy;
 end;
@@ -251,6 +259,19 @@ begin
   end;
 
   Result := FCommentRunRegionItem;
+end;
+
+function TTextEditorHighlighter.SectionRegionItem: TTextEditorCodeFoldingRegionItem;
+begin
+  if not Assigned(FSectionRegionItem) then
+  begin
+    FSectionRegionItem := TTextEditorCodeFoldingRegionItem.Create(nil);
+    FSectionRegionItem.OpenToken := 'SECTION';
+    FSectionRegionItem.NoSubs := True;
+    FSectionRegionItem.ShowGuideLine := False;
+  end;
+
+  Result := FSectionRegionItem;
 end;
 
 procedure TTextEditorHighlighter.AddKeyChar(const AKeyCharType: TTextEditorKeyCharType; const AChar: Char);
@@ -723,6 +744,7 @@ begin
   FBythonPreprocessor := False;
   FFoldTags := False;
   FFoldCommentRuns := '';
+  FFoldSections := nil;
   FMatchingPairHighlight := True;
   FFoldKeyChars := [#0];
   FFoldOpenKeyChars := [];

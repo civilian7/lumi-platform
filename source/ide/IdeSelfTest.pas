@@ -2440,6 +2440,21 @@ begin
       VarNone.Contains('"found":false') and DocFolded,
       UsesBelow + ' / ' + UsesAbove + ' / ' + VarFound + ' / ' + VarNone + $' / folded {DocFolded}');
 
+    { a class's sections fold, each to the line before the next or the end; a lone section word (no member) none }
+    ShapesEditor.Text := 'unit Sections;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+      '  TCalcTests = class(TTestCase)' + sLineBreak + '  strict private' + sLineBreak + '    FValue: Integer;' + sLineBreak +
+      '  public // the API' + sLineBreak + '  published' + sLineBreak + '    procedure TestAdd;' + sLineBreak +
+      '    procedure TestWrong;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'end.';
+    ShapesEditor.RescanCodeFoldingRanges;
+    var SectionFolds := '';
+    for var RangeIndex := 0 to ShapesEditor.AllCodeFoldingRanges.AllCount - 1 do
+    begin
+      var Range := ShapesEditor.AllCodeFoldingRanges[RangeIndex];
+      if Assigned(Range) and (Range.FromLine >= 5) and (Range.FromLine <= 8) then
+        SectionFolds := SectionFolds + Format('%d-%d ', [Range.FromLine, Range.ToLine]);
+    end;
+    Check('editor: a class''s sections fold', Trim(SectionFolds) = '5-6 8-10', SectionFolds);
+
     { Copy Raw Strings / Paste Strings As: a literal expression's text and back (not through the clipboard) }
     ShapesEditor.Text := '  S := ''it''''s'' + sLineBreak + #9''x'';';
     var RawResult := ExecuteCommand('editor.copyStringsText', '{' + PathJson +

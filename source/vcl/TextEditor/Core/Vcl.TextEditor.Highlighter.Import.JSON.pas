@@ -1132,6 +1132,17 @@ begin
         if LObject.Contains('FoldCommentRuns') then
           FHighlighter.FoldCommentRuns := LObject['FoldCommentRuns'].Value;
 
+        if LObject.Contains('FoldSections') then
+        begin
+          var LSections: TArray<string> := nil;
+          var LSectionArray := LObject['FoldSections'].ArrayValue;
+
+          for var LSectionIndex := 0 to LSectionArray.Count - 1 do
+            LSections := LSections + [LowerCase(LSectionArray.Items[LSectionIndex].Value)];
+
+          FHighlighter.FoldSections := LSections;
+        end;
+
         if LObject.Contains('MatchingPairHighlight') and not LObject.B['MatchingPairHighlight'] then
           FHighlighter.MatchingPairHighlight := False;
 

@@ -12096,6 +12096,72 @@ const
     AddRun;
   end;
 
+  { a class's or a record's sections (the highlighter's FoldSections: Pascal's private, public, published ...): a fold
+    each, from its line to the line before the next section or the end - under the class's (a class folds with no
+    folds of its own scanned inside, NoSubs) }
+  procedure AddSectionFolds;
+
+    function IsSectionLine(const ALine: string): Boolean;
+    begin
+      var LText := LowerCase(Vcl.TextEditor.Utils.Trim(ALine));
+
+      { a comment after the word: public // the API }
+      for var LMark in ['//', '{', '(*'] do
+        if Pos(LMark, LText) > 0 then
+          LText := Vcl.TextEditor.Utils.Trim(Copy(LText, 1, Pos(LMark, LText) - 1));
+
+      while Pos('  ', LText) > 0 do
+        LText := StringReplace(LText, '  ', ' ', [rfReplaceAll]);
+
+      Result := False;
+
+      for var LSection in FHighlighter.FoldSections do
+        if LText = LSection then
+          Exit(True);
+    end;
+
+    procedure AddSection(const AOwner: TTextEditorCodeFoldingRange; const AFromLine, AToLine: Integer);
+    begin
+      if (AFromLine = 0) or (AToLine <= AFromLine) then
+        Exit;
+
+      { a collapsed fold there (this kind kept from before, or another) is not made again }
+      if (AFromLine < Length(FCodeFoldings.RangeFromLine)) and Assigned(FCodeFoldings.RangeFromLine[AFromLine]) and
+        FCodeFoldings.RangeFromLine[AFromLine].Collapsed then
+        Exit;
+
+      AOwner.SubCodeFoldingRanges.Add(FCodeFoldings.AllRanges, AFromLine, GetLineIndentLevel(AFromLine - 1),
+        AOwner.FoldRangeLevel + 1, FHighlighter.SectionRegionItem, AToLine);
+    end;
+
+  begin
+    { the classes and records first: the sections' folds are added to the same list }
+    var LOwners: TArray<TTextEditorCodeFoldingRange> := nil;
+
+    for var LRangeIndex := 0 to FCodeFoldings.AllRanges.AllCount - 1 do
+    begin
+      var LRange := FCodeFoldings.AllRanges[LRangeIndex];
+
+      if Assigned(LRange) and Assigned(LRange.RegionItem) and not LRange.Collapsed and
+        (SameText(LRange.RegionItem.OpenToken, 'CLASS') or SameText(LRange.RegionItem.OpenToken, 'RECORD')) then
+        LOwners := LOwners + [LRange];
+    end;
+
+    for var LOwner in LOwners do
+    begin
+      var LSectionLine := 0;
+
+      for var LLineNumber := LOwner.FromLine + 1 to Min(LOwner.ToLine - 1, FLines.Count) do
+        if IsSectionLine(FLines[LLineNumber - 1]) then
+        begin
+          AddSection(LOwner, LSectionLine, LLineNumber - 1);
+          LSectionLine := LLineNumber;
+        end;
+
+      AddSection(LOwner, LSectionLine, LOwner.ToLine - 1);
+    end;
+  end;
+
   procedure ScanCodeFolds;
   var
     LPreviousLine: Integer;
@@ -12264,6 +12330,9 @@ const
 
       if not FHighlighter.FoldCommentRuns.IsEmpty then
         AddCommentRunFolds;
+
+      if Length(FHighlighter.FoldSections) > 0 then
+        AddSectionFolds;
     finally
       LCodeFoldingRangeIndexList.Free;
       LOpenTokenSkipFoldRangeList.Free;

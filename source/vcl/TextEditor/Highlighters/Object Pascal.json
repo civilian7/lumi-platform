@@ -769,7 +769,8 @@
         "Options": {
           "EscapeChar": "&",
           "HideGuideLineAtFirstColumn": true,
-          "FoldCommentRuns": "///"
+          "FoldCommentRuns": "///",
+          "FoldSections": ["private", "protected", "public", "published", "strict private", "strict protected", "automated"]
         },
         "SkipRegion": [
           {

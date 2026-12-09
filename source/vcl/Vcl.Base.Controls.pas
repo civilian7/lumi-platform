@@ -1734,14 +1734,16 @@ begin
           var Overlay := TControl(FOverlays[Index]);
           if not Overlay.FVisible then
             Continue;
-          { a menu or a drop-down floats: a soft shadow under it (layers of a faint fill, wider and fainter
-            outwards, a little lower than it), as its window had from the system. A hint draws its own. }
+          { a dialog or a drop-down floats: a soft shadow on its right and below it only (layers of a faint fill
+            moved right and down by the shadow's size, wider and fainter outwards, none reaching past its left or
+            top edge). A hint draws its own. }
           if Overlay.FOverlayHitTest and Overlay.OverlayShadow then
           begin
             FCanvas.SetOrigin(0, 0);
             for var Layer := OverlayShadowSize downto 1 do
-              FCanvas.FillRect(Overlay.FLeft - Layer, Overlay.FTop - Layer + OverlayShadowSize / 3,
-                Overlay.FWidth + 2 * Layer, Overlay.FHeight + 2 * Layer, StyleColorOf(0, 0.028), Layer + 2);
+              FCanvas.FillRect(Overlay.FLeft + OverlayShadowSize - Layer, Overlay.FTop + OverlayShadowSize - Layer,
+                Overlay.FWidth + 2 * Layer - OverlayShadowSize, Overlay.FHeight + 2 * Layer - OverlayShadowSize,
+                StyleColorOf(0, 0.028), Layer + 2);
           end;
           PaintTree(Overlay, Overlay.FLeft, Overlay.FTop, nil);
         end;

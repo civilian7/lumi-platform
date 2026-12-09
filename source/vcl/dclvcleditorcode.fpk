@@ -12,7 +12,8 @@ requires
   vcl,
   vclctrls,
   vcleditor,
-  vcleditorcode;
+  vcleditorcode,
+  designide;
 
 contains
   Vcl.CodeEditorReg;

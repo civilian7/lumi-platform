@@ -1,0 +1,18 @@
+package designide;
+
+{ The platform's form designer at run time (Delphi's designide): the designer (Vcl.Designer) and the form files'
+  design side (Vcl.FormFile.Design: the designer's save, a form opened without its class, the palette's icons and
+  descriptions). What a design host links - the IDE, lumidesign, an application with a designer of its own - and
+  what every design package (dcl*.fpk) requires; an application without a designer does not link it. }
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl,
+  vcl;
+
+contains
+  Vcl.FormFile.Design,
+  Vcl.Designer;
+
+end.

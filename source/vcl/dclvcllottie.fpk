@@ -10,7 +10,8 @@ requires
   rtlwin,
   rtl,
   vcl,
-  vcllottie;
+  vcllottie,
+  designide;
 
 contains
   Vcl.LottieReg;

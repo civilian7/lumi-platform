@@ -10,7 +10,8 @@ requires
   rtlwin,
   rtl,
   vcl,
-  vclctrls;
+  vclctrls,
+  designide;
 
 contains
   Vcl.ControlsReg;

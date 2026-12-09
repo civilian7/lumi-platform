@@ -12,7 +12,8 @@ requires
   vcl,
   vclctrls,
   vclgrid,
-  vcldb;
+  vcldb,
+  designide;
 
 contains
   Vcl.DBReg;

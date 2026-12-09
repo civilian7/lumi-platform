@@ -10,7 +10,8 @@ requires
   rtlwin,
   rtl,
   dbrtl,
-  vcl;
+  vcl,
+  designide;
 
 contains
   Data.DBReg;

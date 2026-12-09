@@ -322,7 +322,8 @@ for package, dpk, unit, pages in PACKAGES:
 
     requires = [r for r in ['rtlwin', 'rtl'] + requires_of(dpk) + [package] if r]
     if 'vcl' not in requires:
-        requires.append('vcl')   # Vcl.FormFile, Vcl.FormFile.Design: the palette's registry
+        requires.append('vcl')   # Vcl.FormFile
+    requires.append('designide')   # Vcl.FormFile.Design: the palette's icons and descriptions
     requires = list(dict.fromkeys(requires))
     dpk_lines = [f'package dcl{package};', '',
                  f'{{ {GENERATED}', f'  Design-time package of {package}: registers its components with a design host (the IDE\'s',

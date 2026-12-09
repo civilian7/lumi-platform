@@ -13,7 +13,8 @@ requires
   vclctrls,
   vcleditor,
   vcleditorcode,
-  vcleditormd;
+  vcleditormd,
+  designide;
 
 contains
   Vcl.MarkdownEditorReg;

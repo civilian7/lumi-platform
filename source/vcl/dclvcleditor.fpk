@@ -11,7 +11,8 @@ requires
   rtl,
   vcl,
   vclctrls,
-  vcleditor;
+  vcleditor,
+  designide;
 
 contains
   Vcl.TextEditorReg;

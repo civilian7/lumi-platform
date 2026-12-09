@@ -12,7 +12,8 @@ requires
   vcl,
   vclctrls,
   vcleditor,
-  vcleditordiff;
+  vcleditordiff,
+  designide;
 
 contains
   Vcl.DiffViewerReg;

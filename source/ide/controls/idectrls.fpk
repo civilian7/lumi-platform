@@ -1,15 +1,15 @@
 package idectrls;
 
-{ The controls only the IDE uses (Delphi's designide): lumiStudio's tool palette and its form
-  design area. Not for applications - they are built on the SC components and the platform's
-  designer. }
+{ The controls only the IDE uses: lumiStudio's tool palette and its form design area. Not for
+  applications - they are built on the SC components and the platform's designer (designide). }
 
 {$I package.inc}
 
 requires
   rtl,
   rtlwin,
-  vcl;
+  vcl,
+  designide;
 
 contains
   IdeToolPalette,

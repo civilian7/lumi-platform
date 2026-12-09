@@ -12,7 +12,8 @@ requires
   vcl,
   vclctrls,
   vclgrid,
-  vclx;
+  vclx,
+  designide;
 
 contains
   Vcl.ExtraReg;

@@ -12,7 +12,8 @@ requires
   vcl,
   vcldb,
   vcleditor,
-  vcleditordb;
+  vcleditordb,
+  designide;
 
 contains
   Vcl.DBTextEditorReg;

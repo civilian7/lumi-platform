@@ -46,9 +46,9 @@ LIMIT = 58000
 # what the simplest controls are, and what an application's palette holds
 BASE_ROOTS = ['Vcl.Labels', 'Vcl.Panel',
               # what the platform's ui package held: forms, the windowless controls, styles, the IDE's open API
-              'System.Lang', 'Vcl.Styles', 'Vcl.Rtti', 'Vcl.CommandLine', 'Vcl.Settings', 'Vcl.FormFile', 'Vcl.Base.Graphics',
+              'System.Lang', 'Vcl.Styles', 'Vcl.Rtti', 'Vcl.CommandLine', 'Vcl.Settings', 'Vcl.FormFile', 'Vcl.FormFile.Check', 'Vcl.Base.Graphics',
               'Vcl.Base.Controls', 'Vcl.Timers', 'Vcl.Clipbrd', 'Vcl.Base.Dialogs', 'Vcl.Base.Forms', 'Vcl.Automation', 'Vcl.Base.StdCtrls',
-              'Vcl.Base.ExtCtrls', 'Vcl.Grids', 'Vcl.Designer', 'Vcl.Commands', 'Vcl.Events', 'Vcl.Jobs', 'Vcl.CommandServer',
+              'Vcl.Base.ExtCtrls', 'Vcl.Grids', 'Vcl.Commands', 'Vcl.Events', 'Vcl.Jobs', 'Vcl.CommandServer',
               'Ide.ToolsApi', 'Vcl.IdeServices', 'Vcl.IdeServices.Api']
 CONTROL_ROOTS = ['Vcl.Buttons', 'Vcl.Edit', 'Vcl.Memo', 'Vcl.ListBox', 'Vcl.ComboBox', 'Vcl.CheckControls', 'Vcl.RadioGroup',
                  'Vcl.PageControl', 'Vcl.TreeView', 'Vcl.Samples.Spin', 'Vcl.StatusBar', 'Vcl.ScrollBox', 'Vcl.Mask',
@@ -60,6 +60,9 @@ CONTROL_ROOTS = ['Vcl.Buttons', 'Vcl.Edit', 'Vcl.Memo', 'Vcl.ListBox', 'Vcl.Comb
 # the platform in one name (source\vcl\Lumi.pas, `uses Lumi`), which passes the standard controls and the data
 # window on: in vcldb, the top of what an application links
 EXTRA = {'vcldb': (['Lumi'], [])}
+# the designer and the form files' design side: in designide (source/vcl/designide.fpk, by hand), a design host's
+# and the design packages' - in none of these layers
+DESIGNIDE = ['Vcl.Designer', 'Vcl.FormFile.Design']
 HEAD = {
     'vcl': """{ The base of the visual library (source\\vcl): forms, the windowless controls, styles, graphics and what
   the simplest controls (label, panel) need, with the IDE's open API. With vclctrls, vcldb and vcleditor*, what an
@@ -175,7 +178,7 @@ def main():
     if missing and not options.source:
         sys.exit('no ppu in %s for %s (build-studio.ps1 -Packages first)' % (LIB, ', '.join(missing)))
     extras = {u.lower() for names, _ in EXTRA.values() for u in names}
-    for unit in extras:
+    for unit in extras | {u.lower() for u in DESIGNIDE}:
         spelling.pop(unit, None)
     # the text editor's folders: every unit of each, by the folder; TextEditor\Spell in no package
     editor_of = {}

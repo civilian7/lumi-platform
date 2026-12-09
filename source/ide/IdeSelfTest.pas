@@ -6133,6 +6133,27 @@ begin
       Check('block completion', Completed and not Again and UndoneEnd and (TemplateEditor.Lines[3] = 'end;') and
         (CaretLineAfter = 2) and TemplateEditor.MatchingPairs.AutoComplete,
         Format('[%s] [%s] [%s] %d->%d', [TemplateEditor.Lines[1], TemplateEditor.Lines[2], TemplateEditor.Lines[3], LinesWithEnd, AfterUndo]));
+      { a closed class, a new line after its head: its published is at the head's indent - no end added (it was);
+        a record with a variant part, closed: none either; a begin typed into a routine that has its end: one }
+      TemplateEditor.Text := 'unit Calc;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TCalcTests = class(TTestCase)' + sLineBreak + '    ' + sLineBreak + '  published' + sLineBreak +
+        '    procedure TestAdd;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'end.';
+      TemplateEditor.TextPosition := GetPosition(5, 4);
+      var ClassCompleted := Shell.CodeInsight.CompleteBlockEnd(TemplateEditor);
+      TemplateEditor.Text := 'unit Calc;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TShape = record' + sLineBreak + '    ' + sLineBreak + '    case Integer of' + sLineBreak + '      0: (X: Integer);' +
+        sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'end.';
+      TemplateEditor.TextPosition := GetPosition(5, 4);
+      var RecordCompleted := Shell.CodeInsight.CompleteBlockEnd(TemplateEditor);
+      TemplateEditor.Text := 'unit Calc;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+        'procedure P;' + sLineBreak + 'begin' + sLineBreak + '  if True then begin' + sLineBreak + '    ' + sLineBreak +
+        '  { an end; in a comment } Writeln(''end;'');' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      TemplateEditor.TextPosition := GetPosition(5, 6);
+      var InnerCompleted := Shell.CodeInsight.CompleteBlockEnd(TemplateEditor);
+      Check('block completion: a closed class or record gets no end, an open begin does', not ClassCompleted and
+        not RecordCompleted and InnerCompleted and (Trim(TemplateEditor.Lines[7]) = 'end;'),
+        Format('class %s record %s inner %s [%s]', [BoolToStr(ClassCompleted, True), BoolToStr(RecordCompleted, True),
+        BoolToStr(InnerCompleted, True), TemplateEditor.Lines[7]]));
       { a caret on a later line: begin ... end, the caret indented in the middle }
       TemplateEditor.Text := 'begin' + sLineBreak + TextBefore;
       TemplateEditor.TextPosition := GetPosition(6, 0);

@@ -2685,6 +2685,99 @@ begin
   end;
 end;
 
+{ every block of a Pascal text closed by its end: begin, try, case, asm, record, class, object, interface - the
+  comments and strings skipped. A class's sections (published, private ...) do not close it; a case of a record's
+  variant part has no end of its own; "class of", "of object", a forward "= class;" and "class function" open
+  nothing. A program's or a library's end. closes its main begin (its heading anywhere in the text). }
+function BlocksClosed(const AText: string): Boolean;
+var
+  Words: TArray<string>;
+
+  procedure AddWord(const AWord: string);
+  begin
+    Words := Words + [LowerCase(AWord)];
+  end;
+
+begin
+  Words := nil;
+  var Index := 1;
+  var TextLength := Length(AText);
+  while Index <= TextLength do
+  begin
+    var Ch := AText[Index];
+    if Ch = '{' then
+    begin
+      while (Index <= TextLength) and (AText[Index] <> '}') do
+        Inc(Index);
+      Inc(Index);
+    end
+    else if (Ch = '(') and (Index < TextLength) and (AText[Index + 1] = '*') then
+    begin
+      Inc(Index, 2);
+      while (Index < TextLength) and not ((AText[Index] = '*') and (AText[Index + 1] = ')')) do
+        Inc(Index);
+      Inc(Index, 2);
+    end
+    else if (Ch = '/') and (Index < TextLength) and (AText[Index + 1] = '/') then
+    begin
+      while (Index <= TextLength) and (AText[Index] <> #10) do
+        Inc(Index);
+    end
+    else if Ch = '''' then
+    begin
+      Inc(Index);
+      while (Index <= TextLength) and (AText[Index] <> '''') and (AText[Index] <> #10) do
+        Inc(Index);
+      Inc(Index);
+    end
+    else if CharInSet(Ch, ['A'..'Z', 'a'..'z', '_']) then
+    begin
+      var Start := Index;
+      while (Index <= TextLength) and CharInSet(AText[Index], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+        Inc(Index);
+      AddWord(Copy(AText, Start, Index - Start));
+    end
+    else
+    begin
+      if CharInSet(Ch, ['=', ';', '(', ':', '.']) then
+        AddWord(Ch);
+      Inc(Index);
+    end;
+  end;
+
+  { a program's or a library's heading (program Name;): its end. closes the main begin }
+  var MainHasEnd := False;
+  for var At := 0 to High(Words) - 2 do
+    if ((Words[At] = 'program') or (Words[At] = 'library')) and (Words[At + 2] = ';') then
+      MainHasEnd := True;
+  var Open: TArray<string> := nil;
+  for var At := 0 to High(Words) do
+  begin
+    var Word := Words[At];
+    var Before := if At > 0 then Words[At - 1] else '';
+    var After := if At < High(Words) then Words[At + 1] else '';
+    var Opens := False;
+    if (Word = 'begin') or (Word = 'try') or (Word = 'asm') or (Word = 'record') then
+      Opens := True
+    else if Word = 'case' then
+      Opens := (Length(Open) = 0) or (Open[High(Open)] <> 'record')
+    else if (Word = 'class') or (Word = 'object') or (Word = 'interface') or (Word = 'dispinterface') then
+      Opens := (Before = '=') and (After <> ';') and (After <> 'of');
+    if Opens then
+      Open := Open + [Word]
+    else if Word = 'end' then
+    begin
+      { the unit's own end. closes nothing (a program's closes its main begin) }
+      if (After = '.') and not MainHasEnd then
+        Continue;
+      if Length(Open) = 0 then
+        Continue;
+      SetLength(Open, Length(Open) - 1);
+    end;
+  end;
+  Result := Length(Open) = 0;
+end;
+
 function TIdeCodeInsight.CompleteBlockEnd(AEditor: TCodeEditor): Boolean;
 
   function IndentOf(const ALine: string): string;
@@ -2706,19 +2799,10 @@ begin
   if not Opens then
     Exit;
   var Indent := IndentOf(Opening);
-  { already closed: the next line with code at this indent (or less) is an end }
-  for var Index := Caret.Line + 1 to AEditor.Lines.Count - 1 do
-  begin
-    var Line := AEditor.Lines[Index];
-    if Trim(Line) = '' then
-      Continue;
-    if Length(IndentOf(Line)) <= Length(Indent) then
-    begin
-      if LowerCase(Trim(Line)).StartsWith('end') then
-        Exit;
-      Break;
-    end;
-  end;
+  { already closed: every block of the text has its end (as Delphi decides - not by the indents: a class's
+    published is at its indent) }
+  if BlocksClosed(AEditor.Text) then
+    Exit;
   { the end, under the caret's line; the caret stays where it is }
   InsertLines(AEditor, Caret.Line + 1, [Indent + 'end;']);
   AEditor.TextPosition := Caret;

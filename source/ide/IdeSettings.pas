@@ -2121,13 +2121,18 @@ begin
         for var Item in AItems do
           Result.Items.Add(Item);
       end;
+    { a box of several lines: its name above it, the box as wide as the page }
     var MemoRow := function(APage: TPanel; const ACaption, AText: string; ARow, ARows: Integer): TMemo
       begin
-        RowLabel(APage, ACaption, ARow);
+        var Caption := TLabel.Create(Dialog);
+        Caption.Parent := APage;
+        Caption.Caption := ACaption;
+        Caption.SetBounds(16, RowTop(ARow), Wide, 20);
+
         Result := TMemo.Create(Dialog);
         Result.Parent := APage;
         Result.Text := AText;
-        Result.SetBounds(FieldLeft, RowTop(ARow), FieldWidth, ARows * RowStep - (RowStep - RowHeight));
+        Result.SetBounds(16, RowTop(ARow) + 24, Wide, ARows * RowStep - (RowStep - RowHeight) - 24);
       end;
     { a page's grid (Delphi's Compiling, Hints and Warnings, Linking): its rows in groups, a name and its value }
     var GridOn := procedure(APage: TPanel; ARows: TManualInspectorSource; ANameWidth: Integer; ASearch: Boolean)
@@ -2254,7 +2259,7 @@ begin
     Macros.WordWrap := True;
     Macros.Caption := SRes(@SProjectBuildMacros) + ': $(OUTPUTPATH) $(OUTPUTDIR) $(OUTPUTNAME) $(OUTPUTFILENAME) ' +
       '$(OUTPUTEXT) $(PROJECTPATH) $(PROJECTDIR) $(PROJECTNAME) $(PROJECTFILENAME) $(PROJECTEXT) $(CONFIG) $(PLATFORM)';
-    Macros.SetBounds(FieldLeft, RowTop(8), FieldWidth, 60);
+    Macros.SetBounds(16, RowTop(8), Wide, 60);
 
     { Application: the title, the icon, the output folder, the manifest (Delphi's Application > Appearance and
       Manifest; Building > Output directory) - the project's own, the same in every configuration }

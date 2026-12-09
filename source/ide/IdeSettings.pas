@@ -91,8 +91,8 @@ implementation
 uses
   System.IOUtils, System.Math, System.TypInfo, Vcl.Base.Dialogs, Vcl.InputDialog, Vcl.Commands, Vcl.Styles, Vcl.IdeServices,
   Vcl.Clipbrd, System.JsonDataObjects, Vcl.TabStyleRenderer, Vcl.RadioGroup, Vcl.Buttons, Vcl.Samples.Spin, Vcl.Labels, System.Lang, Vcl.Themes, Vcl.TreeView, Vcl.Memo,
-  Vcl.ListBox, Vcl.PageControl, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Vcl.CheckControls, Vcl.TextEditor.FindDialog, Vcl.Controls, Vcl.Dock.Types,
-  Vcl.Inspector.Rtti, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Insight.Syntax, Insight.Inspections, Net.Http.Fluent,
+  Vcl.ListBox, Vcl.PageControl, Vcl.Panel, Vcl.Bevel, Vcl.ComboBox, Vcl.Edit, Vcl.CheckControls, Vcl.TextEditor.FindDialog, Vcl.Controls, Vcl.Dock.Types,
+  Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Manual, Vcl.Inspector.Rtti, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Insight.Syntax, Insight.Inspections, Net.Http.Fluent,
   System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
   Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeToolPalette, IdeMenus, IdeTypes, IdeRun,
   IdeOptions, LumiProjectFile;
@@ -118,8 +118,9 @@ var
   GDelphiShortcuts: TStringList;
 
 type
-  { Project > Options' compiler, hints and linker controls, and the values of each build configuration (0 the
-    project's own): the configuration chosen above the pages shows its values, the one left keeps what was typed }
+  { Project > Options' grids (Delphi's: a name and its value, in groups) and the values of each build configuration
+    (0 the project's own): the target chosen above the pages shows its configuration's values, the one left keeps
+    what was typed }
   TProjectOptionsState = class(TComponent)
   public
     Configs: TComboBox;
@@ -129,70 +130,158 @@ type
       inherited, a different one its own }
     Synced: TArray<TProjectDetails>;
     Shown: Integer;
-    Defines, Messages, ErrorMessages, ImageBase: TEdit;
-    Level, AppType: TComboBox;
-    WritableBox: TCheckBox;
-    DebugInfo, Assertions, RangeBox, OverflowBox, IOBox, StackBox, HintsBox, WarningsBox, MapBox, StripBox, RuntimeBox,
-      ReportBox: TCheckBox;
-    StackSize: TSpinEdit;
+    Grids: TArray<TObjectInspector>;
+    Defines, Level, DebugInfo, Assertions, Writable, RangeChecks, OverflowChecks, IOChecks, StackChecks, ShowHints,
+      ShowWarnings, MapFile, StripSymbols, StackSize, RuntimePackages, ReportExceptions, ImageBase, AppType: TInspectorItem;
+    { the compiler's messages (data\compiler-messages.json beside the IDE), each one's row: 0 default, 1 off, 2 an
+      error (Delphi's True, False, Error) }
+    MessageIds: TArray<Integer>;
+    MessageItems: TArray<TInspectorItem>;
+    { the numbers of the configuration shown as they were, those of messages not in the list kept }
+    FilledOff, FilledErrors: string;
     PreBuild, PostBuild: TMemo;
     procedure Fill(const ADetails: TProjectDetails);
     function Harvest: TProjectDetails;
-    procedure ConfigChange(Sender: TObject);
+    { the configuration AIndex shown (what was typed in the one shown kept) }
+    procedure ShowConfig(AIndex: Integer);
     { a configuration's values with what it inherits taken from the project's as they are now (Values[0]) }
     function Inherited_(AIndex: Integer): TProjectDetails;
     { Delphi's bold: the values the configuration shown sets itself (none for the project's own) }
     procedure MarkOwn;
   end;
 
+function MessageNumbers(const AText: string): TArray<string>;
+begin
+  Result := AText.Split([';', ',', ' '], TStringSplitOptions.ExcludeEmpty);
+end;
+
+{ a message's state in a configuration's values: 0 default, 1 off, 2 an error }
+function MessageState(const ADetails: TProjectDetails; AId: Integer): Integer;
+begin
+  Result := 0;
+  for var Number in MessageNumbers(ADetails.DisabledMessages) do
+    if StrToIntDef(Number, -1) = AId then
+      Result := 1;
+  for var Number in MessageNumbers(ADetails.WarningsAsErrors) do
+    if StrToIntDef(Number, -1) = AId then
+      Result := 2;
+end;
+
+{ a grid row's value (Vcl.Inspector.Manual keeps it as text: a check box's True or False) }
+function RowText(AItem: TInspectorItem): string;
+begin
+  Result := TManualValue(AItem.Data).Value;
+end;
+
+procedure SetRowText(AItem: TInspectorItem; const AText: string);
+begin
+  TManualValue(AItem.Data).Value := AText;
+end;
+
+function RowChecked(AItem: TInspectorItem): Boolean;
+begin
+  Result := SameText(RowText(AItem), 'True');
+end;
+
+procedure SetRowChecked(AItem: TInspectorItem; AChecked: Boolean);
+begin
+  SetRowText(AItem, BoolToStr(AChecked, True));
+end;
+
+{ the same numbers in another order (the text as it was kept then) }
+function SameNumbers(const ALeft, ARight: TArray<string>): Boolean;
+begin
+  Result := Length(ALeft) = Length(ARight);
+  if Result then
+    for var Number in ALeft do
+    begin
+      var Found := False;
+      for var Other in ARight do
+        if Other = Number then
+          Found := True;
+      if not Found then
+        Exit(False);
+    end;
+end;
+
 procedure TProjectOptionsState.Fill(const ADetails: TProjectDetails);
 begin
-  Defines.Text := ADetails.Defines;
-  Level.ItemIndex := ADetails.Optimization;
-  DebugInfo.Checked := ADetails.DebugInfo;
-  Assertions.Checked := ADetails.Assertions;
-  RangeBox.Checked := ADetails.RangeChecks;
-  OverflowBox.Checked := ADetails.OverflowChecks;
-  IOBox.Checked := ADetails.IOChecks;
-  StackBox.Checked := ADetails.StackChecks;
-  HintsBox.Checked := not ADetails.HideHints;
-  WarningsBox.Checked := not ADetails.HideWarnings;
-  Messages.Text := ADetails.DisabledMessages;
-  ErrorMessages.Text := ADetails.WarningsAsErrors;
-  WritableBox.Checked := not ADetails.ConstantsReadOnly;
-  ImageBase.Text := ADetails.ImageBase;
-  AppType.ItemIndex := if ADetails.AppType = 'console' then 1 else if ADetails.AppType = 'gui' then 2 else 0;
-  MapBox.Checked := ADetails.MapFile;
-  StripBox.Checked := ADetails.StripSymbols;
-  RuntimeBox.Checked := ADetails.RuntimePackages;
-  ReportBox.Checked := ADetails.ReportExceptions;
-  StackSize.Value := ADetails.StackSize div 1024;
+  SetRowText(Defines, ADetails.Defines);
+  SetRowText(Level, IntToStr(ADetails.Optimization));
+  SetRowChecked(DebugInfo, ADetails.DebugInfo);
+  SetRowChecked(Assertions, ADetails.Assertions);
+  SetRowChecked(Writable, not ADetails.ConstantsReadOnly);
+  SetRowChecked(RangeChecks, ADetails.RangeChecks);
+  SetRowChecked(OverflowChecks, ADetails.OverflowChecks);
+  SetRowChecked(IOChecks, ADetails.IOChecks);
+  SetRowChecked(StackChecks, ADetails.StackChecks);
+  SetRowChecked(ShowHints, not ADetails.HideHints);
+  SetRowChecked(ShowWarnings, not ADetails.HideWarnings);
+  SetRowChecked(MapFile, ADetails.MapFile);
+  SetRowChecked(StripSymbols, ADetails.StripSymbols);
+  SetRowText(StackSize, IntToStr(ADetails.StackSize div 1024));
+  SetRowChecked(RuntimePackages, ADetails.RuntimePackages);
+  SetRowChecked(ReportExceptions, ADetails.ReportExceptions);
+  SetRowText(ImageBase, ADetails.ImageBase);
+  SetRowText(AppType, if ADetails.AppType = '' then 'source' else ADetails.AppType);
+
+  FilledOff := ADetails.DisabledMessages;
+  FilledErrors := ADetails.WarningsAsErrors;
+  for var Index := 0 to High(MessageIds) do
+    SetRowText(MessageItems[Index], IntToStr(MessageState(ADetails, MessageIds[Index])));
+
   PreBuild.Text := ADetails.PreBuild.Replace(#10, sLineBreak);
   PostBuild.Text := ADetails.PostBuild.Replace(#10, sLineBreak);
+  for var Grid in Grids do
+    Grid.Invalidate;
 end;
 
 function TProjectOptionsState.Harvest: TProjectDetails;
 begin
-  Result.Defines := Trim(Defines.Text);
-  Result.Optimization := Max(0, Level.ItemIndex);
-  Result.DebugInfo := DebugInfo.Checked;
-  Result.Assertions := Assertions.Checked;
-  Result.RangeChecks := RangeBox.Checked;
-  Result.OverflowChecks := OverflowBox.Checked;
-  Result.IOChecks := IOBox.Checked;
-  Result.StackChecks := StackBox.Checked;
-  Result.HideHints := not HintsBox.Checked;
-  Result.HideWarnings := not WarningsBox.Checked;
-  Result.DisabledMessages := Trim(Messages.Text);
-  Result.WarningsAsErrors := Trim(ErrorMessages.Text);
-  Result.ConstantsReadOnly := not WritableBox.Checked;
-  Result.ImageBase := Trim(ImageBase.Text);
-  Result.AppType := if AppType.ItemIndex = 1 then 'console' else if AppType.ItemIndex = 2 then 'gui' else '';
-  Result.MapFile := MapBox.Checked;
-  Result.StripSymbols := StripBox.Checked;
-  Result.RuntimePackages := RuntimeBox.Checked;
-  Result.ReportExceptions := ReportBox.Checked;
-  Result.StackSize := Round(StackSize.Value) * 1024;
+  Result.Defines := Trim(RowText(Defines));
+  Result.Optimization := EnsureRange(StrToIntDef(RowText(Level), 0), 0, 4);
+  Result.DebugInfo := RowChecked(DebugInfo);
+  Result.Assertions := RowChecked(Assertions);
+  Result.ConstantsReadOnly := not RowChecked(Writable);
+  Result.RangeChecks := RowChecked(RangeChecks);
+  Result.OverflowChecks := RowChecked(OverflowChecks);
+  Result.IOChecks := RowChecked(IOChecks);
+  Result.StackChecks := RowChecked(StackChecks);
+  Result.HideHints := not RowChecked(ShowHints);
+  Result.HideWarnings := not RowChecked(ShowWarnings);
+  Result.MapFile := RowChecked(MapFile);
+  Result.StripSymbols := RowChecked(StripSymbols);
+  Result.StackSize := Max(0, StrToIntDef(Trim(RowText(StackSize)), 0)) * 1024;
+  Result.RuntimePackages := RowChecked(RuntimePackages);
+  Result.ReportExceptions := RowChecked(ReportExceptions);
+  Result.ImageBase := Trim(RowText(ImageBase));
+  Result.AppType := if RowText(AppType) = 'source' then '' else RowText(AppType);
+
+  { the numbers: those of messages not in the list as they were, then the list's off and error ones }
+  var Listed := function(const ANumber: string): Boolean
+    begin
+      Result := False;
+      for var Id in MessageIds do
+        if StrToIntDef(ANumber, -1) = Id then
+          Exit(True);
+    end;
+  var Off: TArray<string> := nil;
+  var Errors: TArray<string> := nil;
+  for var Number in MessageNumbers(FilledOff) do
+    if not Listed(Number) then
+      Off := Off + [Number];
+  for var Number in MessageNumbers(FilledErrors) do
+    if not Listed(Number) then
+      Errors := Errors + [Number];
+  for var Index := 0 to High(MessageIds) do
+    if RowText(MessageItems[Index]) = '1' then
+      Off := Off + [IntToStr(MessageIds[Index])]
+    else if RowText(MessageItems[Index]) = '2' then
+      Errors := Errors + [IntToStr(MessageIds[Index])];
+  Result.DisabledMessages := if SameNumbers(Off, MessageNumbers(FilledOff)) then FilledOff else string.Join(';', Off);
+  Result.WarningsAsErrors := if SameNumbers(Errors, MessageNumbers(FilledErrors)) then FilledErrors
+    else string.Join(';', Errors);
+
   Result.PreBuild := Trim(PreBuild.Text.Replace(#13, ''));
   Result.PostBuild := Trim(PostBuild.Text.Replace(#13, ''));
 end;
@@ -255,43 +344,50 @@ begin
   var Own := Values[Shown];
   var Base := Values[0];
   var Shows := Shown > 0;
-  var Mark := procedure(AControl: TControl; ADiffers: Boolean)
+  var Mark := procedure(AItem: TInspectorItem; ADiffers: Boolean)
     begin
-      if Shows and ADiffers then
-        AControl.Font.Style := [fsBold]
-      else
-        AControl.Font.Style := [];
+      TManualValue(AItem.Data).Emphasized := Shows and ADiffers;
     end;
   Mark(Defines, Trim(Own.Defines) <> '');
   Mark(Level, Own.Optimization <> Base.Optimization);
   Mark(DebugInfo, Own.DebugInfo <> Base.DebugInfo);
   Mark(Assertions, Own.Assertions <> Base.Assertions);
-  Mark(RangeBox, Own.RangeChecks <> Base.RangeChecks);
-  Mark(OverflowBox, Own.OverflowChecks <> Base.OverflowChecks);
-  Mark(IOBox, Own.IOChecks <> Base.IOChecks);
-  Mark(StackBox, Own.StackChecks <> Base.StackChecks);
-  Mark(HintsBox, Own.HideHints <> Base.HideHints);
-  Mark(WarningsBox, Own.HideWarnings <> Base.HideWarnings);
-  Mark(Messages, Own.DisabledMessages <> Base.DisabledMessages);
-  Mark(ErrorMessages, Own.WarningsAsErrors <> Base.WarningsAsErrors);
-  Mark(WritableBox, Own.ConstantsReadOnly <> Base.ConstantsReadOnly);
+  Mark(Writable, Own.ConstantsReadOnly <> Base.ConstantsReadOnly);
+  Mark(RangeChecks, Own.RangeChecks <> Base.RangeChecks);
+  Mark(OverflowChecks, Own.OverflowChecks <> Base.OverflowChecks);
+  Mark(IOChecks, Own.IOChecks <> Base.IOChecks);
+  Mark(StackChecks, Own.StackChecks <> Base.StackChecks);
+  Mark(ShowHints, Own.HideHints <> Base.HideHints);
+  Mark(ShowWarnings, Own.HideWarnings <> Base.HideWarnings);
+  Mark(MapFile, Own.MapFile <> Base.MapFile);
+  Mark(StripSymbols, Own.StripSymbols <> Base.StripSymbols);
+  Mark(StackSize, Own.StackSize <> Base.StackSize);
+  Mark(RuntimePackages, Own.RuntimePackages <> Base.RuntimePackages);
+  Mark(ReportExceptions, Own.ReportExceptions <> Base.ReportExceptions);
   Mark(ImageBase, Own.ImageBase <> Base.ImageBase);
   Mark(AppType, Own.AppType <> Base.AppType);
-  Mark(MapBox, Own.MapFile <> Base.MapFile);
-  Mark(StripBox, Own.StripSymbols <> Base.StripSymbols);
-  Mark(RuntimeBox, Own.RuntimePackages <> Base.RuntimePackages);
-  Mark(ReportBox, Own.ReportExceptions <> Base.ReportExceptions);
-  Mark(StackSize, Own.StackSize <> Base.StackSize);
-  Mark(PreBuild, Own.PreBuild <> Base.PreBuild);
-  Mark(PostBuild, Own.PostBuild <> Base.PostBuild);
+  for var Index := 0 to High(MessageIds) do
+    Mark(MessageItems[Index], MessageState(Own, MessageIds[Index]) <> MessageState(Base, MessageIds[Index]));
+
+  var MarkMemo := procedure(AMemo: TMemo; ADiffers: Boolean)
+    begin
+      if Shows and ADiffers then
+        AMemo.Font.Style := [fsBold]
+      else
+        AMemo.Font.Style := [];
+    end;
+  MarkMemo(PreBuild, Own.PreBuild <> Base.PreBuild);
+  MarkMemo(PostBuild, Own.PostBuild <> Base.PostBuild);
+  for var Grid in Grids do
+    Grid.Invalidate;
 end;
 
-procedure TProjectOptionsState.ConfigChange(Sender: TObject);
+procedure TProjectOptionsState.ShowConfig(AIndex: Integer);
 begin
-  if (Configs.ItemIndex < 0) or (Configs.ItemIndex = Shown) then
+  if (AIndex < 0) or (AIndex > High(Names)) or (AIndex = Shown) then
     Exit;
   Values[Shown] := Harvest;
-  Shown := Configs.ItemIndex;
+  Shown := AIndex;
   { what the configuration inherits: the project's values as they are now (changed above them too) }
   Values[Shown] := Inherited_(Shown);
   Fill(Values[Shown]);
@@ -309,32 +405,16 @@ type
     procedure NodeSelected(ANode: TTreeNode);
   end;
 
-  { Project Options > Hints and Warnings: the compiler's messages (data\compiler-messages.json beside the IDE), each
-    one's state - default, off, an error (Delphi's True, False, Error) - kept in the two number boxes under them (a
-    number not in the list stays there) }
-  TMessagesPage = class(TComponent)
+type
+  { the compiler's messages (data\compiler-messages.json beside the IDE): Project Options > Hints and Warnings' rows }
+  TMessageCatalog = class
   public
-    List: TListBox;
-    Filter, Off, AsError: TEdit;
-    State: TComboBox;
     Ids: TArray<Integer>;
     Kinds, Texts: TArray<string>;
-    Busy: Boolean;
     procedure Load;
-    { 0 default, 1 off, 2 an error: as the number boxes have it }
-    function StateOf(AId: Integer): Integer;
-    procedure Refill(Sender: TObject);
-    procedure ItemSelected(ASender: TObject; AIndex: Integer);
-    procedure StateChange(Sender: TObject);
   end;
 
-{ the numbers in a box (';', ',' or spaces between them) }
-function MessageNumbers(const AText: string): TArray<string>;
-begin
-  Result := AText.Split([';', ',', ' '], TStringSplitOptions.ExcludeEmpty);
-end;
-
-procedure TMessagesPage.Load;
+procedure TMessageCatalog.Load;
 begin
   var CatalogFile := ExtractFilePath(ParamStr(0)) + 'data\compiler-messages.json';
   if not FileExists(CatalogFile) then
@@ -352,93 +432,6 @@ begin
   finally
     Items.Free;
   end;
-end;
-
-function TMessagesPage.StateOf(AId: Integer): Integer;
-begin
-  Result := 0;
-  for var Number in MessageNumbers(Off.Text) do
-    if StrToIntDef(Number, -1) = AId then
-      Result := 1;
-  for var Number in MessageNumbers(AsError.Text) do
-    if StrToIntDef(Number, -1) = AId then
-      Result := 2;
-end;
-
-procedure TMessagesPage.Refill(Sender: TObject);
-begin
-  if Busy then
-    Exit;
-  Busy := True;
-  try
-    var Chosen := -1;
-    if List.SelectedIndex >= 0 then
-      Chosen := List.Items[List.SelectedIndex].Tag;
-    var Words := [SRes(@SProjectMessageDefault), SRes(@SProjectMessageOff), SRes(@SProjectMessageError)];
-    var Wanted := LowerCase(Trim(Filter.Text));
-    List.Items.BeginUpdate;
-    try
-      List.Items.Clear;
-      for var Index := 0 to High(Ids) do
-      begin
-        if (Wanted <> '') and not IntToStr(Ids[Index]).Contains(Wanted) and not LowerCase(Texts[Index]).Contains(Wanted) then
-          Continue;
-        var Item := List.Items.Add(Format('%s   %d  %s: %s', [Words[StateOf(Ids[Index])], Ids[Index], Kinds[Index],
-          Texts[Index]]));
-        Item.Tag := Ids[Index];
-      end;
-    finally
-      List.Items.EndUpdate;
-    end;
-    for var Index := 0 to List.Items.Count - 1 do
-      if List.Items[Index].Tag = Chosen then
-        List.SelectedIndex := Index;
-    State.Enabled := List.SelectedIndex >= 0;
-  finally
-    Busy := False;
-  end;
-end;
-
-procedure TMessagesPage.ItemSelected(ASender: TObject; AIndex: Integer);
-begin
-  if Busy or (List.SelectedIndex < 0) then
-    Exit;
-  Busy := True;
-  try
-    State.Enabled := True;
-    State.ItemIndex := StateOf(List.Items[List.SelectedIndex].Tag);
-  finally
-    Busy := False;
-  end;
-end;
-
-procedure TMessagesPage.StateChange(Sender: TObject);
-begin
-  if Busy or (List.SelectedIndex < 0) or (State.ItemIndex < 0) then
-    Exit;
-  var Id := List.Items[List.SelectedIndex].Tag;
-  { the number out of both boxes, then into the one its state is }
-  var Without := function(const AText: string): TArray<string>
-    begin
-      Result := nil;
-      for var Number in MessageNumbers(AText) do
-        if StrToIntDef(Number, -1) <> Id then
-          Result := Result + [Number];
-    end;
-  var OffNumbers := Without(Off.Text);
-  var ErrorNumbers := Without(AsError.Text);
-  if State.ItemIndex = 1 then
-    OffNumbers := OffNumbers + [IntToStr(Id)]
-  else if State.ItemIndex = 2 then
-    ErrorNumbers := ErrorNumbers + [IntToStr(Id)];
-  Busy := True;
-  try
-    Off.Text := string.Join(';', OffNumbers);
-    AsError.Text := string.Join(';', ErrorNumbers);
-  finally
-    Busy := False;
-  end;
-  Refill(nil);
 end;
 
 type
@@ -2006,7 +1999,7 @@ begin
     Shell.ProjectArea.EnsureConfigurations(AFolder);
   var Caption := if Defaults then SRes(@SProjectDefaultOptions) else
     SRes(@SProjectOptionsFor, [ExtractFileName(ExcludeTrailingPathDelimiter(AFolder))]);
-  var Dialog := Shell.ModalDialog(Caption, 980, 500);
+  var Dialog := Shell.ModalDialog(Caption, 820, 580);
   try
     { Delphi's Project Options: the pages in a tree on the left }
     var Holder := TOptionsPages.Create(Dialog);
@@ -2014,7 +2007,7 @@ begin
     Holder.Tree := TTreeView.Create(Dialog);
     Holder.Tree.Parent := Dialog;
     Holder.Tree.Align := alLeft;
-    Holder.Tree.Width := 170;
+    Holder.Tree.Width := 180;
     { a page's number stays (project.optionsPage's page); the tree shows them in Delphi's order }
     var Titles := [SRes(@SProjectPageGeneral), SRes(@SProjectPageCompiler), SRes(@SProjectPageHints),
       SRes(@SProjectPageLinker), SRes(@SProjectPageRun), SRes(@SProjectPageBuildEvents), SRes(@SProjectPageApplication),
@@ -2041,54 +2034,118 @@ begin
     var ConfigBar := TPanel.Create(Dialog);
     ConfigBar.Parent := Dialog;
     ConfigBar.Align := alTop;
-    ConfigBar.Height := 84;
-    { the target: this project (when one is open) or the new projects' defaults }
+    ConfigBar.Height := 54;
+    var ConfigLine := TBevel.Create(Dialog);
+    ConfigLine.Parent := ConfigBar;
+    ConfigLine.Shape := bkBottomLine;
+    ConfigLine.Align := alBottom;
+    ConfigLine.Height := 2;
+
+    { Delphi's pages: a name on the left, its box on the right, every box as wide and as high; the grids fill the
+      page; the buttons with words all as wide as the widest caption }
+    var Wide := Dialog.ClientWidth - Holder.Tree.Width - 32;
+    var PageHeight := Dialog.ClientHeight - 44 - ConfigBar.Height;
+    var LabelWidth := 150;
+    var FieldLeft := 16 + LabelWidth + 8;
+    var FieldWidth := Wide - LabelWidth - 8;
+    var RowHeight := 28;
+    var RowStep := 40;
+    var RowTop := function(ARow: Integer): Integer
+      begin
+        Result := 12 + ARow * RowStep;
+      end;
+    var ButtonWidth := 96;
+    var Probe := TButton.Create(nil);
+    try
+      Probe.Parent := Dialog;
+      var ButtonCaptions: TArray<string> := [SRes(@SConfigManager), SRes(@SConfigNew), SRes(@SFilesRename),
+        SRes(@SToolRemove), SRes(@SConfigMakeActive), SRes(@SMacroLibraryMoveUp), SRes(@SMacroLibraryMoveDown),
+        SRes(@SDialogClose)];
+      for var ButtonCaption in ButtonCaptions do
+      begin
+        Probe.Caption := ButtonCaption;
+        ButtonWidth := Max(ButtonWidth, Probe.PreferredWidth);
+      end;
+    finally
+      Probe.Free;
+    end;
+    var RowLabel := procedure(APage: TPanel; const ACaption: string; ARow: Integer)
+      begin
+        var Caption := TLabel.Create(Dialog);
+        Caption.Parent := APage;
+        Caption.WordWrap := True;
+        Caption.Caption := ACaption;
+        Caption.SetBounds(16, RowTop(ARow) + 4, LabelWidth, RowStep);
+      end;
+    var EditRow := function(APage: TPanel; const ACaption, AText: string; ARow: Integer; ABrowse: TNotifyEvent): TEdit
+      begin
+        RowLabel(APage, ACaption, ARow);
+        Result := TEdit.Create(Dialog);
+        Result.Parent := APage;
+        Result.Text := AText;
+        Result.SetBounds(FieldLeft, RowTop(ARow), FieldWidth, RowHeight);
+        if Assigned(ABrowse) then
+        begin
+          Result.Width := FieldWidth - 40;
+          var Browse := TButton.Create(Dialog);
+          Browse.Parent := APage;
+          Browse.Caption := '...';
+          Browse.SetBounds(FieldLeft + FieldWidth - 34, RowTop(ARow), 34, RowHeight);
+          Browse.OnClick := ABrowse;
+        end;
+      end;
+    var ComboRow := function(APage: TPanel; const ACaption: string; ARow: Integer; const AItems: TArray<string>): TComboBox
+      begin
+        RowLabel(APage, ACaption, ARow);
+        Result := TComboBox.Create(Dialog);
+        Result.Parent := APage;
+        Result.SetBounds(FieldLeft, RowTop(ARow), FieldWidth, RowHeight);
+        for var Item in AItems do
+          Result.Items.Add(Item);
+      end;
+    var MemoRow := function(APage: TPanel; const ACaption, AText: string; ARow, ARows: Integer): TMemo
+      begin
+        RowLabel(APage, ACaption, ARow);
+        Result := TMemo.Create(Dialog);
+        Result.Parent := APage;
+        Result.Text := AText;
+        Result.SetBounds(FieldLeft, RowTop(ARow), FieldWidth, ARows * RowStep - (RowStep - RowHeight));
+      end;
+    { a page's grid (Delphi's Compiling, Hints and Warnings, Linking): its rows in groups, a name and its value }
+    var GridOn := procedure(APage: TPanel; ARows: TManualInspectorSource; ANameWidth: Integer; ASearch: Boolean)
+      begin
+        var Grid := TObjectInspector.Create(Dialog);
+        Grid.Parent := APage;
+        Grid.ShowHeader := False;
+        Grid.ShowSearch := ASearch;
+        Grid.SetBounds(16, 12, Wide, PageHeight - 24);
+        Grid.SplitterPos := ANameWidth;
+        Grid.Source := ARows;
+        State.Grids := State.Grids + [Grid];
+      end;
+
+    { the target: a configuration of this project (or of the defaults), and last the other one - the new projects'
+      defaults, or the project again }
     var TargetLabel := TLabel.Create(Dialog);
     TargetLabel.Parent := ConfigBar;
     TargetLabel.Caption := SRes(@SProjectTarget);
-    TargetLabel.SetBounds(16, 14, 100, 20);
-    var Target := TComboBox.Create(Dialog);
-    Target.Parent := ConfigBar;
-    Target.SetBounds(120, 9, 200, 28);
-    var ProjectFolder := Shell.FFolder;
-    if ProjectFolder <> '' then
-      Target.Items.Add(ExtractFileName(ExcludeTrailingPathDelimiter(ProjectFolder)));
-    Target.Items.Add(SRes(@SProjectTargetDefaults));
-    Target.ItemIndex := if Defaults then Target.Items.Count - 1 else 0;
-    var ConfigLabel := TLabel.Create(Dialog);
-    ConfigLabel.Parent := ConfigBar;
-    ConfigLabel.Caption := SRes(@SProjectConfiguration);
-    ConfigLabel.SetBounds(16, 52, 100, 20);
+    TargetLabel.SetBounds(16, 16, LabelWidth, 20);
     State.Configs := TComboBox.Create(Dialog);
     State.Configs.Parent := ConfigBar;
-    State.Configs.SetBounds(120, 47, 200, 28);
+    State.Configs.SetBounds(FieldLeft, 12, FieldWidth - ButtonWidth - 8, RowHeight);
+    var ProjectFolder := Shell.FFolder;
+    var OtherTarget := if not Defaults then SRes(@SProjectTargetDefaults)
+      else if ProjectFolder <> '' then ExtractFileName(ExcludeTrailingPathDelimiter(ProjectFolder)) else '';
     State.Names := [''] + Shell.ProjectArea.ProjectConfigurations(AFolder);
     if Length(State.Names) = 1 then
       State.Names := State.Names + ['Debug', 'Release'];
     for var Name in State.Names do
-    begin
-      State.Configs.Items.Add(if Name = '' then SRes(@SProjectConfigurationBase) else Name);
       State.Values := State.Values + [Shell.ProjectArea.ReadProjectDetails(AFolder, Name)];
-    end;
     State.Initial := Copy(State.Values);
     for var Index := 0 to High(State.Values) do
       State.Synced := State.Synced + [State.Values[0]];
     var Details := State.Values[0];
-    var LabelOn := procedure(APage: TPanel; const ACaption: string; ATop: Integer)
-      begin
-        var Caption := TLabel.Create(Dialog);
-        Caption.Parent := APage;
-        Caption.Caption := ACaption;
-        Caption.SetBounds(16, ATop, 460, 20);
-      end;
-    var BoxOn := function(APage: TPanel; const ACaption: string; AChecked: Boolean; ALeft, ATop: Integer): TCheckBox
-      begin
-        Result := TCheckBox.Create(Dialog);
-        Result.Parent := APage;
-        Result.Caption := ACaption;
-        Result.Checked := AChecked;
-        Result.SetBounds(ALeft, ATop, 440, 24);
-      end;
+
     { General: the main file, the unit folders, the unit scopes }
     var Captions := [SRes(@SProjectMain), SRes(@SProjectPaths), SRes(@SProjectScopes)];
     var Values := [Shell.ProjectArea.ReadProjectSetting(AFolder, 'main'), Shell.ProjectArea.ReadProjectSetting(AFolder, 'paths'),
@@ -2098,160 +2155,100 @@ begin
     begin
       { the defaults: no main file (a new project's is its own) - the row not shown }
       var Row := if Defaults then Index - 1 else Index;
+      var Edit: TEdit;
       if Row >= 0 then
-        LabelOn(Holder.Pages[0], Captions[Index], 12 + Row * 58);
-      var Edit := TEdit.Create(Dialog);
-      Edit.Parent := Holder.Pages[0];
-      Edit.Text := Values[Index];
-      Edit.SetBounds(16, 34 + Row * 58, 460, 28);
-      Edit.Visible := Row >= 0;
+        Edit := EditRow(Holder.Pages[0], Captions[Index], Values[Index], Row, nil)
+      else
+      begin
+        Edit := TEdit.Create(Dialog);
+        Edit.Parent := Holder.Pages[0];
+        Edit.Text := Values[Index];
+        Edit.Visible := False;
+      end;
       Edits := Edits + [Edit];
     end;
-    { Compiler: the defines, the optimization level, debug information, the run-time checks, assertions }
-    LabelOn(Holder.Pages[1], SRes(@SProjectDefines), 12);
-    var Defines := TEdit.Create(Dialog);
-    Defines.Parent := Holder.Pages[1];
-    Defines.Text := Details.Defines;
-    Defines.SetBounds(16, 34, 460, 28);
-    LabelOn(Holder.Pages[1], SRes(@SProjectOptimizationLevel), 74);
-    var Level := TComboBox.Create(Dialog);
-    Level.Parent := Holder.Pages[1];
-    Level.SetBounds(16, 96, 160, 28);
-    Level.Items.Add(SRes(@SProjectOptimizationOff));
-    for var Number := 1 to 4 do
-      Level.Items.Add(IntToStr(Number));
-    Level.ItemIndex := Details.Optimization;
-    var DebugInfo := BoxOn(Holder.Pages[1], SRes(@SProjectDebugInfo), Details.DebugInfo, 16, 136);
-    var Assertions := BoxOn(Holder.Pages[1], SRes(@SProjectAssertions), Details.Assertions, 16, 164);
-    { Delphi's Syntax options: writeable typed constants (-Sj-, off) }
-    var WritableBox := BoxOn(Holder.Pages[1], SRes(@SProjectWritableConstants), not Details.ConstantsReadOnly, 250, 136);
-    WritableBox.Width := 220;
-    LabelOn(Holder.Pages[1], SRes(@SProjectRuntimeChecks), 200);
-    var RangeBox := BoxOn(Holder.Pages[1], SRes(@SProjectRangeChecks), Details.RangeChecks, 28, 224);
-    var OverflowBox := BoxOn(Holder.Pages[1], SRes(@SProjectOverflowChecks), Details.OverflowChecks, 28, 252);
-    var IOBox := BoxOn(Holder.Pages[1], SRes(@SProjectIOChecks), Details.IOChecks, 28, 280);
-    var StackBox := BoxOn(Holder.Pages[1], SRes(@SProjectStackChecks), Details.StackChecks, 28, 308);
-    { Hints and Warnings }
-    var HintsBox := BoxOn(Holder.Pages[2], SRes(@SProjectShowHints), not Details.HideHints, 16, 12);
-    HintsBox.Width := 220;
-    var WarningsBox := BoxOn(Holder.Pages[2], SRes(@SProjectShowWarnings), not Details.HideWarnings, 250, 12);
-    WarningsBox.Width := 220;
-    { the compiler's messages, each one's state (Delphi's list of warnings: True, False, Error) }
-    var MessagesPage := TMessagesPage.Create(Dialog);
-    LabelOn(Holder.Pages[2], SRes(@SProjectMessages), 44);
-    MessagesPage.Filter := TEdit.Create(Dialog);
-    MessagesPage.Filter.Parent := Holder.Pages[2];
-    MessagesPage.Filter.SetBounds(16, 66, 300, 28);
-    MessagesPage.State := TComboBox.Create(Dialog);
-    MessagesPage.State.Parent := Holder.Pages[2];
-    MessagesPage.State.SetBounds(326, 66, 150, 28);
-    MessagesPage.State.Items.Add(SRes(@SProjectMessageDefault));
-    MessagesPage.State.Items.Add(SRes(@SProjectMessageOff));
-    MessagesPage.State.Items.Add(SRes(@SProjectMessageError));
-    MessagesPage.List := TListBox.Create(Dialog);
-    MessagesPage.List.Parent := Holder.Pages[2];
-    MessagesPage.List.SetBounds(16, 100, 460, 150);
-    var NumbersLabel := function(const ACaption: string; ALeft: Integer): TEdit
+
+    { Compiler (Delphi's Compiling): the defines, code generation, debugging, syntax, the run-time checks }
+    var CompilerRows := TManualInspectorSource.Create;
+    var Group := CompilerRows.AddCategory('general', SRes(@SProjectPageGeneral));
+    State.Defines := CompilerRows.AddProperty(Group, PlainCaption(SRes(@SProjectDefines)), mpkString);
+    Group := CompilerRows.AddCategory('codeGeneration', SRes(@SProjectGroupCodeGeneration));
+    State.Level := CompilerRows.AddProperty(Group, PlainCaption(SRes(@SProjectOptimizationLevel)), mpkEnum);
+    CompilerRows.SetEnumOptions(State.Level, ['0', '1', '2', '3', '4'], [SRes(@SProjectOptimizationOff), '1', '2', '3', '4']);
+    Group := CompilerRows.AddCategory('debugging', SRes(@SProjectGroupDebugging));
+    State.DebugInfo := CompilerRows.AddProperty(Group, PlainCaption(SRes(@SProjectDebugInfo)), mpkBoolean);
+    State.Assertions := CompilerRows.AddProperty(Group, PlainCaption(SRes(@SProjectAssertions)), mpkBoolean);
+    Group := CompilerRows.AddCategory('syntax', SRes(@SProjectGroupSyntax));
+    State.Writable := CompilerRows.AddProperty(Group, PlainCaption(SRes(@SProjectWritableConstants)), mpkBoolean);
+    Group := CompilerRows.AddCategory('runtime', SRes(@SProjectRuntimeChecks));
+    State.RangeChecks := CompilerRows.AddProperty(Group, PlainCaption(SRes(@SProjectRangeChecks)), mpkBoolean);
+    State.OverflowChecks := CompilerRows.AddProperty(Group, PlainCaption(SRes(@SProjectOverflowChecks)), mpkBoolean);
+    State.IOChecks := CompilerRows.AddProperty(Group, PlainCaption(SRes(@SProjectIOChecks)), mpkBoolean);
+    State.StackChecks := CompilerRows.AddProperty(Group, PlainCaption(SRes(@SProjectStackChecks)), mpkBoolean);
+
+    { Hints and Warnings: shown or not, then the compiler's messages, each one's state }
+    var HintRows := TManualInspectorSource.Create;
+    Group := HintRows.AddCategory('output', SRes(@SProjectGroupOutput));
+    State.ShowHints := HintRows.AddProperty(Group, PlainCaption(SRes(@SProjectShowHints)), mpkBoolean);
+    State.ShowWarnings := HintRows.AddProperty(Group, PlainCaption(SRes(@SProjectShowWarnings)), mpkBoolean);
+    Group := HintRows.AddCategory('messages', SRes(@SProjectMessages));
+    var Catalog := TMessageCatalog.Create;
+    try
+      Catalog.Load;
+      for var Index := 0 to High(Catalog.Ids) do
       begin
-        var Caption := TLabel.Create(Dialog);
-        Caption.Parent := Holder.Pages[2];
-        Caption.Caption := ACaption;
-        Caption.SetBounds(ALeft, 258, 220, 20);
-        Result := TEdit.Create(Dialog);
-        Result.Parent := Holder.Pages[2];
-        Result.SetBounds(ALeft, 280, 220, 28);
+        var Row := HintRows.AddProperty(Group, Format('%d  %s: %s', [Catalog.Ids[Index], Catalog.Kinds[Index],
+          Catalog.Texts[Index]]), mpkEnum);
+        HintRows.SetEnumOptions(Row, ['0', '1', '2'], [SRes(@SProjectMessageDefault), SRes(@SProjectMessageOff),
+          SRes(@SProjectMessageError)]);
+        State.MessageIds := State.MessageIds + [Catalog.Ids[Index]];
+        State.MessageItems := State.MessageItems + [Row];
       end;
-    var MessagesBox := NumbersLabel(SRes(@SProjectDisabledMessages), 16);
-    MessagesBox.Text := Details.DisabledMessages;
-    var ErrorMessagesBox := NumbersLabel(SRes(@SProjectWarningsAsErrors), 256);
-    ErrorMessagesBox.Text := Details.WarningsAsErrors;
-    MessagesPage.Off := MessagesBox;
-    MessagesPage.AsError := ErrorMessagesBox;
-    MessagesPage.Load;
-    MessagesPage.Refill(nil);
-    MessagesPage.Filter.OnChange := MessagesPage.Refill;
-    MessagesBox.OnChange := MessagesPage.Refill;
-    ErrorMessagesBox.OnChange := MessagesPage.Refill;
-    MessagesPage.List.OnSelect := MessagesPage.ItemSelected;
-    MessagesPage.State.OnChange := MessagesPage.StateChange;
-    { Linking }
-    var MapBox := BoxOn(Holder.Pages[3], SRes(@SProjectMapFile), Details.MapFile, 16, 12);
-    var StripBox := BoxOn(Holder.Pages[3], SRes(@SProjectStripSymbols), Details.StripSymbols, 16, 40);
-    LabelOn(Holder.Pages[3], SRes(@SProjectStackSize), 80);
-    var StackSizeBox := TSpinEdit.Create(Dialog);
-    StackSizeBox.Parent := Holder.Pages[3];
-    StackSizeBox.Min := 0;
-    StackSizeBox.Max := 1048576;
-    StackSizeBox.Value := Details.StackSize div 1024;
-    StackSizeBox.SetBounds(16, 102, 160, 28);
-    var RuntimeBox := BoxOn(Holder.Pages[3], SRes(@SProjectRuntimePackages), Details.RuntimePackages, 16, 146);
-    var ReportBox := BoxOn(Holder.Pages[3], SRes(@SProjectReportExceptions), Details.ReportExceptions, 16, 174);
-    { Delphi's Linking: the image base, the application's type (Generate console application) }
-    LabelOn(Holder.Pages[3], SRes(@SProjectImageBase), 210);
-    var ImageBaseBox := TEdit.Create(Dialog);
-    ImageBaseBox.Parent := Holder.Pages[3];
-    ImageBaseBox.Text := Details.ImageBase;
-    ImageBaseBox.SetBounds(16, 232, 200, 28);
-    var AppTypeLabel := TLabel.Create(Dialog);
-    AppTypeLabel.Parent := Holder.Pages[3];
-    AppTypeLabel.Caption := SRes(@SProjectAppType);
-    AppTypeLabel.SetBounds(250, 210, 220, 20);
-    var AppTypeBox := TComboBox.Create(Dialog);
-    AppTypeBox.Parent := Holder.Pages[3];
-    AppTypeBox.SetBounds(250, 232, 220, 28);
-    AppTypeBox.Items.Add(SRes(@SProjectAppTypeSource));
-    AppTypeBox.Items.Add(SRes(@SProjectAppTypeConsole));
-    AppTypeBox.Items.Add('GUI');
-    { Run }
-    var LeakBox := BoxOn(Holder.Pages[4], SRes(@SProjectLeakReport), Shell.LeakReportWanted(AFolder), 16, 12);
+    finally
+      Catalog.Free;
+    end;
+
+    { Linking: the map file, the symbols, the stack, the image base, the application's type (Generate console
+      application), the run-time packages, the unhandled exceptions }
+    var LinkerRows := TManualInspectorSource.Create;
+    Group := LinkerRows.AddCategory('linking', SRes(@SProjectPageLinker));
+    State.MapFile := LinkerRows.AddProperty(Group, PlainCaption(SRes(@SProjectMapFile)), mpkBoolean);
+    State.StripSymbols := LinkerRows.AddProperty(Group, PlainCaption(SRes(@SProjectStripSymbols)), mpkBoolean);
+    State.StackSize := LinkerRows.AddProperty(Group, PlainCaption(SRes(@SProjectStackSize)), mpkInteger);
+    State.ImageBase := LinkerRows.AddProperty(Group, PlainCaption(SRes(@SProjectImageBase)), mpkString);
+    State.AppType := LinkerRows.AddProperty(Group, PlainCaption(SRes(@SProjectAppType)), mpkEnum);
+    LinkerRows.SetEnumOptions(State.AppType, ['source', 'console', 'gui'], [SRes(@SProjectAppTypeSource),
+      SRes(@SProjectAppTypeConsole), 'GUI']);
+    State.RuntimePackages := LinkerRows.AddProperty(Group, PlainCaption(SRes(@SProjectRuntimePackages)), mpkBoolean);
+    State.ReportExceptions := LinkerRows.AddProperty(Group, PlainCaption(SRes(@SProjectReportExceptions)), mpkBoolean);
+
+    { Run: the leak report (the project's own, the same in every configuration) }
+    var RunRows := TManualInspectorSource.Create;
+    Group := RunRows.AddCategory('run', SRes(@SProjectPageRun));
+    var LeakRow := RunRows.AddProperty(Group, PlainCaption(SRes(@SProjectLeakReport)), mpkBoolean);
+    SetRowChecked(LeakRow, Shell.LeakReportWanted(AFolder));
+
     { Build Events: the commands before and after the build (lumi build runs them, cmd in the project's folder) }
-    var CommandsOn := function(ATop: Integer; const ACaption, AText: string): TMemo
-      begin
-        LabelOn(Holder.Pages[5], ACaption, ATop);
-        Result := TMemo.Create(Dialog);
-        Result.Parent := Holder.Pages[5];
-        Result.Text := AText.Replace(#10, sLineBreak);
-        Result.SetBounds(16, ATop + 22, 460, 100);
-      end;
-    var PreBuildBox := CommandsOn(12, SRes(@SProjectPreBuild), Details.PreBuild);
-    var PostBuildBox := CommandsOn(140, SRes(@SProjectPostBuild), Details.PostBuild);
+    var PreBuildBox := MemoRow(Holder.Pages[5], SRes(@SProjectPreBuild), '', 0, 4);
+    var PostBuildBox := MemoRow(Holder.Pages[5], SRes(@SProjectPostBuild), '', 4, 4);
     var Macros := TLabel.Create(Dialog);
     Macros.Parent := Holder.Pages[5];
     Macros.WordWrap := True;
     Macros.Caption := SRes(@SProjectBuildMacros) + ': $(OUTPUTPATH) $(OUTPUTDIR) $(OUTPUTNAME) $(OUTPUTFILENAME) ' +
       '$(OUTPUTEXT) $(PROJECTPATH) $(PROJECTDIR) $(PROJECTNAME) $(PROJECTFILENAME) $(PROJECTEXT) $(CONFIG) $(PLATFORM)';
-    Macros.SetBounds(16, 270, 460, 44);
+    Macros.SetBounds(FieldLeft, RowTop(8), FieldWidth, 60);
+
     { Application: the title, the icon, the output folder, the manifest (Delphi's Application > Appearance and
       Manifest; Building > Output directory) - the project's own, the same in every configuration }
     var Application_ := Shell.ProjectArea.ReadProjectApplication(AFolder);
     var AppPage := TApplicationPage.Create(Dialog);
     AppPage.Window := Dialog.Handle;
-    var EditOn := function(APage: TPanel; const ACaption, AText: string; ATop, AWidth: Integer): TEdit
-      begin
-        LabelOn(APage, ACaption, ATop);
-        Result := TEdit.Create(Dialog);
-        Result.Parent := APage;
-        Result.Text := AText;
-        Result.SetBounds(16, ATop + 22, AWidth, 28);
-      end;
-    var TitleBox := EditOn(Holder.Pages[6], SRes(@SProjectTitle), Application_.Title, 12, 460);
-    AppPage.Icon := EditOn(Holder.Pages[6], SRes(@SProjectIcon), Application_.Icon, 70, 420);
-    var IconButton := TButton.Create(Dialog);
-    IconButton.Parent := Holder.Pages[6];
-    IconButton.Caption := '...';
-    IconButton.SetBounds(442, 92, 34, 28);
-    IconButton.OnClick := AppPage.BrowseIcon;
-    var OutputBox := EditOn(Holder.Pages[6], SRes(@SProjectOutputDir), Application_.OutputDir, 128, 460);
-    LabelOn(Holder.Pages[6], SRes(@SProjectManifest), 186);
-    AppPage.ManifestKind := TComboBox.Create(Dialog);
-    AppPage.ManifestKind.Parent := Holder.Pages[6];
-    AppPage.ManifestKind.SetBounds(16, 208, 160, 28);
-    AppPage.ManifestKind.Items.Add(SRes(@SProjectManifestAuto));
-    AppPage.ManifestKind.Items.Add(SRes(@SProjectManifestNone));
-    AppPage.ManifestKind.Items.Add(SRes(@SProjectManifestCustom));
-    AppPage.ManifestFile := TEdit.Create(Dialog);
-    AppPage.ManifestFile.Parent := Holder.Pages[6];
-    AppPage.ManifestFile.SetBounds(186, 208, 290, 28);
+    var TitleBox := EditRow(Holder.Pages[6], SRes(@SProjectTitle), Application_.Title, 0, nil);
+    AppPage.Icon := EditRow(Holder.Pages[6], SRes(@SProjectIcon), Application_.Icon, 1, AppPage.BrowseIcon);
+    var OutputBox := EditRow(Holder.Pages[6], SRes(@SProjectOutputDir), Application_.OutputDir, 2, nil);
+    AppPage.ManifestKind := ComboRow(Holder.Pages[6], SRes(@SProjectManifest), 3, [SRes(@SProjectManifestAuto),
+      SRes(@SProjectManifestNone), SRes(@SProjectManifestCustom)]);
+    AppPage.ManifestFile := EditRow(Holder.Pages[6], SRes(@SProjectManifestFile), '', 4, nil);
     if SameText(Application_.Manifest, 'auto') then
       AppPage.ManifestKind.ItemIndex := 0
     else if SameText(Application_.Manifest, 'none') then
@@ -2263,42 +2260,43 @@ begin
     end;
     AppPage.KindChange(nil);
     AppPage.ManifestKind.OnChange := AppPage.KindChange;
-    LabelOn(Holder.Pages[6], SRes(@SProjectExecutionLevel), 244);
-    var LevelBox := TComboBox.Create(Dialog);
-    LevelBox.Parent := Holder.Pages[6];
-    LevelBox.SetBounds(16, 266, 320, 28);
+    var LevelBox := ComboRow(Holder.Pages[6], SRes(@SProjectExecutionLevel), 5, [SRes(@SProjectLevelInvoker),
+      SRes(@SProjectLevelHighest), SRes(@SProjectLevelAdmin)]);
     var LevelNames: TArray<string> := ['asInvoker', 'highestAvailable', 'requireAdministrator'];
-    LevelBox.Items.Add(SRes(@SProjectLevelInvoker));
-    LevelBox.Items.Add(SRes(@SProjectLevelHighest));
-    LevelBox.Items.Add(SRes(@SProjectLevelAdmin));
     LevelBox.ItemIndex := 0;
     for var Index := 0 to High(LevelNames) do
       if SameText(LevelNames[Index], Application_.ExecutionLevel) then
         LevelBox.ItemIndex := Index;
-    { Version Info: the version, its language, Delphi's usual strings (others in .lumiproj are kept) }
-    var VersionBox := BoxOn(Holder.Pages[7], SRes(@SProjectIncludeVersion), Application_.VersionIncluded, 16, 12);
-    var VersionText := EditOn(Holder.Pages[7], SRes(@SProjectVersion), Application_.Version, 44, 160);
-    LabelOn(Holder.Pages[7], SRes(@SProjectVersionLanguage), 102);
-    var LanguageBox := TComboBox.Create(Dialog);
-    LanguageBox.Parent := Holder.Pages[7];
-    LanguageBox.SetBounds(16, 124, 320, 28);
+
+    { Version Info (Delphi's grid): the version, its language, the usual keys (others in .lumiproj are kept) }
+    var VersionRows := TManualInspectorSource.Create;
+    Group := VersionRows.AddCategory('module', SRes(@SProjectGroupModule));
+    var VersionIncludedRow := VersionRows.AddProperty(Group, PlainCaption(SRes(@SProjectIncludeVersion)), mpkBoolean);
+    SetRowChecked(VersionIncludedRow, Application_.VersionIncluded);
+    var VersionRow := VersionRows.AddProperty(Group, PlainCaption(SRes(@SProjectVersion)), mpkString);
+    SetRowText(VersionRow, Application_.Version);
+    var LanguageRow := VersionRows.AddProperty(Group, PlainCaption(SRes(@SProjectVersionLanguage)), mpkEnum);
     var Languages: TArray<Integer> := [1042, 1033, 1041, 2052, 1028, 1031, 1036, 3082];
-    var LanguageAt := -1;
-    for var Index := 0 to High(Languages) do
-      if Languages[Index] = Application_.Language then
-        LanguageAt := Index;
-    if LanguageAt < 0 then
-    begin
-      Languages := Languages + [Application_.Language];
-      LanguageAt := High(Languages);
-    end;
+    var LanguageListed := False;
     for var Language in Languages do
-      LanguageBox.Items.Add(LanguageName(Language));
-    LanguageBox.ItemIndex := LanguageAt;
+      if Language = Application_.Language then
+        LanguageListed := True;
+    if not LanguageListed then
+      Languages := Languages + [Application_.Language];
+    var LanguageValues: TArray<string> := nil;
+    var LanguageLabels: TArray<string> := nil;
+    for var Language in Languages do
+    begin
+      LanguageValues := LanguageValues + [IntToStr(Language)];
+      LanguageLabels := LanguageLabels + [LanguageName(Language)];
+    end;
+    VersionRows.SetEnumOptions(LanguageRow, LanguageValues, LanguageLabels);
+    SetRowText(LanguageRow, IntToStr(Application_.Language));
+    Group := VersionRows.AddCategory('keys', SRes(@SProjectGroupKeys));
     var StringKeys: TArray<string> := ['CompanyName', 'FileDescription', 'ProductName', 'LegalCopyright'];
     var StringCaptions := [SRes(@SProjectCompany), SRes(@SProjectFileDescription), SRes(@SProjectProductName),
       SRes(@SProjectCopyright)];
-    var StringBoxes: TArray<TEdit> := nil;
+    var StringRows: TArray<TInspectorItem> := nil;
     var OtherStrings: TArray<string> := nil;
     for var Pair in Application_.VersionStrings do
     begin
@@ -2311,51 +2309,42 @@ begin
     end;
     for var Index := 0 to High(StringKeys) do
     begin
-      var Value := '';
+      var Row := VersionRows.AddProperty(Group, StringCaptions[Index], mpkString);
       for var Pair in Application_.VersionStrings do
         if SameText(Copy(Pair, 1, Pos('=', Pair) - 1), StringKeys[Index]) then
-          Value := Copy(Pair, Pos('=', Pair) + 1, MaxInt);
-      StringBoxes := StringBoxes + [EditOn(Holder.Pages[7], StringCaptions[Index], Value, 160 + Index * 56, 460)];
+          SetRowText(Row, Copy(Pair, Pos('=', Pair) + 1, MaxInt));
+      StringRows := StringRows + [Row];
     end;
+
     { Debugger: what Run starts - the command line, a host program (a library's), the working folder, environment
       variables (Delphi's Debugger page; Run > Parameters opens it) }
     var RunSettings := Shell.Runner.ReadRunSettings(AFolder);
-    var ParametersBox := EditOn(Holder.Pages[8], SRes(@SPromptRunParameters), RunSettings.Parameters, 12, 460);
-    AppPage.Host := EditOn(Holder.Pages[8], SRes(@SProjectHost), RunSettings.Host, 70, 420);
-    var HostButton := TButton.Create(Dialog);
-    HostButton.Parent := Holder.Pages[8];
-    HostButton.Caption := '...';
-    HostButton.SetBounds(442, 92, 34, 28);
-    HostButton.OnClick := AppPage.BrowseHost;
-    var RunFolderBox := EditOn(Holder.Pages[8], SRes(@SProjectRunFolder), RunSettings.Folder, 128, 460);
-    LabelOn(Holder.Pages[8], SRes(@SProjectEnvironment), 186);
-    var EnvironmentBox := TMemo.Create(Dialog);
-    EnvironmentBox.Parent := Holder.Pages[8];
-    EnvironmentBox.Text := string.Join(sLineBreak, RunSettings.Environment);
-    EnvironmentBox.SetBounds(16, 208, 460, 110);
+    var ParametersBox := EditRow(Holder.Pages[8], SRes(@SPromptRunParameters), RunSettings.Parameters, 0, nil);
+    AppPage.Host := EditRow(Holder.Pages[8], SRes(@SProjectHost), RunSettings.Host, 1, AppPage.BrowseHost);
+    var RunFolderBox := EditRow(Holder.Pages[8], SRes(@SProjectRunFolder), RunSettings.Folder, 2, nil);
+    var EnvironmentBox := MemoRow(Holder.Pages[8], SRes(@SProjectEnvironment), string.Join(sLineBreak,
+      RunSettings.Environment), 3, 4);
+
     { Forms: the project's forms, the ones the main program creates first in its order (none for the default
       options: no program) }
     var FormsPage := TFormsPage.Create(Dialog);
     var MainProgram := if Defaults then '' else TPath.Combine(AFolder, Shell.ProjectArea.ReadProjectSetting(AFolder, 'main'));
     var CreatedBefore := '';
-    LabelOn(Holder.Pages[9], SRes(@SProjectMainForm), 12);
-    FormsPage.MainForm := TComboBox.Create(Dialog);
-    FormsPage.MainForm.Parent := Holder.Pages[9];
-    FormsPage.MainForm.SetBounds(16, 34, 300, 28);
-    LabelOn(Holder.Pages[9], SRes(@SProjectAutoCreateForms), 74);
+    FormsPage.MainForm := ComboRow(Holder.Pages[9], SRes(@SProjectMainForm), 0, nil);
+    RowLabel(Holder.Pages[9], SRes(@SProjectAutoCreateForms), 1);
     FormsPage.List := TListBox.Create(Dialog);
     FormsPage.List.Parent := Holder.Pages[9];
     FormsPage.List.ShowCheckBoxes := True;
-    FormsPage.List.SetBounds(16, 96, 360, 220);
+    FormsPage.List.SetBounds(FieldLeft, RowTop(1), FieldWidth - ButtonWidth - 8, 7 * RowStep - (RowStep - RowHeight));
     var UpButton := TButton.Create(Dialog);
     UpButton.Parent := Holder.Pages[9];
     UpButton.Caption := SRes(@SMacroLibraryMoveUp);
-    UpButton.SetBounds(386, 96, 90, 28);
+    UpButton.SetBounds(FieldLeft + FieldWidth - ButtonWidth, RowTop(1), ButtonWidth, RowHeight);
     UpButton.OnClick := FormsPage.MoveUp;
     var DownButton := TButton.Create(Dialog);
     DownButton.Parent := Holder.Pages[9];
     DownButton.Caption := SRes(@SMacroLibraryMoveDown);
-    DownButton.SetBounds(386, 130, 90, 28);
+    DownButton.SetBounds(FieldLeft + FieldWidth - ButtonWidth, RowTop(1) + RowHeight + 8, ButtonWidth, RowHeight);
     DownButton.OnClick := FormsPage.MoveDown;
     if (MainProgram <> '') and FileExists(MainProgram) then
     begin
@@ -2384,26 +2373,7 @@ begin
     FormsPage.Show(-1);
     FormsPage.FillMain;
     FormsPage.List.OnCheckClick := FormsPage.CheckClick;
-    State.Defines := Defines;
-    State.Messages := MessagesBox;
-    State.ErrorMessages := ErrorMessagesBox;
-    State.WritableBox := WritableBox;
-    State.ImageBase := ImageBaseBox;
-    State.AppType := AppTypeBox;
-    State.Level := Level;
-    State.DebugInfo := DebugInfo;
-    State.Assertions := Assertions;
-    State.RangeBox := RangeBox;
-    State.OverflowBox := OverflowBox;
-    State.IOBox := IOBox;
-    State.StackBox := StackBox;
-    State.HintsBox := HintsBox;
-    State.WarningsBox := WarningsBox;
-    State.MapBox := MapBox;
-    State.StripBox := StripBox;
-    State.RuntimeBox := RuntimeBox;
-    State.ReportBox := ReportBox;
-    State.StackSize := StackSizeBox;
+
     State.PreBuild := PreBuildBox;
     State.PostBuild := PostBuildBox;
     { the active configuration's values first (Delphi's); the defaults: every configuration's (Base) }
@@ -2412,32 +2382,41 @@ begin
     for var Index := 1 to High(State.Names) do
       if SameText(State.Names[Index], ActiveName) then
         State.Shown := Index;
-    State.Configs.ItemIndex := State.Shown;
     State.Fill(State.Values[State.Shown]);
     State.MarkOwn;
-    State.Configs.OnChange := State.ConfigChange;
-    { the configurations themselves (Delphi's Configuration Manager, here): a new one (a copy of the one shown),
-      renamed, deleted, made the active one - kept until OK and done to .lumiproj with the rest }
+    { the grids made once their rows have values (a grid's rows are built when its source is set) }
+    GridOn(Holder.Pages[1], CompilerRows, Wide div 2, False);
+    GridOn(Holder.Pages[2], HintRows, Wide - 160, True);
+    GridOn(Holder.Pages[3], LinkerRows, Wide div 2, False);
+    GridOn(Holder.Pages[4], RunRows, Wide div 2, False);
+    GridOn(Holder.Pages[7], VersionRows, Wide div 2, False);
+
+    { the configurations themselves (Delphi's Configuration Manager, opened from the target's row): a new one (a
+      copy of the one chosen), renamed, deleted, made the active one - kept until OK and done to .lumiproj with
+      the rest }
     var Changes: TArray<TArray<string>> := nil;
     var ActiveNow := Shell.ProjectArea.ActiveConfiguration(AFolder);
-    var ActiveLabel := TLabel.Create(Dialog);
-    ActiveLabel.Parent := ConfigBar;
-    ActiveLabel.SetBounds(336, 14, 400, 20);
-    var ShowActive := procedure
-      begin
-        ActiveLabel.Caption := SRes(@SConfigActive) + ': ' + (if ActiveNow <> '' then ActiveNow else
-          SRes(@SProjectConfigurationBase));
-      end;
-    ShowActive();
+    var Refilling := False;
     var RefillConfigs := procedure
       begin
-        State.Configs.OnChange := nil;
-        State.Configs.Items.Clear;
-        for var Name in State.Names do
-          State.Configs.Items.Add(if Name = '' then SRes(@SProjectConfigurationBase) else Name);
-        State.Configs.ItemIndex := State.Shown;
-        State.Configs.OnChange := State.ConfigChange;
+        Refilling := True;
+        try
+          State.Configs.Items.Clear;
+          for var Name in State.Names do
+            State.Configs.Items.Add((if Name = '' then SRes(@SProjectConfigurationBase) else Name) +
+              (if (Name <> '') and SameText(Name, ActiveNow) then ' (' + SRes(@SConfigActiveShort) + ')' else ''));
+          if OtherTarget <> '' then
+            State.Configs.Items.Add(OtherTarget);
+          State.Configs.ItemIndex := State.Shown;
+        finally
+          Refilling := False;
+        end;
       end;
+    RefillConfigs();
+    var ManagerButton := TButton.Create(Dialog);
+    ManagerButton.Parent := ConfigBar;
+    ManagerButton.Caption := SRes(@SConfigManager);
+    ManagerButton.SetBounds(FieldLeft + FieldWidth - ButtonWidth, 12, ButtonWidth, RowHeight);
     { a name the target has not got, nothing a file name cannot have (lumi build --config=<name>) }
     var AskName := function(const ACaption, AStart: string): string
       begin
@@ -2452,80 +2431,124 @@ begin
           if SameText(Known, Name) then
             Exit('');
       end;
-    var ConfigButton := procedure(ALeft, AWidth: Integer; const ACaption: string; const AAction: TProc)
+    ManagerButton.OnClick := ToolButtonHandler(procedure
       begin
-        var Button := TButton.Create(Dialog);
-        Button.Parent := ConfigBar;
-        Button.Caption := ACaption;
-        Button.SetBounds(ALeft, 47, AWidth, 28);
-        Button.OnClick := ToolButtonHandler(AAction);
-      end;
-    ConfigButton(336, 116, SRes(@SConfigNew), procedure
-      begin
-        var Name := AskName(SRes(@SConfigNew), '');
-        if Name = '' then
-          Exit;
-        var Source := State.Shown;
-        State.Values[Source] := State.Harvest;
-        State.Names := State.Names + [Name];
-        State.Values := State.Values + [State.Values[Source]];
-        State.Initial := State.Initial + [State.Values[Source]];
-        State.Synced := State.Synced + [if Source = 0 then State.Values[0] else State.Synced[Source]];
-        var Change: TArray<string> := ['new', Name, State.Names[Source]];
-        Changes := Changes + [Change];
-        State.Shown := High(State.Names);
+        var Manager := Shell.ModalDialog(PlainCaption(SRes(@SConfigManager)), 520, 340);
+        try
+          var ButtonLeft := Manager.ClientWidth - 16 - ButtonWidth;
+          var List := TListBox.Create(Manager);
+          List.Parent := Manager;
+          List.SetBounds(16, 16, ButtonLeft - 24, Manager.ClientHeight - 32);
+          { the configurations (not the project's own), the active one marked; AIndex chosen (State.Names') }
+          var RefillList := procedure(AIndex: Integer)
+            begin
+              List.Items.Clear;
+              for var Index := 1 to High(State.Names) do
+                List.Items.Add(State.Names[Index] + (if SameText(State.Names[Index], ActiveNow) then
+                  ' (' + SRes(@SConfigActiveShort) + ')' else ''));
+              List.SelectedIndex := Min(AIndex, High(State.Names)) - 1;
+            end;
+          RefillList(State.Shown);
+          var Picked := function: Integer
+            begin
+              Result := List.SelectedIndex + 1;
+            end;
+          var Row := 0;
+          var Command := procedure(const ACaption: string; const AAction: TProc)
+            begin
+              var Button := TButton.Create(Manager);
+              Button.Parent := Manager;
+              Button.Caption := ACaption;
+              Button.SetBounds(ButtonLeft, 16 + Row * (RowHeight + 8), ButtonWidth, RowHeight);
+              Button.OnClick := ToolButtonHandler(AAction);
+              Row := Row + 1;
+            end;
+          Command(SRes(@SConfigNew), procedure
+            begin
+              var Name := AskName(SRes(@SConfigNew), '');
+              if Name = '' then
+                Exit;
+              var Source := Picked();
+              State.Values[State.Shown] := State.Harvest;
+              if (Source > 0) and (Source <> State.Shown) then
+                State.Values[Source] := State.Inherited_(Source);
+              State.Names := State.Names + [Name];
+              State.Values := State.Values + [State.Values[Source]];
+              State.Initial := State.Initial + [State.Values[Source]];
+              State.Synced := State.Synced + [if Source = 0 then State.Values[0] else State.Synced[Source]];
+              var Change: TArray<string> := ['new', Name, State.Names[Source]];
+              Changes := Changes + [Change];
+              State.Shown := High(State.Names);
+              State.Fill(State.Values[State.Shown]);
+              State.MarkOwn;
+              RefillList(State.Shown);
+            end);
+          Command(SRes(@SFilesRename), procedure
+            begin
+              var Chosen := Picked();
+              if Chosen < 1 then
+                Exit;
+              var Old := State.Names[Chosen];
+              var Name := AskName(SRes(@SFilesRename), Old);
+              if Name = '' then
+                Exit;
+              State.Names[Chosen] := Name;
+              var Change: TArray<string> := ['rename', Old, Name];
+              Changes := Changes + [Change];
+              if SameText(ActiveNow, Old) then
+                ActiveNow := Name;
+              RefillList(Chosen);
+            end);
+          Command(SRes(@SToolRemove), procedure
+            begin
+              var Gone := Picked();
+              if Gone < 1 then
+                Exit;
+              var Name := State.Names[Gone];
+              if MessageBoxW(Manager.Handle, PWideChar(UnicodeString(SRes(@SConfigAskDelete, [Name]))),
+                PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNO or MB_ICONQUESTION) <> IDYES then
+                Exit;
+              Delete(State.Names, Gone, 1);
+              Delete(State.Values, Gone, 1);
+              Delete(State.Initial, Gone, 1);
+              Delete(State.Synced, Gone, 1);
+              var Change: TArray<string> := ['delete', Name];
+              Changes := Changes + [Change];
+              { the active one deleted: the first left is (none left: the project's own keys) }
+              if SameText(ActiveNow, Name) then
+                ActiveNow := if Length(State.Names) > 1 then State.Names[1] else '';
+              if State.Shown = Gone then
+              begin
+                State.Shown := 0;
+                State.Fill(State.Values[0]);
+                State.MarkOwn;
+              end
+              else if State.Shown > Gone then
+                State.Shown := State.Shown - 1;
+              RefillList(Gone);
+            end);
+          Command(SRes(@SConfigMakeActive), procedure
+            begin
+              var Chosen := Picked();
+              if Chosen < 1 then
+                Exit;
+              ActiveNow := State.Names[Chosen];
+              var Change: TArray<string> := ['active', ActiveNow];
+              Changes := Changes + [Change];
+              RefillList(Chosen);
+            end);
+          var CloseButton := TButton.Create(Manager);
+          CloseButton.Parent := Manager;
+          CloseButton.Caption := SRes(@SDialogClose);
+          CloseButton.ModalResult := mrOk;
+          CloseButton.Cancel := True;
+          CloseButton.SetBounds(ButtonLeft, Manager.ClientHeight - 16 - RowHeight, ButtonWidth, RowHeight);
+          Manager.ActiveControl := List;
+          Manager.ShowModal;
+        finally
+          Manager.Free;
+        end;
         RefillConfigs();
-        State.Fill(State.Values[State.Shown]);
-        State.MarkOwn;
-      end);
-    ConfigButton(458, 120, SRes(@SFilesRename), procedure
-      begin
-        if State.Shown = 0 then
-          Exit;
-        var Old := State.Names[State.Shown];
-        var Name := AskName(SRes(@SFilesRename), Old);
-        if Name = '' then
-          Exit;
-        State.Names[State.Shown] := Name;
-        var Change: TArray<string> := ['rename', Old, Name];
-        Changes := Changes + [Change];
-        if SameText(ActiveNow, Old) then
-          ActiveNow := Name;
-        RefillConfigs();
-        ShowActive();
-      end);
-    ConfigButton(584, 70, SRes(@SToolRemove), procedure
-      begin
-        if State.Shown = 0 then
-          Exit;
-        var Name := State.Names[State.Shown];
-        if MessageBoxW(Dialog.Handle, PWideChar(UnicodeString(SRes(@SConfigAskDelete, [Name]))),
-          PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNO or MB_ICONQUESTION) <> IDYES then
-          Exit;
-        var Gone := State.Shown;
-        Delete(State.Names, Gone, 1);
-        Delete(State.Values, Gone, 1);
-        Delete(State.Initial, Gone, 1);
-        Delete(State.Synced, Gone, 1);
-        var Change: TArray<string> := ['delete', Name];
-        Changes := Changes + [Change];
-        { the active one deleted: the first left is (none left: the project's own keys) }
-        if SameText(ActiveNow, Name) then
-          ActiveNow := if Length(State.Names) > 1 then State.Names[1] else '';
-        State.Shown := 0;
-        RefillConfigs();
-        State.Fill(State.Values[0]);
-        State.MarkOwn;
-        ShowActive();
-      end);
-    ConfigButton(660, 110, SRes(@SConfigMakeActive), procedure
-      begin
-        if State.Shown = 0 then
-          Exit;
-        ActiveNow := State.Names[State.Shown];
-        var Change: TArray<string> := ['active', ActiveNow];
-        Changes := Changes + [Change];
-        ShowActive();
       end);
     Holder.Tree.OnNodeSelected := Holder.NodeSelected;
     { the page shown has its node chosen in the tree (the first one too) }
@@ -2585,7 +2608,7 @@ begin
         Changes := nil;
       end;
       Shell.ProjectArea.WriteProjectSettings(AFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
-      Shell.WriteLeakReportWanted(AFolder, LeakBox.Checked);
+      Shell.WriteLeakReportWanted(AFolder, RowChecked(LeakRow));
       Application_.Title := TitleBox.Text;
       Application_.Icon := AppPage.Icon.Text;
       Application_.OutputDir := OutputBox.Text;
@@ -2593,13 +2616,12 @@ begin
         else if (AppPage.ManifestKind.ItemIndex = 2) and (Trim(AppPage.ManifestFile.Text) <> '') then AppPage.ManifestFile.Text
         else 'auto';
       Application_.ExecutionLevel := LevelNames[Max(0, LevelBox.ItemIndex)];
-      Application_.VersionIncluded := VersionBox.Checked;
-      Application_.Version := VersionText.Text;
-      if LanguageBox.ItemIndex >= 0 then
-        Application_.Language := Languages[LanguageBox.ItemIndex];
+      Application_.VersionIncluded := RowChecked(VersionIncludedRow);
+      Application_.Version := Trim(RowText(VersionRow));
+      Application_.Language := StrToIntDef(RowText(LanguageRow), Application_.Language);
       Application_.VersionStrings := OtherStrings;
       for var Index := 0 to High(StringKeys) do
-        Application_.VersionStrings := Application_.VersionStrings + [StringKeys[Index] + '=' + StringBoxes[Index].Text];
+        Application_.VersionStrings := Application_.VersionStrings + [StringKeys[Index] + '=' + RowText(StringRows[Index])];
       Shell.ProjectArea.WriteProjectApplication(AFolder, Application_);
       RunSettings.Parameters := ParametersBox.Text;
       RunSettings.Host := AppPage.Host.Text;
@@ -2637,13 +2659,17 @@ begin
     end;
     { the other target: what was typed here written, then the window shows that folder's }
     var NextFolder := '';
-    Target.OnChange := ToolButtonHandler(procedure
+    State.Configs.OnChange := ToolButtonHandler(procedure
       begin
-        var WantDefaults := Target.ItemIndex = Target.Items.Count - 1;
-        if WantDefaults = Defaults then
+        if Refilling or (State.Configs.ItemIndex < 0) then
           Exit;
+        if State.Configs.ItemIndex <= High(State.Names) then
+        begin
+          State.ShowConfig(State.Configs.ItemIndex);
+          Exit;
+        end;
         SaveAll();
-        NextFolder := if WantDefaults then Shell.DefaultProjectFolder else ProjectFolder;
+        NextFolder := if Defaults then ProjectFolder else Shell.DefaultProjectFolder;
         Dialog.ModalResult := mrRetry;
       end);
     var Answer := Dialog.ShowModal;

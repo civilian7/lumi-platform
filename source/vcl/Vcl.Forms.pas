@@ -2398,10 +2398,10 @@ procedure TCustomForm.DoShow;
 begin
   inherited;
   { 창 안에 뜬 작은 대화상자(제 창 없음)는 메시지 전용 창으로 받는다 — 첫 포커스(DoStartUp)가 거기서 정해진다 }
-  if HandleAllocated then
-    PostMessage(Handle, SC_WM_STARTUP, 0, 0)
-  else
-    PostMessage(MessageHandle, SC_WM_STARTUP, 0, 0);
+  { 주의: <c>HandleAllocated</c>·<c>Handle</c> 로 가르지 않는다 — 창 안에 뜬 폼에는 호환 도우미(TControlHelper)가
+    <b>주인 창</b>의 핸들을 돌려주어, 시작 메시지가 주인 창으로 가고 이 폼의 DoStartUp 은 불리지 않았다(구성 관리자에서
+    연 이름 물음의 입력칸에 포커스가 없던 원인). MessageHandle 은 제 창이 있으면 그 창, 없으면 제 메시지 전용 창이다. }
+  PostMessage(MessageHandle, SC_WM_STARTUP, 0, 0);
 end;
 
 procedure TCustomForm.DoStartUp;

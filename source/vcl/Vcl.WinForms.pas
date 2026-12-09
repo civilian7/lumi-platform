@@ -442,8 +442,10 @@ end;
 
 function TCustomWinForm.MessageHandle: HWND;
 begin
-  if Handle <> 0 then
-    Exit(Handle);
+  { 주의: <c>Handle</c> 이 아니라 <c>FHandle</c> 이다 — 이 유닛에서 <c>Handle</c> 은 Vcl.WinControls 의 도우미라,
+    창 안에 뜬 폼(제 창 없음)에는 주인 창의 핸들을 돌려준다. 그러면 그 폼에 보낸 메시지가 주인 창으로 간다. }
+  if FHandle <> 0 then
+    Exit(FHandle);
   if FMessageWindow = 0 then
   begin
     if not FormMessageClassRegistered then
@@ -498,6 +500,19 @@ end;
 function TCustomWinForm.GetActiveControl: Vcl.Base.Controls.TControl;
 begin
   Result := FocusedControl;
+  { 주의: 창 안에 뜬 폼(제 창 없음)의 포커스는 그 폼을 그리는 창이 적어 둔다(TControl.SetFocus) — 그쪽의 포커스가
+    이 폼 안이면 그것이 이 폼의 ActiveControl 이다. 아니면 늘 nil 이라, 입력칸에 건 첫 포커스를 대화상자가
+    「아직 없다」며 첫 단추로 옮겼다(TDialog.WMStartUp 의 SelectFirst). }
+  if (FHandle <> 0) or Assigned(Result) then
+    Exit;
+  var Window := WindowControl;
+  if not Assigned(Window) or (Window = Self) then
+    Exit;
+  var Inside: Vcl.Base.Controls.TControl := Window.FocusedControl;
+  while Assigned(Inside) and (Inside <> Self) do
+    Inside := Inside.Parent;
+  if Assigned(Inside) then
+    Result := Window.FocusedControl;
 end;
 
 procedure TCustomWinForm.SetActiveControl(AValue: Vcl.Base.Controls.TControl);

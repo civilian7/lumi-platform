@@ -576,6 +576,15 @@ resourcestring
   SConfigNew = '새로 만들기(&N)...';
   SConfigAskDelete = '%s 구성을 지웁니까?';
   SConfigName = '구성 이름';
+  SConfigManager = '구성 관리자(&M)...';
+  SConfigActiveShort = '활성';
+  SProjectGroupCodeGeneration = '코드 생성';
+  SProjectGroupDebugging = '디버깅';
+  SProjectGroupSyntax = '구문 옵션';
+  SProjectGroupOutput = '출력';
+  SProjectGroupModule = '모듈';
+  SProjectGroupKeys = '키';
+  SProjectManifestFile = '매니페스트 파일';
   SLogConfigsBuilt = '모든 구성 빌드: %d개 중 %d개 성공';
   SRepositoryAskDelete = '저장소 항목 %s 을(를) 지울까요?';
   SMenuLineEnding = '줄 끝(&L)';
@@ -810,7 +819,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..775] of TResStringItem = (
+  IdeStringItems: array[0..784] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1310,6 +1319,15 @@ const
     (Res: @SConfigNew; Name: 'SConfigNew'),
     (Res: @SConfigAskDelete; Name: 'SConfigAskDelete'),
     (Res: @SConfigName; Name: 'SConfigName'),
+    (Res: @SConfigManager; Name: 'SConfigManager'),
+    (Res: @SConfigActiveShort; Name: 'SConfigActiveShort'),
+    (Res: @SProjectGroupCodeGeneration; Name: 'SProjectGroupCodeGeneration'),
+    (Res: @SProjectGroupDebugging; Name: 'SProjectGroupDebugging'),
+    (Res: @SProjectGroupSyntax; Name: 'SProjectGroupSyntax'),
+    (Res: @SProjectGroupOutput; Name: 'SProjectGroupOutput'),
+    (Res: @SProjectGroupModule; Name: 'SProjectGroupModule'),
+    (Res: @SProjectGroupKeys; Name: 'SProjectGroupKeys'),
+    (Res: @SProjectManifestFile; Name: 'SProjectManifestFile'),
     (Res: @SLogConfigsBuilt; Name: 'SLogConfigsBuilt'),
     (Res: @SProjectPageApplication; Name: 'SProjectPageApplication'),
     (Res: @SProjectPageVersionInfo; Name: 'SProjectPageVersionInfo'),

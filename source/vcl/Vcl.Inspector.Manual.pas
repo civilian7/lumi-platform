@@ -42,6 +42,7 @@ type
     FLabels: TStringList;
     FOptions: TStringList;
     FValue: string;
+    FEmphasized: Boolean;
   public
     constructor Create;
     destructor Destroy; override;
@@ -54,6 +55,8 @@ type
     property Options: TStringList read FOptions;
     /// <summary>현재 값(항상 문자열로 보관).</summary>
     property Value: string read FValue write FValue;
+    /// <summary>True 면 값이 굵게 그려진다(기본값이 아님 — 예: 빌드 구성이 따로 정한 값).</summary>
+    property Emphasized: Boolean read FEmphasized write FEmphasized;
   end;
 
   /// <summary>
@@ -93,7 +96,7 @@ type
     function  GetValueText(AItem: TInspectorItem): string;
     /// <summary>항목이 읽기전용인지(AddProperty 에서 계산해 둔 값).</summary>
     function  IsReadOnly(AItem: TInspectorItem): Boolean;
-    /// <summary>수동 항목은 기본값 개념이 없다 — 항상 True(강조 없음).</summary>
+    /// <summary>SetEmphasisOf 로 강조한 항목만 False(값이 굵게), 그 밖은 True.</summary>
     function  IsDefaultValue(AItem: TInspectorItem): Boolean;
 
     /// <summary>카테고리 항목을 최상위에 추가합니다.</summary>
@@ -116,6 +119,8 @@ type
     procedure SetEnumOptions(AItem: TInspectorItem; const AValues, ALabels: array of string);
     /// <summary>AItem 의 값을 문자열로 직접 설정합니다(홀더가 없으면 아무 일도 하지 않습니다).</summary>
     procedure SetValueOf(AItem: TInspectorItem; const AValue: string);
+    /// <summary>AItem 의 값을 굵게(기본값이 아닌 값으로) 그릴지 정합니다.</summary>
+    procedure SetEmphasisOf(AItem: TInspectorItem; AEmphasized: Boolean);
   end;
 
   /// <summary>
@@ -317,7 +322,17 @@ end;
 
 function TManualInspectorSource.IsDefaultValue(AItem: TInspectorItem): Boolean;
 begin
-  Result := True;   // 수동 항목은 기본값 개념이 없다 — 항상 기본값 취급(볼드/강조 없음)
+  var LValue := ValueOf(AItem);
+  Result := not (Assigned(LValue) and LValue.Emphasized);
+end;
+
+procedure TManualInspectorSource.SetEmphasisOf(AItem: TInspectorItem; AEmphasized: Boolean);
+begin
+  var LValue := ValueOf(AItem);
+  if Assigned(LValue) then
+  begin
+    LValue.Emphasized := AEmphasized;
+  end;
 end;
 
 function TManualInspectorSource.AddCategory(const AName, ACaption: string): TInspectorItem;

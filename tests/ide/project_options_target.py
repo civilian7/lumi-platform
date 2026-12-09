@@ -1,5 +1,5 @@
 r"""Project Options as one window, with the real mouse and keyboard: a new build configuration (named 77 - digits, so
-the IME's language does not matter) made the active one, then the target switched to the new projects' defaults - what
+the IME's language does not matter) made the active one in Configuration Manager, then the target switched to the new projects' defaults - what
 was typed is written to the project's .lumiproj and the window comes back as Default Options, closed with Esc (the
 defaults not changed). Works on a copy of samples\customers in out\optionstarget\work.
 
@@ -116,12 +116,13 @@ def capture(hwnd, name):
                     '$i.Save("%s")' % (outdir / (name + '.png'))], timeout=30)
 
 
-# the top bar (IdeSettings.ProjectOptionsOnce): right of the 170 wide page tree
-BAR = 170
-TARGET = (BAR + 220, 23)
-NEW = (BAR + 394, 61)
-ACTIVE = (BAR + 715, 61)
-
+# the top bar (IdeSettings.ProjectOptionsOnce): right of the 180 wide page tree, the target's box from 174 (the pages'
+# boxes' left) and Configuration Manager at the right end; in the manager (520 wide) its buttons in a column on the right
+BAR = 180
+TARGET = (BAR + 300, 26)
+MANAGER = (BAR + 550, 26)
+NEW = (424, 30)
+ACTIVE = (424, 138)
 
 def main():
     for _ in range(120):
@@ -143,17 +144,25 @@ def main():
     user32.SetForegroundWindow(dialog)
     time.sleep(0.8)
     capture(dialog, '1-options')
-    click(dialog, *NEW)
+    click(dialog, *MANAGER)
+    manager = wait_window('구성 관리자')
+    time.sleep(0.8)
+    click(manager, *NEW)
+    time.sleep(0.8)
     # the name prompt (Vcl.InputDialog) is not a window of its own: its box has the keyboard
-    guard(dialog)
+    guard(manager)
     for vk in (0x37, 0x37):
         key(vk)
     key(0x0D)
     time.sleep(0.8)
-    click(dialog, *ACTIVE)
-    capture(dialog, '2-new-active')
+    # the new one is chosen in the list: made the active one
+    click(manager, *ACTIVE)
+    capture(manager, '2-new-active')
     print('windows:', list(windows().values()))
-    # the target: the defaults (the combo's second line)
+    guard(manager)
+    key(0x1B)
+    time.sleep(0.8)
+    # the target: the defaults (the line after the configurations; 77 is shown, the last of them)
     click(dialog, *TARGET)
     key(0x28)
     key(0x0D)

@@ -111,7 +111,7 @@ begin
   if AIndex >= 0 then
     Result.Index := AIndex;
   Result.Name := ACommand.Name;
-  Result.Enabled := ACommand.IsEnabled;
+  Result.Enabled := ACommand.IsAvailable;
 end;
 
 procedure TIdeUiApi.AddMenuItems;
@@ -173,7 +173,7 @@ begin
       APopup.AddSeparator;
     Separated := True;
     APopup.AddItem(Command.Caption, MenuClickOf(Command.Name), Command.Shortcut, IconOfCommand(Command.Name)).Enabled :=
-      Command.IsEnabled;
+      Command.IsAvailable;
   end;
 end;
 
@@ -264,6 +264,8 @@ begin
           Top := Index;
       if (Top < 0) or (Top >= Shell.Menu.Items.Count) then
         raise Exception.Create('menu: file, edit, search, view, refactor, project, run, component, tools, window or help');
+      { the items greyed as the menu would be on opening now }
+      Shell.MainMenuPopup(Shell.Menu.Items[Top]);
       ACall.ResultDoc := JsonObjectOf(['items', MenuItemsDoc(Shell.Menu.Items[Top])]);
     end, 'tools', '', '', '', Shell);
   RegisterCommand('menu.hot', function: string begin Result := 'The highlighted item of the open menu'; end,
@@ -464,7 +466,7 @@ begin
     begin
       var Command := FindCommand(NeedCommand(ACall));
       ACall.ResultDoc := JsonObjectOf(['id', Command.Name, 'title', Command.Caption, 'shortcut', Command.Shortcut,
-        'enabled', Command.IsEnabled, 'icon', if Command.IconName <> '' then Command.IconName else IconOfCommand(Command.Name),
+        'enabled', Command.IsAvailable, 'icon', if Command.IconName <> '' then Command.IconName else IconOfCommand(Command.Name),
         'category', Command.Category]);
     end, 'tools', '', '', '', Shell);
   RegisterCommand('action.setShortcut', function: string begin Result := 'Set a command''s key'; end,

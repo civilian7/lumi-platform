@@ -2369,6 +2369,28 @@ begin
     var NextFound := ExecuteCommand('editor.nextChange', '{' + PathJson + ',"line":1}');
     { a module's command (not the router's) tells action.executed too: from the menu it ran unseen }
     var NextEvents := EventsSince(SeqBeforeNext, 'action.executed');
+    { the screen's context (gen-ide-menus.py's when): a code editor in front, nothing debugging - Pause and the
+      designer's commands greyed (the Run menu as it opens too), Find not; a key's call (no arguments) refused, the
+      open API's with its own target not }
+    var RunMenu: TMenuItem := nil;
+    for var Index := 0 to Shell.Menu.Items.Count - 1 do
+      if Assigned(Shell.Menu.Items[Index].FindByName('run.pause')) then
+        RunMenu := Shell.Menu.Items[Index];
+    if Assigned(RunMenu) then
+      Shell.MainMenuPopup(RunMenu);
+    var PauseRefused := False;
+    try
+      ExecuteCommand('run.pause');
+    except
+      on ECommandError do
+        PauseRefused := True;
+    end;
+    var TargetRan := ExecuteCommand('editor.goToUses', '{' + PathJson + '}') <> '';
+    Check('command context', Assigned(RunMenu) and not RunMenu.FindByName('run.pause').Enabled and
+      not FindCommand('run.pause').IsAvailable and not FindCommand('edit.tabOrder').IsAvailable and
+      FindCommand('search.find').IsAvailable and PauseRefused and TargetRan and not RunShortcut('Ctrl+F2'),
+      'menu ' + BoolToStr(Assigned(RunMenu), True) + ' refused ' + BoolToStr(PauseRefused, True));
+
     { an open API query (not a menu or tool command): no action.executed }
     var SeqBeforeQuery := LastEventSeq;
     ExecuteCommand('menu.items', '{"menu":"file"}');

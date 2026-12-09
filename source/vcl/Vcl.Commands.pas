@@ -126,6 +126,7 @@ type
     { 조건자 — 매 갱신마다 다시 평가된다. OnUpdate 와 <b>따로</b> 두는 이유는
       EnabledIf 와 VisibleIf 를 함께 걸었을 때 서로 덮어쓰지 않게 하기 위해서다. }
     FEnabledPredicate: TFunc<Boolean>;
+    FContextPredicate: TFunc<Boolean>;
     FVisiblePredicate: TFunc<Boolean>;
 
     { 실행 중에만 유효한 호출자. 재진입(명령이 다른 명령을 부르는 경우)에 대비해
@@ -204,6 +205,14 @@ type
 
     /// <summary>활성 여부를 매번 계산합니다. nil 이면 고정값(<c>Enabled</c>)을 씁니다.</summary>
     property EnabledPredicate: TFunc<Boolean> read FEnabledPredicate write FEnabledPredicate;
+    /// <summary>
+    ///   화면의 맥락 조건(앞에 편집기가 있다, 디버거가 멈췄다 ...) — 메뉴·도구 단추·단축키가 본다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: <see cref="EnabledPredicate"/> 와 다르다. 인자를 준 호출(열린 API 가 대상 파일을 이름으로 준다)은
+    ///   자기 대상을 스스로 정하므로 이 조건을 보지 않는다 — 앞에 다른 탭이 있어도 그 파일에서 돈다.
+    /// </remarks>
+    property ContextPredicate: TFunc<Boolean> read FContextPredicate write FContextPredicate;
     /// <summary>표시 여부를 매번 계산합니다.</summary>
     property VisiblePredicate: TFunc<Boolean> read FVisiblePredicate write FVisiblePredicate;
 
@@ -282,6 +291,8 @@ type
     property HotkeyAllowed: Boolean read FHotkeyAllowed write FHotkeyAllowed;
     /// <summary>지금 실행할 수 있는지: <see cref="Enabled"/> 이고, 조건자가 있으면 그것도 참.</summary>
     function IsEnabled: Boolean;
+    /// <summary>화면에서 지금 고를 수 있는지: <see cref="IsEnabled"/> 이고 맥락 조건도 참(메뉴·도구 단추·단축키).</summary>
+    function IsAvailable: Boolean;
     /// <summary>툴팁·메뉴에 표시하고 단축키 조회에 쓰는 주 단축키 문자열.</summary>
     /// <remarks>주의: 이 값만 바꾸면 매니저가 이미 등록한 VCL 액션은 기존 키를 유지한다.</remarks>
     property Shortcut: string read FShortcut write FShortcut;
@@ -400,12 +411,17 @@ function FindCommand(const AId: string): TCommand;
 function CommandIds: TArray<string>;
 
 { Run a command: AArgsJson an object ('' for none). The result as JSON
-  ('null' when it set none). ECommandError: no such command, not enabled,
+  ('null' when it set none). ECommandError: no such command, not enabled (no arguments: not available, its
+  ContextPredicate asked too),
   arguments that are not an object, or what the handler raised. }
 function ExecuteCommand(const AId: string; const AArgsJson: string = ''): string;
 { Told each command's id as ExecuteCommand runs it (after its checks, before its handler) - a menu, a key, a tool
   button and the open API all run commands through it. nil: no one told. }
 procedure SetCommandRunObserver(const AObserver: TProc<string>);
+{ The screen's context of every command by its id (an IDE's table: what each needs, asked of its state): True
+  when the command can be picked now. Asked by TCommand.IsAvailable with the command's own ContextPredicate -
+  it outlives a command registered again under the same id. nil: no one asked. }
+procedure SetCommandContext(const AContext: TFunc<string, Boolean>);
 
 { The command whose shortcut is AShortcut ('Ctrl+S', any case), or nil. }
 function CommandForShortcut(const AShortcut: string): TCommand;
@@ -520,6 +536,20 @@ end;
 function TCommand.IsEnabled: Boolean;
 begin
   Result := FEnabled and (not Assigned(FEnabledPredicate) or FEnabledPredicate());
+end;
+
+var
+  GCommandContext: TFunc<string, Boolean>;
+
+procedure SetCommandContext(const AContext: TFunc<string, Boolean>);
+begin
+  GCommandContext := AContext;
+end;
+
+function TCommand.IsAvailable: Boolean;
+begin
+  Result := IsEnabled and (not Assigned(FContextPredicate) or FContextPredicate()) and
+    (not Assigned(GCommandContext) or GCommandContext(Name));
 end;
 
 procedure TCommand.SetChecked(AValue: Boolean);
@@ -891,7 +921,8 @@ begin
   var Command := FindCommand(AId);
   if Command = nil then
     raise ECommandError.CreateFmt('no command "%s"', [AId]);
-  if not Command.IsEnabled then
+  { without arguments the call is the screen's (a menu, a key, a tool button): its context asked too }
+  if not (if Trim(AArgsJson) = '' then Command.IsAvailable else Command.IsEnabled) then
     raise ECommandError.CreateFmt('the command "%s" cannot run now', [AId]);
   var Call := TCommandCall.Create;
   try

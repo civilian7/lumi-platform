@@ -613,6 +613,13 @@ type
     function WhereFrames(const AProgram: string; const AFrames: TArray<string>): TArray<string>;
     procedure LeakNodeDblClick(ANode: TTreeNode);
     procedure UpdateStatus(Sender: TObject);
+    { the screen's context a command needs (gen-ide-menus.py's when column, its CONDITIONS): AWhen's now }
+    function ContextOf(const AWhen: string): Boolean;
+    { a main menu about to open: its items greyed as their commands are available now }
+    procedure MainMenuPopup(Sender: TObject);
+    { the tool bar's buttons and the menus' items greyed as their commands are available now (the status timer's
+      tick: the bar greys a menu whose items all are, before it opens) }
+    procedure RefreshCommandStates;
     { a development tool's tabs: flat and low (SC's default is a business application's) }
     procedure ApplyTabLook(AParent: TWinControl);
     { the IDE's open API: commands with arguments, for other programs (Vcl.CommandServer) }
@@ -1109,7 +1116,7 @@ implementation
 uses
   { first: its names (TStyleSheet ...) do not hide Vcl.Styles' }
   Vcl.Style,
-  System.IOUtils, System.Math, System.TypInfo, System.Masks, Win32.System.Threading, Win32.System.Memory,
+  System.IOUtils, System.Math, System.TypInfo, System.Masks, System.Generics.Collections, Win32.System.Threading, Win32.System.Memory,
   Win32.UI.Shell, Win32.System.Ole, Vcl.Base.Dialogs, Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipbrd, Vcl.FormFile, Vcl.CommandServer, Vcl.Events,
   Vcl.TabStyleRenderer, Vcl.Controls, Vcl.Dock.Types, Vcl.Buttons, Vcl.Samples.Spin, Vcl.Labels, Insight.Lexer, Vcl.Inspector.Rtti, System.Lang,
   Vcl.Themes, Vcl.Direct2D, Vcl.InputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
@@ -1118,6 +1125,25 @@ uses
   Net.Http.Fluent, Vcl.Shell.DragFiles, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
   IdeDesignArea, LumiProjectFile;
 {$ENDREGION}
+
+type
+  { what the conditions read of the screen, read once for a menu's or the tool bar's many commands (one call:
+    read again each time - a command right after the one that opened the project sees it) }
+  TContextShot = record
+    Design: TDesign;
+    Code: TCodeEditor;
+    Debug, Paused, ProgramRunning: Boolean;
+    { the project's files looked for only when a condition asks (a folder listing) }
+    ProjectKnown, Project: Boolean;
+  end;
+
+var
+  { a command's when (gen-ide-menus.py) by its id }
+  GCommandWhen: TDictionary<string, string>;
+  { > 0: a menu's or the tool bar's commands asked together, GContextShot read once for them }
+  GContextBatch: Integer;
+  GContextShot: TContextShot;
+  GContextShotValid: Boolean;
 
 function RunToEnd(const AProgram: string; const AArguments: array of string; out AOutput: string;
   const AFolder: string; AWithErrors: Boolean): Integer;
@@ -1372,6 +1398,17 @@ begin
   Router := TCommandRouter.Create;
   { every menu or tool command run (menu, key, tool button, open API - the router's and the modules' alike): the
     action.executed event. Before: only the router's told it, and a module's command from the menu ran unseen }
+  { what each menu and tool command needs of the screen (the table's when), asked as a menu opens, on the tool bar's
+    tick, for a key and for a call without arguments }
+  for var Entry in MenuEntries do
+    if Entry.When <> '' then
+      GCommandWhen.AddOrSetValue(Entry.Id, Entry.When);
+  SetCommandContext(
+    function(AId: string): Boolean
+    begin
+      var When: string;
+      Result := not GCommandWhen.TryGetValue(AId, When) or ContextOf(When);
+    end);
   SetCommandRunObserver(
     procedure(AId: string)
     begin
@@ -3054,9 +3091,123 @@ begin
     Result := 'ANSI ' + IntToStr(AEncoding.CodePage);
 end;
 
+function TIdeShell.ContextOf(const AWhen: string): Boolean;
+begin
+  if (GContextBatch = 0) or not GContextShotValid then
+  begin
+    GContextShot := Default(TContextShot);
+    GContextShot.Design := FormDesigner.ActiveDesign;
+    { the code in front: not the unit under its form }
+    if not Assigned(GContextShot.Design) then
+      GContextShot.Code := ActiveEditor;
+    GContextShot.Debug := Debugging.DebugRunning;
+    GContextShot.Paused := GContextShot.Debug and Debugging.DebugPaused;
+    GContextShot.ProgramRunning := Assigned(Runner.Running) and Runner.Running.Running;
+    GContextShotValid := GContextBatch > 0;
+  end;
+
+  var Design := GContextShot.Design;
+  var Code := GContextShot.Code;
+  var Selected := Assigned(Design) and (Design.Designer.SelectionCount > 0);
+  var Busy := GContextShot.Debug or GContextShot.ProgramRunning;
+  var Project := False;
+  if (AWhen = 'project') or (AWhen = 'idle') or (AWhen = 'runnable') then
+  begin
+    if not GContextShot.ProjectKnown then
+    begin
+      GContextShot.Project := ProjectArea.HasProject;
+      GContextShot.ProjectKnown := True;
+    end;
+    Project := GContextShot.Project;
+  end;
+
+  if AWhen = 'pages' then
+    Result := Assigned(Tabs.ActivePage)
+  else if AWhen = 'file' then
+    Result := Assigned(Design) or Assigned(Code)
+  else if AWhen = 'modified' then
+    Result := (Assigned(Design) and Design.Modified) or (Assigned(Code) and Code.Modified)
+  else if AWhen = 'code' then
+    Result := Assigned(Code)
+  else if AWhen = 'writable' then
+    Result := Assigned(Code) and not Code.ReadOnly
+  else if AWhen = 'design' then
+    Result := Assigned(Design)
+  else if AWhen = 'designSelection' then
+    Result := Selected
+  else if AWhen = 'codeOrDesign' then
+    Result := Assigned(Design) or Assigned(Code)
+  else if AWhen = 'undo' then
+    Result := if Assigned(Design) then Assigned(Design.UndoTexts) and (Design.UndoTexts.Count > 0)
+      else Assigned(Code) and Code.CanUndo
+  else if AWhen = 'redo' then
+    Result := if Assigned(Design) then Assigned(Design.RedoTexts) and (Design.RedoTexts.Count > 0)
+      else Assigned(Code) and Code.CanRedo
+  else if AWhen = 'cut' then
+    Result := Selected or (Assigned(Code) and not Code.ReadOnly and Code.SelectionAvailable)
+  else if AWhen = 'copy' then
+    Result := Selected or (Assigned(Code) and Code.SelectionAvailable)
+  else if AWhen = 'paste' then
+    Result := Assigned(Design) or (Assigned(Code) and not Code.ReadOnly)
+  else if AWhen = 'project' then
+    Result := Project
+  else if AWhen = 'group' then
+    Result := ProjectArea.GroupFile <> ''
+  else if AWhen = 'idle' then
+    Result := Project and not Busy
+  else if AWhen = 'groupIdle' then
+    Result := (ProjectArea.GroupFile <> '') and not Busy
+  else if AWhen = 'runnable' then
+    Result := Project and (not Busy or GContextShot.Paused)
+  else if AWhen = 'notDebugging' then
+    Result := not GContextShot.Debug
+  else if AWhen = 'debugging' then
+    Result := GContextShot.Debug
+  else if AWhen = 'running' then
+    Result := GContextShot.Debug and not GContextShot.Paused
+  else if AWhen = 'paused' then
+    Result := GContextShot.Paused
+  else if AWhen = 'stoppable' then
+    Result := Busy
+  else if AWhen = 'messages' then
+    Result := Length(MessageArea.ErrorRows) > 0
+  else
+    { a condition this shell does not know: gen-ide-menus.py's CONDITIONS and this list go together }
+    raise EArgumentException.Create($'no context "{AWhen}"');
+end;
+
+procedure TIdeShell.MainMenuPopup(Sender: TObject);
+begin
+  { the Window menu's open windows (made as it opens) }
+  if Sender = WindowMenuItem then
+    WindowMenuPopup(Sender);
+
+  Inc(GContextBatch);
+  try
+    RefreshIdeMenu(Sender as TMenuItem);
+  finally
+    Dec(GContextBatch);
+    GContextShotValid := False;
+  end;
+end;
+
+procedure TIdeShell.RefreshCommandStates;
+begin
+  Inc(GContextBatch);
+  try
+    RefreshIdeToolBar(Tools);
+    for var Index := 0 to Menu.Items.Count - 1 do
+      RefreshIdeMenu(Menu.Items[Index]);
+  finally
+    Dec(GContextBatch);
+    GContextShotValid := False;
+  end;
+end;
+
 procedure TIdeShell.UpdateStatus(Sender: TObject);
 begin
   Runner.WatchProgram;
+  RefreshCommandStates;
   { Autorecover: the unsaved edits kept every few minutes (not in a test run: the user's folder) }
   if Options.AutoRecover and not Vcl.Base.Forms.Application.Unattended then
   begin
@@ -3199,8 +3350,9 @@ begin
     ReopenMenuItem.OnPopup := ReopenMenuPopup;
   if Assigned(FavoriteMenuItem) then
     FavoriteMenuItem.OnPopup := FavoriteMenuPopup;
-  if Assigned(WindowMenuItem) then
-    WindowMenuItem.OnPopup := WindowMenuPopup;
+  { every top menu: its items greyed as it opens (the Window menu's own items made first, MainMenuPopup) }
+  for var Index := 0 to Menu.Items.Count - 1 do
+    Menu.Items[Index].OnPopup := MainMenuPopup;
   { the plugins' items (menu.addItem) }
   if Assigned(UiApi) then
     UiApi.AddMenuItems;
@@ -5936,6 +6088,7 @@ end;
 destructor TIdeShell.Destroy;
 begin
   SetCommandRunObserver(nil);
+  SetCommandContext(nil);
   StatusTimer.Enabled := False;
   Runner.ResetProgram;
   FreeAndNil(Runner.Running);
@@ -6276,7 +6429,7 @@ begin
       var Item := if Assigned(Parent) then Parent.AddItem(Command.Caption, MenuClickOf(Command.Name), Command.Shortcut,
         IconOfCommand(Command.Name))
         else APopup.AddItem(Command.Caption, MenuClickOf(Command.Name), Command.Shortcut, IconOfCommand(Command.Name));
-      Item.Enabled := Command.IsEnabled;
+      Item.Enabled := Command.IsAvailable;
     end;
 end;
 
@@ -14697,5 +14850,9 @@ end;
 
 initialization
   RegisterProjectIcons;
+  GCommandWhen := TDictionary<string, string>.Create;
+
+finalization
+  FreeAndNil(GCommandWhen);
 
 end.

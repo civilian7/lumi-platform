@@ -1,4 +1,4 @@
-program lumi;
+﻿program lumi;
 
 (* Platform build tool. Everything a person or an AI does with a project goes
   through here, from the command line:
@@ -956,15 +956,53 @@ begin
   Result := True;
 end;
 
-{ zlib's CRC-32 (.gnu_debuglink's check of its debug file) }
+var
+  { CRC-32's tables, eight bytes a step (slicing-by-8): the table of a byte and of it followed by 1..7 zero bytes }
+  Crc32Tables: array[0..7, 0..255] of Cardinal;
+  Crc32TablesMade: Boolean;
+
+procedure MakeCrc32Tables;
+begin
+  for var Value := 0 to 255 do
+  begin
+    var Crc := Cardinal(Value);
+    for var Bit := 0 to 7 do
+      Crc := if Crc and 1 <> 0 then (Crc shr 1) xor $EDB88320 else Crc shr 1;
+    Crc32Tables[0, Value] := Crc;
+  end;
+  for var Value := 0 to 255 do
+    for var Slice := 1 to 7 do
+      Crc32Tables[Slice, Value] := (Crc32Tables[Slice - 1, Value] shr 8) xor
+        Crc32Tables[0, Crc32Tables[Slice - 1, Value] and $FF];
+  Crc32TablesMade := True;
+end;
+
+{ zlib's CRC-32 (.gnu_debuglink's check of its debug file; a 50 MB one bit by bit took 2 s of every build) }
 function Crc32Of(const ABytes: TBytes): Cardinal;
 begin
+  if not Crc32TablesMade then
+    MakeCrc32Tables;
+
   Result := $FFFFFFFF;
-  for var Index := 0 to High(ABytes) do
+  var Index := 0;
+  var Last := Length(ABytes);
+  while Index + 8 <= Last do
   begin
-    Result := Result xor ABytes[Index];
-    for var Bit := 0 to 7 do
-      Result := if Result and 1 <> 0 then (Result shr 1) xor $EDB88320 else Result shr 1;
+    var Low := Result xor (Cardinal(ABytes[Index]) or (Cardinal(ABytes[Index + 1]) shl 8) or
+      (Cardinal(ABytes[Index + 2]) shl 16) or (Cardinal(ABytes[Index + 3]) shl 24));
+    var High_ := Cardinal(ABytes[Index + 4]) or (Cardinal(ABytes[Index + 5]) shl 8) or
+      (Cardinal(ABytes[Index + 6]) shl 16) or (Cardinal(ABytes[Index + 7]) shl 24);
+    Result := Crc32Tables[7, Low and $FF] xor Crc32Tables[6, (Low shr 8) and $FF] xor
+      Crc32Tables[5, (Low shr 16) and $FF] xor Crc32Tables[4, Low shr 24] xor
+      Crc32Tables[3, High_ and $FF] xor Crc32Tables[2, (High_ shr 8) and $FF] xor
+      Crc32Tables[1, (High_ shr 16) and $FF] xor Crc32Tables[0, High_ shr 24];
+    Inc(Index, 8);
+  end;
+
+  while Index < Last do
+  begin
+    Result := (Result shr 8) xor Crc32Tables[0, (Result xor ABytes[Index]) and $FF];
+    Inc(Index);
   end;
   Result := not Result;
 end;

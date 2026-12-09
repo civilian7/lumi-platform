@@ -1,4 +1,4 @@
-param(
+﻿param(
   # the program to build: lumiStudio by default, or an SC pilot (tests\sc\PilotDemo*.fpr)
   [string]$Program,
   # where the units and the program go (lumiStudio: lib\win64\studio, then bin\lumiStudio.exe)
@@ -82,14 +82,17 @@ if ($Packages) {
     @{ Name = 'idectrls'; File = 'source\ide\controls\idectrls.fpk'; Base = '160000000' })
   # the contained units in one compiler run, then each package: separate runs rebuild a shared unit
   # after another was compiled against it (docs\compiler-backlog.md)
-  $contained = foreach ($p in $studioPackages) {
+  foreach ($p in $studioPackages) {
     $text = Get-Content (Join-Path $Root $p.File) -Raw
-    [regex]::Matches([regex]::Match($text, 'contains([\s\S]*?);').Groups[1].Value, '([\w.]+)') | ForEach-Object { $_.Groups[1].Value }
+    $p.Contains = @([regex]::Matches([regex]::Match($text, 'contains([\s\S]*?);').Groups[1].Value, '([\w.]+)') | ForEach-Object { $_.Groups[1].Value })
   }
+  $contained = $studioPackages | ForEach-Object { $_.Contains }
+  # written when it changes: written again, it is compiled again
   $driver = Join-Path $Out 'studio_all.pas'
-  Set-Content $driver "unit studio_all;`n`ninterface`n`nuses`n$(($contained | ForEach-Object { "  $_" }) -join ",`n");`n`nimplementation`n`nend." -Encoding utf8
+  $driverText = "unit studio_all;`n`ninterface`n`nuses`n$(($contained | ForEach-Object { "  $_" }) -join ",`n");`n`nimplementation`n`nend."
+  if (-not (Test-Path $driver) -or ((Get-Content $driver -Raw).TrimEnd() -ne $driverText)) { Set-Content $driver $driverText -Encoding utf8 }
   $steps = @(, @{ What = 'units'; Args = @($driver) })
-  $steps += $studioPackages | ForEach-Object { @{ What = $_.Name; Args = @("-WB$($_.Base)", (Join-Path $Root $_.File)) } }
+  $steps += $studioPackages | ForEach-Object { @{ What = $_.Name; Args = @("-WB$($_.Base)", (Join-Path $Root $_.File)); Package = $_ } }
   # the program: DWARF line information in lumiStudio.dbg (linked by .gnu_debuglink) and the line-info reader (-gl),
   # so the error window's call stack is file, line and routine. Not the SC packages: with -gw they do not link
   # (FPC_THREADVAR_RELOCATE undefined - docs\compiler-backlog.md)
@@ -97,6 +100,19 @@ if ($Packages) {
   $log = @()
   foreach ($step in $steps) {
     $stepStarted = Get-Date
+    # a package not linked again when it is newer than its .fpk and its units (the units step made them)
+    if ($step.Package) {
+      $fpl = Get-Item (Join-Path $Out "$($step.What).fpl") -ErrorAction SilentlyContinue
+      $inputs = @(Get-Item (Join-Path $Root $step.Package.File)) + @($step.Package.Contains | ForEach-Object { Get-Item (Join-Path $Out "$_.ppu") -ErrorAction SilentlyContinue })
+      if ($fpl -and ($inputs.Count -eq $step.Package.Contains.Count + 1) -and
+          -not ($inputs | Where-Object { $_.LastWriteTimeUtc -gt $fpl.LastWriteTimeUtc })) {
+        if ($env:LUMI_BUILD_TIMES) { Write-Host "  [$($step.What)] up to date" }
+        continue
+      }
+    }
+    # LUMI_BUILD_ARGS=<folder>: each step's compiler arguments in <folder>\<step>.args (one a line), to run it again
+    # by hand (a profiler, another compiler)
+    if ($env:LUMI_BUILD_ARGS) { (@($common) + @($step.Args)) | Set-Content (Join-Path $env:LUMI_BUILD_ARGS "$($step.What).args") -Encoding utf8 }
     $log = & $Ppc @common @($step.Args) 2>&1 | ForEach-Object { "$_" }
     # LUMI_BUILD_TIMES=1: each step's time
     if ($env:LUMI_BUILD_TIMES) { Write-Host ("  [{0}] {1:N1} s" -f $step.What, ((Get-Date) - $stepStarted).TotalSeconds) }
@@ -123,6 +139,20 @@ if ($env:LUMI_BUILD_TIMES) { Write-Host ("  [dbg slim] {0:N1} s" -f ((Get-Date) 
 
 # the run-time data beside a program: SC's text (lang\<code>.lang + lang\ui\<code>.lang), the IDE's,
 # the editor's syntax definitions
+
+# a folder's files copied where they are missing or differ (size, time): copying all of them each build took
+# longer than the compiler with nothing to compile
+function Copy-Changed([string]$From, [string]$To) {
+  $fromRoot = (Get-Item $From).FullName.TrimEnd('\')
+  foreach ($file in Get-ChildItem $fromRoot -Recurse -File) {
+    $target = Join-Path $To $file.FullName.Substring($fromRoot.Length + 1)
+    $there = Get-Item -LiteralPath $target -ErrorAction SilentlyContinue
+    if ($there -and ($there.Length -eq $file.Length) -and ($there.LastWriteTimeUtc -eq $file.LastWriteTimeUtc)) { continue }
+    New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
+    Copy-Item -LiteralPath $file.FullName $target -Force
+  }
+}
+
 function Install-RuntimeData([string]$Dir) {
   $langOut = Join-Path $Dir 'data\lang'
   New-Item -ItemType Directory -Force $langOut | Out-Null
@@ -143,7 +173,7 @@ function Install-RuntimeData([string]$Dir) {
   $highlighters = Join-Path $Dir 'Highlighters'
   # kept up to date (a new syntax definition, Lumi Form.json, has to reach a folder made before it)
   New-Item -ItemType Directory -Force $highlighters | Out-Null
-  Copy-Item (Join-Path $Root 'source\vcl\TextEditor\Highlighters\*') $highlighters -Recurse -Force
+  Copy-Changed (Join-Path $Root 'source\vcl\TextEditor\Highlighters') $highlighters
 }
 
 if ($Studio) {
@@ -160,13 +190,19 @@ if ($Studio) {
     # the self-test's package for Component > Install Packages (tests\designpkg): built into out\designpkg,
     # never into bin (it is installed from there and removed again)
     $testPkg = Join-Path $Root 'out\designpkg'
-    if (Test-Path $testPkg) { Remove-Item $testPkg -Recurse -Force }
-    New-Item -ItemType Directory -Force $testPkg | Out-Null
-    $pkgArgs = @('-n', "@$(Join-Path $lib 'base.cfg')", "@$(Join-Path $Root 'platform.cfg')", "@$(Join-Path $lib 'packages.cfg')",
-      "-Fu$(Join-Path $Root 'tests\designpkg')", "-Fu$lib", "-Fi$(Join-Path $Root 'source')", "-FU$testPkg", "-FE$testPkg", '-vq')
-    $pkgLog = @(& $Ppc @pkgArgs (Join-Path $Root 'tests\designpkg\CheckLamp.pas') 2>&1) +
-      @(& $Ppc @pkgArgs '-WB170000000' '-Xg' (Join-Path $Root 'tests\designpkg\checkpkg.fpk') 2>&1)
-    if ($pkgLog | Select-String -Pattern '(Error|Fatal):') { $pkgLog | Select-String -Pattern '(Error|Fatal):' | Select-Object -First 5 | ForEach-Object { "designpkg: $($_.Line)" } }
+    # made again only when its sources, the platform's packages under it or the compiler are newer than it
+    $testFpl = Get-Item (Join-Path $testPkg 'checkpkg.fpl') -ErrorAction SilentlyContinue
+    $newest = @(Get-ChildItem (Join-Path $Root 'tests\designpkg') -File) + @(Get-ChildItem (Join-Path $lib '*.fpl')) + @($PpcFile) |
+      Sort-Object LastWriteTimeUtc | Select-Object -Last 1
+    if (-not $testFpl -or ($newest.LastWriteTimeUtc -gt $testFpl.LastWriteTimeUtc)) {
+      if (Test-Path $testPkg) { Remove-Item $testPkg -Recurse -Force }
+      New-Item -ItemType Directory -Force $testPkg | Out-Null
+      $pkgArgs = @('-n', "@$(Join-Path $lib 'base.cfg')", "@$(Join-Path $Root 'platform.cfg')", "@$(Join-Path $lib 'packages.cfg')",
+        "-Fu$(Join-Path $Root 'tests\designpkg')", "-Fu$lib", "-Fi$(Join-Path $Root 'source')", "-FU$testPkg", "-FE$testPkg", '-vq')
+      $pkgLog = @(& $Ppc @pkgArgs (Join-Path $Root 'tests\designpkg\CheckLamp.pas') 2>&1) +
+        @(& $Ppc @pkgArgs '-WB170000000' '-Xg' (Join-Path $Root 'tests\designpkg\checkpkg.fpk') 2>&1)
+      if ($pkgLog | Select-String -Pattern '(Error|Fatal):') { $pkgLog | Select-String -Pattern '(Error|Fatal):' | Select-Object -First 5 | ForEach-Object { "designpkg: $($_.Line)" } }
+    }
   }
   Copy-Item (Join-Path $Root 'third_party\win64\*.dll') $Bin -Force
   Install-RuntimeData $Bin

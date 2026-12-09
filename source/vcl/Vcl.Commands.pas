@@ -403,6 +403,9 @@ function CommandIds: TArray<string>;
   ('null' when it set none). ECommandError: no such command, not enabled,
   arguments that are not an object, or what the handler raised. }
 function ExecuteCommand(const AId: string; const AArgsJson: string = ''): string;
+{ Told each command's id as ExecuteCommand runs it (after its checks, before its handler) - a menu, a key, a tool
+  button and the open API all run commands through it. nil: no one told. }
+procedure SetCommandRunObserver(const AObserver: TProc<string>);
 
 { The command whose shortcut is AShortcut ('Ctrl+S', any case), or nil. }
 function CommandForShortcut(const AShortcut: string): TCommand;
@@ -875,6 +878,14 @@ begin
     Result := Result + [GCommands[Index]];
 end;
 
+var
+  GCommandRunObserver: TProc<string>;
+
+procedure SetCommandRunObserver(const AObserver: TProc<string>);
+begin
+  GCommandRunObserver := AObserver;
+end;
+
 function ExecuteCommand(const AId, AArgsJson: string): string;
 begin
   var Command := FindCommand(AId);
@@ -891,6 +902,8 @@ begin
         raise ECommandError.CreateFmt('%s: the arguments are not a JSON object', [AId]);
     end;
     Call.FResult := Null;
+    if Assigned(GCommandRunObserver) then
+      GCommandRunObserver(AId);
     try
       if Assigned(Command.Handler) then
         Command.Handler(Call)

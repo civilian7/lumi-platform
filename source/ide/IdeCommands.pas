@@ -17,7 +17,6 @@ type
   TCommandRouter = class
   private
     FActions: TDictionary<string, TCommandAction>;
-    FOnRun: TCommandRoute;
   public
     constructor Create;
     destructor Destroy; override;
@@ -27,14 +26,10 @@ type
     { each of AIds runs ARoute with its own id }
     procedure Route(const AIds: array of string; const ARoute: TCommandRoute); overload;
 
-    { what AId runs (OnRun told first); nil: nothing routed }
+    { what AId runs; nil: nothing routed }
     function ActionFor(const AId: string): TCommandAction;
     { the ids routed, sorted }
     function Ids: TArray<string>;
-
-    { told each command's id as it runs, from a menu, a key, a tool button or the open API (the action.executed
-      event) }
-    property OnRun: TCommandRoute read FOnRun write FOnRun;
   end;
 
 implementation
@@ -76,25 +71,10 @@ begin
     Route(Id, BoundRoute(ARoute, Id));
 end;
 
-{ the action with the router's OnRun in front (OnRun read when it runs: set after the menus are bound) }
-function TellingAction(ARouter: TCommandRouter; const AId: string; const AAction: TCommandAction): TCommandAction;
-begin
-  Result :=
-    procedure
-    begin
-      if Assigned(ARouter.OnRun) then
-        ARouter.OnRun(AId);
-
-      AAction();
-    end;
-end;
-
 function TCommandRouter.ActionFor(const AId: string): TCommandAction;
 begin
   if not FActions.TryGetValue(AId, Result) then
     Exit(nil);
-
-  Result := TellingAction(Self, AId, Result);
 end;
 
 function TCommandRouter.Ids: TArray<string>;

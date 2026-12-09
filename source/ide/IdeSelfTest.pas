@@ -2365,7 +2365,16 @@ begin
     { Next / Previous Change: the changed block found, none past it }
     ShapesEditor.Text := 'a' + sLineBreak + 'b' + sLineBreak + 'c' + sLineBreak + 'd' + sLineBreak + 'e' + sLineBreak + 'f';
     ExecuteCommand('editor.replaceRange', '{' + PathJson + ',"startLine":5,"startColumn":1,"endLine":5,"endColumn":2,"text":"E"}');
+    var SeqBeforeNext := LastEventSeq;
     var NextFound := ExecuteCommand('editor.nextChange', '{' + PathJson + ',"line":1}');
+    { a module's command (not the router's) tells action.executed too: from the menu it ran unseen }
+    var NextEvents := EventsSince(SeqBeforeNext, 'action.executed');
+    { an open API query (not a menu or tool command): no action.executed }
+    var SeqBeforeQuery := LastEventSeq;
+    ExecuteCommand('menu.items', '{"menu":"file"}');
+    var QueryEvents := EventsSince(SeqBeforeQuery, 'action.executed');
+    Check('module command: action.executed', NextEvents.Contains('"command":"editor.nextChange"') and
+      not QueryEvents.Contains('menu.items'), NextEvents + ' / ' + QueryEvents);
     var NextNone := ExecuteCommand('editor.nextChange', '{' + PathJson + '}');
     var PreviousFound := ExecuteCommand('editor.previousChange', '{' + PathJson + ',"line":6}');
     ShapesEditor.Text := AlignBefore;

@@ -1032,6 +1032,7 @@ function ConstParameterList(const AHeader: string): string;
 function IsTypeOrDescendant(const AContext: TCodeContext; const ATypeName, AOwner: string): Boolean;
 function ChainBefore(const ALine: string; AStop: Integer): string;
 function ToolButtonHandler(const AAction: TProc): TNotifyEvent;
+function IsActionCommand(const AId: string): Boolean;
 { an IDE event (Vcl.Events) with its data as name, value pairs: EmitEvent('module.saved', ['path', FileName]) }
 procedure EmitEvent(const AName: string; const APairs: array of const);
 function ClickWith(const AValue: string; const AAction: TProc<string>): TMenuClickEvent;
@@ -1369,7 +1370,14 @@ begin
   Tools.Align := alTop;
   Tools.Top := Menu.Top + Menu.Height;
   Router := TCommandRouter.Create;
-  Router.OnRun := procedure(const AId: string) begin EmitEvent('action.executed', ['command', AId]); end;
+  { every menu or tool command run (menu, key, tool button, open API - the router's and the modules' alike): the
+    action.executed event. Before: only the router's told it, and a module's command from the menu ran unseen }
+  SetCommandRunObserver(
+    procedure(AId: string)
+    begin
+      if IsActionCommand(AId) then
+        EmitEvent('action.executed', ['command', AId]);
+    end);
   BindCommands;
   { every menu command into the command registry (the IDE's open API) }
   RegisterIdeCommands(ActionFor, procedure(const ATitle: string) begin Log(SRes(@SLogNotYet, [ATitle])); end, Self);
@@ -2076,6 +2084,21 @@ begin
   finally
     Data.Free;
   end;
+end;
+
+{ a command of the menus or the tool bar (an action a user picks), not one only the open API calls (menu.hot,
+  ide.openFile): action.executed is told for these }
+function IsActionCommand(const AId: string): Boolean;
+begin
+  for var Entry in MenuEntries do
+    if Entry.Id = AId then
+      Exit(True);
+
+  for var Tool in ToolEntries do
+    if Tool.Id = AId then
+      Exit(True);
+
+  Result := False;
 end;
 
 function ToolButtonHandler(const AAction: TProc): TNotifyEvent;
@@ -5912,6 +5935,7 @@ end;
 
 destructor TIdeShell.Destroy;
 begin
+  SetCommandRunObserver(nil);
   StatusTimer.Enabled := False;
   Runner.ResetProgram;
   FreeAndNil(Runner.Running);

@@ -16,7 +16,7 @@ programs run from while they are developed). An application ships one only if a 
 | win64\libssl-3-x64.dll, win64\libcrypto-3-x64.dll | libpq.dll (OpenSSL 3.6.5) | dbsql | vcpkg openssl:x64-windows (libpq's dependency), copied by build.ps1 |
 | win64\lumimysql.dll | the Data.Sql driver for MySQL / MariaDB | dbsql | third_party\src\db\mysql, built by build.ps1 |
 | win64\libmariadb.dll | lumimysql.dll (MariaDB Connector/C 3.4.11, Schannel) | dbsql | third_party\src\db\mysql\third_party\mariadb-connector-c (prebuilt, from MariaDB's MSI), copied by build.ps1 |
-| win64\caching_sha2_password.dll, win64\sha256_password.dll, win64\client_ed25519.dll, win64\parsec.dll | libmariadb.dll's authentication plugins (loaded from the folder of libmariadb.dll - lumimysql gives it as MYSQL_PLUGIN_DIR; MySQL 8.0+ needs caching_sha2_password; tests\db\mysql_plugin_dir.py) | dbsql | the same Connector/C folder (lib\plugin), copied by build.ps1 |
+| win64\caching_sha2_password.dll | libmariadb.dll's authentication plugin for MySQL 8.0+'s default authentication (loaded from the folder of libmariadb.dll - lumimysql gives it as MYSQL_PLUGIN_DIR; tests\db\mysql_plugin_dir.py). The other plugins (sha256_password, MariaDB's client_ed25519 and parsec) are not shipped: an account using one of them cannot connect | dbsql | the same Connector/C folder (lib\plugin), copied by build.ps1 |
 | win64\lumioracle.dll | the Data.Sql driver for Oracle | dbsql | third_party\src\db\oracle, built by build.ps1 |
 | win64\lumiodbc.dll | the Data.Sql driver for ODBC (SQL Server and any ODBC data source) | dbsql | third_party\src\db\odbc, built by build.ps1 |
 

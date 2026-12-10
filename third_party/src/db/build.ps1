@@ -85,7 +85,8 @@ function Get-RuntimeDlls($name, $libpqRoot) {
             $lib = Join-Path $Here 'mysql\third_party\mariadb-connector-c\x64\lib'
             Join-Path $lib 'libmariadb.dll'
             # authentication plugins: beside libmariadb.dll (lumimysql gives that folder as MYSQL_PLUGIN_DIR)
-            'caching_sha2_password.dll', 'sha256_password.dll', 'client_ed25519.dll', 'parsec.dll' |
+            # only MySQL 8.0+'s default one: sha256_password, client_ed25519 (MariaDB ed25519) and parsec are left out
+            'caching_sha2_password.dll' |
                 ForEach-Object { Join-Path $lib "plugin\$_" }
         }
         default { @() }

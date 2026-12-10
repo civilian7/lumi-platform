@@ -37,6 +37,6 @@ target_include_directories(lumimysql PRIVATE "${MARIADB_DIR}/include")
 target_link_libraries(lumimysql PRIVATE "${MARIADB_DIR}/lib/libmariadb.lib")
 target_compile_definitions(lumimysql PRIVATE SC_MYSQL_EXPORTS)
 
-# At run time libmariadb.dll (Schannel, no OpenSSL) and its authentication plugins (lib/plugin: caching_sha2_password,
-# sha256_password, client_ed25519, parsec) go beside lumimysql.dll - without caching_sha2_password a MySQL 8.0+ server's
-# default authentication fails with "Plugin ... could not be loaded". ..\build.ps1 copies them.
+# At run time libmariadb.dll (Schannel, no OpenSSL) and the authentication plugin caching_sha2_password (lib/plugin)
+# go beside lumimysql.dll - without it a MySQL 8.0+ server's default authentication fails with "Plugin ... could not be
+# loaded". The other plugins (sha256_password, client_ed25519, parsec) are not shipped. ..\build.ps1 copies them.

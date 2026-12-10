@@ -27,7 +27,7 @@ The open-source software in lumiStudio and its licenses. The full texts are besi
 | [MeCab (mecab-ko-msvc)](https://github.com/Pusnow/mecab-ko-msvc) | mecab-ko-msvc | GPL OR LGPL-2.1 OR BSD-3-Clause (BSD-3-Clause) | lumisqlite.dll | mecab.txt |
 | [libpq (PostgreSQL)](https://www.postgresql.org) | 18.4 | PostgreSQL | libpq.dll | libpq.txt |
 | [OpenSSL](https://www.openssl.org) | 3.6.5 | Apache-2.0 | libssl-3-x64.dll, libcrypto-3-x64.dll | openssl.txt |
-| [MariaDB Connector/C](https://github.com/mariadb-corporation/mariadb-connector-c) | 3.4.11 | LGPL-2.1 | libmariadb.dll, caching_sha2_password.dll, sha256_password.dll, client_ed25519.dll, parsec.dll | mariadb-connector-c.txt |
+| [MariaDB Connector/C](https://github.com/mariadb-corporation/mariadb-connector-c) | 3.4.11 | LGPL-2.1 | libmariadb.dll, caching_sha2_password.dll | mariadb-connector-c.txt |
 
 ## Rust crates
 

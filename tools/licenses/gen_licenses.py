@@ -85,7 +85,7 @@ FIXED = [
     ('OpenSSL', '3.6.5', 'Apache-2.0', 'libssl-3-x64.dll, libcrypto-3-x64.dll', 'openssl.txt',
      'https://www.openssl.org', DB / 'pgsql' / 'LICENSE-openssl.txt'),
     ('MariaDB Connector/C', '3.4.11', 'LGPL-2.1',
-     'libmariadb.dll, caching_sha2_password.dll, sha256_password.dll, client_ed25519.dll, parsec.dll',
+     'libmariadb.dll, caching_sha2_password.dll',
      'mariadb-connector-c.txt', 'https://github.com/mariadb-corporation/mariadb-connector-c',
      DB / 'mysql' / 'third_party' / 'mariadb-connector-c' / 'COPYING.LIB'),
 ]

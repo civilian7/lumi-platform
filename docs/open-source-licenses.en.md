@@ -19,212 +19,238 @@ The open-source software in lumiStudio and its licenses. The full texts are in t
 | [RapidJSON (in ThorVG's Lottie loader)](https://rapidjson.org) | ThorVG 1.0.7 | MIT | sc_thorvg.dll | licenses\rapidjson.txt |
 | [ELK Layered port (merman-elk-layered)](https://github.com/Latias94/merman) | 0.8.0 | EPL-2.0 | sc_mermaid.dll | licenses\elk-EPL-2.0.txt |
 | [KaTeX fonts (ratex-katex-fonts)](https://github.com/KaTeX/katex-fonts) | 0.1.14 | OFL-1.1 | sc_mermaid.dll | licenses\katex-fonts-OFL.txt |
+| [RataShell (rata_shell)](https://github.com/civilian7/SCShell) | 0.1.0 | MIT | sc_shell.dll | licenses\rata-shell.txt |
 
-## Rust crates (sc_mermaid.dll)
+## Rust crates
 
-merman and the crates it uses. Their texts are in licenses\rust-crates.txt, crate by crate.
+The crates in the DLLs made in Rust (sc_mermaid.dll, sc_shell.dll). Their texts are in licenses\rust-crates.txt, crate by crate.
 
-| Crate | Version | License |
-|---|---|---|
-| ab_glyph | 0.2.32 | Apache-2.0 |
-| ab_glyph_rasterizer | 0.1.10 | Apache-2.0 |
-| adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
-| aho-corasick | 1.1.5 | Unlicense OR MIT |
-| allocator-api2 | 0.2.21 | MIT OR Apache-2.0 |
-| approx | 0.5.1 | Apache-2.0 |
-| arraydeque | 0.5.1 | MIT/Apache-2.0 |
-| arrayref | 0.3.9 | BSD-2-Clause |
-| arrayvec | 0.7.8 | MIT OR Apache-2.0 |
-| base64 | 0.22.1 | MIT OR Apache-2.0 |
-| base64 | 0.23.1 | MIT OR Apache-2.0 |
-| bit-set | 0.8.0 | Apache-2.0 OR MIT |
-| bit-vec | 0.8.0 | Apache-2.0 OR MIT |
-| bitflags | 2.13.2 | MIT OR Apache-2.0 |
-| block-buffer | 0.12.1 | MIT OR Apache-2.0 |
-| bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT |
-| byteorder-lite | 0.1.0 | Unlicense OR MIT |
-| cfg-if | 1.0.5 | MIT OR Apache-2.0 |
-| color_quant | 1.1.0 | MIT |
-| const-oid | 0.10.2 | Apache-2.0 OR MIT |
-| core_detect | 1.0.0 | MIT/Apache-2.0 |
-| core_maths | 0.1.1 | MIT |
-| cpufeatures | 0.3.1 | MIT OR Apache-2.0 |
-| crc32fast | 1.5.2 | MIT OR Apache-2.0 |
-| crypto-common | 0.2.2 | MIT OR Apache-2.0 |
-| cssparser | 0.36.0 | MPL-2.0 |
-| cssparser | 0.38.0 | MPL-2.0 |
-| data-url | 0.3.2 | MIT OR Apache-2.0 |
-| derive_more | 2.1.1 | MIT |
-| digest | 0.11.3 | MIT OR Apache-2.0 |
-| dtoa | 1.0.11 | MIT OR Apache-2.0 |
-| dtoa-short | 0.3.5 | MPL-2.0 |
-| dugong | 0.8.0 | MIT OR Apache-2.0 |
-| dugong-graphlib | 0.8.0 | MIT OR Apache-2.0 |
-| encoding_rs | 0.8.42 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
-| equivalent | 1.0.2 | Apache-2.0 OR MIT |
-| euclid | 0.22.14 | MIT OR Apache-2.0 |
-| fancy-regex | 0.14.0 | MIT |
-| fdeflate | 0.3.7 | MIT OR Apache-2.0 |
-| flate2 | 1.1.10 | MIT OR Apache-2.0 |
-| float-cmp | 0.9.0 | MIT |
-| foldhash | 0.2.0 | Zlib |
-| fontdb | 0.23.0 | MIT |
-| form_urlencoded | 1.2.2 | MIT OR Apache-2.0 |
-| gif | 0.14.2 | MIT OR Apache-2.0 |
-| granit-parser | 1.0.0 | MIT OR Apache-2.0 |
-| hashbrown | 0.17.1 | MIT OR Apache-2.0 |
-| htmlize | 1.1.0 | MIT OR Apache-2.0 |
-| hybrid-array | 0.4.15 | MIT OR Apache-2.0 |
-| icu_collections | 2.3.0 | Unicode-3.0 |
-| icu_locale_core | 2.3.0 | Unicode-3.0 |
-| icu_normalizer | 2.3.0 | Unicode-3.0 |
-| icu_normalizer_data | 2.3.0 | Unicode-3.0 |
-| icu_properties | 2.3.0 | Unicode-3.0 |
-| icu_properties_data | 2.3.0 | Unicode-3.0 |
-| icu_provider | 2.3.1 | Unicode-3.0 |
-| idna | 1.1.0 | MIT OR Apache-2.0 |
-| idna_adapter | 1.2.2 | Apache-2.0 OR MIT |
-| image-webp | 0.2.4 | MIT OR Apache-2.0 |
-| imagesize | 0.14.0 | MIT |
-| indexmap | 2.14.2 | Apache-2.0 OR MIT |
-| itoa | 1.0.18 | MIT OR Apache-2.0 |
-| json5 | 1.3.1 | MIT |
-| kurbo | 0.13.1 | Apache-2.0 OR MIT |
-| lalrpop-util | 0.23.1 | Apache-2.0 OR MIT |
-| libm | 0.2.16 | MIT |
-| litemap | 0.8.3 | Unicode-3.0 |
-| log | 0.4.34 | MIT OR Apache-2.0 |
-| lol_html | 3.0.1 | BSD-3-Clause |
-| manatee | 0.8.0 | MIT OR Apache-2.0 |
-| memchr | 2.8.3 | Unlicense OR MIT |
-| memmap2 | 0.9.11 | MIT OR Apache-2.0 |
-| merman | 0.8.0 | MIT OR Apache-2.0 |
-| merman-analysis | 0.8.0 | MIT OR Apache-2.0 |
-| merman-ascii | 0.8.0 | MIT OR Apache-2.0 |
-| merman-core | 0.8.0 | MIT OR Apache-2.0 |
-| merman-editor-core | 0.8.0 | MIT OR Apache-2.0 |
-| merman-elk-layered | 0.8.0 | EPL-2.0 |
-| merman-export | 0.8.0 | MIT OR Apache-2.0 |
-| merman-layout-elk | 0.8.0 | MIT OR Apache-2.0 |
-| merman-render | 0.8.0 | MIT OR Apache-2.0 |
-| mime | 0.3.17 | MIT OR Apache-2.0 |
-| miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
-| miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
-| new_debug_unreachable | 1.0.6 | MIT |
-| nohash-hasher | 0.2.0 | Apache-2.0 OR MIT |
-| num-traits | 0.2.19 | MIT OR Apache-2.0 |
-| owned_ttf_parser | 0.25.1 | Apache-2.0 |
-| palette | 0.7.7 | MIT OR Apache-2.0 |
-| palette_math | 0.7.7 | MIT OR Apache-2.0 |
-| percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
-| phf | 0.11.3 | MIT |
-| phf | 0.13.1 | MIT |
-| phf | 0.14.0 | MIT |
-| phf_shared | 0.11.3 | MIT |
-| phf_shared | 0.13.1 | MIT |
-| phf_shared | 0.14.0 | MIT |
-| pico-args | 0.5.0 | MIT |
-| png | 0.18.1 | MIT OR Apache-2.0 |
-| polycool | 0.4.0 | MIT OR Apache-2.0 |
-| potential_utf | 0.1.6 | Unicode-3.0 |
-| precomputed-hash | 0.1.1 | MIT |
-| pulldown-cmark | 0.13.4 | MIT |
-| quick-error | 2.0.1 | MIT/Apache-2.0 |
-| quick-xml | 0.42.0 | MIT |
-| ratex-font | 0.1.14 | MIT |
-| ratex-font-loader | 0.1.14 | MIT |
-| ratex-katex-fonts | 0.1.14 | MIT |
-| ratex-layout | 0.1.14 | MIT |
-| ratex-lexer | 0.1.14 | MIT |
-| ratex-parser | 0.1.14 | MIT |
-| ratex-svg | 0.1.14 | MIT |
-| ratex-types | 0.1.14 | MIT |
-| ratex-unicode-font | 0.1.14 | MIT |
-| regex | 1.13.1 | MIT OR Apache-2.0 |
-| regex-automata | 0.4.18 | MIT OR Apache-2.0 |
-| regex-lite | 0.1.9 | MIT OR Apache-2.0 |
-| regex-syntax | 0.8.11 | MIT OR Apache-2.0 |
-| resvg | 0.47.0 | Apache-2.0 OR MIT |
-| rgb | 0.8.53 | MIT |
-| roughr-merman | 0.12.3 | MIT |
-| roxmltree | 0.21.1 | MIT OR Apache-2.0 |
-| rust-embed | 8.13.0 | MIT |
-| rust-embed-utils | 8.13.0 | MIT |
-| rustc-hash | 2.1.3 | Apache-2.0 OR MIT |
-| rustybuzz | 0.20.1 | MIT |
-| ryu-js | 1.0.3 | Apache-2.0 OR BSL-1.0 |
-| same-file | 1.0.6 | Unlicense/MIT |
-| scopeguard | 1.2.0 | MIT OR Apache-2.0 |
-| selectors | 0.37.0 | MPL-2.0 |
-| serde | 1.0.229 | MIT OR Apache-2.0 |
-| serde-saphyr | 1.0.0 | MIT OR Apache-2.0 |
-| serde_core | 1.0.229 | MIT OR Apache-2.0 |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 |
-| servo_arc | 0.4.3 | MIT OR Apache-2.0 |
-| sha2 | 0.11.0 | MIT OR Apache-2.0 |
-| simd-adler32 | 0.3.10 | MIT |
-| simdutf8 | 0.1.5 | MIT OR Apache-2.0 |
-| simplecss | 0.2.2 | Apache-2.0 OR MIT |
-| siphasher | 1.0.4 | MIT OR Apache-2.0 |
-| slotmap | 1.1.1 | Zlib |
-| smallvec | 1.16.3 | MIT OR Apache-2.0 |
-| stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
-| strict-num | 0.1.1 | MIT |
-| svgtypes | 0.16.1 | Apache-2.0 OR MIT |
-| sys-locale | 0.3.2 | MIT OR Apache-2.0 |
-| system-fonts | 0.1.2 | MIT OR Apache-2.0 |
-| thiserror | 1.0.69 | MIT OR Apache-2.0 |
-| thiserror | 2.0.21 | MIT OR Apache-2.0 |
-| tiny-skia | 0.12.0 | BSD-3-Clause |
-| tiny-skia-path | 0.12.0 | BSD-3-Clause |
-| tinystr | 0.8.4 | Unicode-3.0 |
-| tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT |
-| ttf-parser | 0.25.1 | MIT OR Apache-2.0 |
-| typenum | 1.20.1 | MIT OR Apache-2.0 |
-| ucd-trie | 0.1.7 | MIT OR Apache-2.0 |
-| unicase | 2.10.0 | MIT OR Apache-2.0 |
-| unicode-bidi | 0.3.18 | MIT OR Apache-2.0 |
-| unicode-bidi-mirroring | 0.4.0 | MIT/Apache-2.0 |
-| unicode-ccc | 0.4.0 | MIT/Apache-2.0 |
-| unicode-general-category | 1.1.0 | Apache-2.0 |
-| unicode-linebreak | 0.1.5 | Apache-2.0 |
-| unicode-normalization | 0.1.25 | MIT OR Apache-2.0 |
-| unicode-properties | 0.1.4 | MIT/Apache-2.0 |
-| unicode-script | 0.5.8 | MIT OR Apache-2.0 |
-| unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 |
-| unicode-vo | 0.1.0 | MIT/Apache-2.0 |
-| unicode-width | 0.2.2 | MIT OR Apache-2.0 |
-| url | 2.5.8 | MIT OR Apache-2.0 |
-| usvg | 0.47.0 | Apache-2.0 OR MIT |
-| utf8_iter | 1.0.4 | Apache-2.0 OR MIT |
-| walkdir | 2.5.0 | Unlicense/MIT |
-| weezl | 0.1.12 | MIT OR Apache-2.0 |
-| winapi-util | 0.1.11 | Unlicense OR MIT |
-| windows-link | 0.2.1 | MIT OR Apache-2.0 |
-| windows-sys | 0.61.2 | MIT OR Apache-2.0 |
-| writeable | 0.6.4 | Unicode-3.0 |
-| xmlwriter | 0.1.0 | MIT |
-| yoke | 0.8.3 | Unicode-3.0 |
-| zerofrom | 0.1.8 | Unicode-3.0 |
-| zerotrie | 0.2.5 | Unicode-3.0 |
-| zerovec | 0.11.8 | Unicode-3.0 |
-| zlib-rs | 0.6.8 | Zlib |
-| zmij | 1.0.23 | MIT |
-| zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib |
-| zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib |
-
-## To check
-
-Not yet found: the origin or the license text.
-
-- sc_shell.dll (Vcl.Shell (the terminal panel))
-- ratex-font 0.1.14 (MIT) (sc_mermaid.dll)
-- ratex-font-loader 0.1.14 (MIT) (sc_mermaid.dll)
-- ratex-katex-fonts 0.1.14 (MIT) (sc_mermaid.dll)
-- ratex-layout 0.1.14 (MIT) (sc_mermaid.dll)
-- ratex-lexer 0.1.14 (MIT) (sc_mermaid.dll)
-- ratex-parser 0.1.14 (MIT) (sc_mermaid.dll)
-- ratex-svg 0.1.14 (MIT) (sc_mermaid.dll)
-- ratex-types 0.1.14 (MIT) (sc_mermaid.dll)
-- ratex-unicode-font 0.1.14 (MIT) (sc_mermaid.dll)
-- selectors 0.37.0 (MPL-2.0) (sc_mermaid.dll)
+| Crate | Version | License | Where |
+|---|---|---|---|
+| ab_glyph | 0.2.32 | Apache-2.0 | sc_mermaid.dll |
+| ab_glyph_rasterizer | 0.1.10 | Apache-2.0 | sc_mermaid.dll |
+| adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | sc_mermaid.dll |
+| aho-corasick | 1.1.4 | Unlicense OR MIT | sc_shell.dll |
+| aho-corasick | 1.1.5 | Unlicense OR MIT | sc_mermaid.dll |
+| alacritty_terminal | 0.25.1 | Apache-2.0 | sc_shell.dll |
+| allocator-api2 | 0.2.21 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| approx | 0.5.1 | Apache-2.0 | sc_mermaid.dll |
+| arraydeque | 0.5.1 | MIT/Apache-2.0 | sc_mermaid.dll |
+| arrayref | 0.3.9 | BSD-2-Clause | sc_mermaid.dll |
+| arrayvec | 0.7.6 | MIT OR Apache-2.0 | sc_shell.dll |
+| arrayvec | 0.7.8 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| atomic-waker | 1.1.2 | Apache-2.0 OR MIT | sc_shell.dll |
+| base64 | 0.22.1 | MIT OR Apache-2.0 | sc_mermaid.dll, sc_shell.dll |
+| base64 | 0.23.1 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| bit-set | 0.8.0 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| bit-vec | 0.8.0 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| bitflags | 2.11.1 | MIT OR Apache-2.0 | sc_shell.dll |
+| bitflags | 2.13.2 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| block-buffer | 0.12.1 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT | sc_mermaid.dll |
+| byteorder-lite | 0.1.0 | Unlicense OR MIT | sc_mermaid.dll |
+| cfg-if | 1.0.4 | MIT OR Apache-2.0 | sc_shell.dll |
+| cfg-if | 1.0.5 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| color_quant | 1.1.0 | MIT | sc_mermaid.dll |
+| concurrent-queue | 2.5.0 | Apache-2.0 OR MIT | sc_shell.dll |
+| const-oid | 0.10.2 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| core_detect | 1.0.0 | MIT/Apache-2.0 | sc_mermaid.dll |
+| core_maths | 0.1.1 | MIT | sc_mermaid.dll |
+| cpufeatures | 0.3.1 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| crc32fast | 1.5.2 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| crossbeam-channel | 0.5.15 | MIT OR Apache-2.0 | sc_shell.dll |
+| crossbeam-utils | 0.8.21 | MIT OR Apache-2.0 | sc_shell.dll |
+| crypto-common | 0.2.2 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| cssparser | 0.36.0 | MPL-2.0 | sc_mermaid.dll |
+| cssparser | 0.38.0 | MPL-2.0 | sc_mermaid.dll |
+| cursor-icon | 1.2.0 | MIT OR Apache-2.0 OR Zlib | sc_shell.dll |
+| data-url | 0.3.2 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| derive_more | 2.1.1 | MIT | sc_mermaid.dll |
+| digest | 0.11.3 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| dtoa | 1.0.11 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| dtoa-short | 0.3.5 | MPL-2.0 | sc_mermaid.dll |
+| dugong | 0.8.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| dugong-graphlib | 0.8.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| encoding_rs | 0.8.42 | (Apache-2.0 OR MIT) AND BSD-3-Clause | sc_mermaid.dll |
+| equivalent | 1.0.2 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| euclid | 0.22.14 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| fancy-regex | 0.14.0 | MIT | sc_mermaid.dll |
+| fastrand | 2.4.1 | Apache-2.0 OR MIT | sc_shell.dll |
+| fdeflate | 0.3.7 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| flate2 | 1.1.10 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| float-cmp | 0.9.0 | MIT | sc_mermaid.dll |
+| foldhash | 0.2.0 | Zlib | sc_mermaid.dll |
+| fontdb | 0.23.0 | MIT | sc_mermaid.dll |
+| form_urlencoded | 1.2.2 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| futures-io | 0.3.32 | MIT OR Apache-2.0 | sc_shell.dll |
+| gif | 0.14.2 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| granit-parser | 1.0.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| hashbrown | 0.17.1 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| home | 0.5.12 | MIT OR Apache-2.0 | sc_shell.dll |
+| htmlize | 1.1.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| hybrid-array | 0.4.15 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| icu_collections | 2.3.0 | Unicode-3.0 | sc_mermaid.dll |
+| icu_locale_core | 2.3.0 | Unicode-3.0 | sc_mermaid.dll |
+| icu_normalizer | 2.3.0 | Unicode-3.0 | sc_mermaid.dll |
+| icu_normalizer_data | 2.3.0 | Unicode-3.0 | sc_mermaid.dll |
+| icu_properties | 2.3.0 | Unicode-3.0 | sc_mermaid.dll |
+| icu_properties_data | 2.3.0 | Unicode-3.0 | sc_mermaid.dll |
+| icu_provider | 2.3.1 | Unicode-3.0 | sc_mermaid.dll |
+| idna | 1.1.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| idna_adapter | 1.2.2 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| image-webp | 0.2.4 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| imagesize | 0.14.0 | MIT | sc_mermaid.dll |
+| indexmap | 2.14.2 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| itoa | 1.0.18 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| json5 | 1.3.1 | MIT | sc_mermaid.dll |
+| kurbo | 0.13.1 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| lalrpop-util | 0.23.1 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| libc | 0.2.186 | MIT OR Apache-2.0 | sc_shell.dll |
+| libm | 0.2.16 | MIT | sc_mermaid.dll |
+| litemap | 0.8.3 | Unicode-3.0 | sc_mermaid.dll |
+| lock_api | 0.4.14 | MIT OR Apache-2.0 | sc_shell.dll |
+| log | 0.4.29 | MIT OR Apache-2.0 | sc_shell.dll |
+| log | 0.4.34 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| lol_html | 3.0.1 | BSD-3-Clause | sc_mermaid.dll |
+| manatee | 0.8.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| memchr | 2.8.0 | Unlicense OR MIT | sc_shell.dll |
+| memchr | 2.8.3 | Unlicense OR MIT | sc_mermaid.dll |
+| memmap2 | 0.9.11 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| merman | 0.8.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| merman-analysis | 0.8.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| merman-ascii | 0.8.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| merman-core | 0.8.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| merman-editor-core | 0.8.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| merman-elk-layered | 0.8.0 | EPL-2.0 | sc_mermaid.dll |
+| merman-export | 0.8.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| merman-layout-elk | 0.8.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| merman-render | 0.8.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| mime | 0.3.17 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | sc_mermaid.dll |
+| miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | sc_mermaid.dll |
+| miow | 0.6.1 | MIT OR Apache-2.0 | sc_shell.dll |
+| new_debug_unreachable | 1.0.6 | MIT | sc_mermaid.dll |
+| nohash-hasher | 0.2.0 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| num-traits | 0.2.19 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| once_cell | 1.21.4 | MIT OR Apache-2.0 | sc_shell.dll |
+| owned_ttf_parser | 0.25.1 | Apache-2.0 | sc_mermaid.dll |
+| palette | 0.7.7 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| palette_math | 0.7.7 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| parking_lot | 0.12.5 | MIT OR Apache-2.0 | sc_shell.dll |
+| parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | sc_shell.dll |
+| percent-encoding | 2.3.2 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| phf | 0.11.3 | MIT | sc_mermaid.dll |
+| phf | 0.13.1 | MIT | sc_mermaid.dll |
+| phf | 0.14.0 | MIT | sc_mermaid.dll |
+| phf_shared | 0.11.3 | MIT | sc_mermaid.dll |
+| phf_shared | 0.13.1 | MIT | sc_mermaid.dll |
+| phf_shared | 0.14.0 | MIT | sc_mermaid.dll |
+| pico-args | 0.5.0 | MIT | sc_mermaid.dll |
+| pin-project-lite | 0.2.17 | Apache-2.0 OR MIT | sc_shell.dll |
+| piper | 0.2.5 | MIT OR Apache-2.0 | sc_shell.dll |
+| png | 0.18.1 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| polling | 3.11.0 | Apache-2.0 OR MIT | sc_shell.dll |
+| polycool | 0.4.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| potential_utf | 0.1.6 | Unicode-3.0 | sc_mermaid.dll |
+| precomputed-hash | 0.1.1 | MIT | sc_mermaid.dll |
+| pulldown-cmark | 0.13.4 | MIT | sc_mermaid.dll |
+| quick-error | 2.0.1 | MIT/Apache-2.0 | sc_mermaid.dll |
+| quick-xml | 0.42.0 | MIT | sc_mermaid.dll |
+| ratex-font | 0.1.14 | MIT | sc_mermaid.dll |
+| ratex-font-loader | 0.1.14 | MIT | sc_mermaid.dll |
+| ratex-katex-fonts | 0.1.14 | MIT | sc_mermaid.dll |
+| ratex-layout | 0.1.14 | MIT | sc_mermaid.dll |
+| ratex-lexer | 0.1.14 | MIT | sc_mermaid.dll |
+| ratex-parser | 0.1.14 | MIT | sc_mermaid.dll |
+| ratex-svg | 0.1.14 | MIT | sc_mermaid.dll |
+| ratex-types | 0.1.14 | MIT | sc_mermaid.dll |
+| ratex-unicode-font | 0.1.14 | MIT | sc_mermaid.dll |
+| regex | 1.13.1 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| regex-automata | 0.4.14 | MIT OR Apache-2.0 | sc_shell.dll |
+| regex-automata | 0.4.18 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| regex-lite | 0.1.9 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| regex-syntax | 0.8.10 | MIT OR Apache-2.0 | sc_shell.dll |
+| regex-syntax | 0.8.11 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| resvg | 0.47.0 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| rgb | 0.8.53 | MIT | sc_mermaid.dll |
+| roughr-merman | 0.12.3 | MIT | sc_mermaid.dll |
+| roxmltree | 0.21.1 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| rust-embed | 8.13.0 | MIT | sc_mermaid.dll |
+| rust-embed-utils | 8.13.0 | MIT | sc_mermaid.dll |
+| rustc-hash | 2.1.3 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| rustybuzz | 0.20.1 | MIT | sc_mermaid.dll |
+| ryu-js | 1.0.3 | Apache-2.0 OR BSL-1.0 | sc_mermaid.dll |
+| same-file | 1.0.6 | Unlicense/MIT | sc_mermaid.dll |
+| scopeguard | 1.2.0 | MIT OR Apache-2.0 | sc_mermaid.dll, sc_shell.dll |
+| selectors | 0.37.0 | MPL-2.0 | sc_mermaid.dll |
+| serde | 1.0.228 | MIT OR Apache-2.0 | sc_shell.dll |
+| serde | 1.0.229 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| serde-saphyr | 1.0.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| serde_core | 1.0.228 | MIT OR Apache-2.0 | sc_shell.dll |
+| serde_core | 1.0.229 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| serde_json | 1.0.154 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| servo_arc | 0.4.3 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| sha2 | 0.11.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| simd-adler32 | 0.3.10 | MIT | sc_mermaid.dll |
+| simdutf8 | 0.1.5 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| simplecss | 0.2.2 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| siphasher | 1.0.4 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| slotmap | 1.1.1 | Zlib | sc_mermaid.dll |
+| smallvec | 1.15.1 | MIT OR Apache-2.0 | sc_shell.dll |
+| smallvec | 1.16.3 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| strict-num | 0.1.1 | MIT | sc_mermaid.dll |
+| svgtypes | 0.16.1 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| sys-locale | 0.3.2 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| system-fonts | 0.1.2 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| thiserror | 1.0.69 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| thiserror | 2.0.21 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| tiny-skia | 0.12.0 | BSD-3-Clause | sc_mermaid.dll |
+| tiny-skia-path | 0.12.0 | BSD-3-Clause | sc_mermaid.dll |
+| tinystr | 0.8.4 | Unicode-3.0 | sc_mermaid.dll |
+| tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | sc_mermaid.dll |
+| ttf-parser | 0.25.1 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| typenum | 1.20.1 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| ucd-trie | 0.1.7 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| unicase | 2.10.0 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| unicode-bidi | 0.3.18 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| unicode-bidi-mirroring | 0.4.0 | MIT/Apache-2.0 | sc_mermaid.dll |
+| unicode-ccc | 0.4.0 | MIT/Apache-2.0 | sc_mermaid.dll |
+| unicode-general-category | 1.1.0 | Apache-2.0 | sc_mermaid.dll |
+| unicode-linebreak | 0.1.5 | Apache-2.0 | sc_mermaid.dll |
+| unicode-normalization | 0.1.25 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| unicode-properties | 0.1.4 | MIT/Apache-2.0 | sc_mermaid.dll |
+| unicode-script | 0.5.8 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| unicode-vo | 0.1.0 | MIT/Apache-2.0 | sc_mermaid.dll |
+| unicode-width | 0.2.0 | MIT OR Apache-2.0 | sc_shell.dll |
+| unicode-width | 0.2.2 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| url | 2.5.8 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| usvg | 0.47.0 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| utf8_iter | 1.0.4 | Apache-2.0 OR MIT | sc_mermaid.dll |
+| vte | 0.15.0 | Apache-2.0 OR MIT | sc_shell.dll |
+| walkdir | 2.5.0 | Unlicense/MIT | sc_mermaid.dll |
+| weezl | 0.1.12 | MIT OR Apache-2.0 | sc_mermaid.dll |
+| winapi-util | 0.1.11 | Unlicense OR MIT | sc_mermaid.dll |
+| windows | 0.59.0 | MIT OR Apache-2.0 | sc_shell.dll |
+| windows-core | 0.59.0 | MIT OR Apache-2.0 | sc_shell.dll |
+| windows-link | 0.1.3 | MIT OR Apache-2.0 | sc_shell.dll |
+| windows-link | 0.2.1 | MIT OR Apache-2.0 | sc_mermaid.dll, sc_shell.dll |
+| windows-result | 0.3.4 | MIT OR Apache-2.0 | sc_shell.dll |
+| windows-strings | 0.3.1 | MIT OR Apache-2.0 | sc_shell.dll |
+| windows-sys | 0.59.0 | MIT OR Apache-2.0 | sc_shell.dll |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0 | sc_mermaid.dll, sc_shell.dll |
+| windows-targets | 0.52.6 | MIT OR Apache-2.0 | sc_shell.dll |
+| windows-targets | 0.53.5 | MIT OR Apache-2.0 | sc_shell.dll |
+| windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | sc_shell.dll |
+| windows_x86_64_msvc | 0.53.1 | MIT OR Apache-2.0 | sc_shell.dll |
+| writeable | 0.6.4 | Unicode-3.0 | sc_mermaid.dll |
+| xmlwriter | 0.1.0 | MIT | sc_mermaid.dll |
+| yoke | 0.8.3 | Unicode-3.0 | sc_mermaid.dll |
+| zerofrom | 0.1.8 | Unicode-3.0 | sc_mermaid.dll |
+| zerotrie | 0.2.5 | Unicode-3.0 | sc_mermaid.dll |
+| zerovec | 0.11.8 | Unicode-3.0 | sc_mermaid.dll |
+| zlib-rs | 0.6.8 | Zlib | sc_mermaid.dll |
+| zmij | 1.0.23 | MIT | sc_mermaid.dll |
+| zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib | sc_mermaid.dll |
+| zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | sc_mermaid.dll |

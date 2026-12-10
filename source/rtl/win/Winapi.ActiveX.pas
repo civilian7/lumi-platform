@@ -21,6 +21,8 @@ type
   TPointF = Types.TPointF;
   { Delphi's: a registered clipboard format (FORMATETC.cfFormat) }
   TClipFormat = Word;
+  { Delphi's: an enumeration of a type library (its imported unit's enumerations are this, their values constants) }
+  TOleEnum = type Cardinal;
   PPointF = Types.PPointF;
   { Delphi's name of the SDK's VARIANT record (VARIANT_ in Win32.*: VARIANT would hide System.Variant) }
   TVariantArg = VARIANT_;

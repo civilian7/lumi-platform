@@ -52,6 +52,8 @@ type
     FFavorites: TStringList;      // class names the user marked (Delphi's Favorites page, first)
     FHidden: TStringList;         // class names taken off the palette (Configure Palette)
     FTemplates: TStringList;      // the component templates' names (Component > Create Component Template)
+    FTemplatePages: TStringList;  // a template's page: Name=Page (none: Templates)
+    FTemplateIcons: TStringList;  // a template's icon, a component's: Name=ClassName
     FOnTemplate: TIdePaletteTemplateEvent;
     FOnMenu: TIdePaletteMenuEvent;
     { a drag out of the palette: the row pressed, where, and whether it moved far enough to be one }
@@ -91,6 +93,8 @@ type
     function GetSelectedClass: TClass;
     function GetSelectedTemplate: string;
     function GetTemplateNames: TArray<string>;
+    { a template's icon: its component class's, nil none }
+    function TemplateIcon(const AName: string): TSvgIcon;
     procedure SetTemplateNames(const AValue: TArray<string>);
   protected
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
@@ -152,6 +156,12 @@ type
     property SelectedTemplate: string read GetSelectedTemplate;
     { the component templates, on the Templates page by name }
     property TemplateNames: TArray<string> read GetTemplateNames write SetTemplateNames;
+    { a template's page (its own, after that page's components, or one after the pages) and icon (a component's
+      class name; '' its letter) }
+    procedure SetTemplateInfo(const AName, APage, AIconClass: string);
+    function TemplatePage(const AName: string): string;
+    { the templates' pages that are no components' page, in the templates' order }
+    function TemplateOnlyPages: TArray<string>;
     { a template double clicked (or Enter): to be placed on the form }
     property OnTemplate: TIdePaletteTemplateEvent read FOnTemplate write FOnTemplate;
     property OnPick: TIdePaletteClassEvent read FOnPick write FOnPick;
@@ -216,6 +226,8 @@ begin
   FFavorites := TStringList.Create;
   FHidden := TStringList.Create;
   FTemplates := TStringList.Create;
+  FTemplatePages := TStringList.Create;
+  FTemplateIcons := TStringList.Create;
   FIcons := TObjectDictionary<TClass, TSvgIcon>.Create([doOwnsValues]);
   FSelected := -1;
   FFilterLine := True;
@@ -259,6 +271,8 @@ begin
   FFavorites.Free;
   FHidden.Free;
   FTemplates.Free;
+  FTemplatePages.Free;
+  FTemplateIcons.Free;
   FIcons.Free;
   inherited Destroy;
 end;
@@ -481,7 +495,7 @@ begin
       begin
         var TemplateRow := Default(TRow);
         TemplateRow.Template := Name;
-        TemplateRow.Page := TemplatesPage;
+        TemplateRow.Page := TemplatePage(Name);
         FRows := FRows + [TemplateRow];
       end;
   end
@@ -520,21 +534,32 @@ begin
           OnPage := OnPage + [ItemClass];
       for var ItemClass in Ordered(OnPage) do
         AddClass(ItemClass);
-    end;
-    if FTemplates.Count > 0 then
-    begin
-      var Row := Default(TRow);
-      Row.IsPage := True;
-      Row.Page := TemplatesPage;
-      FRows := FRows + [Row];
-      if FFolded.IndexOf(TemplatesPage) < 0 then
-        for var Name in FTemplates do
+      { the templates put on this page }
+      for var Name in FTemplates do
+        if SameText(TemplatePage(Name), Page) then
         begin
           var TemplateRow := Default(TRow);
           TemplateRow.Template := Name;
-          TemplateRow.Page := TemplatesPage;
+          TemplateRow.Page := Page;
           FRows := FRows + [TemplateRow];
         end;
+    end;
+    { the templates' own pages (Templates when none was given), after the components' }
+    for var Page in TemplateOnlyPages do
+    begin
+      var Row := Default(TRow);
+      Row.IsPage := True;
+      Row.Page := Page;
+      FRows := FRows + [Row];
+      if FFolded.IndexOf(Page) < 0 then
+        for var Name in FTemplates do
+          if SameText(TemplatePage(Name), Page) then
+          begin
+            var TemplateRow := Default(TRow);
+            TemplateRow.Template := Name;
+            TemplateRow.Page := Page;
+            FRows := FRows + [TemplateRow];
+          end;
     end;
   end;
   { the same component stays selected; else the first component }
@@ -576,8 +601,48 @@ begin
   for var Page in FPages do
     if not Page.StartsWith(#1) then
       Result := Result + [Page];
-  if FTemplates.Count > 0 then
-    Result := Result + [TemplatesPage];
+  Result := Result + TemplateOnlyPages;
+end;
+
+function TIdeToolPalette.TemplateOnlyPages: TArray<string>;
+begin
+  Result := nil;
+  for var Name in FTemplates do
+  begin
+    var Page := TemplatePage(Name);
+    var Known := False;
+    for var Have in FPages do
+      Known := Known or (not Have.StartsWith(#1) and SameText(Have, Page));
+    for var Have in Result do
+      Known := Known or SameText(Have, Page);
+    if not Known then
+      Result := Result + [Page];
+  end;
+end;
+
+procedure TIdeToolPalette.SetTemplateInfo(const AName, APage, AIconClass: string);
+begin
+  FTemplatePages.Values[AName] := APage;
+  FTemplateIcons.Values[AName] := AIconClass;
+  Rebuild;
+end;
+
+function TIdeToolPalette.TemplateIcon(const AName: string): TSvgIcon;
+begin
+  Result := nil;
+  var ClassName_ := FTemplateIcons.Values[AName];
+  if ClassName_ = '' then
+    Exit;
+  for var ItemClass in FClasses do
+    if SameText(ItemClass.ClassName, ClassName_) then
+      Exit(IconFor(ItemClass));
+end;
+
+function TIdeToolPalette.TemplatePage(const AName: string): string;
+begin
+  Result := Trim(FTemplatePages.Values[AName]);
+  if Result = '' then
+    Result := TemplatesPage;
 end;
 
 procedure TIdeToolPalette.JumpToPage(const APage: string);
@@ -669,6 +734,8 @@ end;
 procedure TIdeToolPalette.SetTemplateNames(const AValue: TArray<string>);
 begin
   FTemplates.Clear;
+  FTemplatePages.Clear;
+  FTemplateIcons.Clear;
   for var Name in AValue do
     FTemplates.Add(Name);
   Rebuild;
@@ -958,7 +1025,7 @@ begin
         var Name := if ItemClass = nil then FRows[Index].Template else ItemClass.ClassName;
         var TileLeft := Pad + Tile;
         var TileTop := Top + (Row - Tile) div 2;
-        var Icon: TSvgIcon := if ItemClass = nil then nil else IconFor(ItemClass);
+        var Icon: TSvgIcon := if ItemClass = nil then TemplateIcon(FRows[Index].Template) else IconFor(ItemClass);
         if Assigned(Icon) then
           Icon.Draw(ACanvas, TileLeft, TileTop, Tile, TextColor)
         else

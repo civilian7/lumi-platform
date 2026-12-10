@@ -18,7 +18,7 @@ uses
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeFormSearch, IdeStructSearch, IdeSpell, IdeDiagTools, IdeHeapSnapshots, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeProgramLog, IdeElevation, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight, IdeXmlDoc,
-  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
+  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeComponentWizards, IdeMinimapPreview,
   IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi, IdeDesignApi;
 {$ENDREGION}
 
@@ -228,6 +228,8 @@ type
     MacroLibrary: TIdeMacros;
     { Component > Package Editor }
     PackageEditor: TIdePackageEditor;
+    { Component > New Component, Install Component, Import Component, Create Component Template: their dialogs }
+    ComponentWizards: TIdeComponentWizards;
     { the code under the mouse on an editor's minimap }
     MinimapPreview: TIdeMinimapPreview;
     ModuleApi: TIdeModuleApi;
@@ -549,6 +551,8 @@ type
     { Component > New Component: a unit with AClassName descending from AAncestor, registered on APage by its
       Register (Delphi's), in AFolder; the unit's file }
     function NewComponentUnit(AAncestor: TClass; const AClassName, APage, AFolder: string): string;
+    { that unit written to AUnitFile (its name the file's) }
+    procedure WriteComponentUnit(AAncestor: TClass; const AClassName, APage, AUnitFile: string);
     { the model view's Mermaid text: the project's classes, or its units and their uses }
     function ModelSource(AUnits: Boolean): string;
     { it drawn (on a worker thread) into the model view; the engine missing: its words in the messages }
@@ -1420,6 +1424,7 @@ begin
   OnDropFiles := FilesDropped;
   MacroLibrary := TIdeMacros.Create(Self);
   PackageEditor := TIdePackageEditor.Create(Self);
+  ComponentWizards := TIdeComponentWizards.Create(Self);
   MinimapPreview := TIdeMinimapPreview.Create(Self);
   ModuleApi := TIdeModuleApi.Create(Self);
   ProjectApi := TIdeProjectApi.Create(Self);
@@ -4023,60 +4028,12 @@ begin
 
   Router.Route('component.packageEditor', procedure begin PackageEditor.ShowEditor; end);
 
-  Router.Route('component.new', procedure
-    begin
-      if FFolder = '' then
-        Exit;
-      var Classes_ := Palette.AllClasses;
-      var Names: TArray<string> := nil;
-      for var Each in Classes_ do
-        Names := Names + [Each.ClassName + '  (' + Each.UnitName + ')'];
-      var Chosen := ChooseFrom(SRes(@SPromptAncestor), Names);
-      if (Chosen < 0) or (Chosen > High(Classes_)) then
-        Exit;
-      var ClassName_ := 'TMy' + Copy(Classes_[Chosen].ClassName, 2, MaxInt);
-      var Page := 'Samples';
-      if not SCInputQuery(PlainCaption(SRes(@SCmdComponentNew)), SRes(@SPromptClassName), ClassName_) or not IsValidIdent(ClassName_) then
-        Exit;
-      if not SCInputQuery(PlainCaption(SRes(@SCmdComponentNew)), SRes(@SPromptPalettePage), Page) or (Trim(Page) = '') then
-        Exit;
-      var UnitFile := NewComponentUnit(Classes_[Chosen], ClassName_, Trim(Page), FFolder);
-      if ActivePackageFile <> '' then
-        AddUnitToPackage(ActivePackageFile, UnitFile);
-      FillProjectTree;
-      OpenFile(UnitFile);
-    end);
+  Router.Route('component.new', procedure begin ComponentWizards.NewComponent; end);
 
-  { Component > Install Component: a unit into a package - the active one, else one of the group's }
-  Router.Route('component.install', procedure
-    begin
-      var Package := ActivePackageFile;
-      if Package = '' then
-      begin
-        var Packages: TArray<string> := nil;
-        for var Project in ProjectArea.GroupProjects do
-          for var Found in TDirectory.GetFiles(Project, '*.*') do
-            if IsPackageFileName(Found) then
-              Packages := Packages + [Found];
-        if Packages = nil then
-          Exit;
-        var Chosen := if Length(Packages) = 1 then 0 else ChooseFrom(PlainCaption(SRes(@SCmdComponentInstall)), Packages);
-        if (Chosen < 0) or (Chosen > High(Packages)) then
-          Exit;
-        Package := Packages[Chosen];
-      end;
-      var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
-      try
-        FileDialog.Filter := 'Pascal (*.pas)|*.pas';
-        if FileDialog.Execute(Handle) and AddUnitToPackage(Package, FileDialog.FileName) then
-        begin
-          FillProjectTree;
-          OpenFile(Package);
-        end;
-      finally
-        FileDialog.Free;
-      end;
-    end);
+  { Component > Install Component: a unit into a package - one of the group's, or a new one }
+  Router.Route('component.install', procedure begin ComponentWizards.InstallComponent; end);
+  { Component > Import Component: a type library as a unit (IdeTypeLibImport) }
+  Router.Route('component.import', procedure begin ComponentWizards.ImportComponent; end);
 
   { Delphi's Getting Started is its welcome page's }
   Router.Route('help.gettingStarted', procedure begin StartPage.ShowWelcome; end);
@@ -4483,14 +4440,7 @@ begin
   { Delphi's Install Packages: the list, each one on or off, Add, Remove (the package manager too) }
   Router.Route(['component.installPackages', 'tools.packageManager'], procedure(const AId: string) begin InstallPackagesDialog; end);
 
-  Router.Route('component.createTemplate', procedure
-    begin
-      if (FormDesigner.ActiveDesign = nil) or (FormDesigner.ActiveDesign.Designer.Selected = nil) then
-        Exit;
-      var TemplateName := FormDesigner.ActiveDesign.Designer.Selected.ClassName + 'Template';
-      if SCInputQuery(PlainCaption(SRes(@SCmdComponentCreateTemplate)), SRes(@SPromptTemplateName), TemplateName) then
-        FormDesigner.CreateComponentTemplate(FormDesigner.ActiveDesign, TemplateName);
-    end);
+  Router.Route('component.createTemplate', procedure begin ComponentWizards.CreateTemplate; end);
 
   Router.Route('view.debug.callStack', procedure begin ShowBottomPanel('callstack'); end);
   Router.Route('view.debug.localVariables', procedure begin ShowBottomPanel('locals'); end);
@@ -6221,6 +6171,7 @@ begin
   StartPage.Free;
   MacroLibrary.Free;
   PackageEditor.Free;
+  ComponentWizards.Free;
   MinimapPreview.Free;
   ModuleApi.Free;
   ProjectApi.Free;
@@ -10372,6 +10323,7 @@ begin
     APopup.AddItem(SRes(@SMenuDeleteItem), procedure(ASender: TObject)
       begin
         System.SysUtils.DeleteFile(TPath.Combine(TemplatesFolder, Template + '.form'));
+        System.SysUtils.DeleteFile(TPath.Combine(TemplatesFolder, Template + '.json'));
         FormDesigner.LoadComponentTemplates;
       end);
   end;
@@ -13093,12 +13045,17 @@ begin
     Inc(Number);
     Result := TPath.Combine(AFolder, UnitName + IntToStr(Number) + '.pas');
   end;
-  UnitName := ChangeFileExt(ExtractFileName(Result), '');
+  WriteComponentUnit(AAncestor, AClassName, APage, Result);
+end;
+
+procedure TIdeShell.WriteComponentUnit(AAncestor: TClass; const AClassName, APage, AUnitFile: string);
+begin
+  var UnitName := ChangeFileExt(ExtractFileName(AUnitFile), '');
   var AncestorUnit := AAncestor.UnitName;
   var UsesList: TArray<string> := ['Classes'];
   if not SameText(AncestorUnit, 'Classes') then
     UsesList := UsesList + [AncestorUnit];
-  WriteSourceFile(Result, 'unit ' + UnitName + ';' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak +
+  WriteSourceFile(AUnitFile, 'unit ' + UnitName + ';' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak +
     UsesClause(UsesList) + sLineBreak + sLineBreak + 'type' + sLineBreak + '  ' + AClassName + ' = class(' + AAncestor.ClassName + ')' +
     sLineBreak + '  private' + sLineBreak + sLineBreak + '  protected' + sLineBreak + sLineBreak + '  public' + sLineBreak + sLineBreak +
     '  published' + sLineBreak + sLineBreak + '  end;' + sLineBreak + sLineBreak + 'procedure Register;' + sLineBreak + sLineBreak +

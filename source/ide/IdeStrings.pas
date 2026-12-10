@@ -152,6 +152,20 @@ resourcestring
   SPromptPalettePage = '팔레트 페이지';
   SPromptLanguageCode = '언어 코드(en, ja, zh-CN ...):';
   SPromptAncestor = '상위 형식';
+  SImportLibraries = '등록된 형식 라이브러리';
+  SImportAddLibrary = '추가(&A)...';
+  SImportFind = '찾기';
+  SPromptUnitFolder = '유닛 폴더';
+  SPromptUnitFile = '유닛 파일';
+  SPromptPackage = '패키지';
+  SPromptTemplateIcon = '아이콘';
+  SPackageNone = '(패키지에 넣지 않음)';
+  SPackageNew = '(새 패키지)';
+  SImportOverwrite = '%s 이(가) 이미 있습니다. 덮어쓸까요?';
+  SImportFailed = '형식 라이브러리를 가져오지 못했습니다: %s';
+  STypeLibraryFiles = '형식 라이브러리';
+  SComponentClassInvalid = '클래스 이름이 올바르지 않습니다: %s';
+  SComponentAncestorUnknown = '팔레트에 없는 상위 형식입니다: %s';
   SUpdateLatest = '최신 버전입니다(%s).';
   SUpdateAvailable = '새 버전 %s 이 있습니다(지금 %s).';
   SUpdateFailed = '업데이트를 확인하지 못했습니다: %s';
@@ -837,7 +851,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..801] of TResStringItem = (
+  IdeStringItems: array[0..815] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -976,6 +990,20 @@ const
     (Res: @SPromptPalettePage; Name: 'SPromptPalettePage'),
     (Res: @SPromptLanguageCode; Name: 'SPromptLanguageCode'),
     (Res: @SPromptAncestor; Name: 'SPromptAncestor'),
+    (Res: @SImportLibraries; Name: 'SImportLibraries'),
+    (Res: @SImportAddLibrary; Name: 'SImportAddLibrary'),
+    (Res: @SImportFind; Name: 'SImportFind'),
+    (Res: @SPromptUnitFolder; Name: 'SPromptUnitFolder'),
+    (Res: @SPromptUnitFile; Name: 'SPromptUnitFile'),
+    (Res: @SPromptPackage; Name: 'SPromptPackage'),
+    (Res: @SPromptTemplateIcon; Name: 'SPromptTemplateIcon'),
+    (Res: @SPackageNone; Name: 'SPackageNone'),
+    (Res: @SPackageNew; Name: 'SPackageNew'),
+    (Res: @SImportOverwrite; Name: 'SImportOverwrite'),
+    (Res: @SImportFailed; Name: 'SImportFailed'),
+    (Res: @STypeLibraryFiles; Name: 'STypeLibraryFiles'),
+    (Res: @SComponentClassInvalid; Name: 'SComponentClassInvalid'),
+    (Res: @SComponentAncestorUnknown; Name: 'SComponentAncestorUnknown'),
     (Res: @SUpdateLatest; Name: 'SUpdateLatest'),
     (Res: @SUpdateAvailable; Name: 'SUpdateAvailable'),
     (Res: @SUpdateFailed; Name: 'SUpdateFailed'),

@@ -163,8 +163,11 @@ type
       there that takes others, else the form) }
     procedure PaletteDrop(ASender: TObject; AClass: TClass; const AScreenPoint: TPoint);
     { Component > Create Component Template (Delphi's): the design's selection, as form text, kept under a name
-      in TemplatesFolder and shown on the palette's Templates page; False when nothing is selected }
-    function CreateComponentTemplate(ADesign: TDesign; const AName: string): Boolean;
+      in TemplatesFolder (Name.form, its page and icon in Name.json) and shown on the palette's page APage
+      (Templates when '') with the icon of the component class AIconClass ('' its letter); False when nothing is
+      selected }
+    function CreateComponentTemplate(ADesign: TDesign; const AName: string; const APage: string = '';
+      const AIconClass: string = ''): Boolean;
     { a template placed on the design (as a paste); False when there is no such template or no design }
     function PlaceComponentTemplate(ADesign: TDesign; const AName: string): Boolean;
     procedure PaletteTemplate(ASender: TObject; const AName: string);
@@ -203,7 +206,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, System.TypInfo, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, System.Lang,
+  System.IOUtils, System.StrUtils, System.UITypes, System.TypInfo, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, System.Lang,
   Vcl.ListBox, Vcl.Commands, Vcl.ComboBox, Vcl.Labels, System.RegularExpressions, System.JsonDataObjects, IdeShell, IdeStrings,
   IdeMenus, IdeDesignApi;
 {$ENDREGION}
@@ -1783,9 +1786,28 @@ begin
     for var FileName in TDirectory.GetFiles(Shell.TemplatesFolder, '*.form') do
       Names := Names + [ChangeFileExt(ExtractFileName(FileName), '')];
   Shell.Palette.TemplateNames := Names;
+  { each one's page and icon (Name.json beside it; none: the Templates page, its letter) }
+  for var Name in Names do
+  begin
+    var InfoFile := TPath.Combine(Shell.TemplatesFolder, Name + '.json');
+    if not FileExists(InfoFile) then
+      Continue;
+    try
+      var Info := TJsonObject.Parse(TFile.ReadAllText(InfoFile, TEncoding.UTF8)) as TJsonObject;
+      try
+        Shell.Palette.SetTemplateInfo(Name, Info.S['page'], Info.S['icon']);
+      finally
+        Info.Free;
+      end;
+    except
+      on EJsonException do
+        Continue;
+    end;
+  end;
 end;
 
-function TIdeFormDesigner.CreateComponentTemplate(ADesign: TDesign; const AName: string): Boolean;
+function TIdeFormDesigner.CreateComponentTemplate(ADesign: TDesign; const AName: string; const APage: string;
+  const AIconClass: string): Boolean;
 begin
   Result := False;
   var Design := ADesign;
@@ -1807,6 +1829,14 @@ begin
   end;
   ForceDirectories(Shell.TemplatesFolder);
   TFile.WriteAllText(TPath.Combine(Shell.TemplatesFolder, Trim(AName) + '.form'), string.Join(#10, Kept), TEncoding.UTF8);
+  var Info := TJsonObject.Create;
+  try
+    Info.S['page'] := Trim(APage);
+    Info.S['icon'] := Trim(AIconClass);
+    TFile.WriteAllText(TPath.Combine(Shell.TemplatesFolder, Trim(AName) + '.json'), Info.ToJSON(False), TEncoding.UTF8);
+  finally
+    Info.Free;
+  end;
   LoadComponentTemplates;
   Result := True;
 end;
@@ -1933,7 +1963,7 @@ begin
   FreeAndNil(DesignPopup);
   DesignPopup := TPopupMenu.Create(Shell);
   for var PageName in Bar.Palette.PageNames do
-    if PageName <> TIdeToolPalette.TemplatesPage then
+    if not MatchText(PageName, Bar.Palette.TemplateOnlyPages) then
       BarPopupPageItem(DesignPopup, Bar, PageName);
   DesignPopup.Popup(AX, AY);
 end;
@@ -1963,7 +1993,7 @@ begin
   end;
   var Jump := Popup.AddSubmenu(SRes(@SMenuJumpToCategory));
   for var PageName in Bar.Palette.PageNames do
-    if PageName <> TIdeToolPalette.TemplatesPage then
+    if not MatchText(PageName, Bar.Palette.TemplateOnlyPages) then
       BarPageItem(Jump, Bar, PageName);
   Popup.AddItem(SRes(@SMenuHidePaletteBar), procedure(AItem: TObject)
     begin

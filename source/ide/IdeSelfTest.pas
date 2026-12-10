@@ -3692,6 +3692,23 @@ begin
     if ButtonControl is Vcl.Base.Controls.TControl then
       NewDesign.Designer.Select(Vcl.Base.Controls.TControl(ButtonControl));
     var TemplateMade := Shell.FormDesigner.CreateComponentTemplate(NewDesign, 'CheckTemplate');
+    { one given a page (Standard: after its components, before the next page) and an icon (TButton's), kept in
+      its .json }
+    var PagedMade := Shell.FormDesigner.CreateComponentTemplate(NewDesign, 'CheckPaged', 'Standard', 'TButton');
+    var PagedVisible := string.Join(',', Shell.Palette.VisibleNames);
+    var StandardAt := PagedVisible.IndexOf('[Standard]');
+    var PagedAt := PagedVisible.IndexOf(',CheckPaged');
+    var AfterStandardAt := PagedVisible.IndexOf('[', StandardAt + 1);
+    var PagedInfo := if FileExists(TPath.Combine(Shell.TemplatesFolder, 'CheckPaged.json')) then
+      TFile.ReadAllText(TPath.Combine(Shell.TemplatesFolder, 'CheckPaged.json'), TEncoding.UTF8) else '';
+    Check('component template: its page and icon', PagedMade and (StandardAt >= 0) and (PagedAt > StandardAt) and
+      ((AfterStandardAt < 0) or (PagedAt < AfterStandardAt)) and PagedInfo.Contains('"Standard"') and
+      PagedInfo.Contains('"TButton"') and not MatchText('Standard', Shell.Palette.TemplateOnlyPages),
+      Format('made %s at %d (Standard %d, next %d) %s', [BoolToStr(PagedMade, True), PagedAt, StandardAt, AfterStandardAt,
+        PagedInfo]));
+    System.SysUtils.DeleteFile(TPath.Combine(Shell.TemplatesFolder, 'CheckPaged.form'));
+    System.SysUtils.DeleteFile(TPath.Combine(Shell.TemplatesFolder, 'CheckPaged.json'));
+    Shell.FormDesigner.LoadComponentTemplates;
     var TemplateText := if FileExists(TPath.Combine(Shell.TemplatesFolder, 'CheckTemplate.form')) then
       TFile.ReadAllText(TPath.Combine(Shell.TemplatesFolder, 'CheckTemplate.form'), TEncoding.UTF8) else '';
     var TemplateShown := string.Join(',', Shell.Palette.VisibleNames).Contains('[Templates],CheckTemplate');
@@ -3926,8 +3943,30 @@ begin
       if (FindCommand(MenuApiId) = nil) or Assigned(FindCommand(MenuApiId).EnabledPredicate) then
         MenuApiGrey := MenuApiGrey + ' ' + MenuApiId;
     Check('menus: the API''s commands in the main menu work', MenuApiGrey = '', MenuApiGrey);
-    Check('menus: not yet done is grey', FindCommand('view.debug.cpu').IsEnabled and not FindCommand('component.import').IsEnabled,
+    Check('menus: Component > Import Component has its handler', FindCommand('component.import').IsEnabled,
       BoolToStr(FindCommand('component.import').IsEnabled, True));
+    { Import Component: Windows' Scripting library (scrrun.dll) as a unit - its dual interface (safecall), its
+      dispinterface, an enumeration's constants, a class's creator }
+    var ImportFolder := TPath.Combine(TPath.GetTempPath, 'lumi-import-check');
+    var ImportedText := '';
+    var ImportError := '';
+    try
+      var SystemFolder: array[0..MAX_PATH] of WideChar;
+      GetSystemDirectoryW(@SystemFolder[0], Length(SystemFolder));
+      var Imported := Shell.ComponentWizards.ImportTypeLibraryTo(TPath.Combine(string(SystemFolder), 'scrrun.dll'),
+        ImportFolder, '');
+      ImportedText := TFile.ReadAllText(Imported, TEncoding.UTF8);
+    except
+      on E: Exception do
+        ImportError := E.Message;
+    end;
+    if DirectoryExists(ImportFolder) then
+      TDirectory.Delete(ImportFolder, True);
+    Check('component import: a type library as a unit', ImportedText.Contains('unit Scripting_TLB;') and
+      ImportedText.Contains('IFileSystem3 = interface(IFileSystem)') and ImportedText.Contains('IFileSystem3Disp = dispinterface') and
+      ImportedText.Contains('; safecall;') and ImportedText.Contains('ForReading = $00000001;') and
+      ImportedText.Contains('class function CoFileSystemObject.Create: IFileSystem3;'),
+      ImportError + ' ' + Copy(ImportedText, 1, 200));
     { Help (F1): a declaration's comment - over it (braces, //, ///  with XML tags), after it on its line, none }
     var DocLines: TArray<string> := ['type', '  { a box', '    of things }', '  [Weak]', '  TBox = class', '  /// <summary>The count.</summary>',
       '  /// <param name="A">the first</param>', '  function Count(A: Integer): Integer;', '  Size: Integer; // its size', '  Plain: Integer;'];

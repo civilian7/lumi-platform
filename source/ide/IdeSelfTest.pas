@@ -4607,6 +4607,10 @@ begin
       (Pos('.', AboutWindows[0]) > 0) and AboutWindows[1].Contains('KB') and AboutPackages.Contains(',dclvcl.fpl,') and
       not AboutPackages.Contains(',vcl.fpl,') and not AboutPackages.Contains(',rtl.fpl,') and AboutDescribed and
       not AboutPackages.Contains(PathDelim), string.Join(' | ', AboutWindows) + ' / ' + AboutPackages);
+    { About's documents beside the IDE: Acknowledgements, Open Source Licenses and the license texts }
+    var AboutData := ExtractFilePath(ParamStr(0)) + 'data\';
+    Check('about: documents', FileExists(AboutData + 'acknowledgements.md') and FileExists(AboutData + 'open-source-licenses.md') and
+      FileExists(AboutData + 'lang\en\open-source-licenses.md') and FileExists(AboutData + 'licenses\civetweb.txt'), AboutData);
     { Debug spawned processes: the option reaches the debugger's environment }
     var ChildrenWas := Shell.Options.DebugChildren;
     Shell.Options.DebugChildren := True;

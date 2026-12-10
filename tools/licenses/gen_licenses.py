@@ -1,0 +1,184 @@
+r"""The open-source licenses of what lumiStudio ships: docs\licenses\ (each license's text, copied from its original -
+never written by hand) and the tables docs\open-source-licenses.md (Korean) and .en.md (English) that About's
+Open Source Licenses shows (build-studio.ps1 copies them into bin\data).
+
+  python tools\licenses\gen_licenses.py [--crates <cargo metadata json of sc_mermaid>]
+
+What it reads
+  * FIXED below: the native libraries in third_party\win64 (C/C++) and the code built into the IDE from source -
+    each row points at the original license (a file, or the license block of a source file's header).
+  * The Rust crates in sc_mermaid.dll: `cargo metadata --format-version 1 --filter-platform x86_64-pc-windows-msvc`
+    of its crate (E:\SmartWorks\Component-port\dll\mermaid; run it in a copy), given with --crates. Only the normal
+    dependencies reachable from it, no build or dev ones, no proc-macros (they do not reach the DLL). Without
+    --crates the crates' part of the last run is kept.
+
+A license whose original is not found is listed under "to check" - no text is made up for it.
+This script owns docs\licenses\: it removes the files it did not write.
+"""
+import argparse
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / 'docs' / 'licenses'
+LUMIMD = Path(r'E:\SmartWorks\Projects\LumiMarkdownEditor\licenses')   # verbatim copies made from the originals
+PORT = Path(r'E:\SmartWorks\Component-port\dll')
+MOON = Path(r'E:\ide\MoonCompiler')
+
+# (name, version, license, where it is, file under docs\licenses, homepage, original: a path, or (path, first line
+#  regex, last line regex) for the license block of a source file)
+FIXED = [
+    # --- the IDE and the platform's packages: built from source ---
+    ('Free Pascal Run-Time Library', 'MoonCompiler toolchain', 'LGPL-2.1 with the static linking exception',
+     'lumiStudio.exe, *.fpl', 'fpc-rtl.txt', 'https://www.freepascal.org', MOON / 'rtl' / 'COPYING.FPC'),
+    ('Free Pascal Run-Time Library (LGPL text)', '', 'LGPL-2.1', 'lumiStudio.exe, *.fpl', 'fpc-rtl-lgpl.txt',
+     'https://www.freepascal.org', MOON / 'rtl' / 'COPYING.txt'),
+    ('JsonDataObjects', 'System.JsonDataObjects', 'MIT', 'rtl.fpl', 'jsondataobjects.txt',
+     'https://github.com/ahausladen/JsonDataObjects', LUMIMD / 'jsondataobjects.txt'),
+    ('TTextEditor', 'fork (Vcl.TextEditor.*)', 'MIT', 'vcleditor*.fpl', 'texteditor.txt',
+     'https://github.com/TextEditorPro/TTextEditor', LUMIMD / 'texteditor.txt'),
+    # --- sc_httpserver.dll ---
+    ('CivetWeb', '1.16', 'MIT', 'sc_httpserver.dll', 'civetweb.txt', 'https://github.com/civetweb/civetweb',
+     (PORT / 'httpserver' / 'civetweb.c', r'^/\* Copyright \(c\) 2013', r'^ \*/$')),
+    ('zlib', '1.3.1', 'Zlib', 'sc_httpserver.dll', 'zlib.txt', 'https://zlib.net', LUMIMD / 'zlib.txt'),
+    ('brotli', '1.1.0', 'MIT', 'sc_http.dll, sc_httpserver.dll', 'brotli.txt', 'https://github.com/google/brotli',
+     LUMIMD / 'brotli.txt'),
+    # --- sc_http.dll ---
+    ('simdutf', '9.0.0', 'MIT OR Apache-2.0 (MIT)', 'sc_http.dll', 'simdutf.txt', 'https://github.com/simdutf/simdutf',
+     LUMIMD / 'simdutf.txt'),
+    ('mimalloc', '3.3.2', 'MIT', 'sc_http.dll', 'mimalloc.txt', 'https://github.com/microsoft/mimalloc',
+     LUMIMD / 'mimalloc.txt'),
+    ('zstd', '1.5.6', 'BSD-3-Clause OR GPL-2.0 (BSD-3-Clause)', 'sc_http.dll', 'zstd.txt',
+     'https://github.com/facebook/zstd', LUMIMD / 'zstd.txt'),
+    ('zlib-ng', '2.2.2', 'Zlib', 'sc_http.dll', 'zlib-ng.txt', 'https://github.com/zlib-ng/zlib-ng',
+     LUMIMD / 'zlib-ng.txt'),
+    # --- sc_thorvg.dll ---
+    ('ThorVG', '1.0.7', 'MIT', 'sc_thorvg.dll', 'thorvg.txt', 'https://www.thorvg.org', LUMIMD / 'thorvg.txt'),
+    ('RapidJSON (in ThorVG\'s Lottie loader)', 'ThorVG 1.0.7', 'MIT', 'sc_thorvg.dll', 'rapidjson.txt',
+     'https://rapidjson.org', LUMIMD / 'rapidjson.txt'),
+    # --- sc_mermaid.dll: the two its crates carry no text of (the crates themselves: --crates) ---
+    ('ELK Layered port (merman-elk-layered)', '0.8.0', 'EPL-2.0', 'sc_mermaid.dll', 'elk-EPL-2.0.txt',
+     'https://github.com/Latias94/merman', PORT / 'mermaid' / 'licenses' / 'EPL-2.0.txt'),
+    ('KaTeX fonts (ratex-katex-fonts)', '0.1.14', 'OFL-1.1', 'sc_mermaid.dll', 'katex-fonts-OFL.txt',
+     'https://github.com/KaTeX/katex-fonts', LUMIMD / 'katex-fonts-OFL.txt'),
+]
+# crates with no text of their own whose license FIXED carries
+COVERED = {'merman-elk-layered'}
+# shipped, its origin not known yet
+UNKNOWN = [('sc_shell.dll', 'Vcl.Shell (the terminal panel)')]
+
+HEADINGS = {
+    'ko': ('# 오픈소스 라이선스', 'lumiStudio 에 들어 있는 오픈소스와 그 라이선스입니다. 라이선스 전문은 licenses 폴더에 있습니다.',
+           '| 이름 | 판 | 라이선스 | 들어 있는 곳 | 전문 |', '## Rust 크레이트 (sc_mermaid.dll)',
+           'merman 과 그것이 쓰는 크레이트입니다. 전문은 licenses\\rust-crates.txt 에 크레이트별로 모았습니다.',
+           '| 크레이트 | 판 | 라이선스 |', '## 확인 필요', '출처나 라이선스 전문을 아직 찾지 못한 것입니다.'),
+    'en': ('# Open Source Licenses', 'The open-source software in lumiStudio and its licenses. The full texts are in the licenses folder.',
+           '| Name | Version | License | Where | Text |', '## Rust crates (sc_mermaid.dll)',
+           'merman and the crates it uses. Their texts are in licenses\\rust-crates.txt, crate by crate.',
+           '| Crate | Version | License |', '## To check', 'Not yet found: the origin or the license text.'),
+}
+
+
+def read_original(original):
+    if isinstance(original, tuple):
+        path, first, last = original
+        lines = path.read_text(encoding='utf-8', errors='replace').splitlines()
+        start = max(i for i, line in enumerate(lines) if re.search(first, line))
+        end = next(i for i in range(start, len(lines)) if re.search(last, lines[i]))
+        return '\n'.join(lines[start:end + 1]) + '\n'
+    return original.read_text(encoding='utf-8', errors='replace')
+
+
+def crates(metadata):
+    """the crates sc_mermaid.dll links: normal dependencies reachable from the root, no proc-macros"""
+    packages = {p['id']: p for p in metadata['packages']}
+    nodes = {n['id']: n for n in metadata['resolve']['nodes']}
+    root = metadata['resolve']['root']
+    seen, todo = set(), [root]
+    while todo:
+        current = todo.pop()
+        for dep in nodes[current]['deps']:
+            if not any(kind['kind'] is None for kind in dep['dep_kinds']):
+                continue
+            package = packages[dep['pkg']]
+            if any('proc-macro' in target['kind'] for target in package['targets']):
+                continue
+            if dep['pkg'] not in seen:
+                seen.add(dep['pkg'])
+                todo.append(dep['pkg'])
+    return sorted((packages[i] for i in seen), key=lambda p: (p['name'], p['version']))
+
+
+def crate_texts(package):
+    folder = Path(package['manifest_path']).parent
+    names = [package['license_file']] if package.get('license_file') else []
+    names += sorted(f.name for f in folder.iterdir() if re.match(r'(LICEN[SC]E|COPYING|NOTICE)', f.name, re.I))
+    texts = []
+    for name in dict.fromkeys(names):
+        path = folder / name
+        if path.is_file():
+            texts.append(f'--- {name} ---\n' + path.read_text(encoding='utf-8', errors='replace'))
+    return texts
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--crates')
+    args = parser.parse_args()
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    written, missing = set(), [(name, where) for name, where in UNKNOWN]
+    for name, version, license_, where, file, home, original in FIXED:
+        path = original[0] if isinstance(original, tuple) else original
+        if not path.exists():
+            missing.append((name, where))
+            continue
+        text = read_original(original)
+        target = OUT / file
+        if file in written:   # one text for two rows (brotli)
+            continue
+        target.write_text(text, encoding='utf-8', newline='\n')
+        written.add(file)
+
+    crate_rows_file = OUT / 'rust-crates.json'
+    if args.crates:
+        metadata = json.loads(Path(args.crates).read_text(encoding='utf-8'))
+        rows, blocks = [], []
+        for package in crates(metadata):
+            texts = crate_texts(package)
+            rows.append([package['name'], package['version'], package.get('license') or '', bool(texts)])
+            if texts:
+                blocks.append(f"===== {package['name']} {package['version']} ({package.get('license')}) =====\n\n" +
+                              '\n'.join(texts))
+        (OUT / 'rust-crates.txt').write_text('\n\n'.join(blocks), encoding='utf-8', newline='\n')
+        crate_rows_file.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
+    rows = json.loads(crate_rows_file.read_text(encoding='utf-8')) if crate_rows_file.exists() else []
+    written |= {'rust-crates.txt', 'rust-crates.json'}
+    for name, version, license_, has_text in rows:
+        if not has_text and name not in COVERED:
+            missing.append((f'{name} {version} ({license_})', 'sc_mermaid.dll'))
+
+    for stale in OUT.iterdir():
+        if stale.name not in written:
+            stale.unlink()
+
+    for code, suffix in (('ko', ''), ('en', '.en')):
+        title, intro, head, crates_title, crates_intro, crates_head, check_title, check_intro = HEADINGS[code]
+        lines = [title, '', intro, '', head, '|---|---|---|---|---|']
+        for name, version, license_, where, file, home, original in FIXED:
+            if file in written:
+                lines.append(f'| [{name}]({home}) | {version} | {license_} | {where} | licenses\\{file} |')
+        if rows:
+            lines += ['', crates_title, '', crates_intro, '', crates_head, '|---|---|---|']
+            lines += [f'| {name} | {version} | {license_} |' for name, version, license_, has_text in rows]
+        if missing:
+            lines += ['', check_title, '', check_intro, '']
+            lines += [f'- {name} ({where})' for name, where in missing]
+        (ROOT / 'docs' / f'open-source-licenses{suffix}.md').write_text('\n'.join(lines) + '\n', encoding='utf-8',
+                                                                         newline='\n')
+    print(len(written), 'texts,', len(rows), 'crates,', len(missing), 'to check')
+
+
+if __name__ == '__main__':
+    main()

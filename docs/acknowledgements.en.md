@@ -50,12 +50,10 @@ systems built in Delphi and running today easy to keep improving.
 
 ## Thanks to these projects
 
-lumiStudio could not have been made without these projects.
+lumiStudio could not have been made without these projects. The open-source software it ships and its
+licenses are listed apart, in Open Source Licenses.
 
 | Project | Used for |
 |---|---|
 | [Free Pascal](https://www.freepascal.org) | The compiler and the run-time library |
 | [Unleashed Pascal](https://github.com/unleashedpascal/compiler), [MoonCompiler](https://github.com/Moonbot-Tech/MoonCompiler) | Free Pascal with modern syntax and Delphi compatibility: the compiler |
-| [CivetWeb](https://github.com/civetweb/civetweb) | HTTP and WebSocket server (sc_httpserver.dll) |
-| [ThorVG](https://www.thorvg.org) | Lottie animations (sc_thorvg.dll) |
-| merman | Diagrams (sc_mermaid.dll) |

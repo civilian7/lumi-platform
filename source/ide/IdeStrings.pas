@@ -655,6 +655,7 @@ resourcestring
   SAboutVersionInfo = '버전 정보(&V)...';
   SAboutContributors = '후원·기여';
   SAboutOwner = '프로젝트 오너';
+  SAboutLicenses = '오픈소스 라이선스(&O)...';
   { the edition (10, 11), its version (26H2), the build and its update number }
   SAboutWindows = 'Windows %s (버전 %s, OS 빌드 %d.%d, 64비트)';
   SAboutMemory = 'Windows 가 쓸 수 있는 메모리: %s KB';
@@ -834,7 +835,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..798] of TResStringItem = (
+  IdeStringItems: array[0..799] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1476,6 +1477,7 @@ const
     (Res: @SAboutVersionInfo; Name: 'SAboutVersionInfo'),
     (Res: @SAboutContributors; Name: 'SAboutContributors'),
     (Res: @SAboutOwner; Name: 'SAboutOwner'),
+    (Res: @SAboutLicenses; Name: 'SAboutLicenses'),
     (Res: @SAboutWindows; Name: 'SAboutWindows'),
     (Res: @SAboutMemory; Name: 'SAboutMemory'),
     (Res: @SPromptErrorAddress; Name: 'SPromptErrorAddress'),

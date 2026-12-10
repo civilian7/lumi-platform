@@ -57,12 +57,10 @@ lumiStudio 의 아이콘은 블레즈 파스칼(1623~1662)의 초상입니다. �
 
 ## 고마운 프로젝트
 
-lumiStudio 는 아래 프로젝트들 덕분에 만들 수 있었습니다.
+lumiStudio 는 아래 프로젝트들 덕분에 만들 수 있었습니다. 함께 실린 오픈소스와 그 라이선스는
+'오픈소스 라이선스'에 따로 모았습니다.
 
 | 프로젝트 | 어디에 쓰나 |
 |---|---|
 | [Free Pascal](https://www.freepascal.org) | 컴파일러와 런타임 라이브러리 |
 | [Unleashed Pascal](https://github.com/unleashedpascal/compiler), [MoonCompiler](https://github.com/Moonbot-Tech/MoonCompiler) | Free Pascal 에 최신 문법과 델파이 호환을 더한 컴파일러 |
-| [CivetWeb](https://github.com/civetweb/civetweb) | HTTP·WebSocket 서버 (sc_httpserver.dll) |
-| [ThorVG](https://www.thorvg.org) | Lottie 애니메이션 (sc_thorvg.dll) |
-| merman | 다이어그램 (sc_mermaid.dll) |

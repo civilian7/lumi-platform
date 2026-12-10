@@ -41,6 +41,11 @@ type
     procedure VersionInfoDialog;
     { About's Acknowledgements: the work the IDE is built on (docs\acknowledgements.md, copied to data; the language's own first) }
     procedure AcknowledgementsDialog;
+    { About's Open Source Licenses: what the IDE ships and under which license (docs\open-source-licenses.md, from
+      tools\licenses\gen_licenses.py; the texts in data\licenses) }
+    procedure LicensesDialog;
+    { a document of data\ in the IDE's language (data\lang\<code>\<name>), else the Korean one, in a dialog }
+    procedure DocumentDialog(const ACaption, AFileName: string);
     { the packages About lists: the design-time packages and the IDE's own loaded from beside the IDE or the PATH, the
       installed ones, the plugins }
     function LoadedPackages: TArray<TLoadedPackage>;
@@ -334,7 +339,7 @@ begin
     Contributors.StyleClass := 'about-packages';
     Contributors.Border.Visible := False;
     var ListTop := 16 + Badge + 12;
-    Contributors.SetBounds(8, ListTop, SideWidth - 16, BodyHeight - 16 - 28 - 8 - 28 - 12 - ListTop);
+    Contributors.SetBounds(8, ListTop, SideWidth - 16, BodyHeight - 16 - 3 * 28 - 2 * 8 - 12 - ListTop);
     var ContributorsFile := ExtractFilePath(ParamStr(0)) + 'data\contributors.json';
     if FileExists(ContributorsFile) then
     try
@@ -361,8 +366,13 @@ begin
     var ThanksButton := TButton.Create(Dialog);
     ThanksButton.Parent := Side;
     ThanksButton.Caption := SRes(@SAboutAcknowledgements);
-    ThanksButton.SetBounds(16, BodyHeight - 16 - 28 - 8 - 28, SideWidth - 32, 28);
+    ThanksButton.SetBounds(16, BodyHeight - 16 - 3 * 28 - 2 * 8, SideWidth - 32, 28);
     ThanksButton.OnClick := ToolButtonHandler(procedure begin AcknowledgementsDialog; end);
+    var LicensesButton := TButton.Create(Dialog);
+    LicensesButton.Parent := Side;
+    LicensesButton.Caption := SRes(@SAboutLicenses);
+    LicensesButton.SetBounds(16, BodyHeight - 16 - 2 * 28 - 8, SideWidth - 32, 28);
+    LicensesButton.OnClick := ToolButtonHandler(procedure begin LicensesDialog; end);
     var VersionButton := TButton.Create(Dialog);
     VersionButton.Parent := Side;
     VersionButton.Caption := SRes(@SAboutVersionInfo);
@@ -453,7 +463,17 @@ end;
 
 procedure TIdeHelp.AcknowledgementsDialog;
 begin
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SAboutAcknowledgements)).Replace('...', ''), dsLarge);
+  DocumentDialog(SRes(@SAboutAcknowledgements), 'acknowledgements.md');
+end;
+
+procedure TIdeHelp.LicensesDialog;
+begin
+  DocumentDialog(SRes(@SAboutLicenses), 'open-source-licenses.md');
+end;
+
+procedure TIdeHelp.DocumentDialog(const ACaption, AFileName: string);
+begin
+  var Dialog := Shell.ModalDialog(PlainCaption(ACaption).Replace('...', ''), dsLarge);
   try
     var Bar := Shell.DialogBar(Dialog);
     var Ok := TButton.Create(Dialog);
@@ -463,11 +483,11 @@ begin
     Ok.Default := True;
     Ok.Cancel := True;
     Ok.SetBounds(Dialog.ClientWidth - 96, 8, 84, 28);
-    { the language's own text (data\lang\<code>\acknowledgements.md), else the Korean original (data\) }
+    { the language's own text (data\lang\<code>\), else the Korean original (data\) }
     var Data := ExtractFilePath(ParamStr(0)) + 'data\';
-    var TextFile := Data + 'lang\' + CurrentLangCode + '\acknowledgements.md';
+    var TextFile := Data + 'lang\' + CurrentLangCode + '\' + AFileName;
     if not FileExists(TextFile) then
-      TextFile := Data + 'acknowledgements.md';
+      TextFile := Data + AFileName;
     var Viewer := TMarkdownViewer.Create(Dialog);
     Viewer.Parent := Dialog;
     Viewer.SetBounds(16, 16, Dialog.ClientWidth - 32, Dialog.ClientHeight - Bar.Height - 32);

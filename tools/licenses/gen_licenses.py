@@ -47,7 +47,7 @@ FIXED = [
     # --- lumihttpserver.dll ---
     ('CivetWeb', '1.16', 'MIT', 'lumihttpserver.dll', 'civetweb.txt', 'https://github.com/civetweb/civetweb',
      (PORT / 'httpserver' / 'civetweb.c', r'^/\* Copyright \(c\) 2013', r'^ \*/$')),
-    ('zlib', '1.3.1', 'Zlib', 'lumihttpserver.dll', 'zlib.txt', 'https://zlib.net', LUMIMD / 'zlib.txt'),
+    ('zlib', '1.3.1', 'Zlib', 'lumihttpserver.dll, lumiwebview.dll', 'zlib.txt', 'https://zlib.net', LUMIMD / 'zlib.txt'),
     ('brotli', '1.1.0', 'MIT', 'lumihttp.dll, lumihttpserver.dll', 'brotli.txt', 'https://github.com/google/brotli',
      LUMIMD / 'brotli.txt'),
     # --- lumihttp.dll ---
@@ -55,10 +55,18 @@ FIXED = [
      LUMIMD / 'simdutf.txt'),
     ('mimalloc', '3.3.2', 'MIT', 'lumihttp.dll', 'mimalloc.txt', 'https://github.com/microsoft/mimalloc',
      LUMIMD / 'mimalloc.txt'),
-    ('zstd', '1.5.6', 'BSD-3-Clause OR GPL-2.0 (BSD-3-Clause)', 'lumihttp.dll', 'zstd.txt',
+    ('zstd', '1.5.6', 'BSD-3-Clause OR GPL-2.0 (BSD-3-Clause)', 'lumihttp.dll, lumiwebview.dll', 'zstd.txt',
      'https://github.com/facebook/zstd', LUMIMD / 'zstd.txt'),
     ('zlib-ng', '2.2.2', 'Zlib', 'lumihttp.dll', 'zlib-ng.txt', 'https://github.com/zlib-ng/zlib-ng',
      LUMIMD / 'zlib-ng.txt'),
+    # --- lumiwebview.dll (zlib and zstd's decoder above) ---
+    ('WebView2 SDK (WebView2LoaderStatic)', '1.0.2903.40', 'BSD-3-Clause', 'lumiwebview.dll', 'webview2.txt',
+     'https://www.nuget.org/packages/Microsoft.Web.WebView2', PORT / 'webview' / 'third_party' / 'WebView2' / 'LICENSE.txt'),
+    ('MiniZip', '1.1', 'Zlib', 'lumiwebview.dll', 'minizip.txt', 'https://www.winimage.com/zLibDll/minizip.html',
+     (PORT / 'webview' / 'third_party' / 'minizip' / 'unzip.h', r'^/\* unzip\.h', r'^  -{20,}$')),
+    # --- lumiquickjs.dll ---
+    ('QuickJS-ng', '0.18.0', 'MIT', 'lumiquickjs.dll', 'quickjs.txt', 'https://github.com/quickjs-ng/quickjs',
+     PORT / 'quickjs' / 'LICENSE'),
     # --- lumithorvg.dll ---
     ('ThorVG', '1.0.7', 'MIT', 'lumithorvg.dll', 'thorvg.txt', 'https://www.thorvg.org', LUMIMD / 'thorvg.txt'),
     ('RapidJSON (in ThorVG\'s Lottie loader)', 'ThorVG 1.0.7', 'MIT', 'lumithorvg.dll', 'rapidjson.txt',

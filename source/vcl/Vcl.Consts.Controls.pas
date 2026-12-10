@@ -40,7 +40,6 @@ uses
   Vcl.Printers,
   Vcl.PrintExport,
   Vcl.PrintPreview,
-  Vcl.RaTeX,
   Vcl.WinXCtrls,
   Vcl.SearchSuggest,
   Vcl.ShellLogin.Caption,
@@ -81,7 +80,6 @@ var
   CSCPrintItems: array[0..5] of TResStringItem;
   CSCPrintExportItems: array[0..3] of TResStringItem;
   CSCPrintPreviewItems: array[0..2] of TResStringItem;
-  CSCRaTeXItems: array[0..3] of TResStringItem;
   CSCSearchBoxItems: array[0..1] of TResStringItem;
   CSCSearchSuggestItems: array[0..0] of TResStringItem;
   CSCShellLoginCaptionItems: array[0..3] of TResStringItem;
@@ -264,10 +262,6 @@ begin
   CSCPrintPreviewItems[0].Res := @SPrintPreviewExpandHookFailedFormat; CSCPrintPreviewItems[0].Name := 'SPrintPreviewExpandHookFailedFormat';
   CSCPrintPreviewItems[1].Res := @SPrintPreviewPageViewDescriptionFormat; CSCPrintPreviewItems[1].Name := 'SPrintPreviewPageViewDescriptionFormat';
   CSCPrintPreviewItems[2].Res := @SPrintPreviewThumbViewDescriptionFormat; CSCPrintPreviewItems[2].Name := 'SPrintPreviewThumbViewDescriptionFormat';
-  CSCRaTeXItems[0].Res := @SRaTeXEntryMissingFormat; CSCRaTeXItems[0].Name := 'SRaTeXEntryMissingFormat';
-  CSCRaTeXItems[1].Res := @SRaTeXLoadFailedFormat; CSCRaTeXItems[1].Name := 'SRaTeXLoadFailedFormat';
-  CSCRaTeXItems[2].Res := @SRaTeXBadImage; CSCRaTeXItems[2].Name := 'SRaTeXBadImage';
-  CSCRaTeXItems[3].Res := @SRaTeXBadArgs; CSCRaTeXItems[3].Name := 'SRaTeXBadArgs';
   CSCSearchBoxItems[0].Res := @SSearchBoxAutoCompleteDebugFormat; CSCSearchBoxItems[0].Name := 'SSearchBoxAutoCompleteDebugFormat';
   CSCSearchBoxItems[1].Res := @SSearchBoxAutoCompleteShowFailedFormat; CSCSearchBoxItems[1].Name := 'SSearchBoxAutoCompleteShowFailedFormat';
   CSCSearchSuggestItems[0].Res := @SSearchSuggestPopupShowDebugFormat; CSCSearchSuggestItems[0].Name := 'SSearchSuggestPopupShowDebugFormat';
@@ -471,7 +465,6 @@ begin
   SCRegisterResStrings('Vcl.Printers', CSCPrintItems);
   SCRegisterResStrings('Vcl.PrintExport', CSCPrintExportItems);
   SCRegisterResStrings('Vcl.PrintPreview', CSCPrintPreviewItems);
-  SCRegisterResStrings('Vcl.RaTeX', CSCRaTeXItems);
   SCRegisterResStrings('Vcl.WinXCtrls', CSCSearchBoxItems);
   SCRegisterResStrings('Vcl.SearchSuggest', CSCSearchSuggestItems);
   SCRegisterResStrings('Vcl.ShellLogin.Caption', CSCShellLoginCaptionItems);
@@ -511,7 +504,6 @@ begin
   SCUnregisterResStrings(CSCPrintItems);
   SCUnregisterResStrings(CSCPrintExportItems);
   SCUnregisterResStrings(CSCPrintPreviewItems);
-  SCUnregisterResStrings(CSCRaTeXItems);
   SCUnregisterResStrings(CSCSearchBoxItems);
   SCUnregisterResStrings(CSCSearchSuggestItems);
   SCUnregisterResStrings(CSCShellLoginCaptionItems);

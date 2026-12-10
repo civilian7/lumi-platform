@@ -24,9 +24,6 @@
 ///     <item><term>전면 채우기</term><description><b>0.43 ms → 0.61 ms — 여기서는 진다.</b>
 ///       GDI 가 하드웨어 가속을 쓴다. <b>그리기를 옮겨 오면 안 되는 근거</b>가 이것이다.</description></item>
 ///   </list>
-///
-///   <para>주의: <c>TBitmap32</c>(<c>Vcl.Image.Bitmap32</c>)와 헷갈리지 말 것 — 그쪽은
-///   <b><c>lumiimage.dll</c> 을 문다</b>. 이 버퍼는 <b>의존이 없다</b>(FBCore = rtl 뿐).</para>
 /// </remarks>
 unit Vcl.PixelBuffer;
 

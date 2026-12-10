@@ -12,7 +12,6 @@ requires
   vclgrid;
 
 contains
-  System.Compress,
   System.Consts,
   System.Consts.Core,
   System.Crypt.Argon2,
@@ -68,7 +67,6 @@ contains
   Vcl.ModuleResidents,
   Vcl.NavView,
   Vcl.PaintBox.Script,
-  Vcl.RaTeX,
   Vcl.SettingsModel,
   Vcl.Shell,
   Vcl.Shell.Painter,

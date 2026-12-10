@@ -10,12 +10,15 @@ The open-source software in lumiStudio and its licenses. The full texts are besi
 | [TTextEditor](https://github.com/TextEditorPro/TTextEditor) | fork (Vcl.TextEditor.*) | MIT | vcleditor*.fpl | texteditor.txt |
 | [HashLib4Pascal](https://github.com/Xor-el/HashLib4Pascal) | 465c0c7 (System.Hash.*) | MIT | rtl.fpl | hashlib4pascal.txt |
 | [CivetWeb](https://github.com/civetweb/civetweb) | 1.16 | MIT | lumihttpserver.dll | civetweb.txt |
-| [zlib](https://zlib.net) | 1.3.1 | Zlib | lumihttpserver.dll | zlib.txt |
+| [zlib](https://zlib.net) | 1.3.1 | Zlib | lumihttpserver.dll, lumiwebview.dll | zlib.txt |
 | [brotli](https://github.com/google/brotli) | 1.1.0 | MIT | lumihttp.dll, lumihttpserver.dll | brotli.txt |
 | [simdutf](https://github.com/simdutf/simdutf) | 9.0.0 | MIT OR Apache-2.0 (MIT) | lumihttp.dll | simdutf.txt |
 | [mimalloc](https://github.com/microsoft/mimalloc) | 3.3.2 | MIT | lumihttp.dll | mimalloc.txt |
-| [zstd](https://github.com/facebook/zstd) | 1.5.6 | BSD-3-Clause OR GPL-2.0 (BSD-3-Clause) | lumihttp.dll | zstd.txt |
+| [zstd](https://github.com/facebook/zstd) | 1.5.6 | BSD-3-Clause OR GPL-2.0 (BSD-3-Clause) | lumihttp.dll, lumiwebview.dll | zstd.txt |
 | [zlib-ng](https://github.com/zlib-ng/zlib-ng) | 2.2.2 | Zlib | lumihttp.dll | zlib-ng.txt |
+| [WebView2 SDK (WebView2LoaderStatic)](https://www.nuget.org/packages/Microsoft.Web.WebView2) | 1.0.2903.40 | BSD-3-Clause | lumiwebview.dll | webview2.txt |
+| [MiniZip](https://www.winimage.com/zLibDll/minizip.html) | 1.1 | Zlib | lumiwebview.dll | minizip.txt |
+| [QuickJS-ng](https://github.com/quickjs-ng/quickjs) | 0.18.0 | MIT | lumiquickjs.dll | quickjs.txt |
 | [ThorVG](https://www.thorvg.org) | 1.0.7 | MIT | lumithorvg.dll | thorvg.txt |
 | [RapidJSON (in ThorVG's Lottie loader)](https://rapidjson.org) | ThorVG 1.0.7 | MIT | lumithorvg.dll | rapidjson.txt |
 | [ELK Layered port (merman-elk-layered)](https://github.com/Latias94/merman) | 0.8.0 | EPL-2.0 | lumimermaid.dll | elk-EPL-2.0.txt |

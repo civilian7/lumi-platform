@@ -17,7 +17,6 @@ implementation
 uses
   System.Lang,
   Vcl.AnimEngine,
-  System.Compress,
   System.Crypt,
   System.Csv;
 {$ENDREGION}
@@ -26,7 +25,6 @@ uses
   address a typed constant cannot hold }
 var
   CSCAnimEngineItems: array[0..3] of TResStringItem;
-  CSCCompressItems: array[0..22] of TResStringItem;
   CSCCryptItems: array[0..13] of TResStringItem;
   CSCCsvItems: array[0..0] of TResStringItem;
 
@@ -36,29 +34,6 @@ begin
   CSCAnimEngineItems[1].Res := @SAnimEngineFinishException; CSCAnimEngineItems[1].Name := 'SAnimEngineFinishException';
   CSCAnimEngineItems[2].Res := @SAnimEngineStepException; CSCAnimEngineItems[2].Name := 'SAnimEngineStepException';
   CSCAnimEngineItems[3].Res := @SAnimEngineInvalidateHookMissing; CSCAnimEngineItems[3].Name := 'SAnimEngineInvalidateHookMissing';
-  CSCCompressItems[0].Res := @SCodecNotAvailable; CSCCompressItems[0].Name := 'SCodecNotAvailable';
-  CSCCompressItems[1].Res := @SCodecNotBuiltIn; CSCCompressItems[1].Name := 'SCodecNotBuiltIn';
-  CSCCompressItems[2].Res := @SCompressBoundFailed; CSCCompressItems[2].Name := 'SCompressBoundFailed';
-  CSCCompressItems[3].Res := @SCompressFailed; CSCCompressItems[3].Name := 'SCompressFailed';
-  CSCCompressItems[4].Res := @SDllNotAvailableForDecompress; CSCCompressItems[4].Name := 'SDllNotAvailableForDecompress';
-  CSCCompressItems[5].Res := @SDecompressOutputLimitExceeded; CSCCompressItems[5].Name := 'SDecompressOutputLimitExceeded';
-  CSCCompressItems[6].Res := @SCompressedDataCorruptEmptyPayload; CSCCompressItems[6].Name := 'SCompressedDataCorruptEmptyPayload';
-  CSCCompressItems[7].Res := @SDecompressFailed; CSCCompressItems[7].Name := 'SDecompressFailed';
-  CSCCompressItems[8].Res := @SInvalidHeaderNotSCZ1; CSCCompressItems[8].Name := 'SInvalidHeaderNotSCZ1';
-  CSCCompressItems[9].Res := @SDecompressRawOutputLimitExceeded; CSCCompressItems[9].Name := 'SDecompressRawOutputLimitExceeded';
-  CSCCompressItems[10].Res := @SDllNotAvailable; CSCCompressItems[10].Name := 'SDllNotAvailable';
-  CSCCompressItems[11].Res := @SDecompressRawOutputLimitExceededRange; CSCCompressItems[11].Name := 'SDecompressRawOutputLimitExceededRange';
-  CSCCompressItems[12].Res := @SDecompressRawFailed; CSCCompressItems[12].Name := 'SDecompressRawFailed';
-  CSCCompressItems[13].Res := @SDecompressRawOutputLimitExceededStore; CSCCompressItems[13].Name := 'SDecompressRawOutputLimitExceededStore';
-  CSCCompressItems[14].Res := @SArchiveCreateFailed; CSCCompressItems[14].Name := 'SArchiveCreateFailed';
-  CSCCompressItems[15].Res := @SArchiveEntryAddFailed; CSCCompressItems[15].Name := 'SArchiveEntryAddFailed';
-  CSCCompressItems[16].Res := @SArchiveFileAddFailed; CSCCompressItems[16].Name := 'SArchiveFileAddFailed';
-  CSCCompressItems[17].Res := @SArchiveFinalizeFailed; CSCCompressItems[17].Name := 'SArchiveFinalizeFailed';
-  CSCCompressItems[18].Res := @SArchiveOpenFailed; CSCCompressItems[18].Name := 'SArchiveOpenFailed';
-  CSCCompressItems[19].Res := @SEmptyBuffer; CSCCompressItems[19].Name := 'SEmptyBuffer';
-  CSCCompressItems[20].Res := @SArchiveMemoryOpenFailed; CSCCompressItems[20].Name := 'SArchiveMemoryOpenFailed';
-  CSCCompressItems[21].Res := @SArchiveEntryReadError; CSCCompressItems[21].Name := 'SArchiveEntryReadError';
-  CSCCompressItems[22].Res := @SArchiveDataReadError; CSCCompressItems[22].Name := 'SArchiveDataReadError';
   CSCCryptItems[0].Res := @SNtStatusFailed; CSCCryptItems[0].Name := 'SNtStatusFailed';
   CSCCryptItems[1].Res := @SAes256KeyMustBe32Bytes; CSCCryptItems[1].Name := 'SAes256KeyMustBe32Bytes';
   CSCCryptItems[2].Res := @SAesGcmNonceMustBe12Bytes; CSCCryptItems[2].Name := 'SAesGcmNonceMustBe12Bytes';
@@ -80,7 +55,6 @@ procedure Register;
 begin
   FillTables;
   SCRegisterResStrings('Vcl.AnimEngine', CSCAnimEngineItems);
-  SCRegisterResStrings('System.Compress', CSCCompressItems);
   SCRegisterResStrings('System.Crypt', CSCCryptItems);
   SCRegisterResStrings('System.Csv', CSCCsvItems);
 end;
@@ -88,7 +62,6 @@ end;
 procedure Unregister;
 begin
   SCUnregisterResStrings(CSCAnimEngineItems);
-  SCUnregisterResStrings(CSCCompressItems);
   SCUnregisterResStrings(CSCCryptItems);
   SCUnregisterResStrings(CSCCsvItems);
 end;

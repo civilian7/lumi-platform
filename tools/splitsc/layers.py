@@ -84,8 +84,7 @@ HEAD = {
   lint, snippets, key maps, symbols, split host, plug-ins. }""",
     'vcleditordiff': """{ Comparing texts on the text editor (TextEditor\\Diff): diff and the diff viewer. }""",
     'vcleditorsql': """{ The SQL editor on the code editor (TextEditor\\Sql): SQL and its dialects, context, the editor. }""",
-    'vcleditormd': """{ Markdown on the code editor (TextEditor\\Markdown): scanning, the source editor, box drawing, lint
-  (lumimdlint.dll). }""",
+    'vcleditormd': """{ Markdown on the code editor (TextEditor\\Markdown): scanning, the source editor, box drawing. }""",
 }
 
 

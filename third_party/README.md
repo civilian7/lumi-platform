@@ -8,6 +8,8 @@ programs run from while they are developed). An application ships one only if a 
 | win64\lumihttp.dll | Net.Http.Api (HTTP client) | rtl | E:\SmartWorks\LIB\dll (SC's native libraries) |
 | win64\lumihttpserver.dll | Net.HttpServer.Api (HTTP/SSE/WebSocket server, civetweb) | rtl | E:\SmartWorks\LIB\dll |
 | win64\lumishell.dll | Vcl.Shell (the terminal: TTerminal; alacritty_terminal) | vclx | E:\SmartWorks\LIB\dll (sc_shell.dll) |
+| win64\lumiwebview.dll | Vcl.Edge (TWebView: Edge WebView2, its loader linked in) - the Markdown viewer (the IDE's preview, Help, update notes) | vclx | E:\SmartWorks\LIB\dll (sc_webview.dll) |
+| win64\lumiquickjs.dll | System.Script.QuickJS.* (TScriptPaintBox; quickjs-ng 0.18.0 - without its std/os modules: js_std_*, js_init_module_std/os are not in it) | vclx | E:\SmartWorks\LIB\dll (sc_quickjs.dll) |
 | win64\lumimermaid.dll | Vcl.Mermaid (View > Model View: class diagram, unit graph; merman) | vclx | E:\SmartWorks\LIB\dll |
 | win64\lumithorvg.dll | Vcl.ThorVG (Lottie animations: TLottieViewer, TLottieButton) | vcllottie | E:\SmartWorks\LIB\dll |
 | win64\lumisqlite.dll | the Data.Sql driver for SQLite (SQLite3 Multiple Ciphers, sqlite-vec, FTS5 icu/mecab-ko) | dbsql | third_party\src\db\sqlite3, built by build.ps1 |

@@ -1,0 +1,10835 @@
+﻿{*******************************************************************************
+  Data.Sql.MemoryDataSet — TCustomMemoryDataSet / TMemoryDataSet
+
+  계층:
+    TCustomMemoryDataSet (variant 행 기반 양방향 베이스)
+      ├─ TMemoryDataSet     (메모리 DataSet, 팔레트 노출 — 자손 클래스 = 베이스)
+      └─ TQuery       (Data.Sql.Components, Connection+SQL+ApplyUpdates)
+
+  설계 요점
+    - 행 저장: TList<TArray<Variant>> — 가변 길이 자연 지원, NULL=VarIsNull
+    - 편집/Insert/Delete/Cancel 정상 동작 (풀 누수 없음)
+    - Delta 추적: TList<TRowUpdateStatus> + TDictionary<Int,TMemoryRow> 원본 스냅샷
+    - Bookmark = Int64 raw row index
+    - Visible 매핑(FVisible) 으로 Sort/Filter/Delete 표현
+*******************************************************************************}
+unit Data.Sql.MemoryDataSet;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.Variants,
+  System.Math,
+  System.StrUtils,
+  System.Generics.Collections,
+  System.Generics.Defaults,
+  System.SyncObjs,
+  Data.DB,
+  Data.FmtBcd,   // TBcd — TSortCell/TPreparedKey(정렬/Locate 사전추출 캐시) 필드 시그니처에 필요
+  System.JsonDataObjects,      // TJsonObject — BuildJsonDatasetBody/ApplyJsonDatasetBody 시그니처에 필요(Phase 3 T2)
+  System.Xml.Api;   // HXmlNode — LoadXmlDatasetNode(중첩 XML 재귀 파서) 시그니처에 필요(Phase 3 T2)
+{$ENDREGION}
+
+resourcestring
+  // 필터식 파서가 알리는 사유 — 바깥 프레임(SFilterExpressionError)이 이미
+  // 번역되는데 안쪽 사유만 한글로 고정돼 있었다.
+  SFilterExprSurplusToken = '식이 끝난 뒤 잉여 토큰이 있습니다';
+  SFilterExprUnterminatedString = '문자열 리터럴이 닫히지 않았습니다';
+  SFilterExprUnclosedBracket = '"]" 가 닫히지 않았습니다';
+  SFilterExprDigitAfterSign = '부호 다음에는 숫자가 와야 합니다';
+  SFilterExprOperandExpected = '피연산자(필드 또는 리터럴)가 와야 합니다';
+  SFilterExprCloseParenExpected = '")" 가 필요합니다';
+  SFilterExprIsNullFieldOnly = 'IS NULL 은 필드에만 적용할 수 있습니다';
+  SFilterExprIsNotNullExpected = 'IS 다음에는 [NOT] NULL 이 와야 합니다';
+  SFilterExprLikeAfterNot = 'NOT 다음에는 LIKE 가 와야 합니다';
+  SFilterExprLikeLeftField = 'LIKE 좌변은 필드여야 합니다';
+  SFilterExprLikePatternString = 'LIKE 패턴은 문자열 리터럴이어야 합니다';
+  SFilterExprLikeNestedDataSet = '중첩 데이터셋 필드는 LIKE 에 사용할 수 없습니다';
+  SFilterExprCompareOpExpected = '비교 연산자(= <> < <= > >=)가 와야 합니다';
+  SFilterExprFieldToFieldCompare = '필드 간 비교는 지원하지 않습니다';
+  SFilterExprCompareNeedsField = '비교의 한쪽은 필드여야 합니다';
+  SFilterExprCompareNestedDataSet = '중첩 데이터셋 필드는 비교 연산자에 사용할 수 없습니다(IS [NOT] NULL 은 허용)';
+  SStringStorageChangeBlockedByRows = 'StringStorage: 행이 있는 상태에서는 변경할 수 없습니다 — Clear 후 변경하세요';
+  SFilterExpressionError = '필터 식 오류(위치 %d): %s';
+  SUnsupportedFieldType = '지원하지 않는 필드 타입: %s (%s)';
+  SAppendRowValueCountMismatch = 'AppendRow: %d 개 값 기대, %d 개 받음';
+  SCloneStructureChangeNotAllowedClear = '클론에서는 구조 변경(Clear)이 불가합니다 — 원본에서 수행하세요';
+  SCloneExistsStructureChangeBlockedClear = '클론이 존재하는 동안에는 구조 변경(Clear)이 불가합니다 — 공유 데이터코어 보호';
+  SDeletedRowNotEditable = '삭제된 행은 편집/삭제할 수 없습니다 (StatusFilter 열람 전용)';
+  SAggregateFieldNotFound = '집계 대상 필드 없음: %s';
+  SNestedDataSetFieldNotAggregatable = '중첩 데이터셋 필드는 집계에 사용할 수 없습니다: %s';
+  SAggregatesFieldNotFound = 'Aggregates: 필드 "%s" 없음(항목 "%s")';
+  SAggregatesGroupingLevelExceedsSortKeys = 'Aggregates: GroupingLevel(%d) 이 활성 정렬 키 수(%d) 초과(항목 "%s")';
+  SAggregateValueItemNotFound = 'AggregateValue: 항목 "%s" 없음';
+  SNestedDataSetFieldNotFound = 'NestedDataSet: 필드 "%s" 없음';
+  SNestedDataSetFieldNotDataSetType = 'NestedDataSet: 필드 "%s" 은 ftDataSet 타입이 아닙니다';
+  SNestedDataSetNoActiveRow = 'NestedDataSet: 현재 활성 행이 없습니다(BOF/EOF)';
+  SSetRowValuesRawIndexOutOfRange = 'SetRowValues: raw 인덱스 범위 초과(%d)';
+  SSetRowValuesCountMismatch = 'SetRowValues: 값 개수(%d)가 스키마 필드 수(%d)와 다릅니다';
+  SSavePointInvalidFuture = '무효한 세이브포인트 %d (현재 %d — 미래 지점)';
+  SSavePointInvalidatedByJournal = '무효화된 세이브포인트 %d (저널이 병합/취소로 정리됨)';
+  SCloneStructureChangeNotAllowedAddField = '클론에서는 구조 변경(AddField)이 불가합니다 — 원본에서 수행하세요';
+  SCloneExistsStructureChangeBlockedAddField = '클론이 존재하는 동안에는 구조 변경(AddField)이 불가합니다 — 공유 데이터코어 보호';
+  SSchemaChangeNotAllowedWhileEditing = '편집 중에는 스키마를 변경할 수 없습니다';
+  SSchemaChangeBlockedByPendingChanges = '미적용 변경이 있어 스키마 변경 불가 — MergeChangeLog/CancelUpdates 먼저 호출하세요';
+  SFieldAlreadyExists = '필드 "%s" 이미 존재';
+  SUnsupportedFieldTypeForField = '지원하지 않는 필드 타입 (필드 "%s")';
+  SCloneStructureChangeNotAllowedDeleteField = '클론에서는 구조 변경(DeleteField)이 불가합니다 — 원본에서 수행하세요';
+  SCloneExistsStructureChangeBlockedDeleteField = '클론이 존재하는 동안에는 구조 변경(DeleteField)이 불가합니다 — 공유 데이터코어 보호';
+  SFieldNotFound = '필드 "%s" 없음';
+  SCloneOfCloneNotSupported = '클론의 클론은 지원하지 않습니다 — 원본에서 CloneCursor 를 호출하세요';
+  SCloneCursorNotSupportedWithNestedFields = '중첩 데이터셋(ftDataSet) 필드가 있는 스키마는 CloneCursor 를 지원하지 않습니다';
+  SVisibleCellValueRowIndexOutOfRange = 'VisibleCellValue: 표시 행 인덱스 범위 초과(%d, 표시 행 %d개)';
+  SVisibleCellValueFieldIndexOutOfRange = 'VisibleCellValue: 필드 인덱스 범위 초과(%d, 필드 %d개)';
+  SNestedDataSetFieldNotSortComparable = '중첩 데이터셋 필드는 정렬/비교에 사용할 수 없습니다: %s';
+  SNestedDataSetFieldNotRangeComparable = '중첩 데이터셋 필드는 Range/비교에 사용할 수 없습니다: %s';
+  SIndexFieldNamesFieldNotFound = 'IndexFieldNames: 필드 "%s" 없음';
+  SIndexFieldNamesNestedFieldNotSortable = 'IndexFieldNames: 중첩 데이터셋 필드는 정렬 키로 사용할 수 없습니다: %s';
+  SIndexFieldNamesUnknownDirective = 'IndexFieldNames: 알 수 없는 지시어 "%s"';
+  SIndexNameFieldNotFound = 'IndexName "%s": 필드 "%s" 없음';
+  SIndexNameNestedFieldNotSortable = 'IndexName "%s": 중첩 데이터셋 필드는 정렬 키로 사용할 수 없습니다: %s';
+  SAddIndexNameAlreadyRegistered = 'AddIndex: 인덱스 이름 "%s" 이미 등록됨';
+  SAddIndexFieldNotFound = 'AddIndex "%s": 필드 "%s" 없음';
+  SDeleteIndexNameNotFound = 'DeleteIndex: 인덱스 이름 "%s" 없음';
+  SRangeRequiresIndexFieldNames = 'Range 는 IndexFieldNames 설정이 필요합니다';
+  SMasterFieldsFieldNotInDetailSchema = 'MasterFields: 필드 "%s" 가 디테일 스키마에 없습니다';
+  SNestedDataSetFieldNotLocateKey = '중첩 데이터셋 필드는 Locate/Lookup 키로 사용할 수 없습니다: %s';
+  SFieldNotFoundGeneric = '필드를 찾을 수 없습니다: %s';
+  SXmlCellValueExceedsBufferLimit = 'XML 셀 값이 버퍼 한계를 초과했습니다';
+  STextToCellUnsupportedFieldType = 'TextToCell: 지원하지 않는 필드 타입의 셀 값';
+  SWriteCellFieldNotNestedDataSetHolder = 'WriteCell: 필드 "%s" 의 값이 중첩 데이터셋 홀더가 아닙니다';
+  SCellToTextUnsupportedFieldType = 'CellToText: 필드 "%s" 은 지원하지 않는 타입';
+  SLoadFromXmlRootElementMismatch = 'LoadFromXML: <dataset> 여야 하는데 <%s> 입니다';
+  SLoadFromXmlSchemaMissing = 'LoadFromXML: XML 에 schema 가 없습니다';
+  SLoadFromXmlUnknownFieldType = 'LoadFromXML: 필드 "%s" 의 알 수 없는 타입 "%s"';
+  SLoadFromXmlUnknownField = 'LoadFromXML: 알 수 없는 필드 "%s"';
+  SLoadFromXmlNestedDataSetNodeMissing = 'LoadFromXML: 필드 "%s" 의 중첩 <dataset> 노드가 없습니다';
+  SLoadFromXmlDocumentCreateFailed = 'LoadFromXML: XML 문서 생성 실패';
+  SLoadFromXmlParseError = 'LoadFromXML: XML 파싱 오류 (%d): %s';
+  SLoadFromXmlRootElementMissing = 'LoadFromXML: 루트 엘리먼트가 없습니다';
+  SSaveToJsonUnsupportedFieldType = 'SaveToJSON: 필드 "%s" 은 지원하지 않는 타입';
+  SLoadFromJsonUnsupportedFieldType = 'LoadFromJSON: 지원하지 않는 필드 타입의 셀 값';
+  SLoadFromJsonSchemaMissing = 'LoadFromJSON: JSON 에 schema 가 없습니다';
+  SLoadFromJsonRowsMissing = 'LoadFromJSON: JSON 에 rows 가 없습니다';
+  SLoadFromJsonUnknownFieldType = 'LoadFromJSON: 필드 "%s" 의 알 수 없는 타입 "%s"';
+  SLoadFromJsonRootNotObject = 'LoadFromJSON: 루트가 JSON 객체가 아닙니다';
+  SLoadFromCsvInvalidQuoteMidField = 'LoadFromCSV: 필드 중간에 잘못된 인용 부호(")가 있습니다';
+  SLoadFromCsvUnterminatedQuotedField = 'LoadFromCSV: 종결되지 않은 인용 필드입니다';
+  SSaveToCsvNestedFieldNotExportable = 'SaveToCSV: 중첩 데이터셋 필드는 CSV 로 내보낼 수 없습니다: %s';
+  SLoadFromCsvHeaderRowMissing = 'LoadFromCSV: CSV 에 헤더 행이 없습니다';
+  SLoadFromCsvNestedFieldNotImportable = 'LoadFromCSV: 중첩 데이터셋 필드는 CSV 로 가져올 수 없습니다: %s';
+  SScmd2InvalidFileSignature = 'SCMD2: 잘못된 파일 시그니처';
+  SScmd2VersionMismatch = 'SCMD2: 버전 불일치 %d (지원 %d..%d)';
+  SLoadFromDataSetSourceNil = 'LoadFromDataSet: 소스가 nil';
+  SLoadFromDataSetSourceSelf = 'LoadFromDataSet: 자기 자신을 소스로 지정할 수 없습니다';
+  SLoadFromDataSetFieldTypeUnsupported = 'LoadFromDataSet: 필드 "%s" 타입 미지원';
+  SLoadFromDataSetAppendSchemaMustMatch = 'LoadFromDataSet: loAppend 시 스키마가 이미 일치해야 합니다';
+  SSchemaEmpty = 'Schema 가 비어 있습니다';
+
+type
+  /// <summary>
+  ///   행별 변경 상태 (TClientDataSet 의 TUpdateStatus 와 동등).
+  /// </summary>
+  TRowUpdateStatus = (susUnmodified, susModified, susInserted, susDeleted);
+  /// <summary><see cref="TRowUpdateStatus"/> 의 집합. 델타를 뽑을 때 대상 상태를 고르는 데 씁니다.</summary>
+  TRowUpdateStatusSet = set of TRowUpdateStatus;
+
+  /// <summary>
+  ///   <see cref="TCustomMemoryDataSet.Aggregate"/> 가 지원하는 스칼라 집계 종류.
+  /// </summary>
+  TAggregateKind = (
+    akSum,
+    akCount,
+    akCountAll,
+    akAvg,
+    akMin,
+    akMax
+  );
+
+  /// <summary>
+  ///   변경 저널 엔트리의 종류 — 편집(Insert Post/Edit Post/Delete) 당 1개.
+  /// </summary>
+  TRowChangeKind = (
+    ckInsert,
+    ckModify,
+    ckDelete
+  );
+
+  /// <summary>
+  ///   변경 저널 엔트리 — Undo/SavePoint 전용(델타 산출은 행별 상태 경로).
+  /// </summary>
+  TChangeEntry = record
+    Seq: Int64;
+    RawRowIdx: Integer;
+    Kind: TRowChangeKind;
+    PrevStatus: TRowUpdateStatus;
+    BeforeValues: TArray<Variant>;
+  end;
+
+  /// <summary>
+  ///   단일 행 = 컬럼별 Variant 배열(경계/interchange 타입 — 델타·저널·공개 API 전 표면에서 불변).
+  /// </summary>
+  TMemoryRow = TArray<Variant>;
+
+  /// <summary>
+  ///   델타 한 건 — 바뀐 행 하나의 <b>이전 값과 지금 값</b>을 함께 담습니다.
+  /// </summary>
+  /// <remarks>
+  ///   서버로 보낼 <c>UPDATE</c> 문을 만들 때 <c>WHERE</c> 절에 <see cref="OriginalValues"/> 를
+  ///   써서 낙관적 잠금을 겁니다.
+  /// </remarks>
+  TDeltaRecord = record
+    /// <summary>원본 저장소 기준 행 인덱스(정렬·필터와 무관).</summary>
+    RawRowIdx: Integer;
+    /// <summary>이 행이 삽입·수정·삭제 중 무엇인지.</summary>
+    Status: TRowUpdateStatus;
+    /// <summary>편집 전 값. 삽입 행이면 비어 있습니다.</summary>
+    OriginalValues: TArray<Variant>;
+    /// <summary>지금 값. 삭제 행이면 비어 있습니다.</summary>
+    CurrentValues: TArray<Variant>;
+    /// <summary>값 배열과 같은 순서의 필드명.</summary>
+    FieldNames: TArray<string>;
+  end;
+
+  /// <summary><see cref="TDeltaRecord"/> 의 배열.</summary>
+  TDeltaRecords = TArray<TDeltaRecord>;
+
+  /// <summary>스키마를 이루는 필드 정의 하나.</summary>
+  TMemoryFieldDef = record
+    /// <summary>필드명. 대소문자를 구분하지 않고 찾습니다.</summary>
+    Name: string;
+    /// <summary>필드 타입.</summary>
+    DataType: TFieldType;
+    /// <summary>문자열·바이트 필드의 길이. 그 외 타입에서는 무시됩니다.</summary>
+    Size: Integer;
+    /// <summary>필드 정의 하나를 만듭니다.</summary>
+    /// <param name="AName">필드명.</param>
+    /// <param name="ADataType">필드 타입.</param>
+    /// <param name="ASize">문자열·바이트 길이(기본 0).</param>
+    /// <returns>채워진 필드 정의.</returns>
+    class function Make(const AName: string; ADataType: TFieldType; ASize: Integer = 0): TMemoryFieldDef; static;
+  end;
+
+  /// <summary>파싱된 정렬 키 1개(IndexFieldNames 파서 결과).</summary>
+  TDataSetSortKey = record
+    FieldIdx: Integer;
+    Descending: Boolean;
+    CaseInsensitive: Boolean;
+  end;
+
+  /// <summary>
+  ///   내부 필드 타입 분류 — GetFieldData/SetFieldData/비교/필터/정렬/Locate/직렬화 전 분기의 단일 원천.
+  ///   TSortCell/TPreparedKey(정렬·Locate 사전추출 캐시) 필드 시그니처가 참조하므로 interface 에 둔다.
+  /// </summary>
+  TTypeClass = (
+    tcString,     // ftString/ftWideString/ftFixedChar/ftFixedWideChar/ftGuid — string variant
+    tcMemo,       // ftMemo/ftWideMemo — string variant, IO 는 blob 스트림 경로
+    tcInteger,    // ftInteger/ftLargeInt/ftSmallint/ftWord/ftByte/ftShortint/ftLongWord/ftAutoInc — Int64
+    tcFloat,      // ftFloat/ftSingle — Double
+    tcCurrency,   // ftCurrency/ftBCD — Currency(varCurrency). ftBCD 는 IO 버퍼만 TBcd(RTL DataConvert 계약)
+    tcDateTime,   // ftDate/ftTime/ftDateTime/ftTimeStamp — TDateTime
+    tcBoolean,    // ftBoolean
+    tcBlob,       // ftBlob/ftBytes/ftVarBytes — varByte 배열(스트림 없는 후자 2종은 버퍼 직결)
+    tcBcd,        // ftFmtBcd — string variant(BcdToStr Invariant 정규화), IO 버퍼는 TBcd
+    tcDataSet,    // ftDataSet(Phase 3 T2) — IInterface(INestedHolder) refcount 홀더 variant(varUnknown).
+                  //   Get/SetFieldData 버퍼 경로 대상 아님(TDataSetField 는 버퍼를 거치지 않음) —
+                  //   두 함수 모두 이 타입클래스용 arm 이 없어 기존 else 폴백(무시)으로 자연 처리된다.
+                  //   비교/필터/정렬/집계/Range/CloneCursor 는 명시적으로 차단(비교 불가) — 직렬화
+                  //   (SCMD/XML/JSON) 3형식만 재귀 지원, CSV 는 명시 예외.
+    tcUnsupported
+  );
+
+  /// <summary>
+  ///   <see cref="TColumnStore"/> 의 문자열류 컬럼(tcString/tcMemo/tcBcd) 물리 저장 방식 —
+  ///   <see cref="TCustomMemoryDataSet.StringStorage"/> 프로퍼티가 노출한다(메모리 튜닝 T3).
+  /// </summary>
+  TStringStorage = (
+    /// <summary>UnicodeString(UTF-16, 2바이트/문자) 그대로 보관 — 기본값, 완전 무회귀.</summary>
+    ssUnicode,
+    /// <summary>
+    ///   UTF8String(가변 1~4바이트/문자, ASCII 는 1바이트)로 인코딩해 보관한다. 논리 페이로드는
+    ///   ASCII 위주 데이터에서 절반 수준(1바이트/문자 vs UTF-16 의 2바이트/문자)이지만, <b>실측
+    ///   힙 절감폭은 문자열 길이에 크게 좌우된다</b> — 런타임 메모리 관리자의 소블록 버킷(고정
+    ///   크기 단위 반올림) 특성상 10자 안팎의 짧은 문자열은 두 인코딩이 같은 버킷으로 반올림되어
+    ///   절감이 거의 없을 수 있고(<c>db/bench/MemBench.dpr</c> 실측 참조 — 짧은 코드성 필드),
+    ///   설명/메모류처럼 상대적으로 긴 문자열일수록 절감이 뚜렷해진다. 대신 경계
+    ///   (<see cref="TColumnStore.GetStr"/>/<see cref="TColumnStore.SetStr"/>/
+    ///   <see cref="TColumnStore.GetCellVariant"/>)에서 매번 UTF8↔UTF16 변환이 발생해 Sort/
+    ///   Filter/Locate 등 문자열 핫패스가 그만큼 느려진다. 값 시맨틱은 완전히 동일하다(UTF-8 은
+    ///   무손실 인코딩이므로 서로게이트 페어를 포함한 모든 문자가 무손실 왕복한다).
+    /// </summary>
+    ssUtf8
+  );
+
+  /// <summary>
+  ///   Variant 행(TMemoryRow) 물리 저장을 대체하는 컬럼 지향 typed 저장소 — 공개 표면 없음(이 유닛
+  ///   내부 전용, 필드 타입으로 참조되는 관계상 선언만 interface 에 둔다). 스키마 컬럼마다
+  ///   타입클래스별 typed 벡터(<see cref="TTypeClass"/> 매핑: tcInteger→Int64, tcBoolean→Boolean,
+  ///   tcFloat/tcDateTime→Double, tcCurrency→Currency, tcString/tcMemo/tcBcd→string, tcBlob→TBytes,
+  ///   tcDataSet→IInterface)와 컬럼별 NULL 비트맵(TArray&lt;Boolean&gt;)을 보관한다. 경계(Variant)/
+  ///   핫패스(typed) 이중 API 를 제공한다 — 경계 API 는 항상 NULL을 단일 Variant Null 로 정규화
+  ///   (입력 VarIsNull/VarIsEmpty 모두 NULL, 출력은 항상 Null). 용량은 기하 성장(×2)하며, 행 삭제는
+  ///   전 컬럼 O(n) 시프트(구 TList&lt;TMemoryRow&gt;.Delete 와 동일 계약 — RawRowIdx 시프트 시맨틱
+  ///   불변). 관리형 컬럼(문자열/바이트/인터페이스)은 삭제·NULL 대입 시 명시적으로 슬롯을 해제해
+  ///   참조를 즉시 반환한다(중첩 tcDataSet 홀더의 refcount 유지). 전체 구현은 implementation
+  ///   섹션의 'TColumnStore' region 참조.
+  /// </summary>
+  TColumnStore = class
+  strict private
+    FSchema: TArray<TMemoryFieldDef>;    // Rebuild 가 유지하는 스키마 사본(컬럼→타입클래스/슬롯 매핑 원천, 이름 기준 마이그레이션용)
+    FTypeClasses: TArray<TTypeClass>;    // 컬럼별 타입클래스(FSchema 와 평행)
+    FSlot: TArray<Integer>;                // 컬럼별 해당 타입 그룹 배열(FIntCols 등) 내 인덱스(FSchema 와 평행)
+    FNulls: TArray<TArray<Boolean>>;       // 컬럼별 NULL 비트맵(FSchema 와 평행, 각 길이=FCapacity)
+
+    FIntCols: TArray<TArray<Int64>>;       // tcInteger 컬럼들
+    FBoolCols: TArray<TArray<Boolean>>;    // tcBoolean 컬럼들
+    FFloatCols: TArray<TArray<Double>>;    // tcFloat/tcDateTime 컬럼들(공용 — 경계 Variant 서브타입만 Get 시점에 분기)
+    FCurrCols: TArray<TArray<Currency>>;   // tcCurrency 컬럼들
+    FStrCols: TArray<TArray<string>>;      // tcString/tcMemo/tcBcd 컬럼들 — ssUnicode 모드 전용(ssUtf8 이면 0개 컬럼)
+    FStrColsU8: TArray<TArray<UTF8String>>; // tcString/tcMemo/tcBcd 컬럼들 — ssUtf8 모드 전용(ssUnicode 이면 0개 컬럼).
+                                            //   FStrCols 와 동시에 채워지지 않는다(이중 보유 금지 — FStringStorage 가
+                                            //   가리키는 한쪽만 실제 컬럼을 갖고, 반대쪽은 항상 빈 배열).
+    FBlobCols: TArray<TArray<TBytes>>;     // tcBlob 컬럼들
+    FIntfCols: TArray<TArray<IInterface>>; // tcDataSet 컬럼들(중첩 홀더 — refcount 유지)
+
+    FRowCount: Integer;                    // 논리 행 수
+    FCapacity: Integer;                    // 전 컬럼 공용 할당 길이(기하 성장)
+    FStringStorage: TStringStorage;      // 문자열류 컬럼 물리 저장 모드(기본 ssUnicode) — SetStringStorage 참조
+
+    procedure EnsureCapacity(ANeeded: Integer);
+    function  GetColumnCount: Integer;
+    procedure SetStringStorage(AValue: TStringStorage);
+  public
+    /// <summary>스키마 없이 빈 저장소로 시작한다 — 최초 컬럼 구성은 <see cref="Rebuild"/> 가 담당한다.</summary>
+    constructor Create;
+
+    /// <summary>
+    ///   저장소의 컬럼 구성을 <c>ASchema</c> 에 맞춰 (재)구성한다. 이름+타입클래스가 일치하는 기존
+    ///   컬럼은 typed 벡터를 그대로 이관(셀 재변환 없음)하고, 새 이름은 빈(전부 NULL) 컬럼으로,
+    ///   사라진 이름은 폐기한다. InternalAddField/InternalDeleteField 의 행 마이그레이션 및
+    ///   SetSchema(Clear 직후 스키마 전환) 가 공유하는 단일 원천이다.
+    /// </summary>
+    procedure Rebuild(const ASchema: TArray<TMemoryFieldDef>);
+
+    /// <summary>맨 뒤에 행 하나를 붙입니다.</summary>
+    /// <remarks>
+    ///   주의: <c>Insert</c>/<c>Post</c> 를 거치지 않는 <b>대량 적재용</b> 경로라 변경 이력에 남지
+    ///   않습니다. 편집 이력이 필요하면 표준 <c>TDataSet</c> 편집 경로를 쓰십시오.
+    /// </remarks>
+    procedure AppendRow(const ARow: TMemoryRow);
+    /// <summary>
+    ///   전 컬럼 NULL 인 빈 행 1개를 말미에 추가하고 새 행의 인덱스를 반환한다 — SCMD Load 의
+    ///   typed 직결 경로 전용(경계 Variant 행 조립 없이 이어서 셀별로 typed Set* 를 호출해 채운다).
+    /// </summary>
+    function  AppendBlankRow: Integer;
+    /// <summary>행 1개를 경계 Variant 배열로 추출한다(materialize — 저장소와 독립적인 사본).</summary>
+    function  ExtractRow(ARowIdx: Integer): TMemoryRow;
+    /// <summary>행 1개를 경계 Variant 배열로 전체 교체한다.</summary>
+    procedure SetRow(ARowIdx: Integer; const ARow: TMemoryRow);
+    /// <summary>셀 1개를 경계 Variant 로 읽는다 — NULL 은 항상 <c>Null</c>.</summary>
+    function  GetCellVariant(ARowIdx, ACol: Integer): Variant;
+    /// <summary>셀 1개를 경계 Variant 로 쓴다 — <c>VarIsNull</c>/<c>VarIsEmpty</c> 입력 모두 NULL 로 단일화.</summary>
+    procedure SetCellVariant(ARowIdx, ACol: Integer; const AValue: Variant);
+    /// <summary>행 1개를 물리 삭제한다 — 전 컬럼 O(n) 시프트(RawRowIdx 시맨틱 불변).</summary>
+    procedure DeleteRow(ARowIdx: Integer);
+    /// <summary>모든 행을 지웁니다. 스키마는 남습니다.</summary>
+    procedure Clear;
+    /// <summary>
+    ///   전 컬럼(+NULL 비트맵) 벡터의 할당 길이를 <see cref="RowCount"/> 로 정확히 맞춰, 기하 성장
+    ///   (×2)이 남긴 초과 용량을 회수한다. 대량 적재(AppendRow 반복) 직후 호출하면 유효하다 —
+    ///   이후 다시 AppendRow 를 호출하면 그 시점부터 기하 성장이 재개된다(무해, 트림 효과만 소멸).
+    /// </summary>
+    procedure TrimExcess;
+
+    { 핫패스(typed) — Variant 를 거치지 않고 컬럼 벡터를 직접 읽고 쓴다.
+      주의: 반드시 IsNull 로 먼저 확인한 뒤 타입에 맞는 Get* 를 부른다. }
+
+    /// <summary>셀이 NULL 인지. 다른 <c>Get*</c> 를 부르기 전에 먼저 확인하십시오.</summary>
+    /// <param name="ARowIdx">원본 저장소 기준 행 인덱스.</param>
+    /// <param name="ACol">컬럼 인덱스.</param>
+    /// <returns>NULL 이면 True.</returns>
+    function  IsNull(ARowIdx, ACol: Integer): Boolean; inline;
+    /// <summary>정수 셀을 읽습니다. NULL 이면 값은 정의되지 않습니다.</summary>
+    function  GetInt(ARowIdx, ACol: Integer): Int64;
+    /// <summary>실수 셀을 읽습니다. NULL 이면 값은 정의되지 않습니다.</summary>
+    function  GetFloat(ARowIdx, ACol: Integer): Double;
+    /// <summary>통화 셀을 읽습니다. NULL 이면 값은 정의되지 않습니다.</summary>
+    function  GetCurrency(ARowIdx, ACol: Integer): Currency;
+    /// <summary>문자열 셀을 읽습니다. NULL 이면 빈 문자열입니다.</summary>
+    function  GetStr(ARowIdx, ACol: Integer): string;
+    /// <summary>불리언 셀을 읽습니다. NULL 이면 값은 정의되지 않습니다.</summary>
+    function  GetBool(ARowIdx, ACol: Integer): Boolean;
+    /// <summary>바이트 셀을 읽습니다. NULL 이면 빈 배열입니다.</summary>
+    function  GetBytes(ARowIdx, ACol: Integer): TBytes;
+    /// <summary>인터페이스 셀(중첩 데이터셋 등)을 읽습니다. NULL 이면 nil 입니다.</summary>
+    function  GetIntf(ARowIdx, ACol: Integer): IInterface;
+
+    /// <summary>셀을 NULL 로 만듭니다.</summary>
+    procedure SetNullCell(ARowIdx, ACol: Integer);
+    /// <summary>정수 셀에 값을 씁니다. NULL 표시가 해제됩니다.</summary>
+    procedure SetInt(ARowIdx, ACol: Integer; AValue: Int64);
+    /// <summary>실수 셀에 값을 씁니다. NULL 표시가 해제됩니다.</summary>
+    procedure SetFloat(ARowIdx, ACol: Integer; AValue: Double);
+    /// <summary>통화 셀에 값을 씁니다. NULL 표시가 해제됩니다.</summary>
+    procedure SetCurrency(ARowIdx, ACol: Integer; const AValue: Currency);
+    /// <summary>문자열 셀에 값을 씁니다. NULL 표시가 해제됩니다.</summary>
+    procedure SetStr(ARowIdx, ACol: Integer; const AValue: string);
+    /// <summary>불리언 셀에 값을 씁니다. NULL 표시가 해제됩니다.</summary>
+    procedure SetBool(ARowIdx, ACol: Integer; AValue: Boolean);
+    /// <summary>바이트 셀에 값을 씁니다. NULL 표시가 해제됩니다.</summary>
+    procedure SetBytes(ARowIdx, ACol: Integer; const AValue: TBytes);
+    /// <summary>인터페이스 셀(중첩 데이터셋 등)에 값을 씁니다. NULL 표시가 해제됩니다.</summary>
+    procedure SetIntf(ARowIdx, ACol: Integer; const AValue: IInterface);
+
+    /// <summary>논리 행 수(구 FRows.Count 대응).</summary>
+    property RowCount: Integer read FRowCount;
+    /// <summary>컬럼 수(구 Length(FSchema) 대응).</summary>
+    property ColumnCount: Integer read GetColumnCount;
+    /// <summary>
+    ///   문자열류 컬럼(tcString/tcMemo/tcBcd) 물리 저장 모드(기본 <see cref="TStringStorage.ssUnicode"/>).
+    ///   <see cref="RowCount"/>&gt;0 인 상태에서 대입하면 <see cref="EDatabaseError"/>(재인코딩
+    ///   마이그레이션은 지원하지 않는다 — 행을 비운 뒤 변경).
+    /// </summary>
+    property StringStorage: TStringStorage read FStringStorage write SetStringStorage;
+  end;
+
+  /// <summary>
+  ///   ApplySort 의 Schwartzian 변환용 사전 추출 셀 1개(행×정렬키 조합 — O(n·k)로 1회 산출한 뒤
+  ///   O(n log n) 비교 단계에서는 Variant 변환 없이 이 값만 사용한다). CompareCellToValue 와 동일한
+  ///   타입클래스 분기·NULL 최소 규칙·변환 실패 폴백(VariantFallbackCompare)을 유지한다 — 상세는
+  ///   TCustomMemoryDataSet.ExtractSortCell/CompareSortCells XML 문서 참조.
+  /// </summary>
+  TSortCell = record
+    IsNull: Boolean;
+    Num: Double;         // tcInteger/tcFloat/tcCurrency/tcDateTime/tcBoolean(Ord) 공용 수치 표현
+    NumValid: Boolean;   // False 면 RawValue 로 VariantFallbackCompare 폴백(원본 예외 시맨틱과 동형)
+    Str: string;          // tcString/tcMemo 원본, tcBcd 파싱 실패 시 폴백 비교용
+    Bcd: TBcd;
+    BcdValid: Boolean;
+    RawValue: Variant;    // 변환 실패 시 원본 Variant 비교(VariantFallbackCompare) 대상
+  end;
+
+  /// <summary>
+  ///   Locate/Lookup 의 사전 준비된 키 값 1개(MatchKeyAtRowPrepared 전용). 키 값은 후보 행 순회
+  ///   내내 불변이므로 대소문자 폴딩·BCD 파싱을 루프 밖에서 1회만 수행해 둔다 — 상세는
+  ///   TCustomMemoryDataSet.PrepareLocateKeys/MatchKeyAtRowPrepared XML 문서 참조.
+  /// </summary>
+  TPreparedKey = record
+    TypeClass: TTypeClass;
+    RawValue: Variant;    // 기본(비문자열·비BCD) 분기 — VarCompareValue 원본 그대로 사용
+    FoldedStr: string;     // loCaseInsensitive 반영(또는 원본) 키 문자열 — tcString/tcMemo/tcBcd 폴백용
+    BcdValue: TBcd;
+    BcdValid: Boolean;
+  end;
+
+  /// <summary>
+  ///   <see cref="TCustomMemoryDataSet.LoadFromDataSet"/> 적재 방식을 지정하는 옵션.
+  /// </summary>
+  TLoadOption = (
+    /// <summary>대상 스키마를 소스 필드 구성으로 (재)정의한다. 없으면 대상의 기존 스키마를 그대로 쓴다.</summary>
+    loStructure,
+    /// <summary>소스 행 데이터를 대상으로 복사한다. 없으면 구조만 처리하고 데이터는 복사하지 않는다.</summary>
+    loData,
+    /// <summary>대상의 기존 행을 비우지 않고 뒤에 이어 붙인다. 없으면 적재 전 기존 데이터를 비운다.</summary>
+    loAppend,
+    /// <summary>Data.Sql.MemoryDataSet 이 지원하지 않는 소스 필드 타입을 건너뛴다. 없으면 예외가 발생한다.</summary>
+    loSkipUnsupported
+  );
+  /// <summary><see cref="TLoadOption"/> 의 집합.</summary>
+  TLoadOptions = set of TLoadOption;
+
+  { 전방 선언 — TAggregates.DataSet 프로퍼티(소유 데이터셋 역참조)용 }
+  TCustomMemoryDataSet = class;
+
+  /// <summary>
+  ///   <see cref="TCustomMemoryDataSet.Aggregates"/> 컬렉션의 항목 1개 — 유지형(자동 재계산) 집계
+  ///   1건을 정의한다. <c>GroupingLevel=0</c> 이면 표시 행 전체 대상 스칼라 값(<see cref="Aggregate"/>
+  ///   와 동일 계산), <c>GroupingLevel=N&gt;0</c> 이면 현재 활성 정렬(<c>IndexFieldNames</c>/
+  ///   <c>IndexName</c>)의 선두 N개 키 값이 같은 행들끼리 묶은 그룹별 값이다(TClientDataSet
+  ///   <c>GroupState</c> 상당). <c>Value</c> 는 <see cref="TCustomMemoryDataSet.AggregatesActive"/> 가
+  ///   True 인 동안 편집/뷰 재구성 시점마다 자동 재계산된 캐시를 읽는다.
+  /// </summary>
+  TAggregateItem = class(TCollectionItem)
+  strict private
+    FName: string;
+    FKind: TAggregateKind;
+    FFieldName: string;
+    FGroupingLevel: Integer;
+    FActive: Boolean;
+    FScalarValue: Variant;                      // GroupingLevel=0 캐시
+    FGroupValues: TDictionary<string, Variant>;  // GroupingLevel>0 캐시(그룹키→값) — RecalcAggregates 전용
+    function GetValue: Variant;
+  protected
+    function GetDisplayName: string; override;
+  public
+    constructor Create(ACollection: TCollection); override;
+    destructor Destroy; override;
+    procedure Assign(ASource: TPersistent); override;
+
+    /// <summary>
+    ///   캐시된 집계 값을 비웁니다. 재계산 시작 시와 <c>AggregatesActive</c> 를 끌 때 쓰입니다.
+    /// </summary>
+    /// <remarks>주의: 내부 재계산 경로 전용입니다 — 앱에서 직접 부를 일이 없습니다.</remarks>
+    procedure ClearCache;
+    /// <summary>재계산 결과 한 건을 캐시에 넣습니다.</summary>
+    /// <param name="AGroupKey">그룹 키. <c>GroupingLevel=0</c> 이면 빈 문자열.</param>
+    /// <param name="AValue">계산된 값.</param>
+    /// <remarks>주의: 내부 재계산 경로 전용입니다.</remarks>
+    procedure SetCacheValue(const AGroupKey: string; const AValue: Variant);
+
+    /// <summary>
+    ///   현재 캐시된 집계 값. <c>AggregatesActive=False</c> 이거나 <c>Active=False</c> 이면 <c>Null</c>.
+    ///   <c>GroupingLevel=0</c> 이면 전체 캐시값, <c>GroupingLevel&gt;0</c> 이면 데이터셋의 <b>현재
+    ///   레코드</b>가 속한 그룹의 캐시값(레코드 없음/그룹 미매치면 <c>Null</c>).
+    /// </summary>
+    property Value: Variant read GetValue;
+  published
+    /// <summary>항목 식별 이름 — <see cref="TAggregates.FindItem"/>/<see cref="TCustomMemoryDataSet.AggregateValue"/> 키.</summary>
+    property Name: string read FName write FName;
+    /// <summary>집계 종류(SUM/COUNT/COUNTALL/AVG/MIN/MAX).</summary>
+    property Kind: TAggregateKind read FKind write FKind;
+    /// <summary>집계 대상 필드명.</summary>
+    property FieldName: string read FFieldName write FFieldName;
+    /// <summary>0=전체, N&gt;0=활성 정렬 선두 N개 키로 그룹화.</summary>
+    property GroupingLevel: Integer read FGroupingLevel write FGroupingLevel default 0;
+    /// <summary>False 면 재계산에서 건너뛰고 <see cref="Value"/> 는 항상 <c>Null</c>.</summary>
+    property Active: Boolean read FActive write FActive default True;
+  end;
+
+  /// <summary>
+  ///   <see cref="TAggregateItem"/> 컬렉션. <see cref="TCustomMemoryDataSet.Aggregates"/> 프로퍼티 타입.
+  /// </summary>
+  TAggregates = class(TOwnedCollection)
+  strict private
+    function  GetItem(AIndex: Integer): TAggregateItem;
+    procedure SetItem(AIndex: Integer; AValue: TAggregateItem);
+  protected
+    // 항목 추가/삭제(구조 변경) 시 호출된다 — AggregatesActive 인 동안이면 즉시 재계산해 새/삭제된
+    //   항목이 다음 편집까지 스테일 캐시로 남지 않게 한다(개별 프로퍼티 변경은 커버하지 않음 —
+    //   Name/Kind/FieldName/GroupingLevel/Active 는 단순 필드 write 라 Changed 를 호출하지 않으므로,
+    //   그 경우는 다음 RebuildView/편집 커밋 또는 AggregatesActive 재토글 시 반영된다).
+    procedure Update(AItem: TCollectionItem); override;
+  public
+    constructor Create(AOwner: TPersistent);
+
+    /// <summary>빈 집계 항목을 추가합니다.</summary>
+    /// <returns>추가된 항목.</returns>
+    function Add: TAggregateItem;
+    /// <summary>이름으로 항목을 찾아 반환(대소문자 무시). 없으면 nil.</summary>
+    function FindItem(const AName: string): TAggregateItem;
+    /// <summary>이 컬렉션을 소유한 데이터셋(Owner) — TAggregateItem.Value 계산이 참조.</summary>
+    function DataSet: TCustomMemoryDataSet;
+
+    /// <summary>인덱스로 집계 항목에 접근합니다.</summary>
+    property Items[AIndex: Integer]: TAggregateItem read GetItem write SetItem; default;
+  end;
+
+  // 전방 선언(Phase 3 T2) — NestedDataSet 의 반환 타입이 TMemoryDataSet(아래에서 완전 선언)을
+  //   TCustomMemoryDataSet 선언보다 먼저 참조해야 한다.
+  TMemoryDataSet = class;
+
+  /// <summary>
+  ///   메모리에 데이터를 담는 <c>TDataSet</c>. 서버 없이도 정렬·필터·집계·변경 추적이 됩니다.
+  /// </summary>
+  /// <remarks>
+  ///   <para>셀은 <b>컬럼별 typed 벡터 + NULL 비트맵</b>으로 담습니다 — Variant 행 배열보다
+  ///   메모리를 훨씬 덜 쓰고 필터가 빠릅니다.</para>
+  ///   <para>편집은 <see cref="ChangeCount"/>·<see cref="BuildDelta"/> 로 추적되고,
+  ///   서버 반영이 <b>성공한 뒤</b> <see cref="MergeChangeLog"/> 로 기준선을 옮깁니다.</para>
+  ///   <para>팔레트에 올라가는 것은 파생 <c>TMemoryDataSet</c> 입니다.</para>
+  /// </remarks>
+  TCustomMemoryDataSet = class(TDataSet)
+  strict private
+    FFieldLabels: TStrings;                    // 필드 이름=한글 이름 — 열 때 DisplayLabel 로 옮긴다
+    FSchema: TArray<TMemoryFieldDef>;
+    FStore: TColumnStore;                    // 셀 물리 저장(typed 컬럼+NULL 비트맵) — 구 FRows(Variant 행) 대체
+    FRowStatus: TList<TRowUpdateStatus>;        // FStore(RowCount) 와 평행 — 모든 행에 대해 항상 존재
+    FOriginal: TDictionary<Integer, TMemoryRow>;   // usModified/usDeleted 의 원본 스냅샷
+    FVisible: TList<Integer>;                  // FVisible[i] = i 번째 표시 행의 raw 인덱스
+    FCurrentRecord: Integer;                   // 0-based (-1 = BOF, Visible.Count = EOF)
+    FCursorOpen: Boolean;
+    FCanModify: Boolean;
+    FEditRow: TMemoryRow;                          // dsEdit/dsInsert 중 활성 편집 버퍼
+    FEditActive: Boolean;                      // FEditRow 가 활성인가
+    FIndexFieldNames: string;
+    FSortKeys: TArray<TDataSetSortKey>;
+    FIndexDefs: TIndexDefs;                    // 명명 인덱스 정의 컬렉션(뷰 소유, CDS 표준 — AddIndex/DeleteIndex 로 관리)
+    FIndexName: string;                        // 현재 활성 명명 인덱스 이름('' = IndexFieldNames 경로 또는 미설정, 뷰 상태)
+    FAggregates: TAggregates;                // 유지형 집계 항목 컬렉션(뷰 소유 — IndexDefs 와 동일 방침, CloneCursor 참조)
+    FAggregatesActive: Boolean;                // True 면 RebuildView/편집 커밋마다 RecalcAggregates 자동 실행
+    FAppendBatchDepth: Integer;                // BeginAppendBatch 중첩 깊이 — 0 보다 크면 AppendRow 가 뷰를 갱신하지 않는다
+    FAppendBatchDirty: Boolean;                // 묶음 중에 행이 붙었는가 — EndAppendBatch 가 뷰를 한 번 다시 짓는다
+    FRangeActive: Boolean;                     // Range(SetRange/ApplyRange) 활성 여부 — 뷰 상태(커서별)
+    FRangeStart: TArray<Variant>;              // FSortKeys 와 같은 순서의 시작 경계(비었거나 Null=무제한)
+    FRangeEnd: TArray<Variant>;                 // FSortKeys 와 같은 순서의 끝 경계(비었거나 Null=무제한)
+    FFilterRowIdx: Integer;                    // 필터 평가 중인 raw 행 인덱스 (-1 = 평가 아님)
+    FLogChanges: Boolean;                      // False 면 상태/스냅샷/저널 추적 완전 중단
+    FJournal: TList<TChangeEntry>;           // 순서 있는 변경 저널 — Undo/SavePoint 전용(Task 5)
+    FNextSeq: Int64;                           // FJournal 엔트리 Seq 발급 카운터(단조 증가)
+    FStatusFilter: TRowUpdateStatusSet;         // 표시할 행 상태 집합([]=기본, susDeleted 제외 전체)
+    FAutoIncStart: Int64;                      // ftAutoInc 채번 시작값(기본 1)
+    FAutoIncStep: Int64;                       // ftAutoInc 채번 증분(기본 1)
+    FAutoIncNext: Int64;                       // 다음 채번값(0=미초기화 — 최초 채번 시 FAutoIncStart 로 설정)
+    FMasterLink: TMasterDataLink;              // 표준 VCL 마스터-디테일 연결(MasterSource/MasterFields)
+    FMasterFieldIdx: TArray<Integer>;          // MasterFields 각 이름을 "디테일" 스키마에서 찾은 인덱스(뷰 상태)
+    FMasterValues: TArray<Variant>;            // 마스터 현재 행의 필드값 스냅샷(FMasterFieldIdx 와 같은 순서, 뷰 상태)
+    FMasterFilterActive: Boolean;              // 마스터필터 적용 여부(마스터 비활성/필드미해석 시 False=전체표시)
+
+    // CloneCursor(공유 데이터 코어 + 독립 뷰) 소유 모델 — 자세한 내용은 CloneCursor XML 문서 참조.
+    FOwnsData: Boolean;                        // True(기본)=데이터 코어(FSchema/FStore/FRowStatus/FOriginal/FJournal/
+                                                //   FNextSeq/FAutoInc*) 소유(일반 인스턴스/원본). False=클론(참조만 공유).
+    FClones: TList<TCustomMemoryDataSet>;          // 원본만 채움 — 살아있는 클론 목록(비소유 추적). 클론은 항상 빈 채로 유지
+                                                //   (클론의 클론은 CloneCursor 에서 차단).
+    FMaster: TCustomMemoryDataSet;                 // 클론 → 원본 역참조(nil=원본이거나 무효화된 클론). NotifyClones/Destroy 가 사용.
+    FNotifying: Boolean;                       // NotifyClones 재진입 방지 가드(원본↔클론 편집 전파 중 무한루프 차단)
+
+    // ThreadSafe 모드 — 데이터 조작 API 직렬화용 단일 락. 데이터 코어 소유자(원본)가 생성·소유하며,
+    //   클론은 AttachSharedData 에서 참조를 공유하고 DetachSharedData 에서 자체 생성으로 복귀한다
+    //   (이중 해제 금지 — FOwnsData 분기와 동일 규율). Windows CS 는 동일 스레드 재진입을 허용하므로
+    //   RebuildView 가 InternalPost 등 이미 잠긴 API 내부에서 다시 잠가도(중첩) 안전하다.
+    FDataLock: TCriticalSection;
+    FThreadSafe: Boolean;                      // 로컬 저장값 — 원본만 유효. 클론은 GetThreadSafe/SetThreadSafe 가 FMaster 로 라우팅.
+
+    function  FindFieldIndex(const AName: string): Integer;
+    // TField → 스키마 인덱스. Field.Index(Fields 컬렉션 위치)는 persistent field 순서/부분추가 시
+    //   스키마 순서와 어긋나므로, 물리 레코드 순번(FieldNo-1)을 우선 사용하고 없으면 이름으로 해석한다.
+    function  SchemaFieldIndex(AField: TField): Integer;
+    // 델타에 반영되는 실제 변경인지 판정. susDeleted 이면서 원본 스냅샷이 없는 행은
+    //   insert→delete(한 세션 내 삽입 후 삭제) phantom 이므로 델타/카운트에서 제외한다.
+    function  IsCountedChange(ARawRowIdx: Integer): Boolean;
+    // 행 셀(ACell) 과 경계값(ABound) 을 비교한다 — 타입클래스 분기·NULL 최소 규칙은 ExtractSortCell/
+    //   CompareSortCells 와 동형(Range 경계 판정 전용, 행-행 대신 행-값 비교에 적용).
+    function  CompareCellToValue(AFieldIdx: Integer; const ACell, ABound: Variant; ACaseInsensitive: Boolean): Integer;
+    // ApplySort 의 Schwartzian 변환 1단계 — 셀 1개(AStore/ARawRowIdx/AFieldIdx)를 O(1)에
+    //   TSortCell 로 사전 추출한다(Store typed 게터 직접 사용 — Variant 경유 없음). NULL 최소
+    //   규칙은 CompareCellToValue 와 동일하게 유지.
+    function  ExtractSortCell(AStore: TColumnStore; ARawRowIdx: Integer; ATypeClass: TTypeClass; AFieldIdx: Integer): TSortCell;
+    // ApplySort 의 Schwartzian 변환 2단계 — ExtractSortCell 로 사전 추출된 셀 2개를 비교한다.
+    //   Variant 재변환 없이 typed 필드만 사용(정렬 O(n log n) 구간의 비교당 비용 절감).
+    function  CompareSortCells(const AL, AR: TSortCell; ATypeClass: TTypeClass; ACaseInsensitive: Boolean): Integer;
+    // FSortKeys 순서로 행 튜플과 경계 튜플을 사전식(lexicographic) 비교한다(TClientDataSet 표준).
+    //   경계 원소가 Null/Empty 이거나 경계 배열이 그 위치보다 짧으면(prefix 경계) 그 지점에서
+    //   비교를 중단하고 0(일치)을 반환한다.
+    function  CompareTupleToBoundary(ARawRowIdx: Integer; const ABoundary: TArray<Variant>): Integer;
+    function  ParseIndexFieldNames(const AText: string): TArray<TDataSetSortKey>;
+    // 명명 인덱스 정의(ADef) → FSortKeys 변환. Fields 를 ';' 분리해 각 필드의 방향/대소문자 옵션을
+    //   ADef.Options(전역 ixDescending/ixCaseInsensitive) + DescFields/CaseInsFields(개별, ';' 구분
+    //   필드명 목록)로 결정한다 — ParseIndexFieldNames(문법 기반)와 별개(정의 기반) 경로.
+    function  BuildSortKeysFromIndexDef(ADef: TIndexDef): TArray<TDataSetSortKey>;
+    function  GetSortAscending: Boolean;
+    function  GetSortField: string;
+    procedure SetIndexFieldNames(const AValue: string);
+    // IndexName(명명 인덱스 전환) setter — SetIndexFieldNames 와 상호 배타(서로 반대편을 '' 로 리셋).
+    procedure SetIndexName(const AValue: string);
+    // FSortKeys 확정 후 공통 후처리(Range 리셋+RebuildView+Active 시 재동기화) —
+    //   SetIndexFieldNames/SetIndexName 공용.
+    procedure ApplySortKeysChange(const ASortKeys: TArray<TDataSetSortKey>);
+    // Locate/Lookup 후보 행 순회 전 키 값을 1회 준비한다(대소문자 폴딩·BCD 파싱을 루프 밖으로 호이스팅).
+    function  PrepareLocateKeys(const AKeyFieldIdx: TArray<Integer>; const AKeyValues: TArray<Variant>; AOptions: TLocateOptions): TArray<TPreparedKey>;
+    // PrepareLocateKeys 로 준비된 키로 후보 행 1개를 판정한다 — MatchKeyAtRow(구) 와 동일한
+    //   타입클래스 분기(문자열 CIS/부분키·BCD 수치 동등·기본 VarCompareValue)를 유지.
+    function  MatchKeyAtRowPrepared(ARawRowIdx: Integer; const AKeyFieldIdx: TArray<Integer>; const APrepared: TArray<TPreparedKey>; AOptions: TLocateOptions): Boolean;
+    // 필드명 목록 문자열(','/';' 구분)을 스키마 필드 인덱스 배열로 변환한다. Locate/Lookup 공용.
+    //   존재하지 않는 필드명이 있으면 즉시 EDatabaseError(무음 실패 대신 명시적 예외).
+    function  ResolveFieldIndexList(const AFieldNames: string): TArray<Integer>;
+    // KeyValues Variant(배열 또는 단일값)를 Variant 배열로 풀어낸다. Locate/Lookup 공용.
+    function  UnpackVariantValues(const AValues: Variant): TArray<Variant>;
+    procedure RebuildVisibleAfterAppend(ARawRowIdx: Integer);
+    procedure ApplyFilter;
+    procedure ApplySort;
+    procedure ResetVisible;
+    // MasterFields(세미콜론 구분) 각 이름을 디테일 스키마(FSchema)에서 찾아 인덱스 배열로 변환한다.
+    //   이름이 디테일 스키마에 없으면 즉시 예외(미존재 필드는 조용히 무시하지 않는다).
+    function  ResolveMasterFieldIdx(const AFieldNames: string): TArray<Integer>;
+    // 마스터필터가 활성일 때 raw 행 1개가 FMasterValues 와 매칭되는지 판정(AND, NULL 은 비매칭).
+    function  RowMatchesMaster(ARawRowIdx: Integer): Boolean;
+    // RebuildView 파이프라인의 마스터필터 단계 — ApplyFilter 와 동일 패턴(FVisible 을 매칭 행으로 절단).
+    procedure ApplyMasterFilter;
+    // FMasterLink.OnMasterChange — 마스터 활성화/이동/필드값 변경 시 호출. 마스터 현재 필드값을
+    //   캡처해 마스터필터를 켜고 RebuildView 로 즉시 재적용한다.
+    procedure MasterChanged(Sender: TObject);
+    // FMasterLink.OnMasterDisable — 마스터 비활성/필드 미해석 시 호출. 마스터필터를 끄고 전체 행을 복원한다.
+    procedure MasterDisabled(Sender: TObject);
+    function  GetMasterSource: TDataSource;
+    procedure SetMasterSource(const AValue: TDataSource);
+    function  GetMasterFields: string;
+    procedure SetMasterFields(const AValue: string);
+    // 행 튜플(FSortKeys 순서)이 FRangeStart/FRangeEnd 경계(포함) 안에 있는지 사전식(lexicographic
+    //   tuple) 비교로 판정한다(TClientDataSet SetRange 표준과 동일 시맨틱).
+    function  RowInRange(ARawRowIdx: Integer): Boolean;
+    // FRangeActive:=True 로 켠 뒤 RebuildView 로 즉시 재적용하고 커서를 First 로 이동한다.
+    //   SetRange/EditRangeStart/EditRangeEnd 공용 — FSortKeys 가 없으면 예외.
+    procedure ApplyRangeAndRefresh;
+    procedure SnapshotOriginalIfFirst(ARawRowIdx: Integer);
+    function  MakeDefaultRow: TMemoryRow;
+    procedure SetLogChanges(AValue: Boolean);
+    procedure SetStatusFilter(AValue: TRowUpdateStatusSet);
+    function  GetSavePoint: Int64;
+    procedure SetSavePoint(AValue: Int64);
+    // 저널 엔트리 1개를 역방향으로 되돌린다(Undo/SavePoint 공용 — Task 5).
+    procedure RollbackEntry(const AEntry: TChangeEntry);
+    // Insert Post/AppendRow 로 추가되는 행의 ftAutoInc Null 셀에 순번을 채운다(명시값은 존중).
+    procedure ApplyAutoInc(var ARow: TMemoryRow);
+    // 적재 완료 후 ftAutoInc 컬럼의 로드된 값 중 최댓값을 찾아 다음 채번값을 전진시킨다.
+    //   LoadFromDataSet·LoadFromStream(v2/v3) 이 공유 — 소스 값이 채번 카운터를 앞지르지 않게 보정한다.
+    procedure AdvanceAutoIncFromLoadedRows;
+    // 셀 1개를 SCMD v4 와이어로 기록한다(present 바이트 + 타입클래스별 페이로드).
+    //   Save 본문·원본 스냅샷 저장이 공유한다.
+    procedure WriteCell(AStream: TStream; AFieldIdx: Integer; const AValue: Variant); overload;
+    // Store 직결 오버로드 — 경계 Variant 생성 없이 typed 게터에서 직접 동일 바이트를 기록한다
+    //   (와이어 포맷 절대 불변 — Variant 오버로드와 바이트 단위 동일 출력). SaveToStream 본문이 사용.
+    procedure WriteCell(AStream: TStream; AStore: TColumnStore; ARowIdx, AFieldIdx: Integer); overload;
+    // 셀 1개를 읽어 복원한다. AVer 로 v2/v3(하위호환) 경로를 분기한다
+    //   (v2 BLOB=Null, v2/v3 Currency=Double 라벨). Save 대칭 — 로더가 공유한다.
+    procedure ReadCell(AStream: TStream; AFieldIdx: Integer; AVer: Integer; out AValue: Variant); overload;
+    // Store 직결 오버로드 — 읽은 값을 Variant 경유 없이 typed Set 으로 직접 기록한다(판독 바이트
+    //   시퀀스는 Variant 오버로드와 완전히 동일 — 목적지만 다르다). LoadFromStream 본문이 사용.
+    procedure ReadCell(AStream: TStream; AStore: TColumnStore; ARowIdx, AFieldIdx: Integer; AVer: Integer); overload;
+    // XML 셀 1개를 <f name=".." [null="1"]>text</f> 로 기록한다. SaveToXMLStream 전용.
+    //   tcDataSet(중첩) 셀은 <f name="..">&lt;dataset&gt;재귀&lt;/dataset&gt;</f> 형태로 자식을
+    //   AppendXmlDatasetBody 로 재귀 기록한다.
+    procedure AppendXmlCell(ASb: TStringBuilder; AFieldIdx: Integer; const AValue: Variant);
+    // 셀 값(non-null) → 텍스트. AppendXmlCell/AppendCsvCell 공용(값→문자열 변환 단일 원천).
+    //   수치류는 로케일 무관 왕복을 위해 TFormatSettings.Invariant 사용.
+    function  CellToText(AFieldIdx: Integer; const AValue: Variant): string;
+    // CSV 셀 1개를 스트림버퍼에 추가한다(콤마 구분자는 호출측 담당). NULL=빈 필드(비인용),
+    //   빈 문자열=""(강제 인용)로 구별해 LoadFromCSV 파서가 되돌릴 수 있게 한다.
+    procedure AppendCsvCell(ASb: TStringBuilder; AFieldIdx: Integer; const AValue: Variant);
+    // 지정한 raw 행 집합(ARawIndices) 1건에 대한 스칼라 집계 계산 — Aggregate()(전체 FVisible)와
+    //   RecalcAggregates(그룹 분할된 부분집합)가 공유하는 단일 원천(로직 중복 금지). tcBcd 규칙은
+    //   Aggregate() 와 동형(BcdCompare/Invariant).
+    function  ComputeAggregateOverRows(AKind: TAggregateKind; AFieldIdx: Integer; ARawIndices: TList<Integer>): Variant;
+    // AggregatesActive 세터 — True 전환 시 즉시 RecalcAggregates(필드/GroupingLevel 오류 조기 발견),
+    //   False 전환 시 모든 항목 캐시를 비워 Value 가 Null 이 되게 한다.
+    procedure SetAggregatesActive(AValue: Boolean);
+    // Aggregates 컬렉션 세터 — .dfm 스트리밍(TWriter.WriteProperty)을 위해 필수.
+    //   TWriter 는 tkClass published 프로퍼티의 스트리밍 시 Setter 의 존재를 게이트로 사용한다
+    //   (Setter 없으면 스킵) — Schema 와 동일 패턴.
+    procedure SetAggregates(const AValue: TAggregates);
+    function  GetThreadSafe: Boolean;
+    procedure SetThreadSafe(AValue: Boolean);
+    function  GetStringStorage: TStringStorage;
+    procedure SetStringStorage(AValue: TStringStorage);
+    // 데이터 조작 API 직렬화 가드 — ThreadSafe=False 면 분기 1회로 no-op(오버헤드 거의 0).
+    //   try/finally 로 항상 짝을 맞춰 호출한다(호출부 계약 — 예외 시에도 UnlockData 보장).
+    procedure LockData; inline;
+    procedure UnlockData; inline;
+    // F2(클론 카운터 발산) 해결 — 클론(FOwnsData=False & Assigned(FMaster))이면 원본 카운터를
+    //   증가·반환해 원본/클론 교차 편집 시 저널 Seq·autoinc 채번이 중복되지 않게 한다.
+    function  NextSeqValue: Int64;
+    function  NextAutoIncValue: Int64;
+    function  IsAggregatesStored: Boolean;
+  protected
+    /// <summary>필드 표시 이름(한글) 목록을 바꾼다. 열려 있으면 바로 옮긴다.</summary>
+    procedure SetFieldLabels(AValue: TStrings);
+    /// <summary>표시 이름 목록이 바뀌었을 때 — 열려 있으면 바로 옮긴다.</summary>
+    procedure FieldLabelsChanged(ASender: TObject);
+    /// <summary>열린 뒤, AfterOpen 처리기보다 먼저 표시 이름을 옮긴다.</summary>
+    procedure DoAfterOpen; override;
+    /// <summary>
+    ///   필드 표시 이름 — 한 줄에 <c>필드이름=한글 이름</c>. 열 때 각 필드의 <c>DisplayLabel</c> 로 옮겨,
+    ///   그리드 머리글·라벨·생성 화면이 한글 이름을 쓴다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 영속 필드가 없어도 살아남게 데이터셋이 들고 있다 — 동적 필드는 열 때마다 새로 만들어져 <c>DisplayLabel</c> 을 잃는다.
+    ///   목록에 없는 필드는 건드리지 않는다(영속 필드에 직접 쓴 DisplayLabel 은 그대로).
+    /// </remarks>
+    property FieldLabels: TStrings read FFieldLabels write SetFieldLabels;
+    /// <summary>변경 이력은 그대로 둔 채 추적만 켜거나 끈다.</summary>
+    /// <remarks>
+    ///   주의: <c>LogChanges := False</c> 는 그 순간의 변경을 <b>새 기준점으로 확정</b>한다(미적용 변경이 사라진다).
+    ///   서버에서 행을 더 가져와 붙이는 것처럼 「이 일만 변경으로 세지 않으려는」 자리에는 이것을 쓴다.
+    /// </remarks>
+    /// <param name="AValue">추적 여부.</param>
+    procedure SetLogChangesKeepingLog(AValue: Boolean);
+    /// <summary>데이터 저장소를 비워도 되는가 — 저장소를 소유하고, 그것을 함께 보는 클론이 없을 때만 참.</summary>
+    /// <remarks><see cref="Clear"/> 는 그렇지 않으면 예외를 낸다. 닫을 때 저장소를 비우는 파생 클래스가 먼저 묻는다.</remarks>
+    function  CanClearStore: Boolean;
+    function  AllocRecordBuffer: TRecordBuffer; override;
+    procedure FreeRecordBuffer(var Buffer: TRecordBuffer); override;
+    procedure InternalInitRecord(Buffer: TRecBuf); override;
+    procedure InternalInitRecord(Buffer: TRecordBuffer); override;
+    // calc(Calculated/Lookup/InternalCalc) 필드 영역 초기화. TRecBuf 오버로드가 실제 로직을
+    //   담당하고, 레거시 TRecordBuffer 오버로드는 그리로 위임한다(FireDAC 참조 패턴과 동일 —
+    //   TDataSet.CalculateFields 내부의 ClearCalcFields(CalcBuffer) 호출은 CalcBuffer 프로퍼티가
+    //   TRecBuf 타입이라 TRecBuf 오버로드로 직결되지만, Insert/Append 의 InitRecord 체인은
+    //   TRecordBuffer 오버로드를 거치므로 두 오버로드 모두 재정의해야 두 경로 모두 정확하다).
+    procedure ClearCalcFields(Buffer: TRecBuf); override;
+    procedure ClearCalcFields(Buffer: TRecordBuffer); override;
+    function  GetRecord(Buffer: TRecBuf; GetMode: TGetMode; DoCheck: Boolean): TGetResult; override;
+    function  GetRecordSize: Word; override;
+    function  GetRecordCount: Integer; override;
+    function  IsCursorOpen: Boolean; override;
+    procedure InternalOpen; override;
+    procedure InternalClose; override;
+    procedure InternalInitFieldDefs; override;
+    /// <summary>
+    ///   주의: AppendRecord·InsertRecord 경로(TDataSet.AddRecord)는 InternalInsert 를 거치지 않아 편집 버퍼가 준비되지
+    ///   않고, 기본 InternalAddRecord 는 비어 있다 — 그대로 두면 값이 조용히 버려져 행이 0개다. 새 행 알림
+    ///   (두 경로 모두 dsInsert)에서 편집 버퍼를 준비하고, InternalAddRecord 는 InternalPost 로 넣는다.
+    /// </summary>
+    procedure DoOnNewRecord; override;
+    procedure InternalAddRecord(Buffer: TRecBuf; Append: Boolean); override;
+    /// <summary>
+    ///   스키마의 형·크기를 TFieldDef 에 넣을 모양으로 맞춘다(ftString→ftWideString 등). InternalInitFieldDefs 와
+    ///   TMemoryDataSet 의 디자인타임 정의(Schema 컬렉션)가 같이 쓴다.
+    /// </summary>
+    class procedure NormalizeFieldDefType(var AType: TFieldType; var ASize: Integer); static;
+    procedure InternalFirst; override;
+    procedure InternalLast; override;
+    procedure InternalGotoBookmark(Bookmark: TBookmark); override;
+    procedure InternalSetToRecord(Buffer: TRecBuf); override;
+    procedure InternalHandleException; override;
+    procedure SetRecNo(Value: Integer); override;
+    function GetRecNo: Integer; override;
+    function GetCanModify: Boolean; override;
+    // 중첩 DataSource 표준(TDataSet.GetDataSource) — 마스터 쪽 DataSource 를 반환해 순환
+    //   마스터-디테일 연결 감지(TDataSource.IsLinkedTo)가 이 디테일도 체인으로 인식하게 한다.
+    function GetDataSource: TDataSource; override;
+    function GetBookmarkFlag(Buffer: TRecBuf): TBookmarkFlag; override;
+    procedure SetBookmarkFlag(Buffer: TRecBuf; Value: TBookmarkFlag); override;
+    procedure GetBookmarkData(Buffer: TRecBuf; Data: TBookmark); override;
+    procedure SetBookmarkData(Buffer: TRecBuf; Data: TBookmark); override;
+
+    procedure SetFiltered(Value: Boolean); override;
+    procedure SetFilterText(const Value: string); override;
+    procedure SetFilterOptions(Value: TFilterOptions); override;
+    procedure SetOnFilterRecord(const Value: TFilterRecordEvent); override;
+
+    procedure InternalEdit; override;
+    procedure InternalInsert; override;
+    procedure InternalPost; override;
+    procedure InternalCancel; override;
+    procedure InternalDelete; override;
+    procedure SetFieldData(Field: TField; Buffer: TValueBuffer); overload; override;
+
+    // 표시 매핑 중앙 재구성: ①ResetVisible ②ApplyFilter ③ApplySort. Active 면 Resync+First 는 호출측.
+    procedure RebuildView;
+
+    // 변경 저널에 엔트리 1개 추가(Undo/SavePoint 전용 — Task 5 소비). LogChanges=False 면 no-op.
+    procedure JournalAppend(AKind: TRowChangeKind; ARawRowIdx: Integer; APrevStatus: TRowUpdateStatus; const ABefore: TMemoryRow);
+
+    /// <summary>
+    ///   엔진이 행을 변형하기 **직전**에 호출하는 write-through 훅(기본 no-op).
+    ///   자손(TQuery 즉시 모드)이 override 해 대응하는 SQL(INSERT/UPDATE/DELETE)을 즉시
+    ///   발사한다. 예외가 발생하면 그대로 전파되어 InternalPost/InternalDelete 가 중단되고
+    ///   엔진 상태는 변형 전 그대로 유지된다(dsEdit/dsInsert 는 FEditRow 가 살아 있어 편집
+    ///   상태가 보존된다) — 즉 "DB 성공 후에만 메모리 반영".
+    /// </summary>
+    /// <param name="AKind">변형 종류. ckInsert / ckModify / ckDelete.</param>
+    /// <param name="ARawRowIdx">대상 행의 raw 인덱스. ckInsert 는 아직 행이 없으므로 -1.</param>
+    /// <param name="AOldRow">
+    ///   변형 전 현재 행값(ckModify/ckDelete). ckInsert 는 원본이 없으므로 nil(빈 배열).
+    /// </param>
+    /// <param name="ANewRow">
+    ///   변형 후 새 행값(ckInsert/ckModify). ckDelete 는 nil(빈 배열). var 로 넘겨
+    ///   훅이 서버 생성키(AUTO_INCREMENT 등)를 되채울 수 있게 한다(후속 태스크 소비).
+    /// </param>
+    procedure DoImmediateFlush(AKind: TRowChangeKind; ARawRowIdx: Integer;
+      const AOldRow: TMemoryRow; var ANewRow: TMemoryRow); virtual;
+
+    /// <summary>
+    ///   현재 활성 행의 필드값 — dsEdit/dsInsert 중이면 FEditRow, 그 외 FStore[raw].
+    /// </summary>
+    function GetActiveFieldValue(AFieldIdx: Integer): Variant; virtual;
+
+    // 현재 표시(visible) 커서 위치의 raw 인덱스. BOF/EOF 등 유효한 행이 없으면 -1.
+    //   자손(TQuery.RefreshRecord)이 SetRowValues 대상 행을 특정할 때 사용.
+    function CurrentRawRowIdx: Integer;
+
+    // N>0 그룹 집계용 — 활성 정렬(FSortKeys) 선두 ALevel 개 키의 값 튜플을 충돌 없는 그룹키 문자열로
+    //   결합한다(각 키 CellToText + NULL 전용 마커(#0) + 키 구분자(#1) — 둘 다 CellToText 결과에
+    //   나타나지 않는 제어문자라 값 충돌이 없다). RecalcAggregates 와 TAggregateItem.GetValue(같은
+    //   유닛의 protected 접근)가 공유한다.
+    function BuildGroupKey(ARawRowIdx: Integer; ALevel: Integer): string;
+
+    // 현재 활성 정렬 키(FSortKeys) 개수 — FSortKeys 는 strict private 라 TAggregateItem.GetValue
+    //   가 직접 접근할 수 없다. GroupingLevel 레벨가드(BuildGroupKey 호출 전 범위 확인) 전용 노출.
+    function ActiveSortKeyCount: Integer;
+
+    // Aggregates(TAggregates)/AggregatesActive 배선 지점 — RebuildView 말미와 편집 커밋 3곳
+    //   (AppendRow/InternalPost/InternalDelete, NotifyClones 훅과 같은 위치)에서 FAggregatesActive=True
+    //   일 때 호출된다. 항목별로 캐시를 비우고 GroupingLevel=0/N>0 에 따라 전체값 또는 그룹별 값을
+    //   재계산해 각 TAggregateItem 의 캐시에 채운다. TAggregates.Update(항목 추가/삭제 시)도 호출.
+    //   GroupingLevel 이 활성 정렬 키 수를 넘는 항목은 기본적으로(ARaiseOnLevelExceeded=False) 예외
+    //   대신 캐시를 비운 채 스킵한다(Value 읽기 가드와 동일하게 Null 로 수렴) — ClearSort/IndexName
+    //   변경/짧은 인덱스 전환 같은 일상 조작이 RebuildView 내부 깊숙이에서 EDatabaseError 로 끊기지
+    //   않도록 암묵 재계산 경로는 관용적으로 처리한다. SetAggregatesActive(True) 진입 시의 즉시 1회
+    //   계산만 ARaiseOnLevelExceeded=True 로 호출해 설정 오류를 조기 발견한다(문서 계약 유지).
+    procedure RecalcAggregates(ARaiseOnLevelExceeded: Boolean = False);
+
+    /// <summary>
+    ///   지정한 raw 행을 <c>AValues</c> 로 직접 교체한다. <c>LogChanges</c>/변경 저널과 무관하게
+    ///   즉시 대입하며 변경으로 기록되지 않는다 — DB 재조회로 행을 최신화하는 리프레시 전용이다
+    ///   (델타가 아니다). <c>Active</c> 상태면 <c>Resync([])</c> 로 화면 표시를 갱신한다.
+    /// </summary>
+    /// <param name="ARawRowIdx">교체할 행의 raw 인덱스.</param>
+    /// <param name="AValues">새 행 값. 길이가 현재 스키마 필드 수와 같아야 한다.</param>
+    /// <exception cref="EDatabaseError">
+    ///   <c>ARawRowIdx</c> 가 범위를 벗어나거나 <c>AValues</c> 의 길이가 스키마 필드 수와 다르면 발생.
+    /// </exception>
+    procedure SetRowValues(ARawRowIdx: Integer; const AValues: TMemoryRow);
+
+    // Refresh 시 필드/스키마 바인딩은 유지한 채 행 데이터만 비운다(Close 하지 않음).
+    //   자손(TQuery.InternalRefresh)이 활성 상태에서 in-place 재적재할 때 사용.
+    procedure ClearDataKeepFields;
+
+    // BLOB 필드 IO — CreateBlobStream 이 사용. 활성 행/FEditRow 의 Variant 를 바이트로 왕복.
+    function  GetBlobFieldBytes(AFieldIdx: Integer): TBytes;
+    procedure SetBlobFieldBytes(AFieldIdx: Integer; const ABytes: TBytes);
+
+    // 개별 컬럼 추가/삭제 — 미적용 델타가 있으면 금지. Active 면 Close→스키마 변경→재Open
+    //   (행 데이터는 Close 에도 유지되므로 보존됨). TMemoryDataSet 이 public 으로 승격해 노출한다.
+    //   클론(FOwnsData=False)이거나 살아있는 클론이 있으면(FClones.Count>0) 금지 — 공유 데이터 코어의
+    //   스키마·행 형상이 클론과 어긋나는 것을 방지한다(클론은 FSchema/FStore 를 참조 공유하므로).
+    procedure InternalAddField(const AName: string; ADataType: TFieldType; ASize: Integer);
+    procedure InternalDeleteField(const AName: string);
+
+    // CloneCursor 가 생성한 새 인스턴스(Self)를 AOrigin 의 데이터 코어(FSchema/FStore/FRowStatus/
+    //   FOriginal/FJournal/FNextSeq/FAutoInc*)에 참조 공유로 연결한다. Self 의 Create 가 만든
+    //   빈 소유 리소스는 해제하고 AOrigin 의 것을 그대로 대입(얕은 공유 — TList/TDictionary 는
+    //   같은 객체, FSchema 는 같은 동적배열 참조)한다. 뷰(FVisible 등)는 Self 의 것을 그대로 유지한다
+    //   (Create 가 이미 독립적으로 만들어 둠). AReset=False 면 AOrigin 의 정렬/필터/Range 도 값으로
+    //   복사한다. 끝에서 RebuildView 로 새 뷰를 최초 구성한다(Open 여부와 무관하게 안전).
+    procedure AttachSharedData(AOrigin: TCustomMemoryDataSet; AReset: Boolean);
+
+    // 원본(AOrigin) 소멸 시 각 클론에 대해 호출된다. 공유 참조를 끊고 자체 빈 소유 데이터코어로
+    //   전환해(FOwnsData:=True, FMaster:=nil) 이후 모든 접근(RecordCount 등)이 예외/AV 없이
+    //   "빈 데이터셋"처럼 안전하게 동작하도록 한다.
+    procedure DetachSharedData;
+
+    // AppendRow/InternalPost/InternalDelete 가 데이터 코어를 변형한 직후 호출 — 공유 데이터 코어를
+    //   보는 원본+모든 형제 클론의 뷰(FVisible)를 RebuildView 로 재구성해 편집을 전파한다.
+    //   FNotifying 가드로 재진입(원본↔클론 상호 통지)에 의한 무한루프를 차단한다.
+    procedure NotifyClones;
+
+    // JSON {"schema":[...],"rows":[...]} 본문을 ARoot 에 채운다 — SaveToJSONStream(최상위)과
+    //   SetJsonCellValue(전역 함수, tcDataSet arm)의 중첩 재귀가 공유하는 단일 원천. protected(강한
+    //   private 아님)인 이유: 같은 유닛의 전역 함수(클래스 메서드 아님)가 호출해야 하기 때문
+    //   — Delphi 는 strict private 를 그 클래스의 메서드로만 한정하지만 protected/private 는
+    //   같은 유닛 전체에서 접근 가능하다.
+    procedure BuildJsonDatasetBody(ARoot: TJsonObject);
+    // JSON {"schema":...,"rows":...} 본문을 이 인스턴스(Self)에 적재한다(Close+Clear 로 시작) —
+    //   LoadFromJSONStream(최상위)과 ParseJsonCellValue(tcDataSet arm)의 중첩 재귀가 공유하는
+    //   단일 원천. 로드 후에도 Open 하지 않는다(최상위 LoadFromJSONStream 관례와 동형).
+    procedure ApplyJsonDatasetBody(ARoot: TJsonObject);
+
+    // <dataset>본문(schema+rows)을 ASb 에 추가한다(<?xml?> 프롤로그 제외) — SaveToXMLStream(최상위)
+    //   과 AppendXmlCell(같은 클래스 메서드지만 LHolder.DataSet 이 TMemoryDataSet 정적 타입이라 strict
+    //   private 로는 E2361 — protected 로 둔다)의 tcDataSet arm(중첩)이 재귀적으로 공유하는 단일 원천.
+    procedure AppendXmlDatasetBody(ASb: TStringBuilder);
+    // 이미 파싱된 <dataset> 노드에서 schema+rows 를 이 인스턴스(Self)에 적재한다(Close+Clear 로
+    //   시작) — LoadFromXMLStream(최상위)과 tcDataSet 셀 파싱(중첩, 재귀)이 공유하는 단일 원천.
+    //   로드 후에도 Open 하지 않는다(최상위 LoadFromXMLStream 관례와 동형).
+    procedure LoadXmlDatasetNode(ADatasetNode: HXmlNode);
+
+    /// <summary>
+    ///   현재 스키마(컬럼 정의 배열, 읽기 전용) — 자손(<c>TQuery.AppendRowsFromQueryResult</c> 등)
+    ///   전용 protected 접근자. 이 계층 밖(<see cref="TSCVirtualQuery"/> 등 vtab 브리지)에서 다른
+    ///   인스턴스의 스키마를 읽어야 하면 구현부 전용 cracker 클래스(<c>TSCDataSetCracker</c> 패턴)를
+    ///   사용한다 — 공개 표면을 넓히지 않는다.
+    /// </summary>
+    property SchemaDefs: TArray<TMemoryFieldDef> read FSchema;
+  public
+    /// <summary>북마크 두 개의 앞뒤 순서를 비교합니다(<c>TDataSet</c> 계약).</summary>
+    /// <returns>Bookmark1 이 앞이면 음수, 같으면 0, 뒤면 양수.</returns>
+    function CompareBookmarks(Bookmark1, Bookmark2: TBookmark): Integer; override;
+    /// <summary>북마크가 아직 유효한지(그 행이 지워지지 않았는지).</summary>
+    function BookmarkValid(Bookmark: TBookmark): Boolean; override;
+    /// <summary>현재 레코드의 필드 값을 버퍼로 읽습니다(<c>TDataSet</c> 계약).</summary>
+    /// <returns>값이 NULL 이 아니면 True.</returns>
+    function GetFieldData(Field: TField; var Buffer: TValueBuffer): Boolean; override;
+    /// <summary>BLOB·메모 필드를 읽고 쓸 스트림을 만듭니다(<c>TDataSet</c> 계약).</summary>
+    /// <returns>호출측이 <b>해제할 책임</b>이 있는 스트림.</returns>
+    function CreateBlobStream(Field: TField; Mode: TBlobStreamMode): TStream; override;
+    /// <summary>조건에 맞는 첫 행을 찾아 <b>커서를 그 행으로 옮깁니다</b>.</summary>
+    /// <param name="KeyFields">검색 키 필드명(<c>;</c> 구분, 복수 가능).</param>
+    /// <param name="KeyValues">검색 키 값. 필드가 하나면 단일값, 여럿이면 배열 Variant.</param>
+    /// <param name="Options">부분 일치·대소문자 무시 옵션.</param>
+    /// <returns>찾아서 이동했으면 True. 못 찾으면 커서는 그대로입니다.</returns>
+    /// <exception cref="EDatabaseError"><c>KeyFields</c> 에 없는 필드명이 있으면 발생합니다.</exception>
+    function Locate(const KeyFields: string; const KeyValues: Variant;
+      Options: TLocateOptions): Boolean; override;
+
+    /// <summary>
+    ///   커서를 이동하지 않고 <c>KeyFields</c>/<c>KeyValues</c> 로 정확 일치하는 첫 행을 찾아
+    ///   <c>ResultFields</c> 값을 반환한다(내부적으로 <see cref="Locate"/> 와 같은 매칭 로직을
+    ///   공유하되 <c>RecNo</c>/현재 행은 변경하지 않는다).
+    /// </summary>
+    /// <param name="KeyFields">검색 키 필드명(','/';' 구분, 복수 가능).</param>
+    /// <param name="KeyValues">검색 키 값(필드 1개면 단일값, 복수면 배열 Variant).</param>
+    /// <param name="ResultFields">반환할 필드명(','/';' 구분). 1개면 값 자체, 복수면 VarArrayOf.</param>
+    /// <returns>일치하는 행이 없으면 Null. 있으면 결과 필드 값(단일) 또는 VarArray(복수).</returns>
+    /// <exception cref="EDatabaseError">KeyFields/ResultFields 에 존재하지 않는 필드명이 있으면 발생.</exception>
+    function Lookup(const KeyFields: string; const KeyValues: Variant;
+      const ResultFields: string): Variant; override;
+
+    /// <summary>
+    ///   ASource 가 <c>TDataSet</c>이면 <see cref="LoadFromDataSet"/>(기본 옵션
+    ///   <c>[loStructure, loData]</c>)로 위임한다. 그 외 소스 타입은 <c>inherited</c>(TPersistent
+    ///   기본 동작)로 처리한다.
+    /// </summary>
+    /// <param name="ASource">복사할 원본. <c>TDataSet</c> 계열이면 구조+데이터를 통째로 적재한다.</param>
+    procedure Assign(ASource: TPersistent); override;
+
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+
+    /// <summary>
+    ///   컬럼 구성을 정의합니다. 기존 데이터는 <b>모두 지워집니다</b>.
+    /// </summary>
+    /// <remarks>주의: 데이터셋이 열려 있으면 먼저 닫힙니다.</remarks>
+    procedure SetSchema(const ADefs: array of TMemoryFieldDef);
+    /// <summary>값을 나열해 맨 뒤에 행 하나를 붙입니다.</summary>
+    /// <param name="AValues">스키마 순서대로의 값. 필드 수보다 적으면 나머지는 NULL 입니다.</param>
+    /// <remarks>
+    ///   주의: <c>Insert</c>/<c>Post</c> 를 거치지 않는 <b>대량 적재용</b> 경로라 변경 이력에 남지
+    ///   않습니다. 편집 이력이 필요하면 표준 <c>TDataSet</c> 편집 경로를 쓰십시오.
+    /// </remarks>
+    procedure AppendRow(const AValues: array of Variant);
+    /// <summary>
+    ///   <see cref="AppendRow"/> 여러 번을 한 묶음으로 처리하기 시작합니다. 묶음 동안에는 행을
+    ///   저장만 하고, 뷰(필터·정렬·범위)·집계·연결 컨트롤 갱신은 <see cref="EndAppendBatch"/> 에서
+    ///   <b>한 번만</b> 합니다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: <b>정렬이나 필터가 켜진 상태에서 행을 많이 붙일 때는 반드시 묶는다.</b> 묶지 않으면 행
+    ///   하나마다 뷰 전체를 다시 정렬해 n 행에 O(n² log n) 이 든다 — 정렬을 켠 채 16,000 행을
+    ///   붙이는 데 236 초가 걸린다.
+    ///   <para>짝을 반드시 맞춘다 — <c>try..finally</c> 로 감싼다. 중첩해도 되며 가장 바깥
+    ///   <see cref="EndAppendBatch"/> 에서만 뷰를 다시 짓는다. 묶음 중에는 새 행이 뷰에 아직 없다.</para>
+    /// </remarks>
+    procedure BeginAppendBatch;
+    /// <summary>
+    ///   <see cref="BeginAppendBatch"/> 로 연 묶음을 닫습니다. 가장 바깥 묶음이 닫히고 그 사이에 행이
+    ///   붙었으면 뷰를 한 번 다시 짓고 연결된 컨트롤·클론에 알립니다.
+    /// </summary>
+    procedure EndAppendBatch;
+    /// <summary>모든 행을 지웁니다. 스키마는 남습니다.</summary>
+    procedure Clear;
+
+    /// <summary>
+    ///   현재 행의 <c>ftDataSet</c>(중첩) 필드 셀에 저장된 자식 데이터셋을 반환한다(Phase 3 T2).
+    ///   셀이 아직 비어(Null) 있으면 <b>빈 자식을 자동 생성</b>해 셀에 채운 뒤 반환한다 — 반환값은
+    ///   결코 nil 이 아니다. 새로 생성된 자식은 스키마가 비어 있으므로 사용측이
+    ///   <see cref="SetSchema"/>/<see cref="AddField"/> 로 직접 구성해야 한다(v1 — FieldDef 에
+    ///   자식 스키마를 내장하는 것은 비목표).
+    /// </summary>
+    /// <remarks>
+    ///   같은 행에서 반복 호출하면 항상 같은 자식 인스턴스를 반환한다(행별로 격리). 편집 중
+    ///   (dsEdit/dsInsert)이면 편집 버퍼(FEditRow)에, 아니면 커밋된 행(FStore)에 직접 채운다 —
+    ///   후자는 <see cref="SetRowValues"/>와 동형으로 델타/저널을 남기지 않는 구조적 초기화다
+    ///   (자식 데이터셋 자체의 변경은 자식 자신의 LogChanges 가 별도로 추적한다).
+    ///   <para>
+    ///   주의: RTL 표준 <c>TDataSetField.NestedDataSet</c> 경유 접근은 v1 에서 지원하지 않는다(백로그) —
+    ///   RTL 은 첫 접근 시점의 자식을 <c>TField</c> 에 캐시하고 이후 부모 스크롤마다 갱신하지
+    ///   않으므로, 매 행마다 최신 자식이 보장되는 이 메서드를 사용해야 한다. 상세 근거는
+    ///   task-2-report.md 참조.
+    ///   </para>
+    ///   중첩 스키마(자신이 <c>ftDataSet</c> 필드를 가진 데이터셋)는 <see cref="CloneCursor"/>,
+    ///   정렬/필터/인덱스/Range/Aggregate 의 <c>ftDataSet</c> 필드 지정을 모두 차단한다(비교 불가).
+    /// </remarks>
+    /// <param name="AFieldName">중첩(<c>ftDataSet</c>) 필드 이름.</param>
+    /// <returns>현재 행의 자식 데이터셋(항상 non-nil).</returns>
+    /// <exception cref="EDatabaseError">
+    ///   필드가 없거나 <c>ftDataSet</c> 타입이 아니거나, 현재 활성 행이 없으면(BOF/EOF) 발생.
+    /// </exception>
+    function NestedDataSet(const AFieldName: string): TMemoryDataSet;
+
+    /// <summary>
+    ///   특정 필드 기준 정렬. AAscending=False 면 내림차순.
+    /// </summary>
+    procedure SortBy(const AFieldName: string; AAscending: Boolean = True);
+    /// <summary>정렬을 해제하고 원래(추가된) 순서로 되돌립니다.</summary>
+    procedure ClearSort;
+
+    /// <summary>
+    ///   명명 인덱스 정의를 <see cref="IndexDefs"/> 에 등록한다(TClientDataSet <c>AddIndex</c> 상당).
+    ///   등록만 할 뿐 즉시 적용하지는 않는다 — 적용은 <see cref="IndexName"/> 에 이름을 대입한다.
+    /// </summary>
+    /// <param name="AName">인덱스 이름(고유해야 함).</param>
+    /// <param name="AFields">정렬 키 필드 이름 목록(<c>;</c> 구분, 예: <c>'Age;Name'</c>).</param>
+    /// <param name="AOptions">
+    ///   전역 옵션. <c>ixDescending</c>/<c>ixCaseInsensitive</c> 는 <c>AFields</c> 전체에 적용된다.
+    /// </param>
+    /// <param name="ADescFields">내림차순을 적용할 개별 필드 목록(<c>;</c> 구분). 기본값 없음(빈 문자열).</param>
+    /// <param name="ACaseInsFields">대소문자 무시를 적용할 개별 필드 목록(<c>;</c> 구분). 기본값 없음(빈 문자열).</param>
+    /// <exception cref="EDatabaseError"><c>AName</c> 이 이미 등록되어 있거나 <c>AFields</c> 에 존재하지 않는 필드가 있으면 발생.</exception>
+    procedure AddIndex(const AName, AFields: string; AOptions: TIndexOptions; const ADescFields: string = ''; const ACaseInsFields: string = '');
+
+    /// <summary>
+    ///   <see cref="IndexDefs"/> 에서 명명 인덱스 정의를 삭제한다. 삭제 대상이 현재 활성
+    ///   (<see cref="IndexName"/>)이면 먼저 해제(정렬 리셋)한 뒤 삭제한다.
+    /// </summary>
+    /// <param name="AName">삭제할 인덱스 이름.</param>
+    /// <exception cref="EDatabaseError"><c>AName</c> 이 등록되어 있지 않으면 발생.</exception>
+    procedure DeleteIndex(const AName: string);
+
+    /// <summary>
+    ///   시작 경계를 초기화한다(호환용 자리표시자). SC 구현은 TDataSet 표준의 필드별 순차 편집
+    ///   (Insert 모드로 각 인덱스 필드에 값 대입) 대신 <see cref="SetRange"/> 배열 지정 방식을
+    ///   권장하며, 이 메서드는 시작 경계 배열만 비운다(값 지정은 <see cref="EditRangeStart"/>).
+    /// </summary>
+    procedure SetRangeStart;
+
+    /// <summary>
+    ///   끝 경계를 초기화한다(호환용 자리표시자). <see cref="SetRangeStart"/> 참조.
+    /// </summary>
+    procedure SetRangeEnd;
+
+    /// <summary>
+    ///   시작 경계 값을 지정하고 즉시 Range 를 활성화해 적용한다(끝 경계는 기존 값 유지).
+    ///   값 개수는 <see cref="IndexFieldNames"/> 로 지정한 정렬 키 개수 이하여야 하며, 모자란
+    ///   뒤쪽 키는 무제한(하한 없음)으로 취급된다.
+    /// </summary>
+    /// <param name="AValues">시작 경계 값(정렬 키 순서대로).</param>
+    /// <exception cref="EDatabaseError"><see cref="IndexFieldNames"/> 가 비어 있으면 발생.</exception>
+    procedure EditRangeStart(const AValues: array of const);
+
+    /// <summary>
+    ///   끝 경계 값을 지정하고 즉시 Range 를 활성화해 적용한다(시작 경계는 기존 값 유지).
+    ///   의미는 <see cref="EditRangeStart"/> 와 동일하다.
+    /// </summary>
+    /// <param name="AValues">끝 경계 값(정렬 키 순서대로).</param>
+    /// <exception cref="EDatabaseError"><see cref="IndexFieldNames"/> 가 비어 있으면 발생.</exception>
+    procedure EditRangeEnd(const AValues: array of const);
+
+    /// <summary>
+    ///   <see cref="IndexFieldNames"/>(정렬 키)를 인덱스로 삼아 [<c>AStartValues</c>..
+    ///   <c>AEndValues</c>] 경계(포함)로 표시 행을 즉시 절단한다(TClientDataSet <c>SetRange</c>
+    ///   상당). 여러 정렬 키가 있으면 행 튜플과 경계 튜플을 사전식(lexicographic) 비교한다 —
+    ///   첫 키부터 순서대로 비교하다가 첫 불일치 키에서 대소를 결정한다(TClientDataSet 표준과 동일).
+    ///   각 배열의 길이가 정렬 키 개수보다 짧으면(prefix 경계) 그 지점까지만 비교하고 그 이후 키는
+    ///   무제한으로 취급되며, 경계 배열의 개별 원소가 Null 이어도 동일하게 그 지점에서 비교가
+    ///   종료되어 무제한으로 취급된다. 적용 후 첫 행으로 이동한다.
+    ///   Descending 인덱스 키에는 방향이 반영되지 않는다(값 자체 기준으로만 경계 비교). NULL 셀은
+    ///   항상 최솟값으로 취급된다.
+    /// </summary>
+    /// <param name="AStartValues">하한 경계 값(정렬 키 순서대로, 경계 포함).</param>
+    /// <param name="AEndValues">상한 경계 값(정렬 키 순서대로, 경계 포함).</param>
+    /// <exception cref="EDatabaseError">
+    ///   <see cref="IndexFieldNames"/> 가 설정되어 있지 않으면(정렬 키 없음) 발생.
+    /// </exception>
+    procedure SetRange(const AStartValues, AEndValues: array of const);
+
+    /// <summary>
+    ///   현재 경계(<see cref="SetRange"/>/<see cref="EditRangeStart"/>/<see cref="EditRangeEnd"/>
+    ///   로 지정된 값)를 표시 행에 재적용한다. Range 가 활성 상태가 아니면 아무 동작도 하지
+    ///   않는다. <see cref="RebuildView"/> 가 정렬 확정 직후 내부적으로도 호출한다.
+    /// </summary>
+    /// <exception cref="EDatabaseError">
+    ///   Range 가 활성 상태인데 <see cref="IndexFieldNames"/> 가 비어 있으면 발생.
+    /// </exception>
+    procedure ApplyRange;
+
+    /// <summary>
+    ///   Range 를 비활성화하고 경계를 초기화해 전체 표시 행을 복원한다(필터/정렬은 그대로 유지).
+    ///   적용 후 첫 행으로 이동한다.
+    /// </summary>
+    procedure CancelRange;
+
+    /// <summary>
+    ///   현재 스키마와 데이터를 SCMD2 v4 이진 포맷으로 스트림에 직렬화한다(variant 행 기반).
+    ///   타입 클래스별 정식 와이어를 사용하며 Currency 는 내부 표현 그대로의 스케일드
+    ///   Int64(×10000)로 기록되어 부동소수 오차 없이 왕복한다. 스키마 채번 카운터
+    ///   (AutoIncNext)도 함께 저장되어, 로드 후 채번이 이어진다(중복 없음).
+    /// </summary>
+    /// <param name="AStream">기록 대상 스트림. 현재 위치부터 이어서 쓴다.</param>
+    /// <param name="AIncludeDelta">
+    ///   True 면 "브리프케이스" 모드로 저장한다 — 표시행뿐 아니라 삭제 표시된 행을 포함한
+    ///   전 행을 각 행의 변경 상태(TRowUpdateStatus)와 함께 기록하고, 수정/삭제 행의 원본
+    ///   스냅샷(FOriginal) 섹션도 덧붙인다. 로드하면 변경 이력(ChangeCount/BuildDelta 등
+    ///   델타 API)이 저장 시점 그대로 복원된다. False(기본값)면 현재 표시(visible)되는 살아
+    ///   있는 행만 기록하며 변경 이력은 담기지 않는다(순수 데이터 스냅샷).
+    /// </param>
+    procedure SaveToStream(AStream: TStream; AIncludeDelta: Boolean = False);
+
+    /// <summary>
+    ///   SCMD2 이진 스트림을 읽어 스키마·데이터·(있다면)변경 이력을 복원한다. 로더는
+    ///   v2..v4 를 모두 수용한다 — v2 는 BLOB 셀을 Null 로, v2/v3 은 Currency 를 Double
+    ///   라벨에서 복원하며, v4 는 타입클래스 와이어·델타 섹션·autoinc 카운터를 정확히 복원한다.
+    /// </summary>
+    /// <param name="AStream">읽어 들일 스트림. 현재 위치부터 헤더를 파싱한다.</param>
+    /// <exception cref="EDatabaseError">시그니처가 틀리거나 지원 범위를 벗어난 버전이면 발생.</exception>
+    procedure LoadFromStream(AStream: TStream);
+
+    /// <summary>
+    ///   <see cref="SaveToStream"/> 를 파일로 위임한다. AIncludeDelta 의미는 동일하다.
+    /// </summary>
+    /// <param name="AFile">기록할 파일 경로(기존 파일은 덮어쓴다).</param>
+    /// <param name="AIncludeDelta">브리프케이스(델타 포함) 저장 여부. 기본값 False.</param>
+    procedure SaveToFile(const AFile: string; AIncludeDelta: Boolean = False);
+    /// <summary>SCMD 파일을 읽어 스키마·데이터를 되살립니다.</summary>
+    /// <param name="AFileName">읽을 파일 경로.</param>
+    /// <remarks>기존 내용은 대체됩니다. 저장할 때 델타를 포함했다면 변경 이력도 함께 복원됩니다.</remarks>
+    procedure LoadFromFile(const AFile: string);
+
+    /// <summary>
+    ///   현재 스키마와 표시(visible) 행 — 즉 <c>Filtered</c>/<c>Filter</c>/Range/마스터필터가
+    ///   적용된 상태의 뷰 — 만 XML 스냅샷으로 직렬화한다. 필터/Range/마스터필터로 가려진 행과
+    ///   변경 이력(델타)은 포함되지 않는다 — 전체 행 + 델타가 필요하면
+    ///   <see cref="SaveToStream"/>의 SCMD v4 브리프케이스를 사용한다. 표현:
+    ///   <c>&lt;dataset&gt;&lt;schema&gt;&lt;field name=".." type=".." size=".."/&gt;..&lt;/schema&gt;
+    ///   &lt;rows&gt;&lt;row&gt;&lt;f name="..");&gt;val&lt;/f&gt;..&lt;/row&gt;..&lt;/rows&gt;&lt;/dataset&gt;</c>
+    ///   (NULL 셀은 <c>&lt;f name=".." null="1"/&gt;</c>, BLOB 은 Base64 텍스트). 자체
+    ///   <c>TStringBuilder</c> writer 로 UTF-8 인코딩해 기록한다.
+    /// </summary>
+    /// <param name="AStream">기록 대상 스트림. 현재 위치부터 이어서 쓴다.</param>
+    /// <exception cref="EDatabaseError">스키마에 지원하지 않는 필드 타입이 섞여 있으면 발생.</exception>
+    procedure SaveToXMLStream(AStream: TStream);
+
+    /// <summary>
+    ///   <see cref="SaveToXMLStream"/> 를 파일로 위임한다.
+    /// </summary>
+    /// <param name="AFileName">기록할 파일 경로(기존 파일은 덮어쓴다).</param>
+    procedure SaveToXML(const AFileName: string);
+
+    /// <summary>
+    ///   <see cref="SaveToXMLStream"/> 이 만든 XML 스냅샷을 <c>System.Xml.Api</c> 로 파싱해
+    ///   복원한다. 적재 전 <c>Close</c>/<c>Clear</c> 하며, 적재 후에는 열지 않은 상태로 둔다(호출
+    ///   측이 필요 시 <c>Open</c>). 델타(변경 이력)는 포함하지 않으므로 복원된 모든 행은
+    ///   <c>susUnmodified</c> 상태다.
+    /// </summary>
+    /// <param name="AStream">읽어 들일 스트림. 현재 위치부터 UTF-8 텍스트로 읽는다.</param>
+    /// <exception cref="EDatabaseError">
+    ///   XML 파싱 실패, 루트 엘리먼트가 <c>&lt;dataset&gt;</c> 이 아니거나, 필드 타입/이름이
+    ///   알려지지 않은 경우 발생(무음 손실 없이 즉시 예외).
+    /// </exception>
+    procedure LoadFromXMLStream(AStream: TStream);
+
+    /// <summary>
+    ///   <see cref="LoadFromXMLStream"/> 을 파일로 위임한다.
+    /// </summary>
+    /// <param name="AFileName">읽어 들일 파일 경로.</param>
+    procedure LoadFromXML(const AFileName: string);
+
+    /// <summary>
+    ///   현재 스키마와 표시(visible) 행 — 즉 <c>Filtered</c>/<c>Filter</c>/Range/마스터필터가
+    ///   적용된 상태의 뷰 — 만 JSON 스냅샷으로 직렬화한다. 필터/Range/마스터필터로 가려진 행과
+    ///   변경 이력(델타)은 포함되지 않는다 — 전체 행 + 델타가 필요하면
+    ///   <see cref="SaveToStream"/>의 SCMD v4 브리프케이스를 사용한다. 표현:
+    ///   <c>{"schema":[{"name","type","size"}...],"rows":[{"field":value,...}...]}</c>
+    ///   (NULL 셀은 JSON <c>null</c>, BLOB 은 Base64 문자열). <c>System.JsonDataObjects</c>(vendored
+    ///   JsonDataObjects)로 직접 빌드해 UTF-8 로 기록한다.
+    /// </summary>
+    /// <param name="AStream">기록 대상 스트림. 현재 위치부터 이어서 쓴다.</param>
+    /// <exception cref="EDatabaseError">스키마에 지원하지 않는 필드 타입이 섞여 있으면 발생.</exception>
+    procedure SaveToJSONStream(AStream: TStream);
+
+    /// <summary>
+    ///   <see cref="SaveToJSONStream"/> 를 파일로 위임한다.
+    /// </summary>
+    /// <param name="AFileName">기록할 파일 경로(기존 파일은 덮어쓴다).</param>
+    procedure SaveToJSON(const AFileName: string);
+
+    /// <summary>
+    ///   <see cref="SaveToJSONStream"/> 이 만든 JSON 스냅샷을 <c>System.JsonDataObjects</c>으로 파싱해 복원한다.
+    ///   적재 전 <c>Close</c>/<c>Clear</c> 하며, 적재 후에는 열지 않은 상태로 둔다(호출 측이
+    ///   필요 시 <c>Open</c>). 델타(변경 이력)는 포함하지 않으므로 복원된 모든 행은
+    ///   <c>susUnmodified</c> 상태다.
+    /// </summary>
+    /// <param name="AStream">읽어 들일 스트림. 현재 위치부터 UTF-8 텍스트로 읽는다.</param>
+    /// <exception cref="EDatabaseError">
+    ///   JSON 파싱 실패, 루트가 객체가 아니거나, 필드 타입/이름이 알려지지 않은 경우 발생
+    ///   (무음 손실 없이 즉시 예외).
+    /// </exception>
+    procedure LoadFromJSONStream(AStream: TStream);
+
+    /// <summary>
+    ///   <see cref="LoadFromJSONStream"/> 을 파일로 위임한다.
+    /// </summary>
+    /// <param name="AFileName">읽어 들일 파일 경로.</param>
+    procedure LoadFromJSON(const AFileName: string);
+
+    /// <summary>
+    ///   현재 스키마와 표시(visible) 행만 RFC4180 CSV 스냅샷으로 직렬화한다. 첫 행은 헤더
+    ///   (필드명), 이후 각 행은 데이터다(CRLF 행 구분, UTF-8, BOM 없음). 쉼표/큰따옴표/개행이
+    ///   포함된 필드만 큰따옴표로 인용하고 내부 큰따옴표는 <c>""</c>로 이스케이프한다.
+    ///   <c>NULL</c> 셀은 인용하지 않은 빈 필드로, 빈 문자열 셀은 강제로 인용한 <c>""</c>로
+    ///   기록해 로드 시 서로 구별할 수 있게 한다. 값 변환은 <see cref="SaveToXMLStream"/>과
+    ///   동일 규칙(Invariant Float/Currency·ISO8601 날짜·BLOB Base64·tcBcd 정규화 문자열)을
+    ///   공유한다. 필터/Range/마스터필터로 가려진 행과 변경 이력(델타)은 포함되지 않는다.
+    /// </summary>
+    /// <param name="AStream">기록 대상 스트림. 현재 위치부터 이어서 쓴다.</param>
+    /// <exception cref="EDatabaseError">스키마에 지원하지 않는 필드 타입이 섞여 있으면 발생.</exception>
+    procedure SaveToCSVStream(AStream: TStream);
+
+    /// <summary>
+    ///   <see cref="SaveToCSVStream"/> 를 파일로 위임한다.
+    /// </summary>
+    /// <param name="AFileName">기록할 파일 경로(기존 파일은 덮어쓴다).</param>
+    procedure SaveToCSV(const AFileName: string);
+
+    /// <summary>
+    ///   <see cref="SaveToCSVStream"/> 이 만든(또는 호환되는) RFC4180 CSV 스냅샷을 자체 상태기계
+    ///   파서로 읽어 복원한다. 인용 내 개행/CRLF/이스케이프(<c>""</c>→<c>"</c>)를 정확히 처리하며,
+    ///   손상 CSV(종결되지 않은 인용 필드 등)는 즉시 예외를 던진다. 첫 행을 헤더(필드명)로 읽고,
+    ///   기존 스키마가 있으면(<c>Length(SchemaDefs)&gt;0</c>) 헤더 이름을 현재 필드명에 매핑해 값만
+    ///   적재한다(모르는 헤더는 무시, 스키마에는 있으나 헤더에 없는 필드는 <c>NULL</c>) — 이때
+    ///   스키마 자체는 그대로 유지하고 기존 행 데이터만 비운다. 기존 스키마가 없으면(빈
+    ///   데이터셋) 헤더의 모든 컬럼을 <c>ftWideString(Size=255)</c>로 자동 생성한다. 셀은 인용
+    ///   여부 없이 완전히 빈 필드면 <c>NULL</c>, 그 외(인용된 빈 문자열 포함)는
+    ///   <see cref="SaveToXMLStream"/>과 동일한 타입클래스별 텍스트 파싱으로 복원한다. 스냅샷
+    ///   전용이므로 델타(변경 이력)는 담기지 않는다 — 복원된 모든 행은 <c>susUnmodified</c>다.
+    ///   적재 전 <c>Active</c>면 <c>Close</c>하며, 적재 후에는 열지 않은 상태로 둔다(호출측이
+    ///   필요 시 <c>Open</c>).
+    /// </summary>
+    /// <param name="AStream">읽어 들일 스트림. 현재 위치부터 UTF-8 텍스트로 읽는다(BOM 허용·스킵).</param>
+    /// <exception cref="EDatabaseError">
+    ///   CSV 에 헤더 행이 없거나, 종결되지 않은 인용 필드 등 구조가 손상됐거나, 필드 타입/텍스트가
+    ///   파싱 규칙에 맞지 않으면 발생.
+    /// </exception>
+    procedure LoadFromCSVStream(AStream: TStream);
+
+    /// <summary>
+    ///   <see cref="LoadFromCSVStream"/> 을 파일로 위임한다.
+    /// </summary>
+    /// <param name="AFileName">읽어 들일 파일 경로.</param>
+    procedure LoadFromCSV(const AFileName: string);
+
+    /// <summary>
+    ///   임의의 <c>TDataSet</c>(다른 TMemoryDataSet/TQuery 는 물론, DB 커넥션에 물린 데이터셋 등
+    ///   다형 소스 전체)로부터 구조와 데이터를 대상으로 적재한다. ASource 가 아직
+    ///   열려 있지 않으면 먼저 <c>Open</c> 한다.
+    ///
+    ///   <c>loStructure</c>가 켜져 있으면(기본값) 소스 필드 구성으로 대상 스키마를 새로 만든다
+    ///   (<c>loAppend</c>와 함께 쓰면 대상 스키마가 이미 소스와 개수가 같아야 하며, 다르면
+    ///   예외 — 이름 기반 부분 매핑은 지원하지 않는다). <c>loStructure</c>가 꺼져 있으면 대상의
+    ///   기존 스키마를 그대로 쓰고, 소스 필드는 이름으로 매핑한다(대상 스키마에 없는 이름은
+    ///   무시, 대상 스키마에 있으나 소스에 없는 필드는 Null 로 채워진다).
+    ///
+    ///   <c>loAppend</c>가 꺼져 있으면(기본값) 적재 전 대상의 기존 행을 모두 비운다. 켜져 있으면
+    ///   기존 행 뒤에 소스 행을 이어 붙인다.
+    ///
+    ///   소스 필드 타입 중 Data.Sql.MemoryDataSet 이 지원하지 않는 타입을 만나면 기본적으로 예외가
+    ///   발생한다 — <c>loSkipUnsupported</c>를 주면 해당 필드를 조용히 건너뛴다.
+    ///
+    ///   중요: 진입 시 대상의 <c>LogChanges</c>를 일시적으로 끄는데, 이 스위치의 setter는
+    ///   꺼질 때 현재까지의 변경 저널을 <see cref="MergeChangeLog"/>로 커밋한다 — 즉 적재는 대상에
+    ///   미적용 변경(델타)이 남아 있으면 그것을 먼저 현재 상태의 새 기준점으로 커밋(병합)한 뒤
+    ///   진행한다. 적재된 행 자체는 델타로 기록되지 않는다(<c>ChangeCount</c> 불변). 적재가 끝나면
+    ///   원래의 <c>LogChanges</c> 값으로 복원한다(꺼져 있었다면 계속 꺼진 채로 재개).
+    ///
+    ///   소스 커서의 북마크는 순회 후 원위치로 복원한다(북마크가 더 이상 유효하지 않으면 복원을
+    ///   생략). 대상이 <c>Active</c> 상태이면 적재 후 표시 매핑을 재구성하고 첫 행으로 이동한다.
+    /// </summary>
+    /// <param name="ASource">구조/데이터를 읽어올 원본 데이터셋. <c>nil</c> 이면 예외.</param>
+    /// <param name="AOptions">적재 방식(<see cref="TLoadOption"/> 참조). 기본값 <c>[loStructure, loData]</c>.</param>
+    /// <exception cref="EDatabaseError">
+    ///   ASource 가 <c>nil</c> 이거나 자기 자신(Self)이거나, <c>loAppend</c>와 <c>loStructure</c>를
+    ///   함께 줬는데 스키마 필드 개수가 소스와 다르거나, <c>loSkipUnsupported</c> 없이 미지원
+    ///   필드 타입을 만나면 발생.
+    /// </exception>
+    procedure LoadFromDataSet(ASource: TDataSet; AOptions: TLoadOptions = [loStructure, loData]);
+
+    /// <summary>
+    ///   전 컬럼(+NULL 비트맵) 물리 벡터의 할당 길이를 현재 행 수(<c>RecordCount</c> 아닌 물리
+    ///   저장소 <c>RowCount</c> — 삭제 표시된 행 포함)에 정확히 맞춰, <see cref="TColumnStore"/>
+    ///   의 기하 성장(×2)이 남긴 초과 용량을 회수한다. <see cref="LoadFromStream"/>/
+    ///   <see cref="LoadFromXMLStream"/>/<see cref="LoadFromJSONStream"/>/<see cref="LoadFromCSVStream"/>/
+    ///   <see cref="LoadFromDataSet"/>는 적재 완료 시점에 이 메서드를 자동으로 호출한다 — <c>Append</c>/
+    ///   <see cref="AppendRow"/> 반복으로 대량 적재한 직후(스트림 적재를 거치지 않는 경로)에는
+    ///   수동으로 호출하는 것을 권장한다. 이후 다시 행을 추가하면 그 시점부터 기하 성장이
+    ///   재개된다(무해 — 트림 효과만 소멸할 뿐 데이터/시맨틱에는 영향 없다).
+    /// </summary>
+    procedure TrimExcess;
+
+    /// <summary>
+    ///   현재 표시(visible) 행 집합을 대상으로 스칼라 집계를 계산한다(필터/Range 반영, TClientDataSet
+    ///   <c>Aggregate</c> 계열 상당). <c>akSum</c>/<c>akAvg</c>/<c>akMin</c>/<c>akMax</c> 는 NULL 셀을
+    ///   제외한 값만 대상으로 하고, <c>akCount</c> 는 non-null 개수, <c>akCountAll</c> 은 NULL 여부와
+    ///   무관하게 표시 행 수를 반환한다. <c>akSum</c> 은 정수 계열 필드면 <c>Int64</c>, Currency 필드면
+    ///   <c>Currency</c>, 그 외 숫자 필드면 <c>Double</c> 로 반환한다(테스트가 정수 필드의 정확한
+    ///   합계를 기대하므로 부동소수 반올림 오차를 피한다). <c>akMin</c>/<c>akMax</c> 는 원본 Variant
+    ///   타입을 그대로 보존한다.
+    /// </summary>
+    /// <param name="AKind">계산할 집계 종류.</param>
+    /// <param name="AFieldName">집계 대상 필드명(대소문자 무시).</param>
+    /// <returns>
+    ///   집계 결과. non-null 대상 행이 없으면(<c>akCount</c>/<c>akCountAll</c> 제외) <c>Null</c>.
+    /// </returns>
+    /// <exception cref="EDatabaseError"><c>AFieldName</c> 이 현재 스키마에 없으면 발생.</exception>
+    function Aggregate(AKind: TAggregateKind; const AFieldName: string): Variant;
+
+    /// <summary>
+    ///   유지형(자동 재계산) 집계 항목 컬렉션 — <see cref="AggregatesActive"/> 가 True 인 동안
+    ///   <see cref="RebuildView"/> 말미와 편집 커밋(Insert/Edit Post, Delete) 시점마다 전체 항목이
+    ///   자동 재계산된다. 이 컬렉션 자체는 뷰(커서) 소유 — <see cref="CloneCursor"/> 로 만든 클론은
+    ///   원본과 독립된 빈 컬렉션으로 시작한다(<see cref="IndexDefs"/> 와 동일 방침).
+    /// </summary>
+    property Aggregates: TAggregates read FAggregates write SetAggregates stored IsAggregatesStored;
+
+    /// <summary>
+    ///   유지형 집계 마스터 스위치(기본 False). True 로 켜면 즉시 <see cref="Aggregates"/> 전 항목을
+    ///   재계산하고(필드 미존재·GroupingLevel 초과가 있으면 이 시점에 <c>EDatabaseError</c>), 이후
+    ///   편집/뷰 재구성마다 자동 재계산을 유지한다. False 로 끄면 재계산을 멈추고 모든 항목의
+    ///   <c>Value</c> 가 <c>Null</c> 이 된다(캐시 무효).
+    /// </summary>
+    property AggregatesActive: Boolean read FAggregatesActive write SetAggregatesActive default False;
+
+    /// <summary>
+    ///   <see cref="Aggregates"/> 에서 이름으로 항목을 찾아 <see cref="TAggregateItem.Value"/> 를
+    ///   반환하는 단축 메서드.
+    /// </summary>
+    /// <param name="AName">찾을 항목의 <see cref="TAggregateItem.Name"/>.</param>
+    /// <returns>항목의 현재 캐시 값(<see cref="TAggregateItem.Value"/> 와 동일 규칙).</returns>
+    /// <exception cref="EDatabaseError"><c>AName</c> 의 항목이 <see cref="Aggregates"/> 에 없으면 발생.</exception>
+    function AggregateValue(const AName: string): Variant;
+
+    /// <summary>
+    ///   편집 허용 여부. True 면 Edit/Post/Insert/Delete 가능.
+    /// </summary>
+    property CanModify: Boolean read FCanModify write FCanModify default True;
+    /// <summary>아직 서버에 반영하지 않은 변경(추가·수정·삭제) 행 수.</summary>
+    function ChangeCount: Integer;
+    /// <summary>현재 레코드의 변경 상태.</summary>
+    function CurrentRowStatus: TRowUpdateStatus;
+    /// <summary>지정한 행의 변경 상태.</summary>
+    /// <param name="ARawRowIdx">원본 저장소 기준 행 인덱스(정렬·필터와 무관).</param>
+    function GetRowStatus(ARawRowIdx: Integer): TRowUpdateStatus;
+    /// <summary>
+    ///   모든 미적용 변경을 <b>버리고</b> 마지막 <see cref="MergeChangeLog"/> 시점으로 되돌립니다.
+    /// </summary>
+    procedure CancelUpdates;
+    /// <summary>현재 레코드 하나만 편집 전 값으로 되돌립니다.</summary>
+    procedure RevertCurrentRecord;
+    /// <summary>
+    ///   지금 상태를 <b>새 기준선</b>으로 삼습니다 — 변경 이력이 비워지고
+    ///   <see cref="ChangeCount"/> 가 0 이 됩니다.
+    /// </summary>
+    /// <remarks>주의: 서버 반영이 <b>성공한 뒤에</b> 부르십시오. 먼저 부르면 되돌릴 방법이 없습니다.</remarks>
+    procedure MergeChangeLog;
+    /// <summary>
+    ///   미적용 변경을 <b>이전 값과 지금 값이 함께 담긴</b> 델타 배열로 뽑습니다.
+    /// </summary>
+    /// <returns>변경이 없으면 빈 배열.</returns>
+    /// <remarks>서버로 보낼 <c>UPDATE</c> 문의 <c>WHERE</c> 절에 원본 값을 써서 낙관적 잠금을 겁니다.</remarks>
+    function BuildDelta: TDeltaRecords;
+
+    /// <summary>
+    ///   변경 저널(<c>FJournal</c>)의 가장 최근 엔트리 1건을 역순으로 되돌린다 — 마지막으로
+    ///   Post/Delete 된 편집 하나를 취소하는 것과 같다. 엔트리 종류별 복원 동작: 수정
+    ///   (<c>ckModify</c>)이면 값·상태를 직전으로 되돌리고, 삽입(<c>ckInsert</c>)이면 방금 추가한
+    ///   행을 제거하며, 삭제(<c>ckDelete</c>)면 행을 부활시킨다. 저널이 비어 있으면(되돌릴 변경이
+    ///   없으면) 아무 동작도 하지 않는다 — 예외를 던지지 않는다. 활성 상태에서 dsEdit/dsInsert 중
+    ///   이면 먼저 Cancel 한 뒤 되돌린다.
+    /// </summary>
+    /// <param name="AFollowChange">
+    ///   True(기본값)면 되돌린 행이 여전히 표시 목록(FVisible)에 남아 있을 때 그 행으로 커서를
+    ///   이동하고, 없으면(필터로 가려졌거나 물리 제거됐으면) First 로 이동한다. False 면 항상
+    ///   First 로 이동한다.
+    /// </param>
+    procedure UndoLastChange(AFollowChange: Boolean = True);
+
+    /// <summary>
+    ///   미적용 변경(추가/수정/삭제)이 하나라도 있는지 여부 — <c>ChangeCount &gt; 0</c> 의 단축
+    ///   표현(UniDAC <c>TCustomDADataSet.UpdatesPending</c> 과 동명). Close/재조회 전에 미적용
+    ///   델타를 보호해야 하는지 판단하는 용도로 쓴다.
+    /// </summary>
+    /// <returns>변경 건수가 1건 이상이면 True.</returns>
+    function UpdatesPending: Boolean;
+
+    /// <summary>
+    ///   UniDAC 식 다중 컬럼 정렬 지정. 문법: `'필드1 [ASC|DESC] [CS|CIS]; 필드2 ...'`
+    ///   (구분자는 `;` 또는 `,`). CIS 는 대소문자 무시 비교(문자열 필드), CS 는 구분(기본값).
+    ///   존재하지 않는 필드명이 포함되면 EDatabaseError 발생.
+    /// </summary>
+    property IndexFieldNames: string read FIndexFieldNames write SetIndexFieldNames;
+    /// <summary>현재 정렬 기준 필드명. 정렬하지 않았으면 빈 문자열.</summary>
+    property SortField: string read GetSortField;
+    /// <summary>현재 정렬이 오름차순인지.</summary>
+    property SortAscending: Boolean read GetSortAscending;
+
+    /// <summary>
+    ///   <see cref="AddIndex"/> 로 등록한 명명 인덱스 정의 컬렉션(표준 <c>TIndexDefs</c>, TClientDataSet
+    ///   상당). 이 컬렉션 자체는 뷰(커서) 소유 — <see cref="CloneCursor"/> 로 만든 클론은 원본과
+    ///   독립된 빈 컬렉션으로 시작한다(정의는 데이터가 아니라 뷰의 부속물).
+    /// </summary>
+    property IndexDefs: TIndexDefs read FIndexDefs;
+
+    /// <summary>
+    ///   현재 활성 명명 인덱스 이름 — <see cref="IndexDefs"/> 에 등록된 이름을 대입하면 그 정의로
+    ///   즉시 정렬을 전환한다(<see cref="IndexFieldNames"/> 와 상호 배타 — 서로 대입하면 반대편이
+    ///   <c>''</c> 로 리셋된다). <c>''</c> 대입은 정렬 해제(전체 행, 순서 없음)를 뜻한다.
+    /// </summary>
+    /// <exception cref="EDatabaseError"><c>IndexDefs</c> 에 등록되지 않은 이름이면 발생.</exception>
+    property IndexName: string read FIndexName write SetIndexName;
+
+    /// <summary>
+    ///   마스터-디테일 연결의 마스터측 데이터셋을 제공하는 <c>TDataSource</c>(표준 VCL 관례).
+    ///   <c>nil</c>(기본값)이면 마스터-디테일이 비활성 — 전체 행이 표시된다.
+    /// </summary>
+    property MasterSource: TDataSource read GetMasterSource write SetMasterSource;
+
+    /// <summary>
+    ///   마스터-디테일 연결 필드 이름(세미콜론 구분, 예: <c>'DeptId'</c> 또는
+    ///   <c>'DeptId;RegionId'</c>). 각 이름은 <c>MasterSource</c> 가 가리키는 마스터 데이터셋과
+    ///   이 디테일 데이터셋 양쪽 스키마에 <b>동일한 이름</b>으로 존재해야 한다(간이 관례 —
+    ///   표준 <c>IndexFieldNames</c> 매핑 대신 이름 일치로 디테일측 연결 필드를 결정). 마스터가
+    ///   이동하거나 값이 바뀌면 이 필드들의 마스터 현재 값과 일치하는 디테일 행만 표시된다
+    ///   (기존 <c>Filtered</c>/<c>IndexFieldNames</c>/<c>Range</c> 와 AND 로 결합).
+    /// </summary>
+    /// <exception cref="EDatabaseError">
+    ///   이름이 디테일 스키마에 없거나(즉시 검증) 마스터 데이터셋 스키마에 없으면(마스터 활성화
+    ///   시점에 <c>TMasterDataLink</c> 가 검증) 발생.
+    /// </exception>
+    property MasterFields: string read GetMasterFields write SetMasterFields;
+
+    /// <summary>
+    ///   True(기본값)면 행 상태(FRowStatus)·원본 스냅샷(FOriginal)·변경 저널(FJournal)을 추적하여
+    ///   ChangeCount/CancelUpdates/UndoLastChange/SavePoint/BuildDelta 등 델타 API 를 사용할 수
+    ///   있다. False 로 두면 추적을 완전히 중단(스냅샷·저널 메모리 소비 0)한다 — 대량 적재·조회
+    ///   전용 그리드처럼 델타가 필요 없는 시나리오용. False 상태에서는 Edit 이 행 상태를 바꾸지
+    ///   않고, Delete 는 즉시 물리적으로 행을 제거한다(추적할 것이 없으므로).
+    ///   True → False 전환은 현재 상태를 새 기준점으로 커밋(MergeChangeLog 와 동일 — 삭제 표시된
+    ///   행의 물리 정리 포함)한 뒤 추적을 중단한다. False → True 전환은 그 시점 이후의 변경부터
+    ///   다시 추적한다(꺼져 있던 동안의 변경은 이미 추적 대상이 아니었으므로 델타에 잡히지 않는다).
+    /// </summary>
+    property LogChanges: Boolean read FLogChanges write SetLogChanges default True;
+
+    /// <summary>
+    ///   문자열류 필드(ftString/ftWideString/ftFixedChar/ftFixedWideChar/ftGuid/ftMemo/ftWideMemo/
+    ///   ftFmtBcd)의 물리 저장 방식(기본 <see cref="TStringStorage.ssUnicode"/> — 완전 무회귀).
+    ///   <see cref="TStringStorage.ssUtf8"/>로 바꾸면 UTF8String(가변 1~4바이트/문자)로 보관한다 —
+    ///   논리 페이로드는 ASCII 위주 데이터에서 절반 수준이지만, 실측 힙 절감폭은 메모리 관리자의
+    ///   소블록 버킷 반올림 특성상 문자열 길이에 크게 좌우된다(10자 안팎의 짧은 코드성 필드는
+    ///   절감이 미미할 수 있고, 설명/메모류처럼 긴 문자열일수록 절감이 뚜렷해진다 — 실측 수치는
+    ///   <c>db/bench/MemBench.dpr</c> 트레이드오프 표 참조). 대신 셀 읽기/쓰기 경계마다 UTF8↔UTF16
+    ///   변환이 발생해 Sort/Filter/Locate 등 문자열 비교가 잦은 경로가 느려진다. 값 시맨틱은
+    ///   완전히 동일하다(UTF-8 은 무손실 인코딩 — 서로게이트 페어를 포함한 모든 문자가 무손실
+    ///   왕복한다).
+    /// </summary>
+    /// <exception cref="EDatabaseError">
+    ///   행이 1개 이상 있는 상태에서 대입하면 발생한다(재인코딩 마이그레이션 미지원 — <c>Clear</c>
+    ///   후 변경하거나, <c>Open</c>/<c>SetSchema</c> 이전에 설정한다).
+    /// </exception>
+    property StringStorage: TStringStorage read GetStringStorage write SetStringStorage;
+
+    /// <summary>
+    ///   True 면 데이터 조작 API(<c>AppendRow</c>/<c>Post</c>/<c>Delete</c>/<c>Clear</c>/<c>SetSchema</c>/
+    ///   <c>AddField</c>/<c>DeleteField</c>/Save*/Load* 4형식/<c>CancelUpdates</c>/<c>MergeChangeLog</c>/
+    ///   <c>UndoLastChange</c>/<c>SavePoint</c> 대입 등)를 데이터 코어 단일 락(<c>TCriticalSection</c>)으로
+    ///   직렬화한다(기본값 <b>False</b> — 무회귀·오버헤드 0). 원본과 <see cref="CloneCursor"/> 로 만든
+    ///   모든 클론은 같은 락을 공유한다(데이터 코어 속성). <b>UI 바인딩(TDataSource/컨트롤)은 항상
+    ///   메인 스레드 전용</b>이다 — ThreadSafe 는 여러 워커 스레드가 데이터 코어를 동시에 편집해도
+    ///   메모리 손상 없이 직렬화됨을 보장할 뿐, TDataSet/VCL 컨트롤을 워커 스레드에서 다루는 것을
+    ///   허용하지 않는다(그 경우 갱신은 여전히 <c>TThread.Queue</c>/<c>Synchronize</c> 로 메인
+    ///   스레드에 위임해야 한다). 클론에서 이 프로퍼티를 대입하면 원본(<see cref="CloneCursor"/> 의
+    ///   원본)에 위임된다 — 락은 데이터 코어 전체가 공유하는 단일 자원이므로 원본만이 실제 소유자다.
+    /// </summary>
+    /// <remarks>
+    ///   <b>보장 범위:</b> <b>쓰기-쓰기 직렬화만 보장</b>한다. 데이터 조작 API
+    ///   (<see cref="Insert"/>, <see cref="Edit"/>, <see cref="Delete"/>, <see cref="Post"/>,
+    ///   <see cref="Cancel"/>, <see cref="UndoLastChange"/>, <see cref="SavePoint"/> 등) 간의 경합을
+    ///   방지하여 메모리 손상을 막는다. 그러나 <b>읽기 경로(GetRecord/Locate/Lookup/필드 읽기)는
+    ///   보호되지 않으므로</b>, 워커 스레드가 편집 중일 때 메인 스레드의 네비게이션/읽기도 정지시켜야 한다.
+    ///   <b>클론 생성/소멸·데이터셋 소멸은 모든 워커를 정지시킨 후에만 안전</b>하다(원본 데이터 코어는
+    ///   클론들 간에 공유되는 자원이므로).
+    ///   <br/><br/>
+    ///   <b>설정 제약:</b> ThreadSafe 는 <b>워커 시작 전에 1회만 설정</b>하고, 동작 중(워커 활성화 후)에
+    ///   토글하면 미정의 동작(race condition)이 발생할 수 있으므로 금지한다.
+    /// </remarks>
+    property ThreadSafe: Boolean read GetThreadSafe write SetThreadSafe;
+
+    /// <summary>
+    ///   변경 저널의 "현재 지점" 좌표(저널 마지막 엔트리의 <c>Seq</c>) — 되돌리기용 북마크.
+    ///   읽으면 지금 시점의 좌표(저널이 비어 있으면 0 = "모든 변경 이전")를 얻는다. 이 값을
+    ///   먼저 읽어 보관해 두고, 이후 여러 건의 Edit/Insert/Delete 를 수행한 뒤 보관해 둔 값을
+    ///   다시 쓰면, 그 사이 저널에 기록된 엔트리를 최신 것부터 역순으로 모두 롤백하여(개별 엔트리
+    ///   복원 규칙은 <see cref="UndoLastChange"/> 와 동일) 읽었던 시점의 상태로 정확히 되돌린다.
+    ///   활성 상태에서 dsEdit/dsInsert 중이면 먼저 Cancel 한 뒤 롤백한다.
+    /// </summary>
+    /// <exception cref="EDatabaseError">
+    ///   쓰려는 값이 현재 저널 상단(<c>GetSavePoint</c>)보다 미래이거나, 그 사이
+    ///   MergeChangeLog/CancelUpdates/LogChanges 해제 등으로 저널이 이미 정리되어 더 이상
+    ///   유효하지 않은(무효화된) 과거 지점이면 발생.
+    /// </exception>
+    property SavePoint: Int64 read GetSavePoint write SetSavePoint;
+
+    /// <summary>
+    ///   표시할 행 상태 집합 — TClientDataSet <c>StatusFilter</c> 상당(§5.2). 기본값 <c>[]</c>은
+    ///   "일반 뷰"를 뜻하며 <c>susDeleted</c> 행을 제외한 모든 행을 보여준다(빈 집합을 "상태 없음"
+    ///   이 아니라 기본 뷰의 별칭으로 취급). <c>[susDeleted]</c>처럼 특정 상태를 지정하면 그 집합에
+    ///   속한 행만 표시한다 — 예를 들어 삭제 표시된 행을 열람할 때 쓴다. 그 외 값(예:
+    ///   <c>[susModified, susInserted]</c>)도 동일한 규칙으로 필터링된다. 값을 바꾸면 표시 매핑을
+    ///   즉시 재구성(<see cref="RebuildView"/>)하고, dsEdit/dsInsert 중이면 먼저 Cancel 한다.
+    ///   <c>susDeleted</c> 를 포함한 필터로 삭제행을 표시 중일 때는 그 행의 Edit/Delete 가
+    ///   금지된다(열람 전용) — 시도하면 <see cref="EDatabaseError"/> 발생.
+    /// </summary>
+    property StatusFilter: TRowUpdateStatusSet read FStatusFilter write SetStatusFilter;
+
+    /// <summary>
+    ///   ftAutoInc 채번 시작값(기본 1). Insert Post/AppendRow 로 추가되는 행 중 ftAutoInc 셀이
+    ///   Null(명시값 미지정)인 경우에만 이 값부터 순차 채번한다.
+    /// </summary>
+    property AutoIncStart: Int64 read FAutoIncStart write FAutoIncStart default 1;
+
+    /// <summary>
+    ///   ftAutoInc 채번 증분(기본 1). 다음 채번값 = 이전 채번값 + AutoIncStep.
+    /// </summary>
+    property AutoIncStep: Int64 read FAutoIncStep write FAutoIncStep default 1;
+
+    /// <summary>
+    ///   공유 데이터 코어 + 독립 뷰 방식의 커서 복제(TClientDataSet <c>CloneCursor</c> 상당). 반환된
+    ///   인스턴스는 이 데이터셋(원본)과 데이터 코어(<c>FSchema</c>/행/행상태/원본스냅샷/변경저널/채번
+    ///   카운터)를 참조로 공유하지만, 정렬(<c>IndexFieldNames</c>)·필터(<c>Filtered</c>/<c>Filter</c>)
+    ///   ·Range·현재 커서 위치는 완전히 독립이다 — 즉 같은 행 집합을 서로 다른 순서·부분집합으로
+    ///   동시에 열람할 수 있다. 한쪽(원본이든 클론이든)에서 <c>AppendRow</c>/Insert-Post/Edit-Post/
+    ///   Delete 로 데이터를 변형하면 원본과 살아있는 모든 클론의 뷰가 즉시 재구성되어 반영된다
+    ///   (편집 전파). 반환값은 즉시 <c>Open</c> 상태로 반환된다. 클론을 더 이상 복제할 수는 없다
+    ///   (클론의 클론은 지원하지 않음 — <see cref="EDatabaseError"/>).
+    ///
+    ///   <b>주의</b>: 변경 저널의 Seq 발급 카운터(<c>FNextSeq</c>)와 ftAutoInc 채번 카운터는
+    ///   인스턴스별(per-instance) 필드로 공유 데이터 코어에 복제 시점 값만 대입되고 이후에는 서로
+    ///   맞물려 갱신되지 않는다 — 원본과 클론이 <b>동시에 편집</b>하면 두 카운터가 발산할 수 있다.
+    ///   델타(SavePoint/Undo)·autoinc 채번 정합이 필요한 시나리오는 항상 <b>단일 커서로만
+    ///   편집</b>하라(실제 카운터 공유 라우팅은 별도 백로그).
+    /// </summary>
+    /// <param name="AReset">
+    ///   True(기본값)면 클론은 정렬·필터·Range 가 모두 초기화된 전체 행 뷰로 시작한다. False 면
+    ///   호출 시점 원본의 <c>IndexFieldNames</c>/<c>Filtered</c>/<c>Filter</c>/<c>FilterOptions</c>/
+    ///   Range 경계를 값으로 복사해 동일한 뷰로 시작한다(이후에는 서로 독립적으로 바뀔 수 있다).
+    /// </param>
+    /// <returns>데이터 코어를 공유하는 새 커서(Open 상태). 사용이 끝나면 호출측이 <c>Free</c> 한다.</returns>
+    /// <exception cref="EDatabaseError">Self 가 이미 클론(원본이 아님)이면 발생.</exception>
+    function CloneCursor(AReset: Boolean = True): TCustomMemoryDataSet;
+
+    /// <summary>
+    ///   현재 표시 행(<c>FVisible</c> 기준 — 필터/정렬/Range 반영, XML/JSON 스냅샷과 동일 계약) 개수.
+    ///   <c>Active</c> 여부와 무관하게 항상 안전하게 호출할 수 있다(<see cref="TSCVirtualQuery"/> 등
+    ///   vtab 브리지가 소스 데이터셋의 행 수를 조회하는 저수준 접근자).
+    /// </summary>
+    /// <returns>표시 행 개수.</returns>
+    function VisibleRowCount: Integer;
+
+    /// <summary>
+    ///   표시 행 인덱스(<paramref name="AVisibleIndex"/>, 0-based — <see cref="VisibleRowCount"/>
+    ///   기준, 필터/정렬/Range 반영)와 스키마 필드 인덱스(<paramref name="AFieldIndex"/>, 0-based —
+    ///   <see cref="SchemaDefs"/> 기준)로 원시 셀 값을 직접 조회한다. XML/JSON 스냅샷과 동일하게
+    ///   "표시 행 기준" 계약이며, <c>Active</c>/현재 커서 위치와 무관하다(<see cref="TSCVirtualQuery"/>
+    ///   등 vtab 브리지가 소스 데이터셋의 셀을 타입 있는 값으로 공급할 때 쓰는 저수준 접근자다).
+    /// </summary>
+    /// <param name="AVisibleIndex">표시 행 인덱스(0-based).</param>
+    /// <param name="AFieldIndex">스키마 필드 인덱스(0-based).</param>
+    /// <returns>셀 값(Null 가능).</returns>
+    /// <exception cref="EDatabaseError">인덱스가 범위를 벗어나면 발생.</exception>
+    function VisibleCellValue(AVisibleIndex, AFieldIndex: Integer): Variant;
+  end;
+
+  /// <summary>
+  ///   <see cref="TCustomMemoryDataSet.CloneCursor"/> 가 <c>Self.ClassType</c> 기반으로 클론 인스턴스를
+  ///   다형적으로 생성하기 위한 클래스 참조 타입.
+  /// </summary>
+  TCustomDataSetClass = class of TCustomMemoryDataSet;
+
+  /// <summary>
+  ///   <see cref="TMemoryDataSet.Schema"/> 컬렉션의 항목 1개 — 디자인타임(.dfm) 필드 정의 1건(kbmMemTable
+  ///   FieldDefs 관례). <c>Name</c> 이 아니라 <c>FieldName</c> 으로 명명한 이유는 <c>TCollectionItem</c>
+  ///   과의 혼동을 피하기 위함이며, Object Inspector 표시는 <see cref="GetDisplayName"/> 오버라이드가
+  ///   대신한다. 이 항목 자체는 값을 들고 있을 뿐 즉시 실체화하지 않는다 — 실체화는 오직
+  ///   <see cref="TMemoryDataSet.CreateTable"/>(런타임)/<see cref="TMemoryDataSet.Loaded"/>(스트리밍 후 자동)
+  ///   경로에서만 <see cref="TCustomMemoryDataSet.SetSchema"/> 를 통해 일어난다.
+  /// </summary>
+  TSchemaItem = class(TCollectionItem)
+  strict private
+    FDataType: TFieldType;
+    FFieldName: string;
+    FSize: Integer;
+    FKey: Boolean;
+  protected
+    function GetDisplayName: string; override;
+  public
+    constructor Create(ACollection: TCollection); override;
+    procedure Assign(ASource: TPersistent); override;
+  published
+    /// <summary>필드 이름. <c>TCollectionItem.DisplayName</c> 과의 충돌을 피해 <c>FieldName</c> 으로 명명한다.</summary>
+    property FieldName: string read FFieldName write FFieldName;
+    /// <summary>필드 데이터 타입(기본 <c>ftWideString</c>).</summary>
+    property DataType: TFieldType read FDataType write FDataType default ftWideString;
+    /// <summary>문자열류 필드의 길이(기본 0 — 타입에 따라 무시될 수 있음).</summary>
+    property Size: Integer read FSize write FSize default 0;
+    /// <summary>키 필드 — 「영속 필드 만들기」가 ProviderFlags 에 pfInKey 를 켠다(저장 때 행을 가리킨다).</summary>
+    property Key: Boolean read FKey write FKey default False;
+  end;
+
+  /// <summary>
+  ///   <see cref="TSchemaItem"/> 컬렉션 — <see cref="TMemoryDataSet.Schema"/> 프로퍼티 타입(.dfm 영속).
+  /// </summary>
+  TSchemaCollection = class(TOwnedCollection)
+  strict private
+    function  GetItem(AIndex: Integer): TSchemaItem;
+    procedure SetItem(AIndex: Integer; AValue: TSchemaItem);
+  public
+    constructor Create(AOwner: TPersistent);
+
+    /// <summary>빈 필드 정의를 추가합니다.</summary>
+    /// <returns>추가된 항목.</returns>
+    function Add: TSchemaItem;
+    /// <summary>필드 1개를 추가하는 편의 메서드(<see cref="Add"/> + 3개 프로퍼티 설정 단축).</summary>
+    function AddDef(const AName: string; ADataType: TFieldType; ASize: Integer = 0): TSchemaItem;
+
+    /// <summary>인덱스로 필드 정의에 접근합니다.</summary>
+    property Items[AIndex: Integer]: TSchemaItem read GetItem write SetItem; default;
+  end;
+
+  /// <summary>
+  ///   메모리 기반 DataSet — TCustomMemoryDataSet 그대로 (팔레트 노출용 이름).
+  /// </summary>
+  [ComponentPlatforms(pfidWindows)]
+  TMemoryDataSet = class(TCustomMemoryDataSet)
+  strict private
+    FSchemaCollection: TSchemaCollection;
+    /// <summary>
+    ///   디자인타임에 넣은 데이터 — 첫 줄은 필드 이름(JSON 배열), 그 뒤 한 행이 한 줄(값 JSON 배열). 비면 없음.
+    ///   주의: 글 그대로 DFM 에 — git diff 가 행 단위로 보이게(압축·이진 금지).
+    /// </summary>
+    FDesignRows: TStringList;
+    // TWriter/TReader 는 프로퍼티에 Setter(SetProc)가 있어야 tkClass 프로퍼티를 .dfm 에 기록한다
+    // (읽기 전용 프로퍼티는 통째로 스킵 — System.Classes.TWriter.WriteProperty 의 GetProc/SetProc
+    //   게이트 참조). Assign 은 TCollection.Assign(클리어 후 항목별 재생성)에 위임한다.
+    procedure SetSchemaCollection(const AValue: TSchemaCollection);
+  protected
+    // .dfm 스트리밍 완료 직후(TComponent 표준 훅) — Active 를 실제로 여는 inherited(TDataSet.Loaded)
+    //   보다 반드시 먼저 실행되어야 한다(Active=True 가 저장돼 있으면 TDataSet.Loaded 내부에서
+    //   FStreamedActive 로 지연해 둔 Open 을 이 시점 직후에 수행하므로, 그 전에 스키마가 실체화돼
+    //   있어야 InternalOpen 이 빈 스키마로 여는 사고를 막는다). 디자인타임(csDesigning)에는 자동
+    //   실체화하지 않는다(Object Inspector 에서 Schema 편집만 가능, 프리뷰 없음).
+    procedure Loaded; override;
+    /// <summary>
+    ///   주의: DFM 간결 저장 — Schema 는 「SchemaJson」(필드 하나가 한 줄), 디자인타임 데이터는 「DesignRows」(한 행이 한 줄).
+    ///   컬렉션 블록을 그대로 쓰면 DFM 이 커지고, 압축하면 git diff 가 안 된다(System.CompactStore 참고).
+    ///   Schema 컬렉션 블록으로 저장된 DFM 도 그대로 읽힌다(published).
+    /// </summary>
+    procedure DefineProperties(Filer: TFiler); override;
+    /// <summary>
+    ///   테이블이 아직 없으면(디자인타임 — Schema 를 실체화하지 않는다) Schema 컬렉션으로 FieldDefs 를 만든다.
+    ///   주의: 그래야 IDE Fields Editor 의 「Add all fields」, 필드 고르기, 「필드에서 열 만들기」가 디자인타임에 동작한다.
+    ///   데이터는 펼치지 않는다(정의만).
+    /// </summary>
+    procedure InternalInitFieldDefs; override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+
+    /// <summary>
+    ///   열려 있는 ASource 의 모든 행을 디자인타임 데이터로 담는다(DFM 「DesignRows」 — 한 행이 한 줄). 실행할 때
+    ///   Loaded 에서 채워진다. 주의: 디자인타임에는 펼치지 않는다(프리뷰 없음).
+    ///   값: null·숫자·true/false·글자 그대로, 날짜·시각은 ISO 8601, 이진은 base64, 통화·BCD 는 글자(정밀도).
+    /// </summary>
+    procedure CaptureDesignData(ASource: TDataSet);
+    /// <summary>담아 둔 행을 ATarget(열려 있는 데이터셋)에 덧붙인다 — 필드는 이름으로 맞춘다. 없는 필드는 건너뛴다.</summary>
+    procedure FillFromDesignData(ATarget: TDataSet);
+    /// <summary>디자인타임 데이터를 지운다.</summary>
+    procedure ClearDesignData;
+    /// <summary>디자인타임 데이터가 있는가.</summary>
+    function  HasDesignData: Boolean;
+    /// <summary>디자인타임 데이터 줄(첫 줄은 필드 이름). 읽기만 — published 가 아니고, DFM 에는 DefineProperties 로 실린다.</summary>
+    property DesignRows: TStringList read FDesignRows;
+
+    /// <summary>
+    ///   컬럼 1개를 추가한다. 기존 행에는 Null 값으로 백필된다. Active 상태에서 호출하면 내부적으로
+    ///   Close 후 스키마를 변경하고 다시 Open 한다 — 행 데이터는 Close 로도 사라지지 않고 보존되지만,
+    ///   커서 위치(RecNo)는 Open 이 BOF 로 초기화하므로 호출 후 첫 행부터 다시 탐색해야 한다.
+    /// </summary>
+    /// <param name="AName">추가할 필드 이름. 이미 존재하면 예외.</param>
+    /// <param name="ADataType">필드 타입(SchemaTypeClass 가 지원하는 타입만 허용).</param>
+    /// <param name="ASize">문자열류 필드의 길이(기본 0 — 타입에 따라 무시될 수 있음).</param>
+    /// <exception cref="EDatabaseError">
+    ///   편집 중(dsEdit/dsInsert)이거나, 미적용 변경(UpdatesPending)이 있거나, 동명 필드가 이미
+    ///   있거나, 지원하지 않는 타입이면 발생.
+    /// </exception>
+    procedure AddField(const AName: string; ADataType: TFieldType; ASize: Integer = 0);
+
+    /// <summary>
+    ///   <see cref="Schema"/> 컬렉션(디자인타임 정의)을 <see cref="TMemoryFieldDef"/> 배열로 변환해
+    ///   <see cref="TCustomMemoryDataSet.SetSchema"/> 를 호출한다 — 검증·<c>Store</c> 재구성은 <c>SetSchema</c>
+    ///   가 그대로 담당하므로(단일 원천), 여기서는 컬렉션→배열 변환과 빈 컬렉션 가드만 수행한다.
+    ///   런타임 코드에서 <c>SetSchema</c>/<c>AddField</c> 를 직접 호출하는 기존 경로와 완전히
+    ///   양립한다(이 메서드는 <c>Schema</c> 컬렉션을 실체화하는 또 하나의 진입점일 뿐이다). 이미 스키마가
+    ///   있는 상태(<c>Active</c> 여부와 무관)에서 다시 호출하면 <c>SetSchema</c> 계약대로 스키마를
+    ///   교체한다(호출 시점에 <c>Active</c> 면 <c>SetSchema</c> 가 먼저 Close 한다).
+    /// </summary>
+    /// <exception cref="EDatabaseError"><see cref="Schema"/> 컬렉션이 비어 있으면 발생.</exception>
+    procedure CreateTable;
+
+    /// <summary>
+    ///   컬럼 1개를 삭제한다. 삭제된 컬럼을 참조하던 정렬(IndexFieldNames)은 리셋된다. Active
+    ///   상태에서 호출하면 내부적으로 Close 후 스키마를 변경하고 다시 Open 한다 — 행 데이터는
+    ///   보존되지만, 커서 위치(RecNo)는 Open 이 BOF 로 초기화하므로 호출 후 첫 행부터 다시
+    ///   탐색해야 한다.
+    /// </summary>
+    /// <param name="AName">삭제할 필드 이름.</param>
+    /// <exception cref="EDatabaseError">편집 중이거나, 미적용 변경이 있거나, 필드가 없으면 발생.</exception>
+    procedure DeleteField(const AName: string);
+
+    property AutoIncStart;
+    property AutoIncStep;
+  published
+    /// <summary>필드 표시 이름(한글) — <c>필드이름=한글 이름</c>. 열 때 DisplayLabel 로 옮긴다.</summary>
+    property FieldLabels;
+    // TDataSet.Active 는 기본이 public(비published) 이라 그대로는 .dfm 에 저장되지 않는다
+    //   (TQuery 가 이미 같은 이유로 재선언한 전례와 동일 — SCDb.Components.pas 참조). Schema
+    //   컬렉션(.dfm 영속)과 Active=True 조합의 자동 오픈(Loaded)이 이 published 재선언에 의존한다.
+    property Active default False;
+    property Aggregates;
+    property AggregatesActive;
+
+    /// <summary>
+    ///   디자인타임(.dfm) 스키마 정의 컬렉션(kbmMemTable <c>FieldDefs</c> 관례) — Object Inspector 의
+    ///   컬렉션 에디터로 필드를 구성하면 .dfm 에 영속된다. 이 컬렉션 자체를 편집해도 이미 열려 있는
+    ///   데이터셋에는 즉시 반영되지 않는다 — 실체화는 <see cref="CreateTable"/>(명시 호출) 또는
+    ///   <see cref="Loaded"/>(스트리밍 직후, 비어 있는 스키마에 한해 자동)에서만 일어난다.
+    /// </summary>
+    property Schema: TSchemaCollection read FSchemaCollection write SetSchemaCollection stored False;
+    property StringStorage default ssUnicode;
+    property ThreadSafe default False;
+  end;
+
+/// <summary>표시 이름 목록(<c>필드이름=한글 이름</c>)을 데이터셋의 필드 DisplayLabel 로 옮긴다. 어떤 TDataSet 에도 쓸 수 있다.</summary>
+/// <remarks>목록에 없는 필드·빈 값은 건드리지 않는다. 필드 이름은 대소문자를 가리지 않는다.</remarks>
+/// <param name="ADataSet">대상 데이터셋.</param>
+/// <param name="ALabels">표시 이름 목록.</param>
+procedure SCApplyFieldLabels(ADataSet: TDataSet; ALabels: TStrings);
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.CompactStore,
+  System.NetEncoding,
+  System.TypInfo,
+  System.DateUtils,
+  System.Threading,   // TParallel.&For/TTask — ApplySort 병렬 정렬(키 추출+청크 정렬+k-way 머지) 전용
+  Data.SqlTimSt,
+  System.Base64,
+  System.Lang;
+  // Data.FmtBcd 는 interface uses 로 이동(TSortCell/TPreparedKey 필드 시그니처에 TBcd 필요)
+  // System.JsonDataObjects/System.Xml.Api 는 interface uses 로 이동(TJsonObject/HXmlNode 가 각각 BuildJsonDatasetBody/
+  //   LoadXmlDatasetNode 시그니처에 등장 — Phase 3 T2)
+{$ENDREGION}
+
+{ Delphi's one-argument BCDToCurr: the platform's FmtBcd has the var form only }
+function BcdAsCurrency(const ABcd: TBcd): Currency;
+begin
+  if not BCDToCurr(ABcd, Result) then
+    Result := 0;
+end;
+
+procedure SCApplyFieldLabels(ADataSet: TDataSet; ALabels: TStrings);
+begin
+  if (ADataSet = nil) or (ALabels = nil) or (ALabels.Count = 0) then
+  begin
+    Exit;
+  end;
+
+  for var I := 0 to ADataSet.FieldCount - 1 do
+  begin
+    var LField := ADataSet.Fields[I];
+    var LLabel := ALabels.Values[LField.FieldName];
+    if LLabel <> '' then
+    begin
+      LField.DisplayLabel := LLabel;
+    end;
+  end;
+end;
+
+type
+  PRecInfo = ^TRecInfo;
+  TRecInfo = packed record
+    BookmarkFlag: TBookmarkFlag;
+    Bookmark: Int64;
+  end;
+
+  /// <summary>
+  ///   레코드 버퍼 페이로드 = raw row index (Int64).
+  /// </summary>
+  PRecBufLayout = ^TRecBufLayout;
+  TRecBufLayout = packed record
+    RawRowIdx: Int64;
+    Info: TRecInfo;
+  end;
+
+  /// <summary>
+  ///   메모리 데이터셋의 BLOB 필드용 스트림. 열 때 현재 필드 바이트를 로드(bmRead/bmReadWrite),
+  ///   쓰기가 있었으면 닫을 때 편집 버퍼(FEditRow)로 되쓴다. ftBlob 필드 접근 시 base TDataSet 이
+  ///   nil 스트림을 돌려 AV 나던 문제를 차단한다.
+  /// </summary>
+  TMemoryBlobStream = class(TMemoryStream)
+  strict private
+    FDataSet: TCustomMemoryDataSet;
+    FFieldIdx: Integer;
+    FMode: TBlobStreamMode;
+    FModified: Boolean;
+  public
+    constructor Create(ADataSet: TCustomMemoryDataSet; AFieldIdx: Integer; AMode: TBlobStreamMode);
+    destructor Destroy; override;
+    // 플랫폼의 TStream 은 Write 가 하나다(TNativeCount = Longint) — 델파이 Win64 의 두 슬롯 중 하나만.
+    function Write(const Buffer; Count: TNativeCount): TNativeCount; override;
+  end;
+
+  /// <summary>
+  ///   ftDataSet 셀 값(Variant)이 실제로 담는 참조카운트 홀더 인터페이스(Phase 3 T2). 셀은
+  ///   IInterface 를 varUnknown Variant 로 보관하므로(<c>V := LHolder as IInterface;</c>), 행
+  ///   복사(<see cref="TMemoryRow"/> = TArray&lt;Variant&gt; 의 element-wise 대입)가 자동으로 참조를
+  ///   공유한다 — 행 인덱스 이동/정렬/스냅샷에도 자식 데이터셋이 안정적으로 유지된다. 실측(스크래치
+  ///   프로그램 VarIntfTest)으로 참조카운트·Copy 공유·TList.Delete 해제를 확인했다(리포트 참조).
+  /// </summary>
+  INestedHolder = interface
+    ['{8F5B2E1A-6C3D-4A9E-9B7F-2D4E6A8C1F3B}']
+    function GetDataSet: TMemoryDataSet;
+    /// <summary>홀더가 소유한 자식 데이터셋(항상 non-nil — 홀더가 존재하면 자식도 존재).</summary>
+    property DataSet: TMemoryDataSet read GetDataSet;
+  end;
+
+  /// <summary>
+  ///   INestedHolder 구현 — 자식 TMemoryDataSet 을 소유(Destroy 에서 Free)한다. 부모 행이 물리
+  ///   삭제되면(TColumnStore.DeleteRow 가 tcDataSet 컬럼의 비워진 슬롯을 명시적으로 nil 처리)
+  ///   이 홀더의 참조카운트가 0 이 되고 소멸자가 자식을 해제한다 — 별도 정리 코드가 필요 없다. 논리 삭제(델타)는 원본
+  ///   스냅샷(FOriginal)이 같은 홀더 참조를 공유하므로 자연 보존된다.
+  /// </summary>
+  TNestedHolder = class(TInterfacedObject, INestedHolder)
+  strict private
+    FDataSet: TMemoryDataSet;
+    function GetDataSet: TMemoryDataSet;
+  public
+    constructor Create(ADataSet: TMemoryDataSet);
+    destructor Destroy; override;
+  end;
+
+  TFilterTokenKind = (
+    ftkEnd,
+    ftkLParen,
+    ftkRParen,
+    ftkIdent,
+    ftkString,
+    ftkNumber,
+    ftkEq,
+    ftkNe,
+    ftkLt,
+    ftkLe,
+    ftkGt,
+    ftkGe,
+    ftkAnd,
+    ftkOr,
+    ftkNot,
+    ftkLike,
+    ftkIs,
+    ftkNull,
+    ftkTrue,
+    ftkFalse
+  );
+
+  TDataSetFilterNodeKind = (
+    fnAnd,
+    fnOr,
+    fnNot,
+    fnCompare,
+    fnLike,
+    fnIsNull
+  );
+
+  TFilterCompareOp = (
+    fcEq,
+    fcNe,
+    fcLt,
+    fcLe,
+    fcGt,
+    fcGe
+  );
+
+  /// <summary>
+  ///   필터 노드(AStore, ARowIdx) 를 받아 매치 여부를 반환하는 컴파일된 평가 클로저.
+  ///   TFilterExpr.CompileEval 이 파스 완료 직후(행 순회 시작 전) 노드별로 1회 생성한다 —
+  ///   비교 노드는 타입클래스·연산자·리터럴이 모두 이 시점에 확정되므로, 반환된 클로저 본문에는
+  ///   타입 분기·연산자 분기(가능한 범위)·try/except 가 남지 않는다. AND/OR/NOT 은 자식 클로저를
+  ///   그대로 합성한다.
+  /// </summary>
+  TFilterEvalFn = reference to function(AStore: TColumnStore; ARowIdx: Integer): Boolean;
+
+  /// <summary>
+  ///   필터 식 AST 노드. 수명은 TFilterExpr.FNodes(OwnsObjects) 가 일괄 소유한다
+  ///   (파스 도중 예외가 나도 부분 트리가 누수되지 않음). Literal/FieldIdx/CompareOp 등은
+  ///   TFilterExpr.CompileEval 이 파스 완료 후 1회 읽어 특화 클로저를 만드는 데만 쓰이고,
+  ///   행 순회 중에는 이 노드를 전혀 재방문하지 않는다(구 AST 인터프리터의 EvalNode/EvalCompare
+  ///   재귀 재진입 제거).
+  /// </summary>
+  TDataSetFilterNode = class
+  public
+    Kind: TDataSetFilterNodeKind;
+    Left: TDataSetFilterNode;
+    Right: TDataSetFilterNode;
+    FieldIdx: Integer;
+    FieldType: TFieldType;
+    CompareOp: TFilterCompareOp;
+    Literal: Variant;
+    Negate: Boolean;
+  end;
+
+  /// <summary>
+  ///   TDataSet.Filter 문자열 평가기 (Data.Sql.MemoryDataSet 전용).
+  ///   지원 문법: 비교(= &lt;&gt; &lt; &lt;= &gt; &gt;=), [NOT] LIKE('%','_' 와일드카드),
+  ///   IS [NOT] NULL, AND/OR/NOT, 괄호, 필드명(bare 또는 [대괄호]),
+  ///   리터럴 = '문자열'('' 이스케이프) / 숫자 / TRUE / FALSE / NULL.
+  ///   FilterOptions 반영: foCaseInsensitive(문자열 비교 대소문자 무시),
+  ///   foNoPartialCompare('abc*' 전방일치 비활성 — 기본은 VCL 관례대로 전방일치 허용).
+  ///   비교는 "필드-리터럴" 형태만 지원(필드 간 비교 미지원). 잘못된 식은 EDatabaseError.
+  /// </summary>
+  TFilterExpr = class
+  strict private
+    FText: string;
+    FPos: Integer;                     // 1-based 다음 읽기 위치
+    FTokKind: TFilterTokenKind;
+    FTokText: string;
+    FTokValue: Variant;
+    FTokPos: Integer;                  // 현재 토큰 시작 위치 (오류 메시지용)
+    FOptions: TFilterOptions;
+    FResolveField: TFunc<string, Integer>;
+    FFieldTypeOf: TFunc<Integer, TFieldType>;
+    FNodes: TObjectList<TDataSetFilterNode>;
+    FRoot: TDataSetFilterNode;
+    // 파스 완료 직후 CompileEval(FRoot) 로 1회 생성되는 컴파일된 평가 클로저 — Evaluate 는
+    //   행마다 이 클로저 하나만 호출한다(AST 재귀 재진입·타입 case·행당 try/except 제거).
+    FEvalFn: TFilterEvalFn;
+
+    // ANode 이하 서브트리를 클로저로 1회 컴파일한다(파스 완료 직후 재귀 호출). AND/OR/NOT 은
+    //   자식 클로저를 합성, fnCompare/fnLike/fnIsNull 은 타입클래스·연산자·리터럴이 이 시점에
+    //   전부 확정되므로 특화된 클로저를 만든다 — 반환된 클로저는 이후 행마다 재사용된다.
+    function  CompileEval(ANode: TDataSetFilterNode): TFilterEvalFn;
+    procedure Fail(const AMsg: string);
+    function  MatchLike(const AText, APattern: string): Boolean;
+    function  NewNode(AKind: TDataSetFilterNodeKind): TDataSetFilterNode;
+    procedure NextToken;
+    function  ParseAnd: TDataSetFilterNode;
+    function  ParseNot: TDataSetFilterNode;
+    procedure ParseOperand(out AIsField: Boolean; out AFieldIdx: Integer; out AValue: Variant);
+    function  ParseOr: TDataSetFilterNode;
+    function  ParsePrimary: TDataSetFilterNode;
+  public
+    constructor Create(const AText: string; AOptions: TFilterOptions;
+      const AResolveField: TFunc<string, Integer>;
+      const AFieldTypeOf: TFunc<Integer, TFieldType>);
+    destructor Destroy; override;
+
+    // AGetValue 콜백(행당 반복 간접호출)·ExtractRow(전체 행 박싱) 대신 (Store, RawRowIdx) 로 후보
+    //   행을 직접 가리켜 typed 게터로 필드값을 읽는다 — ApplyFilter 가 FStore 와 raw 인덱스를 그대로
+    //   전달한다(행당 ExtractRow 박싱 완전 제거, 비교에 실제 쓰이는 1~2 컬럼만 typed 로 접근).
+    function Evaluate(AStore: TColumnStore; ARawRowIdx: Integer): Boolean;
+  end;
+
+const
+  CRecBufSize = SizeOf(TRecBufLayout);
+  // SCMD2: variant 기반 신규 포맷
+  CMagic: array[0..3] of AnsiChar = ('S','C','M','2');
+  // v6: 중첩 데이터셋(ftDataSet, Phase 3 T2) 지원 — WriteCell/ReadCell 에 tcDataSet arm 추가.
+  //   자식은 자기 자신의 SaveToStream(AIncludeDelta=False)/LoadFromStream 을 재귀 호출해 완전한
+  //   서브 SCMD2 블록(매직·버전·헤더 포함)을 부모 스트림에 그대로 인라인한다 — 별도 길이 프리픽스나
+  //   새 와이어 포맷이 필요 없다(둘 다 순수 순차 스트림 IO 라 재귀가 자연히 안전). 기존 타입클래스
+  //   와이어 포맷은 전혀 바뀌지 않았다 — 버전을 올리는 것은 v5 리더에 tcDataSet arm 이 없어
+  //   구버전 호환을 명시하기 위함(같은 이유로 v5 를 올렸던 tcBcd 와 동형).
+  // v5: 필드 타입 확대(ftBCD/ftFmtBcd/ftTimeStamp/ftBytes/ftVarBytes) — tcBcd 신규 타입클래스
+  //   추가(WriteCell/ReadCell 에 UTF8 문자열 arm). ftBCD/ftTimeStamp/ftBytes/ftVarBytes 는 기존
+  //   tcCurrency/tcDateTime/tcBlob 저장 표현을 그대로 재사용하므로 와이어 포맷 자체는 불변 —
+  //   버전을 올리는 것은 tcBcd arm 이 v4 리더에는 없어 구버전 호환을 명시하기 위함.
+  // v4: 타입클래스별 정식 와이어(Currency = ×10000 스케일드 Int64) + 델타(브리프케이스) 옵션
+  //   저장 + autoinc 카운터 저장. 헤더에 flags:Byte(bit0=델타)·autoIncNext:Int64 추가.
+  // v3: ftBlob 페이로드 직렬화 추가. v2 는 BLOB 값의 존재 마커만 쓰고 페이로드를
+  //   누락(무음 데이터 손실 버그)했으므로, v2 파일의 BLOB 셀은 로드 시 Null 처리한다.
+  //   v2/v3 는 Currency 를 Double 라벨로 임시 인코딩했다(로더가 하위호환 복원).
+  CVersion = 6;
+  CMinVersion = 2;
+  // 헤더 flags 비트: bit0 = 델타(원본 스냅샷 포함) 직렬화 여부
+  CFlagDelta = $01;
+
+// 필드 타입 → 내부 분류. GetFieldData/SetFieldData/비교/필터/직렬화 전 분기가 모두 이 함수를 경유한다.
+function SchemaTypeClass(AType: TFieldType): TTypeClass;
+begin
+  case AType of
+    ftString, ftWideString, ftFixedChar, ftFixedWideChar, ftGuid:
+      Result := tcString;
+    ftMemo, ftWideMemo:
+      Result := tcMemo;
+    ftInteger, ftLargeInt, ftSmallint, ftWord, ftByte, ftShortint, ftLongWord, ftAutoInc:
+      Result := tcInteger;
+    ftFloat, Data.DB.ftSingle:
+      Result := tcFloat;
+    ftCurrency, ftBCD:
+      Result := tcCurrency;
+    ftDate, ftTime, ftDateTime, ftTimeStamp:
+      Result := tcDateTime;
+    ftBoolean:
+      Result := tcBoolean;
+    ftBlob, ftBytes, ftVarBytes:
+      Result := tcBlob;
+    ftFmtBcd:
+      Result := tcBcd;
+    ftDataSet:
+      Result := tcDataSet;
+  else
+    Result := tcUnsupported;
+  end;
+end;
+
+// Variant → 바이트. 바이트 배열 Variant 는 원본 그대로, 그 외는 UTF-8 텍스트로 변환한다.
+function VariantToBytes(V: Variant): TBytes;
+var
+  LLo: Integer;
+  LHi: Integer;
+  LPtr: Pointer;
+begin
+  if VarIsNull(V) or VarIsEmpty(V) then
+  begin
+    Exit(nil);
+  end;
+
+  if VarIsArray(V) then
+  begin
+    LLo := VarArrayLowBound(V, 1);
+    LHi := VarArrayHighBound(V, 1);
+    SetLength(Result, LHi - LLo + 1);
+    if Length(Result) > 0 then
+    begin
+      LPtr := VarArrayLock(V);
+      try
+        Move(LPtr^, Result[0], Length(Result));
+      finally
+        VarArrayUnlock(V);
+      end;
+    end;
+  end
+  else
+  begin
+    Result := TEncoding.UTF8.GetBytes(VarToStr(V));
+  end;
+end;
+
+// 바이트 → varByte 배열 Variant(빈 배열은 Null).
+function BytesToVariant(const ABytes: TBytes): Variant;
+var
+  LPtr: Pointer;
+begin
+  if Length(ABytes) = 0 then
+  begin
+    Exit(Null);
+  end;
+
+  Result := VarArrayCreate([0, High(ABytes)], varByte);
+  LPtr := VarArrayLock(Result);
+  try
+    Move(ABytes[0], LPtr^, Length(ABytes));
+  finally
+    VarArrayUnlock(Result);
+  end;
+end;
+
+// array of const(SetRange/EditRangeStart/EditRangeEnd 인자) → TArray<Variant>.
+//   지원하지 않는 TVarRec 종류(vtObject/vtClass/vtPointer/vtInterface 등)는 Null(=무제한 경계)로 처리.
+function ConstArrayToVariants(const AValues: array of const): TArray<Variant>;
+begin
+  SetLength(Result, Length(AValues));
+  for var I := 0 to High(AValues) do
+  begin
+    case AValues[I].VType of
+      vtInteger:
+        Result[I] := AValues[I].VInteger;
+      vtInt64:
+        Result[I] := AValues[I].VInt64^;
+      vtBoolean:
+        Result[I] := AValues[I].VBoolean;
+      vtExtended:
+        Result[I] := AValues[I].VExtended^;
+      vtCurrency:
+        Result[I] := AValues[I].VCurrency^;
+      vtChar:
+        Result[I] := string(AValues[I].VChar);
+      vtWideChar:
+        Result[I] := string(AValues[I].VWideChar);
+      vtString:
+        Result[I] := string(AValues[I].VString^);
+      vtPChar:
+        Result[I] := string(AValues[I].VPChar);
+      vtPWideChar:
+        Result[I] := string(AValues[I].VPWideChar);
+      vtAnsiString:
+        Result[I] := string(AnsiString(AValues[I].VAnsiString));
+      vtWideString:
+        Result[I] := string(WideString(AValues[I].VWideString));
+      vtUnicodeString:
+        Result[I] := string(UnicodeString(AValues[I].VUnicodeString));
+      vtVariant:
+        Result[I] := AValues[I].VVariant^;
+    else
+      Result[I] := Null;
+    end;
+  end;
+end;
+
+// LoadFromDataSet 전용: 소스 TDataSet 필드타입 → Data.Sql.MemoryDataSet 지원 타입 축약. 미지원은 ftUnknown.
+//   v5 부터 ftFmtBcd/ftBCD/ftTimeStamp/ftBytes/ftVarBytes 는 SchemaTypeClass 가 직접 지원하므로
+//   더 이상 축약하지 않고 네이티브 타입 그대로 보존한다.
+function MapSourceFieldType(AType: TFieldType): TFieldType;
+begin
+  case AType of
+    Data.DB.ftExtended:   // ftExtended 는 System.TypInfo.TFloatType 과 동명 — 네임스페이스로 명확화
+      Result := ftFloat;
+    ftDataSet:
+      // 외부 TDataSet(예: TClientDataSet)의 중첩 필드를 자동으로 끌어와 홀더로 재구성하는 것은
+      //   v1 범위 밖(LoadFromDataSet 은 미지원 취급 — 소스 컬럼을 건너뛴다). 중첩은 SetSchema/
+      //   AddField(ftDataSet)+NestedDataSet() 로 사용측이 직접 구성해야 한다.
+      Result := ftUnknown;
+  else
+    if SchemaTypeClass(AType) <> tcUnsupported then
+    begin
+      Result := AType;
+    end
+    else
+    begin
+      Result := ftUnknown;
+    end;
+  end;
+end;
+
+{$REGION 'TNestedHolder'}
+constructor TNestedHolder.Create(ADataSet: TMemoryDataSet);
+begin
+  inherited Create;
+
+  FDataSet := ADataSet;
+end;
+
+destructor TNestedHolder.Destroy;
+begin
+  FreeAndNil(FDataSet);
+
+  inherited;
+end;
+
+function TNestedHolder.GetDataSet: TMemoryDataSet;
+begin
+  Result := FDataSet;
+end;
+
+// ADataSet(소유권 이전) 을 INestedHolder 홀더로 감싸 varUnknown Variant 로 반환한다.
+//   실패(예외) 시 ADataSet 은 호출측이 해제해야 한다(홀더 생성 자체가 실패하는 경우는 사실상
+//   없지만 계약을 명확히 하기 위해 호출측에서 try/except 로 감싸는 것을 권장).
+function WrapNestedHolder(ADataSet: TMemoryDataSet): Variant;
+var
+  LHolder: INestedHolder;
+begin
+  LHolder := TNestedHolder.Create(ADataSet);
+  Result := LHolder as IInterface;
+end;
+
+// 셀 Variant 가 INestedHolder 홀더인지 판정하고, 맞으면 AHolder 로 반환한다(참조카운트 +1).
+//   Null/Empty 이거나 varUnknown 이 아니거나 다른 인터페이스면 False.
+function TryGetNestedHolder(const AValue: Variant; out AHolder: INestedHolder): Boolean;
+begin
+  AHolder := nil;
+  if VarIsNull(AValue) or VarIsEmpty(AValue) then
+  begin
+    Exit(False);
+  end;
+
+  if VarType(AValue) <> varUnknown then
+  begin
+    Exit(False);
+  end;
+
+  Result := Supports(IInterface(AValue), INestedHolder, AHolder);
+end;
+{$ENDREGION}
+
+{$REGION 'TColumnStore'}
+constructor TColumnStore.Create;
+begin
+  inherited Create;
+  // 스키마 없이 시작 — 최초 컬럼 구성은 Rebuild 가 담당(SetSchema/InternalAddField 경로).
+end;
+
+procedure TColumnStore.EnsureCapacity(ANeeded: Integer);
+begin
+  if ANeeded <= FCapacity then
+  begin
+    Exit;
+  end;
+
+  var LNewCapacity := FCapacity;
+  if LNewCapacity < 4 then
+  begin
+    LNewCapacity := 4;
+  end;
+
+  while LNewCapacity < ANeeded do
+  begin
+    LNewCapacity := LNewCapacity * 2;
+  end;
+
+  for var C := 0 to High(FIntCols) do
+    SetLength(FIntCols[C], LNewCapacity);
+  for var C := 0 to High(FBoolCols) do
+    SetLength(FBoolCols[C], LNewCapacity);
+  for var C := 0 to High(FFloatCols) do
+    SetLength(FFloatCols[C], LNewCapacity);
+  for var C := 0 to High(FCurrCols) do
+    SetLength(FCurrCols[C], LNewCapacity);
+  for var C := 0 to High(FStrCols) do
+    SetLength(FStrCols[C], LNewCapacity);
+  for var C := 0 to High(FStrColsU8) do
+    SetLength(FStrColsU8[C], LNewCapacity);
+  for var C := 0 to High(FBlobCols) do
+    SetLength(FBlobCols[C], LNewCapacity);
+  for var C := 0 to High(FIntfCols) do
+    SetLength(FIntfCols[C], LNewCapacity);
+  for var C := 0 to High(FNulls) do
+    SetLength(FNulls[C], LNewCapacity);
+
+  FCapacity := LNewCapacity;
+end;
+
+function TColumnStore.GetColumnCount: Integer;
+begin
+  Result := Length(FTypeClasses);
+end;
+
+procedure TColumnStore.Rebuild(const ASchema: TArray<TMemoryFieldDef>);
+var
+  LNewTypeClasses: TArray<TTypeClass>;
+  LNewSlot: TArray<Integer>;
+  LNewNulls: TArray<TArray<Boolean>>;
+  LNewIntCols: TArray<TArray<Int64>>;
+  LNewBoolCols: TArray<TArray<Boolean>>;
+  LNewFloatCols: TArray<TArray<Double>>;
+  LNewCurrCols: TArray<TArray<Currency>>;
+  LNewStrCols: TArray<TArray<string>>;
+  LNewStrColsU8: TArray<TArray<UTF8String>>;
+  LNewBlobCols: TArray<TArray<TBytes>>;
+  LNewIntfCols: TArray<TArray<IInterface>>;
+begin
+  var LNewCount := Length(ASchema);
+  SetLength(LNewTypeClasses, LNewCount);
+  SetLength(LNewSlot, LNewCount);
+  SetLength(LNewNulls, LNewCount);
+
+  for var I := 0 to LNewCount - 1 do
+  begin
+    LNewTypeClasses[I] := SchemaTypeClass(ASchema[I].DataType);
+
+    // 이름+타입클래스가 일치하는 기존 컬럼을 찾는다(AddField=새 이름이라 미매치, DeleteField=제거될
+    //   이름이 아예 ASchema 에 없으므로 자연히 제외된다).
+    var LOldCol := -1;
+    for var J := 0 to High(FSchema) do
+    begin
+      if SameText(FSchema[J].Name, ASchema[I].Name) and (FTypeClasses[J] = LNewTypeClasses[I]) then
+      begin
+        LOldCol := J;
+        Break;
+      end;
+    end;
+
+    if LOldCol >= 0 then
+    begin
+      // 기존 컬럼 재사용 — typed 벡터를 그대로 이관(셀 재변환 없음)
+      LNewNulls[I] := FNulls[LOldCol];
+      case LNewTypeClasses[I] of
+        tcInteger:
+          begin
+            SetLength(LNewIntCols, Length(LNewIntCols) + 1);
+            LNewIntCols[High(LNewIntCols)] := FIntCols[FSlot[LOldCol]];
+            LNewSlot[I] := High(LNewIntCols);
+          end;
+        tcBoolean:
+          begin
+            SetLength(LNewBoolCols, Length(LNewBoolCols) + 1);
+            LNewBoolCols[High(LNewBoolCols)] := FBoolCols[FSlot[LOldCol]];
+            LNewSlot[I] := High(LNewBoolCols);
+          end;
+        tcFloat, tcDateTime:
+          begin
+            SetLength(LNewFloatCols, Length(LNewFloatCols) + 1);
+            LNewFloatCols[High(LNewFloatCols)] := FFloatCols[FSlot[LOldCol]];
+            LNewSlot[I] := High(LNewFloatCols);
+          end;
+        tcCurrency:
+          begin
+            SetLength(LNewCurrCols, Length(LNewCurrCols) + 1);
+            LNewCurrCols[High(LNewCurrCols)] := FCurrCols[FSlot[LOldCol]];
+            LNewSlot[I] := High(LNewCurrCols);
+          end;
+        tcString, tcMemo, tcBcd:
+          if FStringStorage = ssUtf8 then
+          begin
+            SetLength(LNewStrColsU8, Length(LNewStrColsU8) + 1);
+            LNewStrColsU8[High(LNewStrColsU8)] := FStrColsU8[FSlot[LOldCol]];
+            LNewSlot[I] := High(LNewStrColsU8);
+          end
+          else
+          begin
+            SetLength(LNewStrCols, Length(LNewStrCols) + 1);
+            LNewStrCols[High(LNewStrCols)] := FStrCols[FSlot[LOldCol]];
+            LNewSlot[I] := High(LNewStrCols);
+          end;
+        tcBlob:
+          begin
+            SetLength(LNewBlobCols, Length(LNewBlobCols) + 1);
+            LNewBlobCols[High(LNewBlobCols)] := FBlobCols[FSlot[LOldCol]];
+            LNewSlot[I] := High(LNewBlobCols);
+          end;
+        tcDataSet:
+          begin
+            SetLength(LNewIntfCols, Length(LNewIntfCols) + 1);
+            LNewIntfCols[High(LNewIntfCols)] := FIntfCols[FSlot[LOldCol]];
+            LNewSlot[I] := High(LNewIntfCols);
+          end;
+      end;
+    end
+    else
+    begin
+      // 신규 컬럼 — FCapacity 길이로 새로 생성하고, 기존 행 범위(0..FRowCount-1)는 전부 NULL 로 채운다.
+      SetLength(LNewNulls[I], FCapacity);
+      for var R := 0 to FRowCount - 1 do
+        LNewNulls[I][R] := True;
+
+      case LNewTypeClasses[I] of
+        tcInteger:
+          begin
+            SetLength(LNewIntCols, Length(LNewIntCols) + 1);
+            SetLength(LNewIntCols[High(LNewIntCols)], FCapacity);
+            LNewSlot[I] := High(LNewIntCols);
+          end;
+        tcBoolean:
+          begin
+            SetLength(LNewBoolCols, Length(LNewBoolCols) + 1);
+            SetLength(LNewBoolCols[High(LNewBoolCols)], FCapacity);
+            LNewSlot[I] := High(LNewBoolCols);
+          end;
+        tcFloat, tcDateTime:
+          begin
+            SetLength(LNewFloatCols, Length(LNewFloatCols) + 1);
+            SetLength(LNewFloatCols[High(LNewFloatCols)], FCapacity);
+            LNewSlot[I] := High(LNewFloatCols);
+          end;
+        tcCurrency:
+          begin
+            SetLength(LNewCurrCols, Length(LNewCurrCols) + 1);
+            SetLength(LNewCurrCols[High(LNewCurrCols)], FCapacity);
+            LNewSlot[I] := High(LNewCurrCols);
+          end;
+        tcString, tcMemo, tcBcd:
+          if FStringStorage = ssUtf8 then
+          begin
+            SetLength(LNewStrColsU8, Length(LNewStrColsU8) + 1);
+            SetLength(LNewStrColsU8[High(LNewStrColsU8)], FCapacity);
+            LNewSlot[I] := High(LNewStrColsU8);
+          end
+          else
+          begin
+            SetLength(LNewStrCols, Length(LNewStrCols) + 1);
+            SetLength(LNewStrCols[High(LNewStrCols)], FCapacity);
+            LNewSlot[I] := High(LNewStrCols);
+          end;
+        tcBlob:
+          begin
+            SetLength(LNewBlobCols, Length(LNewBlobCols) + 1);
+            SetLength(LNewBlobCols[High(LNewBlobCols)], FCapacity);
+            LNewSlot[I] := High(LNewBlobCols);
+          end;
+        tcDataSet:
+          begin
+            SetLength(LNewIntfCols, Length(LNewIntfCols) + 1);
+            SetLength(LNewIntfCols[High(LNewIntfCols)], FCapacity);
+            LNewSlot[I] := High(LNewIntfCols);
+          end;
+      end;
+    end;
+  end;
+
+  FSchema := Copy(ASchema);
+  FTypeClasses := LNewTypeClasses;
+  FSlot := LNewSlot;
+  FNulls := LNewNulls;
+  FIntCols := LNewIntCols;
+  FBoolCols := LNewBoolCols;
+  FFloatCols := LNewFloatCols;
+  FCurrCols := LNewCurrCols;
+  FStrCols := LNewStrCols;
+  FStrColsU8 := LNewStrColsU8;
+  FBlobCols := LNewBlobCols;
+  FIntfCols := LNewIntfCols;
+end;
+
+procedure TColumnStore.AppendRow(const ARow: TMemoryRow);
+begin
+  EnsureCapacity(FRowCount + 1);
+  Inc(FRowCount);
+  SetRow(FRowCount - 1, ARow);
+end;
+
+function TColumnStore.AppendBlankRow: Integer;
+begin
+  EnsureCapacity(FRowCount + 1);
+  Result := FRowCount;
+  Inc(FRowCount);
+  // 새 행은 전 컬럼 NULL 로 시작 — 호출자(ReadCell typed 오버로드)가 이어서 셀별로 채운다.
+  for var C := 0 to High(FTypeClasses) do
+    FNulls[C][Result] := True;
+end;
+
+function TColumnStore.ExtractRow(ARowIdx: Integer): TMemoryRow;
+begin
+  SetLength(Result, Length(FTypeClasses));
+  for var C := 0 to High(FTypeClasses) do
+    Result[C] := GetCellVariant(ARowIdx, C);
+end;
+
+procedure TColumnStore.SetRow(ARowIdx: Integer; const ARow: TMemoryRow);
+begin
+  for var C := 0 to High(FTypeClasses) do
+    SetCellVariant(ARowIdx, C, ARow[C]);
+end;
+
+function TColumnStore.GetCellVariant(ARowIdx, ACol: Integer): Variant;
+begin
+  if FNulls[ACol][ARowIdx] then
+  begin
+    Exit(Null);
+  end;
+
+  case FTypeClasses[ACol] of
+    tcString, tcMemo, tcBcd:
+      if FStringStorage = ssUtf8 then
+        Result := string(FStrColsU8[FSlot[ACol]][ARowIdx])
+      else
+        Result := FStrCols[FSlot[ACol]][ARowIdx];
+    tcInteger:
+      Result := FIntCols[FSlot[ACol]][ARowIdx];
+    tcFloat:
+      Result := FFloatCols[FSlot[ACol]][ARowIdx];
+    tcDateTime:
+      // 동일 벡터(FFloatCols)를 공유하되, 경계 Variant 서브타입은 varDate 로 정규화(구 ReadCell/
+      //   SetFieldData 가 항상 TDateTime 캐스팅 후 대입하던 것과 동치).
+      Result := TDateTime(FFloatCols[FSlot[ACol]][ARowIdx]);
+    tcCurrency:
+      Result := FCurrCols[FSlot[ACol]][ARowIdx];
+    tcBoolean:
+      Result := FBoolCols[FSlot[ACol]][ARowIdx];
+    tcBlob:
+      // 빈 바이트 배열은 BytesToVariant 가 Null 로 되돌린다 — SetBytes/SetCellVariant 의 NULL
+      //   비트맵 단일화(빈 배열=NULL)와 동치(경계 출력 항상 Null 계약).
+      Result := BytesToVariant(FBlobCols[FSlot[ACol]][ARowIdx]);
+    tcDataSet:
+      // IInterface → Variant(varUnknown) 암시적 대입(WrapNestedHolder 와 동일 메커니즘) — refcount +1.
+      Result := FIntfCols[FSlot[ACol]][ARowIdx];
+  else
+    Result := Null;
+  end;
+end;
+
+procedure TColumnStore.SetCellVariant(ARowIdx, ACol: Integer; const AValue: Variant);
+begin
+  if VarIsNull(AValue) or VarIsEmpty(AValue) then
+  begin
+    SetNullCell(ARowIdx, ACol);
+    Exit;
+  end;
+
+  // 핫패스 — Insert/Post(SetRow 경유)의 셀당 최다 호출 지점. 소스 Variant 서브타입이 대상
+  //   컬럼 타입클래스가 실제로 만들어 내는 정확한 서브타입(SetFieldData 가 Buffer→Variant 로
+  //   대입하는 서브타입과 동일)이면 VarAsType(범용 강제변환·Variant 매니저 디스패치)을 우회하고
+  //   TVarData 유니온을 직접 읽어 대입한다. 서브타입이 다르면(교차 타입 대입 등 드문 경로)
+  //   아무 것도 하지 않고 아래 범용 폴백으로 떨어진다 — 결과는 항상 폴백 경로와 동치.
+  case VarType(AValue) of
+    varInteger:
+      if FTypeClasses[ACol] = tcInteger then
+      begin
+        SetInt(ARowIdx, ACol, TVarData(AValue).VInteger);
+        Exit;
+      end;
+    varInt64:
+      if FTypeClasses[ACol] = tcInteger then
+      begin
+        SetInt(ARowIdx, ACol, TVarData(AValue).VInt64);
+        Exit;
+      end;
+    varDouble:
+      if FTypeClasses[ACol] in [tcFloat, tcDateTime] then
+      begin
+        SetFloat(ARowIdx, ACol, TVarData(AValue).VDouble);
+        Exit;
+      end;
+    varDate:
+      // tcDateTime 도 동일 벡터(FFloatCols) 공용(경계 서브타입 구분은 Get 시점에서만 필요) —
+      //   varDate 유니온 슬롯은 varDouble 과 동일 8바이트 표현이라 VDate 를 그대로 읽어도 된다.
+      if FTypeClasses[ACol] in [tcFloat, tcDateTime] then
+      begin
+        SetFloat(ARowIdx, ACol, TVarData(AValue).VDate);
+        Exit;
+      end;
+    varCurrency:
+      if FTypeClasses[ACol] = tcCurrency then
+      begin
+        SetCurrency(ARowIdx, ACol, TVarData(AValue).VCurrency);
+        Exit;
+      end;
+    varBoolean:
+      if FTypeClasses[ACol] = tcBoolean then
+      begin
+        SetBool(ARowIdx, ACol, TVarData(AValue).VBoolean);
+        Exit;
+      end;
+    varUString:
+      if FTypeClasses[ACol] in [tcString, tcMemo, tcBcd] then
+      begin
+        SetStr(ARowIdx, ACol, string(AValue));
+        Exit;
+      end;
+  end;
+
+  // 폴백 — 기존 범용 경로(서브타입 불일치 포함, VarAsType 강제 변환으로 항상 성공하거나
+  //   EVariantTypeCastError 를 던진다 — 기존 계약 그대로 유지).
+  case FTypeClasses[ACol] of
+    tcString, tcMemo, tcBcd:
+      SetStr(ARowIdx, ACol, VarToStr(AValue));
+    tcInteger:
+      SetInt(ARowIdx, ACol, VarAsType(AValue, varInt64));
+    tcFloat, tcDateTime:
+      // tcDateTime 도 동일 벡터(FFloatCols) 공용 — VarAsType(varDouble) 은 varDate 원본도 정확히
+      //   수용한다(경계 서브타입 구분은 Get 시점에서만 필요).
+      SetFloat(ARowIdx, ACol, Double(VarAsType(AValue, varDouble)));
+    tcCurrency:
+      SetCurrency(ARowIdx, ACol, Currency(VarAsType(AValue, varCurrency)));
+    tcBoolean:
+      SetBool(ARowIdx, ACol, Boolean(VarAsType(AValue, varBoolean)));
+    tcBlob:
+      SetBytes(ARowIdx, ACol, VariantToBytes(AValue));
+    tcDataSet:
+      SetIntf(ARowIdx, ACol, IInterface(AValue));
+  end;
+end;
+
+procedure TColumnStore.DeleteRow(ARowIdx: Integer);
+begin
+  // 전 컬럼 O(n) 시프트 — 구 TList<TMemoryRow>.Delete 와 동일 계약(RawRowIdx 시프트 시맨틱 불변).
+  //   관리형 타입(문자열/바이트/인터페이스)은 시프트 후 마지막(비워진) 슬롯을 명시적으로 해제해
+  //   구 FRows.Delete(배열 finalize) 와 동형으로 참조를 즉시 반환한다(중첩 홀더 refcount 포함).
+  for var C := 0 to High(FTypeClasses) do
+  begin
+    case FTypeClasses[C] of
+      tcString, tcMemo, tcBcd:
+        if FStringStorage = ssUtf8 then
+        begin
+          var LArrU8 := FStrColsU8[FSlot[C]];
+          for var R := ARowIdx to FRowCount - 2 do
+            LArrU8[R] := LArrU8[R + 1];
+          LArrU8[FRowCount - 1] := '';
+        end
+        else
+        begin
+          var LArr := FStrCols[FSlot[C]];
+          for var R := ARowIdx to FRowCount - 2 do
+            LArr[R] := LArr[R + 1];
+          LArr[FRowCount - 1] := '';
+        end;
+      tcInteger:
+        begin
+          var LArr := FIntCols[FSlot[C]];
+          for var R := ARowIdx to FRowCount - 2 do
+            LArr[R] := LArr[R + 1];
+        end;
+      tcFloat, tcDateTime:
+        begin
+          var LArr := FFloatCols[FSlot[C]];
+          for var R := ARowIdx to FRowCount - 2 do
+            LArr[R] := LArr[R + 1];
+        end;
+      tcCurrency:
+        begin
+          var LArr := FCurrCols[FSlot[C]];
+          for var R := ARowIdx to FRowCount - 2 do
+            LArr[R] := LArr[R + 1];
+        end;
+      tcBoolean:
+        begin
+          var LArr := FBoolCols[FSlot[C]];
+          for var R := ARowIdx to FRowCount - 2 do
+            LArr[R] := LArr[R + 1];
+        end;
+      tcBlob:
+        begin
+          var LArr := FBlobCols[FSlot[C]];
+          for var R := ARowIdx to FRowCount - 2 do
+            LArr[R] := LArr[R + 1];
+          LArr[FRowCount - 1] := nil;
+        end;
+      tcDataSet:
+        begin
+          var LArr := FIntfCols[FSlot[C]];
+          for var R := ARowIdx to FRowCount - 2 do
+            LArr[R] := LArr[R + 1];
+          LArr[FRowCount - 1] := nil;
+        end;
+    end;
+
+    var LNullArr := FNulls[C];
+    for var R := ARowIdx to FRowCount - 2 do
+      LNullArr[R] := LNullArr[R + 1];
+  end;
+
+  Dec(FRowCount);
+end;
+
+procedure TColumnStore.Clear;
+begin
+  // 전 컬럼 typed 벡터를 즉시 0 길이로 되돌려 관리형 컬럼(문자열/바이트/인터페이스)의 참조를
+  //   지연 없이 반환한다(구 FRows.Clear/TList<TMemoryRow>.Clear 의 즉시 해제 계약과 동형). 컬럼 구성
+  //   (FSchema/FTypeClasses/FSlot 및 그룹 배열 자체의 길이=컬럼 수)은 그대로 유지한다.
+  for var C := 0 to High(FIntCols) do
+    SetLength(FIntCols[C], 0);
+  for var C := 0 to High(FBoolCols) do
+    SetLength(FBoolCols[C], 0);
+  for var C := 0 to High(FFloatCols) do
+    SetLength(FFloatCols[C], 0);
+  for var C := 0 to High(FCurrCols) do
+    SetLength(FCurrCols[C], 0);
+  for var C := 0 to High(FStrCols) do
+    SetLength(FStrCols[C], 0);
+  for var C := 0 to High(FStrColsU8) do
+    SetLength(FStrColsU8[C], 0);
+  for var C := 0 to High(FBlobCols) do
+    SetLength(FBlobCols[C], 0);
+  for var C := 0 to High(FIntfCols) do
+    SetLength(FIntfCols[C], 0);
+  for var C := 0 to High(FNulls) do
+    SetLength(FNulls[C], 0);
+
+  FRowCount := 0;
+  FCapacity := 0;
+end;
+
+procedure TColumnStore.TrimExcess;
+begin
+  // FCapacity=FRowCount 면 회수할 초과 용량이 없다(예: Clear 직후이거나 이미 트림된 상태).
+  if FCapacity = FRowCount then
+  begin
+    Exit;
+  end;
+
+  // 두 문자열 그룹(FStrCols/FStrColsU8) 중 비활성 쪽은 컬럼 수가 0이므로 루프가 자연히 no-op —
+  //   StringStorage 모드와 무관하게 항상 두 루프 모두 안전하게 돌 수 있다(Rebuild/Clear 와 동일 패턴).
+  for var C := 0 to High(FIntCols) do
+    SetLength(FIntCols[C], FRowCount);
+  for var C := 0 to High(FBoolCols) do
+    SetLength(FBoolCols[C], FRowCount);
+  for var C := 0 to High(FFloatCols) do
+    SetLength(FFloatCols[C], FRowCount);
+  for var C := 0 to High(FCurrCols) do
+    SetLength(FCurrCols[C], FRowCount);
+  for var C := 0 to High(FStrCols) do
+    SetLength(FStrCols[C], FRowCount);
+  for var C := 0 to High(FStrColsU8) do
+    SetLength(FStrColsU8[C], FRowCount);
+  for var C := 0 to High(FBlobCols) do
+    SetLength(FBlobCols[C], FRowCount);
+  for var C := 0 to High(FIntfCols) do
+    SetLength(FIntfCols[C], FRowCount);
+  for var C := 0 to High(FNulls) do
+    SetLength(FNulls[C], FRowCount);
+
+  FCapacity := FRowCount;
+end;
+
+function TColumnStore.IsNull(ARowIdx, ACol: Integer): Boolean;
+begin
+  Result := FNulls[ACol][ARowIdx];
+end;
+
+function TColumnStore.GetInt(ARowIdx, ACol: Integer): Int64;
+begin
+  Result := FIntCols[FSlot[ACol]][ARowIdx];
+end;
+
+function TColumnStore.GetFloat(ARowIdx, ACol: Integer): Double;
+begin
+  Result := FFloatCols[FSlot[ACol]][ARowIdx];
+end;
+
+function TColumnStore.GetCurrency(ARowIdx, ACol: Integer): Currency;
+begin
+  Result := FCurrCols[FSlot[ACol]][ARowIdx];
+end;
+
+function TColumnStore.GetStr(ARowIdx, ACol: Integer): string;
+begin
+  if FStringStorage = ssUtf8 then
+    Result := string(FStrColsU8[FSlot[ACol]][ARowIdx])
+  else
+    Result := FStrCols[FSlot[ACol]][ARowIdx];
+end;
+
+function TColumnStore.GetBool(ARowIdx, ACol: Integer): Boolean;
+begin
+  Result := FBoolCols[FSlot[ACol]][ARowIdx];
+end;
+
+function TColumnStore.GetBytes(ARowIdx, ACol: Integer): TBytes;
+begin
+  Result := FBlobCols[FSlot[ACol]][ARowIdx];
+end;
+
+function TColumnStore.GetIntf(ARowIdx, ACol: Integer): IInterface;
+begin
+  Result := FIntfCols[FSlot[ACol]][ARowIdx];
+end;
+
+procedure TColumnStore.SetNullCell(ARowIdx, ACol: Integer);
+begin
+  FNulls[ACol][ARowIdx] := True;
+  case FTypeClasses[ACol] of
+    tcString, tcMemo, tcBcd:
+      if FStringStorage = ssUtf8 then
+        FStrColsU8[FSlot[ACol]][ARowIdx] := ''
+      else
+        FStrCols[FSlot[ACol]][ARowIdx] := '';
+    tcBlob:
+      FBlobCols[FSlot[ACol]][ARowIdx] := nil;
+    tcDataSet:
+      FIntfCols[FSlot[ACol]][ARowIdx] := nil;
+  else
+    ;   // 값 타입(Int64/Double/Currency/Boolean)은 참조 해제가 불필요 — 비트맵만으로 NULL 표현
+  end;
+end;
+
+procedure TColumnStore.SetInt(ARowIdx, ACol: Integer; AValue: Int64);
+begin
+  FIntCols[FSlot[ACol]][ARowIdx] := AValue;
+  FNulls[ACol][ARowIdx] := False;
+end;
+
+procedure TColumnStore.SetFloat(ARowIdx, ACol: Integer; AValue: Double);
+begin
+  FFloatCols[FSlot[ACol]][ARowIdx] := AValue;
+  FNulls[ACol][ARowIdx] := False;
+end;
+
+procedure TColumnStore.SetCurrency(ARowIdx, ACol: Integer; const AValue: Currency);
+begin
+  FCurrCols[FSlot[ACol]][ARowIdx] := AValue;
+  FNulls[ACol][ARowIdx] := False;
+end;
+
+procedure TColumnStore.SetStr(ARowIdx, ACol: Integer; const AValue: string);
+begin
+  if FStringStorage = ssUtf8 then
+    FStrColsU8[FSlot[ACol]][ARowIdx] := UTF8String(AValue)
+  else
+    FStrCols[FSlot[ACol]][ARowIdx] := AValue;
+  FNulls[ACol][ARowIdx] := False;
+end;
+
+procedure TColumnStore.SetBool(ARowIdx, ACol: Integer; AValue: Boolean);
+begin
+  FBoolCols[FSlot[ACol]][ARowIdx] := AValue;
+  FNulls[ACol][ARowIdx] := False;
+end;
+
+procedure TColumnStore.SetBytes(ARowIdx, ACol: Integer; const AValue: TBytes);
+begin
+  FBlobCols[FSlot[ACol]][ARowIdx] := AValue;
+  // 빈 배열=NULL 단일화 — GetCellVariant(BytesToVariant) 경계 출력과 동치(항상 Null 계약).
+  FNulls[ACol][ARowIdx] := Length(AValue) = 0;
+end;
+
+procedure TColumnStore.SetIntf(ARowIdx, ACol: Integer; const AValue: IInterface);
+begin
+  FIntfCols[FSlot[ACol]][ARowIdx] := AValue;
+  FNulls[ACol][ARowIdx] := not Assigned(AValue);
+end;
+
+procedure TColumnStore.SetStringStorage(AValue: TStringStorage);
+begin
+  if AValue = FStringStorage then
+  begin
+    Exit;
+  end;
+
+  // 재인코딩 마이그레이션(기존 값을 새 모드로 변환)은 지원하지 않는다(YAGNI) — 행이 있으면 예외.
+  if FRowCount > 0 then
+  begin
+    raise EDatabaseError.Create(SRes(@SStringStorageChangeBlockedByRows));
+  end;
+
+  FStringStorage := AValue;
+
+  // 문자열류 컬럼 개수를 센 뒤, 두 그룹(FStrCols/FStrColsU8) 중 새 모드가 가리키는 쪽만 FCapacity
+  //   길이로 재생성하고 FSlot 을 그 그룹 내 새 위치로 재배치한다 — 반대쪽은 0 길이로 비워 이중
+  //   보유를 피한다(RowCount=0 이므로 백필할 값이 없다 — Rebuild 의 "신규 컬럼" 분기와 동형이나
+  //   NULL 채움 루프는 불필요).
+  var LStrColCount := 0;
+  for var C := 0 to High(FTypeClasses) do
+  begin
+    if FTypeClasses[C] in [tcString, tcMemo, tcBcd] then
+    begin
+      Inc(LStrColCount);
+    end;
+  end;
+
+  SetLength(FStrCols, 0);
+  SetLength(FStrColsU8, 0);
+
+  if LStrColCount = 0 then
+  begin
+    Exit;
+  end;
+
+  if FStringStorage = ssUtf8 then
+    SetLength(FStrColsU8, LStrColCount)
+  else
+    SetLength(FStrCols, LStrColCount);
+
+  var LSlotIdx := 0;
+  for var C := 0 to High(FTypeClasses) do
+  begin
+    if not (FTypeClasses[C] in [tcString, tcMemo, tcBcd]) then
+    begin
+      Continue;
+    end;
+
+    if FStringStorage = ssUtf8 then
+      SetLength(FStrColsU8[LSlotIdx], FCapacity)
+    else
+      SetLength(FStrCols[LSlotIdx], FCapacity);
+
+    FSlot[C] := LSlotIdx;
+    Inc(LSlotIdx);
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TMemoryBlobStream'}
+constructor TMemoryBlobStream.Create(ADataSet: TCustomMemoryDataSet; AFieldIdx: Integer; AMode: TBlobStreamMode);
+begin
+  inherited Create;
+
+  FDataSet := ADataSet;
+  FFieldIdx := AFieldIdx;
+  FMode := AMode;
+
+  if AMode in [bmRead, bmReadWrite] then
+  begin
+    var LBytes := ADataSet.GetBlobFieldBytes(AFieldIdx);
+    if Length(LBytes) > 0 then
+    begin
+      WriteBuffer(LBytes[0], Length(LBytes));
+    end;
+
+    Position := 0;
+    // 프리로드는 변경이 아니므로 Write override 가 세운 FModified 를 리셋한다.
+    FModified := False;
+  end;
+end;
+
+destructor TMemoryBlobStream.Destroy;
+begin
+  if FModified and (FMode in [bmWrite, bmReadWrite]) and (FFieldIdx >= 0) then
+  begin
+    var LBytes: TBytes;
+    SetLength(LBytes, Size);
+    if Size > 0 then
+    begin
+      Move(Memory^, LBytes[0], Size);
+    end;
+
+    FDataSet.SetBlobFieldBytes(FFieldIdx, LBytes);
+  end;
+
+  inherited;
+end;
+
+function TMemoryBlobStream.Write(const Buffer; Count: TNativeCount): TNativeCount;
+begin
+  Result := inherited Write(Buffer, Count);
+  FModified := True;
+end;
+{$ENDREGION}
+
+// 필터 식 식별자 구성 문자 (bare 필드명·키워드). 한글 등 비ASCII 허용.
+function IsFilterIdentChar(ACh: Char): Boolean;
+begin
+  Result := CharInSet(ACh, ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) or (Ord(ACh) > 127);
+end;
+
+{$REGION 'TFilterExpr'}
+constructor TFilterExpr.Create(const AText: string; AOptions: TFilterOptions;
+  const AResolveField: TFunc<string, Integer>;
+  const AFieldTypeOf: TFunc<Integer, TFieldType>);
+begin
+  inherited Create;
+  FText := AText;
+  FPos := 1;
+  FOptions := AOptions;
+  FResolveField := AResolveField;
+  FFieldTypeOf := AFieldTypeOf;
+  FNodes := TObjectList<TDataSetFilterNode>.Create(True);
+
+  NextToken;
+  FRoot := ParseOr;
+  if FTokKind <> ftkEnd then
+  begin
+    Fail(SRes(@SFilterExprSurplusToken));
+  end;
+
+  // 파스 완료 직후 AST 전체를 클로저로 1회 컴파일 — Evaluate 는 이후 행마다 FEvalFn 만 호출한다.
+  FEvalFn := CompileEval(FRoot);
+end;
+
+destructor TFilterExpr.Destroy;
+begin
+  FreeAndNil(FNodes);
+  inherited;
+end;
+
+// ANode 이하 서브트리를 클로저로 1회 컴파일한다(파스 완료 직후 CompileEval(FRoot) 로 재귀 호출).
+//   구 AST 인터프리터(EvalNode/EvalCompare)는 행마다 재귀 재진입 + 타입클래스 case 분기 + 비교당
+//   try/except 를 반복했다 — 이 함수는 노드 종류·타입클래스·연산자·리터럴이 전부 확정되는 시점
+//   (파스 직후)에 "행 1개를 검사하는 전용 코드"를 한 번만 골라 클로저로 굳힌다. 반환된 클로저의
+//   본문에는(표현 불가한 타입/연산자 조합의 문자열 폴백을 빼면) 타입 분기·try/except 가 없다.
+function TFilterExpr.CompileEval(ANode: TDataSetFilterNode): TFilterEvalFn;
+
+  // ---- AND/OR/NOT: 자식 클로저 합성 ----
+  function CompileAndNode: TFilterEvalFn;
+  var
+    LLeft: TFilterEvalFn;
+    LRight: TFilterEvalFn;
+  begin
+    LLeft := CompileEval(ANode.Left);
+    LRight := CompileEval(ANode.Right);
+    Result :=
+      function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+      begin
+        Result := LLeft(AStore, ARowIdx) and LRight(AStore, ARowIdx);
+      end;
+  end;
+
+  function CompileOrNode: TFilterEvalFn;
+  var
+    LLeft: TFilterEvalFn;
+    LRight: TFilterEvalFn;
+  begin
+    LLeft := CompileEval(ANode.Left);
+    LRight := CompileEval(ANode.Right);
+    Result :=
+      function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+      begin
+        Result := LLeft(AStore, ARowIdx) or LRight(AStore, ARowIdx);
+      end;
+  end;
+
+  function CompileNotNode: TFilterEvalFn;
+  var
+    LChild: TFilterEvalFn;
+  begin
+    LChild := CompileEval(ANode.Left);
+    Result :=
+      function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+      begin
+        Result := not LChild(AStore, ARowIdx);
+      end;
+  end;
+
+  // ---- LIKE / IS NULL: 셀 1개만 GetCellVariant 로 읽는 드문 노드 종류 — 구 GetVal 과 동형 ----
+  function CompileLikeNode: TFilterEvalFn;
+  var
+    LFieldIdx: Integer;
+    LPattern: Variant;
+    LNegate: Boolean;
+  begin
+    LFieldIdx := ANode.FieldIdx;
+    LPattern := ANode.Literal;
+    LNegate := ANode.Negate;
+    Result :=
+      function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+      var
+        LV: Variant;
+      begin
+        if (LFieldIdx >= 0) and (LFieldIdx < AStore.ColumnCount) then
+        begin
+          LV := AStore.GetCellVariant(ARowIdx, LFieldIdx);
+        end
+        else
+        begin
+          LV := Null;
+        end;
+
+        if VarIsNull(LV) or VarIsEmpty(LV) then
+        begin
+          // NULL 은 LIKE/NOT LIKE 모두 불일치 (SQL 의미론)
+          Result := False;
+        end
+        else
+        begin
+          Result := MatchLike(VarToStr(LV), VarToStr(LPattern));
+          if LNegate then
+          begin
+            Result := not Result;
+          end;
+        end;
+      end;
+  end;
+
+  function CompileIsNullNode: TFilterEvalFn;
+  var
+    LFieldIdx: Integer;
+    LNegate: Boolean;
+  begin
+    LFieldIdx := ANode.FieldIdx;
+    LNegate := ANode.Negate;
+    Result :=
+      function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+      var
+        LV: Variant;
+      begin
+        if (LFieldIdx >= 0) and (LFieldIdx < AStore.ColumnCount) then
+        begin
+          LV := AStore.GetCellVariant(ARowIdx, LFieldIdx);
+        end
+        else
+        begin
+          LV := Null;
+        end;
+
+        Result := VarIsNull(LV) or VarIsEmpty(LV);
+        if LNegate then
+        begin
+          Result := not Result;
+        end;
+      end;
+  end;
+
+  // ---- fnCompare: 타입클래스별 특화 클로저 ----
+  function CompileCompareNode: TFilterEvalFn;
+  var
+    LFieldIdx: Integer;
+    LOp: TFilterCompareOp;
+    LTypeClass: TTypeClass;
+    LCaseInsensitive: Boolean;
+    LLitStr: string;
+    LLitDouble: Double;
+    LLitDoubleValid: Boolean;
+    LLitBool: Boolean;
+    LLitBoolValid: Boolean;
+    LLitBcd: TBcd;
+    LLitBcdValid: Boolean;
+
+    // "= NULL"/"<> NULL" 은 IS [NOT] NULL 의미, 그 외 비교연산자는 항상 매치 실패 — 타입 무관
+    //   (원본 EvalCompare 의 ANode.LitIsNull 분기와 동형).
+    function CompileNullLiteral: TFilterEvalFn;
+    var
+      LFieldIdx2: Integer;
+    begin
+      LFieldIdx2 := LFieldIdx;
+      case LOp of
+        fcEq:
+          Result :=
+            function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+            begin
+              Result := (LFieldIdx2 < 0) or (LFieldIdx2 >= AStore.ColumnCount) or
+                AStore.IsNull(ARowIdx, LFieldIdx2);
+            end;
+        fcNe:
+          Result :=
+            function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+            begin
+              Result := not ((LFieldIdx2 < 0) or (LFieldIdx2 >= AStore.ColumnCount) or
+                AStore.IsNull(ARowIdx, LFieldIdx2));
+            end;
+      else
+        Result :=
+          function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+          begin
+            Result := False;
+          end;
+      end;
+    end;
+
+    // tcInteger/tcFloat/tcCurrency/tcDateTime 공용 — CompareValue 수치비교(Double), 원본과 완전히
+    //   동일한 반올림 허용치 의미를 재사용한다. AGetCell 은 typed 게터(GetInt/GetFloat/GetCurrency)
+    //   1개만 감싸는 얇은 클로저(행당 간접호출 1회 추가, 대신 타입 case·try/except 는 완전히 제거).
+    function CompileDoubleFamily(const AGetCell: TFunc<TColumnStore, Integer, Double>;
+      ALitValue: Double; ALitValid: Boolean): TFilterEvalFn;
+    var
+      LFieldIdx2: Integer;
+      LGetCell: TFunc<TColumnStore, Integer, Double>;
+      LLit: Double;
+      LLitValid: Boolean;
+    begin
+      LFieldIdx2 := LFieldIdx;
+      LGetCell := AGetCell;
+      LLit := ALitValue;
+      LLitValid := ALitValid;
+
+      if not LLitValid then
+      begin
+        // 리터럴(불변) 측 변환 실패 — 원본도 행마다 예외→매치실패였으므로(리터럴은 행과 무관)
+        // 항상 False 로 수렴한다.
+        Result :=
+          function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+          begin
+            Result := False;
+          end;
+        Exit;
+      end;
+
+      case LOp of
+        fcEq:
+          Result :=
+            function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+            begin
+              Result := ((LFieldIdx2 >= 0) and (LFieldIdx2 < AStore.ColumnCount) and
+                not AStore.IsNull(ARowIdx, LFieldIdx2)) and
+                (CompareValue(LGetCell(AStore, ARowIdx), LLit) = 0);
+            end;
+        fcNe:
+          Result :=
+            function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+            begin
+              Result := ((LFieldIdx2 >= 0) and (LFieldIdx2 < AStore.ColumnCount) and
+                not AStore.IsNull(ARowIdx, LFieldIdx2)) and
+                (CompareValue(LGetCell(AStore, ARowIdx), LLit) <> 0);
+            end;
+        fcLt:
+          Result :=
+            function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+            begin
+              Result := ((LFieldIdx2 >= 0) and (LFieldIdx2 < AStore.ColumnCount) and
+                not AStore.IsNull(ARowIdx, LFieldIdx2)) and
+                (CompareValue(LGetCell(AStore, ARowIdx), LLit) < 0);
+            end;
+        fcLe:
+          Result :=
+            function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+            begin
+              Result := ((LFieldIdx2 >= 0) and (LFieldIdx2 < AStore.ColumnCount) and
+                not AStore.IsNull(ARowIdx, LFieldIdx2)) and
+                (CompareValue(LGetCell(AStore, ARowIdx), LLit) <= 0);
+            end;
+        fcGt:
+          Result :=
+            function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+            begin
+              Result := ((LFieldIdx2 >= 0) and (LFieldIdx2 < AStore.ColumnCount) and
+                not AStore.IsNull(ARowIdx, LFieldIdx2)) and
+                (CompareValue(LGetCell(AStore, ARowIdx), LLit) > 0);
+            end;
+      else   // fcGe
+        Result :=
+          function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+          begin
+            Result := ((LFieldIdx2 >= 0) and (LFieldIdx2 < AStore.ColumnCount) and
+              not AStore.IsNull(ARowIdx, LFieldIdx2)) and
+              (CompareValue(LGetCell(AStore, ARowIdx), LLit) >= 0);
+          end;
+      end;
+    end;
+
+    // tcBoolean — Ord 차분 비교(원본 EvalCompare 와 동형).
+    function CompileBoolCompare(ALitValue: Boolean; ALitValid: Boolean): TFilterEvalFn;
+    var
+      LFieldIdx2: Integer;
+      LLit: Boolean;
+      LLitValid: Boolean;
+    begin
+      LFieldIdx2 := LFieldIdx;
+      LLit := ALitValue;
+      LLitValid := ALitValid;
+
+      if not LLitValid then
+      begin
+        Result :=
+          function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+          begin
+            Result := False;
+          end;
+        Exit;
+      end;
+
+      case LOp of
+        fcEq:
+          Result :=
+            function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+            begin
+              Result := ((LFieldIdx2 >= 0) and (LFieldIdx2 < AStore.ColumnCount) and
+                not AStore.IsNull(ARowIdx, LFieldIdx2)) and
+                (AStore.GetBool(ARowIdx, LFieldIdx2) = LLit);
+            end;
+        fcNe:
+          Result :=
+            function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+            begin
+              Result := ((LFieldIdx2 >= 0) and (LFieldIdx2 < AStore.ColumnCount) and
+                not AStore.IsNull(ARowIdx, LFieldIdx2)) and
+                (AStore.GetBool(ARowIdx, LFieldIdx2) <> LLit);
+            end;
+        fcLt:
+          Result :=
+            function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+            begin
+              Result := ((LFieldIdx2 >= 0) and (LFieldIdx2 < AStore.ColumnCount) and
+                not AStore.IsNull(ARowIdx, LFieldIdx2)) and
+                (Ord(AStore.GetBool(ARowIdx, LFieldIdx2)) - Ord(LLit) < 0);
+            end;
+        fcLe:
+          Result :=
+            function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+            begin
+              Result := ((LFieldIdx2 >= 0) and (LFieldIdx2 < AStore.ColumnCount) and
+                not AStore.IsNull(ARowIdx, LFieldIdx2)) and
+                (Ord(AStore.GetBool(ARowIdx, LFieldIdx2)) - Ord(LLit) <= 0);
+            end;
+        fcGt:
+          Result :=
+            function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+            begin
+              Result := ((LFieldIdx2 >= 0) and (LFieldIdx2 < AStore.ColumnCount) and
+                not AStore.IsNull(ARowIdx, LFieldIdx2)) and
+                (Ord(AStore.GetBool(ARowIdx, LFieldIdx2)) - Ord(LLit) > 0);
+            end;
+      else   // fcGe
+        Result :=
+          function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+          begin
+            Result := ((LFieldIdx2 >= 0) and (LFieldIdx2 < AStore.ColumnCount) and
+              not AStore.IsNull(ARowIdx, LFieldIdx2)) and
+              (Ord(AStore.GetBool(ARowIdx, LFieldIdx2)) - Ord(LLit) >= 0);
+          end;
+      end;
+    end;
+
+    // tcFmtBcd — 문자열 사전식 비교('9.5' > '10.25' 역전) 방지를 위해 BcdCompare 수치 비교, 파싱
+    //   실패 시(스키마·리터럴 불일치)엔 원본과 동형으로 문자열 비교 폴백. 셀은 매 행 재파싱이
+    //   필요하나 TryStrToBcd 는 예외를 던지지 않으므로(Boolean 반환) try/except 가 필요 없다.
+    //   연산자는 원본과 동형으로 컴파일된 클로저 내부에 op-case 1회만 남는다(타입 분기는 없음 —
+    //   CompileCompareNode 가 이미 이 분기를 확정했다).
+    function CompileBcdCompare: TFilterEvalFn;
+    var
+      LFieldIdx2: Integer;
+      LOp2: TFilterCompareOp;
+      LLitBcd2: TBcd;
+      LLitBcdValid2: Boolean;
+      LLitStr2: string;
+      LCaseInsensitive2: Boolean;
+    begin
+      LFieldIdx2 := LFieldIdx;
+      LOp2 := LOp;
+      LLitBcd2 := LLitBcd;
+      LLitBcdValid2 := LLitBcdValid;
+      LLitStr2 := LLitStr;
+      LCaseInsensitive2 := LCaseInsensitive;
+
+      Result :=
+        function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+        var
+          LCmp: Integer;
+          LCellStr: string;
+          LBcdValue: TBcd;
+        begin
+          if (LFieldIdx2 < 0) or (LFieldIdx2 >= AStore.ColumnCount) or AStore.IsNull(ARowIdx, LFieldIdx2) then
+          begin
+            Result := False;
+            Exit;
+          end;
+
+          LCellStr := AStore.GetStr(ARowIdx, LFieldIdx2);
+          if LLitBcdValid2 and TryStrToBcd(LCellStr, LBcdValue, TFormatSettings.Invariant) then
+          begin
+            LCmp := BcdCompare(LBcdValue, LLitBcd2);
+          end
+          else
+          if LCaseInsensitive2 then
+          begin
+            LCmp := AnsiCompareText(LCellStr, LLitStr2);
+          end
+          else
+          begin
+            LCmp := AnsiCompareStr(LCellStr, LLitStr2);
+          end;
+
+          case LOp2 of
+            fcEq: Result := LCmp = 0;
+            fcNe: Result := LCmp <> 0;
+            fcLt: Result := LCmp < 0;
+            fcLe: Result := LCmp <= 0;
+            fcGt: Result := LCmp > 0;
+          else
+            Result := LCmp >= 0;   // fcGe
+          end;
+        end;
+    end;
+
+    // 문자열 기본 폴백(tcString/tcMemo/tcBlob/tcDataSet/tcUnsupported) — tcString/tcMemo 는 Store
+    //   typed 직결(GetStr, 예외 없음), 그 외(비교 대상이 드문 타입)만 GetCellVariant→VarToStr 를
+    //   거쳐 EVariantError/EConvertError 가능성이 남으므로 그 변환 한 줄만 try/except 로 감싼다
+    //   (원본은 비교 전체를 감쌌으나, 실제로 예외를 던질 수 있는 지점은 이 변환뿐이므로 결과는 동치).
+    function CompileStringCompare: TFilterEvalFn;
+    var
+      LFieldIdx2: Integer;
+      LOp2: TFilterCompareOp;
+      LUseTypedGetStr: Boolean;
+      LLitStr2: string;
+      LCaseInsensitive2: Boolean;
+      LIsStarPattern2: Boolean;
+      LLitStem2: string;
+    begin
+      LFieldIdx2 := LFieldIdx;
+      LOp2 := LOp;
+      LUseTypedGetStr := LTypeClass in [tcString, tcMemo];
+      LLitStr2 := LLitStr;
+      LCaseInsensitive2 := LCaseInsensitive;
+
+      // 'abc*' 형태의 =/<> 는 전방일치(VCL 기본 — foNoPartialCompare 로 비활성). CompareOp/
+      //   FOptions 모두 파스 시점에 고정이므로 판정 자체를 컴파일 시점에 확정한다.
+      LIsStarPattern2 := (LOp2 in [fcEq, fcNe]) and not (foNoPartialCompare in FOptions) and
+        (LLitStr2 <> '') and (LLitStr2[Length(LLitStr2)] = '*');
+      if LIsStarPattern2 then
+      begin
+        LLitStem2 := Copy(LLitStr2, 1, Length(LLitStr2) - 1);
+      end;
+
+      Result :=
+        function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+        var
+          LS: string;
+          LCmp: Integer;
+          LHit: Boolean;
+        begin
+          if (LFieldIdx2 < 0) or (LFieldIdx2 >= AStore.ColumnCount) or AStore.IsNull(ARowIdx, LFieldIdx2) then
+          begin
+            Result := False;
+            Exit;
+          end;
+
+          try
+            if LUseTypedGetStr then
+            begin
+              LS := AStore.GetStr(ARowIdx, LFieldIdx2);
+            end
+            else
+            begin
+              LS := VarToStr(AStore.GetCellVariant(ARowIdx, LFieldIdx2));
+            end;
+          except
+            // 스키마 타입과 셀 값 불일치 — 매치 실패로 graceful 처리(원본 EvalCompare 와 동형)
+            on EVariantError do
+            begin
+              Result := False;
+              Exit;
+            end;
+            on EConvertError do
+            begin
+              Result := False;
+              Exit;
+            end;
+          end;
+
+          if LIsStarPattern2 then
+          begin
+            if LCaseInsensitive2 then
+            begin
+              LHit := StartsText(LLitStem2, LS);
+            end
+            else
+            begin
+              LHit := StartsStr(LLitStem2, LS);
+            end;
+
+            if LOp2 = fcEq then
+            begin
+              Result := LHit;
+            end
+            else
+            begin
+              Result := not LHit;
+            end;
+
+            Exit;
+          end;
+
+          if LCaseInsensitive2 then
+          begin
+            LCmp := AnsiCompareText(LS, LLitStr2);
+          end
+          else
+          begin
+            LCmp := AnsiCompareStr(LS, LLitStr2);
+          end;
+
+          case LOp2 of
+            fcEq: Result := LCmp = 0;
+            fcNe: Result := LCmp <> 0;
+            fcLt: Result := LCmp < 0;
+            fcLe: Result := LCmp <= 0;
+            fcGt: Result := LCmp > 0;
+          else
+            Result := LCmp >= 0;   // fcGe
+          end;
+        end;
+    end;
+
+  begin
+    LFieldIdx := ANode.FieldIdx;
+    LOp := ANode.CompareOp;
+    LTypeClass := SchemaTypeClass(ANode.FieldType);
+    LCaseInsensitive := foCaseInsensitive in FOptions;
+    // 변환 실패(LLitXxxValid=False) 시엔 CompileDoubleFamily/CompileBoolCompare 가 값을 읽지 않고
+    //   즉시 always-False 클로저로 단락하지만, 컴파일러가 그 흐름을 추적하지 못해 경고(W1036)를
+    //   내므로 명시적으로 0 초기화해 둔다(동작에는 영향 없음).
+    LLitDouble := 0;
+    LLitBool := False;
+
+    // NULL 리터럴과의 =/<> 는 IS NULL 의미로 처리 — 타입 무관(원본 EvalCompare 의 LitIsNull 과 동형).
+    if VarIsNull(ANode.Literal) or VarIsEmpty(ANode.Literal) then
+    begin
+      Result := CompileNullLiteral();
+      Exit;
+    end;
+
+    case LTypeClass of
+      tcInteger:
+        begin
+          try
+            LLitDouble := Double(VarAsType(ANode.Literal, varDouble));
+            LLitDoubleValid := True;
+          except
+            on EVariantError do LLitDoubleValid := False;
+            on EConvertError do LLitDoubleValid := False;
+          end;
+
+          Result := CompileDoubleFamily(
+            function(AStore: TColumnStore; ARowIdx: Integer): Double
+            begin
+              Result := Double(AStore.GetInt(ARowIdx, LFieldIdx));
+            end, LLitDouble, LLitDoubleValid);
+        end;
+      tcFloat:
+        begin
+          try
+            LLitDouble := Double(VarAsType(ANode.Literal, varDouble));
+            LLitDoubleValid := True;
+          except
+            on EVariantError do LLitDoubleValid := False;
+            on EConvertError do LLitDoubleValid := False;
+          end;
+
+          Result := CompileDoubleFamily(
+            function(AStore: TColumnStore; ARowIdx: Integer): Double
+            begin
+              Result := AStore.GetFloat(ARowIdx, LFieldIdx);
+            end, LLitDouble, LLitDoubleValid);
+        end;
+      tcCurrency:
+        begin
+          try
+            LLitDouble := Double(VarAsType(ANode.Literal, varDouble));
+            LLitDoubleValid := True;
+          except
+            on EVariantError do LLitDoubleValid := False;
+            on EConvertError do LLitDoubleValid := False;
+          end;
+
+          Result := CompileDoubleFamily(
+            function(AStore: TColumnStore; ARowIdx: Integer): Double
+            begin
+              Result := Double(AStore.GetCurrency(ARowIdx, LFieldIdx));
+            end, LLitDouble, LLitDoubleValid);
+        end;
+      tcDateTime:
+        begin
+          try
+            LLitDouble := Double(VarToDateTime(ANode.Literal));
+            LLitDoubleValid := True;
+          except
+            on EVariantError do LLitDoubleValid := False;
+            on EConvertError do LLitDoubleValid := False;
+          end;
+
+          Result := CompileDoubleFamily(
+            function(AStore: TColumnStore; ARowIdx: Integer): Double
+            begin
+              Result := AStore.GetFloat(ARowIdx, LFieldIdx);
+            end, LLitDouble, LLitDoubleValid);
+        end;
+      tcBoolean:
+        begin
+          try
+            LLitBool := Boolean(VarAsType(ANode.Literal, varBoolean));
+            LLitBoolValid := True;
+          except
+            on EVariantError do LLitBoolValid := False;
+            on EConvertError do LLitBoolValid := False;
+          end;
+
+          Result := CompileBoolCompare(LLitBool, LLitBoolValid);
+        end;
+      tcBcd:
+        begin
+          // CompareCellToValue/원본 EvalCompare 동형 — Invariant 로 파싱해 콤마 로케일 오파싱을 방지.
+          LLitStr := VarToStr(ANode.Literal);
+          LLitBcdValid := TryStrToBcd(LLitStr, LLitBcd, TFormatSettings.Invariant);
+          Result := CompileBcdCompare();
+        end;
+    else
+      begin
+        // 문자열(기본 폴백 포함 — tcString/tcMemo/tcBlob/tcDataSet/tcUnsupported)
+        LLitStr := VarToStr(ANode.Literal);
+        Result := CompileStringCompare();
+      end;
+    end;
+  end;
+
+begin
+  case ANode.Kind of
+    fnAnd:
+      Result := CompileAndNode();
+    fnOr:
+      Result := CompileOrNode();
+    fnNot:
+      Result := CompileNotNode();
+    fnCompare:
+      Result := CompileCompareNode();
+    fnLike:
+      Result := CompileLikeNode();
+    fnIsNull:
+      Result := CompileIsNullNode();
+  else
+    Result :=
+      function(AStore: TColumnStore; ARowIdx: Integer): Boolean
+      begin
+        Result := False;
+      end;
+  end;
+end;
+
+procedure TFilterExpr.Fail(const AMsg: string);
+begin
+  raise EDatabaseError.Create(SRes(@SFilterExpressionError, [FTokPos, AMsg]));
+end;
+
+function TFilterExpr.MatchLike(const AText, APattern: string): Boolean;
+var
+  LS: string;
+  LP: string;
+
+  function MatchAt(ASi, API: Integer): Boolean;
+  begin
+    while API <= Length(LP) do
+    begin
+      if LP[API] = '%' then
+      begin
+        // 연속 % 스킵
+        while (API <= Length(LP)) and (LP[API] = '%') do
+        begin
+          Inc(API);
+        end;
+
+        if API > Length(LP) then
+        begin
+          Exit(True);
+        end;
+
+        for var K := ASi to Length(LS) + 1 do
+        begin
+          if MatchAt(K, API) then
+          begin
+            Exit(True);
+          end;
+        end;
+
+        Exit(False);
+      end;
+
+      if ASi > Length(LS) then
+      begin
+        Exit(False);
+      end;
+
+      if (LP[API] <> '_') and (LP[API] <> LS[ASi]) then
+      begin
+        Exit(False);
+      end;
+
+      Inc(ASi);
+      Inc(API);
+    end;
+
+    Result := ASi > Length(LS);
+  end;
+
+begin
+  if foCaseInsensitive in FOptions then
+  begin
+    LS := AnsiUpperCase(AText);
+    LP := AnsiUpperCase(APattern);
+  end
+  else
+  begin
+    LS := AText;
+    LP := APattern;
+  end;
+
+  Result := MatchAt(1, 1);
+end;
+
+function TFilterExpr.NewNode(AKind: TDataSetFilterNodeKind): TDataSetFilterNode;
+begin
+  Result := TDataSetFilterNode.Create;
+  Result.Kind := AKind;
+  Result.FieldIdx := -1;
+  Result.Literal := Null;
+  FNodes.Add(Result);
+end;
+
+procedure TFilterExpr.NextToken;
+var
+  LStart: Integer;
+begin
+  while (FPos <= Length(FText)) and (FText[FPos] <= ' ') do
+  begin
+    Inc(FPos);
+  end;
+
+  FTokPos := FPos;
+  FTokText := '';
+  FTokValue := Null;
+  if FPos > Length(FText) then
+  begin
+    FTokKind := ftkEnd;
+    Exit;
+  end;
+
+  case FText[FPos] of
+    '(':
+      begin
+        FTokKind := ftkLParen;
+        Inc(FPos);
+      end;
+    ')':
+      begin
+        FTokKind := ftkRParen;
+        Inc(FPos);
+      end;
+    '=':
+      begin
+        FTokKind := ftkEq;
+        Inc(FPos);
+      end;
+    '<':
+      begin
+        Inc(FPos);
+        if (FPos <= Length(FText)) and (FText[FPos] = '>') then
+        begin
+          FTokKind := ftkNe;
+          Inc(FPos);
+        end
+        else
+        if (FPos <= Length(FText)) and (FText[FPos] = '=') then
+        begin
+          FTokKind := ftkLe;
+          Inc(FPos);
+        end
+        else
+        begin
+          FTokKind := ftkLt;
+        end;
+      end;
+    '>':
+      begin
+        Inc(FPos);
+        if (FPos <= Length(FText)) and (FText[FPos] = '=') then
+        begin
+          FTokKind := ftkGe;
+          Inc(FPos);
+        end
+        else
+        begin
+          FTokKind := ftkGt;
+        end;
+      end;
+    '''':
+      begin
+        // 문자열 리터럴 ('' = 이스케이프)
+        FTokKind := ftkString;
+        Inc(FPos);
+        var LSb := TStringBuilder.Create;
+        try
+          while FPos <= Length(FText) do
+          begin
+            if FText[FPos] = '''' then
+            begin
+              if (FPos < Length(FText)) and (FText[FPos + 1] = '''') then
+              begin
+                LSb.Append('''');
+                Inc(FPos, 2);
+                Continue;
+              end;
+
+              Break;
+            end;
+
+            LSb.Append(FText[FPos]);
+            Inc(FPos);
+          end;
+
+          if FPos > Length(FText) then
+          begin
+            Fail(SRes(@SFilterExprUnterminatedString));
+          end;
+
+          Inc(FPos);   // 닫는 따옴표
+          FTokText := LSb.ToString;
+        finally
+          LSb.Free;
+        end;
+      end;
+    '[':
+      begin
+        // [필드명] — 공백 포함 필드명 허용
+        FTokKind := ftkIdent;
+        Inc(FPos);
+        LStart := FPos;
+        while (FPos <= Length(FText)) and (FText[FPos] <> ']') do
+        begin
+          Inc(FPos);
+        end;
+
+        if FPos > Length(FText) then
+        begin
+          Fail(SRes(@SFilterExprUnclosedBracket));
+        end;
+
+        FTokText := Trim(Copy(FText, LStart, FPos - LStart));
+        Inc(FPos);
+      end;
+    '0'..'9', '-', '+':
+      begin
+        FTokKind := ftkNumber;
+        LStart := FPos;
+        if CharInSet(FText[FPos], ['-', '+']) then
+        begin
+          Inc(FPos);
+          if (FPos > Length(FText)) or not CharInSet(FText[FPos], ['0'..'9']) then
+          begin
+            Fail(SRes(@SFilterExprDigitAfterSign));
+          end;
+        end;
+
+        var LHasDot := False;
+        while (FPos <= Length(FText)) and
+              (CharInSet(FText[FPos], ['0'..'9']) or ((FText[FPos] = '.') and not LHasDot)) do
+        begin
+          if FText[FPos] = '.' then
+          begin
+            LHasDot := True;
+          end;
+
+          Inc(FPos);
+        end;
+
+        var LNum := Copy(FText, LStart, FPos - LStart);
+        if LHasDot then
+        begin
+          FTokValue := StrToFloat(LNum, TFormatSettings.Invariant);
+        end
+        else
+        begin
+          FTokValue := StrToInt64(LNum);
+        end;
+      end;
+  else
+    begin
+      if not IsFilterIdentChar(FText[FPos]) then
+      begin
+        Fail(Format('예상치 못한 문자 "%s"', [FText[FPos]]));
+      end;
+
+      LStart := FPos;
+      while (FPos <= Length(FText)) and IsFilterIdentChar(FText[FPos]) do
+      begin
+        Inc(FPos);
+      end;
+
+      FTokText := Copy(FText, LStart, FPos - LStart);
+      if SameText(FTokText, 'AND') then
+      begin
+        FTokKind := ftkAnd;
+      end
+      else
+      if SameText(FTokText, 'OR') then
+      begin
+        FTokKind := ftkOr;
+      end
+      else
+      if SameText(FTokText, 'NOT') then
+      begin
+        FTokKind := ftkNot;
+      end
+      else
+      if SameText(FTokText, 'LIKE') then
+      begin
+        FTokKind := ftkLike;
+      end
+      else
+      if SameText(FTokText, 'IS') then
+      begin
+        FTokKind := ftkIs;
+      end
+      else
+      if SameText(FTokText, 'NULL') then
+      begin
+        FTokKind := ftkNull;
+      end
+      else
+      if SameText(FTokText, 'TRUE') then
+      begin
+        FTokKind := ftkTrue;
+      end
+      else
+      if SameText(FTokText, 'FALSE') then
+      begin
+        FTokKind := ftkFalse;
+      end
+      else
+      begin
+        FTokKind := ftkIdent;
+      end;
+    end;
+  end;
+end;
+
+function TFilterExpr.ParseAnd: TDataSetFilterNode;
+begin
+  Result := ParseNot;
+  while FTokKind = ftkAnd do
+  begin
+    NextToken;
+    var LNode := NewNode(fnAnd);
+    LNode.Left := Result;
+    LNode.Right := ParseNot;
+    Result := LNode;
+  end;
+end;
+
+function TFilterExpr.ParseNot: TDataSetFilterNode;
+begin
+  if FTokKind = ftkNot then
+  begin
+    NextToken;
+    Result := NewNode(fnNot);
+    Result.Left := ParseNot;
+    Exit;
+  end;
+
+  Result := ParsePrimary;
+end;
+
+procedure TFilterExpr.ParseOperand(out AIsField: Boolean; out AFieldIdx: Integer; out AValue: Variant);
+begin
+  AIsField := False;
+  AFieldIdx := -1;
+  AValue := Null;
+  case FTokKind of
+    ftkIdent:
+      begin
+        AFieldIdx := FResolveField(FTokText);
+        if AFieldIdx < 0 then
+        begin
+          Fail(Format('필드 "%s" 없음', [FTokText]));
+        end;
+
+        AIsField := True;
+      end;
+    ftkString:
+      AValue := FTokText;
+    ftkNumber:
+      AValue := FTokValue;
+    ftkNull:
+      AValue := Null;
+    ftkTrue:
+      AValue := True;
+    ftkFalse:
+      AValue := False;
+  else
+    Fail(SRes(@SFilterExprOperandExpected));
+  end;
+
+  NextToken;
+end;
+
+function TFilterExpr.ParseOr: TDataSetFilterNode;
+begin
+  Result := ParseAnd;
+  while FTokKind = ftkOr do
+  begin
+    NextToken;
+    var LNode := NewNode(fnOr);
+    LNode.Left := Result;
+    LNode.Right := ParseAnd;
+    Result := LNode;
+  end;
+end;
+
+function TFilterExpr.ParsePrimary: TDataSetFilterNode;
+var
+  LLeftIsField: Boolean;
+  LLeftIdx: Integer;
+  LLeftVal: Variant;
+  LRightIsField: Boolean;
+  LRightIdx: Integer;
+  LRightVal: Variant;
+  LOp: TFilterCompareOp;
+begin
+  if FTokKind = ftkLParen then
+  begin
+    NextToken;
+    Result := ParseOr;
+    if FTokKind <> ftkRParen then
+    begin
+      Fail(SRes(@SFilterExprCloseParenExpected));
+    end;
+
+    NextToken;
+    Exit;
+  end;
+
+  ParseOperand(LLeftIsField, LLeftIdx, LLeftVal);
+
+  // IS [NOT] NULL
+  if FTokKind = ftkIs then
+  begin
+    if not LLeftIsField then
+    begin
+      Fail(SRes(@SFilterExprIsNullFieldOnly));
+    end;
+
+    NextToken;
+    var LNegate := False;
+    if FTokKind = ftkNot then
+    begin
+      LNegate := True;
+      NextToken;
+    end;
+
+    if FTokKind <> ftkNull then
+    begin
+      Fail(SRes(@SFilterExprIsNotNullExpected));
+    end;
+
+    NextToken;
+    Result := NewNode(fnIsNull);
+    Result.FieldIdx := LLeftIdx;
+    Result.Negate := LNegate;
+    Exit;
+  end;
+
+  // [NOT] LIKE
+  var LLikeNegate := False;
+  if FTokKind = ftkNot then
+  begin
+    LLikeNegate := True;
+    NextToken;
+    if FTokKind <> ftkLike then
+    begin
+      Fail(SRes(@SFilterExprLikeAfterNot));
+    end;
+  end;
+
+  if FTokKind = ftkLike then
+  begin
+    if not LLeftIsField then
+    begin
+      Fail(SRes(@SFilterExprLikeLeftField));
+    end;
+
+    NextToken;
+    if FTokKind <> ftkString then
+    begin
+      Fail(SRes(@SFilterExprLikePatternString));
+    end;
+
+    Result := NewNode(fnLike);
+    Result.FieldIdx := LLeftIdx;
+    Result.FieldType := FFieldTypeOf(LLeftIdx);
+    if SchemaTypeClass(Result.FieldType) = tcDataSet then
+    begin
+      Fail(SRes(@SFilterExprLikeNestedDataSet));
+    end;
+
+    Result.Literal := FTokText;
+    Result.Negate := LLikeNegate;
+    NextToken;
+    Exit;
+  end;
+
+  // 비교 연산자
+  case FTokKind of
+    ftkEq:
+      LOp := fcEq;
+    ftkNe:
+      LOp := fcNe;
+    ftkLt:
+      LOp := fcLt;
+    ftkLe:
+      LOp := fcLe;
+    ftkGt:
+      LOp := fcGt;
+    ftkGe:
+      LOp := fcGe;
+  else
+    Fail(SRes(@SFilterExprCompareOpExpected));
+    LOp := fcEq;   // Fail 이 raise 하므로 도달 불가 — 컴파일러 경고 억제용
+  end;
+
+  NextToken;
+  ParseOperand(LRightIsField, LRightIdx, LRightVal);
+
+  if LLeftIsField and LRightIsField then
+  begin
+    Fail(SRes(@SFilterExprFieldToFieldCompare));
+  end;
+
+  if (not LLeftIsField) and (not LRightIsField) then
+  begin
+    Fail(SRes(@SFilterExprCompareNeedsField));
+  end;
+
+  if not LLeftIsField then
+  begin
+    // "리터럴 op 필드" → "필드 op' 리터럴" 로 정규화 (부등호 방향 반전)
+    LLeftIdx := LRightIdx;
+    LRightVal := LLeftVal;
+    case LOp of
+      fcLt:
+        LOp := fcGt;
+      fcLe:
+        LOp := fcGe;
+      fcGt:
+        LOp := fcLt;
+      fcGe:
+        LOp := fcLe;
+    end;
+  end;
+
+  Result := NewNode(fnCompare);
+  Result.FieldIdx := LLeftIdx;
+  Result.FieldType := FFieldTypeOf(LLeftIdx);
+  if SchemaTypeClass(Result.FieldType) = tcDataSet then
+  begin
+    Fail(SRes(@SFilterExprCompareNestedDataSet));
+  end;
+
+  Result.CompareOp := LOp;
+  Result.Literal := LRightVal;
+end;
+
+function TFilterExpr.Evaluate(AStore: TColumnStore; ARawRowIdx: Integer): Boolean;
+begin
+  if not Assigned(FEvalFn) then
+  begin
+    Exit(True);
+  end;
+
+  Result := FEvalFn(AStore, ARawRowIdx);
+end;
+{$ENDREGION}
+
+{$REGION 'TMemoryFieldDef'}
+class function TMemoryFieldDef.Make(const AName: string;
+  ADataType: TFieldType; ASize: Integer): TMemoryFieldDef;
+begin
+  Result.Name := AName;
+  Result.DataType := ADataType;
+  Result.Size := ASize;
+end;
+{$ENDREGION}
+
+{$REGION 'TAggregateItem'}
+
+constructor TAggregateItem.Create(ACollection: TCollection);
+begin
+  inherited;
+  FActive := True;
+  FGroupingLevel := 0;
+  FScalarValue := Null;
+  FGroupValues := TDictionary<string, Variant>.Create;
+end;
+
+destructor TAggregateItem.Destroy;
+begin
+  FreeAndNil(FGroupValues);
+  inherited;
+end;
+
+function TAggregateItem.GetDisplayName: string;
+begin
+  if FName <> '' then
+  begin
+    Result := FName;
+  end
+  else
+  begin
+    Result := inherited GetDisplayName;
+  end;
+end;
+
+procedure TAggregateItem.Assign(ASource: TPersistent);
+begin
+  if ASource is TAggregateItem then
+  begin
+    var LSrc := TAggregateItem(ASource);
+    FName := LSrc.FName;
+    FKind := LSrc.FKind;
+    FFieldName := LSrc.FFieldName;
+    FGroupingLevel := LSrc.FGroupingLevel;
+    FActive := LSrc.FActive;
+  end
+  else
+  begin
+    inherited Assign(ASource);
+  end;
+end;
+
+procedure TAggregateItem.ClearCache;
+begin
+  FScalarValue := Null;
+  FGroupValues.Clear;
+end;
+
+procedure TAggregateItem.SetCacheValue(const AGroupKey: string; const AValue: Variant);
+begin
+  if FGroupingLevel = 0 then
+  begin
+    FScalarValue := AValue;
+  end
+  else
+  begin
+    FGroupValues.AddOrSetValue(AGroupKey, AValue);
+  end;
+end;
+
+function TAggregateItem.GetValue: Variant;
+begin
+  Result := Null;
+  if not FActive then
+  begin
+    Exit;
+  end;
+
+  var LDs := TAggregates(Collection).DataSet;
+  if (not Assigned(LDs)) or (not LDs.AggregatesActive) then
+  begin
+    Exit;
+  end;
+
+  if FGroupingLevel = 0 then
+  begin
+    Result := FScalarValue;
+    Exit;
+  end;
+
+  // GroupingLevel 이 현재 활성 정렬 키 수를 넘는 경우 — 프로퍼티가 Update(RecalcAggregates)
+  //   미발화 경로로 직접 바뀌면(예: 코드에서 Item.GroupingLevel := 5 대입) 캐시가 스테일 상태로
+  //   남을 수 있다. 쓰기/재계산 경로(RecalcAggregates)는 예외로 알리지만, 읽기 경로(Value)는
+  //   FSortKeys 범위를 벗어난 BuildGroupKey 호출(범위초과 액세스)을 피해 Null 로 우아하게 처리한다.
+  if FGroupingLevel > LDs.ActiveSortKeyCount then
+  begin
+    Exit;
+  end;
+
+  var LRawIdx := LDs.CurrentRawRowIdx;
+  if LRawIdx < 0 then
+  begin
+    Exit;
+  end;
+
+  var LValue: Variant;
+  if FGroupValues.TryGetValue(LDs.BuildGroupKey(LRawIdx, FGroupingLevel), LValue) then
+  begin
+    Result := LValue;
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TAggregates'}
+
+constructor TAggregates.Create(AOwner: TPersistent);
+begin
+  inherited Create(AOwner, TAggregateItem);
+end;
+
+function TAggregates.Add: TAggregateItem;
+begin
+  Result := TAggregateItem(inherited Add);
+end;
+
+function TAggregates.FindItem(const AName: string): TAggregateItem;
+begin
+  for var I := 0 to Count - 1 do
+  begin
+    if SameText(Items[I].Name, AName) then
+    begin
+      Exit(Items[I]);
+    end;
+  end;
+
+  Result := nil;
+end;
+
+function TAggregates.DataSet: TCustomMemoryDataSet;
+begin
+  Result := TCustomMemoryDataSet(GetOwner);
+end;
+
+function TAggregates.GetItem(AIndex: Integer): TAggregateItem;
+begin
+  Result := TAggregateItem(inherited Items[AIndex]);
+end;
+
+procedure TAggregates.SetItem(AIndex: Integer; AValue: TAggregateItem);
+begin
+  inherited Items[AIndex] := AValue;
+end;
+
+procedure TAggregates.Update(AItem: TCollectionItem);
+begin
+  var LDs := DataSet;
+  if Assigned(LDs) and LDs.AggregatesActive and (not (csDestroying in LDs.ComponentState)) then
+  begin
+    LDs.RecalcAggregates;
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TCustomMemoryDataSet — lifetime'}
+
+function TCustomMemoryDataSet.IsAggregatesStored: Boolean;
+begin
+  Result := Aggregates.Count > 0;
+end;
+
+constructor TCustomMemoryDataSet.Create(AOwner: TComponent);
+begin
+  inherited;
+  FStore := TColumnStore.Create;
+  FRowStatus := TList<TRowUpdateStatus>.Create;
+  FOriginal := TDictionary<Integer, TMemoryRow>.Create;
+  FVisible := TList<Integer>.Create;
+  FCurrentRecord := -1;
+  FCursorOpen := False;
+  FCanModify := True;
+  FEditActive := False;
+  FFilterRowIdx := -1;
+  FLogChanges := True;
+  FJournal := TList<TChangeEntry>.Create;
+  FNextSeq := 1;
+  FAutoIncStart := 1;
+  FAutoIncStep := 1;
+  BookmarkSize := SizeOf(Int64);
+  FMasterLink := TMasterDataLink.Create(Self);
+  FMasterLink.OnMasterChange := MasterChanged;
+  FMasterLink.OnMasterDisable := MasterDisabled;
+  FIndexDefs := TIndexDefs.Create(Self);   // 뷰 소유 — 클론도 각자 자신의(빈) 컬렉션을 가진다(AttachSharedData 참조)
+  FAggregates := TAggregates.Create(Self);   // 뷰 소유 — IndexDefs 와 동일 방침(클론은 자신의 빈 컬렉션)
+  FOwnsData := True;   // 기본=데이터 코어 소유(일반 인스턴스/원본). CloneCursor→AttachSharedData 가 False 로 전환.
+  FClones := TList<TCustomMemoryDataSet>.Create;
+  FDataLock := TCriticalSection.Create;   // 모든 인스턴스가 자기 소유로 생성 — 클론이 되면 AttachSharedData 가 원본 것으로 교체.
+  FFieldLabels := TStringList.Create;
+  TStringList(FFieldLabels).OnChange := FieldLabelsChanged;
+end;
+
+procedure TCustomMemoryDataSet.SetFieldLabels(AValue: TStrings);
+begin
+  FFieldLabels.Assign(AValue);
+end;
+
+procedure TCustomMemoryDataSet.FieldLabelsChanged(ASender: TObject);
+begin
+  if Active then
+  begin
+    SCApplyFieldLabels(Self, FFieldLabels);
+  end;
+end;
+
+procedure TCustomMemoryDataSet.DoAfterOpen;
+begin
+  SCApplyFieldLabels(Self, FFieldLabels);
+
+  inherited;
+end;
+
+destructor TCustomMemoryDataSet.Destroy;
+begin
+  if Active then
+    Close;
+  FreeAndNil(FFieldLabels);
+  FreeAndNil(FMasterLink);
+  FreeAndNil(FIndexDefs);
+  FreeAndNil(FAggregates);
+
+  if FOwnsData then
+  begin
+    // 원본(데이터 코어 소유) — 살아있는 클론을 먼저 무효화(빈 소유 상태로 전환)해 아래에서
+    //   데이터 코어를 해제해도 클론이 dangling 참조를 갖지 않도록 한 뒤 실제로 해제한다.
+    //   (순서 중요: DetachSharedData 가 클론의 참조를 먼저 끊어야 이어지는 Free 가 안전하다.)
+    for var LClone in FClones do
+    begin
+      LClone.DetachSharedData;   // 클론이 자체 FDataLock 을 먼저 확보한 뒤(순서 중요) 아래에서 원본 락을 해제한다.
+    end;
+    FreeAndNil(FClones);
+
+    FreeAndNil(FJournal);
+    FOriginal.Free;
+    FVisible.Free;
+    FRowStatus.Free;
+    FStore.Free;
+    FreeAndNil(FDataLock);
+  end
+  else
+  begin
+    // 클론(데이터 코어 비소유) — FSchema/FStore/FRowStatus/FOriginal/FJournal/FDataLock 은 원본
+    //   소유이므로 여기서 Free 하지 않는다(이중 해제 방지). 뷰(FVisible)만 자신의 소유이므로
+    //   해제하고, 원본이 아직 살아있으면 원본의 클론 목록에서 자신을 제거한다(Dangling 참조 방지).
+    if Assigned(FMaster) then
+    begin
+      FMaster.FClones.Remove(Self);
+    end;
+    FreeAndNil(FClones);   // 클론의 클론은 금지되어 항상 비어 있음 — 리스트 자체는 소유하므로 해제.
+    FVisible.Free;
+  end;
+
+  inherited;
+end;
+
+procedure TCustomMemoryDataSet.Assign(ASource: TPersistent);
+begin
+  if ASource is TDataSet then
+  begin
+    LoadFromDataSet(TDataSet(ASource));
+  end
+  else
+  begin
+    inherited;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SetSchema(const ADefs: array of TMemoryFieldDef);
+begin
+  if Active then
+    Close;
+  LockData;
+  try
+    Clear;
+    SetLength(FSchema, Length(ADefs));
+    for var I := 0 to High(ADefs) do
+    begin
+      if SchemaTypeClass(ADefs[I].DataType) = tcUnsupported then
+      begin
+        raise EDatabaseError.Create(SRes(@SUnsupportedFieldType,
+          [GetEnumName(TypeInfo(TFieldType), Ord(ADefs[I].DataType)), ADefs[I].Name]));
+      end;
+
+      FSchema[I] := ADefs[I];
+    end;
+
+    FStore.Rebuild(FSchema);   // Clear 직후(0 행)이므로 단순 컬럼 재구성 — 신규 스키마에 맞춰 typed 벡터 재생성
+  finally
+    UnlockData;
+  end;
+end;
+
+function TCustomMemoryDataSet.MakeDefaultRow: TMemoryRow;
+begin
+  SetLength(Result, Length(FSchema));
+  for var I := 0 to High(FSchema) do
+    Result[I] := Null;
+end;
+
+procedure TCustomMemoryDataSet.AppendRow(const AValues: array of Variant);
+var
+  LRow: TMemoryRow;
+begin
+  LockData;
+  try
+    if Length(AValues) <> Length(FSchema) then
+      raise EDatabaseError.CreateFmt(
+        SRes(@SAppendRowValueCountMismatch),
+        [Length(FSchema), Length(AValues)]);
+
+    SetLength(LRow, Length(FSchema));
+    for var I := 0 to High(FSchema) do
+      LRow[I] := AValues[I];
+
+    ApplyAutoInc(LRow);
+    FStore.AppendRow(LRow);
+    FRowStatus.Add(susUnmodified);
+    if FAppendBatchDepth > 0 then
+    begin
+      // 뷰·알림·집계는 EndAppendBatch 가 한 번에 한다.
+      FAppendBatchDirty := True;
+
+      Exit;
+    end;
+
+    RebuildVisibleAfterAppend(FStore.RowCount - 1);
+    if Active then
+    begin
+      DataEvent(deDataSetChange, 0);
+      Resync([]);
+    end;
+    NotifyClones;   // 공유 데이터 코어 편집 전파 — 원본/클론이 없으면 no-op
+    if FAggregatesActive then
+    begin
+      RecalcAggregates;   // fast-path(RebuildVisibleAfterAppend)는 RebuildView 를 안 탈 수 있어 직접 배선
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.BeginAppendBatch;
+begin
+  Inc(FAppendBatchDepth);
+end;
+
+procedure TCustomMemoryDataSet.EndAppendBatch;
+begin
+  if FAppendBatchDepth <= 0 then
+  begin
+    Exit;
+  end;
+
+  Dec(FAppendBatchDepth);
+  if (FAppendBatchDepth > 0) or not FAppendBatchDirty then
+  begin
+    Exit;
+  end;
+
+  FAppendBatchDirty := False;
+  LockData;
+  try
+    // RebuildView 가 필터·정렬·범위와 집계까지 한 번에 다시 짓는다.
+    RebuildView;
+    if Active then
+    begin
+      DataEvent(deDataSetChange, 0);
+      Resync([]);
+    end;
+
+    NotifyClones;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.Clear;
+begin
+  // Clear 는 데이터 코어(FStore 등)를 물리적으로 비운다 — 클론과 공유하는 저장소이므로,
+  //   클론에서 호출하거나(비소유) 살아있는 클론이 있는 원본에서 호출하면(다른 커서가 보는
+  //   행이 통보 없이 사라짐) 금지한다. SetSchema/LoadFrom*(내부적으로 Clear 를 거침)도 동일 보호.
+  if not FOwnsData then
+  begin
+    raise EDatabaseError.Create(SRes(@SCloneStructureChangeNotAllowedClear));
+  end;
+
+  if FClones.Count > 0 then
+  begin
+    raise EDatabaseError.Create(SRes(@SCloneExistsStructureChangeBlockedClear));
+  end;
+
+  if Active then
+    Close;
+  LockData;
+  try
+    FStore.Clear;
+    FRowStatus.Clear;
+    FOriginal.Clear;
+    FVisible.Clear;
+    FJournal.Clear;
+    FSortKeys := nil;
+    FIndexFieldNames := '';
+    FIndexName := '';
+    FRangeActive := False;
+    FRangeStart := [];
+    FRangeEnd := [];
+    FAutoIncNext := 0;
+    FStatusFilter := [];   // 재사용 시 이전 필터 잔존 방지(뷰 왜곡 차단)
+    // 마스터필터 캐시(뷰 상태)만 리셋 — FMasterLink.DataSource/FieldNames(연결 설정) 자체는 유지한다.
+    //   다음 MasterChanged 호출 시 새 스키마 기준으로 재해석된다.
+    FMasterFieldIdx := nil;
+    FMasterValues := [];
+    FMasterFilterActive := False;
+  finally
+    UnlockData;
+  end;
+end;
+
+{$ENDREGION}
+
+{$REGION 'TDataSet plumbing'}
+
+function TCustomMemoryDataSet.AllocRecordBuffer: TRecordBuffer;
+begin
+  // 버퍼 레이아웃: [TRecBufLayout(CRecBufSize)][calc 영역(CalcFieldsSize)].
+  //   calc 필드가 없으면 CalcFieldsSize=0 이라 기존과 완전히 같은 크기.
+  Result := AllocMem(CRecBufSize + CalcFieldsSize);
+end;
+
+procedure TCustomMemoryDataSet.FreeRecordBuffer(var Buffer: TRecordBuffer);
+begin
+  if Buffer <> nil then
+    FreeMem(Buffer);
+  Buffer := nil;
+end;
+
+procedure TCustomMemoryDataSet.InternalInitRecord(Buffer: TRecBuf);
+begin
+  FillChar(Pointer(Buffer)^, CRecBufSize + CalcFieldsSize, 0);
+end;
+
+procedure TCustomMemoryDataSet.InternalInitRecord(Buffer: TRecordBuffer);
+begin
+  InternalInitRecord(TRecBuf(Buffer));
+end;
+
+procedure TCustomMemoryDataSet.ClearCalcFields(Buffer: TRecBuf);
+begin
+  // calc 영역만 0으로 채운다(payload 는 건드리지 않음). calc 필드가 없으면 no-op.
+  if CalcFieldsSize > 0 then
+    FillChar(PByte(Buffer)[CRecBufSize], CalcFieldsSize, 0);
+end;
+
+procedure TCustomMemoryDataSet.ClearCalcFields(Buffer: TRecordBuffer);
+begin
+  ClearCalcFields(TRecBuf(Buffer));
+end;
+
+function TCustomMemoryDataSet.GetRecord(Buffer: TRecBuf; GetMode: TGetMode;
+  DoCheck: Boolean): TGetResult;
+var
+  LP: PRecBufLayout;
+  LRawIdx: Integer;
+begin
+  if FVisible.Count = 0 then
+    Exit(grEOF);
+
+  case GetMode of
+    gmCurrent:
+      if (FCurrentRecord < 0) or (FCurrentRecord >= FVisible.Count) then
+        Exit(grError);
+    gmNext:
+      begin
+        Inc(FCurrentRecord);
+        if FCurrentRecord >= FVisible.Count then
+        begin
+          FCurrentRecord := FVisible.Count;
+          Exit(grEOF);
+        end;
+      end;
+    gmPrior:
+      begin
+        Dec(FCurrentRecord);
+        if FCurrentRecord < 0 then
+        begin
+          FCurrentRecord := -1;
+          Exit(grBOF);
+        end;
+      end;
+  end;
+
+  LRawIdx := FVisible[FCurrentRecord];
+  LP := PRecBufLayout(Pointer(Buffer));
+  LP.RawRowIdx := LRawIdx;
+  LP.Info.BookmarkFlag := bfCurrent;
+  LP.Info.Bookmark := LRawIdx;
+  Result := grOK;
+
+  // calc(Calculated/Lookup/InternalCalc) 필드 계산 — RTL 표준 패턴(TCustomADODataSet/
+  //   TDBXReaderDataSet/TFDDataSet 등 참조). GetCalcFields 내부에서 CalcFieldsSize=0 이고
+  //   InternalCalcFields 도 없으면 즉시 반환하므로 calc 필드 없는 데이터셋은 오버헤드가 없다.
+  GetCalcFields(Buffer);
+end;
+
+function TCustomMemoryDataSet.GetRecordSize: Word;
+begin
+  Result := SizeOf(Int64);     // payload — RecInfo 는 TDataSet 표준 외에 별도
+end;
+
+function TCustomMemoryDataSet.GetRecordCount: Integer;
+begin
+  Result := FVisible.Count;
+end;
+
+function TCustomMemoryDataSet.IsCursorOpen: Boolean;
+begin
+  Result := FCursorOpen;
+end;
+
+procedure TCustomMemoryDataSet.InternalOpen;
+begin
+  InternalInitFieldDefs;
+  // DefaultFields(deprecated) 대체: 디자인타임 영속(persistent) 필드가 없으면 런타임 자동 생성.
+  //   Fields.LifeCycles 는 "현재 Fields 컬렉션에 있는 필드들의" 생명주기 집합이므로,
+  //   Open 첫 호출 시점(Fields 비어있음)에는 lcAutomatic 검사가 항상 False 로 CreateFields 가
+  //   호출되지 않는 회귀가 있었다(Fields.Count=0 → FieldByName 전부 실패). 영속 필드 부재를
+  //   직접 검사하는 것으로 교정.
+  if not (lcPersistent in Fields.LifeCycles) then
+    CreateFields;
+  BindFields(True);
+  FCurrentRecord := -1;
+  FCursorOpen := True;
+
+  // 마스터-디테일이 Open 이전에 배선된 경우(표준 design-time 관례: MasterSource/MasterFields
+  //   먼저 설정 → Active:=True 나중) TMasterDataLink.ActiveChanged 는 FDataSet.Active(디테일)가
+  //   아직 False 라 OnMasterChange 콜백을 발화하지 않는다 — 단, FMasterLink.Fields 는 마스터가
+  //   활성 상태면 이 시점에도 이미 해석되어 있으므로 재사용해 초기 마스터필터를 강제 동기화한다.
+  if Assigned(FMasterLink.DataSource) and (FMasterLink.Fields.Count > 0) then
+  begin
+    MasterChanged(FMasterLink);
+  end
+  else
+  // Filtered/정렬이 미리 설정된 채 Open 하는 경우 표시 매핑을 재구성한다.
+  //   (닫힌 상태의 ApplyFilter 는 보류되므로 여기서 실제 적용)
+  if Filtered or (Length(FSortKeys) > 0) then
+  begin
+    RebuildView;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.InternalClose;
+begin
+  BindFields(False);
+  // DefaultFields(deprecated) 대체: 필드가 런타임 자동 생성(lcAutomatic)되었는지 검사
+  if lcAutomatic in Fields.LifeCycles then
+    DestroyFields;
+  FCursorOpen := False;
+end;
+
+class procedure TCustomMemoryDataSet.NormalizeFieldDefType(var AType: TFieldType; var ASize: Integer);
+begin
+  if AType = ftString then
+    AType := ftWideString;
+  if AType = ftFixedChar then
+    AType := ftFixedWideChar;
+  if AType = ftMemo then
+    AType := ftWideMemo;
+  if (AType = ftGuid) and (ASize <= 0) then
+    ASize := 38;
+  // TBinaryField.CheckTypeSize 는 Size=0 이면 즉시 EDatabaseError(TFieldDef.Create 생성자가
+  //   무조건 호출) — ftGuid 와 동형으로 미지정 시 TBytesField 생성자 기본값(16)을 적용한다.
+  if (AType in [ftBytes, ftVarBytes]) and (ASize <= 0) then
+    ASize := 16;
+end;
+
+procedure TCustomMemoryDataSet.InternalInitFieldDefs;
+var
+  LType: TFieldType;
+  LSize: Integer;
+begin
+  FieldDefs.Clear;
+  for var I := 0 to High(FSchema) do
+  begin
+    LType := FSchema[I].DataType;
+    LSize := FSchema[I].Size;
+    NormalizeFieldDefType(LType, LSize);
+    FieldDefs.Add(FSchema[I].Name, LType, LSize);
+  end;
+end;
+
+procedure TCustomMemoryDataSet.InternalFirst;
+begin
+  FCurrentRecord := -1;
+end;
+
+procedure TCustomMemoryDataSet.InternalLast;
+begin
+  FCurrentRecord := FVisible.Count;
+end;
+
+procedure TCustomMemoryDataSet.InternalGotoBookmark(Bookmark: TBookmark);
+var
+  LRawIdx: Int64;
+begin
+  if Length(Bookmark) < SizeOf(Int64) then
+  begin
+    Exit;
+  end;
+
+  LRawIdx := PInt64(@Bookmark[0])^;
+  for var I := 0 to FVisible.Count - 1 do
+    if FVisible[I] = LRawIdx then
+    begin
+      FCurrentRecord := I;
+      Exit;
+    end;
+  FCurrentRecord := -1;
+end;
+
+procedure TCustomMemoryDataSet.InternalSetToRecord(Buffer: TRecBuf);
+var
+  LP: PRecBufLayout;
+  LRawIdx: Int64;
+begin
+  LP := PRecBufLayout(Pointer(Buffer));
+  LRawIdx := LP.Info.Bookmark;
+  for var I := 0 to FVisible.Count - 1 do
+    if FVisible[I] = LRawIdx then
+    begin
+      FCurrentRecord := I;
+      Exit;
+    end;
+  FCurrentRecord := -1;
+end;
+
+procedure TCustomMemoryDataSet.InternalHandleException;
+begin
+  // no-op
+end;
+
+procedure TCustomMemoryDataSet.SetRecNo(Value: Integer);
+begin
+  if (Value < 1) or (Value > FVisible.Count) then
+  begin
+    Exit;
+  end;
+
+  CheckBrowseMode;
+  DoBeforeScroll;
+  FCurrentRecord := Value - 1;
+  Resync([rmCenter]);
+  DoAfterScroll;
+end;
+
+function TCustomMemoryDataSet.GetRecNo: Integer;
+begin
+  if (FCurrentRecord < 0) or (FCurrentRecord >= FVisible.Count) then
+    Result := 0
+  else
+    Result := FCurrentRecord + 1;
+end;
+
+function TCustomMemoryDataSet.GetCanModify: Boolean;
+begin
+  Result := FCanModify;
+end;
+
+function TCustomMemoryDataSet.GetDataSource: TDataSource;
+begin
+  Result := FMasterLink.DataSource;
+end;
+
+function TCustomMemoryDataSet.GetBookmarkFlag(Buffer: TRecBuf): TBookmarkFlag;
+begin
+  Result := PRecBufLayout(Pointer(Buffer)).Info.BookmarkFlag;
+end;
+
+procedure TCustomMemoryDataSet.SetBookmarkFlag(Buffer: TRecBuf; Value: TBookmarkFlag);
+begin
+  PRecBufLayout(Pointer(Buffer)).Info.BookmarkFlag := Value;
+end;
+
+procedure TCustomMemoryDataSet.GetBookmarkData(Buffer: TRecBuf; Data: TBookmark);
+begin
+  if Length(Data) >= SizeOf(Int64) then
+    PInt64(@Data[0])^ := PRecBufLayout(Pointer(Buffer)).Info.Bookmark;
+end;
+
+procedure TCustomMemoryDataSet.SetBookmarkData(Buffer: TRecBuf; Data: TBookmark);
+begin
+  if Length(Data) >= SizeOf(Int64) then
+    PRecBufLayout(Pointer(Buffer)).Info.Bookmark := PInt64(@Data[0])^;
+end;
+
+function TCustomMemoryDataSet.CompareBookmarks(Bookmark1, Bookmark2: TBookmark): Integer;
+var V1, V2: Int64;
+begin
+  if (Length(Bookmark1) < SizeOf(Int64)) or (Length(Bookmark2) < SizeOf(Int64)) then
+    Exit(0);
+  V1 := PInt64(@Bookmark1[0])^;
+  V2 := PInt64(@Bookmark2[0])^;
+  if V1 < V2 then Result := -1
+  else if V1 > V2 then Result := 1
+  else
+  begin
+    Result := 0;
+  end;
+
+end;
+
+function TCustomMemoryDataSet.BookmarkValid(Bookmark: TBookmark): Boolean;
+var V: Int64;
+begin
+  if Length(Bookmark) < SizeOf(Int64) then
+  begin
+    Exit(False);
+  end;
+
+  V := PInt64(@Bookmark[0])^;
+  Result := (V >= 0) and (V < FStore.RowCount);
+end;
+
+{$ENDREGION}
+
+{$REGION 'Field IO — Variant <-> TValueBuffer'}
+
+function TCustomMemoryDataSet.GetActiveFieldValue(AFieldIdx: Integer): Variant;
+var
+  LRawIdx: Int64;
+begin
+  // 필터 평가 중 — ApplyFilter 가 지정한 후보 행을 직접 읽는다.
+  //   (dsFilter 임시 상태에서 ActiveBuffer 는 유효하지 않을 수 있으므로 최우선 분기)
+  if FFilterRowIdx >= 0 then
+  begin
+    if (FFilterRowIdx < FStore.RowCount) and (AFieldIdx >= 0) and
+       (AFieldIdx < FStore.ColumnCount) then
+    begin
+      Exit(FStore.GetCellVariant(FFilterRowIdx, AFieldIdx));
+    end;
+
+    Exit(Null);
+  end;
+
+  // 편집 중이면 FEditRow 우선
+  if FEditActive and (State in [dsEdit, dsInsert]) then
+  begin
+    if (AFieldIdx >= 0) and (AFieldIdx < Length(FEditRow)) then
+      Exit(FEditRow[AFieldIdx]);
+    Exit(Null);
+  end;
+
+  // calc(Calculated/Lookup) 계산 중(GetCalcFields/CalculateFields) — 이 시점의 "현재 행"은
+  //   TDataSet 공식 ActiveBuffer 가 아니라 CalcBuffer(지금 계산 중인 버퍼)다. 룩어헤드
+  //   prefetch(GetNextRecord 가 아직 FActiveRecord 로 승격하지 않은 버퍼)에서 계산되는
+  //   OnCalcFields 핸들러가 일반 데이터 필드(Amt 등)를 읽으면 ActiveBuffer 는 여전히 이전
+  //   행을 가리키므로, 반드시 CalcBuffer 기준으로 읽어야 한다(FireDAC GetActiveRecBuf 참조).
+  //   주의: 파리티 갭(후속): 여기서는 항상 FStore(커밋된 값)를 읽는다 — dsEdit 중 편집값(FEditRow)이나
+  //   dsInsert 중 신규 행 값은 State 가 dsCalcFields 로 바뀌는 시점(CalculateFields 호출 경로)에는
+  //   반영되지 않는다. 즉 OnCalcFields 안에서 "지금 편집 중인 값"을 읽고 싶어도 항상 마지막 Post
+  //   시점의 값만 보인다.
+  if State = dsCalcFields then
+  begin
+    LRawIdx := PRecBufLayout(Pointer(CalcBuffer)).RawRowIdx;
+    if (LRawIdx < 0) or (LRawIdx >= FStore.RowCount) then
+    begin
+      Exit(Null);
+    end;
+
+    if (AFieldIdx < 0) or (AFieldIdx >= FStore.ColumnCount) then
+    begin
+      Exit(Null);
+    end;
+
+    Exit(FStore.GetCellVariant(LRawIdx, AFieldIdx));
+  end;
+
+  // ActiveBuffer 의 raw idx → FStore
+  LRawIdx := PRecBufLayout(Pointer(ActiveBuffer)).RawRowIdx;
+  if (LRawIdx < 0) or (LRawIdx >= FStore.RowCount) then
+  begin
+    Exit(Null);
+  end;
+
+  if (AFieldIdx < 0) or (AFieldIdx >= FStore.ColumnCount) then
+  begin
+    Exit(Null);
+  end;
+
+  Result := FStore.GetCellVariant(LRawIdx, AFieldIdx);
+end;
+
+function TCustomMemoryDataSet.GetFieldData(Field: TField;
+  var Buffer: TValueBuffer): Boolean;
+var
+  LIdx: Integer;
+  V: Variant;
+  LStr: string;
+  LL: Integer;
+  LMaxChars: Integer;
+begin
+  // calc(Calculated/Lookup/InternalCalc) 필드는 FSchema 밖 — SchemaFieldIndex 조회 전에
+  //   버퍼 calc 영역([널마커 1B][Field.DataSize])을 직접 읽는다. Field.Offset 은 TDataSet.BindFields
+  //   가 calc 영역 기준 상대 오프셋으로 부여한다.
+  if Field.FieldKind in [fkCalculated, fkLookup, fkInternalCalc] then
+  begin
+    var LBuf: TRecBuf;
+    if State = dsCalcFields then
+      LBuf := TRecBuf(CalcBuffer)
+    else
+      LBuf := TRecBuf(ActiveBuffer);
+
+    var LOfs := CRecBufSize + Field.Offset;
+    Result := PByte(LBuf)[LOfs] <> 0;
+    if (not Result) or (Buffer = nil) then
+    begin
+      Exit;
+    end;
+
+    Move(PByte(LBuf)[LOfs + 1], Buffer[0], Field.DataSize);
+    Exit;
+  end;
+
+  LIdx := SchemaFieldIndex(Field);
+  if (LIdx < 0) or (LIdx >= Length(FSchema)) then
+  begin
+    Exit(False);
+  end;
+
+  // 핫패스 — 편집/필터콜백/calc 중이 아닌 "평범한 커밋 행 읽기"(그리드 스캔·Aggregate 의
+  //   FieldByName.AsXxx 등 가장 흔한 경로)는 FStore typed 게터에서 TValueBuffer 로 직접 기록해
+  //   GetActiveFieldValue 의 Variant 박싱(GetCellVariant)과 이 함수의 재해석(VarAsType/VarToStr)
+  //   왕복을 없앤다. 편집 중(FEditRow)·필터 콜백 중(FFilterRowIdx)·calc 중은 원본이 이미 typed
+  //   저장소가 아닌 Variant 버퍼를 참조하므로 대상이 아니다 — 기존 Variant 경로로 폴백한다.
+  if (FFilterRowIdx < 0) and not (FEditActive and (State in [dsEdit, dsInsert])) and (State <> dsCalcFields) then
+  begin
+    var LRawIdx: Int64 := PRecBufLayout(Pointer(ActiveBuffer)).RawRowIdx;
+    if (LRawIdx >= 0) and (LRawIdx < FStore.RowCount) then
+    begin
+      Result := not FStore.IsNull(LRawIdx, LIdx);
+      if (not Result) or (Buffer = nil) then
+      begin
+        Exit;
+      end;
+
+      try
+        case SchemaTypeClass(FSchema[LIdx].DataType) of
+          tcString:
+            if FSchema[LIdx].DataType = ftGuid then
+            begin
+              var LAnsi := AnsiString(FStore.GetStr(LRawIdx, LIdx));
+              var LAnsiLen := Length(LAnsi);
+              var LMaxAnsiChars := Length(Buffer) - 1;
+              if (LMaxAnsiChars >= 0) and (LAnsiLen > LMaxAnsiChars) then
+                LAnsiLen := LMaxAnsiChars;
+
+              FillChar(Buffer[0], LAnsiLen + 1, 0);
+              if LAnsiLen > 0 then
+                Move(PAnsiChar(LAnsi)^, Buffer[0], LAnsiLen);
+            end
+            else
+            begin
+              var LStr2 := FStore.GetStr(LRawIdx, LIdx);
+              var LL2 := Length(LStr2);
+              var LMaxChars2 := (Length(Buffer) div SizeOf(Char)) - 1;
+              if (LMaxChars2 >= 0) and (LL2 > LMaxChars2) then
+                LL2 := LMaxChars2;
+
+              FillChar(Buffer[0], (LL2 + 1) * SizeOf(Char), 0);
+              if LL2 > 0 then
+                Move(PChar(LStr2)^, Buffer[0], LL2 * SizeOf(Char));
+            end;
+          tcMemo:
+            begin
+              Exit;
+            end;
+          tcBlob:
+            if FSchema[LIdx].DataType in [ftBytes, ftVarBytes] then
+            begin
+              var LRawBytes2 := FStore.GetBytes(LRawIdx, LIdx);
+              if FSchema[LIdx].DataType = ftBytes then
+              begin
+                var LCap2 := Min(Field.DataSize, Length(Buffer));
+                FillChar(Buffer[0], LCap2, 0);
+                if Length(LRawBytes2) > 0 then
+                  Move(LRawBytes2[0], Buffer[0], Min(Length(LRawBytes2), LCap2));
+              end
+              else
+              begin
+                var LLen2: Word := Max(0, Min(Length(LRawBytes2), Length(Buffer) - SizeOf(Word)));
+                PWord(@Buffer[0])^ := LLen2;
+                if LLen2 > 0 then
+                  Move(LRawBytes2[0], Buffer[SizeOf(Word)], LLen2);
+              end;
+            end
+            else
+            begin
+              Exit;
+            end;
+          tcBcd:
+            begin
+              var LBcd2: TBcd;
+              if not TryStrToBcd(FStore.GetStr(LRawIdx, LIdx), LBcd2, TFormatSettings.Invariant) then
+                LBcd2 := NullBcd;
+              PBcd(@Buffer[0])^ := LBcd2;
+            end;
+          tcInteger:
+            begin
+              var LI64 := FStore.GetInt(LRawIdx, LIdx);
+              case FSchema[LIdx].DataType of
+                ftLargeInt:
+                  PInt64(@Buffer[0])^ := LI64;
+                ftSmallint:
+                  if (LI64 >= Low(SmallInt)) and (LI64 <= High(SmallInt)) then
+                    PSmallInt(@Buffer[0])^ := SmallInt(LI64)
+                  else
+                    Exit(False);
+                ftWord:
+                  if (LI64 >= 0) and (LI64 <= High(Word)) then
+                    PWord(@Buffer[0])^ := Word(LI64)
+                  else
+                    Exit(False);
+                ftByte:
+                  if (LI64 >= 0) and (LI64 <= High(Byte)) then
+                    PByte(@Buffer[0])^ := Byte(LI64)
+                  else
+                    Exit(False);
+                ftShortint:
+                  if (LI64 >= Low(ShortInt)) and (LI64 <= High(ShortInt)) then
+                    PShortInt(@Buffer[0])^ := ShortInt(LI64)
+                  else
+                    Exit(False);
+                ftLongWord:
+                  if (LI64 >= 0) and (LI64 <= High(Cardinal)) then
+                    PCardinal(@Buffer[0])^ := Cardinal(LI64)
+                  else
+                    Exit(False);
+              else
+                // ftInteger / ftAutoInc — 4바이트
+                if (LI64 >= Low(Integer)) and (LI64 <= High(Integer)) then
+                  PInteger(@Buffer[0])^ := Integer(LI64)
+                else
+                  Exit(False);
+              end;
+            end;
+          tcFloat:
+            begin
+              var LD2 := FStore.GetFloat(LRawIdx, LIdx);
+              if FSchema[LIdx].DataType = Data.DB.ftSingle then
+              begin
+                if (LD2 >= -3.4028234663852886E+38) and (LD2 <= 3.4028234663852886E+38) then
+                  PSingle(@Buffer[0])^ := LD2
+                else
+                  Exit(False);
+              end
+              else
+              begin
+                PDouble(@Buffer[0])^ := LD2;
+              end;
+            end;
+          tcCurrency:
+            begin
+              var LCur2 := FStore.GetCurrency(LRawIdx, LIdx);
+              if FSchema[LIdx].DataType = ftBCD then
+                PBcd(@Buffer[0])^ := CurrToBCD(LCur2)
+              else
+                PDouble(@Buffer[0])^ := LCur2;
+            end;
+          tcDateTime:
+            begin
+              var LDt2: TDateTime := FStore.GetFloat(LRawIdx, LIdx);
+              case FSchema[LIdx].DataType of
+                ftDate:
+                  PInteger(@Buffer[0])^ := DateTimeToTimeStamp(LDt2).Date;
+                ftTime:
+                  PInteger(@Buffer[0])^ := DateTimeToTimeStamp(LDt2).Time;
+                ftTimeStamp:
+                  PSQLTimeStamp(@Buffer[0])^ := DateTimeToSQLTimeStamp(LDt2);
+              else
+                PDouble(@Buffer[0])^ := TimeStampToMSecs(DateTimeToTimeStamp(LDt2));
+              end;
+            end;
+          tcBoolean:
+            PWordBool(@Buffer[0])^ := FStore.GetBool(LRawIdx, LIdx);
+        else
+          Result := False;
+        end;
+      except
+        on EConvertError do
+          Result := False;
+      end;
+
+      Exit;
+    end;
+  end;
+
+  V := GetActiveFieldValue(LIdx);
+  Result := not (VarIsNull(V) or VarIsEmpty(V));
+  if (not Result) or (Buffer = nil) then
+  begin
+    Exit;
+  end;
+
+  // 비호환 Variant 값(예: ftInteger 컬럼에 문자열)이 들어오면 강제 변환에서
+  // EVariantTypeCastError/오버플로우가 발생할 수 있으므로 방어한다.
+  // 변환 실패 시 Null 표시(Result:=False)로 graceful 처리.
+  try
+    case SchemaTypeClass(FSchema[LIdx].DataType) of
+      tcString:
+        if FSchema[LIdx].DataType = ftGuid then
+        begin
+          // TGuidField(TStringField 파생)는 AnsiString 기반 1바이트 IO 버퍼를 사용한다
+          // (다른 tcString 계열은 ftWideString/ftFixedWideChar 로 정규화되어 2바이트 버퍼).
+          var LAnsi := AnsiString(VarToStr(V));
+          var LAnsiLen := Length(LAnsi);
+          var LMaxAnsiChars := Length(Buffer) - 1;
+          if (LMaxAnsiChars >= 0) and (LAnsiLen > LMaxAnsiChars) then
+            LAnsiLen := LMaxAnsiChars;
+
+          FillChar(Buffer[0], LAnsiLen + 1, 0);
+          if LAnsiLen > 0 then
+            Move(PAnsiChar(LAnsi)^, Buffer[0], LAnsiLen);
+        end
+        else
+        begin
+          LStr := VarToStr(V);
+          LL := Length(LStr);
+          // Buffer 는 고정 크기 IO 버퍼이므로 저장 문자열이 더 길면
+          // 버퍼 용량(널종단 1자 제외) 으로 클램프해 힙 오버플로우를 막는다.
+          LMaxChars := (Length(Buffer) div SizeOf(Char)) - 1;
+          if (LMaxChars >= 0) and (LL > LMaxChars) then
+            LL := LMaxChars;
+
+          FillChar(Buffer[0], (LL + 1) * SizeOf(Char), 0);
+          if LL > 0 then
+            Move(PChar(LStr)^, Buffer[0], LL * SizeOf(Char));
+        end;
+      tcMemo:
+        begin
+          // 메모는 고정 IO 버퍼에 담지 않고 CreateBlobStream 으로 접근한다.
+          //   여기서는 null 여부(Result)만 이미 반영했으므로 버퍼는 건드리지 않는다.
+          Exit;
+        end;
+      tcBlob:
+        if FSchema[LIdx].DataType in [ftBytes, ftVarBytes] then
+        begin
+          // ftBytes/ftVarBytes 는 TBinaryField 파생(TBlobField 아님) — CreateBlobStream 을
+          //   거치지 않고 고정 IO 버퍼로 직접 오간다(RTL DataConvert 계약과 동일 포맷).
+          var LRawBytes := VariantToBytes(V);
+          if FSchema[LIdx].DataType = ftBytes then
+          begin
+            // NativeFormat=False 경유(AsBytes/AsByteArray)에서는 Buffer 가 데이터셋 공용
+            //   FIOTempBuffer(전체 필드 중 최대 크기)라 Length(Buffer) 가 이 필드의 실제
+            //   DataSize 보다 클 수 있다 — Field.DataSize 로 명확히 클램프한다.
+            var LCap := Min(Field.DataSize, Length(Buffer));
+            FillChar(Buffer[0], LCap, 0);
+            if Length(LRawBytes) > 0 then
+              Move(LRawBytes[0], Buffer[0], Min(Length(LRawBytes), LCap));
+          end
+          else
+          begin
+            // ftVarBytes — 버퍼 = Word 길이 프리픽스 + 바이트
+            var LLen: Word := Max(0, Min(Length(LRawBytes), Length(Buffer) - SizeOf(Word)));
+            PWord(@Buffer[0])^ := LLen;
+            if LLen > 0 then
+              Move(LRawBytes[0], Buffer[SizeOf(Word)], LLen);
+          end;
+        end
+        else
+        begin
+          // 진짜 BLOB — 고정 IO 버퍼에 담지 않고 CreateBlobStream 으로 접근한다.
+          Exit;
+        end;
+      tcBcd:
+        begin
+          // ftFmtBcd — IO 버퍼는 TBcd 그대로(TFMTBCDField.GetValue 가 NativeFormat=True 로 직접 조회)
+          var LBcd: TBcd;
+          if not TryStrToBcd(VarToStr(V), LBcd, TFormatSettings.Invariant) then
+            LBcd := NullBcd;
+          PBcd(@Buffer[0])^ := LBcd;
+        end;
+      tcInteger:
+        case FSchema[LIdx].DataType of
+          ftLargeInt:
+            PInt64(@Buffer[0])^ := VarAsType(V, varInt64);
+          ftSmallint:
+            PSmallInt(@Buffer[0])^ := VarAsType(V, varSmallInt);
+          ftWord:
+            PWord(@Buffer[0])^ := VarAsType(V, varWord);
+          ftByte:
+            PByte(@Buffer[0])^ := VarAsType(V, varByte);
+          ftShortint:
+            PShortInt(@Buffer[0])^ := VarAsType(V, varShortInt);
+          ftLongWord:
+            PCardinal(@Buffer[0])^ := VarAsType(V, varLongWord);
+        else
+          // ftInteger / ftAutoInc — 4바이트
+          PInteger(@Buffer[0])^ := VarAsType(V, varInteger);
+        end;
+      tcFloat:
+        if FSchema[LIdx].DataType = Data.DB.ftSingle then
+          PSingle(@Buffer[0])^ := VarAsType(V, varSingle)
+        else
+          PDouble(@Buffer[0])^ := VarAsType(V, varDouble);
+      tcCurrency:
+        if FSchema[LIdx].DataType = ftBCD then
+          // TBCDField 는 값 접근이 항상 NativeFormat=False 로 RTL DataConvert(ftBCD 케이스)를
+          //   거치는데, 이 변환은 네이티브 버퍼를 TBcd 비트패턴으로 해석한다(DataSize=SizeOf(TBcd)).
+          //   따라서 Double 이 아니라 TBcd 를 써야 한다.
+          PBcd(@Buffer[0])^ := CurrToBCD(Currency(VarAsType(V, varDouble)))
+        else
+          // TCurrencyField 는 TFloatField 파생 — IO 버퍼는 Double
+          PDouble(@Buffer[0])^ := VarAsType(V, varDouble);
+      tcDateTime:
+        case FSchema[LIdx].DataType of
+          ftDate:
+            PInteger(@Buffer[0])^ := DateTimeToTimeStamp(VarToDateTime(V)).Date;
+          ftTime:
+            PInteger(@Buffer[0])^ := DateTimeToTimeStamp(VarToDateTime(V)).Time;
+          ftTimeStamp:
+            // TSQLTimeStampField 는 GetValue 가 NativeFormat=True 로 직접 조회 — 버퍼는 TSQLTimeStamp
+            PSQLTimeStamp(@Buffer[0])^ := DateTimeToSQLTimeStamp(VarToDateTime(V));
+        else
+          PDouble(@Buffer[0])^ := TimeStampToMSecs(DateTimeToTimeStamp(VarToDateTime(V)));
+        end;
+      tcBoolean:
+        PWordBool(@Buffer[0])^ := VarAsType(V, varBoolean);
+    else
+      Result := False;
+    end;
+  except
+    on EVariantError do
+      // 스키마 타입과 실제 Variant 타입 불일치 — Null 로 graceful 처리
+      Result := False;
+    on EConvertError do
+      Result := False;
+    on EOverflow do
+      Result := False;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SetFieldData(Field: TField; Buffer: TValueBuffer);
+var
+  LIdx: Integer;
+  V: Variant;
+  LTS: TTimeStamp;
+begin
+  // calc(Calculated/Lookup/InternalCalc) 필드 — GetFieldData 와 대칭. OnCalcFields 핸들러
+  //   또는 TField.CalcLookupValue(Lookup 필드)가 dsCalcFields 상태에서 호출한다.
+  if Field.FieldKind in [fkCalculated, fkLookup, fkInternalCalc] then
+  begin
+    var LBuf: TRecBuf;
+    if State = dsCalcFields then
+      LBuf := TRecBuf(CalcBuffer)
+    else
+      LBuf := TRecBuf(ActiveBuffer);
+
+    var LOfs := CRecBufSize + Field.Offset;
+    if Buffer = nil then
+    begin
+      PByte(LBuf)[LOfs] := 0;
+    end
+    else
+    begin
+      PByte(LBuf)[LOfs] := 1;
+      Move(Buffer[0], PByte(LBuf)[LOfs + 1], Field.DataSize);
+    end;
+
+    if State in [dsEdit, dsInsert, dsCalcFields] then
+      DataEvent(deFieldChange, NativeInt(Field));
+
+    Exit;
+  end;
+
+  LIdx := SchemaFieldIndex(Field);
+  if (LIdx < 0) or (LIdx >= Length(FSchema)) then
+  begin
+    Exit;
+  end;
+
+  if Buffer = nil then
+    V := Null
+  else
+    case SchemaTypeClass(FSchema[LIdx].DataType) of
+      tcString:
+        // TGuidField(TStringField 파생)는 AnsiString 기반 1바이트 IO 버퍼를 사용한다
+        // (다른 tcString 계열은 ftWideString/ftFixedWideChar 로 정규화되어 2바이트 버퍼).
+        if FSchema[LIdx].DataType = ftGuid then
+          V := string(AnsiString(PAnsiChar(@Buffer[0])))
+        else
+          V := string(PChar(@Buffer[0]));
+      tcMemo:
+        // 메모는 CreateBlobStream 경로로만 갱신 — 이 고정 IO 버퍼 경로 대상이 아님
+        V := Null;
+      tcBlob:
+        if FSchema[LIdx].DataType in [ftBytes, ftVarBytes] then
+        begin
+          // ftBytes/ftVarBytes 는 TBinaryField 파생(TBlobField 아님) — 고정 IO 버퍼에서 직접 읽는다.
+          var LRawBytes: TBytes;
+          if FSchema[LIdx].DataType = ftBytes then
+          begin
+            // NativeFormat=False 경유(AsBytes:=)에서는 Buffer 가 데이터셋 공용 FIOTempBuffer 라
+            //   Length(Buffer) 가 이 필드의 실제 DataSize 보다 클 수 있다(잔여 바이트는 다른
+            //   필드의 잔재) — Field.DataSize 로 명확히 클램프해야 한다.
+            var LCount := Min(Field.DataSize, Length(Buffer));
+            SetLength(LRawBytes, LCount);
+            if LCount > 0 then
+              Move(Buffer[0], LRawBytes[0], LCount);
+          end
+          else
+          begin
+            // ftVarBytes — 버퍼 = Word 길이 프리픽스 + 바이트
+            var LLen: Word := PWord(@Buffer[0])^;
+            SetLength(LRawBytes, LLen);
+            if LLen > 0 then
+              Move(Buffer[SizeOf(Word)], LRawBytes[0], LLen);
+          end;
+          V := BytesToVariant(LRawBytes);
+        end
+        else
+          // 진짜 BLOB — CreateBlobStream 경로로만 갱신, 이 고정 IO 버퍼 경로 대상이 아님
+          V := Null;
+      tcBcd:
+        // ftFmtBcd — IO 버퍼는 TBcd 그대로. 셀은 정규화 문자열(BcdToStr Invariant)로 보존한다.
+        V := BcdToStr(PBcd(@Buffer[0])^, TFormatSettings.Invariant);
+      tcInteger:
+        case FSchema[LIdx].DataType of
+          ftLargeInt:
+            V := PInt64(@Buffer[0])^;
+          ftSmallint:
+            V := PSmallInt(@Buffer[0])^;
+          ftWord:
+            V := PWord(@Buffer[0])^;
+          ftByte:
+            V := PByte(@Buffer[0])^;
+          ftShortint:
+            V := PShortInt(@Buffer[0])^;
+          ftLongWord:
+            V := PCardinal(@Buffer[0])^;
+        else
+          // ftInteger / ftAutoInc — 4바이트
+          V := PInteger(@Buffer[0])^;
+        end;
+      tcFloat:
+        if FSchema[LIdx].DataType = Data.DB.ftSingle then
+          V := PSingle(@Buffer[0])^
+        else
+          V := PDouble(@Buffer[0])^;
+      tcCurrency:
+        if FSchema[LIdx].DataType = ftBCD then
+          // TBCDField 는 값 갱신이 항상 NativeFormat=False 로 RTL DataConvert(ftBCD 케이스)를
+          //   거치며, 이 변환은 네이티브 버퍼에 TBcd 비트패턴을 써 넣는다.
+          V := BcdAsCurrency(PBcd(@Buffer[0])^)
+        else
+          // TCurrencyField 는 TFloatField 파생 — IO 버퍼는 Double. 셀은 varCurrency 로 보존한다.
+          V := Currency(PDouble(@Buffer[0])^);
+      tcDateTime:
+        case FSchema[LIdx].DataType of
+          ftDate:
+            begin
+              LTS.Date := PInteger(@Buffer[0])^;
+              LTS.Time := 0;
+              V := TimeStampToDateTime(LTS);
+            end;
+          ftTime:
+            V := PInteger(@Buffer[0])^ / MSecsPerDay;
+          ftTimeStamp:
+            // TSQLTimeStampField 는 값 갱신이 NativeFormat=True 로 직접 — 버퍼는 TSQLTimeStamp
+            V := SQLTimeStampToDateTime(PSQLTimeStamp(@Buffer[0])^);
+        else
+          V := TimeStampToDateTime(MSecsToTimeStamp(PDouble(@Buffer[0])^));
+        end;
+      tcBoolean:
+        V := PWordBool(@Buffer[0])^;
+    else
+      V := Null;
+    end;
+
+  // 편집 중이면 FEditRow 갱신
+  if FEditActive and (State in [dsEdit, dsInsert]) then
+  begin
+    if Length(FEditRow) <> Length(FSchema) then
+      SetLength(FEditRow, Length(FSchema));
+    FEditRow[LIdx] := V;
+
+    // RTL TDataSet 계약: 필드에 값을 쓰면 Modified 를 세워야 한다. 그래야 CheckBrowseMode 가
+    //   스크롤 시 Post 로 확정한다(미호출 시 Modified=False → Cancel → 편집 조용히 폐기).
+    SetModified(True);
+  end;
+
+  if State in [dsEdit, dsInsert, dsCalcFields] then
+    DataEvent(deFieldChange, NativeInt(Field));
+end;
+
+function TCustomMemoryDataSet.GetBlobFieldBytes(AFieldIdx: Integer): TBytes;
+var
+  V: Variant;
+begin
+  V := GetActiveFieldValue(AFieldIdx);
+
+  // ftMemo/ftWideMemo — 셀은 일반 string variant 로 보관되므로 TWideMemoField 가 기대하는
+  //   인코딩(UTF-16LE)으로 직접 변환한다(VariantToBytes 의 UTF-8 텍스트 폴백과는 다름).
+  if (AFieldIdx >= 0) and (AFieldIdx < Length(FSchema)) and
+     (SchemaTypeClass(FSchema[AFieldIdx].DataType) = tcMemo) then
+  begin
+    Exit(TEncoding.Unicode.GetBytes(VarToStr(V)));
+  end;
+
+  Result := VariantToBytes(V);
+end;
+
+procedure TCustomMemoryDataSet.SetBlobFieldBytes(AFieldIdx: Integer; const ABytes: TBytes);
+begin
+  if (AFieldIdx < 0) or (AFieldIdx >= Length(FSchema)) then
+  begin
+    Exit;
+  end;
+
+  if FEditActive and (State in [dsEdit, dsInsert]) then
+  begin
+    if Length(FEditRow) <> Length(FSchema) then
+      SetLength(FEditRow, Length(FSchema));
+
+    if SchemaTypeClass(FSchema[AFieldIdx].DataType) = tcMemo then
+      FEditRow[AFieldIdx] := TEncoding.Unicode.GetString(ABytes)
+    else
+      FEditRow[AFieldIdx] := BytesToVariant(ABytes);
+
+    SetModified(True);
+  end;
+end;
+
+function TCustomMemoryDataSet.CreateBlobStream(Field: TField; Mode: TBlobStreamMode): TStream;
+begin
+  Result := TMemoryBlobStream.Create(Self, SchemaFieldIndex(Field), Mode);
+end;
+
+{$ENDREGION}
+
+{$REGION 'Edit / Delta'}
+
+procedure TCustomMemoryDataSet.SnapshotOriginalIfFirst(ARawRowIdx: Integer);
+var
+  LStatus: TRowUpdateStatus;
+begin
+  if not FLogChanges then
+  begin
+    Exit;   // 추적 중단 — 스냅샷 불필요(모든 호출처 일괄 게이트)
+  end;
+
+  if FOriginal.ContainsKey(ARawRowIdx) then
+  begin
+    Exit;
+  end;
+
+  LStatus := FRowStatus[ARawRowIdx];
+  if LStatus = susInserted then
+  begin
+    Exit;  // 신규 행은 스냅샷 불필요
+  end;
+
+  FOriginal.Add(ARawRowIdx, FStore.ExtractRow(ARawRowIdx));
+end;
+
+procedure TCustomMemoryDataSet.JournalAppend(AKind: TRowChangeKind; ARawRowIdx: Integer;
+  APrevStatus: TRowUpdateStatus; const ABefore: TMemoryRow);
+var
+  LEntry: TChangeEntry;
+begin
+  if not FLogChanges then
+  begin
+    Exit;
+  end;
+
+  LEntry.Seq := NextSeqValue;   // F2: 클론이면 원본 카운터 라우팅(원본/클론 교차 편집 시 Seq 중복 방지)
+  LEntry.RawRowIdx := ARawRowIdx;
+  LEntry.Kind := AKind;
+  LEntry.PrevStatus := APrevStatus;
+  if Length(ABefore) > 0 then
+  begin
+    SetLength(LEntry.BeforeValues, Length(ABefore));
+    for var I := 0 to High(ABefore) do
+    begin
+      LEntry.BeforeValues[I] := ABefore[I];
+    end;
+  end
+  else
+  begin
+    LEntry.BeforeValues := nil;
+  end;
+
+  FJournal.Add(LEntry);
+end;
+
+procedure TCustomMemoryDataSet.DoImmediateFlush(AKind: TRowChangeKind; ARawRowIdx: Integer;
+  const AOldRow: TMemoryRow; var ANewRow: TMemoryRow);
+begin
+  // 기본은 no-op — write-through 없이 순수 메모리 동작. TQuery 즉시 모드가 override 한다.
+end;
+
+procedure TCustomMemoryDataSet.InternalEdit;
+var
+  LRawIdx: Integer;
+begin
+  inherited;
+  if (FCurrentRecord >= 0) and (FCurrentRecord < FVisible.Count) and
+     (FRowStatus[FVisible[FCurrentRecord]] = susDeleted) then
+  begin
+    raise EDatabaseError.Create(SRes(@SDeletedRowNotEditable));
+  end;
+
+  if (FCurrentRecord < 0) or (FCurrentRecord >= FVisible.Count) then
+  begin
+    Exit;
+  end;
+
+  LRawIdx := FVisible[FCurrentRecord];
+  SnapshotOriginalIfFirst(LRawIdx);
+
+  // FEditRow 초기화 — 현재 값으로
+  FEditRow := FStore.ExtractRow(LRawIdx);
+  FEditActive := True;
+end;
+
+procedure TCustomMemoryDataSet.InternalInsert;
+begin
+  inherited;
+
+  // 핫패스 — MakeDefaultRow(행마다 SetLength 신규 할당) 대신 인스턴스 보유 버퍼(FEditRow)를
+  //   재사용한다. InternalPost/InternalCancel 이 더 이상 FEditRow 를 nil 로 비우지 않으므로
+  //   (아래 참조) 길이가 이미 스키마와 같으면 재할당 없이 셀만 Null 로 클리어한다. 스키마 변경
+  //   직후 등 길이가 다를 때만(최초 1회 포함) 재할당한다. FEditRow 는 FEditActive 가드 없이는
+  //   어디서도 읽지 않으므로(전 소비처 확인됨) 이전 편집 잔여값이 남아 있어도 관찰되지 않는다.
+  if Length(FEditRow) <> Length(FSchema) then
+  begin
+    SetLength(FEditRow, Length(FSchema));
+  end;
+
+  for var I := 0 to High(FEditRow) do
+  begin
+    FEditRow[I] := Null;
+  end;
+
+  FEditActive := True;
+end;
+
+procedure TCustomMemoryDataSet.DoOnNewRecord;
+begin
+  { 늘 비운다 — AddRecord 가 예외로 끝나면 Cancel 을 거치지 않아 FEditActive 가 켜진 채 남고 옛 값이 섞인다.
+    일반 Insert 는 InternalInsert 가 막 비운 뒤라 같은 결과다. }
+  if State = dsInsert then
+  begin
+    if Length(FEditRow) <> Length(FSchema) then
+    begin
+      SetLength(FEditRow, Length(FSchema));
+    end;
+
+    for var I := 0 to High(FEditRow) do
+    begin
+      FEditRow[I] := Null;
+    end;
+
+    FEditActive := True;
+  end;
+
+  inherited;
+end;
+
+procedure TCustomMemoryDataSet.InternalAddRecord(Buffer: TRecBuf; Append: Boolean);
+begin
+  { AddRecord 는 State = dsInsert 로 두고 부른다 — 일반 Post 와 같은 길로 넣는다(이 데이터셋의 Insert 도 끝에 붙인다). }
+  InternalPost;
+end;
+
+procedure TCustomMemoryDataSet.InternalPost;
+var
+  LRawIdx: Integer;
+  LCopy: TMemoryRow;
+begin
+  LockData;
+  try
+    case State of
+      dsInsert:
+        begin
+          SetLength(LCopy, Length(FSchema));
+          for var I := 0 to High(LCopy) do
+            LCopy[I] := FEditRow[I];
+          ApplyAutoInc(LCopy);
+          // 엔진 반영 직전 write-through 훅 — 실패 시 예외가 전파되어 삽입이 중단된다.
+          DoImmediateFlush(ckInsert, -1, nil, LCopy);
+          FStore.AppendRow(LCopy);
+          if FLogChanges then
+          begin
+            FRowStatus.Add(susInserted);
+            JournalAppend(ckInsert, FStore.RowCount - 1, susUnmodified, nil);
+          end
+          else
+          begin
+            FRowStatus.Add(susUnmodified);
+          end;
+          RebuildVisibleAfterAppend(FStore.RowCount - 1);
+        end;
+      dsEdit:
+        begin
+          if (FCurrentRecord < 0) or (FCurrentRecord >= FVisible.Count) then
+          begin
+            Exit;
+          end;
+
+          LRawIdx := FVisible[FCurrentRecord];
+          // FEditRow → FStore[idx]
+          SetLength(LCopy, Length(FSchema));
+          for var I := 0 to High(LCopy) do
+            LCopy[I] := FEditRow[I];
+
+          // 엔진 반영 직전 write-through 훅 — 실패 시 예외가 전파되어 수정이 중단된다.
+          var LOldRow := FStore.ExtractRow(LRawIdx);
+          DoImmediateFlush(ckModify, LRawIdx, LOldRow, LCopy);
+
+          if FLogChanges then
+          begin
+            var LPrevStatus := FRowStatus[LRawIdx];
+            FStore.SetRow(LRawIdx, LCopy);
+            if LPrevStatus = susUnmodified then
+              FRowStatus[LRawIdx] := susModified;
+            JournalAppend(ckModify, LRawIdx, LPrevStatus, LOldRow);
+          end
+          else
+          begin
+            FStore.SetRow(LRawIdx, LCopy);
+          end;
+          // Inserted/Modified 는 유지
+
+          // 정렬/필터/마스터필터/Range 활성 시 위치 재계산 + 커서가 행을 따라감
+          //   (FMasterFilterActive/FRangeActive 누락 시 편집으로 매칭 밖이 된 행이 뷰에 잔존)
+          if (Length(FSortKeys) > 0) or Filtered or (FStatusFilter <> [])
+             or FMasterFilterActive or FRangeActive then
+          begin
+            RebuildView;
+            var LPos := FVisible.IndexOf(LRawIdx);
+            if LPos >= 0 then
+            begin
+              FCurrentRecord := LPos;
+            end
+            else
+            if FCurrentRecord >= FVisible.Count then
+            begin
+              FCurrentRecord := FVisible.Count - 1;
+            end;
+          end;
+        end;
+    end;
+    NotifyClones;   // 공유 데이터 코어 편집 전파(Insert/Edit) — 원본/클론이 없으면 no-op
+
+    // 편집 상태 정리는 RecalcAggregates 예외 여부와 무관하게 반드시 실행한다 — 데이터(FStore)는
+    //   이미 커밋됐으므로, 뒤이은 RecalcAggregates 가 예외를 던져도(예: FieldName 오타) FEditActive/
+    //   FEditRow 가 dsEdit/dsInsert 상태로 잔존해 Cancel 도 롤백 못 하는 계약 파손을 막는다.
+    //   집계 예외 자체는 아래에서 그대로 전파(사용자가 원인 인지).
+    // 주의: FEditRow 는 더 이상 여기서 nil 로 비우지 않는다 — 다음 InternalInsert 가 버퍼 인스턴스를
+    //   재사용한다(FEditActive=False 인 동안은 어디서도 FEditRow 를 읽지 않음, 전 소비처 확인됨).
+    FEditActive := False;
+    if FAggregatesActive then
+    begin
+      RecalcAggregates;   // dsInsert fast-path(RebuildVisibleAfterAppend)는 RebuildView 를 안 탈 수 있어 직접 배선
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.InternalCancel;
+var
+  LRawIdx: Integer;
+begin
+  // 첫 편집(Edit)이 Post 없이 취소된 경우 — InternalEdit 가 선제로 떠둔 스냅샷을 철회한다.
+  //   행 상태가 여전히 susUnmodified 라는 것은 이번 Edit 가 그 행의 최초 변경 시도였다는 뜻
+  //   (이미 susModified/susDeleted 면 스냅샷은 선행 변경의 원본이므로 유지).
+  //   철회하지 않으면 스키마 변경(AddField/DeleteField) 후 stale 스냅샷이 CancelUpdates 에서
+  //   구 스키마 모양 배열을 복원해 행 형상 불변식을 깨뜨린다.
+  if FEditActive and (State = dsEdit) and
+     (FCurrentRecord >= 0) and (FCurrentRecord < FVisible.Count) then
+  begin
+    LRawIdx := FVisible[FCurrentRecord];
+    if FRowStatus[LRawIdx] = susUnmodified then
+    begin
+      FOriginal.Remove(LRawIdx);
+    end;
+  end;
+
+  // 주의: FEditRow 는 더 이상 여기서 nil 로 비우지 않는다(InternalPost 와 동일 이유 — 재사용 버퍼).
+  FEditActive := False;
+  inherited;
+end;
+
+procedure TCustomMemoryDataSet.InternalDelete;
+var
+  LRawIdx: Integer;
+begin
+  LockData;
+  try
+    if (FCurrentRecord >= 0) and (FCurrentRecord < FVisible.Count) and
+       (FRowStatus[FVisible[FCurrentRecord]] = susDeleted) then
+    begin
+      raise EDatabaseError.Create(SRes(@SDeletedRowNotEditable));
+    end;
+
+    if (FCurrentRecord < 0) or (FCurrentRecord >= FVisible.Count) then
+    begin
+      Exit;
+    end;
+
+    LRawIdx := FVisible[FCurrentRecord];
+
+    // 엔진 반영 직전 write-through 훅 — 실패 시 예외가 전파되어 삭제가 중단된다.
+    //   var 파라미터 요구로 nil 행을 지역 변수로 넘긴다(ckDelete 는 새 값 없음).
+    var LNilRow: TMemoryRow := nil;
+    DoImmediateFlush(ckDelete, LRawIdx, FStore.ExtractRow(LRawIdx), LNilRow);
+
+    if not FLogChanges then
+    begin
+      // 추적 없음 — 물리 제거. raw index 가 전부 시프트되므로 표시 매핑 전체 재구성.
+      FStore.DeleteRow(LRawIdx);
+      FRowStatus.Delete(LRawIdx);
+      RebuildView;
+      if FCurrentRecord >= FVisible.Count then
+      begin
+        FCurrentRecord := FVisible.Count - 1;
+      end;
+
+      NotifyClones;   // 공유 데이터 코어 편집 전파(물리 삭제) — 원본/클론이 없으면 no-op
+      if FAggregatesActive then
+      begin
+        RecalcAggregates;
+      end;
+      Exit;
+    end;
+
+    JournalAppend(ckDelete, LRawIdx, FRowStatus[LRawIdx], FStore.ExtractRow(LRawIdx));
+
+    if FRowStatus[LRawIdx] = susInserted then
+    begin
+      // 갓 삽입한 행을 다시 삭제 = insert→delete phantom. susDeleted 로 마킹하되 원본 스냅샷은
+      //   없으므로(FOriginal 미보유) IsCountedChange 가 델타/ChangeCount 에서 완전 제외한다.
+      //   (susDeleted 로 두면 MergeChangeLog/CancelUpdates 가 물리 제거로 안전하게 정리한다.)
+      FRowStatus[LRawIdx] := susDeleted;
+      FOriginal.Remove(LRawIdx);
+    end
+    else
+    begin
+      SnapshotOriginalIfFirst(LRawIdx);
+      FRowStatus[LRawIdx] := susDeleted;
+    end;
+
+    if susDeleted in FStatusFilter then
+    begin
+      RebuildView;   // 삭제행 유지 표시
+    end
+    else
+    begin
+      FVisible.Delete(FCurrentRecord);
+    end;
+
+    if FCurrentRecord >= FVisible.Count then
+      FCurrentRecord := FVisible.Count - 1;
+
+    NotifyClones;   // 공유 데이터 코어 편집 전파(논리 삭제) — 원본/클론이 없으면 no-op
+    if FAggregatesActive then
+    begin
+      RecalcAggregates;   // susDeleted 유지 표시가 아니면 FVisible.Delete 만 일어나 RebuildView 를 안 탐
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+function TCustomMemoryDataSet.IsCountedChange(ARawRowIdx: Integer): Boolean;
+begin
+  case FRowStatus[ARawRowIdx] of
+    susUnmodified:
+      Result := False;
+    susDeleted:
+      // 원본 스냅샷이 없는 삭제 = insert→delete phantom(같은 세션 내 삽입 후 삭제).
+      //   DB 에 반영할 것이 없으므로(그리고 OriginalValues=nil 이라 델타 조립 시 AV) 제외.
+      Result := FOriginal.ContainsKey(ARawRowIdx);
+  else
+    Result := True;   // susModified / susInserted
+  end;
+end;
+
+function TCustomMemoryDataSet.Aggregate(AKind: TAggregateKind; const AFieldName: string): Variant;
+begin
+  var LIdx := FindFieldIndex(AFieldName);
+  if LIdx < 0 then
+  begin
+    raise EDatabaseError.Create(SRes(@SAggregateFieldNotFound, [AFieldName]));
+  end;
+
+  Result := ComputeAggregateOverRows(AKind, LIdx, FVisible);
+end;
+
+// Aggregate()(전체 FVisible)와 RecalcAggregates(그룹 분할된 부분집합, ARawIndices=그룹 raw 행 목록)
+//   가 공유하는 단일 계산 원천 — 지정한 raw 행 집합 1건에 대한 스칼라 집계를 계산한다.
+function TCustomMemoryDataSet.ComputeAggregateOverRows(AKind: TAggregateKind; AFieldIdx: Integer;
+  ARawIndices: TList<Integer>): Variant;
+begin
+  var LTypeClass := SchemaTypeClass(FSchema[AFieldIdx].DataType);
+
+  // 중첩 데이터셋 필드는 집계 대상이 될 수 없다(비교/수치 변환 불가) — Aggregate()/RecalcAggregates
+  //   공용 단일 계산 지점이므로 여기 한 곳에서만 막으면 두 호출 경로 모두 보호된다.
+  if LTypeClass = tcDataSet then
+  begin
+    raise EDatabaseError.Create(SRes(@SNestedDataSetFieldNotAggregatable, [FSchema[AFieldIdx].Name]));
+  end;
+
+  var LCount := 0;                  // non-null 개수
+  var LAll := ARawIndices.Count;    // 대상 행 수(NULL 포함)
+  var LSum: Double := 0;
+  var LMin: Variant := Null;
+  var LMax: Variant := Null;
+  // 수치 타입클래스(tcInteger/tcFloat/tcCurrency/tcDateTime/tcBoolean)의 Min/Max 갱신 판정은 typed
+  //   Double 비교로 한다(LMin/LMax 와 평행 캐시) — 매 행 Variant 박싱 없이 판정하고, 실제 갱신될
+  //   때만 typed 게터 결과를 Variant 화해 LMin/LMax 에 담는다(GetCellVariant 와 동일한 서브타입 —
+  //   varInt64/varDouble/varCurrency/varDate/varBoolean — 를 보존).
+  var LMinNum: Double := 0;
+  var LMaxNum: Double := 0;
+
+  for var I := 0 to ARawIndices.Count - 1 do
+  begin
+    var LRawIdx := ARawIndices[I];
+    if FStore.IsNull(LRawIdx, AFieldIdx) then
+    begin
+      Continue;
+    end;
+
+    Inc(LCount);
+
+    case LTypeClass of
+      tcBcd:
+        begin
+          // tcBcd(ftFmtBcd) — 문자열 사전식 비교('9.5' > '10.25' 오값) 방지: BcdCompare 수치 비교.
+          //   원본 로직 그대로(typed 소스만 GetStr 로 교체) — 파싱 실패 시 Min/Max 갱신 스킵(원본과 동형).
+          var LStr := FStore.GetStr(LRawIdx, AFieldIdx);
+          var LBcdVal: TBcd;
+          var LBcdOk := TryStrToBcd(LStr, LBcdVal, TFormatSettings.Invariant);
+          if (AKind in [akSum, akAvg]) and LBcdOk then
+          begin
+            LSum := LSum + BcdToDouble(LBcdVal);
+          end;
+
+          if VarIsNull(LMin) then
+          begin
+            LMin := LStr;
+          end
+          else
+          begin
+            var LBcdMin: TBcd;
+            if LBcdOk and TryStrToBcd(VarToStr(LMin), LBcdMin, TFormatSettings.Invariant) and
+               (BcdCompare(LBcdVal, LBcdMin) < 0) then
+            begin
+              LMin := LStr;
+            end;
+          end;
+
+          if VarIsNull(LMax) then
+          begin
+            LMax := LStr;
+          end
+          else
+          begin
+            var LBcdMax: TBcd;
+            if LBcdOk and TryStrToBcd(VarToStr(LMax), LBcdMax, TFormatSettings.Invariant) and
+               (BcdCompare(LBcdVal, LBcdMax) > 0) then
+            begin
+              LMax := LStr;
+            end;
+          end;
+        end;
+      tcString, tcMemo:
+        begin
+          // Sort(CompareSortCells)/Range(CompareCellToValue) 와 동일한 AnsiCompareStr 규칙으로
+          //   통일한다(원본은 Variant `<`/`>` — 단순 사전순 비교는 결과 동치, 나머지는 3개 비교
+          //   경로가 동일 함수를 쓰도록 일관성을 맞춘다).
+          var LStr := FStore.GetStr(LRawIdx, AFieldIdx);
+          if VarIsNull(LMin) or (AnsiCompareStr(LStr, VarToStr(LMin)) < 0) then
+          begin
+            LMin := LStr;
+          end;
+
+          if VarIsNull(LMax) or (AnsiCompareStr(LStr, VarToStr(LMax)) > 0) then
+          begin
+            LMax := LStr;
+          end;
+        end;
+      tcInteger, tcFloat, tcCurrency, tcDateTime, tcBoolean:
+        begin
+          var LNum: Double;
+          case LTypeClass of
+            tcInteger:
+              LNum := FStore.GetInt(LRawIdx, AFieldIdx);
+            tcFloat, tcDateTime:
+              LNum := FStore.GetFloat(LRawIdx, AFieldIdx);
+            tcCurrency:
+              LNum := FStore.GetCurrency(LRawIdx, AFieldIdx);
+          else
+            LNum := Ord(FStore.GetBool(LRawIdx, AFieldIdx));   // tcBoolean
+          end;
+
+          if AKind in [akSum, akAvg] then
+          begin
+            LSum := LSum + LNum;
+          end;
+
+          if VarIsNull(LMin) or (LNum < LMinNum) then
+          begin
+            LMinNum := LNum;
+            case LTypeClass of
+              tcInteger:
+                LMin := FStore.GetInt(LRawIdx, AFieldIdx);
+              tcFloat:
+                LMin := FStore.GetFloat(LRawIdx, AFieldIdx);
+              tcDateTime:
+                LMin := TDateTime(FStore.GetFloat(LRawIdx, AFieldIdx));
+              tcCurrency:
+                LMin := FStore.GetCurrency(LRawIdx, AFieldIdx);
+            else
+              LMin := FStore.GetBool(LRawIdx, AFieldIdx);
+            end;
+          end;
+
+          if VarIsNull(LMax) or (LNum > LMaxNum) then
+          begin
+            LMaxNum := LNum;
+            case LTypeClass of
+              tcInteger:
+                LMax := FStore.GetInt(LRawIdx, AFieldIdx);
+              tcFloat:
+                LMax := FStore.GetFloat(LRawIdx, AFieldIdx);
+              tcDateTime:
+                LMax := TDateTime(FStore.GetFloat(LRawIdx, AFieldIdx));
+              tcCurrency:
+                LMax := FStore.GetCurrency(LRawIdx, AFieldIdx);
+            else
+              LMax := FStore.GetBool(LRawIdx, AFieldIdx);
+            end;
+          end;
+        end;
+    else
+      ;   // tcBlob/tcUnsupported — 원본도 실질적으로 미지원(Sum/Min/Max 대상 아님), 스킵
+    end;
+  end;
+
+  case AKind of
+    akSum:
+      begin
+        if LCount = 0 then
+        begin
+          Result := Null;
+        end
+        else
+        begin
+          // 필드 타입에 맞춰 반환 타입을 보존한다 — 정수 필드는 Int64(반올림 오차 없음),
+          //   Currency 필드는 Currency, 그 외는 Double.
+          case LTypeClass of
+            tcInteger:
+              Result := Round(LSum);
+            tcCurrency:
+              Result := Currency(LSum);
+          else
+            Result := LSum;
+          end;
+        end;
+      end;
+    akCount:
+      begin
+        Result := LCount;
+      end;
+    akCountAll:
+      begin
+        Result := LAll;
+      end;
+    akAvg:
+      begin
+        if LCount = 0 then
+        begin
+          Result := Null;
+        end
+        else
+        begin
+          Result := LSum / LCount;
+        end;
+      end;
+    akMin:
+      begin
+        Result := LMin;
+      end;
+    akMax:
+      begin
+        Result := LMax;
+      end;
+  end;
+end;
+
+// N>0 그룹 집계용 그룹키 결합 — FSortKeys 선두 ALevel 개 키의 값을 CellToText 로 직렬화해 이어붙인다.
+//   NULL 셀은 #0(값에 나타나지 않는 제어문자) 마커로 표시하고, 키 사이는 #1 로 구분한다(둘 다
+//   CellToText 결과에 나타나지 않으므로 결합 충돌이 없다).
+function TCustomMemoryDataSet.ActiveSortKeyCount: Integer;
+begin
+  Result := Length(FSortKeys);
+end;
+
+function TCustomMemoryDataSet.BuildGroupKey(ARawRowIdx: Integer; ALevel: Integer): string;
+begin
+  var LSb := TStringBuilder.Create;
+  try
+    // 이중 방어 — 정상 경로(RecalcAggregates)는 호출 전 범위를 확인하지만, ALevel 이 FSortKeys
+    //   길이를 넘는 값으로 들어와도(방어적 클램프) 범위초과 액세스 없이 앞부분만 키로 사용한다.
+    var LLevel := ALevel;
+    if LLevel > Length(FSortKeys) then
+    begin
+      LLevel := Length(FSortKeys);
+    end;
+
+    for var K := 0 to LLevel - 1 do
+    begin
+      if K > 0 then
+      begin
+        LSb.Append(#1);
+      end;
+
+      var LVal := FStore.GetCellVariant(ARawRowIdx, FSortKeys[K].FieldIdx);
+      if VarIsNull(LVal) or VarIsEmpty(LVal) then
+      begin
+        LSb.Append(#0);
+      end
+      else
+      begin
+        LSb.Append(CellToText(FSortKeys[K].FieldIdx, LVal));
+      end;
+    end;
+    Result := LSb.ToString;
+  finally
+    LSb.Free;
+  end;
+end;
+
+// AggregatesActive/RebuildView/편집 커밋 배선의 실계산 지점 — 항목별로 캐시를 비운 뒤
+//   GroupingLevel=0(전체)/N>0(그룹 분할)에 따라 재계산해 각 항목 캐시에 채운다.
+procedure TCustomMemoryDataSet.RecalcAggregates(ARaiseOnLevelExceeded: Boolean);
+begin
+  LockData;
+  try
+    for var I := 0 to FAggregates.Count - 1 do
+    begin
+      var LItem := FAggregates.Items[I];
+      LItem.ClearCache;
+      if not LItem.Active then
+      begin
+        Continue;
+      end;
+
+      var LFieldIdx := FindFieldIndex(LItem.FieldName);
+      if LFieldIdx < 0 then
+      begin
+        raise EDatabaseError.Create(SRes(@SAggregatesFieldNotFound, [LItem.FieldName, LItem.Name]));
+      end;
+
+      if LItem.GroupingLevel = 0 then
+      begin
+        LItem.SetCacheValue('', ComputeAggregateOverRows(LItem.Kind, LFieldIdx, FVisible));
+        Continue;
+      end;
+
+      if LItem.GroupingLevel > Length(FSortKeys) then
+      begin
+        if ARaiseOnLevelExceeded then
+        begin
+          raise EDatabaseError.Create(SRes(@SAggregatesGroupingLevelExceedsSortKeys,
+            [LItem.GroupingLevel, Length(FSortKeys), LItem.Name]));
+        end;
+
+        // 암묵 재계산(RebuildView/편집 커밋 등) 경로 — 캐시는 이미 위에서 ClearCache 됐으므로
+        //   그대로 스킵해 Value=Null 로 수렴시킨다(예외로 호출자를 끊지 않는다).
+        Continue;
+      end;
+
+      var LGroups := TObjectDictionary<string, TList<Integer>>.Create([doOwnsValues]);
+      try
+        for var LRawIdx in FVisible do
+        begin
+          var LKey := BuildGroupKey(LRawIdx, LItem.GroupingLevel);
+          var LList: TList<Integer>;
+          if not LGroups.TryGetValue(LKey, LList) then
+          begin
+            LList := TList<Integer>.Create;
+            LGroups.Add(LKey, LList);
+          end;
+
+          LList.Add(LRawIdx);
+        end;
+
+        for var LPair in LGroups do
+        begin
+          LItem.SetCacheValue(LPair.Key, ComputeAggregateOverRows(LItem.Kind, LFieldIdx, LPair.Value));
+        end;
+      finally
+        LGroups.Free;
+      end;
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SetAggregatesActive(AValue: Boolean);
+begin
+  if FAggregatesActive = AValue then
+  begin
+    Exit;
+  end;
+
+  FAggregatesActive := AValue;
+  if FAggregatesActive then
+  begin
+    RecalcAggregates(True);   // 즉시 1회 계산 — 필드 미존재/GroupingLevel 초과는 여기서 조기 발견(엄격)
+  end
+  else
+  begin
+    for var I := 0 to FAggregates.Count - 1 do
+    begin
+      FAggregates.Items[I].ClearCache;
+    end;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SetAggregates(const AValue: TAggregates);
+begin
+  FAggregates.Assign(AValue);
+end;
+
+function TCustomMemoryDataSet.GetThreadSafe: Boolean;
+begin
+  // 클론은 데이터 코어 속성인 ThreadSafe 를 원본에서 읽는다(원본이 유일한 실제 소유자 — FDataLock 참조 공유와 동형).
+  if (not FOwnsData) and Assigned(FMaster) then
+  begin
+    Result := FMaster.FThreadSafe;
+  end
+  else
+  begin
+    Result := FThreadSafe;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SetThreadSafe(AValue: Boolean);
+begin
+  // 클론의 대입은 원본에 위임한다 — 락은 데이터 코어 전체가 공유하는 단일 자원이므로
+  //   클론이 독자적인 값을 가지면 락 사용 여부가 인스턴스마다 어긋날 수 있다.
+  if (not FOwnsData) and Assigned(FMaster) then
+  begin
+    FMaster.ThreadSafe := AValue;
+    Exit;
+  end;
+
+  FThreadSafe := AValue;
+end;
+
+function TCustomMemoryDataSet.GetStringStorage: TStringStorage;
+begin
+  Result := FStore.StringStorage;
+end;
+
+procedure TCustomMemoryDataSet.SetStringStorage(AValue: TStringStorage);
+begin
+  LockData;
+  try
+    FStore.StringStorage := AValue;   // 행이 있으면 EDatabaseError(TColumnStore.SetStringStorage 참조)
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.TrimExcess;
+begin
+  LockData;
+  try
+    FStore.TrimExcess;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.LockData;
+begin
+  if ThreadSafe then
+  begin
+    FDataLock.Enter;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.UnlockData;
+begin
+  if ThreadSafe then
+  begin
+    FDataLock.Leave;
+  end;
+end;
+
+function TCustomMemoryDataSet.AggregateValue(const AName: string): Variant;
+begin
+  var LItem := FAggregates.FindItem(AName);
+  if not Assigned(LItem) then
+  begin
+    raise EDatabaseError.Create(SRes(@SAggregateValueItemNotFound, [AName]));
+  end;
+
+  Result := LItem.Value;
+end;
+
+function TCustomMemoryDataSet.ChangeCount: Integer;
+begin
+  Result := 0;
+  for var I := 0 to FRowStatus.Count - 1 do
+    if IsCountedChange(I) then
+      Inc(Result);
+end;
+
+function TCustomMemoryDataSet.UpdatesPending: Boolean;
+begin
+  Result := ChangeCount > 0;
+end;
+
+function TCustomMemoryDataSet.CurrentRowStatus: TRowUpdateStatus;
+begin
+  if (FCurrentRecord < 0) or (FCurrentRecord >= FVisible.Count) then
+    Exit(susUnmodified);
+  Result := GetRowStatus(FVisible[FCurrentRecord]);
+end;
+
+function TCustomMemoryDataSet.GetRowStatus(ARawRowIdx: Integer): TRowUpdateStatus;
+begin
+  if (ARawRowIdx < 0) or (ARawRowIdx >= FRowStatus.Count) then
+    Exit(susUnmodified);
+  Result := FRowStatus[ARawRowIdx];
+end;
+
+function TCustomMemoryDataSet.CurrentRawRowIdx: Integer;
+begin
+  if (FCurrentRecord < 0) or (FCurrentRecord >= FVisible.Count) then
+  begin
+    Exit(-1);
+  end;
+
+  Result := FVisible[FCurrentRecord];
+end;
+
+function TCustomMemoryDataSet.NestedDataSet(const AFieldName: string): TMemoryDataSet;
+var
+  LFieldIdx: Integer;
+  LHolder: INestedHolder;
+begin
+  LFieldIdx := FindFieldIndex(AFieldName);
+  if LFieldIdx < 0 then
+  begin
+    raise EDatabaseError.Create(SRes(@SNestedDataSetFieldNotFound, [AFieldName]));
+  end;
+
+  if SchemaTypeClass(FSchema[LFieldIdx].DataType) <> tcDataSet then
+  begin
+    raise EDatabaseError.Create(SRes(@SNestedDataSetFieldNotDataSetType, [AFieldName]));
+  end;
+
+  // 편집 중(dsEdit/dsInsert)이면 FEditRow 를 채운다(GetActiveFieldValue 와 동일한 우선순위) —
+  //   Post 시 정상적으로 FStore 에 반영되고, Cancel 되면 자동 폐기된다. 주의: dsInsert(Post 전) 는
+  //   FCurrentRecord/FVisible 이 아직 새 행을 반영하지 않아 CurrentRawRowIdx 가 -1 일 수 있으므로
+  //   (RebuildVisibleAfterAppend 는 Post 시점에만 실행) 이 분기는 CurrentRawRowIdx 를 전혀 쓰지
+  //   않는다 — 아래 BOF/EOF 가드보다 먼저 검사해야 한다.
+  if FEditActive and (State in [dsEdit, dsInsert]) then
+  begin
+    if Length(FEditRow) <> Length(FSchema) then
+    begin
+      SetLength(FEditRow, Length(FSchema));
+    end;
+
+    if TryGetNestedHolder(FEditRow[LFieldIdx], LHolder) then
+    begin
+      Exit(LHolder.DataSet);
+    end;
+
+    Result := TMemoryDataSet.Create(nil);
+    FEditRow[LFieldIdx] := WrapNestedHolder(Result);
+    SetModified(True);   // RTL 계약 — 필드 값을 썼으니 Modified 를 세워야 Post 로 확정된다.
+    Exit;
+  end;
+
+  var LRawIdx := CurrentRawRowIdx;
+  if LRawIdx < 0 then
+  begin
+    raise EDatabaseError.Create(SRes(@SNestedDataSetNoActiveRow));
+  end;
+
+  // 비편집 — SetRowValues 와 동형으로 구조적 초기화(델타/저널 미기록, LogChanges 와 무관).
+  if TryGetNestedHolder(FStore.GetCellVariant(LRawIdx, LFieldIdx), LHolder) then
+  begin
+    Exit(LHolder.DataSet);
+  end;
+
+  Result := TMemoryDataSet.Create(nil);
+  FStore.SetCellVariant(LRawIdx, LFieldIdx, WrapNestedHolder(Result));
+end;
+
+procedure TCustomMemoryDataSet.SetRowValues(ARawRowIdx: Integer; const AValues: TMemoryRow);
+begin
+  if (ARawRowIdx < 0) or (ARawRowIdx >= FStore.RowCount) then
+  begin
+    raise EDatabaseError.Create(SRes(@SSetRowValuesRawIndexOutOfRange, [ARawRowIdx]));
+  end;
+
+  if Length(AValues) <> Length(FSchema) then
+  begin
+    raise EDatabaseError.Create(SRes(@SSetRowValuesCountMismatch,
+      [Length(AValues), Length(FSchema)]));
+  end;
+
+  FStore.SetRow(ARawRowIdx, AValues);
+
+  if Active then
+  begin
+    Resync([]);
+  end;
+end;
+
+procedure TCustomMemoryDataSet.CancelUpdates;
+var
+  LOrig: TMemoryRow;
+  LToRemoveTail: TList<Integer>;
+begin
+  if Active and (State in [dsEdit, dsInsert]) then
+    Cancel;
+
+  LockData;
+  try
+    LToRemoveTail := TList<Integer>.Create;
+    try
+      for var I := 0 to FRowStatus.Count - 1 do
+      begin
+        case FRowStatus[I] of
+          susModified, susDeleted:
+            if FOriginal.TryGetValue(I, LOrig) and (Length(LOrig) > 0) then
+            begin
+              // 원본 스냅샷이 있으면 복원 (modify / 기존행 delete)
+              FStore.SetRow(I, LOrig);
+            end
+            else
+            if FRowStatus[I] = susDeleted then
+            begin
+              // insert→delete 행: 원본 스냅샷이 없으므로 복원 불가 → 물리 제거
+              LToRemoveTail.Add(I);
+            end;
+          susInserted:
+            LToRemoveTail.Add(I);
+        end;
+      end;
+
+      // Inserted 행들과 insert→delete 행들은 영구 제거
+      // 단순화: 인덱스 큰 것부터 트림
+      LToRemoveTail.Sort(TComparer<Integer>.Construct(
+        function(const L, R: Integer): Integer
+        begin
+          Result := R - L;
+        end));
+      for var Idx in LToRemoveTail do
+      begin
+        FStore.DeleteRow(Idx);
+        FRowStatus.Delete(Idx);
+      end;
+    finally
+      LToRemoveTail.Free;
+    end;
+
+    // 위 루프에서 insert / insert→delete 행은 모두 물리 제거되었으므로
+    // 남은 행들의 status 를 Unmodified 로 리셋
+    for var I := 0 to FRowStatus.Count - 1 do
+      FRowStatus[I] := susUnmodified;
+    FOriginal.Clear;
+    FJournal.Clear;   // 물리 인덱스 이동 뒤 저널의 raw index 참조는 모두 무효
+
+    RebuildView;
+
+    if Active then
+    begin
+      DataEvent(deDataSetChange, 0);
+      Resync([]);
+      First;
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.RevertCurrentRecord;
+var
+  LRawIdx: Integer;
+  LOrig: TMemoryRow;
+begin
+  if Active and (State in [dsEdit, dsInsert]) then
+  begin
+    Cancel;
+    Exit;
+  end;
+
+  if (FCurrentRecord < 0) or (FCurrentRecord >= FVisible.Count) then
+  begin
+    Exit;
+  end;
+
+  LockData;
+  try
+    LRawIdx := FVisible[FCurrentRecord];
+    case FRowStatus[LRawIdx] of
+      susUnmodified: Exit;
+      susModified, susDeleted:
+        if FOriginal.TryGetValue(LRawIdx, LOrig) then
+          FStore.SetRow(LRawIdx, LOrig);
+      susInserted:
+        ; // 단일 inserted revert 미지원 — CancelUpdates 권장
+    end;
+    FRowStatus[LRawIdx] := susUnmodified;
+    FOriginal.Remove(LRawIdx);
+
+    // Revert 된 행의 저널 엔트리 제거 — 남겨두면 Undo/SavePoint 가 이 행을
+    //   스냅샷 없는 susModified 로 재생해 델타 정합이 깨진다.
+    //   (ckModify/ckDelete 만 해당 — 물리 인덱스를 건드리지 않으므로 중간 삭제 안전)
+    for var I := FJournal.Count - 1 downto 0 do
+    begin
+      if FJournal[I].RawRowIdx = LRawIdx then
+      begin
+        FJournal.Delete(I);
+      end;
+    end;
+
+    RebuildView;
+    if Active then
+    begin
+      DataEvent(deDataSetChange, 0);
+      Resync([]);
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.MergeChangeLog;
+begin
+  LockData;
+  try
+    // susDeleted 행은 물리적으로 제거 (raw 인덱스가 앞으로 당겨진다).
+    for var I := FRowStatus.Count - 1 downto 0 do
+      if FRowStatus[I] = susDeleted then
+      begin
+        FStore.DeleteRow(I);
+        FRowStatus.Delete(I);
+      end;
+    // 남은 행은 모두 Unmodified
+    for var I := 0 to FRowStatus.Count - 1 do
+      FRowStatus[I] := susUnmodified;
+    FOriginal.Clear;
+    FJournal.Clear;   // 물리 인덱스 이동 뒤 저널의 raw index 참조는 모두 무효
+    RebuildView;
+
+    // 물리 삭제로 raw 인덱스가 시프트됐고 record buffer 의 북마크/현재 위치가 스테일해진다.
+    //   현재 레코드를 유효 범위로 클램프하고 Resync 로 커서·컨트롤을 재동기화한다(그리드 오점프 방지).
+    if FCurrentRecord >= FVisible.Count then
+      FCurrentRecord := FVisible.Count - 1;
+
+    if Active then
+    begin
+      DataEvent(deDataSetChange, 0);
+      Resync([]);
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SetLogChanges(AValue: Boolean);
+begin
+  if FLogChanges = AValue then
+  begin
+    Exit;
+  end;
+
+  if not AValue then
+  begin
+    // 해제 = 현재 상태를 새 기준점으로 커밋(삭제행 물리 정리 포함) 후 추적 중단
+    MergeChangeLog;
+  end;
+
+  FLogChanges := AValue;
+end;
+
+function TCustomMemoryDataSet.CanClearStore: Boolean;
+begin
+  Result := FOwnsData and (FClones.Count = 0);
+end;
+
+procedure TCustomMemoryDataSet.SetLogChangesKeepingLog(AValue: Boolean);
+begin
+  FLogChanges := AValue;
+end;
+
+procedure TCustomMemoryDataSet.SetStatusFilter(AValue: TRowUpdateStatusSet);
+begin
+  if FStatusFilter = AValue then
+  begin
+    Exit;
+  end;
+
+  if Active and (State in [dsEdit, dsInsert]) then
+  begin
+    Cancel;
+  end;
+
+  FStatusFilter := AValue;
+  RebuildView;
+  if Active then
+  begin
+    DataEvent(deDataSetChange, 0);
+    Resync([]);
+    First;
+  end;
+end;
+
+function TCustomMemoryDataSet.BuildDelta: TDeltaRecords;
+
+  function NamesArr: TArray<string>;
+  begin
+    SetLength(Result, Length(FSchema));
+    for var I := 0 to High(FSchema) do
+      Result[I] := FSchema[I].Name;
+  end;
+
+  function CopyRow(const ARow: TMemoryRow): TArray<Variant>;
+  begin
+    SetLength(Result, Length(ARow));
+    for var I := 0 to High(ARow) do
+      Result[I] := ARow[I];
+  end;
+
+var
+  LCount: Integer;
+  LOut: Integer;
+  LOrig: TMemoryRow;
+  LNames: TArray<string>;
+begin
+  LockData;
+  try
+    LCount := ChangeCount;
+    SetLength(Result, LCount);
+    LNames := NamesArr;
+    LOut := 0;
+    for var I := 0 to FRowStatus.Count - 1 do
+    begin
+      if not IsCountedChange(I) then
+      begin
+        Continue;   // unmodified + insert→delete phantom 제외
+      end;
+
+      Result[LOut].RawRowIdx := I;
+      Result[LOut].Status := FRowStatus[I];
+      Result[LOut].FieldNames := LNames;
+      if FOriginal.TryGetValue(I, LOrig) then
+        Result[LOut].OriginalValues := CopyRow(LOrig);
+      if FRowStatus[I] <> susDeleted then
+        Result[LOut].CurrentValues := CopyRow(FStore.ExtractRow(I));
+      Inc(LOut);
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+function TCustomMemoryDataSet.GetSavePoint: Int64;
+begin
+  // 마지막 저널 Seq (비어 있으면 0 — "모든 변경 이전" 지점)
+  Result := 0;
+  if FJournal.Count > 0 then
+  begin
+    Result := FJournal[FJournal.Count - 1].Seq;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.RollbackEntry(const AEntry: TChangeEntry);
+begin
+  case AEntry.Kind of
+    ckModify:
+      begin
+        FStore.SetRow(AEntry.RawRowIdx, AEntry.BeforeValues);
+        FRowStatus[AEntry.RawRowIdx] := AEntry.PrevStatus;
+        if AEntry.PrevStatus = susUnmodified then
+        begin
+          FOriginal.Remove(AEntry.RawRowIdx);   // 첫 변경이었음 — 스냅샷 철회
+        end;
+      end;
+    ckInsert:
+      begin
+        // 삽입은 항상 말미 append — 역순 undo 에선 반드시 현재 tail (불변식, Assert 로 방어)
+        Assert(AEntry.RawRowIdx = FStore.RowCount - 1, '저널 불변식: insert 롤백은 tail 이어야 함');
+        FStore.DeleteRow(AEntry.RawRowIdx);
+        FRowStatus.Delete(AEntry.RawRowIdx);
+        FOriginal.Remove(AEntry.RawRowIdx);
+      end;
+    ckDelete:
+      begin
+        // 행 데이터는 삭제 시 보존되어 있음 — 상태만 복원 (BeforeValues 는 방어적 복원)
+        FStore.SetRow(AEntry.RawRowIdx, AEntry.BeforeValues);
+        FRowStatus[AEntry.RawRowIdx] := AEntry.PrevStatus;
+        if AEntry.PrevStatus = susUnmodified then
+        begin
+          FOriginal.Remove(AEntry.RawRowIdx);
+        end;
+      end;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SetSavePoint(AValue: Int64);
+begin
+  if Active and (State in [dsEdit, dsInsert]) then
+  begin
+    Cancel;
+  end;
+
+  LockData;
+  try
+    if AValue > GetSavePoint then
+    begin
+      raise EDatabaseError.Create(SRes(@SSavePointInvalidFuture, [AValue, GetSavePoint]));
+    end;
+
+    if (AValue > 0) and ((FJournal.Count = 0) or (AValue < FJournal[0].Seq - 1)) then
+    begin
+      // 이 지점의 엔트리들이 Merge/Cancel 로 이미 정리됨
+      raise EDatabaseError.Create(SRes(@SSavePointInvalidatedByJournal, [AValue]));
+    end;
+
+    for var I := FJournal.Count - 1 downto 0 do
+    begin
+      if FJournal[I].Seq <= AValue then
+      begin
+        Break;
+      end;
+
+      RollbackEntry(FJournal[I]);
+      FJournal.Delete(I);
+    end;
+
+    RebuildView;
+    if Active then
+    begin
+      DataEvent(deDataSetChange, 0);
+      Resync([]);
+      First;
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.UndoLastChange(AFollowChange: Boolean);
+var
+  LRawIdx: Integer;
+begin
+  if Active and (State in [dsEdit, dsInsert]) then
+  begin
+    Cancel;
+  end;
+
+  LockData;
+  try
+    if FJournal.Count = 0 then
+    begin
+      Exit;   // TClientDataSet 관례 — 빈 저널 undo 는 no-op(락 하에서 재확인 — TOCTOU 방지)
+    end;
+
+    LRawIdx := FJournal[FJournal.Count - 1].RawRowIdx;
+    RollbackEntry(FJournal[FJournal.Count - 1]);
+    FJournal.Delete(FJournal.Count - 1);
+
+    RebuildView;
+    if Active then
+    begin
+      DataEvent(deDataSetChange, 0);
+      Resync([]);
+      if AFollowChange then
+      begin
+        var LPos := FVisible.IndexOf(LRawIdx);
+        if LPos >= 0 then
+        begin
+          RecNo := LPos + 1;
+        end
+        else
+        begin
+          First;
+        end;
+      end
+      else
+      begin
+        First;
+      end;
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.ApplyAutoInc(var ARow: TMemoryRow);
+begin
+  for var I := 0 to High(FSchema) do
+  begin
+    if FSchema[I].DataType <> ftAutoInc then
+    begin
+      Continue;
+    end;
+
+    if not (VarIsNull(ARow[I]) or VarIsEmpty(ARow[I])) then
+    begin
+      Continue;   // 명시값 존중
+    end;
+
+    ARow[I] := NextAutoIncValue;   // F2: 클론이면 원본 카운터 라우팅(원본/클론 교차 Insert 시 채번 중복 방지)
+  end;
+end;
+
+// F2 헬퍼 — 클론(FOwnsData=False & Assigned(FMaster))이면 원본 저널 Seq 카운터를 증가·반환하고,
+//   원본이면 자기 것을 증가·반환한다. AttachSharedData 는 더 이상 FNextSeq 값을 복사하지 않으므로
+//   클론의 편집도 항상 이 경로로 원본 카운터에 직접 반영된다(발산 원천 차단).
+function TCustomMemoryDataSet.NextSeqValue: Int64;
+begin
+  if (not FOwnsData) and Assigned(FMaster) then
+  begin
+    Result := FMaster.NextSeqValue;
+    Exit;
+  end;
+
+  Result := FNextSeq;
+  Inc(FNextSeq);
+end;
+
+// F2 헬퍼 — NextSeqValue 와 동일한 라우팅 규율(클론→원본). AttachSharedData 가 더 이상
+//   FAutoIncNext 값을 복사하지 않으므로 클론의 Insert 채번도 항상 원본 카운터를 직접 갱신한다.
+function TCustomMemoryDataSet.NextAutoIncValue: Int64;
+begin
+  if (not FOwnsData) and Assigned(FMaster) then
+  begin
+    Result := FMaster.NextAutoIncValue;
+    Exit;
+  end;
+
+  if FAutoIncNext = 0 then
+  begin
+    FAutoIncNext := FAutoIncStart;
+  end;
+
+  Result := FAutoIncNext;
+  FAutoIncNext := FAutoIncNext + FAutoIncStep;
+end;
+
+procedure TCustomMemoryDataSet.AdvanceAutoIncFromLoadedRows;
+begin
+  for var I := 0 to High(FSchema) do
+  begin
+    if FSchema[I].DataType <> ftAutoInc then
+    begin
+      Continue;
+    end;
+
+    var LHasValue := False;
+    var LMaxId: Int64 := 0;
+    for var R := 0 to FStore.RowCount - 1 do
+    begin
+      if FStore.IsNull(R, I) then
+      begin
+        Continue;
+      end;
+
+      var LValue: Int64 := FStore.GetInt(R, I);
+      if (not LHasValue) or (LValue > LMaxId) then
+      begin
+        LMaxId := LValue;
+        LHasValue := True;
+      end;
+    end;
+
+    if LHasValue and (LMaxId >= FAutoIncNext) then
+    begin
+      FAutoIncNext := LMaxId + FAutoIncStep;
+    end;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.InternalAddField(const AName: string; ADataType: TFieldType; ASize: Integer);
+var
+  LWasActive: Boolean;
+begin
+  LockData;
+  try
+    if not FOwnsData then
+    begin
+      raise EDatabaseError.Create(SRes(@SCloneStructureChangeNotAllowedAddField));
+    end;
+
+    if FClones.Count > 0 then
+    begin
+      raise EDatabaseError.Create(SRes(@SCloneExistsStructureChangeBlockedAddField));
+    end;
+
+    if State in [dsEdit, dsInsert] then
+    begin
+      raise EDatabaseError.Create(SRes(@SSchemaChangeNotAllowedWhileEditing));
+    end;
+
+    if (ChangeCount > 0) or (FJournal.Count > 0) then
+    begin
+      raise EDatabaseError.Create(SRes(@SSchemaChangeBlockedByPendingChanges));
+    end;
+
+    if FindFieldIndex(AName) >= 0 then
+    begin
+      raise EDatabaseError.Create(SRes(@SFieldAlreadyExists, [AName]));
+    end;
+
+    if SchemaTypeClass(ADataType) = tcUnsupported then
+    begin
+      raise EDatabaseError.Create(SRes(@SUnsupportedFieldTypeForField, [AName]));
+    end;
+
+    LWasActive := Active;
+    if LWasActive then
+    begin
+      Close;   // 행 데이터는 Close 에도 유지됨
+    end;
+
+    SetLength(FSchema, Length(FSchema) + 1);
+    FSchema[High(FSchema)] := TMemoryFieldDef.Make(AName, ADataType, ASize);
+    FStore.Rebuild(FSchema);   // 기존 컬럼은 typed 벡터 그대로 이관, 신규 컬럼은 전 행 NULL 로 추가
+
+    if LWasActive then
+    begin
+      Open;
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.InternalDeleteField(const AName: string);
+var
+  LIdx: Integer;
+  LWasActive: Boolean;
+begin
+  LockData;
+  try
+    if not FOwnsData then
+    begin
+      raise EDatabaseError.Create(SRes(@SCloneStructureChangeNotAllowedDeleteField));
+    end;
+
+    if FClones.Count > 0 then
+    begin
+      raise EDatabaseError.Create(SRes(@SCloneExistsStructureChangeBlockedDeleteField));
+    end;
+
+    if State in [dsEdit, dsInsert] then
+    begin
+      raise EDatabaseError.Create(SRes(@SSchemaChangeNotAllowedWhileEditing));
+    end;
+
+    if (ChangeCount > 0) or (FJournal.Count > 0) then
+    begin
+      raise EDatabaseError.Create(SRes(@SSchemaChangeBlockedByPendingChanges));
+    end;
+
+    LIdx := FindFieldIndex(AName);
+    if LIdx < 0 then
+    begin
+      raise EDatabaseError.Create(SRes(@SFieldNotFound, [AName]));
+    end;
+
+    LWasActive := Active;
+    if LWasActive then
+    begin
+      Close;
+    end;
+
+    System.Delete(FSchema, LIdx, 1);   // System.Delete 동적배열 오버로드(D13) — TDataSet.Delete 와 충돌 방지 위해 전체 한정
+    FStore.Rebuild(FSchema);   // 삭제된 컬럼은 자연히 제외 — 남은 컬럼은 typed 벡터 그대로 이관
+
+    // 정렬 키가 삭제 컬럼을 참조할 수 있으므로 리셋 — Range 경계도 정렬 키 위치에 종속되므로 함께 리셋.
+    //   명명 인덱스(IndexName)가 활성이었어도 삭제된 컬럼을 참조할 수 있으므로 함께 해제한다
+    //   (IndexDefs 정의 자체는 남겨둔다 — 재등록 없이 다른 이름의 유효한 정의는 계속 쓸 수 있어야 하므로).
+    FSortKeys := nil;
+    FIndexFieldNames := '';
+    FIndexName := '';
+    FRangeActive := False;
+    FRangeStart := [];
+    FRangeEnd := [];
+    if LWasActive then
+    begin
+      Open;
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.AttachSharedData(AOrigin: TCustomMemoryDataSet; AReset: Boolean);
+begin
+  if Active then
+  begin
+    Close;
+  end;
+
+  // Create 가 만든 빈 소유 데이터 코어를 버리고 원본의 것을 참조 공유로 대입한다.
+  //   FVisible(뷰)은 Create 가 이미 독립적으로 만들어 뒀으므로 그대로 유지한다.
+  FreeAndNil(FJournal);
+  FreeAndNil(FOriginal);
+  FreeAndNil(FRowStatus);
+  FreeAndNil(FStore);
+  FreeAndNil(FDataLock);   // Create 가 만든 자기 소유 락을 버리고 원본 락을 참조 공유(F2/ThreadSafe 모두 원본이 유일 소유자).
+
+  FSchema := AOrigin.FSchema;
+  FStore := AOrigin.FStore;
+  FRowStatus := AOrigin.FRowStatus;
+  FOriginal := AOrigin.FOriginal;
+  FJournal := AOrigin.FJournal;
+  FDataLock := AOrigin.FDataLock;
+  // 주의: F2: FNextSeq/FAutoIncNext 는 여기서 값 복사하지 않는다 — NextSeqValue/NextAutoIncValue 가
+  //   클론(FOwnsData=False & Assigned(FMaster))이면 항상 FMaster 의 카운터를 참조·증가시키므로
+  //   복사된 스냅샷 값은 쓰이지 않는다(원본/클론 교차 편집 시 카운터 발산 방지 — F2 해결).
+  FAutoIncStart := AOrigin.FAutoIncStart;
+  FAutoIncStep := AOrigin.FAutoIncStep;
+  FLogChanges := AOrigin.FLogChanges;
+
+  if not AReset then
+  begin
+    // 뷰 상태(정렬/필터/Range/StatusFilter)는 값으로 복사 — 이후 원본과 완전히 독립적으로 바뀔 수 있다.
+    //   AReset=True 면 "전체 행 뷰 초기화" 의미이므로 FStatusFilter 도 기본값([])을 유지해야 한다.
+    //   주의: FIndexDefs(정의 컬렉션)와 FIndexName 은 여기서 복사하지 않는다 — 정의는 뷰의 부속물이지
+    //   데이터가 아니므로 클론은 항상 자신의(Create 가 만든 빈) FIndexDefs 를 유지하고, FIndexName
+    //   도 기본값 '' 그대로 둔다. 정렬 자체(FSortKeys)는 바로 아래에서 값으로 복사되므로 IndexName
+    //   경유로 만들어진 정렬이었어도 결과 순서는 그대로 승계된다(단, 클론에서는 명명 인덱스로
+    //   식별되지 않고 "이름 없는 FSortKeys" 로 나타난다 — IndexDefs 를 다시 쓰려면 클론에서 AddIndex
+    //   를 재호출해야 한다).
+    FSortKeys := Copy(AOrigin.FSortKeys);
+    FIndexFieldNames := AOrigin.FIndexFieldNames;
+    Filtered := AOrigin.Filtered;
+    Filter := AOrigin.Filter;
+    FilterOptions := AOrigin.FilterOptions;
+    FRangeActive := AOrigin.FRangeActive;
+    FRangeStart := Copy(AOrigin.FRangeStart);
+    FRangeEnd := Copy(AOrigin.FRangeEnd);
+    FStatusFilter := AOrigin.FStatusFilter;
+  end;
+
+  FOwnsData := False;
+  FMaster := AOrigin;
+
+  RebuildView;   // 새 뷰(FVisible) 최초 구성 — Open 이전에도 안전(FCursorOpen 필요한 단계는 Open 시 재적용)
+end;
+
+procedure TCustomMemoryDataSet.DetachSharedData;
+begin
+  // 원본(FMaster)이 소멸되었으므로 공유 참조를 끊고 빈 소유 데이터 코어로 전환한다 — 이후
+  //   모든 접근(RecordCount 등)이 예외/AV 없이 "빈 데이터셋"처럼 안전하게 동작한다.
+  if Active then
+  begin
+    Close;
+  end;
+
+  var LStringStorage := FStore.StringStorage;   // 원본이 아직 Free 되기 전(호출 순서상 보장) — 마지막 모드를 승계
+
+  FStore := TColumnStore.Create;
+  FStore.StringStorage := LStringStorage;   // Rebuild 전에 설정(0 행이므로 항상 허용)
+  FStore.Rebuild(FSchema);   // 스키마 형상은 유지(FSchema 는 여기서 리셋하지 않는다) — 컬럼 구성만 재구성, 0 행
+  FRowStatus := TList<TRowUpdateStatus>.Create;
+  FOriginal := TDictionary<Integer, TMemoryRow>.Create;
+  FJournal := TList<TChangeEntry>.Create;
+  FDataLock := TCriticalSection.Create;   // 원본이 곧 자신의 FDataLock 을 해제하므로 반드시 자체 생성으로 복귀(공유 참조 유지 금지).
+  FNextSeq := 1;
+  FAutoIncNext := 0;   // 자기 카운터로 복귀(빈 데이터라 재시작해도 무해 — F2 계약과 동형).
+  FVisible.Clear;
+  FCurrentRecord := -1;
+  FOwnsData := True;   // 더 이상 아무것도 공유하지 않음 — 독립적인(빈) 소유 상태로 전환
+  FMaster := nil;
+end;
+
+procedure TCustomMemoryDataSet.NotifyClones;
+var
+  LRoot: TCustomMemoryDataSet;
+begin
+  if FNotifying then
+  begin
+    Exit;   // 재진입 가드 — 원본↔클론 상호 통지 중 무한루프 차단
+  end;
+
+  LockData;
+  try
+    LRoot := Self;
+    if not FOwnsData then
+    begin
+      if not Assigned(FMaster) then
+      begin
+        Exit;   // 무효화된 클론(원본이 이미 해제됨) — 통지 대상 없음
+      end;
+      LRoot := FMaster;
+    end;
+
+    // 편집 주체가 클론이면 원본의 뷰도 갱신한다(편집 주체 자신은 이미 자체 편집 경로에서 처리됨).
+    if LRoot <> Self then
+    begin
+      LRoot.FNotifying := True;
+      try
+        if LRoot.Active then
+        begin
+          LRoot.RebuildView;
+          if LRoot.FCurrentRecord >= LRoot.FVisible.Count then
+          begin
+            LRoot.FCurrentRecord := LRoot.FVisible.Count - 1;
+          end;
+          LRoot.DataEvent(deDataSetChange, 0);
+          LRoot.Resync([]);
+        end;
+      finally
+        LRoot.FNotifying := False;
+      end;
+    end;
+
+    // 형제 클론(자기 자신 제외) 뷰 갱신 — 편집 주체가 원본이든 클론이든 데이터 코어는 공유이므로
+    //   여기 모인 모든 커서가 최신 상태를 반영해야 한다.
+    for var LClone in LRoot.FClones do
+    begin
+      if LClone = Self then
+      begin
+        Continue;
+      end;
+
+      LClone.FNotifying := True;
+      try
+        if LClone.Active then
+        begin
+          LClone.RebuildView;
+          if LClone.FCurrentRecord >= LClone.FVisible.Count then
+          begin
+            LClone.FCurrentRecord := LClone.FVisible.Count - 1;
+          end;
+          LClone.DataEvent(deDataSetChange, 0);
+          LClone.Resync([]);
+        end;
+      finally
+        LClone.FNotifying := False;
+      end;
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+function TCustomMemoryDataSet.CloneCursor(AReset: Boolean): TCustomMemoryDataSet;
+begin
+  if not FOwnsData then
+  begin
+    raise EDatabaseError.Create(SRes(@SCloneOfCloneNotSupported));
+  end;
+
+  // 중첩 데이터셋(ftDataSet) 스키마는 CloneCursor 를 차단한다(v1) — 셀 홀더(자식 데이터셋 인스턴스)
+  //   가 데이터 코어(FStore)와 함께 클론에 참조 공유되면, 원본/클론 커서가 같은 자식 인스턴스를
+  //   동시에 Edit/Post 할 수 있어 자식 자신의 편집 상태(FEditActive/FEditRow)가 충돌한다.
+  //   "차단 또는 스냅샷" 중 차단을 선택(브리프 계약) — 스냅샷(자식 deep-copy)은 백로그.
+  for var LDef in FSchema do
+  begin
+    if SchemaTypeClass(LDef.DataType) = tcDataSet then
+    begin
+      raise EDatabaseError.Create(SRes(@SCloneCursorNotSupportedWithNestedFields));
+    end;
+  end;
+
+  Result := TCustomDataSetClass(ClassType).Create(nil);
+  try
+    Result.AttachSharedData(Self, AReset);
+    Result.Open;
+  except
+    // Open 이 실패해도 Result 는 아직 FClones 에 등록되지 않았으므로 여기서 안전하게 해제한다
+    //   (등록 후 실패 시 caller 가 참조를 못 받아 orphan 클론이 누수되는 것을 방지).
+    Result.Free;
+    raise;
+  end;
+
+  FClones.Add(Result);
+end;
+
+function TCustomMemoryDataSet.VisibleRowCount: Integer;
+begin
+  Result := FVisible.Count;
+end;
+
+function TCustomMemoryDataSet.VisibleCellValue(AVisibleIndex, AFieldIndex: Integer): Variant;
+begin
+  if (AVisibleIndex < 0) or (AVisibleIndex >= FVisible.Count) then
+  begin
+    raise EDatabaseError.Create(SRes(@SVisibleCellValueRowIndexOutOfRange,
+      [AVisibleIndex, FVisible.Count]));
+  end;
+
+  if (AFieldIndex < 0) or (AFieldIndex > High(FSchema)) then
+  begin
+    raise EDatabaseError.Create(SRes(@SVisibleCellValueFieldIndexOutOfRange,
+      [AFieldIndex, Length(FSchema)]));
+  end;
+
+  var LRawIdx := FVisible[AVisibleIndex];
+  Result := FStore.GetCellVariant(LRawIdx, AFieldIndex);
+end;
+
+{$ENDREGION}
+
+{$REGION 'Visible / Sort / Filter / Locate'}
+
+function TCustomMemoryDataSet.FindFieldIndex(const AName: string): Integer;
+begin
+  for var I := 0 to High(FSchema) do
+    if SameText(FSchema[I].Name, AName) then
+      Exit(I);
+  Result := -1;
+end;
+
+function TCustomMemoryDataSet.SchemaFieldIndex(AField: TField): Integer;
+begin
+  if AField = nil then
+  begin
+    Exit(-1);
+  end;
+
+  // FieldDefs 는 스키마 순서로 추가되므로 데이터 필드의 FieldNo-1 = 스키마 인덱스.
+  //   calc/lookup 필드(FieldNo=0)는 이름으로 해석.
+  if AField.FieldNo > 0 then
+  begin
+    Result := AField.FieldNo - 1;
+  end
+  else
+  begin
+    Result := FindFieldIndex(AField.FieldName);
+  end;
+end;
+
+procedure TCustomMemoryDataSet.ClearDataKeepFields;
+begin
+  FStore.Clear;
+  FRowStatus.Clear;
+  FOriginal.Clear;
+  FVisible.Clear;
+  FJournal.Clear;
+  FCurrentRecord := -1;
+end;
+
+// ApplySort 의 Schwartzian 변환 1단계. Store 셀 1개(AStore/ARawRowIdx/AFieldIdx)를 O(1)에
+//   TSortCell 로 사전 추출한다 — Variant 경유 없이 typed 게터를 바로 사용하므로, O(n log n)
+//   비교 단계는 물론 이 추출 단계에서도 VarToStr/VarAsType/TryStrToBcd 재해석이 사라진다.
+//   저장소는 이미 스키마 타입으로 typed 저장돼 있어(IsNull 로 확인된 이후) typed 게터가 변환
+//   예외를 던질 수 없다 — NumValid 는 항상 True 로 수렴한다(Variant 시절의 "스키마·값 타입 불일치"
+//   폴백 경로는 typed 저장소에서는 발생 자체가 불가능해진 구조적 단순화). RawValue 는 tcBcd 파싱
+//   실패(값 자체가 숫자로 해석 불가한 문자열) 폴백을 위해서만 채운다 — CompareCellToValue 와 동일한
+//   NULL 최소 규칙 유지.
+function TCustomMemoryDataSet.ExtractSortCell(AStore: TColumnStore; ARawRowIdx: Integer; ATypeClass: TTypeClass; AFieldIdx: Integer): TSortCell;
+begin
+  Result := Default(TSortCell);
+  if AStore.IsNull(ARawRowIdx, AFieldIdx) then
+  begin
+    Result.IsNull := True;
+    Exit;
+  end;
+
+  case ATypeClass of
+    tcString, tcMemo:
+      Result.Str := AStore.GetStr(ARawRowIdx, AFieldIdx);
+    tcInteger:
+      begin
+        Result.Num := AStore.GetInt(ARawRowIdx, AFieldIdx);
+        Result.NumValid := True;
+      end;
+    tcFloat, tcDateTime:
+      begin
+        // tcDateTime 도 동일 벡터(FFloatCols) 공용 — TDateTime 은 물리적으로 Double 이므로
+        //   VarToDateTime(varDate Variant) 과 동일한 수치를 그대로 얻는다.
+        Result.Num := AStore.GetFloat(ARawRowIdx, AFieldIdx);
+        Result.NumValid := True;
+      end;
+    tcCurrency:
+      begin
+        Result.Num := AStore.GetCurrency(ARawRowIdx, AFieldIdx);
+        Result.NumValid := True;
+      end;
+    tcBoolean:
+      begin
+        Result.Num := Ord(AStore.GetBool(ARawRowIdx, AFieldIdx));
+        Result.NumValid := True;
+      end;
+    tcBlob:
+      ;   // BLOB — 정렬 불가, 동순위 처리(CompareSortCells 가 0 반환)
+    tcBcd:
+      begin
+        // 문자열 비교('9.5' < '10.25' 역전 방지)가 아니라 수치 비교 — BcdCompare 사용
+        Result.Str := AStore.GetStr(ARawRowIdx, AFieldIdx);
+        Result.RawValue := Result.Str;   // BcdValid=False 시 CompareSortCells 의 VariantFallbackCompare 대상
+        Result.BcdValid := TryStrToBcd(Result.Str, Result.Bcd, TFormatSettings.Invariant);
+      end;
+    tcDataSet:
+      // 중첩 데이터셋 필드는 비교 불가 — SortBy/AddIndex/IndexFieldNames 진입점(ParseIndexFieldNames/
+      //   BuildSortKeysFromIndexDef)에서 이미 선제 차단하지만, 방어적으로 여기서도 명시 예외.
+      raise EDatabaseError.Create(SRes(@SNestedDataSetFieldNotSortComparable, [FSchema[AFieldIdx].Name]));
+  else
+    ;   // tcUnsupported — CompareSortCells 의 else 분기가 0(동순위) 반환
+  end;
+end;
+
+// ApplySort 의 Schwartzian 변환 2단계. ExtractSortCell 로 사전 추출된 셀 2개를 비교한다 — Variant
+//   재변환 없이 typed 필드(Num/Str/Bcd)만 사용한다. NULL 최소 규칙·타입클래스 분기·변환 실패 폴백은
+//   원래 CompareRowsByField(구)와 동일하게 유지(값이 아니라 "언제 어떻게 비교하는지"만 이전).
+function TCustomMemoryDataSet.CompareSortCells(const AL, AR: TSortCell; ATypeClass: TTypeClass; ACaseInsensitive: Boolean): Integer;
+
+  // 타입 강제 변환 실패 시 Variant 자체 비교로 폴백(원본 CompareRowsByField 와 동일 패턴)
+  function VariantFallbackCompare(const ALeft, ARight: Variant): Integer;
+  begin
+    case VarCompareValue(ALeft, ARight) of
+      vrLessThan:
+        Result := -1;
+      vrGreaterThan:
+        Result := 1;
+    else
+      Result := 0;
+    end;
+  end;
+
+begin
+  if AL.IsNull and AR.IsNull then
+  begin
+    Exit(0);
+  end;
+
+  if AL.IsNull then
+  begin
+    Exit(-1);
+  end;
+
+  if AR.IsNull then
+  begin
+    Exit(1);
+  end;
+
+  case ATypeClass of
+    tcString, tcMemo:
+      if ACaseInsensitive then
+        Result := AnsiCompareText(AL.Str, AR.Str)
+      else
+        Result := AnsiCompareStr(AL.Str, AR.Str);
+    tcInteger, tcFloat, tcCurrency, tcDateTime, tcBoolean:
+      if AL.NumValid and AR.NumValid then
+        Result := CompareValue(AL.Num, AR.Num)
+      else
+        Result := VariantFallbackCompare(AL.RawValue, AR.RawValue);
+    tcBlob:
+      Result := 0;   // BLOB — 정렬 불가, 동순위 처리
+    tcBcd:
+      if AL.BcdValid and AR.BcdValid then
+        Result := BcdCompare(AL.Bcd, AR.Bcd)
+      else
+        Result := VariantFallbackCompare(AL.RawValue, AR.RawValue);
+  else
+    Result := 0;   // tcUnsupported/tcDataSet(추출 단계에서 이미 예외) — 도달 시 동순위
+  end;
+end;
+
+function TCustomMemoryDataSet.CompareCellToValue(AFieldIdx: Integer; const ACell, ABound: Variant; ACaseInsensitive: Boolean): Integer;
+
+  // 타입 강제 변환 실패 시 Variant 자체 비교로 폴백(ExtractSortCell/CompareSortCells 와 동일 패턴)
+  function VariantFallbackCompare(const ALeft, ARight: Variant): Integer;
+  begin
+    case VarCompareValue(ALeft, ARight) of
+      vrLessThan:
+        Result := -1;
+      vrGreaterThan:
+        Result := 1;
+    else
+      Result := 0;
+    end;
+  end;
+
+begin
+  if VarIsNull(ACell) and VarIsNull(ABound) then
+  begin
+    Exit(0);
+  end;
+
+  if VarIsNull(ACell) then
+  begin
+    Exit(-1);   // NULL 셀은 모든 값보다 작다(CompareSortCells 의 NULL 최소 규칙과 동일)
+  end;
+
+  if VarIsNull(ABound) then
+  begin
+    Exit(1);
+  end;
+
+  // CompareSortCells 와 동일한 타입클래스 분기 — 행-행 대신 행-경계값 비교에 적용.
+  try
+    case SchemaTypeClass(FSchema[AFieldIdx].DataType) of
+      tcString, tcMemo:
+        if ACaseInsensitive then
+          Result := AnsiCompareText(VarToStr(ACell), VarToStr(ABound))
+        else
+          Result := AnsiCompareStr(VarToStr(ACell), VarToStr(ABound));
+      tcInteger, tcFloat, tcCurrency:
+        Result := CompareValue(Double(VarAsType(ACell, varDouble)), Double(VarAsType(ABound, varDouble)));
+      tcDateTime:
+        Result := CompareValue(VarToDateTime(ACell), VarToDateTime(ABound));
+      tcBoolean:
+        begin
+          var LBoolCell: Boolean := VarAsType(ACell, varBoolean);
+          var LBoolBound: Boolean := VarAsType(ABound, varBoolean);
+          Result := CompareValue(Ord(LBoolCell), Ord(LBoolBound));
+        end;
+      tcBlob:
+        Result := 0;   // BLOB — 비교 불가, 동순위 처리
+      tcBcd:
+        begin
+          // 문자열 비교('9.5' < '10.25' 역전 방지)가 아니라 수치 비교 — BcdCompare 사용
+          var LBcdCell: TBcd;
+          var LBcdBound: TBcd;
+          if TryStrToBcd(VarToStr(ACell), LBcdCell, TFormatSettings.Invariant) and
+             TryStrToBcd(VarToStr(ABound), LBcdBound, TFormatSettings.Invariant) then
+            Result := BcdCompare(LBcdCell, LBcdBound)
+          else
+            Result := VariantFallbackCompare(ACell, ABound);
+        end;
+      tcDataSet:
+        // 중첩 데이터셋 필드는 비교 불가(Range 경계 등) — ParseIndexFieldNames/BuildSortKeysFromIndexDef
+        //   에서 이미 선제 차단하지만, 방어적으로 여기서도 명시 예외.
+        raise EDatabaseError.Create(SRes(@SNestedDataSetFieldNotRangeComparable, [FSchema[AFieldIdx].Name]));
+    else
+      Result := 0;
+    end;
+  except
+    on EVariantError do
+      Result := VariantFallbackCompare(ACell, ABound);
+    on EConvertError do
+      Result := VariantFallbackCompare(ACell, ABound);
+  end;
+end;
+
+// FSortKeys 순서(k=0..)로 행 튜플과 경계 튜플을 사전식 비교한다. 경계 원소가 Null/Empty 이거나
+//   경계 배열이 그 위치보다 짧으면(prefix 경계) 그 지점에서 비교를 중단·0(일치) 반환한다
+//   — TClientDataSet 표준의 "부분 키만 지정하면 그 접두어로 범위를 절단" 시맨틱과 동일.
+function TCustomMemoryDataSet.CompareTupleToBoundary(ARawRowIdx: Integer; const ABoundary: TArray<Variant>): Integer;
+begin
+  Result := 0;
+  for var K := 0 to High(FSortKeys) do
+  begin
+    if (K >= Length(ABoundary)) or VarIsNull(ABoundary[K]) or VarIsEmpty(ABoundary[K]) then
+    begin
+      Exit(0);
+    end;
+
+    var LCell := FStore.GetCellVariant(ARawRowIdx, FSortKeys[K].FieldIdx);
+    Result := CompareCellToValue(FSortKeys[K].FieldIdx, LCell, ABoundary[K], FSortKeys[K].CaseInsensitive);
+    if Result <> 0 then
+    begin
+      Exit;
+    end;
+  end;
+end;
+
+
+procedure TCustomMemoryDataSet.ResetVisible;
+begin
+  FVisible.Clear;
+  FVisible.Capacity := FStore.RowCount;
+  for var I := 0 to FStore.RowCount - 1 do
+  begin
+    if FStatusFilter = [] then
+    begin
+      if FRowStatus[I] <> susDeleted then
+      begin
+        FVisible.Add(I);
+      end;
+    end
+    else
+    begin
+      if FRowStatus[I] in FStatusFilter then
+      begin
+        FVisible.Add(I);
+      end;
+    end;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.RebuildVisibleAfterAppend(ARawRowIdx: Integer);
+begin
+  // FMasterFilterActive/FRangeActive 도 RebuildView 를 반드시 타야 한다 — 아니면 마스터필터/Range
+  //   밖의 행이 FVisible 에 직접 추가되어 필터를 우회한다(마스터-디테일은 IndexFieldNames 없이도
+  //   동작하므로 FSortKeys 로는 subsumed 되지 않음).
+  if (Length(FSortKeys) > 0) or Filtered or Assigned(OnFilterRecord) or (FStatusFilter <> [])
+     or FMasterFilterActive or FRangeActive then
+  begin
+    RebuildView;
+  end
+  else
+  begin
+    FVisible.Add(ARawRowIdx);
+  end;
+end;
+
+procedure TCustomMemoryDataSet.ApplyFilter;
+var
+  LRawIdx: Integer;
+  LExpr: TFilterExpr;
+  LKeep: TList<Integer>;
+  LSaved: TDataSetState;
+  LAccept: Boolean;
+begin
+  // 커서가 닫혀 있으면 보류 — InternalOpen 이 Open 시점에 재적용한다.
+  //   (닫힌 상태에선 Fields 미바인딩이라 OnFilterRecord 핸들러가 안전하지 않음)
+  if not FCursorOpen then
+  begin
+    Exit;
+  end;
+
+  if not Filtered then
+  begin
+    Exit;
+  end;
+
+  var LText := Trim(Filter);
+  if (LText = '') and not Assigned(OnFilterRecord) then
+  begin
+    Exit;
+  end;
+
+  if FVisible.Count = 0 then
+  begin
+    Exit;
+  end;
+
+  LExpr := nil;
+  if LText <> '' then
+  begin
+    LExpr := TFilterExpr.Create(LText, FilterOptions,
+      function(AName: string): Integer
+      begin
+        Result := FindFieldIndex(AName);
+      end,
+      function(AIdx: Integer): TFieldType
+      begin
+        if (AIdx >= 0) and (AIdx < Length(FSchema)) then
+        begin
+          Result := FSchema[AIdx].DataType;
+        end
+        else
+        begin
+          Result := ftUnknown;
+        end;
+      end);
+  end;
+
+  try
+    LKeep := TList<Integer>.Create;
+    try
+      LKeep.Capacity := FVisible.Count;
+      LSaved := SetTempState(dsFilter);
+      try
+        for var I := 0 to FVisible.Count - 1 do
+        begin
+          LRawIdx := FVisible[I];
+          LAccept := True;
+          if Assigned(OnFilterRecord) then
+          begin
+            // FFilterRowIdx(→GetActiveFieldValue)는 OnFilterRecord 의 FieldByName 경로 전용 —
+            //   LExpr.Evaluate 는 FStore.ExtractRow(LRawIdx) 를 직접 받으므로 핸들러가 없으면 이
+            //   셋업 자체가 불필요하다(행당 try/finally + 필드 대입 2회 제거).
+            FFilterRowIdx := LRawIdx;
+            try
+              OnFilterRecord(Self, LAccept);
+            finally
+              FFilterRowIdx := -1;
+            end;
+          end;
+
+          if LAccept and Assigned(LExpr) then
+          begin
+            // (Store, RawRowIdx) 직접 전달 — 콜백(AGetValue) 간접호출도, 행 전체 ExtractRow 박싱도
+            // 없이 비교에 실제 쓰이는 컬럼만 typed 게터로 읽는다(핫패스 typed 직결 — Task2).
+            LAccept := LExpr.Evaluate(FStore, LRawIdx);
+          end;
+
+          if LAccept then
+          begin
+            LKeep.Add(LRawIdx);
+          end;
+        end;
+      finally
+        RestoreState(LSaved);
+      end;
+
+      FVisible.Clear;
+      FVisible.AddRange(LKeep.ToArray);
+    finally
+      LKeep.Free;
+    end;
+  finally
+    LExpr.Free;
+  end;
+end;
+
+function TCustomMemoryDataSet.ParseIndexFieldNames(const AText: string): TArray<TDataSetSortKey>;
+var
+  LKeys: TList<TDataSetSortKey>;
+begin
+  LKeys := TList<TDataSetSortKey>.Create;
+  try
+    for var LItem in AText.Split([';', ','], TStringSplitOptions.ExcludeEmpty) do
+    begin
+      var LTokens := LItem.Trim.Split([' ', #9], TStringSplitOptions.ExcludeEmpty);
+      if Length(LTokens) = 0 then
+      begin
+        Continue;
+      end;
+
+      var LKey := Default(TDataSetSortKey);
+      LKey.FieldIdx := FindFieldIndex(LTokens[0]);
+      if LKey.FieldIdx < 0 then
+      begin
+        raise EDatabaseError.Create(SRes(@SIndexFieldNamesFieldNotFound, [LTokens[0]]));
+      end;
+
+      if SchemaTypeClass(FSchema[LKey.FieldIdx].DataType) = tcDataSet then
+      begin
+        raise EDatabaseError.Create(SRes(@SIndexFieldNamesNestedFieldNotSortable, [LTokens[0]]));
+      end;
+
+      for var I := 1 to High(LTokens) do
+      begin
+        if SameText(LTokens[I], 'ASC') then
+        begin
+          LKey.Descending := False;
+        end
+        else
+        if SameText(LTokens[I], 'DESC') then
+        begin
+          LKey.Descending := True;
+        end
+        else
+        if SameText(LTokens[I], 'CIS') then
+        begin
+          LKey.CaseInsensitive := True;
+        end
+        else
+        if SameText(LTokens[I], 'CS') then
+        begin
+          LKey.CaseInsensitive := False;
+        end
+        else
+        begin
+          raise EDatabaseError.Create(SRes(@SIndexFieldNamesUnknownDirective, [LTokens[I]]));
+        end;
+      end;
+
+      LKeys.Add(LKey);
+    end;
+
+    Result := LKeys.ToArray;
+  finally
+    LKeys.Free;
+  end;
+end;
+
+function TCustomMemoryDataSet.BuildSortKeysFromIndexDef(ADef: TIndexDef): TArray<TDataSetSortKey>;
+var
+  LFieldNames: TArray<string>;
+  LDescNames: TArray<string>;
+  LCaseInsNames: TArray<string>;
+
+  // ANames(';'/',' 구분 필드명 목록) 안에 AName 이 대소문자 무시로 존재하는지 판정한다 —
+  //   DescFields/CaseInsFields 개별 지정 확인 전용.
+  function NameInList(const ANames: TArray<string>; const AName: string): Boolean;
+  begin
+    for var LName in ANames do
+    begin
+      if SameText(LName.Trim, AName) then
+      begin
+        Exit(True);
+      end;
+    end;
+
+    Result := False;
+  end;
+
+begin
+  LFieldNames := ADef.Fields.Split([';', ','], TStringSplitOptions.ExcludeEmpty);
+  LDescNames := ADef.DescFields.Split([';', ','], TStringSplitOptions.ExcludeEmpty);
+  LCaseInsNames := ADef.CaseInsFields.Split([';', ','], TStringSplitOptions.ExcludeEmpty);
+
+  SetLength(Result, Length(LFieldNames));
+  for var I := 0 to High(LFieldNames) do
+  begin
+    var LName := LFieldNames[I].Trim;
+    var LKey := Default(TDataSetSortKey);
+    LKey.FieldIdx := FindFieldIndex(LName);
+    if LKey.FieldIdx < 0 then
+    begin
+      raise EDatabaseError.Create(SRes(@SIndexNameFieldNotFound, [ADef.Name, LName]));
+    end;
+
+    if SchemaTypeClass(FSchema[LKey.FieldIdx].DataType) = tcDataSet then
+    begin
+      raise EDatabaseError.Create(SRes(@SIndexNameNestedFieldNotSortable, [ADef.Name, LName]));
+    end;
+
+    LKey.Descending := (ixDescending in ADef.Options) or NameInList(LDescNames, LName);
+    LKey.CaseInsensitive := (ixCaseInsensitive in ADef.Options) or NameInList(LCaseInsNames, LName);
+    Result[I] := LKey;
+  end;
+end;
+
+const
+  // 병렬 정렬 임계값 — 행 수가 이 미만이거나 코어가 부족하면 병렬화 오버헤드(태스크 생성·머지)가
+  //   이득을 넘어서므로 기존 단일 스레드 경로를 그대로 사용한다(소형 데이터셋 무회귀).
+  SORT_PARALLEL_MIN_ROWS = 32000;
+  SORT_PARALLEL_MIN_CORES = 3;
+  // 정렬 청크 수 상한 — 태스크 생성/k-way 머지 비용이 과도해지지 않도록 코어 수를 이 값으로 clamp.
+  SORT_PARALLEL_MAX_CHUNKS = 8;
+
+// ApplySort 병렬 경로 2단계(청크 정렬+머지) — 위치 배열(APositions)을 AChunkCount 개 구간으로 균등
+//   분할해(Length(APositions)와 AChunkCount 만으로 경계 결정 — 스레드 스케줄링과 무관) 각 구간을
+//   TParallel.&For 로 병렬 TArray.Sort(동일 비교자) 한 뒤, 정렬된 구간들을 k-way 머지로 합친다.
+//   구간 자체가 서로소(disjoint)이므로 워커들은 같은 배열(LPos)의 서로 다른 슬라이스만 쓴다 — 공유
+//   가변 상태 없음. 동순위(비교 결과 0) 원소가 여러 구간에 걸쳐 있으면 항상 구간 번호가 낮은 쪽을
+//   먼저 채택한다(아래 '<' 비교 — 이미 채택된 LBest 를 동순위로는 갱신하지 않음). 구간 경계·채택
+//   규칙 모두 입력(Length/AChunkCount)에만 의존하므로, 스레드 스케줄링이 달라져도 최종 순열은
+//   항상 동일하다(결정적). 워커 예외는 TParallel.&For 가 호출 스레드로 재전파한다.
+//   주의: "결정적" ≠ "순차 경로와 동일한 동순위 순서" — 이 낮은-구간-우선 규칙은 구간(청크) *사이*의
+//   동순위만 정한다. 구간 *내부* 정렬은 TArray.Sort(안정 정렬 아님)라 원 순서 보존을 보장하지
+//   않으며, 순차 경로(ApplySort 의 비병렬 분기, 전체를 한 번에 TArray.Sort)도 동일하게 안정
+//   정렬이 아니다. 따라서 같은 입력이라도 병렬 경로와 순차 경로가 산출하는 동순위 원소의 상대
+//   순서는 서로 달라질 수 있다(각 경로 내부적으로는 결정적이지만, 경로 간에는 비교 불가) —
+//   Group/Amount 등 정렬 키 자체의 오름/내림차순 계약(비동순위 순서)은 두 경로 모두 항상 지킨다.
+//   주의: 청크 번호(C)는 반드시 TParallel.&For 의 클로저 파라미터로 받는다(캡처가 아님) — for 루프
+//   밖에서 TTask.Run 을 반복 호출하며 루프 본문에서 새로 선언한 지역 변수(LFrom/LLen)를 캡처하는
+//   방식은 실측 결과 여러 태스크가 마지막 반복의 캡처를 공유해 같은 구간을 동시에 정렬하는 레이스로
+//   이어졌다(2회 정렬 결과가 달라지는 비결정성 — Sort_Parallel_Deterministic 최초 실패로 발견,
+//   상세는 tune-t1-report.md 참조).
+procedure ParallelSortPositions(var APositions: TArray<Integer>; const AComparer: IComparer<Integer>; AChunkCount: Integer);
+var
+  LPos: TArray<Integer>;          // APositions 사본(같은 배열 참조) — var 파라미터는 클로저가
+                                   //   직접 캡처할 수 없으므로(E2555) 지역 변수로 경유한다
+  LChunkStart: TArray<Integer>;   // 청크 경계(길이=AChunkCount+1, 마지막 원소=Length(APositions))
+  LMerged: TArray<Integer>;
+  LCursors: TArray<Integer>;      // 청크별 머지 진행 커서(초기값=해당 청크 시작 오프셋)
+begin
+  LPos := APositions;
+  var LCount := Length(LPos);
+  if AChunkCount < 2 then
+  begin
+    TArray.Sort<Integer>(LPos, AComparer);
+    APositions := LPos;
+    Exit;
+  end;
+
+  // 청크 경계 — 나머지를 앞쪽 청크부터 1개씩 분배(균등 분할)
+  SetLength(LChunkStart, AChunkCount + 1);
+  var LBase := LCount div AChunkCount;
+  var LRemainder := LCount mod AChunkCount;
+  LChunkStart[0] := 0;
+  for var C := 0 to AChunkCount - 1 do
+  begin
+    var LSize := LBase;
+    if C < LRemainder then
+    begin
+      Inc(LSize);
+    end;
+    LChunkStart[C + 1] := LChunkStart[C] + LSize;
+  end;
+
+  // 청크별 정렬 — 서로소 구간을 각각 병렬로 정렬한다. TParallel.&For 는 청크 번호(C)를 클로저의
+  //   파라미터로 넘겨주므로(캡처가 아님) 반복별 값이 항상 정확히 분리된다 — 루프 밖에서 TTask.Run
+  //   을 반복 호출하며 지역 변수(LFrom/LLen)를 캡처하는 방식은 실측 결과 여러 태스크가 동일한
+  //   (마지막 반복의) 캡처를 공유해 같은 구간을 동시에 정렬하는 레이스로 이어졌다(2회 정렬 결과가
+  //   달라지는 비결정성 실증 — Sort_Parallel_Deterministic 최초 실패로 발견). TParallel.&For 의
+  //   파라미터 전달 방식은 위 병렬 키 추출과 동일 패턴이며 이 문제가 원천적으로 발생하지 않는다.
+  TParallel.&For(0, AChunkCount - 1,
+    procedure(C: Integer)
+    begin
+      var LFrom := LChunkStart[C];
+      var LLen := LChunkStart[C + 1] - LFrom;
+      if LLen > 1 then
+      begin
+        TArray.Sort<Integer>(LPos, AComparer, LFrom, LLen);
+      end;
+    end);
+
+  // k-way 머지 — 정렬된 청크들을 병합 버퍼로 합친다.
+  SetLength(LMerged, LCount);
+  SetLength(LCursors, AChunkCount);
+  for var C := 0 to AChunkCount - 1 do
+  begin
+    LCursors[C] := LChunkStart[C];
+  end;
+
+  for var I := 0 to LCount - 1 do
+  begin
+    var LBest := -1;
+    for var C := 0 to AChunkCount - 1 do
+    begin
+      if LCursors[C] >= LChunkStart[C + 1] then
+      begin
+        Continue;
+      end;
+
+      if (LBest = -1) or (AComparer.Compare(LPos[LCursors[C]], LPos[LCursors[LBest]]) < 0) then
+      begin
+        LBest := C;
+      end;
+    end;
+
+    LMerged[I] := LPos[LCursors[LBest]];
+    Inc(LCursors[LBest]);
+  end;
+
+  APositions := LMerged;
+end;
+
+// Schwartzian 변환 — 정렬 키를 O(n·k) 로 1회 사전 추출(ExtractSortCell)한 뒤, O(n log n) 비교
+//   단계(TArray.Sort)에서는 typed 캐시(TSortCell)만 사용해 Variant 재해석을 제거한다. 초기
+//   배열 순서·비교자 결과가 이전(CompareRowsByKeys 경유, 원본 raw 인덱스 정렬)과 항상 동일하므로
+//   TArray.Sort(비안정)의 동순위 처리 순서도 이전과 완전히 동일하다 — LArr 는 이전과 동일한 원본
+//   FVisible 순서로 시작하고, 위치(0..N-1) 정렬 후 LArr[] 로 raw 인덱스를 역참조하기 때문에 위치별
+//   비교 시퀀스가 이전과 1:1 대응한다.
+//   주의: 병렬 경로(행 수 ≥ SORT_PARALLEL_MIN_ROWS 이고 코어 ≥ SORT_PARALLEL_MIN_CORES 일 때만 활성):
+//   ①키 추출은 TParallel.&For 로 병렬화한다 — 각 위치(I)는 자기 슬롯(LKeyTable[I*LKeyCount+K])만
+//   쓰는 분리 기록(disjoint write)이라 락이 필요 없다. Store(FStore)는 읽기 전용으로만 접근하므로
+//   데이터 조작 API 가 아니다(정렬 중 Store 는 절대 변경되지 않는다 — RebuildView 내부 단일 조작
+//   흐름). ②정렬은 ParallelSortPositions(청크 분할+TParallel.&For+k-way 머지)로 병렬화한다. 두
+//   단계 모두 임계값 미달 시 기존 단일 스레드 경로로 정확히 폴백해 소형 데이터셋은 무회귀다.
+procedure TCustomMemoryDataSet.ApplySort;
+var
+  LArr: TArray<Integer>;           // FVisible 원본 순서의 raw 행 인덱스(위치별)
+  LTypeClasses: TArray<TTypeClass>;
+  LKeyTable: TArray<TSortCell>;  // flat [pos * LKeyCount + k]
+  LPositions: TArray<Integer>;
+  LCount: Integer;
+  LKeyCount: Integer;
+  LUseParallel: Boolean;
+begin
+  if Length(FSortKeys) = 0 then
+  begin
+    Exit;
+  end;
+
+  LArr := FVisible.ToArray;
+  LCount := Length(LArr);
+  LKeyCount := Length(FSortKeys);
+  if LCount = 0 then
+  begin
+    Exit;
+  end;
+
+  SetLength(LTypeClasses, LKeyCount);
+  for var K := 0 to LKeyCount - 1 do
+  begin
+    LTypeClasses[K] := SchemaTypeClass(FSchema[FSortKeys[K].FieldIdx].DataType);
+  end;
+
+  LUseParallel := (LCount >= SORT_PARALLEL_MIN_ROWS) and (TThread.ProcessorCount >= SORT_PARALLEL_MIN_CORES);
+
+  SetLength(LKeyTable, LCount * LKeyCount);
+  if LUseParallel then
+  begin
+    TParallel.&For(0, LCount - 1,
+      procedure(I: Integer)
+      begin
+        for var K := 0 to LKeyCount - 1 do
+        begin
+          LKeyTable[I * LKeyCount + K] := ExtractSortCell(FStore, LArr[I], LTypeClasses[K], FSortKeys[K].FieldIdx);
+        end;
+      end);
+  end
+  else
+  begin
+    for var I := 0 to LCount - 1 do
+    begin
+      for var K := 0 to LKeyCount - 1 do
+      begin
+        LKeyTable[I * LKeyCount + K] := ExtractSortCell(FStore, LArr[I], LTypeClasses[K], FSortKeys[K].FieldIdx);
+      end;
+    end;
+  end;
+
+  SetLength(LPositions, LCount);
+  for var I := 0 to LCount - 1 do
+  begin
+    LPositions[I] := I;
+  end;
+
+  var LComparer := TComparer<Integer>.Construct(
+    function(const L, R: Integer): Integer
+    begin
+      Result := 0;
+      for var K := 0 to LKeyCount - 1 do
+      begin
+        Result := CompareSortCells(LKeyTable[L * LKeyCount + K], LKeyTable[R * LKeyCount + K],
+          LTypeClasses[K], FSortKeys[K].CaseInsensitive);
+        if FSortKeys[K].Descending then
+        begin
+          Result := -Result;
+        end;
+
+        if Result <> 0 then
+        begin
+          Exit;
+        end;
+      end;
+    end);
+
+  if LUseParallel then
+  begin
+    ParallelSortPositions(LPositions, LComparer, System.Math.Min(SORT_PARALLEL_MAX_CHUNKS, TThread.ProcessorCount));
+  end
+  else
+  begin
+    TArray.Sort<Integer>(LPositions, LComparer);
+  end;
+
+  FVisible.Clear;
+  FVisible.Capacity := LCount;
+  for var I := 0 to LCount - 1 do
+  begin
+    FVisible.Add(LArr[LPositions[I]]);
+  end;
+end;
+
+procedure TCustomMemoryDataSet.RebuildView;
+begin
+  LockData;
+  try
+    ResetVisible;
+    ApplyFilter;
+    ApplyMasterFilter;   // 마스터-디테일 마스터필터(뷰 상태) — 기존 필터와 AND 결합
+    ApplySort;
+    ApplyRange;   // 정렬 확정 후 경계로 FVisible 절단
+
+    if FAggregatesActive then
+    begin
+      RecalcAggregates;   // 뷰(FVisible/FSortKeys) 확정 직후 유지형 집계 재계산
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+// FSortKeys 확정 후 공통 후처리 — Range 는 FSortKeys(정렬 키) 위치에 종속된 경계 값이므로,
+//   정렬 키가 바뀌면 스테일 경계(타입 불일치·키 부재)가 남지 않도록 함께 리셋한 뒤 RebuildView 로
+//   즉시 재적용한다. SetIndexFieldNames/SetIndexName 공용(둘 다 FSortKeys 확정 → 이 메서드 호출).
+procedure TCustomMemoryDataSet.ApplySortKeysChange(const ASortKeys: TArray<TDataSetSortKey>);
+begin
+  FSortKeys := ASortKeys;
+  FRangeActive := False;
+  FRangeStart := [];
+  FRangeEnd := [];
+  RebuildView;
+  if Active then
+  begin
+    DataEvent(deDataSetChange, 0);
+    Resync([]);
+    First;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SetIndexFieldNames(const AValue: string);
+begin
+  var LWasNamedActive := FIndexName <> '';   // 명명 인덱스 활성 여부(전환 시 dedup 우연일치 방지용)
+  FIndexName := '';   // 상호 배타 — 문법 기반 정렬로 전환하므로 명명 인덱스는 항상 해제
+  if (not LWasNamedActive) and (FIndexFieldNames = AValue) then
+  begin
+    Exit;
+  end;
+
+  var LSortKeys := ParseIndexFieldNames(AValue);   // 파스 실패 시 기존 상태 유지(예외 전파)
+  FIndexFieldNames := AValue;
+  ApplySortKeysChange(LSortKeys);
+end;
+
+procedure TCustomMemoryDataSet.SetIndexName(const AValue: string);
+begin
+  if FIndexName = AValue then
+  begin
+    Exit;
+  end;
+
+  if AValue = '' then
+  begin
+    // 해제 — IndexFieldNames 경로와 동일하게 빈 정렬 키로 전환
+    FIndexName := '';
+    FIndexFieldNames := '';
+    ApplySortKeysChange(nil);
+    Exit;
+  end;
+
+  var LDef := FIndexDefs.Find(AValue);   // 미등록 이름이면 EDatabaseError 발생(TIndexDefs 표준 동작)
+  var LSortKeys := BuildSortKeysFromIndexDef(LDef);
+  FIndexName := AValue;
+  FIndexFieldNames := '';   // 상호 배타 — 명명 인덱스로 전환하므로 문법 기반 정렬은 항상 해제
+  ApplySortKeysChange(LSortKeys);
+end;
+
+procedure TCustomMemoryDataSet.AddIndex(const AName, AFields: string; AOptions: TIndexOptions; const ADescFields, ACaseInsFields: string);
+begin
+  if FIndexDefs.IndexOf(AName) >= 0 then
+  begin
+    raise EDatabaseError.Create(SRes(@SAddIndexNameAlreadyRegistered, [AName]));
+  end;
+
+  for var LName in AFields.Split([';', ','], TStringSplitOptions.ExcludeEmpty) do
+  begin
+    if FindFieldIndex(LName.Trim) < 0 then
+    begin
+      raise EDatabaseError.Create(SRes(@SAddIndexFieldNotFound, [AName, LName.Trim]));
+    end;
+  end;
+
+  var LDef := FIndexDefs.AddIndexDef;
+  LDef.Name := AName;
+  LDef.Fields := AFields;
+  LDef.Options := AOptions;
+  LDef.DescFields := ADescFields;
+  LDef.CaseInsFields := ACaseInsFields;
+end;
+
+procedure TCustomMemoryDataSet.DeleteIndex(const AName: string);
+begin
+  var LIdx := FIndexDefs.IndexOf(AName);
+  if LIdx < 0 then
+  begin
+    raise EDatabaseError.Create(SRes(@SDeleteIndexNameNotFound, [AName]));
+  end;
+
+  try
+    if SameText(FIndexName, AName) then
+    begin
+      SetIndexName('');   // 활성 인덱스를 삭제하기 전에 먼저 해제(정렬 리셋)
+    end;
+  finally
+    // 정렬 해제가 예외를 던지더라도(예: RebuildView 경유 재계산 실패) 정의 삭제는 항상 완결시켜
+    //   "정렬은 풀렸는데 정의는 남아있는" 부분 상태를 방지한다.
+    FIndexDefs.Delete(LIdx);
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SortBy(const AFieldName: string; AAscending: Boolean);
+begin
+  if AAscending then
+  begin
+    SetIndexFieldNames(AFieldName);
+  end
+  else
+  begin
+    SetIndexFieldNames(AFieldName + ' DESC');
+  end;
+end;
+
+procedure TCustomMemoryDataSet.ClearSort;
+begin
+  SetIndexFieldNames('');
+end;
+
+function TCustomMemoryDataSet.RowInRange(ARawRowIdx: Integer): Boolean;
+begin
+  Result := True;
+  if (Length(FRangeStart) > 0) and (CompareTupleToBoundary(ARawRowIdx, FRangeStart) < 0) then
+  begin
+    Exit(False);
+  end;
+
+  if (Length(FRangeEnd) > 0) and (CompareTupleToBoundary(ARawRowIdx, FRangeEnd) > 0) then
+  begin
+    Exit(False);
+  end;
+end;
+
+procedure TCustomMemoryDataSet.ApplyRange;
+begin
+  if not FRangeActive then
+  begin
+    Exit;
+  end;
+
+  if Length(FSortKeys) = 0 then
+  begin
+    raise EDatabaseError.Create(SRes(@SRangeRequiresIndexFieldNames));
+  end;
+
+  var LKept := TList<Integer>.Create;
+  try
+    LKept.Capacity := FVisible.Count;
+    for var I := 0 to FVisible.Count - 1 do
+    begin
+      var LRawIdx := FVisible[I];
+      if RowInRange(LRawIdx) then
+      begin
+        LKept.Add(LRawIdx);
+      end;
+    end;
+
+    FVisible.Clear;
+    FVisible.AddRange(LKept.ToArray);
+  finally
+    LKept.Free;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.ApplyRangeAndRefresh;
+begin
+  if Length(FSortKeys) = 0 then
+  begin
+    raise EDatabaseError.Create(SRes(@SRangeRequiresIndexFieldNames));
+  end;
+
+  FRangeActive := True;
+  RebuildView;
+  if Active then
+  begin
+    DataEvent(deDataSetChange, 0);
+    Resync([]);
+    First;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SetRangeStart;
+begin
+  FRangeStart := [];
+end;
+
+procedure TCustomMemoryDataSet.SetRangeEnd;
+begin
+  FRangeEnd := [];
+end;
+
+procedure TCustomMemoryDataSet.EditRangeStart(const AValues: array of const);
+begin
+  FRangeStart := ConstArrayToVariants(AValues);
+  ApplyRangeAndRefresh;
+end;
+
+procedure TCustomMemoryDataSet.EditRangeEnd(const AValues: array of const);
+begin
+  FRangeEnd := ConstArrayToVariants(AValues);
+  ApplyRangeAndRefresh;
+end;
+
+procedure TCustomMemoryDataSet.SetRange(const AStartValues, AEndValues: array of const);
+begin
+  FRangeStart := ConstArrayToVariants(AStartValues);
+  FRangeEnd := ConstArrayToVariants(AEndValues);
+  ApplyRangeAndRefresh;
+end;
+
+procedure TCustomMemoryDataSet.CancelRange;
+begin
+  FRangeActive := False;
+  FRangeStart := [];
+  FRangeEnd := [];
+  RebuildView;
+  if Active then
+  begin
+    DataEvent(deDataSetChange, 0);
+    Resync([]);
+    First;
+  end;
+end;
+
+function TCustomMemoryDataSet.ResolveMasterFieldIdx(const AFieldNames: string): TArray<Integer>;
+var
+  LIdxList: TList<Integer>;
+begin
+  LIdxList := TList<Integer>.Create;
+  try
+    for var LName in AFieldNames.Split([';'], TStringSplitOptions.ExcludeEmpty) do
+    begin
+      var LTrimmed := LName.Trim;
+      var LIdx := FindFieldIndex(LTrimmed);
+      if LIdx < 0 then
+      begin
+        raise EDatabaseError.Create(SRes(@SMasterFieldsFieldNotInDetailSchema, [LTrimmed]));
+      end;
+
+      LIdxList.Add(LIdx);
+    end;
+
+    Result := LIdxList.ToArray;
+  finally
+    LIdxList.Free;
+  end;
+end;
+
+function TCustomMemoryDataSet.RowMatchesMaster(ARawRowIdx: Integer): Boolean;
+begin
+  Result := True;
+  for var K := 0 to High(FMasterFieldIdx) do
+  begin
+    var LDetailVal := FStore.GetCellVariant(ARawRowIdx, FMasterFieldIdx[K]);
+    var LMasterVal := FMasterValues[K];
+    if VarIsNull(LDetailVal) or VarIsEmpty(LDetailVal) or VarIsNull(LMasterVal) or VarIsEmpty(LMasterVal) then
+    begin
+      Exit(False);   // NULL 연결 키는 매칭 대상에서 제외(SQL FK NULL 세만틱과 동일)
+    end;
+
+    if VarCompareValue(LDetailVal, LMasterVal) <> vrEqual then
+    begin
+      Exit(False);
+    end;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.ApplyMasterFilter;
+begin
+  if not FMasterFilterActive or (Length(FMasterFieldIdx) = 0) then
+  begin
+    Exit;
+  end;
+
+  var LKept := TList<Integer>.Create;
+  try
+    LKept.Capacity := FVisible.Count;
+    for var I := 0 to FVisible.Count - 1 do
+    begin
+      var LRawIdx := FVisible[I];
+      if RowMatchesMaster(LRawIdx) then
+      begin
+        LKept.Add(LRawIdx);
+      end;
+    end;
+
+    FVisible.Clear;
+    FVisible.AddRange(LKept.ToArray);
+  finally
+    LKept.Free;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.MasterChanged(Sender: TObject);
+begin
+  // 현재 스키마 기준으로 항상 재해석 — SetSchema(Clear) 이후에도 스테일 인덱스가 남지 않는다.
+  FMasterFieldIdx := ResolveMasterFieldIdx(FMasterLink.FieldNames);
+
+  SetLength(FMasterValues, Length(FMasterFieldIdx));
+  for var I := 0 to High(FMasterFieldIdx) do
+  begin
+    if I < FMasterLink.Fields.Count then
+    begin
+      FMasterValues[I] := TField(FMasterLink.Fields[I]).Value;
+    end
+    else
+    begin
+      FMasterValues[I] := Null;
+    end;
+  end;
+
+  FMasterFilterActive := True;
+  RebuildView;
+  if Active then
+  begin
+    DataEvent(deDataSetChange, 0);
+    Resync([]);
+    First;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.MasterDisabled(Sender: TObject);
+begin
+  FMasterFilterActive := False;
+  FMasterValues := [];
+  RebuildView;
+  if Active then
+  begin
+    DataEvent(deDataSetChange, 0);
+    Resync([]);
+    First;
+  end;
+end;
+
+function TCustomMemoryDataSet.GetMasterSource: TDataSource;
+begin
+  Result := FMasterLink.DataSource;
+end;
+
+procedure TCustomMemoryDataSet.SetMasterSource(const AValue: TDataSource);
+begin
+  FMasterLink.DataSource := AValue;
+end;
+
+function TCustomMemoryDataSet.GetMasterFields: string;
+begin
+  Result := FMasterLink.FieldNames;
+end;
+
+procedure TCustomMemoryDataSet.SetMasterFields(const AValue: string);
+begin
+  if FMasterLink.FieldNames = AValue then
+  begin
+    Exit;
+  end;
+
+  // 디테일 스키마 검증을 마스터 링크 반영 전에 먼저 수행한다(fail-fast, 부분 반영 방지).
+  ResolveMasterFieldIdx(AValue);
+  // 마스터측 해석(필드 존재 검증·값 캡처)은 TMasterDataLink 가 담당 — 마스터가 활성 상태면
+  //   즉시 OnMasterChange/OnMasterDisable 로 위임되어 RebuildView 까지 이어진다.
+  FMasterLink.FieldNames := AValue;
+end;
+
+function TCustomMemoryDataSet.GetSortField: string;
+begin
+  Result := '';
+  if Length(FSortKeys) > 0 then
+  begin
+    Result := FSchema[FSortKeys[0].FieldIdx].Name;
+  end;
+end;
+
+function TCustomMemoryDataSet.GetSortAscending: Boolean;
+begin
+  Result := (Length(FSortKeys) = 0) or not FSortKeys[0].Descending;
+end;
+
+procedure TCustomMemoryDataSet.SetFiltered(Value: Boolean);
+begin
+  if Filtered = Value then
+  begin
+    Exit;
+  end;
+
+  inherited SetFiltered(Value);
+  RebuildView;
+  if Active then
+  begin
+    DataEvent(deDataSetChange, 0);
+    Resync([]);
+    First;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SetFilterText(const Value: string);
+begin
+  inherited SetFilterText(Value);
+  if Filtered then
+  begin
+    RebuildView;
+    if Active then
+    begin
+      DataEvent(deDataSetChange, 0);
+      Resync([]);
+      First;
+    end;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SetFilterOptions(Value: TFilterOptions);
+begin
+  if FilterOptions = Value then
+  begin
+    Exit;
+  end;
+
+  inherited SetFilterOptions(Value);
+  if Filtered then
+  begin
+    RebuildView;
+    if Active then
+    begin
+      DataEvent(deDataSetChange, 0);
+      Resync([]);
+      First;
+    end;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SetOnFilterRecord(const Value: TFilterRecordEvent);
+begin
+  inherited SetOnFilterRecord(Value);
+  if Filtered then
+  begin
+    RebuildView;
+    if Active then
+    begin
+      DataEvent(deDataSetChange, 0);
+      Resync([]);
+      First;
+    end;
+  end;
+end;
+
+// Locate/Lookup 후보 행 순회 전 키 값을 1회 준비한다. 키 값(AKeyValues)은 후보 행 순회 내내
+//   불변이므로, MatchKeyAtRow(구)가 행마다 반복하던 대소문자 폴딩(AnsiLowerCase)·BCD 파싱
+//   (TryStrToBcd)을 여기서 1회만 수행해 둔다. 기본(비문자열·비BCD) 분기는 원본 Variant 로
+//   VarCompareValue 를 그대로 사용(의미 변경 없음 — RawValue 보존).
+function TCustomMemoryDataSet.PrepareLocateKeys(const AKeyFieldIdx: TArray<Integer>;
+  const AKeyValues: TArray<Variant>; AOptions: TLocateOptions): TArray<TPreparedKey>;
+begin
+  SetLength(Result, Length(AKeyFieldIdx));
+  for var I := 0 to High(AKeyFieldIdx) do
+  begin
+    // 문자열 계열(ftGuid/ftFixedChar/ftFixedWideChar/ftMemo/ftWideMemo 포함)은 SchemaTypeClass 로
+    // 분류해야 loCaseInsensitive/loPartialKey 가 일관되게 적용된다.
+    Result[I].TypeClass := SchemaTypeClass(FSchema[AKeyFieldIdx[I]].DataType);
+    Result[I].RawValue := AKeyValues[I];
+
+    var LKeyStr := VarToStr(AKeyValues[I]);
+    if loCaseInsensitive in AOptions then
+    begin
+      Result[I].FoldedStr := AnsiLowerCase(LKeyStr);
+    end
+    else
+    begin
+      Result[I].FoldedStr := LKeyStr;
+    end;
+
+    if Result[I].TypeClass = tcBcd then
+    begin
+      Result[I].BcdValid := TryStrToBcd(LKeyStr, Result[I].BcdValue, TFormatSettings.Invariant);
+    end;
+  end;
+end;
+
+// PrepareLocateKeys 로 준비된 키로 후보 행 1개를 판정한다 — MatchKeyAtRow(구)와 동일한
+//   타입클래스 분기(문자열 CIS/부분키·BCD 수치 동등·기본 VarCompareValue)를 유지한다. 행 측
+//   값(LRowVal)은 후보마다 달라 매번 새로 읽지만, 키 측 폴딩/BCD 파싱은 재사용한다.
+function TCustomMemoryDataSet.MatchKeyAtRowPrepared(ARawRowIdx: Integer;
+  const AKeyFieldIdx: TArray<Integer>; const APrepared: TArray<TPreparedKey>;
+  AOptions: TLocateOptions): Boolean;
+
+  // 문자열 계열(tcString/tcMemo/tcBcd 폴백)은 Store typed 게터(GetStr)로 얻은 셀 문자열을 직접
+  //   받는다 — 구 MatchFolded(Variant)는 FStore.GetCellVariant(박싱)→VarToStr(언박싱) 왕복이었다.
+  function MatchFoldedStr(const ARowS: string; const AKeyFolded: string): Boolean;
+  var LRowS: string;
+  begin
+    LRowS := ARowS;
+    if loCaseInsensitive in AOptions then
+    begin
+      LRowS := AnsiLowerCase(LRowS);
+    end;
+    if loPartialKey in AOptions then
+      Result := StartsStr(AKeyFolded, LRowS)
+    else
+      Result := LRowS = AKeyFolded;
+  end;
+
+begin
+  Result := True;
+  for var I := 0 to High(AKeyFieldIdx) do
+  begin
+    case APrepared[I].TypeClass of
+      tcString, tcMemo:
+        if not MatchFoldedStr(FStore.GetStr(ARawRowIdx, AKeyFieldIdx[I]), APrepared[I].FoldedStr) then
+        begin
+          Exit(False);
+        end;
+
+      tcBcd:
+        begin
+          // 수치 동등 비교(BcdCompare) — 저장 형식이 정규화 문자열이라도 '9.50'='9.5' 같은
+          //   표기 차이를 동일 값으로 취급한다. 파싱 실패 시 문자열 비교로 폴백.
+          var LCellStr := FStore.GetStr(ARawRowIdx, AKeyFieldIdx[I]);
+          var LBcdRow: TBcd;
+          if APrepared[I].BcdValid and TryStrToBcd(LCellStr, LBcdRow, TFormatSettings.Invariant) then
+          begin
+            if BcdCompare(LBcdRow, APrepared[I].BcdValue) <> 0 then
+            begin
+              Exit(False);
+            end;
+
+          end
+          else
+          if not MatchFoldedStr(LCellStr, APrepared[I].FoldedStr) then
+          begin
+            Exit(False);
+          end;
+
+        end;
+      tcDataSet:
+        // 중첩 데이터셋 필드는 Locate/Lookup 키로 사용할 수 없다(비교 불가) — 명시 예외.
+        raise EDatabaseError.Create(SRes(@SNestedDataSetFieldNotLocateKey, [FSchema[AKeyFieldIdx[I]].Name]));
+    else
+      // 기본(비문자열·비BCD) 분기 — 값 타입이 다양하고 APrepared[I].RawValue(사용자 전달 키)와
+      //   교차 타입 비교(VarCompareValue 의 자동 강제변환)가 필요해 Variant 를 그대로 사용한다.
+      if VarCompareValue(FStore.GetCellVariant(ARawRowIdx, AKeyFieldIdx[I]), APrepared[I].RawValue) <> vrEqual then
+      begin
+        Exit(False);
+      end;
+
+    end;
+  end;
+end;
+
+function TCustomMemoryDataSet.ResolveFieldIndexList(const AFieldNames: string): TArray<Integer>;
+begin
+  var LNames := AFieldNames.Split([',', ';']);
+  SetLength(Result, Length(LNames));
+  for var I := 0 to High(LNames) do
+  begin
+    var LName := Trim(LNames[I]);
+    Result[I] := FindFieldIndex(LName);
+    if Result[I] < 0 then
+    begin
+      raise EDatabaseError.Create(SRes(@SFieldNotFoundGeneric, [LName]));
+    end;
+  end;
+end;
+
+function TCustomMemoryDataSet.UnpackVariantValues(const AValues: Variant): TArray<Variant>;
+begin
+  if VarIsArray(AValues) then
+  begin
+    var LLo := VarArrayLowBound(AValues, 1);
+    SetLength(Result, VarArrayHighBound(AValues, 1) - LLo + 1);
+    for var I := 0 to High(Result) do
+    begin
+      Result[I] := AValues[LLo + I];
+    end;
+  end
+  else
+  begin
+    SetLength(Result, 1);
+    Result[0] := AValues;
+  end;
+end;
+
+function TCustomMemoryDataSet.Locate(const KeyFields: string;
+  const KeyValues: Variant; Options: TLocateOptions): Boolean;
+
+  procedure ScrollToVisible(AVisibleIdx: Integer);
+  begin
+    CheckBrowseMode;
+    DoBeforeScroll;
+    FCurrentRecord := AVisibleIdx;
+    Resync([rmCenter]);
+    DoAfterScroll;
+  end;
+
+begin
+  Result := False;
+  var LFieldIdx := ResolveFieldIndexList(KeyFields);
+  var LValues := UnpackVariantValues(KeyValues);
+  if Length(LValues) <> Length(LFieldIdx) then
+  begin
+    Exit;
+  end;
+
+  // 후보 행 순회 전 키 값을 1회 준비(대소문자 폴딩·BCD 파싱 호이스팅) — MatchKeyAtRowPrepared 참조.
+  var LPrepared := PrepareLocateKeys(LFieldIdx, LValues, Options);
+  for var J := 0 to FVisible.Count - 1 do
+  begin
+    if MatchKeyAtRowPrepared(FVisible[J], LFieldIdx, LPrepared, Options) then
+    begin
+      ScrollToVisible(J);
+      Exit(True);
+    end;
+  end;
+end;
+
+function TCustomMemoryDataSet.Lookup(const KeyFields: string; const KeyValues: Variant;
+  const ResultFields: string): Variant;
+begin
+  Result := Null;
+  CheckActive;
+
+  var LKeyIdx := ResolveFieldIndexList(KeyFields);
+  var LKeyVals := UnpackVariantValues(KeyValues);
+  if Length(LKeyVals) <> Length(LKeyIdx) then
+  begin
+    Exit;
+  end;
+
+  var LResIdx := ResolveFieldIndexList(ResultFields);
+
+  var LPrepared := PrepareLocateKeys(LKeyIdx, LKeyVals, []);
+  for var J := 0 to FVisible.Count - 1 do
+  begin
+    if MatchKeyAtRowPrepared(FVisible[J], LKeyIdx, LPrepared, []) then
+    begin
+      var LRaw := FVisible[J];
+      if Length(LResIdx) = 1 then
+      begin
+        Exit(FStore.GetCellVariant(LRaw, LResIdx[0]));
+      end;
+
+      var LArr := VarArrayCreate([0, High(LResIdx)], varVariant);
+      for var I := 0 to High(LResIdx) do
+      begin
+        LArr[I] := FStore.GetCellVariant(LRaw, LResIdx[I]);
+      end;
+
+      Exit(LArr);
+    end;
+  end;
+end;
+
+{$ENDREGION}
+
+{$REGION 'XML 스냅샷 헬퍼 (SaveToXMLStream/LoadFromXMLStream 전용)'}
+
+// XML 텍스트/속성값 이스케이프(& < > " '). SaveToXMLStream 전용 — & 를 먼저 치환해야
+//   뒤이은 &lt;/&quot;/&apos; 안의 & 가 다시 이스케이프되지 않는다.
+function XmlEscape(const AText: string): string;
+begin
+  Result := AText;
+  Result := StringReplace(Result, '&', '&amp;', [rfReplaceAll]);
+  Result := StringReplace(Result, '<', '&lt;', [rfReplaceAll]);
+  Result := StringReplace(Result, '>', '&gt;', [rfReplaceAll]);
+  Result := StringReplace(Result, '"', '&quot;', [rfReplaceAll]);
+  Result := StringReplace(Result, '''', '&apos;', [rfReplaceAll]);
+end;
+
+// 아래 System.Xml.Api 헬퍼(XmlReadBuf/XmlNodeName/XmlNodeText/XmlAttr)는
+//   SCMyBatis.ParseMapper 의 동명 헬퍼와 동일 패턴(이 유닛 전용 로컬 사본).
+
+// 버퍼 후크 — 1MB 로 NodeName/NodeText/Attr 읽기(SCMyBatis.ParseMapper 헬퍼와 동일 패턴).
+function XmlReadBuf(AReader: TProc<PWideChar, Integer>): string;
+const
+  // System.Xml.Api 의 NodeName/NodeText/GetAttr 은 필요 크기를 반환하지 않는 out-buffer
+  // procedure 라 완전한 성장(retry) 패턴을 쓸 수 없다.
+  // 차선책으로 버퍼를 넉넉히 키우고, 꽉 찼으면(=절단 의심) 무음 손실 대신 예외로 전환한다.
+  CBufLen = 1024 * 1024;
+var
+  LBuf: array of WideChar;
+begin
+  SetLength(LBuf, CBufLen);
+  LBuf[0] := #0;
+  // 반환값 없는 import 라 truncation/필요크기를 알 수 없다. 버퍼 크기-1 만큼만
+  // 넘기고 마지막 원소를 항상 #0 로 강제해 PWideChar 변환 시 over-read 를 차단한다.
+  AReader(@LBuf[0], CBufLen - 1);
+  LBuf[CBufLen - 1] := #0;
+  Result := PWideChar(@LBuf[0]);
+
+  if Length(Result) >= CBufLen - 1 then
+  begin
+    raise EDatabaseError.Create(SRes(@SXmlCellValueExceedsBufferLimit));
+  end;
+end;
+
+function XmlNodeName(ANode: HXmlNode): string;
+begin
+  Result := XmlReadBuf(
+    procedure (B: PWideChar; L: Integer)
+    begin
+      SCXML_NodeName(ANode, B, L);
+    end
+  );
+end;
+
+function XmlNodeText(ANode: HXmlNode): string;
+begin
+  Result := XmlReadBuf(
+    procedure (B: PWideChar; L: Integer)
+    begin
+      SCXML_NodeText(ANode, B, L);
+    end
+  );
+end;
+
+function XmlAttr(ANode: HXmlNode; const AName: string; const ADefault: string = ''): string;
+begin
+  Result := XmlReadBuf(
+    procedure (B: PWideChar; L: Integer)
+    begin
+      SCXML_GetAttr(ANode, PWideChar(AName), B, L);
+    end
+  );
+
+  if Result = '' then
+  begin
+    Result := ADefault;
+  end;
+end;
+
+// 텍스트(non-null) → 셀 Variant. ATypeClass 별 파싱 — XML/CSV 로더 공용 단일 원천
+//   (CellToText 의 역방향). 수치류는 로케일(콤마 소수점 등) 무관하게 왕복하도록
+//   TFormatSettings.Invariant 사용.
+function TextToCell(const AText: string; ATypeClass: TTypeClass): Variant;
+begin
+  case ATypeClass of
+    tcString, tcMemo:
+      Result := AText;
+    tcInteger:
+      Result := StrToInt64(AText);
+    tcFloat:
+      Result := StrToFloat(AText, TFormatSettings.Invariant);
+    tcCurrency:
+      Result := StrToCurr(AText, TFormatSettings.Invariant);
+    tcDateTime:
+      Result := ISO8601ToDate(AText, True);
+    tcBoolean:
+      Result := SameText(AText, 'true') or (AText = '1');
+    tcBlob:
+      Result := BytesToVariant(TBase64.Decode(AText));
+    tcBcd:
+      // 정규화 문자열 그대로 보존(BcdToStr Invariant 왕복)
+      Result := AText;
+  else
+    raise EDatabaseError.Create(SRes(@STextToCellUnsupportedFieldType));
+  end;
+end;
+
+// XML 노드(<f>) 1개 → 셀 Variant. null="1" 이면 Null, 그 외 TextToCell 로 텍스트 파싱.
+function ParseXmlCellValue(ANode: HXmlNode; ATypeClass: TTypeClass): Variant;
+begin
+  if XmlAttr(ANode, 'null') = '1' then
+  begin
+    Exit(Null);
+  end;
+
+  Result := TextToCell(XmlNodeText(ANode), ATypeClass);
+end;
+
+{$ENDREGION}
+
+{$REGION 'Save / Load (SCMD2)'}
+
+procedure TCustomMemoryDataSet.WriteCell(AStream: TStream; AFieldIdx: Integer; const AValue: Variant);
+begin
+  if VarIsNull(AValue) or VarIsEmpty(AValue) then
+  begin
+    var LPresent: Byte := 0;
+    AStream.WriteBuffer(LPresent, 1);
+    Exit;
+  end;
+
+  var LPresent: Byte := 1;
+  AStream.WriteBuffer(LPresent, 1);
+
+  case SchemaTypeClass(FSchema[AFieldIdx].DataType) of
+    tcString, tcMemo:
+      begin
+        var LBytes := TEncoding.UTF8.GetBytes(VarToStr(AValue));
+        var LSize: Integer := Length(LBytes);
+        AStream.WriteBuffer(LSize, SizeOf(LSize));
+        if LSize > 0 then
+        begin
+          AStream.WriteBuffer(LBytes[0], LSize);
+        end;
+      end;
+    tcInteger:
+      begin
+        // ftInteger/ftLargeInt/ftSmallint/ftWord/ftByte/ftShortint/ftLongWord/ftAutoInc 공용
+        var LI: Int64 := VarAsType(AValue, varInt64);
+        AStream.WriteBuffer(LI, SizeOf(LI));
+      end;
+    tcFloat:
+      begin
+        var LD: Double := VarAsType(AValue, varDouble);
+        AStream.WriteBuffer(LD, SizeOf(LD));
+      end;
+    tcCurrency:
+      begin
+        // Currency 내부 표현 = ×10000 스케일드 Int64 — 그대로 기록해 부동소수 오차 제거
+        var LCur: Currency := VarAsType(AValue, varCurrency);
+        var LScaled: Int64 := PInt64(@LCur)^;
+        AStream.WriteBuffer(LScaled, SizeOf(LScaled));
+      end;
+    tcDateTime:
+      begin
+        var LD: Double := VarAsType(AValue, varDouble);
+        AStream.WriteBuffer(LD, SizeOf(LD));
+      end;
+    tcBoolean:
+      begin
+        var LB: Byte := Byte(Boolean(AValue));
+        AStream.WriteBuffer(LB, 1);
+      end;
+    tcBlob:
+      begin
+        var LBytes := VariantToBytes(AValue);
+        var LSize: Integer := Length(LBytes);
+        AStream.WriteBuffer(LSize, SizeOf(LSize));
+        if LSize > 0 then
+        begin
+          AStream.WriteBuffer(LBytes[0], LSize);
+        end;
+      end;
+    tcBcd:
+      begin
+        // v5 — 셀은 이미 정규화 문자열(BcdToStr Invariant)이므로 tcString 과 동일한 UTF8 기록
+        var LBytes := TEncoding.UTF8.GetBytes(VarToStr(AValue));
+        var LSize: Integer := Length(LBytes);
+        AStream.WriteBuffer(LSize, SizeOf(LSize));
+        if LSize > 0 then
+        begin
+          AStream.WriteBuffer(LBytes[0], LSize);
+        end;
+      end;
+    tcDataSet:
+      begin
+        // v6 — 자식은 자기 자신을 완전한 서브 SCMD2 블록으로 재귀 직렬화한다(매직·버전·스키마·행
+        //   전부 포함, AIncludeDelta=False — 자식 델타는 부모 저장에 포함하지 않는다, v1 제약).
+        //   순수 순차 스트림 IO 라 길이 프리픽스 없이도 ReadCell 이 정확히 같은 바이트 수만큼
+        //   읽어 되돌린다(재귀 LoadFromStream 이 자기 블록만 소비하고 멈춘다).
+        var LHolder: INestedHolder;
+        if not TryGetNestedHolder(AValue, LHolder) then
+        begin
+          raise EDatabaseError.Create(SRes(@SWriteCellFieldNotNestedDataSetHolder, [FSchema[AFieldIdx].Name]));
+        end;
+
+        LHolder.DataSet.SaveToStream(AStream, False);
+      end;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.ReadCell(AStream: TStream; AFieldIdx: Integer; AVer: Integer; out AValue: Variant);
+var
+  LPresent: Byte;
+  LSize: Integer;
+  LBytes: TBytes;
+  LI: Int64;
+  LD: Double;
+  LB: Byte;
+begin
+  AStream.ReadBuffer(LPresent, 1);
+  if LPresent = 0 then
+  begin
+    AValue := Null;
+    Exit;
+  end;
+
+  case SchemaTypeClass(FSchema[AFieldIdx].DataType) of
+    tcString, tcMemo:
+      begin
+        AStream.ReadBuffer(LSize, SizeOf(LSize));
+        SetLength(LBytes, LSize);
+        if LSize > 0 then
+        begin
+          AStream.ReadBuffer(LBytes[0], LSize);
+        end;
+
+        AValue := TEncoding.UTF8.GetString(LBytes);
+      end;
+    tcInteger:
+      begin
+        // ftInteger/ftLargeInt/ftSmallint/ftWord/ftByte/ftShortint/ftLongWord/ftAutoInc 공용
+        AStream.ReadBuffer(LI, SizeOf(LI));
+        AValue := LI;
+      end;
+    tcFloat:
+      begin
+        AStream.ReadBuffer(LD, SizeOf(LD));
+        AValue := LD;
+      end;
+    tcCurrency:
+      begin
+        if AVer >= 4 then
+        begin
+          // v4: Currency 내부 표현(×10000 스케일드 Int64) 그대로 복원 — 정밀 손실 없음
+          AStream.ReadBuffer(LI, SizeOf(LI));
+          var LCur: Currency := 0;
+          PInt64(@LCur)^ := LI;
+          AValue := LCur;
+        end
+        else
+        begin
+          // v2/v3: Currency 가 Double 라벨로 임시 인코딩됨 — Double 로 읽어 복원(정밀 손실 가능)
+          AStream.ReadBuffer(LD, SizeOf(LD));
+          AValue := Currency(LD);
+        end;
+      end;
+    tcDateTime:
+      begin
+        AStream.ReadBuffer(LD, SizeOf(LD));
+        AValue := TDateTime(LD);
+      end;
+    tcBoolean:
+      begin
+        AStream.ReadBuffer(LB, 1);
+        AValue := Boolean(LB <> 0);
+      end;
+    tcBlob:
+      begin
+        if AVer >= 3 then
+        begin
+          AStream.ReadBuffer(LSize, SizeOf(LSize));
+          SetLength(LBytes, LSize);
+          if LSize > 0 then
+          begin
+            AStream.ReadBuffer(LBytes[0], LSize);
+          end;
+
+          AValue := BytesToVariant(LBytes);
+        end
+        else
+        begin
+          // v2: BLOB 페이로드가 기록되지 않았음(마커만 존재) — Null 처리
+          AValue := Null;
+        end;
+      end;
+    tcBcd:
+      begin
+        // v5 신규 — tcString 과 동일한 UTF8 판독(버전 게이트 불필요, v5 파일에만 존재 가능)
+        AStream.ReadBuffer(LSize, SizeOf(LSize));
+        SetLength(LBytes, LSize);
+        if LSize > 0 then
+        begin
+          AStream.ReadBuffer(LBytes[0], LSize);
+        end;
+
+        AValue := TEncoding.UTF8.GetString(LBytes);
+      end;
+    tcDataSet:
+      begin
+        // v6 — WriteCell 이 재귀 기록한 완전한 서브 SCMD2 블록을 새 자식 인스턴스로 복원한다.
+        var LChild := TMemoryDataSet.Create(nil);
+        try
+          LChild.LoadFromStream(AStream);
+        except
+          LChild.Free;
+          raise;
+        end;
+
+        AValue := WrapNestedHolder(LChild);
+      end;
+  else
+    AValue := Null;
+  end;
+end;
+
+// Store 직결 오버로드 — AStore.IsNull/typed 게터에서 직접 읽어 기록한다(경계 Variant 오버로드와
+//   바이트 단위 완전 동일 출력 — 와이어 포맷 절대 불변). SaveToStream 본문(컬럼 순회)이 사용한다.
+procedure TCustomMemoryDataSet.WriteCell(AStream: TStream; AStore: TColumnStore; ARowIdx, AFieldIdx: Integer);
+begin
+  if AStore.IsNull(ARowIdx, AFieldIdx) then
+  begin
+    var LPresent: Byte := 0;
+    AStream.WriteBuffer(LPresent, 1);
+    Exit;
+  end;
+
+  var LPresent: Byte := 1;
+  AStream.WriteBuffer(LPresent, 1);
+
+  case SchemaTypeClass(FSchema[AFieldIdx].DataType) of
+    tcString, tcMemo:
+      begin
+        var LBytes := TEncoding.UTF8.GetBytes(AStore.GetStr(ARowIdx, AFieldIdx));
+        var LSize: Integer := Length(LBytes);
+        AStream.WriteBuffer(LSize, SizeOf(LSize));
+        if LSize > 0 then
+        begin
+          AStream.WriteBuffer(LBytes[0], LSize);
+        end;
+      end;
+    tcInteger:
+      begin
+        var LI: Int64 := AStore.GetInt(ARowIdx, AFieldIdx);
+        AStream.WriteBuffer(LI, SizeOf(LI));
+      end;
+    tcFloat:
+      begin
+        var LD: Double := AStore.GetFloat(ARowIdx, AFieldIdx);
+        AStream.WriteBuffer(LD, SizeOf(LD));
+      end;
+    tcCurrency:
+      begin
+        // Currency 내부 표현 = ×10000 스케일드 Int64 — 그대로 기록해 부동소수 오차 제거
+        var LCur: Currency := AStore.GetCurrency(ARowIdx, AFieldIdx);
+        var LScaled: Int64 := PInt64(@LCur)^;
+        AStream.WriteBuffer(LScaled, SizeOf(LScaled));
+      end;
+    tcDateTime:
+      begin
+        var LD: Double := AStore.GetFloat(ARowIdx, AFieldIdx);
+        AStream.WriteBuffer(LD, SizeOf(LD));
+      end;
+    tcBoolean:
+      begin
+        var LB: Byte := Byte(AStore.GetBool(ARowIdx, AFieldIdx));
+        AStream.WriteBuffer(LB, 1);
+      end;
+    tcBlob:
+      begin
+        var LBytes := AStore.GetBytes(ARowIdx, AFieldIdx);
+        var LSize: Integer := Length(LBytes);
+        AStream.WriteBuffer(LSize, SizeOf(LSize));
+        if LSize > 0 then
+        begin
+          AStream.WriteBuffer(LBytes[0], LSize);
+        end;
+      end;
+    tcBcd:
+      begin
+        // v5 — 셀은 이미 정규화 문자열(BcdToStr Invariant)이므로 tcString 과 동일한 UTF8 기록
+        var LBytes := TEncoding.UTF8.GetBytes(AStore.GetStr(ARowIdx, AFieldIdx));
+        var LSize: Integer := Length(LBytes);
+        AStream.WriteBuffer(LSize, SizeOf(LSize));
+        if LSize > 0 then
+        begin
+          AStream.WriteBuffer(LBytes[0], LSize);
+        end;
+      end;
+    tcDataSet:
+      begin
+        // v6 — 자식은 자기 자신을 완전한 서브 SCMD2 블록으로 재귀 직렬화한다(Variant 오버로드와 동일).
+        var LHolder: INestedHolder;
+        if not Supports(AStore.GetIntf(ARowIdx, AFieldIdx), INestedHolder, LHolder) then
+        begin
+          raise EDatabaseError.Create(SRes(@SWriteCellFieldNotNestedDataSetHolder, [FSchema[AFieldIdx].Name]));
+        end;
+
+        LHolder.DataSet.SaveToStream(AStream, False);
+      end;
+  end;
+end;
+
+// Store 직결 오버로드 — 판독한 값을 Variant 로 만들지 않고 typed Set 으로 바로 저장소에 기록한다
+//   (판독 바이트 시퀀스는 Variant 오버로드와 완전히 동일 — 목적지만 다르다). LoadFromStream 본문이 사용.
+procedure TCustomMemoryDataSet.ReadCell(AStream: TStream; AStore: TColumnStore; ARowIdx, AFieldIdx: Integer; AVer: Integer);
+var
+  LPresent: Byte;
+  LSize: Integer;
+  LBytes: TBytes;
+  LI: Int64;
+  LD: Double;
+  LB: Byte;
+begin
+  AStream.ReadBuffer(LPresent, 1);
+  if LPresent = 0 then
+  begin
+    AStore.SetNullCell(ARowIdx, AFieldIdx);
+    Exit;
+  end;
+
+  case SchemaTypeClass(FSchema[AFieldIdx].DataType) of
+    tcString, tcMemo:
+      begin
+        AStream.ReadBuffer(LSize, SizeOf(LSize));
+        SetLength(LBytes, LSize);
+        if LSize > 0 then
+        begin
+          AStream.ReadBuffer(LBytes[0], LSize);
+        end;
+
+        AStore.SetStr(ARowIdx, AFieldIdx, TEncoding.UTF8.GetString(LBytes));
+      end;
+    tcInteger:
+      begin
+        AStream.ReadBuffer(LI, SizeOf(LI));
+        AStore.SetInt(ARowIdx, AFieldIdx, LI);
+      end;
+    tcFloat:
+      begin
+        AStream.ReadBuffer(LD, SizeOf(LD));
+        AStore.SetFloat(ARowIdx, AFieldIdx, LD);
+      end;
+    tcCurrency:
+      begin
+        if AVer >= 4 then
+        begin
+          // v4: Currency 내부 표현(×10000 스케일드 Int64) 그대로 복원 — 정밀 손실 없음
+          AStream.ReadBuffer(LI, SizeOf(LI));
+          var LCur: Currency := 0;
+          PInt64(@LCur)^ := LI;
+          AStore.SetCurrency(ARowIdx, AFieldIdx, LCur);
+        end
+        else
+        begin
+          // v2/v3: Currency 가 Double 라벨로 임시 인코딩됨 — Double 로 읽어 복원(정밀 손실 가능)
+          AStream.ReadBuffer(LD, SizeOf(LD));
+          AStore.SetCurrency(ARowIdx, AFieldIdx, Currency(LD));
+        end;
+      end;
+    tcDateTime:
+      begin
+        // tcDateTime 은 FFloatCols 공유 — SetFloat 로 기록(Get 시점에만 varDate 캐스팅으로 정규화됨)
+        AStream.ReadBuffer(LD, SizeOf(LD));
+        AStore.SetFloat(ARowIdx, AFieldIdx, LD);
+      end;
+    tcBoolean:
+      begin
+        AStream.ReadBuffer(LB, 1);
+        AStore.SetBool(ARowIdx, AFieldIdx, LB <> 0);
+      end;
+    tcBlob:
+      begin
+        if AVer >= 3 then
+        begin
+          AStream.ReadBuffer(LSize, SizeOf(LSize));
+          SetLength(LBytes, LSize);
+          if LSize > 0 then
+          begin
+            AStream.ReadBuffer(LBytes[0], LSize);
+          end;
+
+          AStore.SetBytes(ARowIdx, AFieldIdx, LBytes);
+        end
+        else
+        begin
+          // v2: BLOB 페이로드가 기록되지 않았음(마커만 존재) — Null 처리
+          AStore.SetNullCell(ARowIdx, AFieldIdx);
+        end;
+      end;
+    tcBcd:
+      begin
+        // v5 신규 — tcString 과 동일한 UTF8 판독(버전 게이트 불필요, v5 파일에만 존재 가능)
+        AStream.ReadBuffer(LSize, SizeOf(LSize));
+        SetLength(LBytes, LSize);
+        if LSize > 0 then
+        begin
+          AStream.ReadBuffer(LBytes[0], LSize);
+        end;
+
+        AStore.SetStr(ARowIdx, AFieldIdx, TEncoding.UTF8.GetString(LBytes));
+      end;
+    tcDataSet:
+      begin
+        // v6 — WriteCell 이 재귀 기록한 완전한 서브 SCMD2 블록을 새 자식 인스턴스로 복원한다.
+        var LChild := TMemoryDataSet.Create(nil);
+        var LHolder: INestedHolder;
+        try
+          LChild.LoadFromStream(AStream);
+          LHolder := TNestedHolder.Create(LChild);
+        except
+          LChild.Free;
+          raise;
+        end;
+
+        AStore.SetIntf(ARowIdx, AFieldIdx, LHolder);
+      end;
+  else
+    AStore.SetNullCell(ARowIdx, AFieldIdx);
+  end;
+end;
+
+// 셀 값(non-null) → 텍스트. AppendXmlCell/AppendCsvCell 공용 단일 원천 — 이스케이프/인용은
+//   호출측(XmlEscape/CsvQuoteField)이 각자 담당하고 여기서는 순수 값→문자열 변환만 한다.
+function TCustomMemoryDataSet.CellToText(AFieldIdx: Integer; const AValue: Variant): string;
+begin
+  case SchemaTypeClass(FSchema[AFieldIdx].DataType) of
+    tcString, tcMemo:
+      Result := VarToStr(AValue);
+    tcInteger:
+      Result := VarToStr(AValue);
+    tcFloat:
+      // 로케일(콤마 소수점 등) 무관하게 왕복하도록 TFormatSettings.Invariant 로 고정
+      Result := FloatToStr(Double(VarAsType(AValue, varDouble)), TFormatSettings.Invariant);
+    tcCurrency:
+      Result := CurrToStr(Currency(VarAsType(AValue, varCurrency)), TFormatSettings.Invariant);
+    tcDateTime:
+      Result := DateToISO8601(VarToDateTime(AValue));
+    tcBoolean:
+      Result := IfThen(Boolean(VarAsType(AValue, varBoolean)), 'true', 'false');
+    tcBlob:
+      Result := TBase64.Encode(VariantToBytes(AValue));
+    tcBcd:
+      // 셀은 이미 정규화 문자열(BcdToStr Invariant) — 그대로 기록
+      Result := VarToStr(AValue);
+  else
+    raise EDatabaseError.Create(SRes(@SCellToTextUnsupportedFieldType, [FSchema[AFieldIdx].Name]));
+  end;
+end;
+
+procedure TCustomMemoryDataSet.AppendXmlCell(ASb: TStringBuilder; AFieldIdx: Integer; const AValue: Variant);
+begin
+  if VarIsNull(AValue) or VarIsEmpty(AValue) then
+  begin
+    ASb.Append('      <f name="').Append(XmlEscape(FSchema[AFieldIdx].Name)).Append('" null="1"/>'#10);
+    Exit;
+  end;
+
+  // 중첩(ftDataSet) — <f name="..">&lt;dataset&gt;재귀&lt;/dataset&gt;</f>. CellToText 는 이
+  //   타입클래스를 모르므로(호출 전 분기 필요) 여기서 먼저 처리한다.
+  if SchemaTypeClass(FSchema[AFieldIdx].DataType) = tcDataSet then
+  begin
+    var LHolder: INestedHolder;
+    if not TryGetNestedHolder(AValue, LHolder) then
+    begin
+      ASb.Append('      <f name="').Append(XmlEscape(FSchema[AFieldIdx].Name)).Append('" null="1"/>'#10);
+      Exit;
+    end;
+
+    ASb.Append('      <f name="').Append(XmlEscape(FSchema[AFieldIdx].Name)).Append('">'#10);
+    LHolder.DataSet.AppendXmlDatasetBody(ASb);
+    ASb.Append('      </f>'#10);
+    Exit;
+  end;
+
+  // 이스케이프는 아래 공통 Append 에서 1회만 수행(여기서 미리 이스케이프하면 이중 이스케이프됨)
+  var LText := CellToText(AFieldIdx, AValue);
+  ASb.Append('      <f name="').Append(XmlEscape(FSchema[AFieldIdx].Name)).Append('">')
+    .Append(XmlEscape(LText)).Append('</f>'#10);
+end;
+
+// <dataset>본문(schema+rows) 을 ASb 에 추가한다(<?xml?> 프롤로그 제외) — SaveToXMLStream(최상위)과
+//   AppendXmlCell 의 tcDataSet arm(중첩, 재귀)이 공유하는 단일 원천.
+procedure TCustomMemoryDataSet.AppendXmlDatasetBody(ASb: TStringBuilder);
+begin
+  // 자체 락 — 최상위(SaveToXMLStream)는 Self 기준으로 이미 잠겼지만, 중첩 재귀 호출은 자식
+  //   인스턴스(자체 FDataLock)를 대상으로 하므로 여기서 다시 잠가야 한다(CS 재진입 안전).
+  LockData;
+  try
+    ASb.Append('<dataset>'#10'  <schema>'#10);
+    for var F := 0 to High(FSchema) do
+    begin
+      ASb.Append('    <field name="').Append(XmlEscape(FSchema[F].Name))
+        .Append('" type="').Append(GetEnumName(TypeInfo(TFieldType), Ord(FSchema[F].DataType)))
+        .Append('" size="').Append(FSchema[F].Size).Append('"/>'#10);
+    end;
+
+    ASb.Append('  </schema>'#10'  <rows>'#10);
+    for var I := 0 to FVisible.Count - 1 do
+    begin
+      var LRaw := FVisible[I];
+      ASb.Append('    <row>'#10);
+      for var F := 0 to High(FSchema) do
+      begin
+        AppendXmlCell(ASb, F, FStore.GetCellVariant(LRaw, F));
+      end;
+
+      ASb.Append('    </row>'#10);
+    end;
+
+    ASb.Append('  </rows>'#10'</dataset>'#10);
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SaveToXMLStream(AStream: TStream);
+begin
+  LockData;
+  try
+    var LSb := TStringBuilder.Create;
+    try
+      LSb.Append('<?xml version="1.0" encoding="UTF-8"?>'#10);
+      AppendXmlDatasetBody(LSb);
+      var LBytes := TEncoding.UTF8.GetBytes(LSb.ToString);
+      AStream.WriteBuffer(LBytes[0], Length(LBytes));
+    finally
+      LSb.Free;
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+// 이미 파싱된 <dataset> 노드(ADatasetNode)에서 schema+rows 를 이 인스턴스(Self)에 적재한다
+//   (Close+Clear 부터 시작). LoadFromXMLStream(최상위, 문서를 직접 파싱)과 tcDataSet 셀 파싱
+//   (중첩, 이미 파싱된 문서의 하위 노드를 그대로 재사용)이 공유하는 단일 원천. 로드 후에도
+//   Open 하지 않는다(최상위 관례와 동형).
+procedure TCustomMemoryDataSet.LoadXmlDatasetNode(ADatasetNode: HXmlNode);
+begin
+  if not SameText(XmlNodeName(ADatasetNode), 'dataset') then
+  begin
+    raise EDatabaseError.Create(SRes(@SLoadFromXmlRootElementMismatch, [XmlNodeName(ADatasetNode)]));
+  end;
+
+  if Active then
+  begin
+    Close;
+  end;
+  Clear;
+
+  // schema — <field name=".." type=".." size=".."/> 순회 → SetSchema
+  var LDefs := TList<TMemoryFieldDef>.Create;
+  try
+    var LSchemaNode := SCXML_Child(ADatasetNode, 'schema');
+    if SCXML_NodeValid(LSchemaNode) = 0 then
+    begin
+      // <schema> 노드 부재는 무음 손실(빈 데이터셋)로 이어지므로 예외로 막는다(JSON 로더와 대칭).
+      raise EDatabaseError.Create(SRes(@SLoadFromXmlSchemaMissing));
+    end;
+
+    var LFieldNode := SCXML_FirstChild(LSchemaNode);
+    while SCXML_NodeValid(LFieldNode) <> 0 do
+    begin
+      if (SCXML_NodeType(LFieldNode) = SCXML_NODE_ELEMENT) and SameText(XmlNodeName(LFieldNode), 'field') then
+      begin
+        var LFieldName := XmlAttr(LFieldNode, 'name');
+        var LTypeName := XmlAttr(LFieldNode, 'type');
+        var LTypeOrd := GetEnumValue(TypeInfo(TFieldType), LTypeName);
+        if LTypeOrd < 0 then
+        begin
+          raise EDatabaseError.Create(SRes(@SLoadFromXmlUnknownFieldType, [LFieldName, LTypeName]));
+        end;
+
+        LDefs.Add(TMemoryFieldDef.Make(LFieldName, TFieldType(LTypeOrd), Integer(SCXML_GetAttrInt(LFieldNode, 'size'))));
+      end;
+
+      LFieldNode := SCXML_NextSibling(LFieldNode);
+    end;
+
+    SetSchema(LDefs.ToArray);   // Close+Clear 를 다시 하지만 이미 비어 있으므로 무해
+  finally
+    LDefs.Free;
+  end;
+
+  // rows — <row><f name="..">val</f>..</row>.. 순회 → AppendRow (열지 않은 채로 둠)
+  var LRowsNode := SCXML_Child(ADatasetNode, 'rows');
+  if SCXML_NodeValid(LRowsNode) <> 0 then
+  begin
+    var LRowNode := SCXML_FirstChild(LRowsNode);
+    while SCXML_NodeValid(LRowNode) <> 0 do
+    begin
+      if (SCXML_NodeType(LRowNode) = SCXML_NODE_ELEMENT) and SameText(XmlNodeName(LRowNode), 'row') then
+      begin
+        var LRow := MakeDefaultRow;
+        var LFNode := SCXML_FirstChild(LRowNode);
+        while SCXML_NodeValid(LFNode) <> 0 do
+        begin
+          if (SCXML_NodeType(LFNode) = SCXML_NODE_ELEMENT) and SameText(XmlNodeName(LFNode), 'f') then
+          begin
+            var LFieldIdx := FindFieldIndex(XmlAttr(LFNode, 'name'));
+            if LFieldIdx < 0 then
+            begin
+              raise EDatabaseError.Create(SRes(@SLoadFromXmlUnknownField, [XmlAttr(LFNode, 'name')]));
+            end;
+
+            if SchemaTypeClass(FSchema[LFieldIdx].DataType) = tcDataSet then
+            begin
+              // 중첩 — null="1" 이면 Null, 아니면 <f> 의 자식 <dataset> 을 재귀 파싱한다.
+              if XmlAttr(LFNode, 'null') = '1' then
+              begin
+                LRow[LFieldIdx] := Null;
+              end
+              else
+              begin
+                var LChildDatasetNode := SCXML_Child(LFNode, 'dataset');
+                if SCXML_NodeValid(LChildDatasetNode) = 0 then
+                begin
+                  raise EDatabaseError.Create(SRes(@SLoadFromXmlNestedDataSetNodeMissing,
+                    [XmlAttr(LFNode, 'name')]));
+                end;
+
+                var LChild := TMemoryDataSet.Create(nil);
+                try
+                  LChild.LoadXmlDatasetNode(LChildDatasetNode);
+                except
+                  LChild.Free;
+                  raise;
+                end;
+
+                LRow[LFieldIdx] := WrapNestedHolder(LChild);
+              end;
+            end
+            else
+            begin
+              LRow[LFieldIdx] := ParseXmlCellValue(LFNode, SchemaTypeClass(FSchema[LFieldIdx].DataType));
+            end;
+          end;
+
+          LFNode := SCXML_NextSibling(LFNode);
+        end;
+
+        AppendRow(LRow);
+      end;
+
+      LRowNode := SCXML_NextSibling(LRowNode);
+    end;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.LoadFromXMLStream(AStream: TStream);
+begin
+  LockData;
+  try
+    var LBytes: TBytes;
+    SetLength(LBytes, AStream.Size - AStream.Position);
+    if Length(LBytes) > 0 then
+    begin
+      AStream.ReadBuffer(LBytes[0], Length(LBytes));
+    end;
+
+    var LXml := TEncoding.UTF8.GetString(LBytes);
+    var LDoc := SCXML_Create;
+    if LDoc = nil then
+    begin
+      raise EDatabaseError.Create(SRes(@SLoadFromXmlDocumentCreateFailed));
+    end;
+
+    try
+      var LRc := SCXML_ParseString(LDoc, PWideChar(LXml));
+      if LRc <> SCXML_OK then
+      begin
+        var LErrBuf: array[0..1023] of WideChar;
+        // 버퍼 크기-1 만큼만 채우게 하고 마지막 원소를 #0 로 막아 over-read 차단
+        SCXML_GetLastError(LDoc, @LErrBuf[0], Length(LErrBuf) - 1);
+        LErrBuf[High(LErrBuf)] := #0;
+        raise EDatabaseError.Create(SRes(@SLoadFromXmlParseError, [LRc, PWideChar(@LErrBuf[0])]));
+      end;
+
+      var LRoot := SCXML_Root(LDoc);
+      if SCXML_NodeValid(LRoot) = 0 then
+      begin
+        raise EDatabaseError.Create(SRes(@SLoadFromXmlRootElementMissing));
+      end;
+
+      LoadXmlDatasetNode(LRoot);
+    finally
+      SCXML_Destroy(LDoc);
+    end;
+
+    FStore.TrimExcess;   // 적재 완료 — 기하 성장 초과 용량 회수
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SaveToXML(const AFileName: string);
+var LFs: TFileStream;
+begin
+  LFs := TFileStream.Create(AFileName, fmCreate);
+  try
+    SaveToXMLStream(LFs);
+  finally
+    LFs.Free;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.LoadFromXML(const AFileName: string);
+var LFs: TFileStream;
+begin
+  LFs := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite);
+  try
+    LoadFromXMLStream(LFs);
+  finally
+    LFs.Free;
+  end;
+end;
+
+{$REGION 'JSON 스냅샷 헬퍼 (SaveToJSONStream/LoadFromJSONStream 전용)'}
+
+// JSON 행 오브젝트에 셀 1개를 필드명 키로 기록한다. NULL 은 O[]:=nil 로 명시 기록해 JSON null 로
+//   직렬화한다(TJsonObject.IsNull 은 미설정/명시 null 을 동일하게 취급하므로 로더는 구분할 필요가
+//   없다). Currency 는 브리프 지시대로 F(Double) 로 직접 저장 — System.JsonDataObjects 자체 라운드트립 실수
+//   포맷(짧은 왕복 표현)이라 로케일/정밀도 문제가 없다.
+procedure SetJsonCellValue(ARowObj: TJsonObject; const AName: string; ATypeClass: TTypeClass; const AValue: Variant);
+begin
+  if VarIsNull(AValue) or VarIsEmpty(AValue) then
+  begin
+    ARowObj.O[AName] := nil;
+    Exit;
+  end;
+
+  case ATypeClass of
+    tcString, tcMemo:
+      ARowObj.S[AName] := VarToStr(AValue);
+    tcInteger:
+      ARowObj.L[AName] := VarAsType(AValue, varInt64);
+    tcFloat:
+      ARowObj.F[AName] := Double(VarAsType(AValue, varDouble));
+    tcCurrency:
+      ARowObj.F[AName] := Double(Currency(VarAsType(AValue, varCurrency)));
+    tcDateTime:
+      // ISO8601 텍스트 고정 — System.JsonDataObjects 기본 UseUtcTime=True 의 로컬→UTC 변환(타임존 의존)을 피하고
+      //   XML 경로(DateToISO8601/ISO8601ToDate)와 동일한 방식으로 왕복시킨다.
+      ARowObj.S[AName] := DateToISO8601(VarToDateTime(AValue));
+    tcBoolean:
+      ARowObj.B[AName] := Boolean(VarAsType(AValue, varBoolean));
+    tcBlob:
+      ARowObj.S[AName] := TBase64.Encode(VariantToBytes(AValue));
+    tcBcd:
+      // 셀은 이미 정규화 문자열(BcdToStr Invariant) — 그대로 기록
+      ARowObj.S[AName] := VarToStr(AValue);
+    tcDataSet:
+      begin
+        // 중첩 — {"schema":[...],"rows":[...]} 오브젝트로 재귀 기록. O[AName] 이 자동 생성한
+        //   객체(참조, 아니라 복제본이 아님)를 그대로 채운다(auto-vivify — TJsonDataValueHelper
+        //   의 Implicit(TJsonObject) 연산자가 jdtNone 이면 새 오브젝트를 만들어 그 참조를 반환).
+        var LHolder: INestedHolder;
+        if not TryGetNestedHolder(AValue, LHolder) then
+        begin
+          ARowObj.O[AName] := nil;
+          Exit;
+        end;
+
+        var LChildObj: TJsonObject := ARowObj.O[AName];
+        LHolder.DataSet.BuildJsonDatasetBody(LChildObj);
+      end;
+  else
+    raise EDatabaseError.Create(SRes(@SSaveToJsonUnsupportedFieldType, [AName]));
+  end;
+end;
+
+// JSON 행 오브젝트에서 셀 1개를 읽어 Variant 로 복원한다. ParseXmlCellValue 와 동형(타입클래스별
+//   파싱 분기 재사용).
+function ParseJsonCellValue(ARowObj: TJsonObject; const AName: string; ATypeClass: TTypeClass): Variant;
+begin
+  if ARowObj.IsNull(AName) then
+  begin
+    Exit(Null);
+  end;
+
+  case ATypeClass of
+    tcString, tcMemo:
+      Result := ARowObj.S[AName];
+    tcInteger:
+      Result := ARowObj.L[AName];
+    tcFloat:
+      Result := ARowObj.F[AName];
+    tcCurrency:
+      Result := Currency(ARowObj.F[AName]);
+    tcDateTime:
+      Result := ISO8601ToDate(ARowObj.S[AName], True);
+    tcBoolean:
+      Result := ARowObj.B[AName];
+    tcBlob:
+      Result := BytesToVariant(TBase64.Decode(ARowObj.S[AName]));
+    tcBcd:
+      // 정규화 문자열 그대로 보존(BcdToStr Invariant 왕복)
+      Result := ARowObj.S[AName];
+    tcDataSet:
+      begin
+        // 중첩 — {"schema":...,"rows":...} 오브젝트를 새 자식 인스턴스로 재귀 복원.
+        var LChildObj: TJsonObject := ARowObj.O[AName];
+        var LChild := TMemoryDataSet.Create(nil);
+        try
+          LChild.ApplyJsonDatasetBody(LChildObj);
+        except
+          LChild.Free;
+          raise;
+        end;
+
+        Result := WrapNestedHolder(LChild);
+      end;
+  else
+    raise EDatabaseError.Create(SRes(@SLoadFromJsonUnsupportedFieldType));
+  end;
+end;
+
+{$ENDREGION}
+
+// JSON {"schema":[...],"rows":[...]} 본문을 ARoot 에 채운다 — SaveToJSONStream(최상위)과
+//   SetJsonCellValue(전역 함수, tcDataSet arm — 중첩, 재귀)가 공유하는 단일 원천.
+procedure TCustomMemoryDataSet.BuildJsonDatasetBody(ARoot: TJsonObject);
+begin
+  // 자체 락 — AppendXmlDatasetBody 와 동형(최상위는 Self 기준 이미 잠겼지만, 중첩 재귀는 자식
+  //   인스턴스 대상이므로 다시 잠가야 한다. CS 재진입 안전).
+  LockData;
+  try
+    var LSchemaArr := ARoot.A['schema'];
+    for var F := 0 to High(FSchema) do
+    begin
+      var LFieldObj := LSchemaArr.AddObject;
+      LFieldObj.S['name'] := FSchema[F].Name;
+      LFieldObj.S['type'] := GetEnumName(TypeInfo(TFieldType), Ord(FSchema[F].DataType));
+      LFieldObj.I['size'] := FSchema[F].Size;
+    end;
+
+    var LRowsArr := ARoot.A['rows'];
+    for var I := 0 to FVisible.Count - 1 do
+    begin
+      var LRaw := FVisible[I];
+      var LRowObj := LRowsArr.AddObject;
+      for var F := 0 to High(FSchema) do
+      begin
+        SetJsonCellValue(LRowObj, FSchema[F].Name, SchemaTypeClass(FSchema[F].DataType), FStore.GetCellVariant(LRaw, F));
+      end;
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SaveToJSONStream(AStream: TStream);
+begin
+  LockData;
+  try
+    var LRoot := TJsonObject.Create;
+    try
+      BuildJsonDatasetBody(LRoot);
+      LRoot.SaveToStream(AStream);
+    finally
+      LRoot.Free;
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+// JSON {"schema":...,"rows":...} 본문을 이 인스턴스(Self)에 적재한다(Close+Clear 로 시작) —
+//   LoadFromJSONStream(최상위)과 ParseJsonCellValue(tcDataSet arm — 중첩, 재귀)가 공유하는
+//   단일 원천. 로드 후에도 Open 하지 않는다(최상위 관례와 동형).
+procedure TCustomMemoryDataSet.ApplyJsonDatasetBody(ARoot: TJsonObject);
+begin
+  if Active then
+  begin
+    Close;
+  end;
+  Clear;
+
+  // schema 키 부재는 무음 손실(빈 데이터셋)로 이어지므로 사전에 예외로 막는다.
+  //   TJsonObject.GetArray(A[])는 없는 키를 예외 없이 빈 배열로 자동 생성하기 때문에
+  //   Contains 로 먼저 존재를 확인해야 한다.
+  if not ARoot.Contains('schema') then
+  begin
+    raise EDatabaseError.Create(SRes(@SLoadFromJsonSchemaMissing));
+  end;
+
+  // rows 는 "rows":[] (명시적 빈 배열)이면 정당한 빈 스냅샷으로 허용하되, 키 자체가
+  //   없는 완전 부재는 동일한 무음 손실이므로 예외로 막는다.
+  if not ARoot.Contains('rows') then
+  begin
+    raise EDatabaseError.Create(SRes(@SLoadFromJsonRowsMissing));
+  end;
+
+  // schema — [{"name","type","size"}...] 순회 → SetSchema
+  var LDefs := TList<TMemoryFieldDef>.Create;
+  try
+    var LSchemaArr := ARoot.A['schema'];
+    for var F := 0 to LSchemaArr.Count - 1 do
+    begin
+      var LFieldObj := LSchemaArr.O[F];
+      var LFieldName := LFieldObj.S['name'];
+      var LTypeName := LFieldObj.S['type'];
+      var LTypeOrd := GetEnumValue(TypeInfo(TFieldType), LTypeName);
+      if LTypeOrd < 0 then
+      begin
+        raise EDatabaseError.Create(SRes(@SLoadFromJsonUnknownFieldType, [LFieldName, LTypeName]));
+      end;
+
+      LDefs.Add(TMemoryFieldDef.Make(LFieldName, TFieldType(LTypeOrd), LFieldObj.I['size']));
+    end;
+
+    SetSchema(LDefs.ToArray);   // Close+Clear 를 다시 하지만 이미 비어 있으므로 무해
+  finally
+    LDefs.Free;
+  end;
+
+  // rows — [{"field":value,...}...] 순회 → AppendRow (열지 않은 채로 둠)
+  var LRowsArr := ARoot.A['rows'];
+  for var R := 0 to LRowsArr.Count - 1 do
+  begin
+    var LRowObj := LRowsArr.O[R];
+    var LRow := MakeDefaultRow;
+    for var F := 0 to High(FSchema) do
+    begin
+      LRow[F] := ParseJsonCellValue(LRowObj, FSchema[F].Name, SchemaTypeClass(FSchema[F].DataType));
+    end;
+
+    AppendRow(LRow);
+  end;
+end;
+
+procedure TCustomMemoryDataSet.LoadFromJSONStream(AStream: TStream);
+begin
+  LockData;
+  try
+    var LParsed := TJsonBaseObject.ParseFromStream(AStream);
+    try
+      if not (LParsed is TJsonObject) then
+      begin
+        raise EDatabaseError.Create(SRes(@SLoadFromJsonRootNotObject));
+      end;
+
+      ApplyJsonDatasetBody(TJsonObject(LParsed));
+    finally
+      LParsed.Free;
+    end;
+
+    FStore.TrimExcess;   // 적재 완료 — 기하 성장 초과 용량 회수
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SaveToJSON(const AFileName: string);
+var LFs: TFileStream;
+begin
+  LFs := TFileStream.Create(AFileName, fmCreate);
+  try
+    SaveToJSONStream(LFs);
+  finally
+    LFs.Free;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.LoadFromJSON(const AFileName: string);
+var LFs: TFileStream;
+begin
+  LFs := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite);
+  try
+    LoadFromJSONStream(LFs);
+  finally
+    LFs.Free;
+  end;
+end;
+
+{$REGION 'CSV 스냅샷 헬퍼 (SaveToCSVStream/LoadFromCSVStream 전용)'}
+
+type
+  // CSV 필드 1개 — 파싱된 텍스트 + 원본 인용 여부. Quoted 로 NULL(비인용 빈 필드)과
+  //   빈 문자열(인용된 "")을 구별한다.
+  TCsvField = record
+    Text: string;
+    Quoted: Boolean;
+  end;
+  TCsvRow = TArray<TCsvField>;
+
+// CSV 필드 값을 RFC4180 규칙으로 인용한다. 쉼표/큰따옴표/CR/LF 를 포함하거나 AForceQuote 면
+//   큰따옴표로 감싸고 내부 큰따옴표는 ""로 이스케이프한다. 그 외에는 인용 없이 그대로 반환한다.
+function CsvQuoteField(const AText: string; AForceQuote: Boolean = False): string;
+begin
+  var LNeedQuote := AForceQuote or (Pos(',', AText) > 0) or (Pos('"', AText) > 0)
+    or (Pos(#13, AText) > 0) or (Pos(#10, AText) > 0);
+
+  if not LNeedQuote then
+  begin
+    Result := AText;
+    Exit;
+  end;
+
+  Result := '"' + StringReplace(AText, '"', '""', [rfReplaceAll]) + '"';
+end;
+
+// 현재 버퍼(ABuf)를 필드 1개로 커밋해 ARow 에 추가하고 버퍼/인용플래그를 초기화한다.
+//   ParseCsvText 상태기계 전용 헬퍼.
+procedure CsvCommitField(ARow: TList<TCsvField>; ABuf: TStringBuilder; var AQuoted: Boolean);
+begin
+  var LField: TCsvField;
+  LField.Text := ABuf.ToString;
+  LField.Quoted := AQuoted;
+  ARow.Add(LField);
+  ABuf.Clear;
+  AQuoted := False;
+end;
+
+// RFC4180 CSV 텍스트를 상태기계로 파싱해 행 배열(필드별 텍스트+인용 여부)로 반환한다.
+//   인용 내 쉼표/CR/LF 는 리터럴로 보존하고 이스케이프된 ""는 리터럴 " 1개로 복원한다
+//   (CR/CRLF/LF 모두 행 구분자로 관용). 종결되지 않은 인용 필드나 인용 필드 시작 위치가
+//   아닌 곳의 큰따옴표는 손상 CSV 로 간주해 예외를 던진다.
+function ParseCsvText(const AText: string): TArray<TCsvRow>;
+begin
+  var LRows := TList<TCsvRow>.Create;
+  try
+    var LRow := TList<TCsvField>.Create;
+    try
+      var LBuf := TStringBuilder.Create;
+      try
+        var LQuoted := False;
+        var LInQuotes := False;
+        var LRowDirty := False;
+        var LLen := Length(AText);
+        var I := 1;
+        while I <= LLen do
+        begin
+          var C := AText[I];
+          if LInQuotes then
+          begin
+            if (C = '"') and (I < LLen) and (AText[I + 1] = '"') then
+            begin
+              // 이스케이프된 "" → 리터럴 " 1개
+              LBuf.Append('"');
+              Inc(I, 2);
+            end
+            else
+            if C = '"' then
+            begin
+              LInQuotes := False;
+              Inc(I);
+            end
+            else
+            begin
+              LBuf.Append(C);
+              Inc(I);
+            end;
+          end
+          else
+          if C = '"' then
+          begin
+            if LBuf.Length > 0 then
+            begin
+              raise EDatabaseError.Create(SRes(@SLoadFromCsvInvalidQuoteMidField));
+            end;
+
+            LInQuotes := True;
+            LQuoted := True;
+            LRowDirty := True;
+            Inc(I);
+          end
+          else
+          if C = ',' then
+          begin
+            CsvCommitField(LRow, LBuf, LQuoted);
+            LRowDirty := True;
+            Inc(I);
+          end
+          else
+          if (C = #13) or (C = #10) then
+          begin
+            if LRowDirty then
+            begin
+              // 행에 내용(필드 구분자·인용 시작·문자)이 있었을 때만 커밋 — 빈 줄(연속 개행)은 무시
+              CsvCommitField(LRow, LBuf, LQuoted);
+              LRows.Add(LRow.ToArray);
+              LRow.Clear;
+              LRowDirty := False;
+            end;
+
+            if (C = #13) and (I < LLen) and (AText[I + 1] = #10) then
+            begin
+              Inc(I);   // CRLF 관용 — CR 다음 LF 를 한 행 구분자로 흡수
+            end;
+
+            Inc(I);
+          end
+          else
+          begin
+            LBuf.Append(C);
+            LRowDirty := True;
+            Inc(I);
+          end;
+        end;
+
+        if LInQuotes then
+        begin
+          raise EDatabaseError.Create(SRes(@SLoadFromCsvUnterminatedQuotedField));
+        end;
+
+        if LRowDirty then
+        begin
+          // 마지막 줄이 개행 없이 끝난 경우 — 남은 필드/행을 커밋한다.
+          CsvCommitField(LRow, LBuf, LQuoted);
+          LRows.Add(LRow.ToArray);
+        end;
+
+        Result := LRows.ToArray;
+      finally
+        LBuf.Free;
+      end;
+    finally
+      LRow.Free;
+    end;
+  finally
+    LRows.Free;
+  end;
+end;
+
+{$ENDREGION}
+
+procedure TCustomMemoryDataSet.AppendCsvCell(ASb: TStringBuilder; AFieldIdx: Integer; const AValue: Variant);
+begin
+  if VarIsNull(AValue) or VarIsEmpty(AValue) then
+  begin
+    Exit;   // NULL = 빈 필드(비인용)
+  end;
+
+  var LText := CellToText(AFieldIdx, AValue);
+  ASb.Append(CsvQuoteField(LText, LText = ''));   // 빈 문자열은 강제 인용("") 해 NULL 과 구별
+end;
+
+procedure TCustomMemoryDataSet.SaveToCSVStream(AStream: TStream);
+begin
+  LockData;
+  try
+    // 중첩 데이터셋(ftDataSet) 필드는 CSV 로 표현할 수 없다 — 스키마에 존재하기만 해도(값이
+    // 전부 Null 이어도) 명시적으로 막는다(브리프 계약: CSV=EDatabaseError).
+    for var LDef in FSchema do
+    begin
+      if SchemaTypeClass(LDef.DataType) = tcDataSet then
+      begin
+        raise EDatabaseError.Create(SRes(@SSaveToCsvNestedFieldNotExportable, [LDef.Name]));
+      end;
+    end;
+
+    var LSb := TStringBuilder.Create;
+    try
+      for var F := 0 to High(FSchema) do
+      begin
+        if F > 0 then
+        begin
+          LSb.Append(',');
+        end;
+
+        LSb.Append(CsvQuoteField(FSchema[F].Name));
+      end;
+      LSb.Append(#13#10);
+
+      for var I := 0 to FVisible.Count - 1 do
+      begin
+        var LRaw := FVisible[I];
+        for var F := 0 to High(FSchema) do
+        begin
+          if F > 0 then
+          begin
+            LSb.Append(',');
+          end;
+
+          AppendCsvCell(LSb, F, FStore.GetCellVariant(LRaw, F));
+        end;
+
+        LSb.Append(#13#10);
+      end;
+
+      var LBytes := TEncoding.UTF8.GetBytes(LSb.ToString);
+      AStream.WriteBuffer(LBytes[0], Length(LBytes));
+    finally
+      LSb.Free;
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SaveToCSV(const AFileName: string);
+var LFs: TFileStream;
+begin
+  LFs := TFileStream.Create(AFileName, fmCreate);
+  try
+    SaveToCSVStream(LFs);
+  finally
+    LFs.Free;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.LoadFromCSVStream(AStream: TStream);
+begin
+  LockData;
+  try
+    var LBytes: TBytes;
+    SetLength(LBytes, AStream.Size - AStream.Position);
+    if Length(LBytes) > 0 then
+    begin
+      AStream.ReadBuffer(LBytes[0], Length(LBytes));
+    end;
+
+    // UTF-8 BOM(EF BB BF) 허용 — 있으면 건너뛴다.
+    var LStart := 0;
+    if (Length(LBytes) >= 3) and (LBytes[0] = $EF) and (LBytes[1] = $BB) and (LBytes[2] = $BF) then
+    begin
+      LStart := 3;
+    end;
+
+    var LText := TEncoding.UTF8.GetString(LBytes, LStart, Length(LBytes) - LStart);
+    var LRows := ParseCsvText(LText);
+    if Length(LRows) = 0 then
+    begin
+      raise EDatabaseError.Create(SRes(@SLoadFromCsvHeaderRowMissing));
+    end;
+
+    var LHeader := LRows[0];
+    var LHeaderNames: TArray<string>;
+    SetLength(LHeaderNames, Length(LHeader));
+    for var H := 0 to High(LHeader) do
+    begin
+      LHeaderNames[H] := LHeader[H].Text;
+    end;
+
+    if Active then
+    begin
+      Close;
+    end;
+
+    // 헤더 위치 → 스키마 필드 인덱스(-1 = 미지 헤더, 해당 컬럼은 무시).
+    var LHeaderFieldIdx: TArray<Integer>;
+    SetLength(LHeaderFieldIdx, Length(LHeaderNames));
+    if Length(FSchema) > 0 then
+    begin
+      // 중첩 데이터셋(ftDataSet) 필드는 CSV 로 표현할 수 없다 — 명시적으로 막는다(SaveToCSVStream
+      //   과 동형, 브리프 계약: CSV=EDatabaseError). 자동 생성 스키마(아래 else 분기)는 항상
+      //   ftWideString 만 만들므로 이 검사가 필요 없다.
+      for var LDef in FSchema do
+      begin
+        if SchemaTypeClass(LDef.DataType) = tcDataSet then
+        begin
+          raise EDatabaseError.Create(SRes(@SLoadFromCsvNestedFieldNotImportable, [LDef.Name]));
+        end;
+      end;
+
+      // 기존 스키마 유지 — 행 데이터만 비우고(Clear 는 FSchema 를 건드리지 않는다) 헤더 이름을
+      //   현재 필드에 매핑한다.
+      Clear;
+      for var H := 0 to High(LHeaderNames) do
+      begin
+        LHeaderFieldIdx[H] := FindFieldIndex(LHeaderNames[H]);
+      end;
+    end
+    else
+    begin
+      // 스키마 없음 — 헤더의 전 컬럼을 ftWideString(255) 로 자동 생성한다.
+      var LDefs := TList<TMemoryFieldDef>.Create;
+      try
+        for var H := 0 to High(LHeaderNames) do
+        begin
+          LDefs.Add(TMemoryFieldDef.Make(LHeaderNames[H], ftWideString, 255));
+        end;
+
+        SetSchema(LDefs.ToArray);   // Close+Clear 포함
+      finally
+        LDefs.Free;
+      end;
+
+      for var H := 0 to High(LHeaderNames) do
+      begin
+        LHeaderFieldIdx[H] := H;   // 자동 생성 스키마는 헤더와 1:1 대응
+      end;
+    end;
+
+    for var R := 1 to High(LRows) do
+    begin
+      var LDataRow := LRows[R];
+      var LRow := MakeDefaultRow;
+      for var P := 0 to High(LDataRow) do
+      begin
+        if P > High(LHeaderFieldIdx) then
+        begin
+          Break;   // 헤더보다 컬럼이 많은 손상 행 — 초과분 무시
+        end;
+
+        var LFieldIdx := LHeaderFieldIdx[P];
+        if LFieldIdx < 0 then
+        begin
+          Continue;   // 미지 헤더 컬럼 — 무시
+        end;
+
+        if (not LDataRow[P].Quoted) and (LDataRow[P].Text = '') then
+        begin
+          LRow[LFieldIdx] := Null;   // 비인용 빈 필드 = NULL
+        end
+        else
+        begin
+          LRow[LFieldIdx] := TextToCell(LDataRow[P].Text, SchemaTypeClass(FSchema[LFieldIdx].DataType));
+        end;
+      end;
+
+      AppendRow(LRow);
+    end;
+
+    FStore.TrimExcess;   // 적재 완료 — 기하 성장 초과 용량 회수
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.LoadFromCSV(const AFileName: string);
+var LFs: TFileStream;
+begin
+  LFs := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite);
+  try
+    LoadFromCSVStream(LFs);
+  finally
+    LFs.Free;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SaveToStream(AStream: TStream; AIncludeDelta: Boolean);
+begin
+  LockData;
+  try
+    AStream.WriteBuffer(CMagic, SizeOf(CMagic));
+
+    var LVer: Integer := CVersion;
+    AStream.WriteBuffer(LVer, SizeOf(LVer));
+
+    // 플래그: bit0 = 델타(브리프케이스) 포함
+    var LFlags: Byte := 0;
+    if AIncludeDelta then
+    begin
+      LFlags := LFlags or CFlagDelta;
+    end;
+    AStream.WriteBuffer(LFlags, 1);
+
+    // autoinc 채번 카운터
+    var LAutoInc: Int64 := FAutoIncNext;
+    AStream.WriteBuffer(LAutoInc, SizeOf(LAutoInc));
+
+    // 스키마(기존 형식 유지)
+    var LFieldCnt: Integer := Length(FSchema);
+    AStream.WriteBuffer(LFieldCnt, SizeOf(LFieldCnt));
+    for var I := 0 to High(FSchema) do
+    begin
+      var LBytes := TEncoding.UTF8.GetBytes(FSchema[I].Name);
+      var LSize: Integer := Length(LBytes);
+      AStream.WriteBuffer(LSize, SizeOf(LSize));
+      if LSize > 0 then
+      begin
+        AStream.WriteBuffer(LBytes[0], LSize);
+      end;
+
+      var LType: Byte := Byte(FSchema[I].DataType);
+      AStream.WriteBuffer(LType, 1);
+
+      var LFieldSize: Integer := FSchema[I].Size;
+      AStream.WriteBuffer(LFieldSize, SizeOf(LFieldSize));
+    end;
+
+    if AIncludeDelta then
+    begin
+      // 브리프케이스: FStore 전체(susDeleted 포함) + 행마다 status 바이트 선행
+      var LRowCnt: Integer := FStore.RowCount;
+      AStream.WriteBuffer(LRowCnt, SizeOf(LRowCnt));
+      for var I := 0 to FStore.RowCount - 1 do
+      begin
+        var LStatus: Byte := Byte(Ord(FRowStatus[I]));
+        AStream.WriteBuffer(LStatus, 1);
+        for var F := 0 to High(FSchema) do
+        begin
+          WriteCell(AStream, FStore, I, F);
+        end;
+      end;
+
+      // 원본 스냅샷 섹션 — 스냅샷 행 길이는 항상 현재 스키마 길이와 동일(스키마 변경은 델타 존재 시 차단)
+      var LOrigCnt: Integer := FOriginal.Count;
+      AStream.WriteBuffer(LOrigCnt, SizeOf(LOrigCnt));
+      for var LPair in FOriginal do
+      begin
+        var LRowIdx: Integer := LPair.Key;
+        AStream.WriteBuffer(LRowIdx, SizeOf(LRowIdx));
+        for var F := 0 to High(FSchema) do
+        begin
+          WriteCell(AStream, F, LPair.Value[F]);
+        end;
+      end;
+    end
+    else
+    begin
+      // 데이터만: 표시(visible)되는 살아있는 행만 직렬화(현행)
+      var LRowCnt: Integer := FVisible.Count;
+      AStream.WriteBuffer(LRowCnt, SizeOf(LRowCnt));
+      for var V := 0 to FVisible.Count - 1 do
+      begin
+        var LIdx: Integer := FVisible[V];
+        for var F := 0 to High(FSchema) do
+        begin
+          WriteCell(AStream, FStore, LIdx, F);
+        end;
+      end;
+    end;
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.LoadFromStream(AStream: TStream);
+var
+  LMagic: array[0..3] of AnsiChar;
+  LVer: Integer;
+  LFieldCnt: Integer;
+  LRowCnt: Integer;
+  LSize: Integer;
+  LFlags: Byte;
+  LAutoInc: Int64;
+  LBytes: TBytes;
+  LSchema: TArray<TMemoryFieldDef>;
+  LType: Byte;
+  LHasDelta: Boolean;
+begin
+  if Active then
+  begin
+    Close;
+  end;
+
+  LockData;
+  try
+    Clear;
+
+    AStream.ReadBuffer(LMagic, SizeOf(LMagic));
+    if LMagic <> CMagic then
+    begin
+      raise EDatabaseError.Create(SRes(@SScmd2InvalidFileSignature));
+    end;
+
+    AStream.ReadBuffer(LVer, SizeOf(LVer));
+    if (LVer < CMinVersion) or (LVer > CVersion) then
+    begin
+      raise EDatabaseError.Create(SRes(@SScmd2VersionMismatch, [LVer, CMinVersion, CVersion]));
+    end;
+
+    // v4 부터 헤더에 flags·autoIncNext 존재(v2/v3 은 없음 — 델타 없음, autoinc=0 유지)
+    LHasDelta := False;
+    LAutoInc := 0;
+    if LVer >= 4 then
+    begin
+      AStream.ReadBuffer(LFlags, 1);
+      LHasDelta := (LFlags and CFlagDelta) <> 0;
+      AStream.ReadBuffer(LAutoInc, SizeOf(LAutoInc));
+    end;
+
+    AStream.ReadBuffer(LFieldCnt, SizeOf(LFieldCnt));
+    SetLength(LSchema, LFieldCnt);
+    for var I := 0 to LFieldCnt - 1 do
+    begin
+      AStream.ReadBuffer(LSize, SizeOf(LSize));
+      SetLength(LBytes, LSize);
+      if LSize > 0 then
+      begin
+        AStream.ReadBuffer(LBytes[0], LSize);
+      end;
+
+      LSchema[I].Name := TEncoding.UTF8.GetString(LBytes);
+      AStream.ReadBuffer(LType, 1);
+      LSchema[I].DataType := TFieldType(LType);
+      AStream.ReadBuffer(LSize, SizeOf(LSize));
+      LSchema[I].Size := LSize;
+    end;
+    SetSchema(LSchema);
+
+    AStream.ReadBuffer(LRowCnt, SizeOf(LRowCnt));
+    if LHasDelta then
+    begin
+      // 브리프케이스 로드: AppendRow 우회 — 상태·스냅샷을 직접 재구성. 셀은 typed 직결(Store
+      //   AppendBlankRow+ReadCell 오버로드) — 구 ReadCell(Variant)→FStore.AppendRow(SetCellVariant
+      //   재해석) 이중 변환을 제거한다(와이어 판독 바이트 시퀀스는 완전히 동일).
+      for var R := 0 to LRowCnt - 1 do
+      begin
+        var LStatusByte: Byte;
+        AStream.ReadBuffer(LStatusByte, 1);
+        var LNewRowIdx := FStore.AppendBlankRow;
+        for var F := 0 to LFieldCnt - 1 do
+        begin
+          ReadCell(AStream, FStore, LNewRowIdx, F, LVer);
+        end;
+
+        FRowStatus.Add(TRowUpdateStatus(LStatusByte));
+      end;
+
+      // 원본 스냅샷 섹션
+      var LOrigCnt: Integer;
+      AStream.ReadBuffer(LOrigCnt, SizeOf(LOrigCnt));
+      for var K := 0 to LOrigCnt - 1 do
+      begin
+        var LRowIdx: Integer;
+        AStream.ReadBuffer(LRowIdx, SizeOf(LRowIdx));
+        var LOrig: TMemoryRow;
+        SetLength(LOrig, LFieldCnt);
+        for var F := 0 to LFieldCnt - 1 do
+        begin
+          ReadCell(AStream, F, LVer, LOrig[F]);
+        end;
+
+        FOriginal.AddOrSetValue(LRowIdx, LOrig);
+      end;
+
+      RebuildView;
+    end
+    else
+    begin
+      // 데이터만: FStore 직접 채움(typed 직결) — 상태 전부 susUnmodified, 원본 스냅샷 없음.
+      //   구 코드는 행마다 공개 AppendRow(Variant 배열)를 호출해 LockData 재진입·ApplyAutoInc·
+      //   RebuildVisibleAfterAppend(활성 정렬/필터/StatusFilter/마스터필터/Range 가 있으면 행마다
+      //   전체 RebuildView!)까지 거쳤다 — Load 도중에는 Active=False(DataEvent/Resync no-op)이고
+      //   클론은 있을 수 없다(위 Clear 가 FClones.Count>0 이면 이미 예외를 던진다 → NotifyClones
+      //   는 항상 no-op). ApplyAutoInc 는 "Null 인 autoinc 셀만 채움"이 계약인데 Load 로 복원되는
+      //   값은 이미 확정(비-Null, autoinc 카운터는 아래에서 헤더/AdvanceAutoIncFromLoadedRows 로
+      //   별도 복원)이라 완전한 pass-through였다. 따라서 FVisible/정렬/집계 재구성을 루프 밖에서
+      //   1회만 해도 최종 상태는 완전히 동치이며, 활성 정렬 상태로 Load 할 때 행마다 전체
+      //   재정렬되던 기존 함정도 함께 사라진다.
+      FRowStatus.Capacity := LRowCnt;
+      for var R := 0 to LRowCnt - 1 do
+      begin
+        var LNewRowIdx := FStore.AppendBlankRow;
+        for var F := 0 to LFieldCnt - 1 do
+        begin
+          ReadCell(AStream, FStore, LNewRowIdx, F, LVer);
+        end;
+
+        FRowStatus.Add(susUnmodified);
+      end;
+
+      RebuildView;
+    end;
+
+    // autoinc 카운터 복원. v4+ 는 헤더에 확정값이 있으므로 그대로 덮어쓴다.
+    //   v2/v3 은 헤더에 값이 없으므로(LAutoInc=0) 적재된 데이터의 최댓값으로 직접 보정한다.
+    if LVer >= 4 then
+    begin
+      FAutoIncNext := LAutoInc;
+    end
+    else
+    begin
+      AdvanceAutoIncFromLoadedRows;
+    end;
+    // 저널은 직렬화하지 않는다 — SavePoint 기준점 리셋
+    FJournal.Clear;
+    FNextSeq := 1;
+
+    FStore.TrimExcess;   // 적재 완료 — 기하 성장 초과 용량 회수
+  finally
+    UnlockData;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.SaveToFile(const AFile: string; AIncludeDelta: Boolean);
+var LFs: TFileStream;
+begin
+  LFs := TFileStream.Create(AFile, fmCreate);
+  try
+    SaveToStream(LFs, AIncludeDelta);
+  finally
+    LFs.Free;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.LoadFromFile(const AFile: string);
+var LFs: TFileStream;
+begin
+  LFs := TFileStream.Create(AFile, fmOpenRead or fmShareDenyWrite);
+  try
+    LoadFromStream(LFs);
+  finally
+    LFs.Free;
+  end;
+end;
+
+procedure TCustomMemoryDataSet.LoadFromDataSet(ASource: TDataSet; AOptions: TLoadOptions);
+begin
+  if ASource = nil then
+  begin
+    raise EDatabaseError.Create(SRes(@SLoadFromDataSetSourceNil));
+  end;
+
+  if ASource = Self then
+  begin
+    raise EDatabaseError.Create(SRes(@SLoadFromDataSetSourceSelf));
+  end;
+
+  if not ASource.Active then
+  begin
+    ASource.Open;
+  end;
+
+  // 구조 구성
+  if loStructure in AOptions then
+  begin
+    var LDefs := TList<TMemoryFieldDef>.Create;
+    try
+      for var I := 0 to ASource.FieldCount - 1 do
+      begin
+        var LType := MapSourceFieldType(ASource.Fields[I].DataType);
+        if LType = ftUnknown then
+        begin
+          if loSkipUnsupported in AOptions then
+          begin
+            Continue;
+          end;
+
+          raise EDatabaseError.Create(SRes(@SLoadFromDataSetFieldTypeUnsupported, [ASource.Fields[I].FieldName]));
+        end;
+
+        LDefs.Add(TMemoryFieldDef.Make(ASource.Fields[I].FieldName, LType, ASource.Fields[I].Size));
+      end;
+
+      if not (loAppend in AOptions) then
+      begin
+        SetSchema(LDefs.ToArray);   // Close+Clear 포함
+      end
+      else
+      begin
+        // append+structure: 스키마 불일치면 오류 (이름 기반 부분 매핑은 비목표)
+        if Length(FSchema) <> LDefs.Count then
+        begin
+          raise EDatabaseError.Create(SRes(@SLoadFromDataSetAppendSchemaMustMatch));
+        end;
+      end;
+    finally
+      LDefs.Free;
+    end;
+  end
+  else
+  if not (loAppend in AOptions) then
+  begin
+    ClearDataKeepFields;
+  end;
+
+  if not (loData in AOptions) then
+  begin
+    Exit;
+  end;
+
+  // 대상 스키마 → 소스 필드 이름 매핑 (없는 필드는 -1 → Null 로 채움)
+  var LMap := TList<Integer>.Create;
+  try
+    for var I := 0 to High(FSchema) do
+    begin
+      var LField := ASource.FindField(FSchema[I].Name);
+      if LField <> nil then
+      begin
+        LMap.Add(LField.Index);
+      end
+      else
+      begin
+        LMap.Add(-1);
+      end;
+    end;
+
+    // 적재는 현재 변경 로그를 기준점으로 커밋(Merge)한 뒤 진행 — LogChanges 해제 setter 가
+    //   MergeChangeLog 를 호출하므로(Task 4), 대상에 남아 있던 미적용 변경은 여기서 커밋된다.
+    //   적재되는 행 자체는 델타로 기록하지 않는다.
+    var LWasLog := LogChanges;
+    LogChanges := False;
+    ASource.DisableControls;
+    try
+      var LBookmark := ASource.GetBookmark;
+      BeginAppendBatch;
+      try
+        ASource.First;
+        while not ASource.Eof do
+        begin
+          var LRow: TArray<Variant>;
+          SetLength(LRow, Length(FSchema));
+          for var I := 0 to High(FSchema) do
+          begin
+            if (LMap[I] < 0) or ASource.Fields[LMap[I]].IsNull then
+            begin
+              LRow[I] := Null;
+            end
+            else
+            begin
+              case SchemaTypeClass(FSchema[I].DataType) of
+                tcBlob:
+                  LRow[I] := BytesToVariant(ASource.Fields[LMap[I]].AsBytes);
+                tcMemo:
+                  LRow[I] := ASource.Fields[LMap[I]].AsString;
+                tcBcd:
+                  // 소스가 varFMTBcd 특수 Variant 를 돌려주므로(.Value) 그대로 저장하지 않고
+                  //   우리 저장 계약(정규화 문자열)으로 변환한다.
+                  LRow[I] := BcdToStr(ASource.Fields[LMap[I]].AsBcd, TFormatSettings.Invariant);
+              else
+                LRow[I] := ASource.Fields[LMap[I]].Value;
+              end;
+            end;
+          end;
+
+          AppendRow(LRow);
+          ASource.Next;
+        end;
+      finally
+        EndAppendBatch;
+        if ASource.BookmarkValid(LBookmark) then
+        begin
+          ASource.GotoBookmark(LBookmark);
+        end;
+
+        ASource.FreeBookmark(LBookmark);
+      end;
+    finally
+      ASource.EnableControls;
+      LogChanges := LWasLog;   // False→True 는 단순 재개(추가 Merge 없음)
+    end;
+  finally
+    LMap.Free;
+  end;
+
+  // 소스의 ftAutoInc 값이 적재됐다면 다음 채번값을 그 이상으로 전진(적재 후 Append 시 ID 충돌 방지)
+  AdvanceAutoIncFromLoadedRows;
+
+  // 적재 완료 — 기하 성장 초과 용량 회수. 이 메서드는 상단 구간에서만 부분적으로 LockData 가
+  //   걸려 있고(AppendRow 루프는 각 행마다 자체적으로 잠금) 여기서는 잠금 밖이므로, 공개
+  //   TrimExcess(자체 LockData 래핑)를 호출한다(FStore.TrimExcess 직접 호출 시 무잠금이 됨).
+  TrimExcess;
+
+  if Active then
+  begin
+    RebuildView;
+    Resync([]);
+    First;
+  end;
+end;
+
+{$ENDREGION}
+
+{$REGION 'TSchemaItem'}
+
+constructor TSchemaItem.Create(ACollection: TCollection);
+begin
+  inherited;
+  FDataType := ftWideString;
+  FSize := 0;
+end;
+
+function TSchemaItem.GetDisplayName: string;
+begin
+  if FFieldName <> '' then
+  begin
+    Result := FFieldName;
+  end
+  else
+  begin
+    Result := inherited GetDisplayName;
+  end;
+end;
+
+procedure TSchemaItem.Assign(ASource: TPersistent);
+begin
+  if ASource is TSchemaItem then
+  begin
+    var LSrc := TSchemaItem(ASource);
+    FFieldName := LSrc.FFieldName;
+    FDataType := LSrc.FDataType;
+    FSize := LSrc.FSize;
+    FKey := LSrc.FKey;
+  end
+  else
+  begin
+    inherited Assign(ASource);
+  end;
+end;
+
+{$ENDREGION}
+
+{$REGION 'TSchemaCollection'}
+
+constructor TSchemaCollection.Create(AOwner: TPersistent);
+begin
+  inherited Create(AOwner, TSchemaItem);
+end;
+
+function TSchemaCollection.Add: TSchemaItem;
+begin
+  Result := TSchemaItem(inherited Add);
+end;
+
+function TSchemaCollection.AddDef(const AName: string; ADataType: TFieldType; ASize: Integer): TSchemaItem;
+begin
+  Result := Add;
+  Result.FieldName := AName;
+  Result.DataType := ADataType;
+  Result.Size := ASize;
+end;
+
+function TSchemaCollection.GetItem(AIndex: Integer): TSchemaItem;
+begin
+  Result := TSchemaItem(inherited Items[AIndex]);
+end;
+
+procedure TSchemaCollection.SetItem(AIndex: Integer; AValue: TSchemaItem);
+begin
+  inherited Items[AIndex] := AValue;
+end;
+
+{$ENDREGION}
+
+{$REGION 'TMemoryDataSet'}
+
+constructor TMemoryDataSet.Create(AOwner: TComponent);
+begin
+  inherited;
+  FSchemaCollection := TSchemaCollection.Create(Self);
+  FDesignRows := TStringList.Create;
+end;
+
+destructor TMemoryDataSet.Destroy;
+begin
+  FreeAndNil(FDesignRows);
+  FreeAndNil(FSchemaCollection);
+  inherited;
+end;
+
+procedure TMemoryDataSet.AddField(const AName: string; ADataType: TFieldType; ASize: Integer);
+begin
+  InternalAddField(AName, ADataType, ASize);
+end;
+
+procedure TMemoryDataSet.CreateTable;
+begin
+  if FSchemaCollection.Count = 0 then
+  begin
+    raise EDatabaseError.Create(SRes(@SSchemaEmpty));
+  end;
+
+  var LDefs: TArray<TMemoryFieldDef>;
+  SetLength(LDefs, FSchemaCollection.Count);
+  for var I := 0 to FSchemaCollection.Count - 1 do
+  begin
+    var LItem := FSchemaCollection.Items[I];
+    LDefs[I] := TMemoryFieldDef.Make(LItem.FieldName, LItem.DataType, LItem.Size);
+  end;
+
+  SetSchema(LDefs);
+end;
+
+procedure TMemoryDataSet.DeleteField(const AName: string);
+begin
+  InternalDeleteField(AName);
+end;
+
+procedure TMemoryDataSet.DefineProperties(Filer: TFiler);
+begin
+  inherited;
+  TCompactStore.DefineCollection(Filer, 'SchemaJson', FSchemaCollection, 'Schema');
+  TCompactStore.DefineLines(Filer, 'DesignRows', FDesignRows);
+end;
+
+procedure TMemoryDataSet.InternalInitFieldDefs;
+begin
+  if (Length(SchemaDefs) > 0) or (FSchemaCollection.Count = 0) then
+  begin
+    inherited;
+    Exit;
+  end;
+
+  FieldDefs.Clear;
+  for var I := 0 to FSchemaCollection.Count - 1 do
+  begin
+    var LItem := FSchemaCollection.Items[I];
+    if LItem.FieldName = '' then
+    begin
+      Continue;
+    end;
+
+    var LType := LItem.DataType;
+    var LSize := LItem.Size;
+    NormalizeFieldDefType(LType, LSize);
+    FieldDefs.Add(LItem.FieldName, LType, LSize);
+  end;
+end;
+
+{ 디자인타임 데이터 한 칸 — System.JsonDataObjects 배열에 덧붙인다(주의: System.JSON 은 이 유닛의 SCJson.TJsonObject 와 이름이 겹친다). }
+procedure DesignCellAdd(AField: TField; ARow: TJsonArray);
+begin
+  if AField.IsNull then
+  begin
+    ARow.AddObject(nil);
+    Exit;
+  end;
+
+  case AField.DataType of
+    ftBoolean:
+      begin
+        ARow.Add(AField.AsBoolean);
+      end;
+    ftSmallint, ftInteger, ftWord, ftLargeint, ftAutoInc, ftShortint, ftByte, ftLongWord:
+      begin
+        ARow.Add(AField.AsLargeInt);
+      end;
+    ftFloat, Data.DB.ftSingle, Data.DB.ftExtended:
+      begin
+        ARow.Add(Double(AField.AsFloat));
+      end;
+    ftCurrency, ftBCD, ftFMTBcd:
+      begin
+        { 글자로 — 실수로 바꾸면 자릿수가 틀어진다. }
+        ARow.Add(BcdToStr(AField.AsBCD, TFormatSettings.Invariant));
+      end;
+    ftDate, ftTime, ftDateTime, ftTimeStamp, ftOraTimeStamp:
+      begin
+        { 시간대 없이 — 다른 시간대 PC 에서 읽어도 같은 벽시계 값(디자인 데이터는 고정 값이다). }
+        ARow.Add(FormatDateTime('yyyy"-"mm"-"dd"T"hh":"nn":"ss"."zzz', AField.AsDateTime, TFormatSettings.Invariant));
+      end;
+    ftBlob, ftGraphic, ftBytes, ftVarBytes, ftTypedBinary, ftOraBlob:
+      begin
+        ARow.Add(TNetEncoding.Base64String.EncodeBytesToString(AField.AsBytes));
+      end;
+  else
+    ARow.Add(AField.AsString);
+  end;
+end;
+
+procedure DesignCellRead(AField: TField; ARow: TJsonArray; AIndex: Integer);
+begin
+  if ARow.IsNull(AIndex) then
+  begin
+    AField.Clear;
+    Exit;
+  end;
+
+  case AField.DataType of
+    ftBoolean:
+      begin
+        AField.AsBoolean := ARow.B[AIndex];
+      end;
+    ftSmallint, ftInteger, ftWord, ftLargeint, ftAutoInc, ftShortint, ftByte, ftLongWord:
+      begin
+        AField.AsLargeInt := ARow.L[AIndex];
+      end;
+    ftFloat, Data.DB.ftSingle, Data.DB.ftExtended:
+      begin
+        AField.AsFloat := ARow.F[AIndex];
+      end;
+    ftCurrency, ftBCD, ftFMTBcd:
+      begin
+        AField.AsBCD := StrToBcd(ARow.S[AIndex], TFormatSettings.Invariant);
+      end;
+    ftDate, ftTime, ftDateTime, ftTimeStamp, ftOraTimeStamp:
+      begin
+        AField.AsDateTime := ISO8601ToDate(ARow.S[AIndex], True);
+      end;
+    ftBlob, ftGraphic, ftBytes, ftVarBytes, ftTypedBinary, ftOraBlob:
+      begin
+        AField.AsBytes := TNetEncoding.Base64String.DecodeStringToBytes(ARow.S[AIndex]);
+      end;
+  else
+    AField.AsString := ARow.S[AIndex];
+  end;
+end;
+
+function ParseDesignLine(const ALine: string): TJsonArray;
+begin
+  Result := nil;
+  var V := TJsonBaseObject.Parse(ALine);
+  if V is TJsonArray then
+  begin
+    Result := TJsonArray(V);
+  end
+  else
+  begin
+    V.Free;
+  end;
+end;
+
+procedure TMemoryDataSet.CaptureDesignData(ASource: TDataSet);
+begin
+  FDesignRows.BeginUpdate;
+  try
+    FDesignRows.Clear;
+    var LHead := TJsonArray.Create;
+    try
+      for var I := 0 to ASource.FieldCount - 1 do
+      begin
+        if ASource.Fields[I].FieldKind = fkData then
+        begin
+          LHead.Add(ASource.Fields[I].FieldName);
+        end;
+      end;
+
+      FDesignRows.Add(LHead.ToJSON);
+    finally
+      LHead.Free;
+    end;
+
+    ASource.DisableControls;
+    try
+      ASource.First;
+      while not ASource.Eof do
+      begin
+        var LRow := TJsonArray.Create;
+        try
+          for var I := 0 to ASource.FieldCount - 1 do
+          begin
+            if ASource.Fields[I].FieldKind = fkData then
+            begin
+              DesignCellAdd(ASource.Fields[I], LRow);
+            end;
+          end;
+
+          FDesignRows.Add(LRow.ToJSON);
+        finally
+          LRow.Free;
+        end;
+
+        ASource.Next;
+      end;
+    finally
+      ASource.EnableControls;
+    end;
+  finally
+    FDesignRows.EndUpdate;
+  end;
+end;
+
+procedure TMemoryDataSet.FillFromDesignData(ATarget: TDataSet);
+begin
+  if FDesignRows.Count < 2 then
+  begin
+    Exit;
+  end;
+
+  { 첫 줄 — 필드 이름. 대상에 없는 필드는 nil(건너뜀). }
+  var LFields: TArray<TField> := nil;
+  var LHead := ParseDesignLine(FDesignRows[0]);
+  try
+    if Assigned(LHead) then
+    begin
+      for var I := 0 to LHead.Count - 1 do
+      begin
+        LFields := LFields + [ATarget.FindField(LHead.S[I])];
+      end;
+    end;
+  finally
+    LHead.Free;
+  end;
+
+  ATarget.DisableControls;
+  try
+    for var R := 1 to FDesignRows.Count - 1 do
+    begin
+      var LRow := ParseDesignLine(FDesignRows[R]);
+      if not Assigned(LRow) then
+      begin
+        Continue;
+      end;
+
+      try
+        ATarget.Append;
+        for var C := 0 to LRow.Count - 1 do
+        begin
+          if (C <= High(LFields)) and Assigned(LFields[C]) then
+          begin
+            DesignCellRead(LFields[C], LRow, C);
+          end;
+        end;
+
+        ATarget.Post;
+      finally
+        LRow.Free;
+      end;
+    end;
+  finally
+    ATarget.EnableControls;
+  end;
+end;
+
+procedure TMemoryDataSet.ClearDesignData;
+begin
+  FDesignRows.Clear;
+end;
+
+function TMemoryDataSet.HasDesignData: Boolean;
+begin
+  Result := FDesignRows.Count > 1;
+end;
+
+procedure TMemoryDataSet.Loaded;
+begin
+  // 주의: 순서: CreateTable 은 반드시 inherited(TDataSet.Loaded) 호출 전에 완료돼야 한다.
+  //   TDataSet.Loaded 는 "inherited Loaded(TComponent — csLoading 해제)" 후 FStreamedActive 가
+  //   True 면 그 자리에서 Active:=True(=Open)를 즉시 수행한다 — 즉 .dfm 에 Active=True 가 저장돼
+  //   있으면 이 메서드가 반환하는 순간 이미 Open 이 끝나 있어야 한다. 디자인타임(csDesigning)에는
+  //   자동 실체화하지 않는다(IDE 에서 Schema 편집만, 프리뷰 없음).
+  if not (csDesigning in ComponentState) and (Schema.Count > 0) and (Length(SchemaDefs) = 0) then
+  begin
+    CreateTable;
+  end;
+
+  inherited;
+
+  { 디자인타임에 넣은 데이터 — 열어 채우고 변경 이력은 남기지 않는다. 폼이 닫힌 채 저장했으면 다시 닫는다
+    (메모리 데이터셋은 닫아도 행이 남는다). }
+  if not (csDesigning in ComponentState) and HasDesignData and (Length(SchemaDefs) > 0) then
+  begin
+    var LWasActive := Active;
+    if not LWasActive then
+    begin
+      Open;
+    end;
+
+    FillFromDesignData(Self);
+    MergeChangeLog;
+    First;
+    if not LWasActive then
+    begin
+      Close;
+    end;
+  end;
+end;
+
+procedure TMemoryDataSet.SetSchemaCollection(const AValue: TSchemaCollection);
+begin
+  FSchemaCollection.Assign(AValue);
+end;
+
+{$ENDREGION}
+
+initialization
+  // TDataSet.GetChildren 은 자동 생성 필드(Owner=데이터셋 자신)도 소유 컴포넌트로 취급해 .dfm 에
+  //   함께 기록한다(영속 필드로 명시 추가한 것과 구분하지 않음 — RTL 표준 동작, Data.DB.pas
+  //   TDataSet.GetChildren 참조) — 즉 Active=True 로 저장된 TMemoryDataSet(자동 필드 보유)을
+  //   TReader.ReadRootComponent 로 복원하려면 그 필드 클래스가 System.Classes.RegisterClass 로
+  //   등록돼 있어야 한다(design-time 패키지가 아닌 순수 런타임 실행 파일에는 기본적으로 등록되어
+  //   있지 않다 — "Class TIntegerField not found" 류 오류의 원인). SchemaTypeClass 가 지원하는
+  //   TFieldType 전체(<see cref="TMemoryFieldDef"/> 로 구성 가능한 모든 타입)에 대응하는 표준
+  //   TField 자손 클래스를 여기서 한 번에 등록해 Schema 컬렉션의 .dfm Active=True 왕복이 항상
+  //   동작하게 한다(Data.DB.DefaultFieldClasses 매핑과 동일 — 미지원 타입은 제외).
+  RegisterClasses([
+    TStringField, TWideStringField, TGuidField,
+    TMemoField, TWideMemoField,
+    TSmallintField, TIntegerField, TWordField, TByteField, TShortintField, TLongWordField, TAutoIncField, TLargeIntField,
+    TFloatField, TSingleField,
+    TCurrencyField, TBCDField, TFMTBcdField,
+    TDateField, TTimeField, TDateTimeField,
+    TBooleanField,
+    TBlobField, TBytesField, TVarBytesField
+  ]);
+
+end.

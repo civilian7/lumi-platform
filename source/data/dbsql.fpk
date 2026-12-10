@@ -1,0 +1,66 @@
+package dbsql;
+
+{ The database components (SC's, Data.Sql.*): TDatabase opens SQLite, PostgreSQL, MySQL/MariaDB, Oracle, SQL Server
+  and ODBC by its Driver property; TQuery and TTable work the same on each. The memory dataset under them, the
+  connection pool, transactions. Each driver is a native library of the platform's (third_party\src\db), loaded
+  at its first call: a program that never opens Oracle needs no Oracle client. Run-only. }
+{$RUNONLY}
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl,
+  dbrtl;
+
+contains
+  Data.Sql.Provider,
+  Data.Sql.QueryResult,
+  Data.Sql.DialectVersion,
+  Data.Sql.Dialect.Generic,
+  Data.Sql.BaseProvider,
+  Data.Sql.Connection.Common,
+  Data.Sql.Connection.Base,
+  Data.Sql.Connection.Pool,
+  Data.Sql.Manager,
+  Data.Sql.SchemaCache,
+  Data.Sql.UpsertBuilder,
+  Data.Sql.BlobLazy,
+  Data.Sql.MemoryDataSet,
+  Data.Sql.MyBatis,
+  Data.Sql.SQLite.Api,
+  Data.Sql.SQLite.Types,
+  Data.Sql.SQLite.Query,
+  Data.Sql.SQLite.Database,
+  Data.Sql.SQLite.Export,
+  Data.Sql.SQLite.Dialect,
+  Data.Sql.SQLite.Connection,
+  Data.Sql.SQLite.Provider,
+  Data.Sql.PostgreSQL.Api,
+  Data.Sql.PostgreSQL.Types,
+  Data.Sql.PostgreSQL.Database,
+  Data.Sql.PostgreSQL.Meta,
+  Data.Sql.PostgreSQL.Dialect,
+  Data.Sql.PostgreSQL.Connection,
+  Data.Sql.PostgreSQL.Provider,
+  Data.Sql.MySQL.Api,
+  Data.Sql.MySQL.Types,
+  Data.Sql.MySQL.Database,
+  Data.Sql.MySQL.Dialect,
+  Data.Sql.MySQL.Connection,
+  Data.Sql.MySQL.Provider,
+  Data.Sql.Oracle.Api,
+  Data.Sql.Oracle.Types,
+  Data.Sql.Oracle.Database,
+  Data.Sql.Oracle.Dialect,
+  Data.Sql.Oracle.Connection,
+  Data.Sql.Oracle.Provider,
+  Data.Sql.Odbc.Api,
+  Data.Sql.Odbc.Types,
+  Data.Sql.Odbc.Database,
+  Data.Sql.Odbc.Connection,
+  Data.Sql.Odbc.Provider,
+  Data.Sql.SQLServer.Dialect,
+  Data.Sql.SQLServer.Provider,
+  Data.Sql.Components;
+
+end.

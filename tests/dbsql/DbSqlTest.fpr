@@ -1,0 +1,169 @@
+program DbSqlTest;
+
+{ TDatabase, TQuery and TTable on SQLite: no server needed. Prints one "ok ..." or "FAIL ..." line per check. }
+
+{$APPTYPE CONSOLE}
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.IOUtils,
+  Data.DB,
+  Data.Sql.Components;
+{$ENDREGION}
+
+var
+  Failures: Integer = 0;
+
+procedure Check(ACondition: Boolean; const AName: string);
+begin
+  if ACondition then
+    WriteLn('ok ', AName)
+  else
+  begin
+    WriteLn('FAIL ', AName);
+    Inc(Failures);
+  end;
+end;
+
+function CountRows(ADatabase: TDatabase; const ASql: string): Integer;
+begin
+  var LQuery := TQuery.Create(nil);
+  try
+    LQuery.Database := ADatabase;
+    LQuery.SQL.Text := ASql;
+    LQuery.Open;
+    Result := LQuery.Fields[0].AsInteger;
+  finally
+    LQuery.Free;
+  end;
+end;
+
+procedure CheckUri;
+begin
+  var LDatabase := TDatabase.Create(nil);
+  try
+    LDatabase.Driver := dbPostgreSQL;
+    LDatabase.Server := 'db.example';
+    LDatabase.Port := 5432;
+    LDatabase.DatabaseName := 'sales';
+    LDatabase.UserName := 'kim lee';
+    LDatabase.Params.Add('sslmode=require');
+    Check(LDatabase.ConnectionURI = 'postgresql://kim%20lee@db.example:5432/sales?sslmode=require',
+      'database: properties make the URI (' + LDatabase.ConnectionURI + ')');
+    Check(LDatabase.Dialect = 'postgresql', 'database: the driver names the dialect');
+
+    LDatabase.URI := 'mysql://root@localhost/shop';
+    Check((LDatabase.ConnectionURI = 'mysql://root@localhost/shop') and (LDatabase.Dialect = 'mysql'),
+      'database: URI wins over the properties');
+  finally
+    LDatabase.Free;
+  end;
+end;
+
+procedure CheckSQLite(const AFile: string);
+begin
+  var LDatabase := TDatabase.Create(nil);
+  try
+    LDatabase.Driver := dbSQLite;
+    LDatabase.DatabaseName := AFile;
+    LDatabase.Connected := True;
+    Check(LDatabase.Connected, 'sqlite: opens');
+
+    var LExec := TQuery.Create(nil);
+    try
+      LExec.Database := LDatabase;
+      LExec.SQL.Text := 'CREATE TABLE Customer (Id INTEGER PRIMARY KEY, Name TEXT, City TEXT)';
+      LExec.ExecSQL;
+      LExec.SQL.Text := 'INSERT INTO Customer (Id, Name, City) VALUES (:Id, :Name, :City)';
+      for var I := 1 to 3 do
+      begin
+        LExec.ParamByName('Id').AsInteger := I;
+        LExec.ParamByName('Name').AsString := '고객' + IntToStr(I);
+        LExec.ParamByName('City').AsString := 'Seoul';
+        LExec.ExecSQL;
+      end;
+    finally
+      LExec.Free;
+    end;
+
+    Check(CountRows(LDatabase, 'SELECT COUNT(*) FROM Customer') = 3, 'query: parameters insert rows');
+
+    var LQuery := TQuery.Create(nil);
+    try
+      LQuery.Database := LDatabase;
+      LQuery.SQL.Text := 'SELECT Id, Name FROM Customer WHERE Id = :Id';
+      LQuery.ParamByName('Id').AsInteger := 2;
+      LQuery.Open;
+      Check((LQuery.RecordCount = 1) and (LQuery.FieldByName('Name').AsString = '고객2'),
+        'query: opens with a parameter, Korean text comes back');
+    finally
+      LQuery.Free;
+    end;
+
+    var LTable := TTable.Create(nil);
+    try
+      LTable.Database := LDatabase;
+      LTable.TableName := 'Customer';
+      LTable.KeyFields := 'Id';
+      LTable.Open;
+      Check(LTable.RecordCount = 3, 'table: opens the whole table');
+
+      LTable.First;
+      LTable.Edit;
+      LTable.FieldByName('City').AsString := 'Busan';
+      LTable.Post;
+
+      LTable.Append;
+      LTable.FieldByName('Id').AsInteger := 4;
+      LTable.FieldByName('Name').AsString := '고객4';
+      LTable.FieldByName('City').AsString := 'Incheon';
+      LTable.Post;
+    finally
+      LTable.Free;
+    end;
+
+    Check(CountRows(LDatabase, 'SELECT COUNT(*) FROM Customer WHERE City = ''Busan''') = 1,
+      'table: an edit is written to the database');
+    Check(CountRows(LDatabase, 'SELECT COUNT(*) FROM Customer') = 4, 'table: an append is written to the database');
+
+    LDatabase.StartTransaction;
+    var LDelete := TQuery.Create(nil);
+    try
+      LDelete.Database := LDatabase;
+      LDelete.SQL.Text := 'DELETE FROM Customer';
+      LDelete.ExecSQL;
+    finally
+      LDelete.Free;
+    end;
+
+    LDatabase.Rollback;
+    Check(CountRows(LDatabase, 'SELECT COUNT(*) FROM Customer') = 4, 'database: rollback undoes the delete');
+
+    LDatabase.Connected := False;
+  finally
+    LDatabase.Free;
+  end;
+end;
+
+begin
+  try
+    CheckUri;
+
+    var LFile := TPath.Combine(TPath.GetDirectoryName(ParamStr(0)), 'dbsqltest.db');
+    if TFile.Exists(LFile) then
+      TFile.Delete(LFile);
+
+    CheckSQLite(LFile);
+  except
+    on E: Exception do
+    begin
+      WriteLn('FAIL exception ', E.ClassName, ': ', E.Message);
+      Inc(Failures);
+    end;
+  end;
+
+  if Failures > 0 then
+    ExitCode := 1;
+end.

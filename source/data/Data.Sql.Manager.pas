@@ -1,0 +1,643 @@
+﻿/// <summary>
+///   데이터베이스 매니저. 전역 싱글턴으로 DB 연결/스키마/활성 상태를 관리합니다.
+///   각 DB 유닛이 initialization에서 RegisterFactory로 자신을 등록합니다.
+/// </summary>
+unit Data.Sql.Manager;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.SyncObjs,
+  System.Generics.Collections,
+  Data.Sql.Provider,
+  Data.Sql.Connection.Pool;
+{$ENDREGION}
+
+type
+  TDatabaseChangedEvent = reference to procedure(AProvider: IDatabaseProvider);
+
+  /// <summary>
+  ///   데이터베이스 매니저. TDatabaseManager.Instance로 전역 접근.
+  /// </summary>
+  TDatabaseManager = class
+  strict private
+    class var FInstance: TDatabaseManager;
+
+    class constructor Create;
+    class destructor Destroy;
+  private
+    FActiveProvider: IDatabaseProvider;
+    FConnecting: TDictionary<string, Boolean>;   // 동시 Connect 동일 경로 중복 생성 방지 마커(락 밖 CreateProvider 가드)
+    FFactories: TDictionary<string, IDatabaseProviderFactory>;
+    FLock: TCriticalSection;
+    FPools: TObjectDictionary<string, TConnectionPool>;
+    FPoolRefs: TDictionary<string, Integer>;   // 풀별 공유 소유자 수(마지막 참조 해제 시에만 실제 DestroyPool)
+    FProviders: TList<IDatabaseProvider>;
+
+    FOnActiveChanged: TDatabaseChangedEvent;
+    FOnProviderAdded: TDatabaseChangedEvent;
+    FOnProviderRemoved: TDatabaseChangedEvent;
+
+    function  GetActiveProvider: IDatabaseProvider;
+    function  PoolKey(const AURI, ADialect: string): string;
+    procedure SetActiveProvider(const AValue: IDatabaseProvider);
+  public
+    /// <summary>새 매니저를 만들고 Provider 목록, 팩토리 및 연결 풀 레지스트리를 초기화합니다.</summary>
+    constructor CreateInstance;
+    destructor Destroy; override;
+
+    /// <summary>클래스 초기화 시 생성한 전역 데이터베이스 매니저를 반환합니다.</summary>
+    class function Instance: TDatabaseManager; static;
+
+    /// <summary>
+    ///   DB Provider 팩토리를 방언 이름으로 등록합니다.
+    ///   각 DB 유닛의 initialization에서 호출.
+    /// </summary>
+    /// <param name="ADialect">
+    ///   방언 이름 (sqlite, mysql, postgresql, mssql 등)
+    /// </param>
+    /// <param name="AFactory">
+    ///   팩토리 인스턴스
+    /// </param>
+    procedure RegisterFactory(const ADialect: string; AFactory: IDatabaseProviderFactory);
+
+    /// <summary>
+    ///   팩토리 등록을 뺀다. 각 DB 유닛의 finalization 에서 호출.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 빼지 않으면 그 DB 패키지가 먼저 내려간 뒤(IDE 에서 패키지를 내리거나 IDE 를 닫을 때) 매니저가 풀리면서
+    ///   이미 사라진 코드의 인터페이스를 해제해 AV 가 난다.
+    /// </remarks>
+    procedure UnregisterFactory(const ADialect: string);
+
+    /// <summary>
+    ///   등록된 팩토리를 방언 이름으로 찾습니다.
+    /// </summary>
+    function GetFactory(const ADialect: string): IDatabaseProviderFactory;
+
+    /// <summary>
+    ///   등록된 방언 목록을 반환합니다.
+    /// </summary>
+    function RegisteredDialects: TArray<string>;
+
+    /// <summary>
+    ///   DB 파일을 연결하고 Provider를 등록합니다.
+    /// </summary>
+    /// <param name="ADialect">
+    ///   방언 이름 (기본 'sqlite')
+    /// </param>
+    function  Connect(const AFilePath: string; const APassword: string = ''; const ADialect: string = TDialects.SQLite): IDatabaseProvider;
+    /// <summary>지정한 Provider를 목록에서 제거하고 연결을 닫습니다. 활성 Provider였다면 활성 상태도 해제합니다.</summary>
+    /// <remarks>주의: 등록되지 않은 Provider도 연결을 닫고 OnProviderRemoved 핸들러가 지정되어 있으면 호출합니다.</remarks>
+    procedure Disconnect(AProvider: IDatabaseProvider);
+    /// <summary>파일 경로의 대소문자를 무시하고 등록된 Provider를 찾아 반환합니다. 일치 항목이 없으면 nil을 반환합니다.</summary>
+    function  FindProvider(const AFilePath: string): IDatabaseProvider;
+
+    /// <summary>
+    ///   DSN 별 연결 풀에서 1개를 빌립니다. lease 변수가 스코프를
+    ///   벗어나거나 nil 대입되면 자동 반납. 풀이 없으면 기본 구성으로 생성합니다.
+    /// </summary>
+    /// <param name="AURI">
+    ///   연결 URI(스키마/경로 포함). 풀 식별자로도 사용됨.
+    /// </param>
+    /// <param name="ADialect">
+    ///   방언(기본 sqlite).
+    /// </param>
+    /// <param name="APassword">
+    ///   최초 연결 시 사용할 비밀번호.
+    /// </param>
+    function AcquireLease(const AURI: string; const ADialect: string = TDialects.SQLite; const APassword: string = ''): IDbLease; overload;
+    /// <summary>
+    ///   풀 구성을 명시해서 빌립니다. 풀이 이미 있으면 기존 구성 사용.
+    /// </summary>
+    function AcquireLease(const AURI, ADialect, APassword: string; const AConfig: TConnectionPoolConfig): IDbLease; overload;
+    /// <summary>
+    ///   풀을 명시적으로 생성·구성합니다. 동일 URI/Dialect 풀이 이미 있으면
+    ///   그대로 반환합니다(파라미터 변경 시 ConfigurePool 호출 후 ReplacePool 사용).
+    /// </summary>
+    function GetOrCreatePool(const AURI, ADialect: string; const APassword: string; const AConfig: TConnectionPoolConfig): TConnectionPool;
+    /// <summary>
+    ///   풀에 대한 공유 참조를 등록하고 풀 인스턴스를 반환합니다(없으면 생성).
+    ///   이미 참조 중이면 참조 카운트만 증가시키고 기존 풀을 반환합니다.
+    ///   TDbPool 같은 장기 소유 컴포넌트가 사용 — 마지막 <see cref="ReleasePoolRef"/>
+    ///   호출 시에만 실제로 풀이 파괴됩니다. AcquireLease/GetOrCreatePool 로 얻은
+    ///   풀은 참조 카운트에 잡히지 않으므로(비대칭), 명시적 소유가 필요한 호출자만
+    ///   AcquirePoolRef/ReleasePoolRef 쌍으로 사용하세요.
+    /// </summary>
+    function AcquirePoolRef(const AURI, ADialect: string; const APassword: string; const AConfig: TConnectionPoolConfig): TConnectionPool;
+    /// <summary>
+    ///   AcquirePoolRef 로 얻은 참조를 반환합니다. 참조 카운트가 0 이 되면
+    ///   DestroyPool 과 동일하게 풀을 실제로 닫고 제거합니다. 참조가 없는 키에
+    ///   호출하면 방어적으로 무시됩니다(대응 AcquirePoolRef 없이 호출된 경우).
+    /// </summary>
+    procedure ReleasePoolRef(const AURI, ADialect: string);
+    /// <summary>
+    ///   등록된 풀을 닫고 제거. lease 가 살아있어도 환원 시 즉시 폐기됨.
+    ///   참조 카운트(FPoolRefs)와 무관하게 강제로 파괴하며, 해당 키의 참조 카운트도
+    ///   함께 정리합니다.
+    /// </summary>
+    procedure DestroyPool(const AURI, ADialect: string);
+    /// <summary>
+    ///   풀의 통계를 얻습니다(미존재 시 zero record).
+    /// </summary>
+    function PoolStats(const AURI, ADialect: string): TConnectionPoolStats;
+
+    /// <summary>현재 활성 Provider를 읽거나 설정합니다. 값이 바뀌면 OnActiveChanged 이벤트가 발생합니다.</summary>
+    /// <remarks>주의: 목록에 등록되지 않은 Provider도 활성으로 설정할 수 있습니다.</remarks>
+    property ActiveProvider: IDatabaseProvider read GetActiveProvider write SetActiveProvider;
+    /// <summary>현재 등록된 Provider 수를 반환합니다.</summary>
+    function ProviderCount: Integer;
+    /// <summary>등록 목록에서 0부터 시작하는 인덱스의 Provider를 반환합니다. 범위를 벗어나면 nil을 반환합니다.</summary>
+    function ProviderAt(AIndex: Integer): IDatabaseProvider;
+    /// <summary>활성 Provider의 Connection을 반환합니다. 활성 Provider가 없으면 nil을 반환합니다.</summary>
+    function ActiveConnection: IDatabaseConnection;
+    /// <summary>활성 Provider의 SQL 방언을 반환합니다. 활성 Provider가 없으면 nil을 반환합니다.</summary>
+    function ActiveDialect: ISQLDialect;
+
+    /// <summary>
+    ///   활성 Provider 가 변경될 때 발생합니다(SetActiveProvider/Disconnect 경유).
+    ///   Disconnect 로 활성이 해제되면 nil 인자로 호출됩니다.
+    /// </summary>
+    /// <remarks>
+    ///   이벤트는 Connect/Disconnect/ActiveProvider 설정을 호출한 임의의 스레드에서
+    ///   동기 실행될 수 있습니다(워커 스레드 가능). 핸들러에서 VCL/FMX UI 를 갱신할 때는
+    ///   반드시 TThread.Queue/Synchronize 로 메인 스레드에 위임하세요.
+    /// </remarks>
+    property OnActiveChanged: TDatabaseChangedEvent read FOnActiveChanged write FOnActiveChanged;
+    /// <summary>
+    ///   새 Provider 가 등록될 때 발생합니다(Connect 경유).
+    /// </summary>
+    /// <remarks>
+    ///   임의의 스레드에서 동기 실행될 수 있습니다(워커 스레드 가능).
+    ///   핸들러에서 UI 를 갱신할 때는 TThread.Queue/Synchronize 를 사용하세요.
+    /// </remarks>
+    property OnProviderAdded: TDatabaseChangedEvent read FOnProviderAdded write FOnProviderAdded;
+    /// <summary>
+    ///   Provider 가 제거될 때 발생합니다(Disconnect 경유).
+    /// </summary>
+    /// <remarks>
+    ///   임의의 스레드에서 동기 실행될 수 있습니다(워커 스레드 가능).
+    ///   핸들러에서 UI 를 갱신할 때는 TThread.Queue/Synchronize 를 사용하세요.
+    /// </remarks>
+    property OnProviderRemoved: TDatabaseChangedEvent read FOnProviderRemoved write FOnProviderRemoved;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.Generics.Defaults;
+{$ENDREGION}
+
+{ TDatabaseManager }
+
+{$REGION 'TDatabaseManager'}
+class constructor TDatabaseManager.Create;
+begin
+  FInstance := TDatabaseManager.CreateInstance;
+end;
+
+class destructor TDatabaseManager.Destroy;
+begin
+  FreeAndNil(FInstance);
+end;
+
+class function TDatabaseManager.Instance: TDatabaseManager;
+begin
+  Result := FInstance;
+end;
+
+constructor TDatabaseManager.CreateInstance;
+begin
+  inherited Create;
+
+  FLock := TCriticalSection.Create;
+  FProviders := TList<IDatabaseProvider>.Create;
+  FFactories := TDictionary<string, IDatabaseProviderFactory>.Create;
+  FPools := TObjectDictionary<string, TConnectionPool>.Create([doOwnsValues]);
+  FPoolRefs := TDictionary<string, Integer>.Create;
+  // FindProvider 가 SameText(대소문자 무시)로 비교하므로, 동시 Connect 중복 방지
+  // 마커도 동일하게 대소문자 무시 비교자를 사용해야 케이스만 다른 동일 경로를 놓치지 않는다.
+  FConnecting := TDictionary<string, Boolean>.Create(TIStringComparer.Ordinal);
+end;
+
+destructor TDatabaseManager.Destroy;
+begin
+  FActiveProvider := nil;
+  FProviders.Free;
+  FFactories.Free;
+  FPools.Free;   // 풀 destructor 가 idle 폐기
+  FPoolRefs.Free;
+  FConnecting.Free;
+  FLock.Free;
+
+  inherited;
+end;
+
+function TDatabaseManager.PoolKey(const AURI, ADialect: string): string;
+begin
+  Result := ADialect.ToLower + '|' + AURI;
+end;
+
+procedure TDatabaseManager.RegisterFactory(const ADialect: string; AFactory: IDatabaseProviderFactory);
+begin
+  FLock.Enter;
+  try
+    FFactories.AddOrSetValue(ADialect.ToLower, AFactory);
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TDatabaseManager.UnregisterFactory(const ADialect: string);
+begin
+  FLock.Enter;
+  try
+    FFactories.Remove(ADialect.ToLower);
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TDatabaseManager.GetFactory(const ADialect: string): IDatabaseProviderFactory;
+begin
+  FLock.Enter;
+  try
+    if not FFactories.TryGetValue(ADialect.ToLower, Result) then
+      Result := nil;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TDatabaseManager.RegisteredDialects: TArray<string>;
+begin
+  FLock.Enter;
+  try
+    Result := FFactories.Keys.ToArray;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TDatabaseManager.Connect(const AFilePath: string; const APassword: string; const ADialect: string): IDatabaseProvider;
+var
+  LFactory: IDatabaseProviderFactory;
+begin
+  // 이벤트 핸들러 참조는 setter 와의 경합을 피하려 락 안에서 복사한다.
+  var LAddedHandler: TDatabaseChangedEvent := nil;
+  var LIsNew: Boolean;
+
+  // CreateProvider(실제 연결 IO)는 락 밖에서 수행한다(Disconnect 의 Close 패턴과 동일).
+  // 단, 동일 AFilePath 에 대한 동시 Connect 가 중복 provider 를 만들지 않도록
+  // FConnecting 에 예약 마커를 남기고, 이미 다른 스레드가 생성 중이면 짧게 폴링 대기한다.
+  var LIsCreator := False;
+  while not LIsCreator do
+  begin
+    FLock.Enter;
+    try
+      { 재진입 가능 — FindProvider/GetFactory 가 동일 스레드에서 다시 Enter 해도 안전 }
+      Result := FindProvider(AFilePath);
+      if Result <> nil then
+      begin
+        Exit;
+      end;
+
+      if not FConnecting.ContainsKey(AFilePath) then
+      begin
+        LFactory := GetFactory(ADialect);
+        if LFactory = nil then
+        begin
+          raise Exception.CreateFmt('No provider factory registered for dialect: %s', [ADialect]);
+        end;
+
+        FConnecting.Add(AFilePath, True);
+        LIsCreator := True;
+      end;
+    finally
+      FLock.Leave;
+    end;
+
+    if not LIsCreator then
+    begin
+      Sleep(5);   // 다른 스레드의 CreateProvider 완료 대기 — 락 없이 대기하므로 데드락 없음
+    end;
+  end;
+
+  try
+    Result := LFactory.CreateProvider(AFilePath, APassword);
+  except
+    // 실패 경로 — 예약 마커만 제거(FProviders.Add 없음). 대기 중이던 다른 스레드가
+    // 이 provider 를 재사용할 수 없으므로 각자 다시 CreateProvider 를 시도하게 된다.
+    FLock.Enter;
+    try
+      FConnecting.Remove(AFilePath);
+    finally
+      FLock.Leave;
+    end;
+
+    raise;
+  end;
+
+  // 성공 경로 — FProviders.Add 와 FConnecting.Remove 를 같은 FLock 구간에서 원자적으로
+  // 수행해야 한다. 두 구간으로 나누면 그 사이 창에서 대기 중이던 다른 스레드가
+  // FindProvider=nil·FConnecting 미포함을 보고 중복 provider 를 생성할 수 있다.
+  FLock.Enter;
+  try
+    FProviders.Add(Result);
+    FConnecting.Remove(AFilePath);
+    LIsNew := True;
+    LAddedHandler := FOnProviderAdded;
+  finally
+    FLock.Leave;
+  end;
+
+  if LIsNew and Assigned(LAddedHandler) then
+  begin
+    LAddedHandler(Result);
+  end;
+end;
+
+procedure TDatabaseManager.Disconnect(AProvider: IDatabaseProvider);
+begin
+  if not Assigned(AProvider) then
+  begin
+    Exit;
+  end;
+
+  // 락 안에서는 자료구조 변경(활성 해제·목록 제거)만 수행하고,
+  // 블로킹 가능성이 있는 AProvider.Close 와 이벤트 디스패치는 락 밖에서 처리한다.
+  var LActiveChanged := False;
+  var LActiveHandler: TDatabaseChangedEvent := nil;
+  var LRemovedHandler: TDatabaseChangedEvent := nil;
+  FLock.Enter;
+  try
+    if FActiveProvider = AProvider then
+    begin
+      FActiveProvider := nil;
+      LActiveChanged := True;
+      LActiveHandler := FOnActiveChanged;
+    end;
+
+    FProviders.Remove(AProvider);
+    LRemovedHandler := FOnProviderRemoved;
+  finally
+    FLock.Leave;
+  end;
+
+  AProvider.Close;
+
+  if LActiveChanged and Assigned(LActiveHandler) then
+  begin
+    LActiveHandler(nil);
+  end;
+
+  if Assigned(LRemovedHandler) then
+  begin
+    LRemovedHandler(AProvider);
+  end;
+end;
+
+function TDatabaseManager.FindProvider(const AFilePath: string): IDatabaseProvider;
+begin
+  FLock.Enter;
+  try
+    for var I := 0 to FProviders.Count - 1 do
+    begin
+      if SameText(FProviders[I].FilePath, AFilePath) then
+        Exit(FProviders[I]);
+    end;
+    Result := nil;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TDatabaseManager.ProviderCount: Integer;
+begin
+  FLock.Enter;
+  try
+    Result := FProviders.Count;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TDatabaseManager.ProviderAt(AIndex: Integer): IDatabaseProvider;
+begin
+  FLock.Enter;
+  try
+    if (AIndex < 0) or (AIndex >= FProviders.Count) then
+      Exit(nil);
+    Result := FProviders[AIndex];
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TDatabaseManager.ActiveConnection: IDatabaseConnection;
+begin
+  // 활성 provider 참조는 락 안에서 지역 변수로 복사하고,
+  // 블로킹 가능성이 있는 .Connection 호출은 락 밖에서 수행한다.
+  var LProvider := GetActiveProvider;
+  if Assigned(LProvider) then
+  begin
+    Result := LProvider.Connection;
+  end
+  else
+  begin
+    Result := nil;
+  end;
+end;
+
+function TDatabaseManager.ActiveDialect: ISQLDialect;
+begin
+  var LProvider := GetActiveProvider;
+  if Assigned(LProvider) then
+  begin
+    Result := LProvider.Dialect;
+  end
+  else
+  begin
+    Result := nil;
+  end;
+end;
+
+function TDatabaseManager.GetActiveProvider: IDatabaseProvider;
+begin
+  FLock.Enter;
+  try
+    Result := FActiveProvider;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TDatabaseManager.SetActiveProvider(const AValue: IDatabaseProvider);
+begin
+  // 변경 여부를 락 안에서 판정하고, 알림은 락 밖에서 디스패치한다.
+  var LChanged := False;
+  var LHandler: TDatabaseChangedEvent := nil;
+  FLock.Enter;
+  try
+    if FActiveProvider <> AValue then
+    begin
+      FActiveProvider := AValue;
+      LChanged := True;
+      LHandler := FOnActiveChanged;
+    end;
+  finally
+    FLock.Leave;
+  end;
+
+  if LChanged and Assigned(LHandler) then
+  begin
+    LHandler(AValue);
+  end;
+end;
+
+function TDatabaseManager.GetOrCreatePool(const AURI, ADialect: string; const APassword: string; const AConfig: TConnectionPoolConfig): TConnectionPool;
+var
+  LKey: string;
+  LFactory: IDatabaseProviderFactory;
+begin
+  LKey := PoolKey(AURI, ADialect);
+  FLock.Enter;
+  try
+    if FPools.TryGetValue(LKey, Result) then
+    begin
+      Exit;
+    end;
+
+    LFactory := GetFactory(ADialect);
+    if LFactory = nil then
+      raise Exception.CreateFmt('No provider factory registered for dialect: %s', [ADialect]);
+
+    Result := TConnectionPool.Create(AURI, ADialect, APassword, LFactory, AConfig);
+    FPools.Add(LKey, Result);
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TDatabaseManager.AcquireLease(const AURI, ADialect, APassword: string): IDbLease;
+var
+  LPool: TConnectionPool;
+begin
+  LPool := GetOrCreatePool(AURI, ADialect, APassword, TConnectionPoolConfig.Default);
+  Result := LPool.Acquire;
+end;
+
+function TDatabaseManager.AcquireLease(const AURI, ADialect, APassword: string; const AConfig: TConnectionPoolConfig): IDbLease;
+var
+  LPool: TConnectionPool;
+begin
+  LPool := GetOrCreatePool(AURI, ADialect, APassword, AConfig);
+  Result := LPool.Acquire;
+end;
+
+function TDatabaseManager.AcquirePoolRef(const AURI, ADialect: string; const APassword: string; const AConfig: TConnectionPoolConfig): TConnectionPool;
+var
+  LKey: string;
+  LRef: Integer;
+begin
+  LKey := PoolKey(AURI, ADialect);
+  FLock.Enter;
+  try
+    // GetOrCreatePool 도 FLock 을 재진입(recursive) 하므로 동일 스레드에서 안전.
+    Result := GetOrCreatePool(AURI, ADialect, APassword, AConfig);
+    if FPoolRefs.TryGetValue(LKey, LRef) then
+    begin
+      FPoolRefs[LKey] := LRef + 1;
+    end
+    else
+    begin
+      FPoolRefs.Add(LKey, 1);
+    end;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TDatabaseManager.ReleasePoolRef(const AURI, ADialect: string);
+var
+  LKey: string;
+  LRef: Integer;
+begin
+  var LShouldDestroy := False;
+  LKey := PoolKey(AURI, ADialect);
+  FLock.Enter;
+  try
+    if not FPoolRefs.TryGetValue(LKey, LRef) then
+    begin
+      // 대응하는 AcquirePoolRef 없이 호출됨 — 방어적으로 무시.
+      Exit;
+    end;
+
+    if LRef <= 1 then
+    begin
+      FPoolRefs.Remove(LKey);
+      LShouldDestroy := True;
+    end
+    else
+    begin
+      FPoolRefs[LKey] := LRef - 1;
+    end;
+  finally
+    FLock.Leave;
+  end;
+
+  if LShouldDestroy then
+  begin
+    DestroyPool(AURI, ADialect);
+  end;
+end;
+
+procedure TDatabaseManager.DestroyPool(const AURI, ADialect: string);
+var
+  LKey: string;
+  LPool: TConnectionPool;
+begin
+  LKey := PoolKey(AURI, ADialect);
+  LPool := nil;
+
+  // 풀 소유권만 회수(Extract → doOwnsValues 하에서도 Free 하지 않음)하고,
+  // 블로킹 가능한 destructor(outstanding lease 회수 대기)는 락 밖에서 수행한다.
+  FLock.Enter;
+  try
+    if FPools.ContainsKey(LKey) then
+    begin
+      LPool := FPools.ExtractPair(LKey).Value;
+    end;
+
+    FPoolRefs.Remove(LKey);   // 강제 파괴 — 참조 카운트도 함께 정리
+  finally
+    FLock.Leave;
+  end;
+
+  LPool.Free;   // 풀 destructor 가 idle 폐기 + outstanding lease 대기(락 밖)
+end;
+
+function TDatabaseManager.PoolStats(const AURI, ADialect: string): TConnectionPoolStats;
+var
+  LKey: string;
+  LPool: TConnectionPool;
+begin
+  LKey := PoolKey(AURI, ADialect);
+  FLock.Enter;
+  try
+    if FPools.TryGetValue(LKey, LPool) then
+      Result := LPool.Stats
+    else
+      Result := Default(TConnectionPoolStats);
+  finally
+    FLock.Leave;
+  end;
+end;
+
+{$ENDREGION}
+
+end.

@@ -1,0 +1,1285 @@
+﻿/// <summary>
+///   Oracle IDatabaseConnection 구현. TOracleDatabase를 래핑합니다.
+/// </summary>
+unit Data.Sql.Oracle.Connection;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.Diagnostics,
+  System.Generics.Collections,
+  Data.Sql.Provider,
+  Data.Sql.QueryResult,
+  Data.Sql.Connection.Base,
+  Data.Sql.Oracle.Api,
+  Data.Sql.Oracle.Database,
+  Data.Sql.Oracle.Types;
+{$ENDREGION}
+
+resourcestring
+  SOracleTransactionStartFailedNoConnection = 'Oracle 트랜잭션 시작 실패: 연결이 없습니다.';
+  SOracleCommitFailedNoConnection = 'Oracle 커밋 실패: 연결이 없습니다.';
+  SOracleRollbackFailedNoConnection = 'Oracle 롤백 실패: 연결이 없습니다.';
+  SOracleBlobChunkFetchFailedNoResult = 'Oracle BLOB 청크 조회 실패: 결과 객체가 없습니다.';
+  SOracleBlobChunkFetchFailed = 'Oracle BLOB 청크 조회 실패: %s';
+
+type
+  /// <summary>
+  ///   Oracle IQueryResult 구현 (간이 쿼리용)
+  /// </summary>
+  TOracleQueryResult = class(TBaseQueryResult)
+  end;
+
+  /// <summary>
+  ///   Oracle IDatabaseConnection 구현
+  /// </summary>
+  TOracleConnection = class(TBaseConnection, IDatabaseConnection, IDbDetachable)
+  private
+    FDatabase: TOracleDatabase;
+    FOwnsDatabase: Boolean;
+    FInternalQueryDepth: Integer;  { ReadBlobChunk/GetBlobSize 내부 SELECT 동안 BLOB lazy 주입 차단(재진입 카운터) }
+    FCursorStmt: HOracleStmt;
+    FCursorCols: TArray<TResultColumn>;
+    FCursorColCount: Integer;
+
+    function FetchRows(AStmt: HOracleStmt; AResult: TQueryResult; AColCount, AMaxRows: Integer): Boolean;
+
+    /// <summary>
+    ///   IN 파라미터 1개를 지정 위치(1-based)에 바인딩합니다. Kind 별 디스패치는
+    ///   TConnectionCommon.BindParams 와 동일한 매핑을 단건화한 것입니다.
+    /// </summary>
+    procedure BindOneInParam(AStmt: HOracleStmt; APos: Integer; const AParam: TParamValue);
+
+    /// <summary>
+    ///   이름으로 AParams 배열에서 원소 인덱스를 찾습니다(대소문자 무시). 없으면 -1.
+    /// </summary>
+    function IndexOfParamName(const AParams: TArray<TParamValue>; const AName: string): Integer;
+
+    /// <summary>
+    ///   :name 파라미터를 :1, :2, ... 로 치환합니다.
+    /// </summary>
+    /// <param name="ASQL">
+    ///   원본 SQL
+    /// </param>
+    /// <param name="AParams">
+    ///   파라미터 배열
+    /// </param>
+    /// <param name="AOrdered">
+    ///   SQL 출현 순서대로 정렬된 바인딩 목록 (positional bind 용)
+    /// </param>
+    /// <returns>
+    ///   치환된 SQL
+    /// </returns>
+    function ReplaceNamedParams(const ASQL: string; const AParams: TArray<TParamValue>; out AOrdered: TArray<TParamValue>): string;
+  protected
+    { TBaseConnection 훅 — 타입이 있는 FDatabase 위임. }
+    function DoDatabaseConnected: Boolean; override;
+    procedure DoDatabaseExecute(const ASQL: string); override;
+    procedure DoDatabaseClose; override;
+    procedure DoDatabaseInterrupt; override;
+    { Oracle 은 SELECT 가 FROM clause 필수 — DUAL 사용. }
+    function PingSQL: string; override;
+    { FTxDepth 카운터 + native autocommit 상태로 트랜잭션 여부를 추적. }
+    function InTransaction: Boolean; override;
+  public
+    constructor Create(ADatabase: TOracleDatabase; AOwnsDatabase: Boolean = False);
+    destructor Destroy; override;
+    /// <summary>프로바이더가 데이터베이스를 해제하기 직전 — 커서를 닫고 데이터베이스 참조를 끊는다.</summary>
+    procedure DetachDatabase;
+
+    { Oracle 명시적 트랜잭션 — native SCORA_Begin/Commit/Rollback 직접 호출.
+      베이스의 SQL('SET TRANSACTION'/'COMMIT'/'ROLLBACK') 발행은 native autocommit 을
+      끄지 못해 Rollback 이 no-op 이 되므로 override 로 대체한다. }
+    /// <summary>가장 바깥 트랜잭션을 시작할 때 자동 커밋을 끄고, 중첩 호출은 깊이만 증가시킵니다.</summary>
+    procedure BeginTransaction; override;
+    /// <summary>중첩 깊이가 1보다 크면 깊이만 줄이고, 그 외에는 Oracle에 커밋을 요청합니다.</summary>
+    procedure Commit; override;
+    /// <summary>중첩 깊이에 관계없이 현재 트랜잭션 전체를 롤백하고 깊이를 0으로 초기화합니다.</summary>
+    procedure Rollback; override;
+
+    /// <summary>Oracle 연결 URI를 반환합니다. 데이터베이스 객체가 없으면 빈 문자열을 반환합니다.</summary>
+    function  GetFilePath: string;
+    /// <summary>SQL을 실행해 텍스트 행과 실행 상태를 IQueryResult로 반환합니다.</summary>
+    function  Query(const ASQL: string): IQueryResult;
+    /// <summary>첫 행의 첫 열을 Int64로 읽습니다.</summary>
+    /// <remarks>주의: SQL 준비나 첫 행 읽기에 실패하거나 결과 행이 없으면 0을 반환합니다.</remarks>
+    function  QueryInt(const ASQL: string): Int64;
+    /// <summary>첫 행의 첫 열을 문자열로 읽습니다.</summary>
+    /// <remarks>주의: SQL 준비나 첫 행 읽기에 실패하거나 결과 행이 없으면 빈 문자열을 반환합니다.</remarks>
+    function  QueryStr(const ASQL: string): string;
+    /// <summary>열린 페이징 커서를 닫고 SQL을 실행해 행과 BLOB 정보를 반환합니다.</summary>
+    /// <remarks>단일 테이블 SELECT에서는 BLOB을 나중에 읽을 수 있도록 ROWID 추가를 시도합니다.</remarks>
+    function  QueryResult(const ASQL: string): TQueryResult; overload;
+    /// <summary>열린 페이징 커서를 닫고 이름 있는 파라미터를 SQL에 나오는 순서대로 바인딩해 결과를 반환합니다.</summary>
+    /// <remarks>AParams가 비어 있으면 파라미터 없는 오버로드로 위임합니다.</remarks>
+    function  QueryResult(const ASQL: string; const AParams: TArray<TParamValue>): TQueryResult; overload; override;
+    { OUT 파라미터가 없으면 base(IN 전용) 로 위임 — Oracle 만 RETURNING/PL-SQL OUT 회수를 지원. }
+    /// <summary>파라미터를 바인딩해 SQL을 실행하고, OUT 값을 AParams에 기록한 뒤 영향을 받은 행 수를 반환합니다.</summary>
+    function  ExecuteBound(const ASQL: string; var AParams: TArray<TParamValue>): Int64; override;
+    /// <summary>기존 커서를 닫고 SQL의 첫 페이지를 읽어, 후속 조회가 필요하면 커서를 유지합니다.</summary>
+    /// <param name="AMaxRows">최대 행 수입니다. 0 이하면 남은 행을 모두 읽습니다.</param>
+    /// <remarks>주의: 행 수가 한도에 도달하면 HasMore가 True입니다. 다음 페이지가 비어 있을 수 있습니다.</remarks>
+    function  QueryResultPaged(const ASQL: string; AMaxRows: Integer): TQueryResult;
+    /// <summary>열린 커서에서 다음 페이지를 읽고, 열린 커서가 없으면 빈 성공 결과를 반환합니다.</summary>
+    /// <param name="AMaxRows">최대 행 수입니다. 0 이하면 남은 행을 모두 읽습니다.</param>
+    function  FetchMore(AMaxRows: Integer): TQueryResult;
+    /// <summary>열린 페이징 커서를 닫고 Oracle 문장 핸들을 해제합니다.</summary>
+    procedure CloseCursor; override;
+    /// <summary>SQL을 문장별로 나눠 순서대로 실행하고, 실패한 문장의 결과까지 배열로 반환합니다.</summary>
+    function  QueryMultiResult(const ASQL: string): TArray<TQueryResult>;
+    /// <summary>DBMS_OUTPUT을 읽어 비어 있지 않은 각 줄을 NOTICE 메시지 형식으로 반환합니다.</summary>
+    function  DrainServerMessages: string;
+    { Oracle 은 RELEASE SAVEPOINT 미지원 — no-op override. }
+    /// <summary>Oracle에서 지원하지 않는 세이브포인트 해제 요청을 무시합니다.</summary>
+    procedure ReleaseSavepoint(const AName: string); override;
+    /// <summary>ROWID로 지정한 행의 BLOB에서 지정한 범위를 바이트 배열로 읽습니다.</summary>
+    /// <param name="AOffset">0부터 세는 바이트 오프셋입니다.</param>
+    /// <param name="ASize">읽을 바이트 수입니다. 음수이면 BLOB 끝까지 읽기를 요청합니다.</param>
+    /// <remarks>주의: 음수 크기로 읽으면 누적 길이가 256 MiB에 도달하는 청크에서 읽기를 멈춥니다.</remarks>
+    function  ReadBlobChunk(const ATable, AColumn, ARowKey: string; AOffset, ASize: Int64): TBytes;
+    /// <summary>ROWID로 지정한 행의 BLOB 길이를 바이트 단위로 반환합니다. 길이를 구할 수 없으면 -1을 반환합니다.</summary>
+    function  GetBlobSize(const ATable, AColumn, ARowKey: string): Int64;
+
+    /// <summary>
+    ///   내부 Oracle database 객체 (엔진 고유 기능용)
+    /// </summary>
+    property Database: TOracleDatabase read FDatabase;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.Math,
+  Data.Sql.BlobLazy,
+  Data.Sql.Connection.Common,
+  System.Utils,
+  System.Lang;
+{$ENDREGION}
+
+{$REGION 'TOracleConnection'}
+
+constructor TOracleConnection.Create(ADatabase: TOracleDatabase; AOwnsDatabase: Boolean);
+begin
+  inherited Create;
+  FDatabase := ADatabase;
+  FOwnsDatabase := AOwnsDatabase;
+end;
+
+procedure TOracleConnection.DetachDatabase;
+begin
+  CloseCursor;
+  if not FOwnsDatabase then
+  begin
+    FDatabase := nil;
+  end;
+end;
+
+destructor TOracleConnection.Destroy;
+begin
+  CloseCursor;
+  if FOwnsDatabase then
+    FDatabase.Free;
+
+  inherited;
+end;
+
+function TOracleConnection.DoDatabaseConnected: Boolean;
+begin
+  Result := (FDatabase <> nil) and FDatabase.Connected;
+end;
+
+procedure TOracleConnection.DoDatabaseExecute(const ASQL: string);
+begin
+  FDatabase.Execute(ASQL);
+end;
+
+procedure TOracleConnection.DoDatabaseClose;
+begin
+  if FDatabase <> nil then
+    FDatabase.Close;
+end;
+
+procedure TOracleConnection.DoDatabaseInterrupt;
+begin
+  if (FDatabase <> nil) and FDatabase.Connected then
+    FDatabase.Interrupt;
+end;
+
+procedure TOracleConnection.BeginTransaction;
+begin
+  if (FDatabase = nil) or (FDatabase.Handle = nil) then
+  begin
+    raise EOracleError.Create(SCORA_MISUSE, SRes(@SOracleTransactionStartFailedNoConnection));
+  end;
+
+  { 최초 BeginTransaction 에서만 native SCORA_Begin 으로 autocommit 을 끈다.
+    중첩 begin 은 depth 만 증가 — Oracle 은 실제 중첩 트랜잭션이 없고 부분 롤백은
+    savepoint 로 표현한다. autocommit 을 꺼야 이후 DML 이 문장단위 즉시커밋되지 않고
+    Rollback 이 실제로 되돌린다. }
+  if FTxDepth = 0 then
+  begin
+    if SCORA_Begin(FDatabase.Handle) <> SCORA_OK then
+    begin
+      raise EOracleError.Create(SCORA_GetErrorCode(FDatabase.Handle), SCORA_GetErrorMessage(FDatabase.Handle));
+    end;
+  end;
+
+  Inc(FTxDepth);
+end;
+
+procedure TOracleConnection.Commit;
+begin
+  if (FDatabase = nil) or (FDatabase.Handle = nil) then
+  begin
+    raise EOracleError.Create(SCORA_MISUSE, SRes(@SOracleCommitFailedNoConnection));
+  end;
+
+  { 중첩 commit 은 depth 만 감소, 최외곽(또는 명시 begin 없는) commit 에서만 실제
+    native SCORA_Commit 을 발행한다. }
+  if FTxDepth > 1 then
+  begin
+    Dec(FTxDepth);
+    Exit;
+  end;
+
+  if SCORA_Commit(FDatabase.Handle) <> SCORA_OK then
+  begin
+    raise EOracleError.Create(SCORA_GetErrorCode(FDatabase.Handle), SCORA_GetErrorMessage(FDatabase.Handle));
+  end;
+
+  FTxDepth := 0;
+end;
+
+procedure TOracleConnection.Rollback;
+begin
+  if (FDatabase = nil) or (FDatabase.Handle = nil) then
+  begin
+    raise EOracleError.Create(SCORA_MISUSE, SRes(@SOracleRollbackFailedNoConnection));
+  end;
+
+  { 롤백은 전체 트랜잭션을 되돌린다 — 중첩 depth 와 무관하게 native SCORA_Rollback 후
+    depth 를 0 으로 리셋한다. 부분 롤백이 필요하면 RollbackToSavepoint 를 사용한다. }
+  if SCORA_Rollback(FDatabase.Handle) <> SCORA_OK then
+  begin
+    raise EOracleError.Create(SCORA_GetErrorCode(FDatabase.Handle), SCORA_GetErrorMessage(FDatabase.Handle));
+  end;
+
+  FTxDepth := 0;
+end;
+
+function TOracleConnection.PingSQL: string;
+begin
+  Result := 'SELECT 1 FROM DUAL';
+end;
+
+function TOracleConnection.InTransaction: Boolean;
+begin
+  if (FDatabase = nil) or (FDatabase.Handle = nil) then
+  begin
+    Exit(False);
+  end;
+
+  { FTxDepth 카운터와 native autocommit 상태를 함께 본다. 둘 중 하나라도 트랜잭션이면
+    True — begin/Inc 사이 예외 등으로 카운터가 어긋나도 풀 반납 시 dangling tx 를
+    놓치지 않는다. }
+  Result := (FTxDepth > 0) or (SCORA_IsAutoCommit(FDatabase.Handle) = 0);
+end;
+
+function TOracleConnection.GetFilePath: string;
+begin
+  if FDatabase <> nil then
+    Result := FDatabase.ConnectionURI
+  else
+    Result := '';
+end;
+
+procedure TOracleConnection.BindOneInParam(AStmt: HOracleStmt; APos: Integer; const AParam: TParamValue);
+begin
+  { TConnectionCommon.BindParams 와 동일한 Kind 매핑을 단건(위치 지정) 바인드로 재사용. }
+  case AParam.Kind of
+    pkNull:
+      SCORA_BindNull(AStmt, APos);
+    pkInteger, pkBoolean:
+      SCORA_BindInt64(AStmt, APos, AParam.IntValue);
+    pkFloat:
+      SCORA_BindDouble(AStmt, APos, AParam.FloatValue);
+    pkBlob:
+    begin
+      if Length(AParam.BlobData) > 0 then
+      begin
+        SCORA_BindBlob(AStmt, APos, @AParam.BlobData[0], Length(AParam.BlobData));
+      end
+      else
+      begin
+        SCORA_BindNull(AStmt, APos);
+      end;
+    end;
+    pkDateTime, pkText:
+      SCORA_BindText(AStmt, APos, PWideChar(AParam.Value));
+  end;
+end;
+
+function TOracleConnection.IndexOfParamName(const AParams: TArray<TParamValue>; const AName: string): Integer;
+begin
+  Result := -1;
+  for var I := 0 to High(AParams) do
+  begin
+    if SameText(AParams[I].Name, AName) then
+    begin
+      Result := I;
+      Break;
+    end;
+  end;
+end;
+
+function TOracleConnection.ReplaceNamedParams(const ASQL: string; const AParams: TArray<TParamValue>; out AOrdered: TArray<TParamValue>): string;
+var
+  LOrdered: TList<TParamValue>;
+begin
+  { :name → :1, :2, ... 치환 — 토크나이저로 문자열 리터럴/주석 보호.
+    Oracle bind 는 positional 이므로 :N 은 AParams 인덱스가 아니라 SQL 출현
+    순서대로 연속 부여한다. 미사용 파라미터로 :N 갭이 생기면 bind position 이
+    어긋나 ORA 오류/오바인딩이 발생하므로, AOrdered 를 출현 순서 목록으로 반환. }
+  LOrdered := TList<TParamValue>.Create;
+  try
+    Result := TConnectionCommon.ReplaceNamedParams(ASQL, AParams,
+      function(AIdx: Integer): string
+      begin
+        LOrdered.Add(AParams[AIdx - 1]);
+        Result := ':' + IntToStr(LOrdered.Count);
+      end);
+    AOrdered := LOrdered.ToArray;
+  finally
+    LOrdered.Free;
+  end;
+end;
+
+function TOracleConnection.Query(const ASQL: string): IQueryResult;
+var
+  LResult: TOracleQueryResult;
+  LStmt: HOracleStmt;
+  LRC, LColCount: Integer;
+  LSW: TStopwatch;
+begin
+  LResult := TOracleQueryResult.Create;
+  Result := LResult;
+  LSW := TStopwatch.StartNew;
+
+  LRC := SCORA_Prepare(FDatabase.Handle, PWideChar(ASQL), LStmt);
+  if LRC <> SCORA_OK then
+  begin
+    LResult.FSuccess := False;
+    LResult.FErrorMessage := string(SCORA_GetErrorMessage(FDatabase.Handle));
+    LResult.FErrorCode := SCORA_GetErrorCode(FDatabase.Handle);
+    LResult.FElapsedMs := LSW.Elapsed.TotalMilliseconds;
+    Exit;
+  end;
+
+  try
+    LColCount := SCORA_ColumnCount(LStmt);
+    LResult.FIsSelect := LColCount > 0;
+    LResult.FSuccess := True;
+
+    { 컬럼 정보 }
+    SetLength(LResult.FColumns, LColCount);
+    SetLength(LResult.FColumnKinds, LColCount);
+
+    { 컬럼별 Kind 확정 여부 — NULL 이 아닌 첫 값에서 1회만 판정한다.
+      첫 행이 NULL 이면 다음 행에서 갱신되도록 컬럼 단위 플래그를 둔다. }
+    var LKindResolved: TArray<Boolean>;
+    SetLength(LKindResolved, LColCount);
+    for var I := 0 to LColCount - 1 do
+    begin
+      LResult.FColumns[I] := string(SCORA_ColumnName(LStmt, I));
+      LResult.FColumnKinds[I] := ckText;
+      LKindResolved[I] := False;
+    end;
+
+    { 행 데이터 }
+    while True do
+    begin
+      LRC := SCORA_Step(LStmt);
+      if LRC = SCORA_DONE then
+        Break;
+
+      if LRC <> SCORA_ROW then
+      begin
+        LResult.FErrorMessage := string(SCORA_GetErrorMessage(FDatabase.Handle));
+        LResult.FErrorCode := SCORA_GetErrorCode(FDatabase.Handle);
+        LResult.FSuccess := False;
+        Break;
+      end;
+
+      var LRow: TArray<string>;
+      SetLength(LRow, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        if SCORA_ColumnIsNull(LStmt, I) <> 0 then
+          LRow[I] := SC_NULL_MARKER
+        else
+        begin
+          var LColType := SCORA_ColumnType(LStmt, I);
+          var LText := SCORA_ColumnText(LStmt, I);
+          if LText <> nil then
+            LRow[I] := string(LText)
+          else
+            LRow[I] := '';
+
+          { 컬럼 타입 — NULL 이 아닌 첫 값에서 컬럼별 1회 판정.
+            첫 행이 NULL 인 컬럼도 이후 행에서 정상 분류된다. }
+          if not LKindResolved[I] then
+          begin
+            case LColType of
+              SCORA_INTEGER: LResult.FColumnKinds[I] := ckInteger;
+              SCORA_FLOAT:   LResult.FColumnKinds[I] := ckFloat;
+              SCORA_BLOB:    LResult.FColumnKinds[I] := ckBlob;
+              SCORA_DATE, SCORA_DATETIME: LResult.FColumnKinds[I] := ckDate;
+            else
+              LResult.FColumnKinds[I] := ckText;
+            end;
+
+            LKindResolved[I] := True;
+          end;
+        end;
+      end;
+
+      LResult.FRows.Add(LRow);
+    end;
+
+    LResult.FChanges := SCORA_AffectedRows(FDatabase.Handle);
+  finally
+    SCORA_Finalize(LStmt);
+  end;
+
+  LResult.FElapsedMs := LSW.Elapsed.TotalMilliseconds;
+end;
+
+function TOracleConnection.QueryInt(const ASQL: string): Int64;
+var
+  LStmt: HOracleStmt;
+begin
+  Result := 0;
+
+  if SCORA_Prepare(FDatabase.Handle, PWideChar(ASQL), LStmt) = SCORA_OK then
+  try
+    if SCORA_Step(LStmt) = SCORA_ROW then
+      Result := SCORA_ColumnInt64(LStmt, 0);
+  finally
+    SCORA_Finalize(LStmt);
+  end;
+end;
+
+function TOracleConnection.QueryStr(const ASQL: string): string;
+var
+  LStmt: HOracleStmt;
+begin
+  Result := '';
+  if SCORA_Prepare(FDatabase.Handle, PWideChar(ASQL), LStmt) = SCORA_OK then
+  try
+    if SCORA_Step(LStmt) = SCORA_ROW then
+    begin
+      var LText := SCORA_ColumnText(LStmt, 0);
+      if LText <> nil then
+        Result := string(LText);
+    end;
+  finally
+    SCORA_Finalize(LStmt);
+  end;
+end;
+
+function TOracleConnection.QueryResult(const ASQL: string): TQueryResult;
+var
+  LStmt: HOracleStmt;
+  LRC: Integer;
+  LSW: TStopwatch;
+  LColCount: Integer;
+  LRow: TArray<string>;
+  LText: PWideChar;
+  LSourceTable, LFinalSQL: string;
+  LRowIdColIdx: Integer;
+begin
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 }
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+
+  { BLOB Lazy — 단일 테이블 SELECT 면 Oracle ROWID 컬럼 자동 부가. }
+  LSourceTable := '';
+  LRowIdColIdx := -1;
+  if (FInternalQueryDepth = 0) and IsSingleTableSelect(ASQL, LSourceTable) then
+    LFinalSQL := InjectColumnAfterSelect(ASQL, 'ROWID', ROWID_HIDDEN_COL)
+  else
+    LFinalSQL := ASQL;
+
+  try
+    LRC := SCORA_Prepare(FDatabase.Handle, PWideChar(LFinalSQL), LStmt);
+    if LRC <> SCORA_OK then
+    begin
+      if LFinalSQL <> ASQL then
+      begin
+        { 재-prepare 전 첫 시도의 부분 할당 핸들을 방어적으로 정리.
+          드라이버가 실패 경로에서 stmt 를 nil 로 보장하지 않을 수 있어 누수를 막는다. }
+        if LStmt <> nil then
+        begin
+          SCORA_Finalize(LStmt);
+          LStmt := nil;
+        end;
+
+        LFinalSQL := ASQL;
+        LSourceTable := '';
+        LRC := SCORA_Prepare(FDatabase.Handle, PWideChar(LFinalSQL), LStmt);
+      end;
+    end;
+
+    if LRC <> SCORA_OK then
+    begin
+      Result.ErrorMessage := SCORA_GetErrorMessage(FDatabase.Handle);
+      Exit;
+    end;
+
+    try
+      LColCount := SCORA_ColumnCount(LStmt);
+
+      { 컬럼 정보 수집 }
+      var LCols: TArray<TResultColumn>;
+      SetLength(LCols, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        LText := SCORA_ColumnName(LStmt, I);
+        if LText <> nil then
+          LCols[I].Name := LText
+        else
+          LCols[I].Name := Format('col%d', [I]);
+
+        LText := SCORA_ColumnDeclType(LStmt, I);
+        if LText <> nil then
+          LCols[I].DeclType := LText
+        else
+          LCols[I].DeclType := '';
+      end;
+
+      Result.Columns := LCols;
+      Result.IsSelect := LColCount > 0;
+
+      { _rowid_ 인덱스 추적 }
+      for var I := 0 to LColCount - 1 do
+        if SameText(LCols[I].Name, ROWID_HIDDEN_COL) then
+        begin
+          LRowIdColIdx := I;
+          Break;
+        end;
+
+      if LRowIdColIdx < 0 then
+        LSourceTable := '';
+
+      { 행 데이터 페치 }
+      while True do
+      begin
+        LRC := SCORA_Step(LStmt);
+        if LRC = SCORA_DONE then
+          Break;
+
+        if LRC <> SCORA_ROW then
+        begin
+          Result.ErrorMessage := SCORA_GetErrorMessage(FDatabase.Handle);
+          Exit;
+        end;
+
+        SetLength(LRow, LColCount);
+        for var I := 0 to LColCount - 1 do
+        begin
+          if SCORA_ColumnIsNull(LStmt, I) <> 0 then
+            LRow[I] := SC_NULL_MARKER
+          else
+          begin
+            var LColType := SCORA_ColumnType(LStmt, I);
+            if (LColType = SCORA_BLOB) then
+            begin
+              var LBlobPtr := SCORA_ColumnBlob(LStmt, I);
+              var LBlobSize := SCORA_ColumnBytes(LStmt, I);
+              if (LBlobPtr <> nil) and (LBlobSize > 0) then
+              begin
+                LRow[I] := Format('(BLOB %s)', [FormatHumanBytes(LBlobSize)]);
+                var LBlob: TSqlBlobData;
+                LBlob.Row := Result.Rows.Count;
+                LBlob.Col := I;
+                LBlob.Size := LBlobSize;
+                LBlob.SourceTable := LSourceTable;
+                LBlob.SourceColumn := LCols[I].Name;
+                if (LRowIdColIdx >= 0) and (LSourceTable <> '') then
+                begin
+                  LText := SCORA_ColumnText(LStmt, LRowIdColIdx);
+                  if LText <> nil then
+                    LBlob.RowKey := LText;
+                end;
+
+                { 내부 SELECT(ReadBlobChunk/GetBlobSize) 는 eager-limit 와 무관하게 항상
+                  전체 바이트를 채운다. 내부 쿼리 모드에서는 ROWID 메타가 없어 lazy 재조회가
+                  불가하므로, 5MB 초과 청크/전체읽기에서도 .Data 가 비지 않도록 게이트를
+                  우회한다. (ODBC Data.Sql.Odbc.Connection 의 FInternalQuery 게이트와 동일 패턴.) }
+                if (FInternalQueryDepth > 0) or (LBlobSize <= BLOB_EAGER_LIMIT) then
+                begin
+                  SetLength(LBlob.Data, LBlobSize);
+                  Move(LBlobPtr^, LBlob.Data[0], LBlobSize);
+                end;
+
+                Result.BlobList.Add(LBlob);
+              end
+              else
+                LRow[I] := '(BLOB)';
+            end
+            else
+            begin
+              LText := SCORA_ColumnText(LStmt, I);
+              if LText <> nil then
+                LRow[I] := LText
+              else
+                LRow[I] := '';
+            end;
+          end;
+        end;
+
+        Result.Rows.Add(LRow);
+      end;
+
+      Result.Changes := SCORA_AffectedRows(FDatabase.Handle);
+      Result.Success := True;
+    finally
+      SCORA_Finalize(LStmt);
+    end;
+  finally
+    LSW.Stop;
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+
+    { SCORA_Prepare 는 raw 핸들로 동작해 Database.Execute 를 우회하므로 DDL 무효화를
+      여기서 보장한다. 실패한 statement 도 무효화 — DDL 이 부분 적용된 뒤 에러일 수
+      있어 캐시를 보수적으로 버린다. finally 에 두어 prepare/Step 실패 Exit 경로에서도
+      누락 없이 호출되게 한다. }
+    if TConnectionCommon.IsDDLStatement(ASQL) then
+      FDatabase.InvalidateSchemaCache;
+  end;
+end;
+
+function TOracleConnection.QueryResult(const ASQL: string; const AParams: TArray<TParamValue>): TQueryResult;
+var
+  LStmt: HOracleStmt;
+  LRC, LColCount: Integer;
+  LSW: TStopwatch;
+  LRow: TArray<string>;
+  LText: PWideChar;
+begin
+  if Length(AParams) = 0 then
+    Exit(QueryResult(ASQL));
+
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 }
+  var LOrdered: TArray<TParamValue>;
+  var LSQL := ReplaceNamedParams(ASQL, AParams, LOrdered);
+
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+
+  try
+    LRC := SCORA_Prepare(FDatabase.Handle, PWideChar(LSQL), LStmt);
+    if LRC <> SCORA_OK then
+    begin
+      Result.ErrorMessage := SCORA_GetErrorMessage(FDatabase.Handle);
+      Exit;
+    end;
+
+    try
+      { 파라미터 바인딩 — Kind 별 디스패치 (공통 헬퍼). LOrdered = SQL :N 출현 순서. }
+      TConnectionCommon.BindParams(LOrdered,
+        procedure(AIdx: Integer)
+        begin
+          SCORA_BindNull(LStmt, AIdx);
+        end,
+        procedure(AIdx: Integer; AValue: Int64)
+        begin
+          SCORA_BindInt64(LStmt, AIdx, AValue);
+        end,
+        procedure(AIdx: Integer; AValue: Double)
+        begin
+          SCORA_BindDouble(LStmt, AIdx, AValue);
+        end,
+        procedure(AIdx: Integer; AData: TBytes)
+        begin
+          SCORA_BindBlob(LStmt, AIdx, @AData[0], Length(AData));
+        end,
+        procedure(AIdx: Integer; AValue: string)
+        begin
+          SCORA_BindText(LStmt, AIdx, PWideChar(AValue));
+        end);
+
+      LColCount := SCORA_ColumnCount(LStmt);
+
+      var LCols: TArray<TResultColumn>;
+      SetLength(LCols, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        LText := SCORA_ColumnName(LStmt, I);
+        if LText <> nil then
+          LCols[I].Name := LText
+        else
+          LCols[I].Name := Format('col%d', [I]);
+
+        LText := SCORA_ColumnDeclType(LStmt, I);
+        if LText <> nil then
+          LCols[I].DeclType := LText
+        else
+          LCols[I].DeclType := '';
+      end;
+      Result.Columns := LCols;
+      Result.IsSelect := LColCount > 0;
+
+      while True do
+      begin
+        LRC := SCORA_Step(LStmt);
+        if LRC = SCORA_DONE then
+          Break;
+
+        if LRC <> SCORA_ROW then
+        begin
+          Result.ErrorMessage := SCORA_GetErrorMessage(FDatabase.Handle);
+          Break;
+        end;
+
+        SetLength(LRow, LColCount);
+        for var I := 0 to LColCount - 1 do
+        begin
+          if SCORA_ColumnIsNull(LStmt, I) <> 0 then
+            LRow[I] := SC_NULL_MARKER
+          else
+          begin
+            LText := SCORA_ColumnText(LStmt, I);
+            if LText <> nil then
+              LRow[I] := LText
+            else
+              LRow[I] := '';
+          end;
+        end;
+        Result.Rows.Add(LRow);
+      end;
+
+      if Result.ErrorMessage = '' then
+      begin
+        Result.Success := True;
+        Result.Changes := SCORA_AffectedRows(FDatabase.Handle);
+      end;
+    finally
+      SCORA_Finalize(LStmt);
+    end;
+  finally
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+
+    { raw 핸들 우회 경로 — DDL 무효화 보장. prepare 실패 Exit 경로에서도
+      누락되지 않도록 finally 에서 호출한다. }
+    if TConnectionCommon.IsDDLStatement(ASQL) then
+      FDatabase.InvalidateSchemaCache;
+  end;
+end;
+
+function TOracleConnection.ExecuteBound(const ASQL: string; var AParams: TArray<TParamValue>): Int64;
+var
+  LStmt: HOracleStmt;
+begin
+  { OUT 파라미터가 없으면 base(IN 전용) 경로로 위임한다 — QueryResult 파라미터 오버로드와 동일 실행. }
+  var LHasOut := False;
+  for var I := 0 to High(AParams) do
+  begin
+    if AParams[I].Direction <> pdIn then
+    begin
+      LHasOut := True;
+      Break;
+    end;
+  end;
+
+  if not LHasOut then
+  begin
+    Exit(inherited ExecuteBound(ASQL, AParams));
+  end;
+
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음(QueryResult 파라미터 오버로드와 동일) }
+
+  { :name → :1, :2, ... positional 치환 (IN·OUT 모두 SQL 출현 순서대로) — 기존 인스턴스 헬퍼 재사용.
+    OUT 파라미터도 RETURNING ... INTO :out_name 형태로 SQL 텍스트에 등장하므로 이름 매칭에 자동 포함된다. }
+  var LOrdered: TArray<TParamValue>;
+  var LSQL := ReplaceNamedParams(ASQL, AParams, LOrdered);
+
+  if SCORA_Prepare(FDatabase.Handle, PWideChar(LSQL), LStmt) <> SCORA_OK then
+  begin
+    raise EOracleError.Create(SCORA_GetErrorCode(FDatabase.Handle), SCORA_GetErrorMessage(FDatabase.Handle));
+  end;
+
+  try
+    { IN 파라미터는 위치별 바인드, OUT 파라미터는 슬롯 등록. }
+    for var I := 0 to High(LOrdered) do
+    begin
+      var LPos := I + 1; { 1-based }
+      if LOrdered[I].Direction = pdIn then
+      begin
+        BindOneInParam(LStmt, LPos, LOrdered[I]);
+      end
+      else
+      begin
+        case LOrdered[I].Kind of
+          pkInteger, pkBoolean:
+            SCORA_BindOutInt64(LStmt, LPos);
+          pkFloat:
+            SCORA_BindOutDouble(LStmt, LPos);
+        else
+          SCORA_BindOutText(LStmt, LPos, 4000);
+        end;
+      end;
+    end;
+
+    { 실행(지연 실행 유발). RETURNING ... INTO 는 결과셋이 없는 DML 이므로 Step 1회로 충분. }
+    var LStep := SCORA_Step(LStmt);
+    if (LStep <> SCORA_DONE) and (LStep <> SCORA_ROW) then
+    begin
+      raise EOracleError.Create(SCORA_GetErrorCode(FDatabase.Handle), SCORA_GetErrorMessage(FDatabase.Handle));
+    end;
+
+    Result := SCORA_AffectedRows(FDatabase.Handle);
+
+    { OUT 값 회수 → AParams 갱신(LOrdered 는 AParams 원소의 사본이므로 이름으로 원본 위치를 되찾는다). }
+    for var I := 0 to High(LOrdered) do
+    begin
+      if LOrdered[I].Direction = pdIn then
+      begin
+        Continue;
+      end;
+
+      var LPos := I + 1;
+      var LIdx := IndexOfParamName(AParams, LOrdered[I].Name);
+      if LIdx < 0 then
+      begin
+        Continue;
+      end;
+
+      if SCORA_GetOutIsNull(LStmt, LPos) <> 0 then
+      begin
+        AParams[LIdx].IsNull := True;
+      end
+      else
+      begin
+        AParams[LIdx].IsNull := False;
+        case AParams[LIdx].Kind of
+          pkInteger, pkBoolean:
+            AParams[LIdx].IntValue := SCORA_GetOutInt64(LStmt, LPos);
+          pkFloat:
+            AParams[LIdx].FloatValue := SCORA_GetOutDouble(LStmt, LPos);
+        else
+          begin
+            var LText := SCORA_GetOutText(LStmt, LPos);
+            if LText <> nil then
+              AParams[LIdx].Value := LText
+            else
+              AParams[LIdx].Value := '';
+          end;
+        end;
+      end;
+    end;
+  finally
+    SCORA_Finalize(LStmt);
+
+    { raw 핸들 우회 경로 — DDL 무효화 보장(QueryResult 파라미터 오버로드와 동일 정책). }
+    if TConnectionCommon.IsDDLStatement(ASQL) then
+      FDatabase.InvalidateSchemaCache;
+  end;
+end;
+
+function TOracleConnection.FetchRows(AStmt: HOracleStmt; AResult: TQueryResult; AColCount, AMaxRows: Integer): Boolean;
+var
+  LRC: Integer;
+  LRow: TArray<string>;
+  LText: PWideChar;
+  LFetched: Integer;
+begin
+  Result := False; { HasMore }
+  LFetched := 0;
+
+  while True do
+  begin
+    LRC := SCORA_Step(AStmt);
+    if LRC = SCORA_DONE then
+      Break;
+
+    if LRC <> SCORA_ROW then
+    begin
+      AResult.ErrorMessage := SCORA_GetErrorMessage(FDatabase.Handle);
+      Break;
+    end;
+
+    SetLength(LRow, AColCount);
+    for var I := 0 to AColCount - 1 do
+    begin
+      var LIsNull := SCORA_ColumnIsNull(AStmt, I) <> 0;
+      var LIsBlob := False;
+      var LBlobPtr: Pointer := nil;
+      var LBlobSize := 0;
+      LText := nil;
+      if not LIsNull then
+      begin
+        LIsBlob := SCORA_ColumnType(AStmt, I) = SCORA_BLOB;
+        if LIsBlob then
+        begin
+          LBlobPtr := SCORA_ColumnBlob(AStmt, I);
+          LBlobSize := SCORA_ColumnBytes(AStmt, I);
+        end
+        else
+          LText := SCORA_ColumnText(AStmt, I);
+      end;
+
+      { 페이징 커서 — rowid 메타 없음, SourceTable/RowKey 비움(기본값). }
+      TConnectionCommon.DecodeCell(AResult, LRow[I], I, LIsNull, LIsBlob, LBlobPtr, LBlobSize, LText);
+    end;
+    AResult.Rows.Add(LRow);
+
+    Inc(LFetched);
+    if (AMaxRows > 0) and (LFetched >= AMaxRows) then
+    begin
+      Result := True; { 아직 더 있을 수 있음 }
+      Break;
+    end;
+  end;
+end;
+
+function TOracleConnection.QueryResultPaged(const ASQL: string; AMaxRows: Integer): TQueryResult;
+var
+  LRC: Integer;
+  LSW: TStopwatch;
+  LText: PWideChar;
+begin
+  CloseCursor;
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+
+  try
+    try
+      LRC := SCORA_Prepare(FDatabase.Handle, PWideChar(ASQL), FCursorStmt);
+      if LRC <> SCORA_OK then
+      begin
+        Result.ErrorMessage := SCORA_GetErrorMessage(FDatabase.Handle);
+        FCursorStmt := nil;
+        Exit;
+      end;
+
+      FCursorColCount := SCORA_ColumnCount(FCursorStmt);
+      SetLength(FCursorCols, FCursorColCount);
+      for var I := 0 to FCursorColCount - 1 do
+      begin
+        LText := SCORA_ColumnName(FCursorStmt, I);
+        if LText <> nil then
+          FCursorCols[I].Name := LText
+        else
+          FCursorCols[I].Name := Format('col%d', [I]);
+
+        LText := SCORA_ColumnDeclType(FCursorStmt, I);
+        if LText <> nil then
+          FCursorCols[I].DeclType := LText
+        else
+          FCursorCols[I].DeclType := '';
+      end;
+      Result.Columns := FCursorCols;
+      Result.IsSelect := FCursorColCount > 0;
+
+      { raw 핸들 우회 경로 — DDL 이 페이징 API 로 들어와도 무효화 보장. }
+      if TConnectionCommon.IsDDLStatement(ASQL) then
+        FDatabase.InvalidateSchemaCache;
+
+      var LHasMore := FetchRows(FCursorStmt, Result, FCursorColCount, AMaxRows);
+      Result.HasMore := LHasMore;
+
+      if not LHasMore then
+      begin
+        SCORA_Finalize(FCursorStmt);
+        FCursorStmt := nil;
+      end;
+
+      if Result.ErrorMessage = '' then
+      begin
+        Result.Success := True;
+        Result.Changes := SCORA_AffectedRows(FDatabase.Handle);
+      end;
+    except
+      { 페치 중 예외 — 커서 finalize + 부분 결과 객체 해제 후 재전파. }
+      CloseCursor;
+      FreeAndNil(Result);
+      raise;
+    end;
+  finally
+    if Result <> nil then
+      Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+  end;
+end;
+
+function TOracleConnection.FetchMore(AMaxRows: Integer): TQueryResult;
+var
+  LSW: TStopwatch;
+begin
+  Result := TQueryResult.Create;
+  if FCursorStmt = nil then
+  begin
+    Result.Success := True;
+    Result.HasMore := False;
+    Exit;
+  end;
+
+  LSW := TStopwatch.StartNew;
+  Result.Columns := FCursorCols;
+  Result.IsSelect := True;
+
+  try
+    var LHasMore := FetchRows(FCursorStmt, Result, FCursorColCount, AMaxRows);
+    Result.HasMore := LHasMore;
+    { FetchRows 가 Step 오류 시 ErrorMessage 를 채운다 — 성공으로 마스킹하면 조용한
+      절단이 되므로 QueryResultPaged 와 동일하게 오류 없을 때만 Success 를 세운다. }
+    if Result.ErrorMessage = '' then
+    begin
+      Result.Success := True;
+    end;
+
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+
+    if not LHasMore then
+    begin
+      SCORA_Finalize(FCursorStmt);
+      FCursorStmt := nil;
+    end;
+  except
+    { 페치 중 예외 — 커서 finalize + 부분 결과 객체 해제 후 재전파. }
+    CloseCursor;
+    FreeAndNil(Result);
+    raise;
+  end;
+end;
+
+procedure TOracleConnection.CloseCursor;
+begin
+  if FCursorStmt <> nil then
+  begin
+    SCORA_Finalize(FCursorStmt);
+    FCursorStmt := nil;
+  end;
+end;
+
+function TOracleConnection.QueryMultiResult(const ASQL: string): TArray<TQueryResult>;
+begin
+  Result := TConnectionCommon.QueryMultiResult(Self, ASQL);
+end;
+
+function TOracleConnection.DrainServerMessages: string;
+var
+  LRaw: string;
+begin
+  Result := '';
+  if (FDatabase = nil) or not FDatabase.Connected then
+    Exit;
+
+  { Oracle 은 DBMS_OUTPUT.PUT_LINE 결과를 SCORA_ReadDbmsOutput 로 폴링 (줄바꿈 구분 텍스트).
+    각 라인은 'NOTICE\t\t<msg>' 포맷으로 변환해 통일. }
+  try
+    LRaw := FDatabase.ReadDbmsOutput;
+  except
+    on E: Exception do
+    begin
+      ODS('[Oracle] DrainServerMessages skipped: %s', [E.Message]);
+      Exit;
+    end;
+  end;
+
+  if LRaw = '' then
+    Exit;
+
+  var LSB := TStringBuilder.Create;
+  try
+    var LLines := LRaw.Split([string(#13#10), string(#10)]);
+    var LFirst := True;
+    for var L in LLines do
+    begin
+      if L = '' then
+        Continue;
+
+      if not LFirst then
+        LSB.Append(#10);
+
+      LFirst := False;
+      LSB.Append('NOTICE'#9#9).Append(L);
+    end;
+    Result := LSB.ToString;
+  finally
+    LSB.Free;
+  end;
+end;
+
+procedure TOracleConnection.ReleaseSavepoint(const AName: string);
+begin
+  { Oracle 은 RELEASE SAVEPOINT 미지원 — savepoint 는 자동 만료 또는 새 SAVEPOINT 로 덮어씀.
+    호환성을 위해 no-op. BeginSavepoint/RollbackToSavepoint 는 베이스 기본 구현 사용. }
+end;
+
+function IsOracleRowId(const AKey: string): Boolean;
+var
+  LCh: Char;
+begin
+  Result := Length(AKey) = 18;
+  if not Result then
+  begin
+    Exit;
+  end;
+
+  for LCh in AKey do
+    if not CharInSet(LCh, ['A'..'Z', 'a'..'z', '0'..'9', '+', '/']) then
+      Exit(False);
+end;
+
+{ Oracle WHERE 절 — ROWID 형식만 지원. InjectColumnAfterSelect 가 항상 ROWID 컬럼을
+  부착하므로 정상 경로에서는 항상 ROWID 형식 (18자 base64-ish). 비-ROWID RowKey 는
+  호출 측 버그/외부 위·변조 → 매칭되지 않는 WHERE 로 안전 폴백. }
+function BuildOracleWhere(const ARowKey: string): string;
+begin
+  if IsOracleRowId(ARowKey) then
+    { IsOracleRowId 가 이미 [A-Za-z0-9+/] 만 통과시킴 — single-quote 등 위험 문자 차단 }
+    Result := Format('ROWID = ''%s''', [ARowKey])
+  else
+    Result := '1=0';
+end;
+
+function TOracleConnection.ReadBlobChunk(const ATable, AColumn, ARowKey: string;
+  AOffset, ASize: Int64): TBytes;
+const
+  MAX_SUBSTR = 32767;  { DBMS_LOB.SUBSTR amount 한계 (SQL RAW/VARCHAR) }
+  MAX_TOTAL_BYTES = 256 * 1024 * 1024;  { 전체 읽기(ASize<0) 누적 상한 — 폭주 방지 }
+var
+  LSql: string;
+  LResult: TQueryResult;
+begin
+  { 진짜 청크 읽기 — DBMS_LOB.SUBSTR(lob, amount, offset) 는 1-based, amount ≤ 32767.
+    ASize 가 32767 을 넘거나 음수(전체 읽기)면 여러 번 호출해 누적한다.
+    (호출 측 SCResultPanel 은 (0, -1) 로 전체를 요청하므로 루프 누적이 필수 —
+     이전엔 32767 로 clamp 되어 대형 BLOB 의 앞 32KB 만 표시되던 버그.) }
+  Result := nil;
+  if (FDatabase = nil) or not FDatabase.Connected or (ARowKey = '') then
+  begin
+    Exit;
+  end;
+
+  if (ATable = '') or (AColumn = '') or (AOffset < 0) then
+  begin
+    Exit;
+  end;
+
+  var LReadAll := ASize < 0;
+  var LRemaining: Int64 := ASize;
+  var LCurOffset: Int64 := AOffset;
+  { 식별자에 `"` 포함 시 `""` 로 escape — defense in depth. }
+  var LColEsc := StringReplace(AColumn, '"', '""', [rfReplaceAll]);
+  var LTabEsc := StringReplace(ATable, '"', '""', [rfReplaceAll]);
+  var LWhere := BuildOracleWhere(ARowKey);
+
+  { 내부 SELECT — BLOB lazy 주입 차단(재귀/빈 데이터 방지). 재진입 카운터로 중첩에도 안전. }
+  Inc(FInternalQueryDepth);
+  try
+    while LReadAll or (LRemaining > 0) do
+    begin
+      var LAmount: Int64 := MAX_SUBSTR;
+      if (not LReadAll) and (LRemaining < LAmount) then
+        LAmount := LRemaining;
+
+      LSql := Format(
+        'SELECT DBMS_LOB.SUBSTR("%s", %d, %d) FROM "%s" WHERE %s',
+        [LColEsc, LAmount, LCurOffset + 1, LTabEsc, LWhere]);
+
+      var LGot: Integer := 0;
+      LResult := QueryResult(LSql);
+      try
+        { 중간 쿼리 실패를 LOB 소진과 반드시 구분한다. 실패를 소진으로 오인하면
+          지금까지 누적한 부분 데이터를 '완전한 결과'인 양 반환하는 조용한 데이터
+          손상이 발생한다. 실패 시 예외를 던져 호출 측이 인지하게 한다. }
+        if LResult = nil then
+          raise EOracleError.Create(0, SRes(@SOracleBlobChunkFetchFailedNoResult));
+
+        if not LResult.Success then
+          raise EOracleError.Create(SCORA_GetErrorCode(FDatabase.Handle),
+            SRes(@SOracleBlobChunkFetchFailed, [LResult.ErrorMessage]));
+
+        if LResult.BlobList.Count > 0 then
+        begin
+          var LChunk := LResult.BlobList[0].Data;
+          LGot := Length(LChunk);
+          if LGot > 0 then
+          begin
+            var LOld := Length(Result);
+            SetLength(Result, LOld + LGot);
+            Move(LChunk[0], Result[LOld], LGot);
+          end;
+        end;
+      finally
+        LResult.Free;
+      end;
+
+      if LGot = 0 then
+      begin
+        Break;  { 쿼리는 성공했으나 데이터 없음 → LOB 소진(정상 종료) }
+      end;
+
+      Inc(LCurOffset, LGot);
+      if not LReadAll then
+        Dec(LRemaining, LGot);
+
+      if LReadAll and (Length(Result) >= MAX_TOTAL_BYTES) then
+      begin
+        Break;  { 전체 읽기 누적 상한 도달 }
+      end;
+
+      if LGot < LAmount then
+      begin
+        Break;  { 요청보다 적게 옴 → LOB 끝 }
+      end;
+    end;
+  finally
+    Dec(FInternalQueryDepth);
+  end;
+end;
+
+function TOracleConnection.GetBlobSize(const ATable, AColumn, ARowKey: string): Int64;
+var
+  LSql: string;
+  LResult: TQueryResult;
+begin
+  Result := -1;
+  if (FDatabase = nil) or not FDatabase.Connected or (ARowKey = '') then
+  begin
+    Exit;
+  end;
+
+  if (ATable = '') or (AColumn = '') then
+  begin
+    Exit;
+  end;
+
+  LSql := Format('SELECT DBMS_LOB.GETLENGTH("%s") FROM "%s" WHERE %s',
+    [StringReplace(AColumn, '"', '""', [rfReplaceAll]),
+     StringReplace(ATable, '"', '""', [rfReplaceAll]),
+     BuildOracleWhere(ARowKey)]);
+  { 내부 SELECT — BLOB lazy 주입 차단. 재진입 카운터로 중첩에도 안전. }
+  Inc(FInternalQueryDepth);
+  try
+    LResult := QueryResult(LSql);
+  finally
+    Dec(FInternalQueryDepth);
+  end;
+  try
+    if (LResult <> nil) and (LResult.RowCount = 1) and (Length(LResult.Rows[0]) > 0) then
+      Result := StrToInt64Def(LResult.Rows[0][0], -1);
+  finally
+    LResult.Free;
+  end;
+end;
+
+{$ENDREGION}
+
+end.

@@ -58,8 +58,9 @@ const
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
   { vcl, vclctrls: the components an application's forms are made of; vcleditor* the text editor by what it does
     (an application's too); vcllottie Lottie (sc_thorvg.dll); vclx docking, the inspector, viewers (an
-    application's too); designide the form designer (a design host's, an application's with a designer) }
-  PlatformPackages: array[0..17] of string = ('rtlwin', 'rtl', 'dbrtl', 'net', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
+    application's too); designide the form designer (a design host's, an application's with a designer);
+    dbsql the database components (TDatabase, TQuery, TTable over the drivers' native libraries) }
+  PlatformPackages: array[0..18] of string = ('rtlwin', 'rtl', 'dbrtl', 'dbsql', 'net', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
     'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'vclx', 'designide', 'testing');
 
 var
@@ -1428,7 +1429,7 @@ end;
 { the source of a package of the platform's (source\rtl, vcl, testing) }
 function PlatformDpk(const APackage: string): string;
 begin
-  for var Folder in ['rtl', 'net', 'vcl', 'testing'] do
+  for var Folder in ['rtl', 'data', 'net', 'vcl', 'testing'] do
   begin
     Result := PlatformDir + 'source\' + Folder + '\' + APackage + '.fpk';
     if FileExists(Result) then
@@ -1629,7 +1630,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, net, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclx, designide, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, dbsql, net, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclx, designide, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then
@@ -1666,6 +1667,33 @@ begin
   { the database runtime (Delphi's dbrtl): the Data.* units of source\rtl\data, built with the RTL above }
   if Result then
     Result := Compile(RtlDir + '\dbrtl.fpk', ['-WB118000000', '-Xg'], LibDir, LibDir, [LibDir, RtlDir], False);
+  { the database components (source\data's Data.Sql.*, SC's): their units in one run (a driver unit naming them all),
+    then the package - a unit compiled again as a main file would leave the ones built on it out of date }
+  if Result then
+  begin
+    var SqlDriver := LibDir + 'dbsql_all.pas';
+    with TStringList.Create do
+    try
+      Add('unit dbsql_all;');
+      Add('');
+      Add('interface');
+      Add('');
+      Add('uses');
+      Add('  ' + string.Join(','#13#10'  ', PackageUnits(DataDir + '\dbsql.fpk')) + ';');
+      Add('');
+      Add('implementation');
+      Add('');
+      Add('end.');
+      WriteBOM := False;
+      SaveToFile(SqlDriver, TEncoding.UTF8);
+    finally
+      Free;
+    end;
+    Result := Compile(SqlDriver, ['@' + NetDir + '\net.cfg'], LibDir, LibDir, [LibDir, DataDir], False);
+    if Result then
+      Result := Compile(DataDir + '\dbsql.fpk', ['-WB13C000000', '-Xg', '@' + NetDir + '\net.cfg'], LibDir, LibDir,
+        [LibDir, DataDir], False);
+  end;
   { HTTP (source\net: Net.Http.*, Net.HttpServer* over sc_http.dll / sc_httpserver.dll), out of the rtl: its units
     with net.cfg, then the package }
   for U in PackageUnits(NetDir + '\net.fpk') do
@@ -1735,7 +1763,7 @@ begin
       PackageUnits(PlatformDir + 'source\vcl\vcleditor.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorcode.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditordiff.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorsql.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditormd.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditordb.fpk') +
-      NetUnits do
+      PackageUnits(PlatformDir + 'source\data\dbsql.fpk') + NetUnits do
       for var ScDir in ScDirs do
         if FileExists(ScDir + '\' + ScUnit + '.pas') then
         begin

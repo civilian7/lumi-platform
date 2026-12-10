@@ -136,6 +136,17 @@ run = subprocess.run([str(ROOT / 'tests' / 'bundle' / 'out' / 'BundleApp.exe')],
                      creationflags=FLAGS)
 check(run.stdout.decode().strip() == 'ok TDataWindow 1 TForm', 'bundle: re-exported names and qualified names work',
       run.stdout.decode().strip())
+# 2e'''. the database components (package dbsql): TDatabase, TQuery, TTable on SQLite (no server), the driver
+#       DLLs from third_party\win64
+code, result = lumi('build', ROOT / 'tests' / 'dbsql')
+check(code == 0 and result.get('ok'), 'dbsql: the SQLite test builds',
+      str([d['message'] for d in result.get('diagnostics', [])]))
+db_env = dict(os.environ, PATH=str(ROOT / 'third_party' / 'win64') + os.pathsep + os.environ.get('PATH', ''))
+run = subprocess.run([str(ROOT / 'tests' / 'dbsql' / 'out' / 'DbSqlTest.exe')], capture_output=True, timeout=120,
+                     creationflags=FLAGS, env=db_env)
+db_lines = run.stdout.decode('utf-8', 'replace').splitlines()
+check(run.returncode == 0 and len(db_lines) == 10 and all(line.startswith('ok ') for line in db_lines),
+      'dbsql: database, query and table on SQLite', '\n'.join(line for line in db_lines if not line.startswith('ok ')))
 # 2e''. form file syntax: every value kind loads, malformed text gives its code
 code, result = lumi('build', ROOT / 'tests' / 'formfile')
 check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'form file: test form builds and checks clean',

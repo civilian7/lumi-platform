@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DESCRIPTIONS = {
     'vcl': ('화면 라이브러리의 바탕: 폼, 레이블, 패널', 'The visual library\'s base: forms, labels, panels'),
     'dbrtl': ('데이터셋과 메모리 데이터셋', 'Datasets and the in-memory dataset'),
+    'dbsql': ('데이터베이스 연결, 질의, 테이블', 'Database connections, queries and tables'),
     'vclctrls': ('표준 컨트롤: 단추, 편집 상자, 목록, 트리, 페이지', 'Standard controls: buttons, edits, lists, trees, pages'),
     'vclgrid': ('그리드와 트리 목록', 'The grid and the tree list'),
     'vcldb': ('데이터 연결 컨트롤과 데이터 윈도우', 'Data-aware controls and the data window'),

@@ -1,0 +1,1659 @@
+﻿/// <summary>
+///   High-level SQLite3 wrapper. Wraps DLL calls with Delphi types and JSON parsing.
+/// </summary>
+unit Data.Sql.SQLite.Database;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.SyncObjs,
+  System.Generics.Collections,
+  System.JsonDataObjects,
+
+  Data.Sql.SQLite.Api,
+  Data.Sql.SQLite.Types;
+{$ENDREGION}
+
+type
+  /// <summary>
+  ///   High-level SQLite database wrapper
+  /// </summary>
+  TSQLiteDatabase = class
+  private
+    { 스키마 메타데이터 캐시 — DLL 호출 + JSON 파싱 중복 제거.
+      DDL 실행/Close 시 InvalidateSchemaCache 로 전체 무효화된다.
+      FMetaCS 로 보호 (메타데이터 조회와 동일한 락). }
+    FCacheColumns: TDictionary<string, TColumnInfoArray>;
+    FCacheForeignKeys: TDictionary<string, TForeignKeyInfoArray>;
+    FCacheIndexes: TDictionary<string, TIndexInfoArray>;
+    FCacheTableInfo: TDictionary<string, TTableDetail>;
+    FCacheTables: TTableInfoArray;
+    FCacheTablesValid: Boolean;
+    FCacheTriggers: TDictionary<string, TTriggerInfoArray>;
+    FFilePath: string;
+    FHandle: HSQLiteDB;
+    FMetaHandle: HSQLiteDB;
+    FMetaCS: TCriticalSection;
+
+    function GetConnected: Boolean;
+    function GetMetaHandle: HSQLiteDB;
+  public
+    constructor Create;
+    destructor Destroy; override;
+
+    /// <summary>
+    ///   스키마 메타데이터 캐시를 전체 무효화합니다 (모든 테이블).
+    ///   DDL 실행 후 / 연결 종료 시 / 명시적 새로고침 시 호출.
+    /// </summary>
+    procedure InvalidateSchemaCache;
+    /// <summary>
+    ///   특정 테이블의 스키마 메타데이터 캐시만 무효화합니다.
+    ///   테이블 목록 캐시도 함께 무효화 (테이블 추가/삭제 가능성).
+    /// </summary>
+    /// <param name="ATable">
+    ///   테이블명
+    /// </param>
+    procedure InvalidateTableSchemaCache(const ATable: string);
+
+    /// <summary>
+    ///   메타 핸들 접근 직렬화 — 메타데이터 조회(GetTables/GetColumns 등)가
+    ///   여러 스레드에서 동시에 호출될 때 sc_sqlite3.dll 내부 stmt 공유 상태 corruption
+    ///   방지. Database 인스턴스당 하나의 CS.
+    /// </summary>
+    procedure LockMeta;
+    /// <summary>메타데이터 접근을 직렬화하기 위해 획득한 락을 해제합니다.</summary>
+    procedure UnlockMeta;
+
+    /// <summary>
+    ///   Open a SQLite database file
+    /// </summary>
+    /// <param name="AFilePath">
+    ///   Path to .db file
+    /// </param>
+    /// <param name="AFlags">
+    ///   Open flags (SCSQL_OPEN_*)
+    /// </param>
+    procedure Open(const AFilePath: string; AFlags: Integer = SCSQL_OPEN_READWRITE or SCSQL_OPEN_CREATE or SCSQL_OPEN_WAL);
+
+    /// <summary>
+    ///   Close the database connection
+    /// </summary>
+    procedure Close;
+
+    /// <summary>
+    ///   Execute SQL without result set (DML/DDL)
+    /// </summary>
+    /// <param name="ASQL">
+    ///   SQL statement
+    /// </param>
+    procedure Execute(const ASQL: string);
+
+    /// <summary>
+    ///   Number of rows changed by last DML
+    /// </summary>
+    function Changes: Integer;
+
+    /// <summary>
+    ///   Last INSERT rowid
+    /// </summary>
+    function LastInsertRowId: Int64;
+
+    /// <summary>
+    ///   Last error message from DLL
+    /// </summary>
+    function ErrorMessage: string;
+
+    /// <summary>주 연결에서 <c>BEGIN IMMEDIATE</c>로 즉시 쓰기 트랜잭션을 시작합니다.</summary>
+    procedure BeginTransaction;
+    /// <summary>주 연결의 현재 트랜잭션을 확정합니다.</summary>
+    procedure Commit;
+    /// <summary>주 연결의 현재 트랜잭션에서 변경한 내용을 되돌립니다.</summary>
+    procedure Rollback;
+    /// <summary>주 연결이 자동 커밋 모드인지 확인합니다.</summary>
+    /// <remarks>주의: 연결이 닫혀 있어도 True를 반환합니다.</remarks>
+    function IsAutoCommit: Boolean;
+
+    /// <summary>
+    ///   Get PRAGMA value as string
+    /// </summary>
+    /// <param name="AName">
+    ///   PRAGMA name
+    /// </param>
+    /// <returns>
+    ///   PRAGMA value
+    /// </returns>
+    function GetPragma(const AName: string): string;
+
+    /// <summary>
+    ///   Set PRAGMA value
+    /// </summary>
+    /// <param name="AName">
+    ///   PRAGMA name
+    /// </param>
+    /// <param name="AValue">
+    ///   PRAGMA value
+    /// </param>
+    procedure SetPragma(const AName, AValue: string);
+
+    /// <summary>주 연결의 현재 저널 모드 이름을 반환합니다. 연결이 닫혀 있으면 빈 문자열을 반환합니다.</summary>
+    function GetJournalMode: string;
+    /// <summary>주 연결에 지정한 저널 모드의 적용을 요청합니다.</summary>
+    /// <remarks>주의: 호출에 성공해도 기존 모드가 유지될 수 있습니다. 적용된 모드는 <see cref="GetJournalMode"/>로 확인합니다.</remarks>
+    procedure SetJournalMode(const AMode: string);
+
+    /// <summary>
+    ///   Get list of tables and views
+    /// </summary>
+    function GetTables: TTableInfoArray;
+
+    /// <summary>
+    ///   Get columns for a table
+    /// </summary>
+    /// <param name="ATable">
+    ///   Table name
+    /// </param>
+    function GetColumns(const ATable: string): TColumnInfoArray;
+
+    /// <summary>
+    ///   Get indexes for a table
+    /// </summary>
+    /// <param name="ATable">
+    ///   Table name
+    /// </param>
+    function GetIndexes(const ATable: string): TIndexInfoArray;
+
+    /// <summary>
+    ///   Get foreign keys for a table
+    /// </summary>
+    /// <param name="ATable">
+    ///   Table name
+    /// </param>
+    function GetForeignKeys(const ATable: string): TForeignKeyInfoArray;
+
+    /// <summary>
+    ///   Get triggers for a table
+    /// </summary>
+    /// <param name="ATable">
+    ///   Table name
+    /// </param>
+    function GetTriggers(const ATable: string): TTriggerInfoArray;
+
+    /// <summary>
+    ///   Get database info (page size, file size, etc.)
+    /// </summary>
+    function GetDBInfo: TDBInfo;
+
+    /// <summary>
+    ///   Get CREATE TABLE/VIEW SQL
+    /// </summary>
+    /// <param name="ATable">
+    ///   Table or view name
+    /// </param>
+    function GetTableSQL(const ATable: string): string;
+
+    /// <summary>
+    ///   테이블 통합 상세 정보 (구조, FK, Unique, Check, Collate, Generated)
+    /// </summary>
+    /// <param name="ATable">
+    ///   테이블명
+    /// </param>
+    /// <returns>
+    ///   TTableDetail 레코드
+    /// </returns>
+    function GetTableInfo(const ATable: string): TTableDetail;
+
+    /// <summary>주 연결에서 데이터베이스를 재구성하여 사용하지 않는 공간을 회수합니다.</summary>
+    procedure Vacuum;
+    /// <summary>주 연결에서 쿼리 계획에 쓰이는 테이블 및 인덱스 통계를 수집합니다.</summary>
+    procedure Analyze;
+    /// <summary>메타데이터 조회용 핸들로 데이터베이스 무결성을 검사하고 결과를 문자열로 반환합니다. 연결이 닫혀 있으면 빈 문자열을 반환합니다.</summary>
+    function IntegrityCheck: string;
+
+    { ── Comment / Metadata ── }
+
+    /// <summary>
+    ///   _sc_metadata 테이블이 존재하는지 확인합니다.
+    /// </summary>
+    function CommentTableExists: Boolean;
+    /// <summary>
+    ///   _sc_metadata 테이블을 생성합니다.
+    /// </summary>
+    procedure CommentTableEnsure;
+    /// <summary>
+    ///   comment를 설정합니다. AComment가 빈 문자열이면 삭제.
+    /// </summary>
+    procedure SetComment(const AType, AName, ASubName, AComment: string);
+    /// <summary>
+    ///   comment를 조회합니다.
+    /// </summary>
+    function GetComment(const AType, AName, ASubName: string): string;
+
+    /// <summary>
+    ///   Interrupt currently running query (thread-safe)
+    /// </summary>
+    procedure Interrupt;
+
+    /// <summary>
+    ///   Set encryption key. Must be called right after Open.
+    /// </summary>
+    /// <param name="AKey">
+    ///   Passphrase
+    /// </param>
+    procedure SetKey(const AKey: string);
+
+    /// <summary>
+    ///   Change encryption key (re-encrypt entire database)
+    /// </summary>
+    /// <param name="ANewKey">
+    ///   New passphrase. Empty string to decrypt.
+    /// </param>
+    procedure ReKey(const ANewKey: string);
+
+    /// <summary>
+    ///   One-shot backup to file. Blocks until complete.
+    /// </summary>
+    /// <param name="ADestPath">
+    ///   Destination file path
+    /// </param>
+    procedure BackupToFile(const ADestPath: string);
+
+    /// <summary>
+    ///   Restore database from a backup file. Blocks until complete.
+    /// </summary>
+    /// <param name="ASrcPath">
+    ///   Source backup file path
+    /// </param>
+    procedure RestoreFromFile(const ASrcPath: string);
+
+    /// <summary>
+    ///   Run WAL checkpoint.
+    /// </summary>
+    /// <param name="AMode">
+    ///   Checkpoint mode (SCSQL_CHECKPOINT_*)
+    /// </param>
+    procedure WalCheckpoint(AMode: Integer = SCSQL_CHECKPOINT_PASSIVE);
+
+    /// <summary>
+    ///   Get column metadata as JSON string.
+    /// </summary>
+    /// <param name="ATable">
+    ///   Table name
+    /// </param>
+    /// <param name="AColumn">
+    ///   Column name
+    /// </param>
+    /// <returns>
+    ///   JSON: {"type","collation","notnull","pk","autoinc"}
+    /// </returns>
+    function GetColumnMetadata(const ATable, AColumn: string): string;
+
+    /// <summary>
+    ///   Open a BLOB for incremental I/O
+    /// </summary>
+    /// <param name="ATable">
+    ///   Table name
+    /// </param>
+    /// <param name="AColumn">
+    ///   Column name
+    /// </param>
+    /// <param name="ARowId">
+    ///   Row ID
+    /// </param>
+    /// <param name="AWritable">
+    ///   1 for read/write, 0 for read-only
+    /// </param>
+    /// <returns>
+    ///   BLOB handle
+    /// </returns>
+    function BlobOpen(const ATable, AColumn: string; ARowId: Int64; AWritable: Integer): HSQLiteBlob;
+
+    /// <summary>
+    ///   Read from an open BLOB
+    /// </summary>
+    procedure BlobRead(ABlob: HSQLiteBlob; ABuf: Pointer; ASize, AOffset: Integer);
+
+    /// <summary>
+    ///   Write to an open BLOB
+    /// </summary>
+    procedure BlobWrite(ABlob: HSQLiteBlob; AData: Pointer; ASize, AOffset: Integer);
+
+    /// <summary>
+    ///   Close a BLOB handle
+    /// </summary>
+    procedure BlobClose(ABlob: HSQLiteBlob);
+
+    /// <summary>
+    ///   Get size of an open BLOB in bytes
+    /// </summary>
+    function BlobBytes(ABlob: HSQLiteBlob): Integer;
+
+    /// <summary>
+    ///   Move an open BLOB handle to a different row
+    /// </summary>
+    procedure BlobReopen(ABlob: HSQLiteBlob; ARowId: Int64);
+
+    /// <summary>
+    ///   Register a scalar user-defined function
+    /// </summary>
+    /// <param name="AName">
+    ///   Function name
+    /// </param>
+    /// <param name="ANArgs">
+    ///   Number of arguments (-1 for variadic)
+    /// </param>
+    /// <param name="AFunc">
+    ///   Callback
+    /// </param>
+    /// <param name="AUserData">
+    ///   User data passed to callback
+    /// </param>
+    procedure CreateScalarFunction(const AName: string; ANArgs: Integer;
+      AFunc: TSQLiteScalarFunc; AUserData: Pointer = nil);
+
+    /// <summary>
+    ///   Register an aggregate user-defined function
+    /// </summary>
+    /// <param name="AName">
+    ///   Function name
+    /// </param>
+    /// <param name="ANArgs">
+    ///   Number of arguments (-1 for variadic)
+    /// </param>
+    /// <param name="AStep">
+    ///   Step callback
+    /// </param>
+    /// <param name="AFinal">
+    ///   Final callback
+    /// </param>
+    /// <param name="AUserData">
+    ///   User data passed to callbacks
+    /// </param>
+    procedure CreateAggregateFunction(const AName: string; ANArgs: Integer;
+      AStep: TSQLiteAggStepFunc; AFinal: TSQLiteAggFinalFunc; AUserData: Pointer = nil);
+
+    /// <summary>
+    ///   Delete a user-defined function
+    /// </summary>
+    /// <param name="AName">
+    ///   Function name
+    /// </param>
+    /// <param name="ANArgs">
+    ///   Number of arguments
+    /// </param>
+    procedure DeleteFunction(const AName: string; ANArgs: Integer);
+
+    /// <summary>
+    ///   Register a custom collation
+    /// </summary>
+    /// <param name="AName">
+    ///   Collation name
+    /// </param>
+    /// <param name="AFunc">
+    ///   Comparison callback
+    /// </param>
+    /// <param name="AUserData">
+    ///   User data passed to callback
+    /// </param>
+    procedure CreateCollation(const AName: string; AFunc: TSQLiteCollationFunc; AUserData: Pointer = nil);
+
+    /// <summary>
+    ///   Set update hook callback
+    /// </summary>
+    procedure SetUpdateHook(ACb: TSQLiteUpdateCallback; AUserData: Pointer = nil);
+
+    /// <summary>
+    ///   Set commit hook callback
+    /// </summary>
+    procedure SetCommitHook(ACb: TSQLiteCommitCallback; AUserData: Pointer = nil);
+
+    /// <summary>
+    ///   Set rollback hook callback
+    /// </summary>
+    procedure SetRollbackHook(ACb: TSQLiteRollbackCallback; AUserData: Pointer = nil);
+
+    /// <summary>
+    ///   Serialize database to memory. Caller must free with SCSQL_Free.
+    /// </summary>
+    /// <param name="AOutSize">
+    ///   Receives byte count
+    /// </param>
+    /// <returns>
+    ///   Pointer to serialized data, or nil on failure
+    /// </returns>
+    function Serialize(out AOutSize: Int64): Pointer;
+
+    /// <summary>
+    ///   Deserialize (replace database content from memory buffer)
+    /// </summary>
+    /// <param name="AData">
+    ///   Source data
+    /// </param>
+    /// <param name="ASize">
+    ///   Byte count
+    /// </param>
+    procedure Deserialize(AData: Pointer; ASize: Int64);
+
+    /// <summary>
+    ///   Check if a database file is encrypted (without opening)
+    /// </summary>
+    /// <param name="AFilePath">
+    ///   Path to .db file
+    /// </param>
+    /// <returns>
+    ///   True if encrypted
+    /// </returns>
+    class function IsEncrypted(const AFilePath: string): Boolean; static;
+
+    /// <summary>
+    ///   Get available cipher names
+    /// </summary>
+    class function GetCipherNames: TArray<string>; static;
+
+    /// <summary>주 연결 핸들이 할당되어 있으면 True를 반환합니다.</summary>
+    property Connected: Boolean read GetConnected;
+    /// <summary>연결을 열 때 전달한 데이터베이스 경로입니다. 연결이 닫혀 있으면 빈 문자열입니다.</summary>
+    property FilePath: string read FFilePath;
+    /// <summary>SQL 실행에 사용하는 주 연결의 SQLite 핸들입니다. 연결이 닫혀 있으면 nil입니다.</summary>
+    property Handle: HSQLiteDB read FHandle;
+    /// <summary>메타데이터 조회에 사용하는 SQLite 핸들입니다. 별도 연결이 없으면 주 연결 핸들을 반환합니다.</summary>
+    property MetaHandle: HSQLiteDB read GetMetaHandle;
+    /// <summary>구 이름 — <see cref="MetaHandle"/> 를 쓰십시오(당분간 유지).</summary>
+    /// <remarks>
+    ///   주의: 두 번째 연결은 <b>메타데이터 조회 전용</b>인데 이름이 worker 라, 실제로 일을
+    ///   하는 primary 와 주객이 뒤바뀌어 읽혔다. 바깥 코드가 깨지지 않도록 구 이름을
+    ///   당분간 남겨 둔다.
+    /// </remarks>
+    property WorkerHandle: HSQLiteDB read GetMetaHandle;
+  end;
+
+type
+  /// <summary>SQLite DB 연결 직후 호출되는 hook — 상위(app)가 사용자 정의 SQL 함수
+  /// (예: ai_embed) 를 등록하는 확장 지점. db 레이어는 app 에 의존하지 않는다.</summary>
+  TSQLiteDBPostOpenHook = procedure(ADatabase: TSQLiteDatabase);
+
+var
+  /// <summary>연결 직후 1회 호출. app 이 initialization 에서 설정한다(미설정 시 무동작).</summary>
+  GSQLiteDBPostOpenHook: TSQLiteDBPostOpenHook = nil;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  Data.Sql.Connection.Common,
+  Data.Sql.Provider,
+  Data.Sql.DialectVersion,
+  System.Log,
+  System.Utils;
+{$ENDREGION}
+
+{ TSQLiteDatabase }
+
+{$REGION 'TSQLiteDatabase'}
+constructor TSQLiteDatabase.Create;
+begin
+  inherited;
+
+  FHandle := nil;
+  FMetaHandle := nil;
+  FMetaCS := TCriticalSection.Create;
+  FCacheTables := nil;
+  FCacheTablesValid := False;
+  FCacheColumns := TDictionary<string, TColumnInfoArray>.Create;
+  FCacheForeignKeys := TDictionary<string, TForeignKeyInfoArray>.Create;
+  FCacheIndexes := TDictionary<string, TIndexInfoArray>.Create;
+  FCacheTriggers := TDictionary<string, TTriggerInfoArray>.Create;
+  FCacheTableInfo := TDictionary<string, TTableDetail>.Create;
+end;
+
+destructor TSQLiteDatabase.Destroy;
+begin
+  Close;
+  FCacheColumns.Free;
+  FCacheForeignKeys.Free;
+  FCacheIndexes.Free;
+  FCacheTriggers.Free;
+  FCacheTableInfo.Free;
+  FMetaCS.Free;
+
+  inherited;
+end;
+
+procedure TSQLiteDatabase.InvalidateSchemaCache;
+begin
+  FMetaCS.Enter;
+  try
+    FCacheTables := nil;
+    FCacheTablesValid := False;
+    FCacheColumns.Clear;
+    FCacheForeignKeys.Clear;
+    FCacheIndexes.Clear;
+    FCacheTriggers.Clear;
+    FCacheTableInfo.Clear;
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+procedure TSQLiteDatabase.InvalidateTableSchemaCache(const ATable: string);
+var
+  LKey: string;
+begin
+  LKey := UpperCase(ATable);
+  FMetaCS.Enter;
+  try
+    FCacheColumns.Remove(LKey);
+    FCacheForeignKeys.Remove(LKey);
+    FCacheIndexes.Remove(LKey);
+    FCacheTriggers.Remove(LKey);
+    FCacheTableInfo.Remove(LKey);
+    { 테이블 목록은 단일 테이블 변경으로도 무효해질 수 있음 (RENAME 등). }
+    FCacheTables := nil;
+    FCacheTablesValid := False;
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+procedure TSQLiteDatabase.LockMeta;
+begin
+  FMetaCS.Enter;
+end;
+
+procedure TSQLiteDatabase.UnlockMeta;
+begin
+  FMetaCS.Leave;
+end;
+
+function TSQLiteDatabase.GetConnected: Boolean;
+begin
+  Result := FHandle <> nil;
+end;
+
+function TSQLiteDatabase.GetMetaHandle: HSQLiteDB;
+begin
+  if FMetaHandle <> nil then
+    Result := FMetaHandle
+  else
+    Result := FHandle;
+end;
+
+procedure TSQLiteDatabase.Open(const AFilePath: string; AFlags: Integer);
+var
+  LRC: Integer;
+  LMsg: string;
+begin
+  Close;
+
+  LRC := SCSQL_Open(PWideChar(AFilePath), AFlags, FHandle);
+  if LRC <> SCSQL_OK then
+  begin
+    LMsg := '';
+    if FHandle <> nil then
+    begin
+      LMsg := SCSQL_GetErrorMessage(FHandle);
+      SCSQL_Close(FHandle);
+      FHandle := nil;
+    end;
+
+    if LMsg = '' then
+      LMsg := 'Failed to open database: ' + AFilePath;
+
+    raise ESQLiteError.Create(LRC, LMsg);
+  end;
+
+  FFilePath := AFilePath;
+
+  { 메타 핸들은 요청한 경우에만 연다.
+
+    ⚠️ 기본은 연결 한 벌이다. worker 는 쿼리 브라우저(DataChat)처럼 UI 스레드와
+       백그라운드 메타데이터 조회가 동시에 도는 앱에서만 필요하다. 일반 앱까지
+       두 벌을 열면 암호화 DB 에서 두 연결의 키 적용이 엇갈려 재열기가 깨진다.
+       worker 가 없으면 GetMetaHandle 이 primary 로 폴백하므로 기능은 그대로다. }
+  if (AFlags and SCSQL_OPEN_META) = 0 then
+  begin
+    FMetaHandle := nil;
+  end
+
+  { 인메모리 DB(:memory:)는 SCSQL_Open 호출마다 독립된 DB 가 생성된다 —
+    메타 핸들을 따로 열면 primary 와 다른 DB 가 되어 한 핸들에서 만든
+    테이블이 다른 핸들에 보이지 않는다. worker 를 열지 않고 primary 로
+    통일한다 (GetMetaHandle 가 FMetaHandle=nil 시 FHandle 로 폴백). }
+  else
+  if SameText(Trim(AFilePath), ':memory:') or AFilePath.ToLower.Contains('mode=memory') then
+  begin
+    FMetaHandle := nil;
+  end
+
+  { Meta handle for metadata queries — failure is non-fatal }
+  else
+  if SCSQL_Open(PWideChar(AFilePath), AFlags, FMetaHandle) <> SCSQL_OK then
+  begin
+    if FMetaHandle <> nil then
+    begin
+      SCSQL_Close(FMetaHandle);
+      FMetaHandle := nil;
+    end;
+
+    { 메타 핸들 없음 → 메타데이터 조회가 primary 핸들로 폴백된다. 이 경우
+      FMetaCS 가 UI 쿼리와의 stmt 경합을 막지 못하므로 진단 로그를 남긴다. }
+    ODS('[SQLite] worker handle open failed — metadata falls back to primary handle');
+  end;
+
+  { 최소 지원 버전 검증 — 등록된 콜백으로 토스트 (30일 throttle).
+    SCSQL_VersionString 은 래퍼 DLL 버전("1.0.0")이므로 SQLite 엔진 버전을
+    반환하는 SCSQL_SQLiteVersionString 을 사용해야 한다 (그렇지 않으면 항상
+    "1.0.0 < 최소 3.40.0" 로 오판해 매번 경고). }
+  TDialectVersionPolicy.NotifyIfBelowMin('sqlite', string(SCSQL_SQLiteVersionString));
+
+  { 초기화 완료 후 hook — 메타 핸들 open·버전 검증까지 끝난 뒤에 호출한다.
+    (primary open 직후에 부르면 메타 핸들이 아직 없어 반쪽 초기화 상태이고,
+    암호화 DB 는 키 적용 전이라 hook 안의 SQL 함수 등록이 실패할 수 있다.)
+    상위(app)가 사용자 정의 SQL 함수(ai_embed 등)를 primary 핸들에 등록한다.
+    hook 예외가 Open 전체를 깨뜨리지 않도록 격리하고 로깅만 한다. }
+  if Assigned(GSQLiteDBPostOpenHook) then
+  begin
+    try
+      GSQLiteDBPostOpenHook(Self);
+    except
+      on E: Exception do
+      begin
+        TLog.Instance.Error(Format('post-open hook 실행 실패: %s: %s', [E.ClassName, E.Message]), 'SQLite');
+      end;
+    end;
+  end;
+end;
+
+procedure TSQLiteDatabase.Close;
+begin
+  { 연결 종료 — 캐시는 다음 연결과 무관하므로 전체 무효화. }
+  InvalidateSchemaCache;
+
+  { 메타 핸들 파괴는 FMetaCS 안에서 직렬화해야 한다 — 메타 조회(GetTables 등)가
+    다른 스레드(AI 스키마 빌드)에서 같은 락으로 MetaHandle 을 DLL 에 넘기므로,
+    락 밖에서 닫으면 해제된 sqlite3* 접근(UAF). 락 안에서 nil 화하면 락을 잡은
+    getter 가 진입 후 재검사에서 nil 을 보고 안전하게 빠진다. }
+  FMetaCS.Enter;
+  try
+    if FMetaHandle <> nil then
+    begin
+      SCSQL_Close(FMetaHandle);
+      FMetaHandle := nil;
+    end;
+  finally
+    FMetaCS.Leave;
+  end;
+
+  { primary FHandle 은 단일 스레드 관례(Execute/Query 는 메인 스레드)로 보호된다.
+    단, Interrupt(타 스레드 허용)와 Close 사이에는 좁은 경합 창이 존재한다 —
+    상위 계층에서 Interrupt 완료 후 Close 순서를 보장해야 한다. }
+  if FHandle <> nil then
+  begin
+    SCSQL_Close(FHandle);
+    FHandle := nil;
+    FFilePath := '';
+  end;
+end;
+
+procedure TSQLiteDatabase.Execute(const ASQL: string);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_Execute(FHandle, PWideChar(ASQL));
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+
+  { DDL 이면 스키마 캐시 무효화 — provider command router 의 직접 Execute(VACUUM 등)
+    경로까지 포함하는 belt-and-suspenders. Connection 계층에서도 별도 검사한다. }
+  if TConnectionCommon.IsDDLStatement(ASQL) then
+    InvalidateSchemaCache;
+end;
+
+function TSQLiteDatabase.Changes: Integer;
+begin
+  if FHandle = nil then
+    Exit(0);
+
+  Result := SCSQL_Changes(FHandle);
+end;
+
+function TSQLiteDatabase.LastInsertRowId: Int64;
+begin
+  if FHandle = nil then
+    Exit(0);
+
+  Result := SCSQL_LastInsertRowId(FHandle);
+end;
+
+function TSQLiteDatabase.ErrorMessage: string;
+begin
+  if FHandle = nil then
+    Exit('');
+
+  Result := SCSQL_GetErrorMessage(FHandle);
+end;
+
+procedure TSQLiteDatabase.BeginTransaction;
+begin
+  Execute('BEGIN IMMEDIATE');
+end;
+
+procedure TSQLiteDatabase.Commit;
+begin
+  Execute('COMMIT');
+end;
+
+procedure TSQLiteDatabase.Rollback;
+begin
+  Execute('ROLLBACK');
+end;
+
+function TSQLiteDatabase.IsAutoCommit: Boolean;
+begin
+  if FHandle = nil then
+    Exit(True);
+
+  Result := SCSQL_IsAutoCommit(FHandle) <> 0;
+end;
+
+function TSQLiteDatabase.GetPragma(const AName: string): string;
+var
+  LBuf: array[0..4095] of WideChar;
+begin
+  if FHandle = nil then
+    Exit('');
+
+  SCSQL_GetPragma(FHandle, PWideChar(AName), @LBuf[0], Length(LBuf));
+  { DLL 이 NUL 종단을 빠뜨려도 버퍼를 넘어 스캔하지 않도록 보장. }
+  LBuf[High(LBuf)] := #0;
+  Result := LBuf;
+end;
+
+procedure TSQLiteDatabase.SetPragma(const AName, AValue: string);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_SetPragma(FHandle, PWideChar(AName), PWideChar(AValue));
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+function TSQLiteDatabase.GetJournalMode: string;
+var
+  LBuf: array[0..255] of WideChar;
+begin
+  if FHandle = nil then
+    Exit('');
+
+  SCSQL_GetJournalMode(FHandle, @LBuf[0], Length(LBuf));
+  { DLL 이 NUL 종단을 빠뜨려도 버퍼를 넘어 스캔하지 않도록 보장. }
+  LBuf[High(LBuf)] := #0;
+  Result := LBuf;
+end;
+
+procedure TSQLiteDatabase.SetJournalMode(const AMode: string);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_SetJournalMode(FHandle, PWideChar(AMode));
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+function TSQLiteDatabase.GetTables: TTableInfoArray;
+begin
+  if FHandle = nil then
+    Exit(nil);
+
+  FMetaCS.Enter;
+  try
+    { 락 안에서 핸들 재검사 — Close 가 락 안에서 worker 를 파괴/nil 화하므로,
+      진입 전 FHandle 검사(TOCTOU)를 통과했어도 여기서 nil 이면 안전하게 빠진다. }
+    if MetaHandle = nil then
+    begin
+      Exit;
+    end;
+
+    { 캐시 적중 — DLL 호출/JSON 파싱 생략. }
+    if FCacheTablesValid then
+      Exit(FCacheTables);
+
+    try
+      { Parse 는 TJsonBaseObject 를 먼저 생성하므로, as 캐스트 실패 시 누수를
+        막기 위해 기반 타입으로 받아 try 로 보호한 뒤 is 로 안전 분기한다. }
+      var LBase := TJsonBaseObject.Parse(CallMetaAPI(MetaHandle, @SCSQL_GetTables));
+      if LBase = nil then
+        Exit;
+
+      try
+        if not (LBase is TJsonArray) then
+          Exit;
+
+        var LArr := TJsonArray(LBase);
+        SetLength(Result, LArr.Count);
+
+        for var I := 0 to LArr.Count - 1 do
+        begin
+          var LObj := LArr.O[I];
+          Result[I].Name := LObj.S['name'];
+          Result[I].TableType := LObj.S['type'];
+        end;
+
+        { 정상 파싱 완료 — 캐시 적재. }
+        FCacheTables := Result;
+        FCacheTablesValid := True;
+      finally
+        LBase.Free;
+      end;
+    except
+      on E: Exception do
+        ODS('[SQLite] GetTables: %s', [E.Message]);
+    end;
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+function TSQLiteDatabase.GetColumns(const ATable: string): TColumnInfoArray;
+begin
+  if FHandle = nil then
+    Exit(nil);
+
+  FMetaCS.Enter;
+  try
+    { 락 안에서 핸들 재검사 — Close 가 락 안에서 worker 를 파괴/nil 화하므로,
+      진입 전 FHandle 검사(TOCTOU)를 통과했어도 여기서 nil 이면 안전하게 빠진다. }
+    if MetaHandle = nil then
+    begin
+      Exit;
+    end;
+
+    { 캐시 적중 — DLL 호출/JSON 파싱 생략. }
+    if FCacheColumns.TryGetValue(UpperCase(ATable), Result) then
+      Exit;
+
+    try
+      { Parse 는 TJsonBaseObject 를 먼저 생성하므로, as 캐스트 실패 시 누수를
+        막기 위해 기반 타입으로 받아 try 로 보호한 뒤 is 로 안전 분기한다. }
+      var LBase := TJsonBaseObject.Parse(CallMetaAPI(MetaHandle, @SCSQL_GetColumns, ATable));
+      if LBase = nil then
+        Exit;
+
+      try
+        if not (LBase is TJsonArray) then
+          Exit;
+
+        var LArr := TJsonArray(LBase);
+        SetLength(Result, LArr.Count);
+
+        for var I := 0 to LArr.Count - 1 do
+        begin
+          var LObj := LArr.O[I];
+          Result[I].Name := LObj.S['name'];
+          Result[I].ColType := LObj.S['type'];
+          Result[I].NotNull := LObj.B['notnull'];
+          Result[I].PK := LObj.I['pk'];
+          Result[I].HasDefault := not LObj.IsNull('dflt_value');
+          if Result[I].HasDefault then
+            Result[I].DefaultValue := LObj.S['dflt_value'];
+        end;
+
+        { 정상 파싱 완료 — 캐시 적재. }
+        FCacheColumns.AddOrSetValue(UpperCase(ATable), Result);
+      finally
+        LBase.Free;
+      end;
+    except
+      on E: Exception do
+        ODS('[SQLite] GetColumns: %s', [E.Message]);
+    end;
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+function TSQLiteDatabase.GetIndexes(const ATable: string): TIndexInfoArray;
+begin
+  if FHandle = nil then
+    Exit(nil);
+
+  FMetaCS.Enter;
+  try
+    { 락 안에서 핸들 재검사 — Close 가 락 안에서 worker 를 파괴/nil 화하므로,
+      진입 전 FHandle 검사(TOCTOU)를 통과했어도 여기서 nil 이면 안전하게 빠진다. }
+    if MetaHandle = nil then
+    begin
+      Exit;
+    end;
+
+    { 캐시 적중 — DLL 호출/JSON 파싱 생략. }
+    if FCacheIndexes.TryGetValue(UpperCase(ATable), Result) then
+      Exit;
+
+    try
+      { Parse 는 TJsonBaseObject 를 먼저 생성하므로, as 캐스트 실패 시 누수를
+        막기 위해 기반 타입으로 받아 try 로 보호한 뒤 is 로 안전 분기한다. }
+      var LBase := TJsonBaseObject.Parse(CallMetaAPI(MetaHandle, @SCSQL_GetIndexes, ATable));
+      if LBase = nil then
+        Exit;
+
+      try
+        if not (LBase is TJsonArray) then
+          Exit;
+
+        var LArr := TJsonArray(LBase);
+        SetLength(Result, LArr.Count);
+
+        for var I := 0 to LArr.Count - 1 do
+        begin
+          var LObj := LArr.O[I];
+          Result[I].Name := LObj.S['name'];
+          Result[I].IsUnique := LObj.B['unique'];
+
+          var LCols := LObj.A['columns'];
+          if LCols = nil then
+            Continue;
+
+          SetLength(Result[I].Columns, LCols.Count);
+          for var J := 0 to LCols.Count - 1 do
+            Result[I].Columns[J] := LCols.S[J];
+        end;
+
+        { 정상 파싱 완료 — 캐시 적재. }
+        FCacheIndexes.AddOrSetValue(UpperCase(ATable), Result);
+      finally
+        LBase.Free;
+      end;
+    except
+      on E: Exception do
+        ODS('[SQLite] GetIndexes: %s', [E.Message]);
+    end;
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+function TSQLiteDatabase.GetForeignKeys(const ATable: string): TForeignKeyInfoArray;
+begin
+  if FHandle = nil then
+    Exit(nil);
+
+  FMetaCS.Enter;
+  try
+    { 락 안에서 핸들 재검사 — Close 가 락 안에서 worker 를 파괴/nil 화하므로,
+      진입 전 FHandle 검사(TOCTOU)를 통과했어도 여기서 nil 이면 안전하게 빠진다. }
+    if MetaHandle = nil then
+    begin
+      Exit;
+    end;
+
+    { 캐시 적중 — DLL 호출/JSON 파싱 생략. }
+    if FCacheForeignKeys.TryGetValue(UpperCase(ATable), Result) then
+      Exit;
+
+    try
+      { Parse 는 TJsonBaseObject 를 먼저 생성하므로, as 캐스트 실패 시 누수를
+        막기 위해 기반 타입으로 받아 try 로 보호한 뒤 is 로 안전 분기한다. }
+      var LBase := TJsonBaseObject.Parse(CallMetaAPI(MetaHandle, @Data.Sql.SQLite.Api.SCSQL_GetForeignKeys, ATable));
+      if LBase = nil then
+        Exit;
+
+      try
+        if not (LBase is TJsonArray) then
+          Exit;
+
+        var LArr := TJsonArray(LBase);
+        SetLength(Result, LArr.Count);
+
+        for var I := 0 to LArr.Count - 1 do
+        begin
+          var LObj := LArr.O[I];
+          Result[I].FromColumn := LObj.S['from'];
+          Result[I].ToTable := LObj.S['table'];
+          Result[I].ToColumn := LObj.S['to'];
+          Result[I].OnUpdate := LObj.S['on_update'];
+          Result[I].OnDelete := LObj.S['on_delete'];
+        end;
+
+        { 정상 파싱 완료 — 캐시 적재. }
+        FCacheForeignKeys.AddOrSetValue(UpperCase(ATable), Result);
+      finally
+        LBase.Free;
+      end;
+    except
+      on E: Exception do
+        ODS('[SQLite] GetForeignKeys: %s', [E.Message]);
+    end;
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+function TSQLiteDatabase.GetTriggers(const ATable: string): TTriggerInfoArray;
+begin
+  if FHandle = nil then
+    Exit(nil);
+
+  FMetaCS.Enter;
+  try
+    { 락 안에서 핸들 재검사 — Close 가 락 안에서 worker 를 파괴/nil 화하므로,
+      진입 전 FHandle 검사(TOCTOU)를 통과했어도 여기서 nil 이면 안전하게 빠진다. }
+    if MetaHandle = nil then
+    begin
+      Exit;
+    end;
+
+    { 캐시 적중 — DLL 호출/JSON 파싱 생략. }
+    if FCacheTriggers.TryGetValue(UpperCase(ATable), Result) then
+      Exit;
+
+    try
+      { Parse 는 TJsonBaseObject 를 먼저 생성하므로, as 캐스트 실패 시 누수를
+        막기 위해 기반 타입으로 받아 try 로 보호한 뒤 is 로 안전 분기한다. }
+      var LBase := TJsonBaseObject.Parse(CallMetaAPI(MetaHandle, @Data.Sql.SQLite.Api.SCSQL_GetTriggers, ATable));
+      if LBase = nil then
+        Exit;
+
+      try
+        if not (LBase is TJsonArray) then
+          Exit;
+
+        var LArr := TJsonArray(LBase);
+        SetLength(Result, LArr.Count);
+
+        for var I := 0 to LArr.Count - 1 do
+        begin
+          var LObj := LArr.O[I];
+          Result[I].Name := LObj.S['name'];
+          Result[I].SQL := LObj.S['sql'];
+        end;
+
+        { 정상 파싱 완료 — 캐시 적재. }
+        FCacheTriggers.AddOrSetValue(UpperCase(ATable), Result);
+      finally
+        LBase.Free;
+      end;
+    except
+      on E: Exception do
+        ODS('[SQLite] GetTriggers: %s', [E.Message]);
+    end;
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+function TSQLiteDatabase.GetDBInfo: TDBInfo;
+var
+  LBuf: array[0..4095] of WideChar;
+begin
+  Result := Default(TDBInfo);
+  if FHandle = nil then
+    Exit;
+
+  FMetaCS.Enter;
+  try
+    { 락 안에서 핸들 재검사 — Close 가 락 안에서 worker 를 파괴/nil 화하므로,
+      진입 전 FHandle 검사(TOCTOU)를 통과했어도 여기서 nil 이면 안전하게 빠진다. }
+    if MetaHandle = nil then
+    begin
+      Exit;
+    end;
+
+    SCSQL_GetDBInfo(MetaHandle, @LBuf[0], Length(LBuf));
+    { DLL 이 NUL 종단을 빠뜨려도 PChar 변환이 버퍼를 넘어 스캔하지 않도록 보장. }
+    LBuf[High(LBuf)] := #0;
+
+    try
+      { Parse 는 TJsonBaseObject 를 먼저 생성하므로, as 캐스트 실패 시 누수를
+        막기 위해 기반 타입으로 받아 try 로 보호한 뒤 is 로 안전 분기한다. }
+      var LBase := TJsonBaseObject.Parse(PChar(@LBuf[0]));
+      if LBase = nil then
+        Exit;
+
+      try
+        if not (LBase is TJsonObject) then
+          Exit;
+
+        var LObj := TJsonObject(LBase);
+        Result.PageSize := LObj.L['page_size'];
+        Result.PageCount := LObj.L['page_count'];
+        Result.FreelistCount := LObj.L['freelist_count'];
+        Result.FileSize := LObj.L['file_size'];
+      finally
+        LBase.Free;
+      end;
+    except
+      { 다른 메타데이터 getter 와 동일하게 파싱 실패를 흡수하고 기본값 반환. }
+      on E: Exception do
+        ODS('[SQLite] GetDBInfo: %s', [E.Message]);
+    end;
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+function TSQLiteDatabase.GetTableSQL(const ATable: string): string;
+begin
+  if FHandle = nil then
+    Exit('');
+
+  FMetaCS.Enter;
+  try
+    { 락 안에서 핸들 재검사 — Close 가 락 안에서 worker 를 파괴/nil 화하므로,
+      진입 전 FHandle 검사(TOCTOU)를 통과했어도 여기서 nil 이면 안전하게 빠진다. }
+    if MetaHandle = nil then
+    begin
+      Exit('');
+    end;
+
+    Result := CallMetaAPI(MetaHandle, @SCSQL_GetTableSQL, ATable);
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+function TSQLiteDatabase.GetTableInfo(const ATable: string): TTableDetail;
+var
+  LCol: TColumnDetail;
+begin
+  Result := Default(TTableDetail);
+
+  if FHandle = nil then
+    Exit;
+
+  FMetaCS.Enter;
+  try
+    { 락 안에서 핸들 재검사 — Close 가 락 안에서 worker 를 파괴/nil 화하므로,
+      진입 전 FHandle 검사(TOCTOU)를 통과했어도 여기서 nil 이면 안전하게 빠진다. }
+    if MetaHandle = nil then
+    begin
+      Exit;
+    end;
+
+    { 캐시 적중 — DLL 호출/JSON 파싱 생략. }
+    if FCacheTableInfo.TryGetValue(UpperCase(ATable), Result) then
+      Exit;
+
+    try
+      var LJSON := CallMetaAPI(MetaHandle, @SCSQL_GetTableInfo, ATable, SC_META_BUF_LARGE);
+      if LJSON = '' then
+        Exit;
+
+      { Parse 는 TJsonBaseObject 를 먼저 생성하므로, as 캐스트 실패 시 누수를
+        막기 위해 기반 타입으로 받아 try 로 보호한 뒤 is 로 안전 분기한다. }
+      var LBase := TJsonBaseObject.Parse(LJSON);
+      if LBase = nil then
+        Exit;
+
+      try
+        if not (LBase is TJsonObject) then
+          Exit;
+
+        var LRoot := TJsonObject(LBase);
+        Result.Name := LRoot.S['name'];
+        Result.WithoutRowId := LRoot.B['without_rowid'];
+        Result.IsStrict := LRoot.B['strict'];
+
+        { Columns }
+        var LCols := LRoot.A['columns'];
+        if LCols <> nil then
+        begin
+          SetLength(Result.Columns, LCols.Count);
+          for var I := 0 to LCols.Count - 1 do
+          begin
+            var LObj := LCols.O[I];
+            LCol := Default(TColumnDetail);
+            LCol.Cid := LObj.I['cid'];
+            LCol.Name := LObj.S['name'];
+            LCol.ColType := LObj.S['type'];
+            LCol.PK := LObj.I['pk'];
+            LCol.NotNull := LObj.B['notnull'];
+            LCol.IsUnique := LObj.B['unique'];
+            LCol.HasDefault := not LObj.IsNull('dflt_value');
+            if LCol.HasDefault then
+              LCol.DefaultValue := LObj.S['dflt_value'];
+            LCol.FKTable := LObj.S['fk_table'];
+            LCol.FKColumn := LObj.S['fk_column'];
+            LCol.FKOnUpdate := LObj.S['fk_on_update'];
+            LCol.FKOnDelete := LObj.S['fk_on_delete'];
+            LCol.CheckExpr := LObj.S['check'];
+            LCol.Collation := LObj.S['collate'];
+            LCol.Generated := LObj.I['generated'];
+            Result.Columns[I] := LCol;
+          end;
+        end;
+
+        { Table-level checks }
+        var LChecks := LRoot.A['checks'];
+        if (LChecks <> nil) and (LChecks.Count > 0) then
+        begin
+          SetLength(Result.TableChecks, LChecks.Count);
+          for var I := 0 to LChecks.Count - 1 do
+            Result.TableChecks[I] := LChecks.S[I];
+        end;
+
+        { 정상 파싱 완료 — 캐시 적재. }
+        FCacheTableInfo.AddOrSetValue(UpperCase(ATable), Result);
+      finally
+        LBase.Free;
+      end;
+    except
+      on E: Exception do
+        ODS('[SQLite] GetTableInfo: %s', [E.Message]);
+    end;
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+procedure TSQLiteDatabase.Vacuum;
+begin
+  Execute('VACUUM');
+end;
+
+procedure TSQLiteDatabase.Analyze;
+begin
+  Execute('ANALYZE');
+end;
+
+function TSQLiteDatabase.IntegrityCheck: string;
+var
+  LBuf: TArray<WideChar>;
+begin
+  if FHandle = nil then
+    Exit('');
+
+  { 메타 핸들 접근은 메타데이터 조회와 동일하게 FMetaCS 로 직렬화해야
+    sc_sqlite3.dll 내부 stmt 공유 상태 corruption 을 막는다 (클래스 주석 참조). }
+  FMetaCS.Enter;
+  try
+    { 락 안에서 핸들 재검사 — Close 가 락 안에서 worker 를 파괴/nil 화하므로,
+      진입 전 FHandle 검사(TOCTOU)를 통과했어도 여기서 nil 이면 안전하게 빠진다. }
+    if MetaHandle = nil then
+    begin
+      Exit('');
+    end;
+
+    SetLength(LBuf, SC_META_BUF_SIZE);
+    var LNeeded := SCSQL_IntegrityCheck(MetaHandle, @LBuf[0], SC_META_BUF_SIZE);
+    if LNeeded >= SC_META_BUF_SIZE then
+    begin
+      SetLength(LBuf, LNeeded + 1);
+      SCSQL_IntegrityCheck(MetaHandle, @LBuf[0], LNeeded + 1);
+    end;
+
+    { DLL 이 NUL 종단을 빠뜨려도 PChar 변환이 버퍼를 넘어 스캔하지 않도록 보장. }
+    LBuf[High(LBuf)] := #0;
+    Result := PChar(@LBuf[0]);
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+function TSQLiteDatabase.CommentTableExists: Boolean;
+begin
+  if FHandle = nil then
+    Exit(False);
+  Result := SCSQL_CommentExists(FHandle) = 1;
+end;
+
+procedure TSQLiteDatabase.CommentTableEnsure;
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    Exit;
+
+  LRC := SCSQL_CommentEnsure(FHandle);
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+procedure TSQLiteDatabase.SetComment(const AType, AName, ASubName, AComment: string);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    Exit;
+
+  LRC := SCSQL_CommentSet(FHandle, PWideChar(AType), PWideChar(AName), PWideChar(ASubName), PWideChar(AComment));
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+function TSQLiteDatabase.GetComment(const AType, AName, ASubName: string): string;
+var
+  LBuf: array[0..4095] of WideChar;
+begin
+  if FHandle = nil then
+    Exit('');
+
+  SCSQL_CommentGet(FHandle, PWideChar(AType), PWideChar(AName), PWideChar(ASubName), @LBuf[0], Length(LBuf));
+  { DLL 이 NUL 종단을 빠뜨려도 버퍼를 넘어 스캔하지 않도록 보장. }
+  LBuf[High(LBuf)] := #0;
+  Result := LBuf;
+end;
+
+procedure TSQLiteDatabase.Interrupt;
+begin
+  if FHandle <> nil then
+    SCSQL_Interrupt(FHandle);
+end;
+
+procedure TSQLiteDatabase.SetKey(const AKey: string);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_Key(FHandle, PWideChar(AKey));
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+
+  { 메타 핸들 — 새 키 적용, 실패 시 닫기. 메타 핸들 close 는 메타 조회와 같은
+    FMetaCS 로 직렬화해야 해제된 sqlite3* 접근(UAF)을 막는다. }
+  FMetaCS.Enter;
+  try
+    if FMetaHandle <> nil then
+    begin
+      LRC := SCSQL_Key(FMetaHandle, PWideChar(AKey));
+      if LRC <> SCSQL_OK then
+      begin
+        SCSQL_Close(FMetaHandle);
+        FMetaHandle := nil;
+      end;
+    end;
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+procedure TSQLiteDatabase.ReKey(const ANewKey: string);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_ReKey(FHandle, PWideChar(ANewKey));
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+
+  { 메타 연결도 새 키로 갱신 — 닫고 재연결. 메타 핸들 close/재open 은 메타 조회와
+    같은 FMetaCS 로 직렬화해야 해제된 sqlite3* 접근(UAF)을 막는다. }
+  FMetaCS.Enter;
+  try
+    if FMetaHandle <> nil then
+    begin
+      SCSQL_Close(FMetaHandle);
+      FMetaHandle := nil;
+      LRC := SCSQL_Open(PWideChar(FilePath), SCSQL_OPEN_READWRITE or SCSQL_OPEN_WAL, FMetaHandle);
+      if (LRC = SCSQL_OK) and (FMetaHandle <> nil) then
+      begin
+        LRC := SCSQL_Key(FMetaHandle, PWideChar(ANewKey));
+        if LRC <> SCSQL_OK then
+        begin
+          SCSQL_Close(FMetaHandle);
+          FMetaHandle := nil;
+        end;
+      end
+      else
+      begin
+        { 재연결 실패 — 반열림/쓰레기 핸들을 정리한다 (Open() 과 동일 처리). 남겨두면
+          이후 메타 조회가 유효하지 않은 메타 핸들을 DLL 에 넘긴다. worker 없으면
+          메타 조회는 primary 로 폴백. }
+        if FMetaHandle <> nil then
+        begin
+          SCSQL_Close(FMetaHandle);
+        end;
+
+        FMetaHandle := nil;
+      end;
+    end;
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+procedure TSQLiteDatabase.BackupToFile(const ADestPath: string);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_BackupToFile(FHandle, PWideChar(ADestPath));
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+function TSQLiteDatabase.GetColumnMetadata(const ATable, AColumn: string): string;
+var
+  LBuf: array[0..1023] of WideChar;
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    Exit('');
+
+  { 메타 핸들 접근은 메타데이터 조회와 동일하게 FMetaCS 로 직렬화 (클래스 주석 참조). }
+  FMetaCS.Enter;
+  try
+    { 락 안에서 핸들 재검사 — Close 가 락 안에서 worker 를 파괴/nil 화하므로,
+      진입 전 FHandle 검사(TOCTOU)를 통과했어도 여기서 nil 이면 안전하게 빠진다. }
+    if MetaHandle = nil then
+    begin
+      Exit('');
+    end;
+
+    LRC := SCSQL_TableColumnMetadata(MetaHandle, PWideChar(ATable), PWideChar(AColumn), @LBuf[0], Length(LBuf));
+    if LRC <> SCSQL_OK then
+      Exit('');
+
+    { DLL 이 NUL 종단을 빠뜨려도 버퍼를 넘어 스캔하지 않도록 보장. }
+    LBuf[High(LBuf)] := #0;
+    Result := LBuf;
+  finally
+    FMetaCS.Leave;
+  end;
+end;
+
+procedure TSQLiteDatabase.RestoreFromFile(const ASrcPath: string);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_RestoreFromFile(FHandle, PWideChar(ASrcPath));
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+procedure TSQLiteDatabase.WalCheckpoint(AMode: Integer);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_WalCheckpoint(FHandle, AMode, nil, nil);
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+function TSQLiteDatabase.BlobOpen(const ATable, AColumn: string; ARowId: Int64; AWritable: Integer): HSQLiteBlob;
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_BlobOpen(FHandle, PWideChar(ATable), PWideChar(AColumn), ARowId, AWritable, Result);
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+procedure TSQLiteDatabase.BlobRead(ABlob: HSQLiteBlob; ABuf: Pointer; ASize, AOffset: Integer);
+var
+  LRC: Integer;
+begin
+  LRC := SCSQL_BlobRead(ABlob, ABuf, ASize, AOffset);
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, 'BLOB read failed');
+end;
+
+procedure TSQLiteDatabase.BlobWrite(ABlob: HSQLiteBlob; AData: Pointer; ASize, AOffset: Integer);
+var
+  LRC: Integer;
+begin
+  LRC := SCSQL_BlobWrite(ABlob, AData, ASize, AOffset);
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, 'BLOB write failed');
+end;
+
+procedure TSQLiteDatabase.BlobClose(ABlob: HSQLiteBlob);
+begin
+  SCSQL_BlobClose(ABlob);
+end;
+
+function TSQLiteDatabase.BlobBytes(ABlob: HSQLiteBlob): Integer;
+begin
+  Result := SCSQL_BlobBytes(ABlob);
+end;
+
+procedure TSQLiteDatabase.BlobReopen(ABlob: HSQLiteBlob; ARowId: Int64);
+var
+  LRC: Integer;
+begin
+  LRC := SCSQL_BlobReopen(ABlob, ARowId);
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, 'BLOB reopen failed');
+end;
+
+procedure TSQLiteDatabase.CreateAggregateFunction(const AName: string; ANArgs: Integer; AStep: TSQLiteAggStepFunc; AFinal: TSQLiteAggFinalFunc; AUserData: Pointer);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_CreateAggregateFunction(FHandle, PWideChar(AName), ANArgs, AStep, AFinal, AUserData);
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+procedure TSQLiteDatabase.CreateCollation(const AName: string; AFunc: TSQLiteCollationFunc; AUserData: Pointer);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_CreateCollation(FHandle, PWideChar(AName), AFunc, AUserData);
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+procedure TSQLiteDatabase.CreateScalarFunction(const AName: string; ANArgs: Integer; AFunc: TSQLiteScalarFunc; AUserData: Pointer);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_CreateScalarFunction(FHandle, PWideChar(AName), ANArgs, AFunc, AUserData);
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+procedure TSQLiteDatabase.DeleteFunction(const AName: string; ANArgs: Integer);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_DeleteFunction(FHandle, PWideChar(AName), ANArgs);
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+procedure TSQLiteDatabase.Deserialize(AData: Pointer; ASize: Int64);
+var
+  LRC: Integer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  LRC := SCSQL_Deserialize(FHandle, AData, ASize);
+  if LRC <> SCSQL_OK then
+    raise ESQLiteError.Create(LRC, SCSQL_GetErrorMessage(FHandle));
+end;
+
+function TSQLiteDatabase.Serialize(out AOutSize: Int64): Pointer;
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  Result := SCSQL_Serialize(FHandle, @AOutSize);
+end;
+
+procedure TSQLiteDatabase.SetCommitHook(ACb: TSQLiteCommitCallback; AUserData: Pointer);
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  SCSQL_SetCommitHook(FHandle, ACb, AUserData);
+end;
+
+procedure TSQLiteDatabase.SetRollbackHook(ACb: TSQLiteRollbackCallback; AUserData: Pointer);
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  SCSQL_SetRollbackHook(FHandle, ACb, AUserData);
+end;
+
+procedure TSQLiteDatabase.SetUpdateHook(ACb: TSQLiteUpdateCallback; AUserData: Pointer);
+begin
+  if FHandle = nil then
+    raise ESQLiteError.Create(SCSQL_MISUSE, 'Database not open');
+
+  SCSQL_SetUpdateHook(FHandle, ACb, AUserData);
+end;
+
+class function TSQLiteDatabase.IsEncrypted(const AFilePath: string): Boolean;
+begin
+  Result := SCSQL_IsEncrypted(PWideChar(AFilePath)) = 1;
+end;
+
+class function TSQLiteDatabase.GetCipherNames: TArray<string>;
+var
+  LCount: Integer;
+  LBuf: array[0..255] of WideChar;
+begin
+  LCount := SCSQL_CipherCount;
+  SetLength(Result, LCount);
+
+  for var I := 0 to LCount - 1 do
+  begin
+    SCSQL_CipherName(I, @LBuf[0], Length(LBuf));
+    Result[I] := LBuf;
+  end;
+end;
+
+{$ENDREGION}
+
+end.

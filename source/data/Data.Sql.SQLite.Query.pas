@@ -1,0 +1,464 @@
+﻿/// <summary>
+///   SQLite 쿼리 실행. Prepared Statement 기반.
+/// </summary>
+unit Data.Sql.SQLite.Query;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.Diagnostics,
+  System.Generics.Collections,
+  Winapi.Windows,
+  Data.Sql.Provider,
+  Data.Sql.QueryResult,
+  Data.Sql.SQLite.Api,
+  Data.Sql.SQLite.Types;
+{$ENDREGION}
+
+type
+  /// <summary>
+  ///   SQLite 쿼리 실행기
+  /// </summary>
+  TSQLiteQuery = class
+  public
+    /// <summary>
+    ///   SQL 문을 실행하고 결과를 반환합니다.
+    /// </summary>
+    class function Execute(ADB: HSQLiteDB; const ASQL: string): TQueryResult; overload;
+
+    /// <summary>
+    ///   파라미터 바인딩하여 SQL을 실행합니다.
+    /// </summary>
+    class function Execute(ADB: HSQLiteDB; const ASQL: string; const AParams: TArray<TParamValue>): TQueryResult; overload;
+
+    /// <summary>
+    ///   세미콜론으로 구분된 여러 SQL을 순차 실행하여 결과 배열을 반환합니다.
+    /// </summary>
+    class function ExecuteMulti(ADB: HSQLiteDB; const ASQL: string): TArray<TQueryResult>;
+
+    /// <summary>방금 끝난 문이 직접 바꾼 행 수. 아무 행도 바꾸지 않았으면 0.</summary>
+    /// <param name="ADB">문을 실행한 연결</param>
+    /// <param name="ATotalBefore">문을 준비하기 전에 읽은 <c>SCSQL_TotalChanges</c></param>
+    /// <returns>바꾼 행 수(트리거가 바꾼 행은 빼고 센다)</returns>
+    /// <remarks>
+    ///   주의: <c>SCSQL_Changes</c> 만 보면 SELECT·DDL 이 앞 문(UPDATE 등)의 수를 이어받는다 — 그 값은
+    ///   행을 바꾸는 문이 끝날 때만 갱신된다. 누적값이 그대로면 이 문은 아무 행도 바꾸지 않은 것이다.
+    /// </remarks>
+    class function StatementChanges(ADB: HSQLiteDB; ATotalBefore: Int64): Integer; static;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  Data.Sql.BlobLazy,
+  System.Utils;
+{$ENDREGION}
+
+{ TSQLiteQuery }
+
+{$REGION 'TSQLiteQuery'}
+class function TSQLiteQuery.StatementChanges(ADB: HSQLiteDB; ATotalBefore: Int64): Integer;
+begin
+  if SCSQL_TotalChanges(ADB) = ATotalBefore then
+  begin
+    Exit(0);
+  end;
+
+  Result := SCSQL_Changes(ADB);
+end;
+
+class function TSQLiteQuery.Execute(ADB: HSQLiteDB; const ASQL: string): TQueryResult;
+var
+  LStmt: HSQLiteStmt;
+  LRC: Integer;
+  LSW: TStopwatch;
+  LColCount: Integer;
+  LRow: TArray<string>;
+  LColType: Integer;
+  LText: PWideChar;
+  LSourceTable, LFinalSQL: string;
+  LRowIdColIdx: Integer;
+begin
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+  var LTotalBefore := SCSQL_TotalChanges(ADB);
+
+  { BLOB Lazy 로드 인프라 — 단일 테이블 SELECT 면 rowid 컬럼 자동 부가.
+    실패 시 RowIdColIdx = -1 (Lazy 불가, 안전 폴백). }
+  LSourceTable := '';
+  LRowIdColIdx := -1;
+  if IsSingleTableSelect(ASQL, LSourceTable) then
+    LFinalSQL := InjectColumnAfterSelect(ASQL, 'rowid', ROWID_HIDDEN_COL)
+  else
+    LFinalSQL := ASQL;
+
+  try
+    LRC := SCSQL_PreparePrimary(ADB, PWideChar(LFinalSQL), LStmt, nil);
+    if LRC <> SCSQL_OK then
+    begin
+      { rowid 부가 변환이 SQL 파서를 깨뜨릴 가능성 — 원본 SQL 로 재시도. }
+      if LFinalSQL <> ASQL then
+      begin
+        LFinalSQL := ASQL;
+        LSourceTable := '';
+        LRC := SCSQL_PreparePrimary(ADB, PWideChar(LFinalSQL), LStmt, nil);
+      end;
+    end;
+
+    if LRC <> SCSQL_OK then
+    begin
+      Result.ErrorMessage := SCSQL_GetErrorMessage(ADB);
+      Exit;
+    end;
+
+    try
+      LColCount := SCSQL_ColumnCount(LStmt);
+
+      { 컬럼 정보 수집 }
+      var LCols: TArray<TResultColumn>;
+      SetLength(LCols, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        LText := SCSQL_ColumnName(LStmt, I);
+        if LText <> nil then
+          LCols[I].Name := LText
+        else
+          LCols[I].Name := Format('col%d', [I]);
+
+        LText := SCSQL_ColumnDeclType(LStmt, I);
+        if LText <> nil then
+          LCols[I].DeclType := LText
+        else
+          LCols[I].DeclType := '';
+      end;
+      Result.Columns := LCols;
+      Result.IsSelect := LColCount > 0;
+
+      { rowid 컬럼 인덱스 — InjectRowIdColumn 가 변환했으면 컬럼 [0] 일 가능성 높지만
+        혹시 모를 변환 실패 대비 이름 매칭. }
+      for var I := 0 to LColCount - 1 do
+        if SameText(LCols[I].Name, ROWID_HIDDEN_COL) then
+        begin
+          LRowIdColIdx := I;
+          Break;
+        end;
+
+      if LRowIdColIdx < 0 then
+      begin
+        LSourceTable := '';  { rowid 컬럼 없으면 Lazy 불가 }
+      end;
+
+      { 행 데이터 페치 }
+      while True do
+      begin
+        LRC := SCSQL_Step(LStmt);
+        if LRC = SCSQL_DONE then
+          Break;
+
+        if LRC <> SCSQL_ROW then
+        begin
+          Result.ErrorMessage := SCSQL_GetErrorMessage(ADB);
+          Exit;
+        end;
+
+        SetLength(LRow, LColCount);
+        for var I := 0 to LColCount - 1 do
+        begin
+          LColType := SCSQL_ColumnType(LStmt, I);
+          if LColType = SCSQL_NULL then
+            LRow[I] := SC_NULL_MARKER
+          else
+          if LColType = SCSQL_BLOB then
+          begin
+            { 실제 저장 타입(LColType)만으로 분기. SQLite 의 동적 타입 특성상
+              DeclType 가 'BLOB' 이어도 실제 값은 TEXT/INT 일 수 있으므로
+              DeclType 기반 추가 조건은 두지 않는다(비-BLOB 값을 '(BLOB)' 로 가림 방지).
+              파라미터 버전과 동일한 분기. }
+            var LBlobPtr := SCSQL_ColumnBlob(LStmt, I);
+            var LBlobSize := SCSQL_ColumnBytes(LStmt, I);
+            if (LBlobPtr <> nil) and (LBlobSize > 0) then
+            begin
+              LRow[I] := Format('(BLOB %s)', [FormatHumanBytes(LBlobSize)]);
+              var LBlob: TSqlBlobData;
+              LBlob.Row := Result.Rows.Count;
+              LBlob.Col := I;
+              LBlob.Size := LBlobSize;
+              LBlob.SourceTable := LSourceTable;
+              LBlob.SourceColumn := LCols[I].Name;
+              if (LRowIdColIdx >= 0) and (LSourceTable <> '') then
+                LBlob.RowKey := IntToStr(SCSQL_ColumnInt64(LStmt, LRowIdColIdx))
+              else
+                LBlob.RowKey := '';
+
+              if LBlobSize <= BLOB_EAGER_LIMIT then
+              begin
+                { 작은 BLOB — 즉시 캐싱 }
+                SetLength(LBlob.Data, LBlobSize);
+                Move(LBlobPtr^, LBlob.Data[0], LBlobSize);
+              end;
+              { 임계값 초과 — Data 빈 채로. 더블클릭 시 Provider.ReadBlobChunk 로 lazy 조회. }
+              Result.BlobList.Add(LBlob);
+            end
+            else
+              LRow[I] := '(BLOB)';
+          end
+          else
+          begin
+            LText := SCSQL_ColumnText(LStmt, I);
+            if LText <> nil then
+              LRow[I] := LText
+            else
+              LRow[I] := '';
+          end;
+        end;
+
+        Result.Rows.Add(LRow);
+      end;
+
+      Result.Changes := StatementChanges(ADB, LTotalBefore);
+      Result.Success := True;
+    finally
+      SCSQL_Finalize(LStmt);
+    end;
+  finally
+    LSW.Stop;
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+  end;
+end;
+
+class function TSQLiteQuery.Execute(ADB: HSQLiteDB; const ASQL: string; const AParams: TArray<TParamValue>): TQueryResult;
+var
+  LStmt: HSQLiteStmt;
+  LRC, LParamIdx: Integer;
+  LSourceTable, LFinalSQL: string;
+  LRowIdColIdx: Integer;
+begin
+  Result := TQueryResult.Create;
+  var LSW := TStopwatch.StartNew;
+  var LTotalBefore := SCSQL_TotalChanges(ADB);
+
+  { BLOB Lazy 인프라 — 단일 테이블 SELECT 면 rowid 컬럼 자동 부가. }
+  LSourceTable := '';
+  LRowIdColIdx := -1;
+  if IsSingleTableSelect(ASQL, LSourceTable) then
+    LFinalSQL := InjectColumnAfterSelect(ASQL, 'rowid', ROWID_HIDDEN_COL)
+  else
+    LFinalSQL := ASQL;
+
+  try
+    LRC := SCSQL_PreparePrimary(ADB, PWideChar(LFinalSQL), LStmt, nil);
+    if LRC <> SCSQL_OK then
+    begin
+      if LFinalSQL <> ASQL then
+      begin
+        LFinalSQL := ASQL;
+        LSourceTable := '';
+        LRC := SCSQL_PreparePrimary(ADB, PWideChar(LFinalSQL), LStmt, nil);
+      end;
+    end;
+
+    if LRC <> SCSQL_OK then
+    begin
+      Result.ErrorMessage := SCSQL_GetErrorMessage(ADB);
+      Exit;
+    end;
+
+    try
+      { 파라미터 개수 검증 — AParams 길이가 statement 의 플레이스홀더 개수와
+        다르면 인덱스 범위 초과/누락 바인딩으로 조용히 잘못된 데이터가 실행된다. }
+      if Length(AParams) <> SCSQL_BindParamCount(LStmt) then
+      begin
+        Result.ErrorMessage := Format(
+          '파라미터 개수 불일치: 전달 %d개, 필요 %d개',
+          [Length(AParams), SCSQL_BindParamCount(LStmt)]);
+        Exit;
+      end;
+
+      { 파라미터 바인딩 — Kind 별 디스패치. pkText 가 기본이며 빈 문자열은 빈 텍스트.
+        명시적 NULL 은 FromNull 로 Kind=pkNull. BLOB/Int/Float/DateTime 은 native 바인딩.
+        각 Bind 의 RC 를 검사해 실패 시(SCSQL_RANGE/SCSQL_NOMEM 등) 즉시 중단한다 —
+        검사하지 않으면 NULL/이전값으로 잘못된 쿼리가 성공으로 은폐된다. }
+      for var I := 0 to High(AParams) do
+      begin
+        LParamIdx := I + 1;
+        case AParams[I].Kind of
+          pkNull:
+            LRC := SCSQL_BindNull(LStmt, LParamIdx);
+          pkInteger, pkBoolean:
+            LRC := SCSQL_BindInt64(LStmt, LParamIdx, AParams[I].IntValue);
+          pkFloat:
+            LRC := SCSQL_BindDouble(LStmt, LParamIdx, AParams[I].FloatValue);
+          pkBlob:
+            // 주의: 빈 바이트는 NULL 이 아니라 길이 0 인 BLOB 이다(NULL 은 pkNull).
+            if Length(AParams[I].BlobData) > 0 then
+              LRC := SCSQL_BindBlob(LStmt, LParamIdx, @AParams[I].BlobData[0], Length(AParams[I].BlobData))
+            else
+              LRC := SCSQL_BindBlob(LStmt, LParamIdx, nil, 0);
+          pkDateTime, pkText:
+            LRC := SCSQL_BindText(LStmt, LParamIdx, PWideChar(AParams[I].Value));
+        else
+          LRC := SCSQL_OK;
+        end;
+
+        if LRC <> SCSQL_OK then
+        begin
+          Result.ErrorMessage := Format('파라미터 %d 바인딩 실패 (RC=%d): %s',
+            [LParamIdx, LRC, SCSQL_GetErrorMessage(ADB)]);
+          Exit;
+        end;
+      end;
+
+      var LColCount := SCSQL_ColumnCount(LStmt);
+
+      { 컬럼 정보 }
+      var LCols: TArray<TResultColumn>;
+      SetLength(LCols, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        var LName := SCSQL_ColumnName(LStmt, I);
+        if LName <> nil then
+          LCols[I].Name := LName
+        else
+          LCols[I].Name := Format('col%d', [I]);
+
+        var LDeclType := SCSQL_ColumnDeclType(LStmt, I);
+        if LDeclType <> nil then
+          LCols[I].DeclType := LDeclType
+        else
+          LCols[I].DeclType := '';
+      end;
+      Result.Columns := LCols;
+      Result.IsSelect := LColCount > 0;
+
+      { rowid 컬럼 인덱스 추적 (단일 버전과 동일 패턴) }
+      for var I := 0 to LColCount - 1 do
+        if SameText(LCols[I].Name, ROWID_HIDDEN_COL) then
+        begin
+          LRowIdColIdx := I;
+          Break;
+        end;
+      if LRowIdColIdx < 0 then
+      begin
+        LSourceTable := '';
+      end;
+
+      { 행 데이터 }
+      while True do
+      begin
+        LRC := SCSQL_Step(LStmt);
+        if LRC = SCSQL_DONE then
+        begin
+          Break;
+        end;
+
+        if LRC <> SCSQL_ROW then
+        begin
+          { Step 오류 — 파라미터 없는 버전과 동일하게 Exit 하여
+            아래의 Result.Success := True 대입을 건너뛴다.
+            finally 가 Finalize 처리. }
+          Result.ErrorMessage := SCSQL_GetErrorMessage(ADB);
+          Exit;
+        end;
+
+        var LRow: TArray<string>;
+        SetLength(LRow, LColCount);
+        for var I := 0 to LColCount - 1 do
+        begin
+          var LColType := SCSQL_ColumnType(LStmt, I);
+          if LColType = SCSQL_NULL then
+            LRow[I] := SC_NULL_MARKER
+          else
+          if LColType = SCSQL_BLOB then
+          begin
+            var LBlobPtr := SCSQL_ColumnBlob(LStmt, I);
+            var LBlobSize := SCSQL_ColumnBytes(LStmt, I);
+            if (LBlobPtr <> nil) and (LBlobSize > 0) then
+            begin
+              LRow[I] := Format('(BLOB %s)', [FormatHumanBytes(LBlobSize)]);
+              var LBlob: TSqlBlobData;
+              LBlob.Row := Result.Rows.Count;
+              LBlob.Col := I;
+              LBlob.Size := LBlobSize;
+              LBlob.SourceTable := LSourceTable;
+              LBlob.SourceColumn := LCols[I].Name;
+              if (LRowIdColIdx >= 0) and (LSourceTable <> '') then
+                LBlob.RowKey := IntToStr(SCSQL_ColumnInt64(LStmt, LRowIdColIdx))
+              else
+                LBlob.RowKey := '';
+
+              if LBlobSize <= BLOB_EAGER_LIMIT then
+              begin
+                SetLength(LBlob.Data, LBlobSize);
+                Move(LBlobPtr^, LBlob.Data[0], LBlobSize);
+              end;
+              Result.BlobList.Add(LBlob);
+            end
+            else
+              LRow[I] := '(BLOB)';
+          end
+          else
+          begin
+            var LText := SCSQL_ColumnText(LStmt, I);
+            if LText <> nil then
+              LRow[I] := LText
+            else
+              LRow[I] := '';
+          end;
+        end;
+        Result.Rows.Add(LRow);
+      end;
+
+      Result.Changes := StatementChanges(ADB, LTotalBefore);
+      Result.Success := True;
+    finally
+      SCSQL_Finalize(LStmt);
+    end;
+  finally
+    LSW.Stop;
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+  end;
+end;
+
+class function TSQLiteQuery.ExecuteMulti(ADB: HSQLiteDB; const ASQL: string): TArray<TQueryResult>;
+var
+  LResults: TList<TQueryResult>;
+  LLine: string;
+begin
+  LResults := TList<TQueryResult>.Create;
+  try
+    try
+      { 토크나이저 기반 분리 — naive ; 분리는 문자열 리터럴이나
+        CREATE TRIGGER ... BEGIN ...; END; 본문을 조각내 DDL 을 깨뜨린다. }
+      var LStmts := SplitSQLStatements(ASQL);
+      for var I := 0 to High(LStmts) do
+      begin
+        LLine := LStmts[I].Trim;
+        if LLine = '' then
+          Continue;
+
+        var LResult := Execute(ADB, LLine);
+        LResults.Add(LResult);
+
+        if not LResult.Success then
+          Break;
+      end;
+
+      Result := LResults.ToArray;
+    except
+      { 예외 — 이미 누적된 결과 객체를 해제(호출자가 받지 못함) 후 재전파. }
+      for var R in LResults do
+        R.Free;
+      raise;
+    end;
+  finally
+    LResults.Free;
+  end;
+end;
+
+{$ENDREGION}
+
+end.

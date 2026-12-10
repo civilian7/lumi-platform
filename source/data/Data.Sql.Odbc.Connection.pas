@@ -1,0 +1,1004 @@
+﻿/// <summary>
+///   ODBC IDatabaseConnection 구현. TOdbcDatabase를 래핑합니다.
+/// </summary>
+unit Data.Sql.Odbc.Connection;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.Diagnostics,
+  System.Generics.Collections,
+  Data.Sql.Provider,
+  Data.Sql.QueryResult,
+  Data.Sql.Connection.Base,
+  Data.Sql.Odbc.Api,
+  Data.Sql.Odbc.Database,
+  Data.Sql.Odbc.Types;
+{$ENDREGION}
+
+type
+  /// <summary>
+  ///   ODBC IQueryResult 구현 (간이 쿼리용)
+  /// </summary>
+  TOdbcQueryResult = class(TBaseQueryResult)
+  end;
+
+  /// <summary>
+  ///   ODBC IDatabaseConnection 구현
+  /// </summary>
+  TOdbcConnection = class(TBaseConnection, IDatabaseConnection, IDbDetachable)
+  private
+    FDatabase: TOdbcDatabase;
+    FOwnsDatabase: Boolean;
+    FInternalQuery: Boolean;  { ReadBlobChunk/GetBlobSize 내부 SELECT 동안 BLOB lazy 주입 차단 }
+    { 페이징 커서 }
+    FCursorStmt: HOdbcStmt;
+    FCursorCols: TArray<TResultColumn>;
+    FCursorColCount: Integer;
+
+    function FetchRows(AStmt: HOdbcStmt; AResult: TQueryResult; AColCount, AMaxRows: Integer): Boolean;
+    { SCODBC_GetSqlState 를 예외-안전하게 감싸는 헬퍼. delayed import 실패를 삼킨다. }
+    function SafeGetSqlState: string;
+  protected
+    { TBaseConnection 훅 — 타입이 있는 FDatabase 위임. }
+    function  DoDatabaseConnected: Boolean; override;
+    procedure DoDatabaseExecute(const ASQL: string); override;
+    procedure DoDatabaseClose; override;
+    procedure DoDatabaseInterrupt; override;
+  public
+    constructor Create(ADatabase: TOdbcDatabase; AOwnsDatabase: Boolean = False);
+    destructor Destroy; override;
+    /// <summary>프로바이더가 데이터베이스를 해제하기 직전 — 커서를 닫고 데이터베이스 참조를 끊는다.</summary>
+    procedure DetachDatabase;
+
+    /// <summary>ODBC 연결 URI를 반환합니다.</summary>
+    function  GetFilePath: string;
+    /// <summary>SQL을 실행하고 행 값을 문자열로 담은 IQueryResult를 반환합니다.</summary>
+    function  Query(const ASQL: string): IQueryResult;
+    /// <summary>첫 행의 첫 열을 64비트 정수로 반환합니다.</summary>
+    /// <remarks>주의: 미연결 상태이거나 SQL 준비 또는 첫 행 읽기에 실패해도 0을 반환합니다.</remarks>
+    function  QueryInt(const ASQL: string): Int64;
+    /// <summary>첫 행의 첫 열을 문자열로 반환합니다.</summary>
+    /// <remarks>주의: 미연결 상태이거나 SQL 준비 또는 첫 행 읽기에 실패해도 빈 문자열을 반환합니다.</remarks>
+    function  QueryStr(const ASQL: string): string;
+    /// <summary>SQL을 실행하고 열 정보, 행 및 BLOB 데이터를 TQueryResult에 담아 반환합니다.</summary>
+    function  QueryResult(const ASQL: string): TQueryResult; overload;
+    /// <summary>이름 있는 SQL 매개변수를 등장 순서대로 바인딩해 실행하고 TQueryResult를 반환합니다.</summary>
+    function  QueryResult(const ASQL: string; const AParams: TArray<TParamValue>): TQueryResult; overload; override;
+    /// <summary>SQL을 실행해 첫 페이지를 반환하고 다음 조회에 사용할 커서를 유지할 수 있습니다.</summary>
+    /// <param name="AMaxRows">가져올 최대 행 수입니다. 0 이하면 남은 행을 모두 읽습니다.</param>
+    /// <remarks>주의: 행 수가 한도에 도달하면 다음 행을 확인하지 않고 HasMore를 설정합니다.</remarks>
+    function  QueryResultPaged(const ASQL: string; AMaxRows: Integer): TQueryResult;
+    /// <summary>열린 페이징 커서에서 다음 페이지를 읽습니다. 커서가 없으면 빈 성공 결과를 반환합니다.</summary>
+    /// <param name="AMaxRows">가져올 최대 행 수입니다. 0 이하면 남은 행을 모두 읽습니다.</param>
+    /// <remarks>주의: 행 읽기에 실패해도 Success가 True이므로 ErrorMessage를 확인해야 합니다.</remarks>
+    function  FetchMore(AMaxRows: Integer): TQueryResult;
+    /// <summary>열린 페이징 커서의 ODBC 문장 핸들을 해제합니다.</summary>
+    procedure CloseCursor; override;
+    /// <summary>SQL을 문장 단위로 실행해 결과를 순서대로 반환하며, 실패한 결과를 포함하고 실행을 중단합니다.</summary>
+    function  QueryMultiResult(const ASQL: string): TArray<TQueryResult>;
+
+    { ODBC 고유 — SCODBC_Begin/Commit/Rollback 직접 호출 형태라 베이스 override. }
+    /// <summary>ODBC 연결의 자동 커밋을 끄고 실패하면 EOdbcError를 발생시킵니다.</summary>
+    procedure BeginTransaction; override;
+    /// <summary>현재 트랜잭션을 확정하고 자동 커밋 복원을 시도합니다.</summary>
+    procedure Commit; override;
+    /// <summary>현재 트랜잭션을 취소하고 자동 커밋 복원을 시도합니다.</summary>
+    procedure Rollback; override;
+    { savepoint 는 베이스의 표준 ANSI 구현(SAVEPOINT / RELEASE SAVEPOINT /
+      ROLLBACK TO SAVEPOINT)을 그대로 사용한다 — PostgreSQL/MySQL 등 ANSI
+      savepoint 를 지원하는 ODBC 백엔드와 호환. SQL Server 는 ANSI savepoint 를
+      지원하지 않으므로 MSSQL 전용 TMssqlConnection(Data.Sql.SQLServer.Provider)이
+      SAVE TRANSACTION / no-op release / ROLLBACK TRANSACTION 으로 override 한다. }
+    { SCODBC_IsAutoCommit(SQL_ATTR_AUTOCOMMIT) 으로 정확 추적 — MSSQL provider 도 동일. }
+    /// <summary>ODBC 연결의 자동 커밋이 꺼져 있으면 True를 반환합니다.</summary>
+    function  InTransaction: Boolean; override;
+    /// <summary>ODBC 연결에 쌓인 서버 정보 메시지를 꺼냅니다.</summary>
+    /// <remarks>주의: DLL이 반환한 메시지 개수를 문자열 길이로 사용하므로 메시지가 잘릴 수 있습니다.</remarks>
+    function  DrainServerMessages: string;
+    /// <summary>SQL Server의 행 위치 키로 지정한 BLOB에서 바이트 범위를 읽습니다.</summary>
+    /// <param name="AOffset">0부터 시작하는 바이트 오프셋입니다.</param>
+    /// <param name="ASize">읽을 바이트 수입니다. 음수이면 최대 MaxInt 바이트를 읽습니다.</param>
+    function  ReadBlobChunk(const ATable, AColumn, ARowKey: string; AOffset, ASize: Int64): TBytes;
+    /// <summary>SQL Server의 행 위치 키로 지정한 BLOB의 바이트 길이를 반환합니다.</summary>
+    /// <returns>바이트 길이를 얻지 못하면 -1을 반환합니다.</returns>
+    function  GetBlobSize(const ATable, AColumn, ARowKey: string): Int64;
+
+    /// <summary>
+    ///   내부 ODBC database 객체 (엔진 고유 기능용)
+    /// </summary>
+    property Database: TOdbcDatabase read FDatabase;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.Math,
+  Data.Sql.BlobLazy,
+  Data.Sql.Connection.Common,
+  System.Utils;
+{$ENDREGION}
+
+{$REGION 'TOdbcConnection'}
+
+constructor TOdbcConnection.Create(ADatabase: TOdbcDatabase; AOwnsDatabase: Boolean);
+begin
+  inherited Create;
+
+  FDatabase := ADatabase;
+  FOwnsDatabase := AOwnsDatabase;
+
+  { 페이징 커서 finalize 콜백 등록 — Database.Close/Destroy 가 네이티브 핸들을
+    닫기 전에 CloseCursor 를 호출하도록 해 stale-handle finalize(UAF)를 막는다. }
+  if FDatabase <> nil then
+    FDatabase.RegisterCursorCloser(CloseCursor);
+end;
+
+procedure TOdbcConnection.DetachDatabase;
+begin
+  if FDatabase <> nil then
+  begin
+    FDatabase.UnregisterCursorCloser(CloseCursor);
+  end;
+
+  CloseCursor;
+  if not FOwnsDatabase then
+  begin
+    FDatabase := nil;
+  end;
+end;
+
+destructor TOdbcConnection.Destroy;
+begin
+  { Database 보다 먼저 소멸할 수 있으므로(비소유 케이스) 등록 콜백을 먼저 해제해
+    dangling method pointer 를 막은 뒤 자체 커서를 정리한다. }
+  if FDatabase <> nil then
+    FDatabase.UnregisterCursorCloser(CloseCursor);
+
+  CloseCursor;
+  if FOwnsDatabase then
+    FDatabase.Free;
+
+  inherited;
+end;
+
+function TOdbcConnection.DoDatabaseConnected: Boolean;
+begin
+  Result := (FDatabase <> nil) and FDatabase.Connected;
+end;
+
+procedure TOdbcConnection.DoDatabaseExecute(const ASQL: string);
+begin
+  FDatabase.Execute(ASQL);
+end;
+
+procedure TOdbcConnection.DoDatabaseClose;
+begin
+  if FDatabase <> nil then
+    FDatabase.Close;
+end;
+
+procedure TOdbcConnection.DoDatabaseInterrupt;
+begin
+  if (FDatabase <> nil) and FDatabase.Connected then
+    FDatabase.Interrupt;
+end;
+
+function TOdbcConnection.GetFilePath: string;
+begin
+  if FDatabase <> nil then
+    Result := FDatabase.ConnectionURI
+  else
+    Result := '';
+end;
+
+function TOdbcConnection.SafeGetSqlState: string;
+begin
+  { SCODBC_GetSqlState 는 delayed import — 구버전/축소 sc_odbc.dll 에 export 가
+    없으면 EExternalException 을 던져 (1) 원래의 prepare/step 에러를 가리고,
+    (2) 함수 결과로 만들던 TQueryResult 를 미대입 상태로 누수시킨다.
+    try/except 로 감싸 항상 안전한 문자열(또는 '')을 반환한다. }
+  try
+    Result := string(SCODBC_GetSqlState(FDatabase.Handle));
+  except
+    on E: Exception do
+    begin
+      Result := '';
+      ODS('[ODBC] GetSqlState skipped: %s', [E.Message]);
+    end;
+  end;
+end;
+
+function TOdbcConnection.Query(const ASQL: string): IQueryResult;
+var
+  LResult: TOdbcQueryResult;
+  LStmt: HOdbcStmt;
+  LRC, LColCount: Integer;
+  LSW: TStopwatch;
+begin
+  LResult := TOdbcQueryResult.Create;
+  Result := LResult;
+  LSW := TStopwatch.StartNew;
+
+  if (FDatabase = nil) or not FDatabase.Connected then
+  begin
+    LResult.FSuccess := False;
+    LResult.FErrorMessage := '데이터베이스가 연결되어 있지 않습니다.';
+    LResult.FElapsedMs := LSW.Elapsed.TotalMilliseconds;
+    Exit;
+  end;
+
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 — 연결 사용 중 오류 방지 }
+
+  LRC := SCODBC_Prepare(FDatabase.Handle, PWideChar(ASQL), LStmt);
+  if LRC <> SCODBC_OK then
+  begin
+    LResult.FSuccess := False;
+    LResult.FErrorMessage := string(SCODBC_GetErrorMessage(FDatabase.Handle));
+    LResult.FErrorCode := SCODBC_GetErrorCode(FDatabase.Handle);
+    LResult.FSqlState := SafeGetSqlState;
+    LResult.FElapsedMs := LSW.Elapsed.TotalMilliseconds;
+    Exit;
+  end;
+
+  try
+    LColCount := SCODBC_ColumnCount(LStmt);
+    LResult.FIsSelect := LColCount > 0;
+    LResult.FSuccess := True;
+
+    { 컬럼 정보 }
+    SetLength(LResult.FColumns, LColCount);
+    SetLength(LResult.FColumnKinds, LColCount);
+    for var I := 0 to LColCount - 1 do
+    begin
+      LResult.FColumns[I] := string(SCODBC_ColumnName(LStmt, I));
+      LResult.FColumnKinds[I] := ckText;
+    end;
+
+    { 행 데이터 }
+    while True do
+    begin
+      LRC := SCODBC_Step(LStmt);
+      if LRC = SCODBC_DONE then
+        Break;
+
+      if LRC <> SCODBC_ROW then
+      begin
+        LResult.FErrorMessage := string(SCODBC_GetErrorMessage(FDatabase.Handle));
+        LResult.FErrorCode := SCODBC_GetErrorCode(FDatabase.Handle);
+        LResult.FSqlState := SafeGetSqlState;
+        LResult.FSuccess := False;
+        Break;
+      end;
+
+      var LRow: TArray<string>;
+      SetLength(LRow, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        if SCODBC_ColumnIsNull(LStmt, I) <> 0 then
+          LRow[I] := SC_NULL_MARKER
+        else
+        begin
+          var LColType := SCODBC_ColumnType(LStmt, I);
+          var LText := SCODBC_ColumnText(LStmt, I);
+          if LText <> nil then
+            LRow[I] := string(LText)
+          else
+            LRow[I] := '';
+
+          { 컬럼 타입 (첫 행 기준) }
+          if LResult.FRows.Count = 0 then
+          begin
+            case LColType of
+              SCODBC_INTEGER: LResult.FColumnKinds[I] := ckInteger;
+              SCODBC_FLOAT:   LResult.FColumnKinds[I] := ckFloat;
+              SCODBC_BLOB:    LResult.FColumnKinds[I] := ckBlob;
+              SCODBC_NULL:    LResult.FColumnKinds[I] := ckNull;
+            else
+              LResult.FColumnKinds[I] := ckText;
+            end;
+          end;
+        end;
+      end;
+
+      LResult.FRows.Add(LRow);
+    end;
+
+    LResult.FChanges := SCODBC_AffectedRows(FDatabase.Handle);
+  finally
+    SCODBC_Finalize(LStmt);
+  end;
+
+  LResult.FElapsedMs := LSW.Elapsed.TotalMilliseconds;
+end;
+
+function TOdbcConnection.QueryInt(const ASQL: string): Int64;
+var
+  LStmt: HOdbcStmt;
+begin
+  Result := 0;
+  if (FDatabase = nil) or not FDatabase.Connected then
+  begin
+    Exit;
+  end;
+
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 — 연결 사용 중 오류 방지 }
+
+  if SCODBC_Prepare(FDatabase.Handle, PWideChar(ASQL), LStmt) = SCODBC_OK then
+  try
+    if SCODBC_Step(LStmt) = SCODBC_ROW then
+      Result := SCODBC_ColumnInt64(LStmt, 0);
+  finally
+    SCODBC_Finalize(LStmt);
+  end;
+end;
+
+function TOdbcConnection.QueryStr(const ASQL: string): string;
+var
+  LStmt: HOdbcStmt;
+begin
+  Result := '';
+  if (FDatabase = nil) or not FDatabase.Connected then
+  begin
+    Exit;
+  end;
+
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 — 연결 사용 중 오류 방지 }
+
+  if SCODBC_Prepare(FDatabase.Handle, PWideChar(ASQL), LStmt) = SCODBC_OK then
+  try
+    if SCODBC_Step(LStmt) = SCODBC_ROW then
+    begin
+      var LText := SCODBC_ColumnText(LStmt, 0);
+      if LText <> nil then
+        Result := string(LText);
+    end;
+  finally
+    SCODBC_Finalize(LStmt);
+  end;
+end;
+
+function TOdbcConnection.QueryResult(const ASQL: string): TQueryResult;
+var
+  LStmt: HOdbcStmt;
+  LRC: Integer;
+  LSW: TStopwatch;
+  LColCount: Integer;
+  LRow: TArray<string>;
+  LText: PWideChar;
+  LSourceTable, LFinalSQL: string;
+  LRowIdColIdx: Integer;
+begin
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 }
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+
+  { BLOB Lazy — 단일 테이블 SELECT 면 MSSQL %%physloc%% 컬럼 자동 부가.
+    %%physloc%% 은 MSSQL 전용 pseudo-column. 다른 ODBC 백엔드는 Prepare 실패 →
+    원본 SQL 폴백. 안전. }
+  LSourceTable := '';
+  LRowIdColIdx := -1;
+  if not FInternalQuery and IsSingleTableSelect(ASQL, LSourceTable) then
+    LFinalSQL := InjectColumnAfterSelect(ASQL, '%%physloc%%', ROWID_HIDDEN_COL)
+  else
+    LFinalSQL := ASQL;
+
+  try
+    LRC := SCODBC_Prepare(FDatabase.Handle, PWideChar(LFinalSQL), LStmt);
+    if LRC <> SCODBC_OK then
+    begin
+      if LFinalSQL <> ASQL then
+      begin
+        LFinalSQL := ASQL;
+        LSourceTable := '';
+        LRC := SCODBC_Prepare(FDatabase.Handle, PWideChar(LFinalSQL), LStmt);
+      end;
+    end;
+
+    if LRC <> SCODBC_OK then
+    begin
+      Result.ErrorMessage := SCODBC_GetErrorMessage(FDatabase.Handle);
+      Result.SqlState := SafeGetSqlState;
+      Exit;
+    end;
+
+    try
+      LColCount := SCODBC_ColumnCount(LStmt);
+
+      { 컬럼 정보 수집 }
+      var LCols: TArray<TResultColumn>;
+      SetLength(LCols, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        LText := SCODBC_ColumnName(LStmt, I);
+        if LText <> nil then
+          LCols[I].Name := LText
+        else
+          LCols[I].Name := Format('col%d', [I]);
+
+        LText := SCODBC_ColumnDeclType(LStmt, I);
+        if LText <> nil then
+          LCols[I].DeclType := LText
+        else
+          LCols[I].DeclType := '';
+      end;
+      Result.Columns := LCols;
+      Result.IsSelect := LColCount > 0;
+
+      { _rowid_ 인덱스 추적 }
+      for var I := 0 to LColCount - 1 do
+        if SameText(LCols[I].Name, ROWID_HIDDEN_COL) then
+        begin
+          LRowIdColIdx := I;
+          Break;
+        end;
+
+      if LRowIdColIdx < 0 then
+        LSourceTable := '';
+
+      { 행 데이터 페치 }
+      while True do
+      begin
+        LRC := SCODBC_Step(LStmt);
+        if LRC = SCODBC_DONE then
+          Break;
+
+        if LRC <> SCODBC_ROW then
+        begin
+          Result.ErrorMessage := SCODBC_GetErrorMessage(FDatabase.Handle);
+          Result.SqlState := SafeGetSqlState;
+          Exit;
+        end;
+
+        SetLength(LRow, LColCount);
+        for var I := 0 to LColCount - 1 do
+        begin
+          if SCODBC_ColumnIsNull(LStmt, I) <> 0 then
+            LRow[I] := SC_NULL_MARKER
+          else
+          begin
+            var LColType := SCODBC_ColumnType(LStmt, I);
+            if LColType = SCODBC_BLOB then
+            begin
+              var LBlobPtr := SCODBC_ColumnBlob(LStmt, I);
+              var LBlobSize := SCODBC_ColumnBytes(LStmt, I);
+              if (LBlobPtr <> nil) and (LBlobSize > 0) then
+              begin
+                LRow[I] := Format('(BLOB %s)', [FormatHumanBytes(LBlobSize)]);
+                var LBlob: TSqlBlobData;
+                LBlob.Row := Result.Rows.Count;
+                LBlob.Col := I;
+                LBlob.Size := LBlobSize;
+                LBlob.SourceTable := LSourceTable;
+                LBlob.SourceColumn := LCols[I].Name;
+                if (LRowIdColIdx >= 0) and (LSourceTable <> '') then
+                begin
+                  LText := SCODBC_ColumnText(LStmt, LRowIdColIdx);
+                  if LText <> nil then
+                  begin
+                    LBlob.RowKey := LText;
+                  end;
+
+                end;
+                { 내부 SELECT(ReadBlobChunk) 는 eager-limit 와 무관하게 항상 전체
+                  바이트를 채운다. FInternalQuery 모드에서는 rowid 메타가 없어 lazy
+                  재조회가 불가하므로, 5MB 초과 청크/전체읽기에서도 .Data 가 비지
+                  않도록 게이트를 우회한다. }
+                if FInternalQuery or (LBlobSize <= BLOB_EAGER_LIMIT) then
+                begin
+                  SetLength(LBlob.Data, LBlobSize);
+                  Move(LBlobPtr^, LBlob.Data[0], LBlobSize);
+                end;
+                Result.BlobList.Add(LBlob);
+              end
+              else
+                LRow[I] := '(BLOB)';
+            end
+            else
+            begin
+              LText := SCODBC_ColumnText(LStmt, I);
+              if LText <> nil then
+                LRow[I] := LText
+              else
+                LRow[I] := '';
+            end;
+          end;
+        end;
+
+        Result.Rows.Add(LRow);
+      end;
+
+      Result.Changes := SCODBC_AffectedRows(FDatabase.Handle);
+      Result.Success := True;
+    finally
+      SCODBC_Finalize(LStmt);
+    end;
+  finally
+    LSW.Stop;
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+  end;
+
+  { SCODBC_Prepare 는 raw 핸들로 동작해 Database.Execute 를 우회하므로 DDL 무효화를
+    여기서 보장한다. 실패한 statement 도 무효화 — DDL 이 부분 적용된 뒤 에러일 수
+    있어 캐시를 보수적으로 버린다. }
+  if TConnectionCommon.IsDDLStatement(ASQL) then
+    FDatabase.InvalidateSchemaCache;
+end;
+
+function TOdbcConnection.QueryResult(const ASQL: string; const AParams: TArray<TParamValue>): TQueryResult;
+var
+  LStmt: HOdbcStmt;
+  LRC, LColCount: Integer;
+  LSW: TStopwatch;
+  LRow: TArray<string>;
+  LText: PWideChar;
+begin
+  if Length(AParams) = 0 then
+    Exit(QueryResult(ASQL));
+
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 }
+
+  { :name → ? 치환 — 토크나이저로 문자열 리터럴/주석 보호.
+    `?` 는 positional placeholder — LOrdered 가 SQL 출현 순서 바인딩 목록. }
+  var LOrdered: TArray<TParamValue>;
+  var LSQL := TConnectionCommon.ReplaceNamedParams(ASQL, AParams, LOrdered);
+
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+
+  try
+    LRC := SCODBC_Prepare(FDatabase.Handle, PWideChar(LSQL), LStmt);
+    if LRC <> SCODBC_OK then
+    begin
+      Result.ErrorMessage := SCODBC_GetErrorMessage(FDatabase.Handle);
+      Result.SqlState := SafeGetSqlState;
+      Exit;
+    end;
+
+    try
+      { 파라미터 바인딩 — Kind 별 디스패치 (공통 헬퍼). LOrdered = SQL `?` 출현 순서. }
+      TConnectionCommon.BindParams(LOrdered,
+        procedure(AIdx: Integer)
+        begin
+          SCODBC_BindNull(LStmt, AIdx);
+        end,
+        procedure(AIdx: Integer; AValue: Int64)
+        begin
+          SCODBC_BindInt64(LStmt, AIdx, AValue);
+        end,
+        procedure(AIdx: Integer; AValue: Double)
+        begin
+          SCODBC_BindDouble(LStmt, AIdx, AValue);
+        end,
+        procedure(AIdx: Integer; AData: TBytes)
+        begin
+          SCODBC_BindBlob(LStmt, AIdx, @AData[0], Length(AData));
+        end,
+        procedure(AIdx: Integer; AValue: string)
+        begin
+          SCODBC_BindText(LStmt, AIdx, PWideChar(AValue));
+        end);
+
+      LColCount := SCODBC_ColumnCount(LStmt);
+
+      var LCols: TArray<TResultColumn>;
+      SetLength(LCols, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        LText := SCODBC_ColumnName(LStmt, I);
+        if LText <> nil then
+          LCols[I].Name := LText
+        else
+          LCols[I].Name := Format('col%d', [I]);
+
+        LText := SCODBC_ColumnDeclType(LStmt, I);
+        if LText <> nil then
+          LCols[I].DeclType := LText
+        else
+          LCols[I].DeclType := '';
+      end;
+      Result.Columns := LCols;
+      Result.IsSelect := LColCount > 0;
+
+      while True do
+      begin
+        LRC := SCODBC_Step(LStmt);
+        if LRC = SCODBC_DONE then
+          Break;
+
+        if LRC <> SCODBC_ROW then
+        begin
+          Result.ErrorMessage := SCODBC_GetErrorMessage(FDatabase.Handle);
+          Result.SqlState := SafeGetSqlState;
+          Break;
+        end;
+
+        SetLength(LRow, LColCount);
+        for var I := 0 to LColCount - 1 do
+        begin
+          if SCODBC_ColumnIsNull(LStmt, I) <> 0 then
+            LRow[I] := SC_NULL_MARKER
+          else
+          begin
+            LText := SCODBC_ColumnText(LStmt, I);
+            if LText <> nil then
+              LRow[I] := LText
+            else
+              LRow[I] := '';
+          end;
+        end;
+        Result.Rows.Add(LRow);
+      end;
+
+      if Result.ErrorMessage = '' then
+      begin
+        Result.Success := True;
+        Result.Changes := SCODBC_AffectedRows(FDatabase.Handle);
+      end;
+    finally
+      SCODBC_Finalize(LStmt);
+    end;
+  finally
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+  end;
+
+  { raw 핸들 우회 경로 — DDL 무효화 보장. }
+  if TConnectionCommon.IsDDLStatement(ASQL) then
+    FDatabase.InvalidateSchemaCache;
+end;
+
+function TOdbcConnection.FetchRows(AStmt: HOdbcStmt; AResult: TQueryResult; AColCount, AMaxRows: Integer): Boolean;
+var
+  LRC: Integer;
+  LRow: TArray<string>;
+  LText: PWideChar;
+  LFetched: Integer;
+begin
+  Result := False; { HasMore }
+  LFetched := 0;
+
+  while True do
+  begin
+    LRC := SCODBC_Step(AStmt);
+    if LRC = SCODBC_DONE then
+      Break;
+
+    if LRC <> SCODBC_ROW then
+    begin
+      AResult.ErrorMessage := SCODBC_GetErrorMessage(FDatabase.Handle);
+      AResult.SqlState := SafeGetSqlState;
+      Break;
+    end;
+
+    SetLength(LRow, AColCount);
+    for var I := 0 to AColCount - 1 do
+    begin
+      var LIsNull := SCODBC_ColumnIsNull(AStmt, I) <> 0;
+      var LIsBlob := False;
+      var LBlobPtr: Pointer := nil;
+      var LBlobSize := 0;
+      LText := nil;
+      if not LIsNull then
+      begin
+        LIsBlob := SCODBC_ColumnType(AStmt, I) = SCODBC_BLOB;
+        if LIsBlob then
+        begin
+          LBlobPtr := SCODBC_ColumnBlob(AStmt, I);
+          LBlobSize := SCODBC_ColumnBytes(AStmt, I);
+        end
+        else
+          LText := SCODBC_ColumnText(AStmt, I);
+      end;
+
+      { 페이징 커서 — rowid 메타 없음, SourceTable/RowKey 비움(기본값). }
+      TConnectionCommon.DecodeCell(AResult, LRow[I], I, LIsNull, LIsBlob, LBlobPtr, LBlobSize, LText);
+    end;
+    AResult.Rows.Add(LRow);
+
+    Inc(LFetched);
+    if (AMaxRows > 0) and (LFetched >= AMaxRows) then
+    begin
+      Result := True; { 아직 더 있을 수 있음 }
+      Break;
+    end;
+  end;
+end;
+
+function TOdbcConnection.QueryResultPaged(const ASQL: string; AMaxRows: Integer): TQueryResult;
+var
+  LRC: Integer;
+  LSW: TStopwatch;
+  LText: PWideChar;
+begin
+  CloseCursor;
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+
+  try
+    try
+      LRC := SCODBC_Prepare(FDatabase.Handle, PWideChar(ASQL), FCursorStmt);
+      if LRC <> SCODBC_OK then
+      begin
+        Result.ErrorMessage := SCODBC_GetErrorMessage(FDatabase.Handle);
+        Result.SqlState := SafeGetSqlState;
+        FCursorStmt := nil;
+        Exit;
+      end;
+
+      FCursorColCount := SCODBC_ColumnCount(FCursorStmt);
+      SetLength(FCursorCols, FCursorColCount);
+      for var I := 0 to FCursorColCount - 1 do
+      begin
+        LText := SCODBC_ColumnName(FCursorStmt, I);
+        if LText <> nil then
+          FCursorCols[I].Name := LText
+        else
+          FCursorCols[I].Name := Format('col%d', [I]);
+
+        LText := SCODBC_ColumnDeclType(FCursorStmt, I);
+        if LText <> nil then
+          FCursorCols[I].DeclType := LText
+        else
+          FCursorCols[I].DeclType := '';
+      end;
+
+      Result.Columns := FCursorCols;
+      Result.IsSelect := FCursorColCount > 0;
+
+      { raw 핸들 우회 경로 — DDL 이 페이징 API 로 들어와도 무효화 보장. }
+      if TConnectionCommon.IsDDLStatement(ASQL) then
+        FDatabase.InvalidateSchemaCache;
+
+      var LHasMore := FetchRows(FCursorStmt, Result, FCursorColCount, AMaxRows);
+      Result.HasMore := LHasMore;
+
+      if not LHasMore then
+      begin
+        SCODBC_Finalize(FCursorStmt);
+        FCursorStmt := nil;
+      end;
+
+      if Result.ErrorMessage = '' then
+      begin
+        Result.Success := True;
+        Result.Changes := SCODBC_AffectedRows(FDatabase.Handle);
+      end;
+    except
+      { 페치 중 예외 — 커서 finalize + 부분 결과 객체 해제 후 재전파. }
+      CloseCursor;
+      FreeAndNil(Result);
+      raise;
+    end;
+  finally
+    if Result <> nil then
+      Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+  end;
+end;
+
+function TOdbcConnection.FetchMore(AMaxRows: Integer): TQueryResult;
+var
+  LSW: TStopwatch;
+begin
+  Result := TQueryResult.Create;
+  if FCursorStmt = nil then
+  begin
+    Result.Success := True;
+    Result.HasMore := False;
+    Exit;
+  end;
+
+  LSW := TStopwatch.StartNew;
+  Result.Columns := FCursorCols;
+  Result.IsSelect := True;
+
+  try
+    var LHasMore := FetchRows(FCursorStmt, Result, FCursorColCount, AMaxRows);
+    Result.HasMore := LHasMore;
+    Result.Success := True;
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+
+    if not LHasMore then
+    begin
+      SCODBC_Finalize(FCursorStmt);
+      FCursorStmt := nil;
+    end;
+  except
+    { 페치 중 예외 — 커서 finalize + 부분 결과 객체 해제 후 재전파. }
+    CloseCursor;
+    FreeAndNil(Result);
+    raise;
+  end;
+end;
+
+procedure TOdbcConnection.CloseCursor;
+begin
+  if FCursorStmt <> nil then
+  begin
+    SCODBC_Finalize(FCursorStmt);
+    FCursorStmt := nil;
+  end;
+end;
+
+function TOdbcConnection.QueryMultiResult(const ASQL: string): TArray<TQueryResult>;
+begin
+  Result := TConnectionCommon.QueryMultiResult(Self, ASQL);
+end;
+
+procedure TOdbcConnection.BeginTransaction;
+begin
+  if SCODBC_Begin(FDatabase.Handle) <> SCODBC_OK then
+    raise EOdbcError.Create(SCODBC_ERROR, SCODBC_GetErrorMessage(FDatabase.Handle));
+
+  Inc(FTxDepth);   // 풀 dangling-tx 추적
+end;
+
+procedure TOdbcConnection.Commit;
+begin
+  if SCODBC_Commit(FDatabase.Handle) <> SCODBC_OK then
+    raise EOdbcError.Create(SCODBC_ERROR, SCODBC_GetErrorMessage(FDatabase.Handle));
+
+  if FTxDepth > 0 then
+    Dec(FTxDepth);
+end;
+
+procedure TOdbcConnection.Rollback;
+begin
+  if SCODBC_Rollback(FDatabase.Handle) <> SCODBC_OK then
+    raise EOdbcError.Create(SCODBC_ERROR, SCODBC_GetErrorMessage(FDatabase.Handle));
+
+  if FTxDepth > 0 then
+    Dec(FTxDepth);
+end;
+
+function TOdbcConnection.InTransaction: Boolean;
+begin
+  if (FDatabase = nil) or (FDatabase.Handle = nil) then
+    Exit(False);
+  Result := SCODBC_IsAutoCommit(FDatabase.Handle) = 0;
+end;
+
+function TOdbcConnection.DrainServerMessages: string;
+var
+  LBuf: array[0..16383] of WideChar;
+begin
+  Result := '';
+  if (FDatabase = nil) or (FDatabase.Handle = nil) then
+  begin
+    Exit;
+  end;
+
+  { sc_odbc.dll 가 SCODBC_DrainInfoMessages export 시 활성화. 미빌드 DLL 인 경우
+    delayed external 호출 실패를 try/except 로 보호. }
+  try
+    { 반환 길이(WideChar 수)를 받아 clamp 후 SetString — DLL 이 버퍼를 가득 채우고 종단
+      NUL 을 안 넣으면 'Result := LBuf'(NUL 스캔) 가 스택 배열 밖을 읽는다. PG 형제와 동일. }
+    var LLen := SCODBC_DrainInfoMessages(FDatabase.Handle, @LBuf[0], Length(LBuf));
+    if LLen > 0 then
+    begin
+      if LLen > Length(LBuf) then
+        LLen := Length(LBuf);
+      SetString(Result, PWideChar(@LBuf[0]), LLen);
+    end;
+  except
+    on E: Exception do
+    begin
+      Result := '';
+      ODS('[ODBC] DrainServerMessages skipped: %s', [E.Message]);
+    end;
+  end;
+end;
+
+{ MSSQL %%physloc%% 형식만 지원. InjectColumnAfterSelect 가 항상 %%physloc%% 을 부착
+  하므로 정상 경로에서는 항상 hex (0x...) 또는 정수. 비-physloc RowKey 는 호출 측
+  버그/외부 위·변조 → 매칭되지 않는 WHERE 로 안전 폴백. }
+function IsHexLiteral(const S: string): Boolean;
+begin
+  Result := (Length(S) >= 3) and (S[1] = '0') and ((S[2] = 'x') or (S[2] = 'X'));
+  if not Result then
+  begin
+    Exit;
+  end;
+
+  for var I := 3 to Length(S) do
+    if not CharInSet(S[I], ['0'..'9', 'a'..'f', 'A'..'F']) then
+      Exit(False);
+end;
+
+function BuildOdbcWhere(const ARowKey: string): string;
+var
+  LDummy: Int64;
+begin
+  { 보안 불변식: ARowKey 는 hex(0x..) 또는 10진 정수로 검증됐을 때만 SQL 에
+    직접 삽입한다. IsHexLiteral/TryStrToInt64 가 [0-9A-Fa-fxX] 외 문자를 모두
+    거부하므로 인젝션 불가 — 이 두 검증기를 약화시키면 안 된다.
+    검증 실패 시 1=0 으로 폴백(잘못된 RowKey → 빈 결과). }
+  if IsHexLiteral(ARowKey) or TryStrToInt64(ARowKey, LDummy) then
+    Result := Format('%%physloc%% = %s', [ARowKey])
+  else
+    Result := '1=0';
+end;
+
+function TOdbcConnection.ReadBlobChunk(const ATable, AColumn, ARowKey: string;
+  AOffset, ASize: Int64): TBytes;
+var
+  LSql: string;
+  LResult: TQueryResult;
+begin
+  { 진짜 청크 읽기 — MSSQL SUBSTRING(col, start, length) 는 1-based.
+    ASize=-1 또는 매우 큼이면 전체 — DATALENGTH 로 GetBlobSize 먼저 조회. }
+  Result := nil;
+  if (FDatabase = nil) or not FDatabase.Connected or (ARowKey = '') then
+    Exit;
+
+  if (ATable = '') or (AColumn = '') or (AOffset < 0) then
+    Exit;
+
+  var LRequested: Int64 := ASize;
+  if LRequested < 0 then
+    LRequested := MaxInt;  { 충분히 큰 값 — 결과는 dialect 가 자동 절단 }
+
+  { 식별자에 `]` 포함 시 `]]` 로 escape — defense in depth. }
+  LSql := Format(
+    'SELECT SUBSTRING([%s], %d, %d) FROM [%s] WHERE %s',
+    [StringReplace(AColumn, ']', ']]', [rfReplaceAll]), AOffset + 1, LRequested,
+     StringReplace(ATable, ']', ']]', [rfReplaceAll]),
+     BuildOdbcWhere(ARowKey)]);
+
+  { 내부 SELECT — BLOB lazy 주입 차단(재귀/빈 데이터 방지). }
+  FInternalQuery := True;
+  try
+    LResult := QueryResult(LSql);
+  finally
+    FInternalQuery := False;
+  end;
+
+  try
+    if (LResult = nil) or (LResult.BlobList.Count = 0) then
+      Exit;
+
+    Result := LResult.BlobList[0].Data;
+  finally
+    LResult.Free;
+  end;
+end;
+
+function TOdbcConnection.GetBlobSize(const ATable, AColumn, ARowKey: string): Int64;
+var
+  LSql: string;
+  LResult: TQueryResult;
+begin
+  Result := -1;
+  if (FDatabase = nil) or not FDatabase.Connected or (ARowKey = '') then
+    Exit;
+
+  if (ATable = '') or (AColumn = '') then
+    Exit;
+
+  LSql := Format('SELECT DATALENGTH([%s]) FROM [%s] WHERE %s',
+    [StringReplace(AColumn, ']', ']]', [rfReplaceAll]),
+     StringReplace(ATable, ']', ']]', [rfReplaceAll]),
+     BuildOdbcWhere(ARowKey)]);
+
+  { 내부 SELECT — BLOB lazy 주입 차단. }
+  FInternalQuery := True;
+  try
+    LResult := QueryResult(LSql);
+  finally
+    FInternalQuery := False;
+  end;
+
+  try
+    if (LResult <> nil) and (LResult.RowCount = 1) and (Length(LResult.Rows[0]) > 0) then
+      Result := StrToInt64Def(LResult.Rows[0][0], -1);
+  finally
+    LResult.Free;
+  end;
+end;
+
+{$ENDREGION}
+
+end.

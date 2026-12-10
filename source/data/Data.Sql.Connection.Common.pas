@@ -1,0 +1,500 @@
+﻿/// <summary>
+///   IDatabaseConnection 구현체 공통 헬퍼.
+///   4개 DB Connection(MySQL/PostgreSQL/Oracle/ODBC) 에서 동일한 패턴으로
+///   반복되던 로직을 추출. 각 Connection 은 이 헬퍼를 호출하여 중복 제거.
+///   (SQLite 는 ExecuteMulti 전용 유틸을 사용하므로 제외.)
+/// </summary>
+unit Data.Sql.Connection.Common;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Generics.Collections,
+  Data.Sql.Provider,
+  Data.Sql.QueryResult;
+{$ENDREGION}
+
+type
+  /// <summary>DB 연결 구현체에서 공통으로 쓰는 다중 SQL 실행, 파라미터 치환·바인딩, SAVEPOINT 이름 검증, DDL 판별, 결과 셀 디코딩을 제공한다.</summary>
+  TConnectionCommon = class
+  public
+    /// <summary>
+    ///   세미콜론 분리 다중 SQL을 순차 실행하여 결과 배열 반환.
+    ///   실패 시 중단. AConnection 의 QueryResult 를 내부에서 호출.
+    /// </summary>
+    class function QueryMultiResult(const AConn: IDatabaseConnection; const ASQL: string): TArray<TQueryResult>; static;
+
+    /// <summary>
+    ///   :name → ? 치환. 단순 string.Replace 와 달리 식별자 경계를 인식하므로
+    ///   'http://example.com:name' 같은 SQL 리터럴 안의 :name 은 건드리지 않는다.
+    ///   문자열 리터럴 (' 또는 ") 안은 스킵, 라인 주석/블록 주석도 스킵.
+    /// </summary>
+    class function ReplaceNamedParams(const ASQL: string; const AParams: TArray<TParamValue>): string; overload; static;
+    /// <summary>
+    ///   위와 동일하나 placeholder 가 ParamIndex(1-base) 에 따라 동적.
+    ///   PG `$1`, Oracle `:1` 등.
+    /// </summary>
+    class function ReplaceNamedParams(const ASQL: string; const AParams: TArray<TParamValue>; const APlaceholder: TFunc<Integer, string>): string; overload; static;
+    /// <summary>
+    ///   `?` positional placeholder 전용. `?` 는 인덱스가 없으므로 바인딩 순서가
+    ///   SQL 출현 순서와 정확히 일치해야 한다. AOrdered 에 SQL 에 나타난 순서대로
+    ///   (중복/미사용 반영) 파라미터를 채워 반환하므로, 호출 측은 AOrdered 를 1:1 바인딩한다.
+    /// </summary>
+    class function ReplaceNamedParams(const ASQL: string; const AParams: TArray<TParamValue>; out AOrdered: TArray<TParamValue>): string; overload; static;
+    /// <summary>
+    ///   SAVEPOINT 이름 안전 인용 — [A-Za-z0-9_] 만 허용. 다른 문자는 거부 (예외).
+    ///   SAVEPOINT 표준 식별자는 dialect 별 예약어 회피를 위해 그대로 노출.
+    /// </summary>
+    class function QuoteSavepointName(const AName: string): string; static;
+    /// <summary>
+    ///   SQL 본문이 DDL(스키마 변경) 인지 판정. 주석/문자열 리터럴 스킵 후
+    ///   첫 토큰이 CREATE/DROP/ALTER/RENAME/TRUNCATE 면 True.
+    /// </summary>
+    class function IsDDLStatement(const ASQL: string): Boolean; static;
+
+    /// <summary>
+    ///   서버 엔진(PG/MySQL/ODBC/Oracle)의 행 페치에서 단일 셀을 디코딩합니다.
+    ///   호출자는 이미 (isNull, isBlob, blobPtr, blobSize, text) 를 엔진 API 로
+    ///   읽어 둔 상태로 넘긴다 — 엔진별 SCxx_BLOB 상수 차이는 AIsBlob 불리언으로 흡수.
+    ///   동작: NULL → SC_NULL_MARKER, BLOB → '(BLOB n)' 셀 + TSqlBlobData 등록
+    ///   (BLOB_EAGER_LIMIT 이하만 Data 복사), 그 외 → 텍스트.
+    ///   비페이징 경로는 ASourceTable/ASourceColumn/ARowKey 를 채워 lazy 조회를
+    ///   가능하게 하고, 페이징 커서 경로는 rowid 메타가 없어 셋 다 비운다 — 기본값이
+    ///   빈 문자열이라 페이징 호출자는 인자를 생략하면 된다.
+    /// </summary>
+    /// <param name="AResult">
+    ///   셀이 속한 결과 — BlobList 추가와 Rows.Count(=행 인덱스) 참조
+    /// </param>
+    /// <param name="ACell">
+    ///   디코딩 결과를 받을 셀 문자열 (var)
+    /// </param>
+    /// <param name="AColIndex">
+    ///   현재 컬럼 인덱스
+    /// </param>
+    /// <param name="AIsNull">
+    ///   셀이 NULL 인지
+    /// </param>
+    /// <param name="AIsBlob">
+    ///   셀이 BLOB 타입인지 (엔진 SCxx_BLOB 비교 결과)
+    /// </param>
+    /// <param name="ABlobPtr">
+    ///   BLOB 데이터 포인터 (AIsBlob 시)
+    /// </param>
+    /// <param name="ABlobSize">
+    ///   BLOB 바이트 수 (AIsBlob 시)
+    /// </param>
+    /// <param name="ATextPtr">
+    ///   텍스트 포인터 (NULL/BLOB 가 아닐 때)
+    /// </param>
+    /// <param name="ASourceTable">
+    ///   lazy 조회용 원본 테이블 (페이징은 생략)
+    /// </param>
+    /// <param name="ASourceColumn">
+    ///   lazy 조회용 원본 컬럼 (페이징은 생략)
+    /// </param>
+    /// <param name="ARowKey">
+    ///   lazy 조회용 행 키 (페이징은 생략)
+    /// </param>
+    class procedure DecodeCell(AResult: TQueryResult; var ACell: string;
+      AColIndex: Integer; AIsNull, AIsBlob: Boolean;
+      ABlobPtr: Pointer; ABlobSize: Integer; ATextPtr: PWideChar;
+      const ASourceTable: string = ''; const ASourceColumn: string = '';
+      const ARowKey: string = ''); static;
+
+    /// <summary>
+    ///   파라미터 배열을 엔진 bind API 로 일괄 바인딩합니다.
+    ///   PG/MySQL/ODBC/Oracle 의 `case Kind of` 디스패치가 동일하므로 추출 —
+    ///   각 엔진은 SCxx_Bind* 를 감싼 5개 콜백을 넘긴다.
+    ///   Kind 매핑: pkNull→ABindNull, pkInteger/pkBoolean→ABindInt64(IntValue),
+    ///   pkFloat→ABindFloat, pkBlob→(BlobData 있으면 ABindBlob, 없으면 ABindNull),
+    ///   pkDateTime/pkText→ABindText(Value). 1-base placeholder 인덱스.
+    /// </summary>
+    /// <param name="AParams">
+    ///   바인딩할 파라미터 (배열 순서 = placeholder 순서)
+    /// </param>
+    /// <param name="ABindNull">
+    ///   NULL 바인딩 콜백 — 인자는 1-base 인덱스
+    /// </param>
+    /// <param name="ABindInt64">
+    ///   Int64 바인딩 콜백
+    /// </param>
+    /// <param name="ABindFloat">
+    ///   Double 바인딩 콜백
+    /// </param>
+    /// <param name="ABindBlob">
+    ///   BLOB 바인딩 콜백 — 인덱스 + 데이터
+    /// </param>
+    /// <param name="ABindText">
+    ///   텍스트 바인딩 콜백
+    /// </param>
+    class procedure BindParams(const AParams: TArray<TParamValue>;
+      const ABindNull: TProc<Integer>;
+      const ABindInt64: TProc<Integer, Int64>;
+      const ABindFloat: TProc<Integer, Double>;
+      const ABindBlob: TProc<Integer, TBytes>;
+      const ABindText: TProc<Integer, string>); static;
+  end;
+
+/// <summary>SAVEPOINT 이름이 비어 있거나 영문자, 숫자, 밑줄 이외의 문자가 있으면 예외를 발생시키고, 유효하면 입력을 그대로 반환한다.</summary>
+function QuoteSavepointName(const AName: string): string;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.Utils,
+  Data.Sql.BlobLazy;
+{$ENDREGION}
+
+{$REGION 'TConnectionCommon'}
+class function TConnectionCommon.QueryMultiResult(const AConn: IDatabaseConnection; const ASQL: string): TArray<TQueryResult>;
+begin
+  var LResults := TList<TQueryResult>.Create;
+  try
+    try
+      var LStmts := SplitSQLStatements(ASQL);
+
+      for var I := 0 to High(LStmts) do
+      begin
+        var LLine := LStmts[I];
+        if LLine = '' then
+          Continue;
+
+        var LResult := AConn.QueryResult(LLine);
+        LResults.Add(LResult);
+
+        if not LResult.Success then
+          Break;
+      end;
+
+      Result := LResults.ToArray;
+    except
+      { QueryResult 가 예외를 던지면 호출자는 결과 배열을 받지 못한다 —
+        이미 누적된 결과 객체를 해제 후 재전파해 누수를 막는다. }
+      for var R in LResults do
+        R.Free;
+      raise;
+    end;
+  finally
+    LResults.Free;
+  end;
+end;
+
+class function TConnectionCommon.ReplaceNamedParams(const ASQL: string; const AParams: TArray<TParamValue>): string;
+begin
+  Result := ReplaceNamedParams(ASQL, AParams,
+    function(AIdx: Integer): string
+    begin
+      Result := '?';
+    end
+  );
+end;
+
+class function TConnectionCommon.ReplaceNamedParams(const ASQL: string; const AParams: TArray<TParamValue>; out AOrdered: TArray<TParamValue>): string;
+var
+  LOrdered: TList<TParamValue>;
+begin
+  LOrdered := TList<TParamValue>.Create;
+  try
+    Result := ReplaceNamedParams(ASQL, AParams,
+      function(AIdx: Integer): string
+      begin
+        { AIdx 는 매칭된 AParams 의 1-base 인덱스 — `?` 출현마다 그 값을
+          순서대로 누적. 미사용 파라미터는 누락, 중복 사용은 중복 추가된다. }
+        LOrdered.Add(AParams[AIdx - 1]);
+        Result := '?';
+      end);
+    AOrdered := LOrdered.ToArray;
+  finally
+    LOrdered.Free;
+  end;
+end;
+
+class function TConnectionCommon.ReplaceNamedParams(const ASQL: string; const AParams: TArray<TParamValue>; const APlaceholder: TFunc<Integer, string>): string;
+var
+  LSB: TStringBuilder;
+  LLen, I, J, K: Integer;
+  LCh, LQuote: Char;
+  LName: string;
+  LFoundIdx: Integer;
+begin
+  LSB := TStringBuilder.Create(Length(ASQL));
+  try
+    I := 1;
+    LLen := Length(ASQL);
+    while I <= LLen do
+    begin
+      LCh := ASQL[I];
+
+      { 라인 주석 -- ... 줄끝 }
+      if (LCh = '-') and (I + 1 <= LLen) and (ASQL[I + 1] = '-') then
+      begin
+        while (I <= LLen) and (ASQL[I] <> #10) and (ASQL[I] <> #13) do
+        begin
+          LSB.Append(ASQL[I]);
+          Inc(I);
+        end;
+        Continue;
+      end;
+
+      { 블록 주석 /* ... */ }
+      if (LCh = '/') and (I + 1 <= LLen) and (ASQL[I + 1] = '*') then
+      begin
+        LSB.Append(LCh); Inc(I);
+        LSB.Append(ASQL[I]); Inc(I);
+        while I <= LLen do
+        begin
+          if (ASQL[I] = '*') and (I + 1 <= LLen) and (ASQL[I + 1] = '/') then
+          begin
+            LSB.Append('*/');
+            Inc(I, 2);
+            Break;
+          end;
+          LSB.Append(ASQL[I]);
+          Inc(I);
+        end;
+        Continue;
+      end;
+
+      { 문자열 리터럴 ' 또는 " — 닫힘 따옴표까지 그대로 }
+      if (LCh = '''') or (LCh = '"') then
+      begin
+        LQuote := LCh;
+        LSB.Append(LCh); Inc(I);
+        while I <= LLen do
+        begin
+          LSB.Append(ASQL[I]);
+          { '' 이중 따옴표는 escape — 그대로 두 글자 모두 통과 }
+          if (ASQL[I] = LQuote) and (I + 1 <= LLen) and (ASQL[I + 1] = LQuote) then
+          begin
+            Inc(I);
+            LSB.Append(ASQL[I]);
+            Inc(I);
+            Continue;
+          end;
+
+          if ASQL[I] = LQuote then
+          begin
+            Inc(I);
+            Break;
+          end;
+
+          Inc(I);
+        end;
+        Continue;
+      end;
+
+      { :name 후보 — 직전 문자가 식별자/숫자/':' 면 스킵 (예: a:name 같은 시퀀스,
+        PG 캐스트 x::text 의 두 번째 ':'). 직후가 영문/_ 면 파라미터로 인식. }
+      if LCh = ':' then
+      begin
+        if ((I = 1) or not CharInSet(ASQL[I - 1], ['A'..'Z', 'a'..'z', '0'..'9', '_', ':']))
+          and (I + 1 <= LLen) and CharInSet(ASQL[I + 1], ['A'..'Z', 'a'..'z', '_']) then
+        begin
+          J := I + 1;
+          while (J <= LLen) and CharInSet(ASQL[J], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+            Inc(J);
+
+          LName := Copy(ASQL, I + 1, J - I - 1);
+          LFoundIdx := -1;
+          for K := 0 to High(AParams) do
+            if SameText(AParams[K].Name, LName) then
+            begin
+              LFoundIdx := K;
+              Break;
+            end;
+
+          if LFoundIdx >= 0 then
+          begin
+            LSB.Append(APlaceholder(LFoundIdx + 1));
+            I := J;
+            Continue;
+          end;
+        end;
+      end;
+
+      LSB.Append(LCh);
+      Inc(I);
+    end;
+    Result := LSB.ToString;
+  finally
+    LSB.Free;
+  end;
+end;
+
+class function TConnectionCommon.QuoteSavepointName(const AName: string): string;
+begin
+  if AName = '' then
+    raise Exception.Create('Savepoint name cannot be empty');
+
+  for var I := 1 to Length(AName) do
+    if not CharInSet(AName[I], ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
+      raise Exception.CreateFmt('Invalid savepoint name "%s" — only [A-Za-z0-9_] allowed', [AName]);
+
+  Result := AName;
+end;
+
+function QuoteSavepointName(const AName: string): string;
+begin
+  Result := TConnectionCommon.QuoteSavepointName(AName);
+end;
+
+class function TConnectionCommon.IsDDLStatement(const ASQL: string): Boolean;
+const
+  CDDLKeywords: array[0..4] of string =
+    ('CREATE', 'DROP', 'ALTER', 'RENAME', 'TRUNCATE');
+var
+  I, LLen: Integer;
+  LCh: Char;
+  LToken: string;
+  LK: string;
+begin
+  Result := False;
+
+  LLen := Length(ASQL);
+  I := 1;
+  { 선행 공백/주석/문자열 리터럴 스킵 후 첫 식별자 토큰 추출. }
+  while I <= LLen do
+  begin
+    LCh := ASQL[I];
+    if CharInSet(LCh, [#9, #10, #13, ' ']) then
+    begin
+      Inc(I);
+      Continue;
+    end;
+
+    { 라인 주석 }
+    if (LCh = '-') and (I + 1 <= LLen) and (ASQL[I + 1] = '-') then
+    begin
+      while (I <= LLen) and (ASQL[I] <> #10) and (ASQL[I] <> #13) do
+      begin
+        Inc(I);
+      end;
+
+      Continue;
+    end;
+
+    { 블록 주석 }
+    if (LCh = '/') and (I + 1 <= LLen) and (ASQL[I + 1] = '*') then
+    begin
+      Inc(I, 2);
+      while I <= LLen do
+      begin
+        if (ASQL[I] = '*') and (I + 1 <= LLen) and (ASQL[I + 1] = '/') then
+        begin
+          Inc(I, 2);
+          Break;
+        end;
+        Inc(I);
+      end;
+      Continue;
+    end;
+
+    { 문자열 — DDL 시작 토큰일 수 없음, 즉시 False }
+    if (LCh = '''') or (LCh = '"') then
+      Exit(False);
+    Break;
+  end;
+
+  if I > LLen then
+    Exit;
+
+  { 식별자 토큰 추출 }
+  LToken := '';
+  while (I <= LLen) and CharInSet(ASQL[I], ['A'..'Z', 'a'..'z']) do
+  begin
+    LToken := LToken + ASQL[I];
+    Inc(I);
+  end;
+
+  if LToken = '' then
+    Exit;
+
+  for LK in CDDLKeywords do
+    if SameText(LToken, LK) then
+      Exit(True);
+  { COMMENT ON, GRANT/REVOKE 도 스키마 변경으로 분류. }
+  Result := SameText(LToken, 'COMMENT') or SameText(LToken, 'GRANT') or
+            SameText(LToken, 'REVOKE');
+end;
+
+class procedure TConnectionCommon.DecodeCell(AResult: TQueryResult;
+  var ACell: string; AColIndex: Integer; AIsNull, AIsBlob: Boolean;
+  ABlobPtr: Pointer; ABlobSize: Integer; ATextPtr: PWideChar;
+  const ASourceTable, ASourceColumn, ARowKey: string);
+var
+  LBlob: TSqlBlobData;
+begin
+  if AIsNull then
+  begin
+    ACell := SC_NULL_MARKER;
+    Exit;
+  end;
+
+  if AIsBlob then
+  begin
+    if (ABlobPtr <> nil) and (ABlobSize > 0) then
+    begin
+      ACell := Format('(BLOB %s)', [FormatHumanBytes(ABlobSize)]);
+      LBlob := Default(TSqlBlobData);
+      LBlob.Row := AResult.Rows.Count;
+      LBlob.Col := AColIndex;
+      LBlob.Size := ABlobSize;
+      LBlob.SourceTable := ASourceTable;
+      LBlob.SourceColumn := ASourceColumn;
+      LBlob.RowKey := ARowKey;
+      if ABlobSize <= BLOB_EAGER_LIMIT then
+      begin
+        SetLength(LBlob.Data, ABlobSize);
+        Move(ABlobPtr^, LBlob.Data[0], ABlobSize);
+      end;
+      { 임계값 초과 — Data 빈 채로. 페이징 커서엔 rowid 메타가 없어 lazy 조회는
+        불가하지만, 무제한 Move 로 인한 OOM/크래시를 차단한다. }
+      AResult.BlobList.Add(LBlob);
+    end
+    else
+      ACell := '(BLOB)';
+    Exit;
+  end;
+
+  { 일반 텍스트 셀. }
+  if ATextPtr <> nil then
+    ACell := ATextPtr
+  else
+    ACell := '';
+end;
+
+class procedure TConnectionCommon.BindParams(
+  const AParams: TArray<TParamValue>;
+  const ABindNull: TProc<Integer>;
+  const ABindInt64: TProc<Integer, Int64>;
+  const ABindFloat: TProc<Integer, Double>;
+  const ABindBlob: TProc<Integer, TBytes>;
+  const ABindText: TProc<Integer, string>);
+begin
+  { Kind 별 디스패치 — 1-base placeholder 인덱스. }
+  for var I := 0 to High(AParams) do
+  begin
+    case AParams[I].Kind of
+      pkNull:
+        ABindNull(I + 1);
+      pkInteger, pkBoolean:
+        ABindInt64(I + 1, AParams[I].IntValue);
+      pkFloat:
+        ABindFloat(I + 1, AParams[I].FloatValue);
+      pkBlob:
+        if Length(AParams[I].BlobData) > 0 then
+          ABindBlob(I + 1, AParams[I].BlobData)
+        else
+          ABindNull(I + 1);
+      pkDateTime, pkText:
+        ABindText(I + 1, AParams[I].Value);
+    end;
+  end;
+end;
+
+{$ENDREGION}
+
+end.

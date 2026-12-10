@@ -30,6 +30,11 @@ PACKAGES = [
     ('dbrtl', 'source/rtl/dbrtl.fpk', 'Data.DBReg', [
         ('Data Access', [('Data.DB', 'TDataSource', 'DataSource')]),
     ]),
+    # Delphi's BDE page order (Table, Query, Database), on Data Access with TDataSource
+    ('dbsql', 'source/data/dbsql.fpk', 'Data.SqlReg', [
+        ('Data Access', [('Data.Sql.Components', 'TTable', 'Table'), ('Data.Sql.Components', 'TQuery', 'Query'),
+                         ('Data.Sql.Components', 'TDatabase', 'Database')]),
+    ]),
     ('vclctrls', 'source/vcl/vclctrls.fpk', 'Vcl.ControlsReg', [
         ('Standard', [('Vcl.Bar', 'TMenuBar', 'MenuBar'), ('Vcl.Bar', 'TPopupMenu', 'PopupMenu'),
                       ('Vcl.Edit', 'TEdit', 'Edit'), ('Vcl.Memo', 'TMemo', 'Memo'), ('Vcl.Buttons', 'TButton', 'Button'),
@@ -134,6 +139,12 @@ DESCRIPTIONS = {
     'TTimer': ('정해진 간격마다 OnTimer 를 실행합니다.', 'Runs OnTimer at an interval.'),
     # dbrtl
     'TDataSource': ('데이터셋과 데이터 컨트롤을 잇습니다.', 'Connects a dataset to data-aware controls.'),
+    # dbsql
+    'TDatabase': ('데이터베이스 하나에 연결합니다. Driver 로 SQLite, PostgreSQL, MySQL, Oracle, SQL Server, ODBC 를 고릅니다.',
+                  'Connects to a database; Driver picks SQLite, PostgreSQL, MySQL, Oracle, SQL Server or ODBC.'),
+    'TQuery': ('SQL 로 조회하거나 실행합니다.', 'Runs SQL: a query to open or a statement to execute.'),
+    'TTable': ('테이블 하나를 통째로 엽니다. 편집하면 그 테이블에 반영됩니다.',
+               'Opens a whole table; edits are written back to it.'),
     # vclctrls
     'TMenuBar': ('폼의 주 메뉴 막대입니다.', "The form's main menu bar."),
     'TPopupMenu': ('오른쪽 단추로 여는 문맥 메뉴입니다.', 'A context menu, opened with the right mouse button.'),

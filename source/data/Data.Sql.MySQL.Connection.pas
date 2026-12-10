@@ -1,0 +1,1044 @@
+﻿/// <summary>
+///   MySQL IDatabaseConnection 구현. TMySQLDatabase를 래핑합니다.
+/// </summary>
+unit Data.Sql.MySQL.Connection;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.Diagnostics,
+  System.Generics.Collections,
+  Data.Sql.Provider,
+  Data.Sql.QueryResult,
+  Data.Sql.Connection.Base,
+  Data.Sql.MySQL.Api,
+  Data.Sql.MySQL.Database,
+  Data.Sql.MySQL.Types;
+{$ENDREGION}
+
+type
+  /// <summary>
+  ///   MySQL IQueryResult 구현 (간이 쿼리용)
+  /// </summary>
+  TMySQLQueryResult = class(TBaseQueryResult)
+  end;
+
+  /// <summary>
+  ///   MySQL IDatabaseConnection 구현
+  /// </summary>
+  TMySQLConnection = class(TBaseConnection, IDatabaseConnection, IDbDetachable)
+  private
+    FDatabase: TMySQLDatabase;
+    FOwnsDatabase: Boolean;
+    { 페이징 커서 }
+    FCursorStmt: HMySQLStmt;
+    FCursorCols: TArray<TResultColumn>;
+    FCursorColCount: Integer;
+    { BLOB Lazy 인프라 — MySQL 는 pseudo-rowid 없어 PK 컬럼 자동 발견. }
+    { 테이블명 → 단일 정수 PK 컬럼명 ('' = 없음/복합).
+      **Thread-safety 전제 — FInternalQuery 와 동일**: TDictionary 는 동시 쓰기에
+      안전하지 않으므로 FPKCache 의 TryGetValue/AddOrSetValue 도 dual-connection
+      (connection-per-thread) 정책 하에서만 안전. 단일 인스턴스 동시 공유 시
+      TryGetValue/AddOrSetValue race 로 내부 자료구조 손상(AV/무한루프) 가능.
+      호출 측 정책으로 회피하며 lock 추가는 의도적으로 보류. }
+    FPKCache: TDictionary<string, string>;
+    /// <summary>
+    ///   information_schema 재귀 호출 차단 플래그.
+    ///   **Thread-safety 전제 — C2 리뷰 명시**: TMySQLConnection 인스턴스는
+    ///   dual-connection 패턴 (Primary=UI / Meta=메타데이터 조회) 으로 스레드별 분리
+    ///   운영. 단일 인스턴스 동시 공유 시 이 Boolean 의 race 로 워커의 정상
+    ///   information_schema 쿼리가 Lazy 분기에 빠질 수 있음. 호출 측 정책으로
+    ///   회피하며 lock 추가는 의도적으로 보류 (단일 connection-per-thread 보장 시
+    ///   오버헤드 0). 위반 시 침묵 실패 — 진단은 BlobList 의 SourceTable 빈 값.
+    /// </summary>
+    FInternalQuery: Boolean;
+
+    class function EscapeLiteral(const AValue: string): string; static;
+    function FetchRows(AStmt: HMySQLStmt; AResult: TQueryResult; AColCount, AMaxRows: Integer): Boolean;
+    function ResolveSinglePK(const ATable: string): string;
+  protected
+    { TBaseConnection 훅 — 타입이 있는 FDatabase 위임. }
+    function  DoDatabaseConnected: Boolean; override;
+    procedure DoDatabaseExecute(const ASQL: string); override;
+    procedure DoDatabaseClose; override;
+    procedure DoDatabaseInterrupt; override;
+    { MySQL 은 START TRANSACTION 으로 트랜잭션 시작. }
+    function  BeginTransactionSQL: string; override;
+    { InTransaction 은 베이스(FTxDepth>0)를 그대로 사용한다. MySQL 의 START
+      TRANSACTION 은 세션 @@autocommit 을 0 으로 바꾸지 않으므로 SCMY_IsAutoCommit
+      은 트랜잭션 중에도 항상 1(autocommit)을 반환 → 과거 override 는 InTransaction
+      이 항상 False 가 되어 풀 반납 시 미커밋 트랜잭션이 누출됐다. 베이스는
+      BeginTransaction/Commit/Rollback 이 FTxDepth 를 정확히 증감하므로 신뢰 가능. }
+  public
+    constructor Create(ADatabase: TMySQLDatabase; AOwnsDatabase: Boolean = False);
+    destructor Destroy; override;
+    /// <summary>프로바이더가 데이터베이스를 해제하기 직전 — 커서를 닫고 데이터베이스 참조를 끊는다.</summary>
+    procedure DetachDatabase;
+
+    /// <summary>열린 스트리밍 커서를 닫고 문장 핸들을 해제합니다.</summary>
+    procedure CloseCursor; override;
+    /// <summary>직전 SQL 문의 진단 메시지를 SHOW WARNINGS로 조회합니다.</summary>
+    /// <returns>수준, 코드, 메시지는 탭으로, 진단 항목은 줄바꿈으로 구분합니다.</returns>
+    /// <remarks>주의: 조회 전에 열린 스트리밍 커서를 닫으므로 남은 행을 이어서 읽을 수 없습니다.</remarks>
+    function  DrainServerMessages: string;
+    /// <summary>열린 스트리밍 커서에서 다음 행을 가져옵니다.</summary>
+    /// <param name="AMaxRows">가져올 최대 행 수입니다. 0 이하면 남은 행을 모두 가져옵니다.</param>
+    /// <returns>열린 커서가 없으면 빈 성공 결과를 반환합니다.</returns>
+    function  FetchMore(AMaxRows: Integer): TQueryResult;
+    /// <summary>단일 컬럼 기본 키 값으로 지정한 행의 BLOB 길이를 바이트로 조회합니다.</summary>
+    /// <returns>길이를 구할 수 없으면 -1을 반환합니다.</returns>
+    function  GetBlobSize(const ATable, AColumn, ARowKey: string): Int64;
+    /// <summary>내부 MySQL 데이터베이스 객체의 연결 URI를 반환합니다.</summary>
+    function  GetFilePath: string;
+    /// <summary>SQL을 실행하고 열 정보, 문자열로 읽은 행 데이터, 실행 상태를 IQueryResult로 반환합니다.</summary>
+    function  Query(const ASQL: string): IQueryResult;
+    /// <summary>SQL 결과의 첫 행 첫 열을 64비트 정수로 반환합니다.</summary>
+    /// <remarks>주의: SQL 준비나 실행에 실패해도 첫 행이 없을 때와 같은 0을 반환합니다.</remarks>
+    function  QueryInt(const ASQL: string): Int64;
+    /// <summary>SQL을 실행하고 열 정보, 행 데이터, BLOB 정보를 TQueryResult로 반환합니다.</summary>
+    function  QueryResult(const ASQL: string): TQueryResult; overload;
+    /// <summary>이름으로 지정한 매개변수를 바인딩해 SQL을 실행하고 열 정보와 문자열로 읽은 행 데이터를 반환합니다.</summary>
+    function  QueryResult(const ASQL: string; const AParams: TArray<TParamValue>): TQueryResult; overload; override;
+    /// <summary>기존 커서를 닫고 SQL을 실행한 뒤 첫 페이지를 읽으며, 행 수 제한에 도달하면 커서를 유지합니다.</summary>
+    /// <param name="AMaxRows">가져올 최대 행 수입니다. 0 이하면 모든 행을 가져옵니다.</param>
+    /// <remarks>행 수 제한에 도달하면 다음 행의 존재를 확인하기 전에 HasMore가 True로 설정됩니다.</remarks>
+    function  QueryResultPaged(const ASQL: string; AMaxRows: Integer): TQueryResult;
+    /// <summary>SQL 결과의 첫 행 첫 열을 문자열로 반환합니다.</summary>
+    /// <remarks>주의: SQL 준비나 실행에 실패해도 첫 행이 없을 때와 같은 빈 문자열을 반환합니다.</remarks>
+    function  QueryStr(const ASQL: string): string;
+    /// <summary>SQL을 문장별로 나누어 순서대로 실행하고, 첫 실패 결과까지 배열에 담아 반환합니다.</summary>
+    function  QueryMultiResult(const ASQL: string): TArray<TQueryResult>;
+    /// <summary>단일 컬럼 기본 키 값으로 지정한 행의 BLOB에서 일부 바이트를 읽습니다.</summary>
+    /// <param name="AOffset">0부터 시작하는 바이트 오프셋입니다.</param>
+    /// <param name="ASize">읽을 최대 바이트 수입니다. 음수이면 MaxInt 바이트를 요청합니다.</param>
+    function  ReadBlobChunk(const ATable, AColumn, ARowKey: string; AOffset, ASize: Int64): TBytes;
+
+    /// <summary>
+    ///   내부 MySQL database 객체 (엔진 고유 기능용)
+    /// </summary>
+    property Database: TMySQLDatabase read FDatabase;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.Math,
+  Data.Sql.BlobLazy,
+  Data.Sql.Connection.Common,
+  System.Log,
+  System.Utils;
+{$ENDREGION}
+
+{$REGION 'TMySQLConnection'}
+constructor TMySQLConnection.Create(ADatabase: TMySQLDatabase; AOwnsDatabase: Boolean);
+begin
+  inherited Create;
+
+  FDatabase := ADatabase;
+  FOwnsDatabase := AOwnsDatabase;
+  FPKCache := TDictionary<string, string>.Create;
+
+  { 페이징 커서 finalize 콜백 등록 — Database.Close/Destroy 가 네이티브 핸들을
+    닫기 전에 CloseCursor 를 호출하도록 해 stale-handle finalize(UAF)를 막는다.
+    Provider.Close/재연결 Open 이 Connection.CloseCursor 를 우회하는 경로를 덮는다. }
+  if FDatabase <> nil then
+    FDatabase.RegisterCursorCloser(CloseCursor);
+end;
+
+procedure TMySQLConnection.DetachDatabase;
+begin
+  if FDatabase <> nil then
+  begin
+    FDatabase.UnregisterCursorCloser(CloseCursor);
+  end;
+
+  CloseCursor;
+  if not FOwnsDatabase then
+  begin
+    FDatabase := nil;
+  end;
+end;
+
+destructor TMySQLConnection.Destroy;
+begin
+  { Database 보다 먼저 소멸할 수 있으므로(비소유 케이스) 등록 콜백을 먼저 해제해
+    dangling method pointer 를 막은 뒤 자체 커서를 정리한다. }
+  if FDatabase <> nil then
+    FDatabase.UnregisterCursorCloser(CloseCursor);
+
+  CloseCursor;
+  FPKCache.Free;
+  if FOwnsDatabase then
+    FDatabase.Free;
+
+  inherited;
+end;
+
+class function TMySQLConnection.EscapeLiteral(const AValue: string): string;
+begin
+  { MySQL 문자열 리터럴 값 이스케이프 — 감싸는 따옴표는 포함하지 않는다.
+    기본 모드(NO_BACKSLASH_ESCAPES 미설정)는 백슬래시가 이스케이프 문자이므로
+    백슬래시를 먼저 이중화한 뒤 작은따옴표를 이중화해야, 값이 '\' 로 끝나도
+    닫는 따옴표가 무력화되지 않는다(순서 중요). }
+  Result := AValue.Replace('\', '\\').Replace('''', '''''');
+end;
+
+function TMySQLConnection.ResolveSinglePK(const ATable: string): string;
+begin
+  Result := '';
+  if FPKCache.TryGetValue(ATable, Result) then
+    Exit;
+
+  { 재귀 차단 }
+  if FInternalQuery then
+    Exit;
+
+  var LLookupOK := False;
+  FInternalQuery := True;
+  try
+    { 단일 컬럼 PK 만 — 복합 PK 는 ARowKey 단일 문자열로 식별 불가. }
+    var LSql := Format(
+      'SELECT column_name FROM information_schema.key_column_usage ' +
+      'WHERE table_schema = DATABASE() AND table_name = ''%s'' ' +
+      'AND constraint_name = ''PRIMARY''',
+      [EscapeLiteral(ATable)]);
+
+    var LRes := QueryResult(LSql);
+    try
+      if (LRes <> nil) and LRes.Success then
+      begin
+        LLookupOK := True;
+        if (LRes.RowCount = 1) and (Length(LRes.Rows[0]) > 0) then
+          Result := LRes.Rows[0][0];
+      end;
+    finally
+      LRes.Free;
+    end;
+  finally
+    FInternalQuery := False;
+  end;
+
+  { 조회가 실제로 성공했을 때만 캐싱 — 서버 busy/lock 같은 transient 실패의
+    빈 결과('')를 영구 캐싱하면 그 테이블의 BLOB lazy 로드가 영구히 꺼진다. }
+  if LLookupOK then
+    FPKCache.AddOrSetValue(ATable, Result);
+end;
+
+function TMySQLConnection.DoDatabaseConnected: Boolean;
+begin
+  Result := (FDatabase <> nil) and FDatabase.Connected;
+end;
+
+procedure TMySQLConnection.DoDatabaseExecute(const ASQL: string);
+begin
+  FDatabase.Execute(ASQL);
+end;
+
+procedure TMySQLConnection.DoDatabaseClose;
+begin
+  if FDatabase <> nil then
+    FDatabase.Close;
+end;
+
+procedure TMySQLConnection.DoDatabaseInterrupt;
+begin
+  if (FDatabase <> nil) and FDatabase.Connected then
+    FDatabase.Interrupt;
+end;
+
+function TMySQLConnection.BeginTransactionSQL: string;
+begin
+  Result := 'START TRANSACTION';
+end;
+
+function TMySQLConnection.GetFilePath: string;
+begin
+  if FDatabase <> nil then
+    Result := FDatabase.ConnectionURI
+  else
+    Result := '';
+end;
+
+function TMySQLConnection.Query(const ASQL: string): IQueryResult;
+var
+  LResult: TMySQLQueryResult;
+  LStmt: HMySQLStmt;
+  LRC, LColCount: Integer;
+  LSW: TStopwatch;
+begin
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 — CR_COMMANDS_OUT_OF_SYNC 방지 }
+  LResult := TMySQLQueryResult.Create;
+  Result := LResult;
+  LSW := TStopwatch.StartNew;
+
+  LRC := SCMY_Prepare(FDatabase.Handle, PWideChar(ASQL), LStmt);
+  if LRC <> SCMY_OK then
+  begin
+    LResult.FSuccess := False;
+    LResult.FErrorMessage := string(SCMY_GetErrorMessage(FDatabase.Handle));
+    LResult.FErrorCode := SCMY_GetErrorCode(FDatabase.Handle);
+    LResult.FSqlState := string(SCMY_GetSqlState(FDatabase.Handle));
+    LResult.FElapsedMs := LSW.Elapsed.TotalMilliseconds;
+    Exit;
+  end;
+
+  try
+    LColCount := SCMY_ColumnCount(LStmt);
+    LResult.FIsSelect := LColCount > 0;
+    LResult.FSuccess := True;
+
+    { 컬럼 Kind 결정 여부 추적 — 첫 행 셀이 NULL 이면 그 컬럼은 ckText 로 고정되던
+      버그를 막기 위해, 컬럼별로 '아직 결정 안 됨' 상태를 따로 둔다. NULL 이 아닌
+      첫 셀을 만난 시점에 행 번호와 무관하게 Kind 를 결정한다. }
+    var LKindResolved: TArray<Boolean>;
+    SetLength(LKindResolved, LColCount);
+
+    { 컬럼 정보 }
+    SetLength(LResult.FColumns, LColCount);
+    SetLength(LResult.FColumnKinds, LColCount);
+    for var I := 0 to LColCount - 1 do
+    begin
+      LResult.FColumns[I] := string(SCMY_ColumnName(LStmt, I));
+      LResult.FColumnKinds[I] := ckText;
+      LKindResolved[I] := False;
+    end;
+
+    { 행 데이터 }
+    while True do
+    begin
+      LRC := SCMY_Step(LStmt);
+      if LRC = SCMY_DONE then
+        Break;
+
+      if LRC <> SCMY_ROW then
+      begin
+        LResult.FErrorMessage := string(SCMY_GetErrorMessage(FDatabase.Handle));
+        LResult.FErrorCode := SCMY_GetErrorCode(FDatabase.Handle);
+        LResult.FSqlState := string(SCMY_GetSqlState(FDatabase.Handle));
+        LResult.FSuccess := False;
+        Break;
+      end;
+
+      var LRow: TArray<string>;
+      SetLength(LRow, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        if SCMY_ColumnIsNull(LStmt, I) <> 0 then
+          LRow[I] := SC_NULL_MARKER
+        else
+        begin
+          var LColType := SCMY_ColumnType(LStmt, I);
+          var LText := SCMY_ColumnText(LStmt, I);
+          if LText <> nil then
+            LRow[I] := string(LText)
+          else
+            LRow[I] := '';
+
+          { 컬럼 타입 — NULL 이 아닌 첫 셀에서 결정 (행 번호 무관). }
+          if not LKindResolved[I] then
+          begin
+            LKindResolved[I] := True;
+            case LColType of
+              SCMY_INTEGER:
+                LResult.FColumnKinds[I] := ckInteger;
+              SCMY_FLOAT:
+                LResult.FColumnKinds[I] := ckFloat;
+              SCMY_BLOB:
+                LResult.FColumnKinds[I] := ckBlob;
+              SCMY_NULL:
+                LResult.FColumnKinds[I] := ckNull;
+            else
+              LResult.FColumnKinds[I] := ckText;
+            end;
+          end;
+        end;
+      end;
+
+      LResult.FRows.Add(LRow);
+    end;
+
+    LResult.FChanges := SCMY_AffectedRows(FDatabase.Handle);
+  finally
+    SCMY_Finalize(LStmt);
+  end;
+
+  LResult.FElapsedMs := LSW.Elapsed.TotalMilliseconds;
+end;
+
+function TMySQLConnection.QueryInt(const ASQL: string): Int64;
+var
+  LStmt: HMySQLStmt;
+begin
+  Result := 0;
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 — CR_COMMANDS_OUT_OF_SYNC 방지 }
+
+  if SCMY_Prepare(FDatabase.Handle, PWideChar(ASQL), LStmt) <> SCMY_OK then
+  begin
+    { 무음 실패 방지 — prepare 실패를 0 반환과 구분 못 하므로 최소한 경고 로깅. }
+    TLog.Instance.Warn(Format('QueryInt prepare 실패: %s (%s)',
+      [string(SCMY_GetErrorMessage(FDatabase.Handle)), ASQL]), 'DB');
+    Exit;
+  end;
+
+  try
+    if SCMY_Step(LStmt) = SCMY_ROW then
+      Result := SCMY_ColumnInt64(LStmt, 0);
+  finally
+    SCMY_Finalize(LStmt);
+  end;
+end;
+
+function TMySQLConnection.QueryStr(const ASQL: string): string;
+var
+  LStmt: HMySQLStmt;
+begin
+  Result := '';
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 — CR_COMMANDS_OUT_OF_SYNC 방지 }
+
+  if SCMY_Prepare(FDatabase.Handle, PWideChar(ASQL), LStmt) <> SCMY_OK then
+  begin
+    { 무음 실패 방지 — prepare 실패를 빈 결과와 구분 못 하므로 최소한 경고 로깅. }
+    TLog.Instance.Warn(Format('QueryStr prepare 실패: %s (%s)',
+      [string(SCMY_GetErrorMessage(FDatabase.Handle)), ASQL]), 'DB');
+    Exit;
+  end;
+
+  try
+    if SCMY_Step(LStmt) = SCMY_ROW then
+    begin
+      var LText := SCMY_ColumnText(LStmt, 0);
+      if LText <> nil then
+        Result := string(LText);
+    end;
+  finally
+    SCMY_Finalize(LStmt);
+  end;
+end;
+
+function TMySQLConnection.QueryResult(const ASQL: string): TQueryResult;
+var
+  LStmt: HMySQLStmt;
+  LRC: Integer;
+  LSW: TStopwatch;
+  LColCount: Integer;
+  LRow: TArray<string>;
+  LText: PWideChar;
+  LSourceTable, LFinalSQL, LPKCol: string;
+  LRowIdColIdx: Integer;
+begin
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 }
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+
+  { BLOB Lazy — 단일 테이블 SELECT 면 PK 컬럼 자동 발견 + 부가.
+    MySQL 은 pseudo-rowid 없어 PK 의존. FInternalQuery 가 true 면 재귀 호출이므로 skip. }
+  LSourceTable := '';
+  LRowIdColIdx := -1;
+  LFinalSQL := ASQL;
+
+  if not FInternalQuery and IsSingleTableSelect(ASQL, LSourceTable) then
+  begin
+    LPKCol := ResolveSinglePK(LSourceTable);
+    if LPKCol <> '' then
+      { 식별자에 backtick 포함 시 `` 로 escape — ReadBlobChunk/GetBlobSize 와 일관. }
+      LFinalSQL := InjectColumnAfterSelect(ASQL,
+        '`' + StringReplace(LPKCol, '`', '``', [rfReplaceAll]) + '`', ROWID_HIDDEN_COL)
+    else
+      LSourceTable := '';  { PK 없음 — Lazy 불가 }
+  end
+  else
+    LSourceTable := '';
+
+  try
+    LRC := SCMY_Prepare(FDatabase.Handle, PWideChar(LFinalSQL), LStmt);
+    if LRC <> SCMY_OK then
+    begin
+      if LFinalSQL <> ASQL then
+      begin
+        LFinalSQL := ASQL;
+        LSourceTable := '';
+        LRC := SCMY_Prepare(FDatabase.Handle, PWideChar(LFinalSQL), LStmt);
+      end;
+    end;
+
+    if LRC <> SCMY_OK then
+    begin
+      Result.ErrorMessage := SCMY_GetErrorMessage(FDatabase.Handle);
+      Result.SqlState := string(SCMY_GetSqlState(FDatabase.Handle));
+      Exit;
+    end;
+
+    try
+      LColCount := SCMY_ColumnCount(LStmt);
+
+      { 컬럼 정보 수집 }
+      var LCols: TArray<TResultColumn>;
+      SetLength(LCols, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        LText := SCMY_ColumnName(LStmt, I);
+        if LText <> nil then
+          LCols[I].Name := LText
+        else
+          LCols[I].Name := Format('col%d', [I]);
+
+        LText := SCMY_ColumnDeclType(LStmt, I);
+        if LText <> nil then
+          LCols[I].DeclType := LText
+        else
+          LCols[I].DeclType := '';
+      end;
+
+      Result.Columns := LCols;
+      Result.IsSelect := LColCount > 0;
+
+      { _rowid_ 인덱스 추적 }
+      for var I := 0 to LColCount - 1 do
+        if SameText(LCols[I].Name, ROWID_HIDDEN_COL) then
+        begin
+          LRowIdColIdx := I;
+          Break;
+        end;
+
+      if LRowIdColIdx < 0 then
+        LSourceTable := '';
+
+      { 행 데이터 페치 }
+      while True do
+      begin
+        LRC := SCMY_Step(LStmt);
+        if LRC = SCMY_DONE then
+          Break;
+
+        if LRC <> SCMY_ROW then
+        begin
+          Result.ErrorMessage := SCMY_GetErrorMessage(FDatabase.Handle);
+          Result.SqlState := string(SCMY_GetSqlState(FDatabase.Handle));
+          Exit;
+        end;
+
+        SetLength(LRow, LColCount);
+        for var I := 0 to LColCount - 1 do
+        begin
+          if SCMY_ColumnIsNull(LStmt, I) <> 0 then
+            LRow[I] := SC_NULL_MARKER
+          else
+          begin
+            var LColType := SCMY_ColumnType(LStmt, I);
+            if LColType = SCMY_BLOB then
+            begin
+              var LBlobPtr := SCMY_ColumnBlob(LStmt, I);
+              var LBlobSize := SCMY_ColumnBytes(LStmt, I);
+              if (LBlobPtr <> nil) and (LBlobSize > 0) then
+              begin
+                LRow[I] := Format('(BLOB %s)', [FormatHumanBytes(LBlobSize)]);
+                var LBlob: TSqlBlobData;
+                LBlob.Row := Result.Rows.Count;
+                LBlob.Col := I;
+                LBlob.Size := LBlobSize;
+                LBlob.SourceTable := LSourceTable;
+                LBlob.SourceColumn := LCols[I].Name;
+                if (LRowIdColIdx >= 0) and (LSourceTable <> '') then
+                begin
+                  LText := SCMY_ColumnText(LStmt, LRowIdColIdx);
+                  if LText <> nil then
+                  begin
+                    LBlob.RowKey := LText;
+                  end;
+
+                end;
+
+                { 내부 SELECT(ReadBlobChunk/GetBlobSize) 는 eager-limit 와 무관하게
+                  항상 전체 바이트를 채운다. FInternalQuery 모드에는 rowid 메타가 없어
+                  lazy 재조회가 불가하므로, 5MB 초과 청크에서도 .Data 가 비지 않도록
+                  게이트를 우회한다. }
+                if FInternalQuery or (LBlobSize <= BLOB_EAGER_LIMIT) then
+                begin
+                  SetLength(LBlob.Data, LBlobSize);
+                  Move(LBlobPtr^, LBlob.Data[0], LBlobSize);
+                end;
+
+                Result.BlobList.Add(LBlob);
+              end
+              else
+                LRow[I] := '(BLOB)';
+            end
+            else
+            begin
+              LText := SCMY_ColumnText(LStmt, I);
+              if LText <> nil then
+                LRow[I] := LText
+              else
+                LRow[I] := '';
+            end;
+          end;
+        end;
+
+        Result.Rows.Add(LRow);
+      end;
+
+      Result.Changes := SCMY_AffectedRows(FDatabase.Handle);
+      Result.Success := True;
+    finally
+      SCMY_Finalize(LStmt);
+    end;
+  finally
+    LSW.Stop;
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+  end;
+
+  { SCMY_Prepare 는 raw 핸들로 동작해 Database.Execute 를 우회하므로 DDL 무효화를
+    여기서 보장한다. 실패한 statement 도 무효화 — DDL 이 부분 적용된 뒤 에러일 수
+    있어 캐시를 보수적으로 버린다. }
+  if TConnectionCommon.IsDDLStatement(ASQL) then
+    FDatabase.InvalidateSchemaCache;
+end;
+
+function TMySQLConnection.QueryResult(const ASQL: string; const AParams: TArray<TParamValue>): TQueryResult;
+var
+  LStmt: HMySQLStmt;
+  LRC, LColCount: Integer;
+  LSW: TStopwatch;
+  LRow: TArray<string>;
+  LText: PWideChar;
+begin
+  if Length(AParams) = 0 then
+    Exit(QueryResult(ASQL));
+
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 }
+
+  { :name → ? 치환 — 토크나이저로 문자열 리터럴/주석 보호.
+    `?` 는 positional placeholder — LOrdered 가 SQL 출현 순서 바인딩 목록. }
+  var LOrdered: TArray<TParamValue>;
+  var LSQL := TConnectionCommon.ReplaceNamedParams(ASQL, AParams, LOrdered);
+
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+
+  try
+    LRC := SCMY_Prepare(FDatabase.Handle, PWideChar(LSQL), LStmt);
+    if LRC <> SCMY_OK then
+    begin
+      Result.ErrorMessage := SCMY_GetErrorMessage(FDatabase.Handle);
+      Result.SqlState := string(SCMY_GetSqlState(FDatabase.Handle));
+      Exit;
+    end;
+
+    try
+      { 파라미터 바인딩 — Kind 별 디스패치 (공통 헬퍼). LOrdered = SQL `?` 출현 순서. }
+      TConnectionCommon.BindParams(LOrdered,
+        procedure(AIdx: Integer)
+        begin
+          SCMY_BindNull(LStmt, AIdx);
+        end,
+        procedure(AIdx: Integer; AValue: Int64)
+        begin
+          SCMY_BindInt64(LStmt, AIdx, AValue);
+        end,
+        procedure(AIdx: Integer; AValue: Double)
+        begin
+          SCMY_BindDouble(LStmt, AIdx, AValue);
+        end,
+        procedure(AIdx: Integer; AData: TBytes)
+        begin
+          SCMY_BindBlob(LStmt, AIdx, @AData[0], Length(AData));
+        end,
+        procedure(AIdx: Integer; AValue: string)
+        begin
+          SCMY_BindText(LStmt, AIdx, PWideChar(AValue));
+        end);
+
+      LColCount := SCMY_ColumnCount(LStmt);
+
+      var LCols: TArray<TResultColumn>;
+      SetLength(LCols, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        LText := SCMY_ColumnName(LStmt, I);
+        if LText <> nil then
+          LCols[I].Name := LText
+        else
+          LCols[I].Name := Format('col%d', [I]);
+
+        LText := SCMY_ColumnDeclType(LStmt, I);
+        if LText <> nil then
+          LCols[I].DeclType := LText
+        else
+          LCols[I].DeclType := '';
+      end;
+
+      Result.Columns := LCols;
+      Result.IsSelect := LColCount > 0;
+
+      while True do
+      begin
+        LRC := SCMY_Step(LStmt);
+        if LRC = SCMY_DONE then
+          Break;
+
+        if LRC <> SCMY_ROW then
+        begin
+          Result.ErrorMessage := SCMY_GetErrorMessage(FDatabase.Handle);
+          Result.SqlState := string(SCMY_GetSqlState(FDatabase.Handle));
+          Break;
+        end;
+
+        SetLength(LRow, LColCount);
+        for var I := 0 to LColCount - 1 do
+        begin
+          if SCMY_ColumnIsNull(LStmt, I) = 1 then
+            LRow[I] := SC_NULL_MARKER
+          else
+          begin
+            LText := SCMY_ColumnText(LStmt, I);
+            if LText <> nil then
+              LRow[I] := LText
+            else
+              LRow[I] := '';
+          end;
+        end;
+
+        Result.Rows.Add(LRow);
+      end;
+
+      if Result.ErrorMessage = '' then
+      begin
+        Result.Success := True;
+        Result.Changes := SCMY_AffectedRows(FDatabase.Handle);
+      end;
+    finally
+      SCMY_Finalize(LStmt);
+    end;
+  finally
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+  end;
+
+  { raw 핸들 우회 경로 — DDL 무효화 보장. }
+  if TConnectionCommon.IsDDLStatement(ASQL) then
+    FDatabase.InvalidateSchemaCache;
+end;
+
+function TMySQLConnection.FetchRows(AStmt: HMySQLStmt; AResult: TQueryResult; AColCount, AMaxRows: Integer): Boolean;
+var
+  LRC: Integer;
+  LRow: TArray<string>;
+  LText: PWideChar;
+  LFetched: Integer;
+begin
+  Result := False; { HasMore }
+  LFetched := 0;
+
+  while True do
+  begin
+    LRC := SCMY_Step(AStmt);
+    if LRC = SCMY_DONE then
+      Break;
+
+    if LRC <> SCMY_ROW then
+    begin
+      AResult.ErrorMessage := SCMY_GetErrorMessage(FDatabase.Handle);
+      AResult.SqlState := string(SCMY_GetSqlState(FDatabase.Handle));
+      Break;
+    end;
+
+    SetLength(LRow, AColCount);
+    for var I := 0 to AColCount - 1 do
+    begin
+      var LIsNull := SCMY_ColumnIsNull(AStmt, I) <> 0;
+      var LIsBlob := False;
+      var LBlobPtr: Pointer := nil;
+      var LBlobSize := 0;
+
+      LText := nil;
+      if not LIsNull then
+      begin
+        LIsBlob := SCMY_ColumnType(AStmt, I) = SCMY_BLOB;
+        if LIsBlob then
+        begin
+          LBlobPtr := SCMY_ColumnBlob(AStmt, I);
+          LBlobSize := SCMY_ColumnBytes(AStmt, I);
+        end
+        else
+          LText := SCMY_ColumnText(AStmt, I);
+      end;
+
+      { 페이징 커서 — rowid 메타 없음, SourceTable/RowKey 비움(기본값). }
+      TConnectionCommon.DecodeCell(AResult, LRow[I], I, LIsNull, LIsBlob, LBlobPtr, LBlobSize, LText);
+    end;
+    AResult.Rows.Add(LRow);
+
+    Inc(LFetched);
+    if (AMaxRows > 0) and (LFetched >= AMaxRows) then
+    begin
+      Result := True; { 아직 더 있을 수 있음 }
+      Break;
+    end;
+  end;
+end;
+
+function TMySQLConnection.QueryResultPaged(const ASQL: string; AMaxRows: Integer): TQueryResult;
+var
+  LRC: Integer;
+  LSW: TStopwatch;
+  LText: PWideChar;
+begin
+  CloseCursor;
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+
+  try
+    try
+      LRC := SCMY_Prepare(FDatabase.Handle, PWideChar(ASQL), FCursorStmt);
+      if LRC <> SCMY_OK then
+      begin
+        Result.ErrorMessage := SCMY_GetErrorMessage(FDatabase.Handle);
+        Result.SqlState := string(SCMY_GetSqlState(FDatabase.Handle));
+        FCursorStmt := nil;
+        Exit;
+      end;
+
+      FCursorColCount := SCMY_ColumnCount(FCursorStmt);
+      SetLength(FCursorCols, FCursorColCount);
+      for var I := 0 to FCursorColCount - 1 do
+      begin
+        LText := SCMY_ColumnName(FCursorStmt, I);
+        if LText <> nil then
+          FCursorCols[I].Name := LText
+        else
+          FCursorCols[I].Name := Format('col%d', [I]);
+
+        LText := SCMY_ColumnDeclType(FCursorStmt, I);
+        if LText <> nil then
+          FCursorCols[I].DeclType := LText
+        else
+          FCursorCols[I].DeclType := '';
+      end;
+
+      Result.Columns := FCursorCols;
+      Result.IsSelect := FCursorColCount > 0;
+
+      { raw 핸들 우회 경로 — DDL 이 페이징 API 로 들어와도 무효화 보장. }
+      if TConnectionCommon.IsDDLStatement(ASQL) then
+        FDatabase.InvalidateSchemaCache;
+
+      var LHasMore := FetchRows(FCursorStmt, Result, FCursorColCount, AMaxRows);
+      Result.HasMore := LHasMore;
+
+      if not LHasMore then
+      begin
+        { 모든 행을 가져옴 — 커서 닫기 }
+        SCMY_Finalize(FCursorStmt);
+        FCursorStmt := nil;
+      end;
+
+      if Result.ErrorMessage = '' then
+      begin
+        Result.Success := True;
+        Result.Changes := SCMY_AffectedRows(FDatabase.Handle);
+      end;
+    except
+      { 페치 중 예외 — 커서 finalize + 부분 결과 객체 해제 후 재전파. }
+      CloseCursor;
+      FreeAndNil(Result);
+      raise;
+    end;
+  finally
+    if Result <> nil then
+      Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+  end;
+end;
+
+function TMySQLConnection.FetchMore(AMaxRows: Integer): TQueryResult;
+var
+  LSW: TStopwatch;
+begin
+  Result := TQueryResult.Create;
+  if FCursorStmt = nil then
+  begin
+    Result.Success := True;
+    Result.HasMore := False;
+    Exit;
+  end;
+
+  LSW := TStopwatch.StartNew;
+  Result.Columns := FCursorCols;
+  Result.IsSelect := True;
+
+  try
+    var LHasMore := FetchRows(FCursorStmt, Result, FCursorColCount, AMaxRows);
+    Result.HasMore := LHasMore;
+
+    { FetchRows 가 Step 오류 시 ErrorMessage 를 설정하므로, 오류를 Success=True 로
+      가리지 않도록 가드한다(QueryResultPaged 와 일관). }
+    if Result.ErrorMessage = '' then
+    begin
+      Result.Success := True;
+    end;
+
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+
+    if not LHasMore then
+    begin
+      SCMY_Finalize(FCursorStmt);
+      FCursorStmt := nil;
+    end;
+  except
+    { 페치 중 예외 — 커서 finalize + 부분 결과 객체 해제 후 재전파. }
+    CloseCursor;
+    FreeAndNil(Result);
+    raise;
+  end;
+end;
+
+procedure TMySQLConnection.CloseCursor;
+begin
+  if FCursorStmt <> nil then
+  begin
+    SCMY_Finalize(FCursorStmt);
+    FCursorStmt := nil;
+  end;
+end;
+
+function TMySQLConnection.QueryMultiResult(const ASQL: string): TArray<TQueryResult>;
+begin
+  Result := TConnectionCommon.QueryMultiResult(Self, ASQL);
+end;
+
+function TMySQLConnection.DrainServerMessages: string;
+var
+  LStmt: HMySQLStmt;
+  LLevel, LCode, LMsg: string;
+begin
+  Result := '';
+  if (FDatabase = nil) or not FDatabase.Connected then
+  begin
+    Exit;
+  end;
+
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 — SHOW WARNINGS 의 OUT_OF_SYNC 방지 }
+  { MySQL/MariaDB 는 직전 statement 의 경고를 SHOW WARNINGS 로 조회.
+    Level (Note/Warning/Error), Code (errno), Message 3컬럼.
+    호출 후 자동 폐기 (다음 statement 가 새 warnings 로 덮어씀). }
+  { TStringBuilder 를 Prepare 보다 먼저 생성 — Prepare 성공과 try 진입 사이에서
+    예외가 나면 LStmt 가 finalize 되지 않고 누수된다. }
+  var LSB := TStringBuilder.Create;
+  try
+    if SCMY_Prepare(FDatabase.Handle, 'SHOW WARNINGS', LStmt) <> SCMY_OK then
+      Exit;
+    try
+      var LFirst := True;
+      while SCMY_Step(LStmt) = SCMY_ROW do
+      begin
+        LLevel := string(SCMY_ColumnText(LStmt, 0));
+        LCode  := string(SCMY_ColumnText(LStmt, 1));
+        LMsg   := string(SCMY_ColumnText(LStmt, 2));
+        if not LFirst then
+          LSB.Append(#10);
+
+        LFirst := False;
+        LSB.Append(LLevel).Append(#9).Append(LCode).Append(#9).Append(LMsg);
+      end;
+      Result := LSB.ToString;
+    finally
+      SCMY_Finalize(LStmt);
+    end;
+  finally
+    LSB.Free;
+  end;
+end;
+
+function TMySQLConnection.ReadBlobChunk(const ATable, AColumn, ARowKey: string; AOffset, ASize: Int64): TBytes;
+var
+  LPKCol, LSql: string;
+  LResult: TQueryResult;
+begin
+  { 진짜 청크 읽기 — MySQL SUBSTRING(col, start, length) 는 1-based. }
+  Result := nil;
+  if (FDatabase = nil) or not FDatabase.Connected or (ARowKey = '') then
+    Exit;
+
+  if (ATable = '') or (AColumn = '') or (AOffset < 0) then
+    Exit;
+
+  LPKCol := ResolveSinglePK(ATable);
+  if LPKCol = '' then
+    Exit;
+
+  var LRequested: Int64 := ASize;
+  if LRequested < 0 then
+    LRequested := MaxInt;
+
+  { 식별자에 backtick 포함 시 `` 로 escape — defense in depth (호출 경로상 보통 안 들어옴). }
+  LSql := Format(
+    'SELECT SUBSTRING(`%s`, %d, %d) FROM `%s` WHERE `%s` = ''%s''',
+    [StringReplace(AColumn, '`', '``', [rfReplaceAll]), AOffset + 1, LRequested,
+     StringReplace(ATable, '`', '``', [rfReplaceAll]),
+     StringReplace(LPKCol, '`', '``', [rfReplaceAll]),
+     EscapeLiteral(ARowKey)]);
+
+  { 내부 SELECT — BLOB lazy 주입 차단(재귀/빈 데이터 방지) + eager-limit 우회.
+    ResolveSinglePK 는 위에서 이미 호출 완료(자체 FInternalQuery 재귀 가드를
+    타지 않도록) — 여기서부터 QueryResult 만 감싼다. }
+  FInternalQuery := True;
+  try
+    LResult := QueryResult(LSql);
+  finally
+    FInternalQuery := False;
+  end;
+
+  try
+    if (LResult = nil) or (LResult.BlobList.Count = 0) then
+      Exit;
+
+    Result := LResult.BlobList[0].Data;
+  finally
+    LResult.Free;
+  end;
+end;
+
+function TMySQLConnection.GetBlobSize(const ATable, AColumn, ARowKey: string): Int64;
+var
+  LPKCol, LSql: string;
+begin
+  Result := -1;
+  if (FDatabase = nil) or not FDatabase.Connected or (ARowKey = '') then
+    Exit;
+
+  if (ATable = '') or (AColumn = '') then
+    Exit;
+
+  LPKCol := ResolveSinglePK(ATable);
+  if LPKCol = '' then
+    Exit;
+
+  LSql := Format('SELECT LENGTH(`%s`) FROM `%s` WHERE `%s` = ''%s''',
+    [StringReplace(AColumn, '`', '``', [rfReplaceAll]),
+     StringReplace(ATable, '`', '``', [rfReplaceAll]),
+     StringReplace(LPKCol, '`', '``', [rfReplaceAll]),
+     EscapeLiteral(ARowKey)]);
+
+  { 내부 SELECT — BLOB lazy 주입 차단. ResolveSinglePK 는 위에서 이미 호출
+    완료(자체 FInternalQuery 재귀 가드를 타지 않도록). }
+  var LResult: TQueryResult;
+  FInternalQuery := True;
+  try
+    LResult := QueryResult(LSql);
+  finally
+    FInternalQuery := False;
+  end;
+
+  try
+    if (LResult <> nil) and (LResult.RowCount = 1) and (Length(LResult.Rows[0]) > 0) then
+      Result := StrToInt64Def(LResult.Rows[0][0], -1);
+  finally
+    LResult.Free;
+  end;
+end;
+
+{$ENDREGION}
+
+end.

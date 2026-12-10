@@ -1,0 +1,1237 @@
+﻿/// <summary>
+///   PostgreSQL IDatabaseConnection 구현. TPgDatabase를 래핑합니다.
+/// </summary>
+unit Data.Sql.PostgreSQL.Connection;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.Diagnostics,
+  System.Generics.Collections,
+  Data.Sql.Provider,
+  Data.Sql.QueryResult,
+  Data.Sql.Connection.Base,
+  Data.Sql.PostgreSQL.Api,
+  Data.Sql.PostgreSQL.Database,
+  Data.Sql.PostgreSQL.Types;
+{$ENDREGION}
+
+resourcestring
+  SPgCopyDataSendFailed = 'PG COPY 데이터 전송 실패: %s';
+  SPgCopyCompleteFailed = 'PG COPY 완료 실패: %s';
+
+type
+  /// <summary>
+  ///   PostgreSQL IQueryResult 구현 (간이 쿼리용)
+  /// </summary>
+  TPgQueryResult = class(TBaseQueryResult)
+  end;
+
+  /// <summary>
+  ///   Bulk COPY 지원 마커. SCDb.Import 등이 Supports() 로 감지 후
+  ///   SCPG_CopyBegin/Data/End 직접 호출.
+  /// </summary>
+  IPgBulkCopySupport = interface
+    ['{B83A4F71-9C0E-4D2C-9EC1-58D6A56F9821}']
+    /// <summary>COPY 호출에 사용할 PostgreSQL 연결 핸들을 반환한다.</summary>
+    function GetPgHandle: HPgDB;
+  end;
+
+  /// <summary>
+  ///   PostgreSQL IDatabaseConnection 구현
+  /// </summary>
+  TPgConnection = class(TBaseConnection, IDatabaseConnection, IDbDetachable, IPgBulkCopySupport, IBulkCopy)
+  private
+    FDatabase: TPgDatabase;
+    FOwnsDatabase: Boolean;
+    FInternalQuery: Boolean;  { ReadBlobChunk/GetBlobSize 내부 SELECT 동안 BLOB lazy 주입 차단 }
+    { 페이징 커서 }
+    FCursorStmt: HPgStmt;
+    FCursorCols: TArray<TResultColumn>;
+    FCursorColCount: Integer;
+    { IBulkCopy COPY 세션 상태 }
+    FBulkHandle: HPgDB;
+    FBulkSb: TStringBuilder;
+    FBulkStarted: Boolean;
+    function FetchRows(AStmt: HPgStmt; AResult: TQueryResult; AColCount, AMaxRows, AFirstRC: Integer): Boolean;
+    procedure BulkAppendField(const AValue: string);
+    function  BulkFlushChunk: Boolean;
+  protected
+    { TBaseConnection 훅 — 타입이 있는 FDatabase 위임. }
+    function  DoDatabaseConnected: Boolean; override;
+    procedure DoDatabaseExecute(const ASQL: string); override;
+    procedure DoDatabaseClose; override;
+    procedure DoDatabaseInterrupt; override;
+    { SCPG_IsAutoCommit(PQtransactionStatus 기반) 으로 정확 추적. }
+    function InTransaction: Boolean; override;
+  public
+    constructor Create(ADatabase: TPgDatabase; AOwnsDatabase: Boolean = False);
+    destructor Destroy; override;
+    /// <summary>프로바이더가 데이터베이스를 해제하기 직전 — 커서를 닫고 데이터베이스 참조를 끊는다.</summary>
+    procedure DetachDatabase;
+
+    /// <summary>PostgreSQL 연결 URI를 반환한다.</summary>
+    function GetFilePath: string;
+    /// <summary>SQL을 실행하고 컬럼 정보, 문자열로 읽은 행, 실행 상태를 결과 인터페이스로 반환한다.</summary>
+    function Query(const ASQL: string): IQueryResult;
+    /// <summary>첫 행의 첫 컬럼을 64비트 정수로 읽는다.</summary>
+    /// <returns>첫 컬럼의 정수 값이다. 준비에 실패하거나 첫 행을 읽지 못하면 0을 반환한다.</returns>
+    function QueryInt(const ASQL: string): Int64;
+    /// <summary>첫 행의 첫 컬럼을 문자열로 읽는다.</summary>
+    /// <returns>첫 컬럼의 문자열이다. 준비에 실패하거나 첫 행 또는 컬럼 텍스트를 얻지 못하면 빈 문자열을 반환한다.</returns>
+    function QueryStr(const ASQL: string): string;
+    /// <summary>열린 페이징 커서를 닫고 SQL을 실행해 컬럼, 전체 행, BLOB 정보를 반환한다.</summary>
+    /// <remarks>주의: 일반 조회에서 크기 제한을 넘는 BLOB은 결과에 바이트가 채워지지 않는다.</remarks>
+    function QueryResult(const ASQL: string): TQueryResult; overload;
+    /// <summary>열린 페이징 커서를 닫고 이름 있는 매개변수를 바인딩해 SQL을 실행한 뒤 전체 결과를 반환한다.</summary>
+    /// <remarks>매개변수 배열이 비어 있으면 매개변수 없는 오버로드로 실행한다.</remarks>
+    function QueryResult(const ASQL: string; const AParams: TArray<TParamValue>): TQueryResult; overload; override;
+    /// <summary>기존 페이징 커서를 닫고 SQL의 첫 페이지를 읽어 행 제한에 도달하면 커서를 유지한다.</summary>
+    /// <param name="AMaxRows">페이지당 최대 행 수이다. 0 이하면 전체 행을 읽는다.</param>
+    /// <remarks>HasMore는 행 제한에 도달했음을 나타낸다. 다음 페이지는 비어 있을 수 있다.</remarks>
+    function QueryResultPaged(const ASQL: string; AMaxRows: Integer): TQueryResult;
+    /// <summary>열린 페이징 커서에서 다음 페이지를 읽고 행 제한에 도달하지 않으면 커서를 닫는다.</summary>
+    /// <param name="AMaxRows">페이지당 최대 행 수이다. 0 이하면 남은 행을 모두 읽는다.</param>
+    /// <returns>다음 페이지의 결과이다. 커서가 없으면 빈 성공 결과를 반환한다.</returns>
+    function FetchMore(AMaxRows: Integer): TQueryResult;
+    /// <summary>열린 페이징 커서를 닫고 쿼리 리소스를 해제한다.</summary>
+    procedure CloseCursor; override;
+    /// <summary>SQL을 문장별로 순서대로 실행하고 첫 실패 결과까지 반환한다.</summary>
+    function QueryMultiResult(const ASQL: string): TArray<TQueryResult>;
+    /// <summary>연결에 쌓인 PostgreSQL 알림 메시지를 꺼내 문자열로 반환한다.</summary>
+    function DrainServerMessages: string;
+    /// <summary>ctid로 지정한 행의 BYTEA 컬럼에서 요청한 바이트 범위를 읽는다.</summary>
+    /// <param name="AOffset">읽기 시작 위치이다. 첫 바이트의 위치는 0이다.</param>
+    /// <param name="ASize">읽을 바이트 수이다. 음수이면 최대 MaxInt 바이트를 읽는다.</param>
+    /// <remarks>내부 조회가 시작되면 열린 페이징 커서가 닫힌다.</remarks>
+    function ReadBlobChunk(const ATable, AColumn, ARowKey: string; AOffset, ASize: Int64): TBytes;
+    /// <summary>ctid로 지정한 행의 BYTEA 컬럼 크기를 바이트 단위로 조회한다.</summary>
+    /// <returns>컬럼의 바이트 수이다. 길이를 얻지 못하면 -1을 반환한다.</returns>
+    /// <remarks>내부 조회가 시작되면 열린 페이징 커서가 닫힌다.</remarks>
+    function GetBlobSize(const ATable, AColumn, ARowKey: string): Int64;
+
+    /// <summary>
+    ///   내부 PostgreSQL database 객체 (엔진 고유 기능용)
+    /// </summary>
+    property Database: TPgDatabase read FDatabase;
+
+    { IPgBulkCopySupport }
+    /// <summary>내부 데이터베이스의 PostgreSQL 연결 핸들을 반환한다.</summary>
+    function GetPgHandle: HPgDB;
+
+    { IBulkCopy — PostgreSQL COPY FROM STDIN(text) 기반 대량삽입. provider 내부에서
+      libpq COPY 프로토콜을 캡슐화하여 호출자(SCDb.Import)가 Data.Sql.PostgreSQL.Api 에 결합하지 않도록 한다. }
+    /// <summary>진행 중인 COPY를 중단하고 지정한 테이블과 컬럼에 텍스트 형식의 COPY FROM STDIN을 시작한다.</summary>
+    /// <returns>서버가 COPY를 시작했으면 True를 반환한다.</returns>
+    function  BulkBegin(const ATableName, AColumnList: string): Boolean;
+    /// <summary>진행 중인 COPY에 행 하나를 버퍼링하고 버퍼가 기준 크기에 도달하면 서버로 전송한다.</summary>
+    /// <remarks>주의: 빈 문자열은 SQL NULL로 전송된다.</remarks>
+    procedure BulkAddRow(const AValues: TArray<string>);
+    /// <summary>버퍼에 남은 행을 전송하고 COPY를 완료한다.</summary>
+    procedure BulkEnd;
+    /// <summary>진행 중인 COPY의 중단을 서버에 요청하고 버퍼를 해제한다.</summary>
+    procedure BulkAbort;
+    /// <summary>이 연결에서 COPY 입력 세션이 진행 중이면 True를 반환한다.</summary>
+    function  BulkStarted: Boolean;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.Math,
+  Data.Sql.BlobLazy,
+  Data.Sql.Connection.Common,
+  System.Utils,
+  System.Lang;
+{$ENDREGION}
+
+{$REGION 'TPgConnection'}
+
+constructor TPgConnection.Create(ADatabase: TPgDatabase; AOwnsDatabase: Boolean);
+begin
+  inherited Create;
+
+  { FDatabase 는 항상 비-nil 이라는 계약 — Handle 역참조 경로(Query/QueryInt/QueryStr 등)가
+    nil 가드 없이 동작하므로 생성 시점에 불변식을 강제한다. }
+  Assert(Assigned(ADatabase), 'TPgConnection.Create: ADatabase 는 nil 일 수 없습니다.');
+  FDatabase := ADatabase;
+  FOwnsDatabase := AOwnsDatabase;
+end;
+
+procedure TPgConnection.DetachDatabase;
+begin
+  CloseCursor;
+  if FBulkStarted then
+  begin
+    BulkAbort;
+  end;
+
+  if not FOwnsDatabase then
+  begin
+    FDatabase := nil;
+  end;
+end;
+
+destructor TPgConnection.Destroy;
+begin
+  CloseCursor;
+
+  { 진행 중 COPY 세션은 서버측까지 종료 — 단순 버퍼 해제만으로는 서버에 고아
+    COPY-IN 세션이 남는다. BulkAbort 가 상태를 정리하고 FBulkSb 도 해제한다. }
+  if FBulkStarted then
+  begin
+    BulkAbort;
+  end;
+
+  FreeAndNil(FBulkSb);   { COPY 세션이 예외로 중단된 경우 잔여 버퍼 해제 }
+  if FOwnsDatabase then
+    FDatabase.Free;
+
+  inherited;
+end;
+
+function TPgConnection.DoDatabaseConnected: Boolean;
+begin
+  Result := (FDatabase <> nil) and FDatabase.Connected;
+end;
+
+procedure TPgConnection.DoDatabaseExecute(const ASQL: string);
+begin
+  FDatabase.Execute(ASQL);
+end;
+
+procedure TPgConnection.DoDatabaseClose;
+begin
+  { 진행 중 COPY 세션이 있으면 연결을 닫기 전에 정리한다. 정리하지 않으면 이후
+    stale FBulkHandle 로 CopyData/CopyEnd 를 호출하는 UAF 가 발생할 수 있다.
+    BulkAbort 가 서버측 세션 종료 + FBulkSb 해제 + 상태 리셋을 수행한다. }
+  if FBulkStarted then
+  begin
+    BulkAbort;
+    FBulkHandle := nil;   { 닫히는 핸들 무효화 — 이후 재사용 차단 }
+  end;
+
+  if FDatabase <> nil then
+    FDatabase.Close;
+end;
+
+procedure TPgConnection.DoDatabaseInterrupt;
+begin
+  if (FDatabase <> nil) and FDatabase.Connected then
+    FDatabase.Interrupt;
+end;
+
+function TPgConnection.InTransaction: Boolean;
+begin
+  if (FDatabase = nil) or (FDatabase.Handle = nil) then
+    Exit(False);
+
+  Result := SCPG_IsAutoCommit(FDatabase.Handle) = 0;
+end;
+
+function TPgConnection.GetFilePath: string;
+begin
+  if FDatabase <> nil then
+    Result := FDatabase.ConnectionURI
+  else
+    Result := '';
+end;
+
+function TPgConnection.Query(const ASQL: string): IQueryResult;
+var
+  LResult: TPgQueryResult;
+  LStmt: HPgStmt;
+  LRC, LColCount: Integer;
+  LSW: TStopwatch;
+begin
+  LResult := TPgQueryResult.Create;
+  Result := LResult;
+  LSW := TStopwatch.StartNew;
+
+  LRC := SCPG_Prepare(FDatabase.Handle, PWideChar(ASQL), LStmt);
+  if LRC <> SCPG_OK then
+  begin
+    LResult.FSuccess := False;
+    LResult.FErrorMessage := string(SCPG_GetErrorMessage(FDatabase.Handle));
+    LResult.FErrorCode := SCPG_GetErrorCode(FDatabase.Handle);
+    LResult.FSqlState := string(SCPG_GetSqlState(FDatabase.Handle));
+    LResult.FElapsedMs := LSW.Elapsed.TotalMilliseconds;
+    Exit;
+  end;
+
+  try
+    // 주의: 첫 Step 뒤에 컬럼을 읽는다 — 네이티브는 SQL 에 $<숫자> 가 보이면(리터럴·주석 안이라도)
+    //   Prepare 에서 실행하지 않고 첫 Step 에서 실행한다. 앞에서 읽으면 컬럼 0개로 굳는다.
+    LRC := SCPG_Step(LStmt);
+
+    LColCount := SCPG_ColumnCount(LStmt);
+    LResult.FIsSelect := LColCount > 0;
+    LResult.FSuccess := True;
+
+    { 컬럼 정보 }
+    SetLength(LResult.FColumns, LColCount);
+    SetLength(LResult.FColumnKinds, LColCount);
+    for var I := 0 to LColCount - 1 do
+    begin
+      LResult.FColumns[I] := string(SCPG_ColumnName(LStmt, I));
+      LResult.FColumnKinds[I] := ckText;
+    end;
+
+    { 행 데이터 — LRC 는 직전 Step 의 결과(첫 바퀴는 위의 첫 Step) }
+    while True do
+    begin
+      if LRC = SCPG_DONE then
+        Break;
+
+      if LRC <> SCPG_ROW then
+      begin
+        LResult.FErrorMessage := string(SCPG_GetErrorMessage(FDatabase.Handle));
+        LResult.FErrorCode := SCPG_GetErrorCode(FDatabase.Handle);
+        LResult.FSqlState := string(SCPG_GetSqlState(FDatabase.Handle));
+        LResult.FSuccess := False;
+        Break;
+      end;
+
+      var LRow: TArray<string>;
+      SetLength(LRow, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        if SCPG_ColumnIsNull(LStmt, I) <> 0 then
+          LRow[I] := SC_NULL_MARKER
+        else
+        begin
+          var LColType := SCPG_ColumnType(LStmt, I);
+          var LText := SCPG_ColumnText(LStmt, I);
+          if LText <> nil then
+            LRow[I] := string(LText)
+          else
+            LRow[I] := '';
+
+          { 컬럼 타입 (첫 행 기준) }
+          if LResult.FRows.Count = 0 then
+          begin
+            case LColType of
+              SCPG_INTEGER: LResult.FColumnKinds[I] := ckInteger;
+              SCPG_FLOAT:   LResult.FColumnKinds[I] := ckFloat;
+              SCPG_BLOB:    LResult.FColumnKinds[I] := ckBlob;
+              SCPG_NULL:    LResult.FColumnKinds[I] := ckNull;
+            else
+              LResult.FColumnKinds[I] := ckText;
+            end;
+          end;
+        end;
+      end;
+
+      LResult.FRows.Add(LRow);
+
+      LRC := SCPG_Step(LStmt);
+    end;
+
+    LResult.FChanges := SCPG_AffectedRows(FDatabase.Handle);
+  finally
+    SCPG_Finalize(LStmt);
+  end;
+
+  LResult.FElapsedMs := LSW.Elapsed.TotalMilliseconds;
+
+  { SCPG_Prepare 는 raw 핸들로 동작해 Database.Execute 를 우회하므로 DDL 무효화를
+    여기서 보장한다. 성공/실패 무관하게 보수적으로 캐시를 버린다(다른 경로와 동일). }
+  if TConnectionCommon.IsDDLStatement(ASQL) then
+    FDatabase.InvalidateSchemaCache;
+end;
+
+function TPgConnection.QueryInt(const ASQL: string): Int64;
+var
+  LStmt: HPgStmt;
+begin
+  Result := 0;
+  if SCPG_Prepare(FDatabase.Handle, PWideChar(ASQL), LStmt) = SCPG_OK then
+  try
+    if SCPG_Step(LStmt) = SCPG_ROW then
+      Result := SCPG_ColumnInt64(LStmt, 0);
+  finally
+    SCPG_Finalize(LStmt);
+  end;
+end;
+
+function TPgConnection.QueryStr(const ASQL: string): string;
+var
+  LStmt: HPgStmt;
+begin
+  Result := '';
+  if SCPG_Prepare(FDatabase.Handle, PWideChar(ASQL), LStmt) = SCPG_OK then
+  try
+    if SCPG_Step(LStmt) = SCPG_ROW then
+    begin
+      var LText := SCPG_ColumnText(LStmt, 0);
+      if LText <> nil then
+        Result := string(LText);
+    end;
+  finally
+    SCPG_Finalize(LStmt);
+  end;
+end;
+
+function TPgConnection.QueryResult(const ASQL: string): TQueryResult;
+var
+  LStmt: HPgStmt;
+  LRC: Integer;
+  LSW: TStopwatch;
+  LColCount: Integer;
+  LRow: TArray<string>;
+  LText: PWideChar;
+  LSourceTable, LFinalSQL: string;
+  LRowIdColIdx: Integer;
+begin
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 }
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+
+  { BLOB Lazy — 단일 테이블 SELECT 면 ctid 컬럼 자동 부가.
+    FInternalQuery(=ReadBlobChunk/GetBlobSize 내부 호출)면 주입 skip — 진짜 청크를 읽어야 한다. }
+  LSourceTable := '';
+  LRowIdColIdx := -1;
+  if not FInternalQuery and IsSingleTableSelect(ASQL, LSourceTable) then
+    LFinalSQL := InjectColumnAfterSelect(ASQL, 'ctid', ROWID_HIDDEN_COL)
+  else
+    LFinalSQL := ASQL;
+
+  try
+    LRC := SCPG_Prepare(FDatabase.Handle, PWideChar(LFinalSQL), LStmt);
+    if LRC <> SCPG_OK then
+    begin
+      { 변환 SQL Prepare 실패 시 원본으로 폴백 }
+      if LFinalSQL <> ASQL then
+      begin
+        LFinalSQL := ASQL;
+        LSourceTable := '';
+        LRC := SCPG_Prepare(FDatabase.Handle, PWideChar(LFinalSQL), LStmt);
+      end;
+    end;
+
+    if LRC <> SCPG_OK then
+    begin
+      Result.ErrorMessage := SCPG_GetErrorMessage(FDatabase.Handle);
+      Result.SqlState := string(SCPG_GetSqlState(FDatabase.Handle));
+      Exit;
+    end;
+
+    try
+      // 주의: 첫 Step 뒤에 컬럼을 읽는다 — 네이티브는 SQL 에 $<숫자> 가 보이면(리터럴·주석 안이라도)
+      //   Prepare 에서 실행하지 않고 첫 Step 에서 실행한다. 앞에서 읽으면 컬럼 0개로 굳는다.
+      LRC := SCPG_Step(LStmt);
+
+      LColCount := SCPG_ColumnCount(LStmt);
+
+      { 컬럼 정보 수집 }
+      var LCols: TArray<TResultColumn>;
+      SetLength(LCols, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        LText := SCPG_ColumnName(LStmt, I);
+        if LText <> nil then
+          LCols[I].Name := LText
+        else
+          LCols[I].Name := Format('col%d', [I]);
+
+        LText := SCPG_ColumnDeclType(LStmt, I);
+        if LText <> nil then
+          LCols[I].DeclType := LText
+        else
+          LCols[I].DeclType := '';
+      end;
+      Result.Columns := LCols;
+      Result.IsSelect := LColCount > 0;
+
+      { _rowid_ 컬럼 인덱스 추적 — InjectColumnAfterSelect 결과 또는 사용자 SQL 에 있는 경우. }
+      for var I := 0 to LColCount - 1 do
+        if SameText(LCols[I].Name, ROWID_HIDDEN_COL) then
+        begin
+          LRowIdColIdx := I;
+          Break;
+        end;
+
+      if LRowIdColIdx < 0 then
+        LSourceTable := '';
+
+      { 행 데이터 페치 — LRC 는 직전 Step 의 결과(첫 바퀴는 위의 첫 Step) }
+      while True do
+      begin
+        if LRC = SCPG_DONE then
+          Break;
+
+        if LRC <> SCPG_ROW then
+        begin
+          Result.ErrorMessage := SCPG_GetErrorMessage(FDatabase.Handle);
+          Result.SqlState := string(SCPG_GetSqlState(FDatabase.Handle));
+          Exit;
+        end;
+
+        SetLength(LRow, LColCount);
+        for var I := 0 to LColCount - 1 do
+        begin
+          if SCPG_ColumnIsNull(LStmt, I) <> 0 then
+            LRow[I] := SC_NULL_MARKER
+          else
+          begin
+            var LColType := SCPG_ColumnType(LStmt, I);
+            if LColType = SCPG_BLOB then
+            begin
+              var LBlobPtr := SCPG_ColumnBlob(LStmt, I);
+              var LBlobSize := SCPG_ColumnBytes(LStmt, I);
+              if (LBlobPtr <> nil) and (LBlobSize > 0) then
+              begin
+                LRow[I] := Format('(BLOB %s)', [FormatHumanBytes(LBlobSize)]);
+                var LBlob: TSqlBlobData;
+                LBlob.Row := Result.Rows.Count;
+                LBlob.Col := I;
+                LBlob.Size := LBlobSize;
+                LBlob.SourceTable := LSourceTable;
+                LBlob.SourceColumn := LCols[I].Name;
+                if (LRowIdColIdx >= 0) and (LSourceTable <> '') then
+                begin
+                  LText := SCPG_ColumnText(LStmt, LRowIdColIdx);
+                  if LText <> nil then
+                    LBlob.RowKey := LText;
+                end;
+
+                { 내부 SELECT(ReadBlobChunk/GetBlobSize) 는 eager-limit 와 무관하게 항상 전체
+                  바이트를 채운다. FInternalQuery 모드에서는 rowid 메타가 없어 lazy
+                  재조회가 불가하므로, 5MB 초과 청크/전체읽기에서도 .Data 가 비지
+                  않도록 게이트를 우회한다. }
+                if FInternalQuery or (LBlobSize <= BLOB_EAGER_LIMIT) then
+                begin
+                  SetLength(LBlob.Data, LBlobSize);
+                  Move(LBlobPtr^, LBlob.Data[0], LBlobSize);
+                end;
+                Result.BlobList.Add(LBlob);
+              end
+              else
+                LRow[I] := '(BLOB)';
+            end
+            else
+            begin
+              LText := SCPG_ColumnText(LStmt, I);
+              if LText <> nil then
+                LRow[I] := LText
+              else
+                LRow[I] := '';
+            end;
+          end;
+        end;
+
+        Result.Rows.Add(LRow);
+
+        LRC := SCPG_Step(LStmt);
+      end;
+
+      Result.Changes := SCPG_AffectedRows(FDatabase.Handle);
+      Result.Success := True;
+    finally
+      SCPG_Finalize(LStmt);
+    end;
+  finally
+    LSW.Stop;
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+  end;
+
+  { SCPG_Prepare 는 raw 핸들로 동작해 Database.Execute 를 우회하므로 DDL 무효화를
+    여기서 보장한다. 실패한 statement 도 무효화 — DDL 이 부분 적용된 뒤 에러일 수
+    있어 캐시를 보수적으로 버린다. }
+  if TConnectionCommon.IsDDLStatement(ASQL) then
+    FDatabase.InvalidateSchemaCache;
+end;
+
+function TPgConnection.QueryResult(const ASQL: string; const AParams: TArray<TParamValue>): TQueryResult;
+var
+  LStmt: HPgStmt;
+  LRC, LColCount: Integer;
+  LSW: TStopwatch;
+  LRow: TArray<string>;
+  LText: PWideChar;
+begin
+  if Length(AParams) = 0 then
+    Exit(QueryResult(ASQL));
+
+  CloseCursor; { 스트리밍 커서 열려 있으면 먼저 닫음 }
+
+  { :name → $1, $2, ... 치환 — 토크나이저로 문자열 리터럴/주석 보호. }
+  var LSQL := TConnectionCommon.ReplaceNamedParams(ASQL, AParams,
+    function(AIdx: Integer): string
+    begin
+      Result := '$' + IntToStr(AIdx);
+    end);
+
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+
+  try
+    LRC := SCPG_Prepare(FDatabase.Handle, PWideChar(LSQL), LStmt);
+    if LRC <> SCPG_OK then
+    begin
+      Result.ErrorMessage := SCPG_GetErrorMessage(FDatabase.Handle);
+      Result.SqlState := string(SCPG_GetSqlState(FDatabase.Handle));
+      Exit;
+    end;
+
+    try
+      { 파라미터 바인딩 — Kind 별 디스패치 (공통 헬퍼). }
+      TConnectionCommon.BindParams(AParams,
+        procedure(AIdx: Integer)
+        begin
+          SCPG_BindNull(LStmt, AIdx);
+        end,
+        procedure(AIdx: Integer; AValue: Int64)
+        begin
+          SCPG_BindInt64(LStmt, AIdx, AValue);
+        end,
+        procedure(AIdx: Integer; AValue: Double)
+        begin
+          SCPG_BindDouble(LStmt, AIdx, AValue);
+        end,
+        procedure(AIdx: Integer; AData: TBytes)
+        begin
+          SCPG_BindBlob(LStmt, AIdx, @AData[0], Length(AData));
+        end,
+        procedure(AIdx: Integer; AValue: string)
+        begin
+          SCPG_BindText(LStmt, AIdx, PWideChar(AValue));
+        end);
+
+      // 주의: 첫 Step 이 컬럼을 읽기보다 먼저다. 네이티브는 $N 문장을 Prepare 에서 실행하지 않고
+      //   (deferred) 첫 SCPG_Step 에서 PQsendQueryParams 로 실행하며 그때 컬럼 메타를 채운다.
+      //   먼저 읽으면 0 이 굳어 「성공·행 수는 맞음·컬럼 0개·빈 행」이 조용히 나온다.
+      //   0행 SELECT 도 첫 Step 이 PGRES_TUPLES_OK 로 메타를 채운 뒤 DONE 을 돌려준다.
+      LRC := SCPG_Step(LStmt);
+
+      LColCount := SCPG_ColumnCount(LStmt);
+
+      var LCols: TArray<TResultColumn>;
+      SetLength(LCols, LColCount);
+      for var I := 0 to LColCount - 1 do
+      begin
+        LText := SCPG_ColumnName(LStmt, I);
+        if LText <> nil then
+          LCols[I].Name := LText
+        else
+          LCols[I].Name := Format('col%d', [I]);
+
+        LText := SCPG_ColumnDeclType(LStmt, I);
+        if LText <> nil then
+          LCols[I].DeclType := LText
+        else
+          LCols[I].DeclType := '';
+      end;
+      Result.Columns := LCols;
+      Result.IsSelect := LColCount > 0;
+
+      while LRC = SCPG_ROW do
+      begin
+        SetLength(LRow, LColCount);
+        for var I := 0 to LColCount - 1 do
+        begin
+          if SCPG_ColumnIsNull(LStmt, I) <> 0 then
+            LRow[I] := SC_NULL_MARKER
+          else
+          begin
+            LText := SCPG_ColumnText(LStmt, I);
+            if LText <> nil then
+              LRow[I] := LText
+            else
+              LRow[I] := '';
+          end;
+        end;
+        Result.Rows.Add(LRow);
+
+        LRC := SCPG_Step(LStmt);
+      end;
+
+      if LRC <> SCPG_DONE then
+      begin
+        Result.ErrorMessage := SCPG_GetErrorMessage(FDatabase.Handle);
+        Result.SqlState := string(SCPG_GetSqlState(FDatabase.Handle));
+      end;
+
+      if Result.ErrorMessage = '' then
+      begin
+        Result.Success := True;
+        Result.Changes := SCPG_AffectedRows(FDatabase.Handle);
+      end;
+    finally
+      SCPG_Finalize(LStmt);
+    end;
+  finally
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+  end;
+
+  { raw 핸들 우회 경로 — DDL 무효화 보장. }
+  if TConnectionCommon.IsDDLStatement(ASQL) then
+    FDatabase.InvalidateSchemaCache;
+end;
+
+function TPgConnection.FetchRows(AStmt: HPgStmt; AResult: TQueryResult; AColCount, AMaxRows, AFirstRC: Integer): Boolean;
+var
+  LRC: Integer;
+  LRow: TArray<string>;
+  LText: PWideChar;
+  LFetched: Integer;
+begin
+  Result := False; { HasMore }
+  LFetched := 0;
+
+  // AFirstRC 는 호출측이 이미 부른 Step 의 결과다 — 그 행을 버리지 않고 첫 행으로 쓴다.
+  LRC := AFirstRC;
+  while True do
+  begin
+    if LRC = SCPG_DONE then
+      Break;
+
+    if LRC <> SCPG_ROW then
+    begin
+      AResult.ErrorMessage := SCPG_GetErrorMessage(FDatabase.Handle);
+      AResult.SqlState := string(SCPG_GetSqlState(FDatabase.Handle));
+      Break;
+    end;
+
+    SetLength(LRow, AColCount);
+    for var I := 0 to AColCount - 1 do
+    begin
+      var LIsNull := SCPG_ColumnIsNull(AStmt, I) <> 0;
+      var LIsBlob := False;
+      var LBlobPtr: Pointer := nil;
+      var LBlobSize := 0;
+      LText := nil;
+      if not LIsNull then
+      begin
+        LIsBlob := SCPG_ColumnType(AStmt, I) = SCPG_BLOB;
+        if LIsBlob then
+        begin
+          LBlobPtr := SCPG_ColumnBlob(AStmt, I);
+          LBlobSize := SCPG_ColumnBytes(AStmt, I);
+        end
+        else
+          LText := SCPG_ColumnText(AStmt, I);
+      end;
+      { 페이징 커서 — rowid 메타 없음, SourceTable/RowKey 비움(기본값). }
+      TConnectionCommon.DecodeCell(AResult, LRow[I], I, LIsNull, LIsBlob, LBlobPtr, LBlobSize, LText);
+    end;
+    AResult.Rows.Add(LRow);
+
+    Inc(LFetched);
+    if (AMaxRows > 0) and (LFetched >= AMaxRows) then
+    begin
+      Result := True; { 아직 더 있을 수 있음 }
+      Break;
+    end;
+
+    LRC := SCPG_Step(AStmt);
+  end;
+end;
+
+function TPgConnection.QueryResultPaged(const ASQL: string; AMaxRows: Integer): TQueryResult;
+var
+  LRC: Integer;
+  LSW: TStopwatch;
+  LText: PWideChar;
+begin
+  CloseCursor;
+  Result := TQueryResult.Create;
+  LSW := TStopwatch.StartNew;
+
+  try
+    try
+      LRC := SCPG_Prepare(FDatabase.Handle, PWideChar(ASQL), FCursorStmt);
+      if LRC <> SCPG_OK then
+      begin
+        Result.ErrorMessage := SCPG_GetErrorMessage(FDatabase.Handle);
+        Result.SqlState := string(SCPG_GetSqlState(FDatabase.Handle));
+        FCursorStmt := nil;
+        Exit;
+      end;
+
+      // 주의: 첫 Step 뒤에 컬럼을 읽는다 — 네이티브는 SQL 에 $<숫자> 가 보이면(리터럴·주석 안이라도)
+      //   Prepare 에서 실행하지 않고 첫 Step 에서 실행한다. 그 행은 FetchRows 가 첫 행으로 쓴다.
+      var LFirstRC := SCPG_Step(FCursorStmt);
+
+      FCursorColCount := SCPG_ColumnCount(FCursorStmt);
+      SetLength(FCursorCols, FCursorColCount);
+      for var I := 0 to FCursorColCount - 1 do
+      begin
+        LText := SCPG_ColumnName(FCursorStmt, I);
+        if LText <> nil then
+          FCursorCols[I].Name := LText
+        else
+          FCursorCols[I].Name := Format('col%d', [I]);
+
+        LText := SCPG_ColumnDeclType(FCursorStmt, I);
+        if LText <> nil then
+          FCursorCols[I].DeclType := LText
+        else
+          FCursorCols[I].DeclType := '';
+      end;
+      Result.Columns := FCursorCols;
+      Result.IsSelect := FCursorColCount > 0;
+
+      { raw 핸들 우회 경로 — DDL 이 페이징 API 로 들어와도 무효화 보장. }
+      if TConnectionCommon.IsDDLStatement(ASQL) then
+        FDatabase.InvalidateSchemaCache;
+
+      var LHasMore := FetchRows(FCursorStmt, Result, FCursorColCount, AMaxRows, LFirstRC);
+      Result.HasMore := LHasMore;
+
+      if not LHasMore then
+      begin
+        SCPG_Finalize(FCursorStmt);
+        FCursorStmt := nil;
+      end;
+
+      if Result.ErrorMessage = '' then
+      begin
+        Result.Success := True;
+        Result.Changes := SCPG_AffectedRows(FDatabase.Handle);
+      end;
+    except
+      { 페치 중 예외 — 커서 finalize + 부분 결과 객체 해제 후 재전파. }
+      CloseCursor;
+      FreeAndNil(Result);
+      raise;
+    end;
+  finally
+    if Result <> nil then
+      Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+  end;
+end;
+
+function TPgConnection.FetchMore(AMaxRows: Integer): TQueryResult;
+var
+  LSW: TStopwatch;
+begin
+  Result := TQueryResult.Create;
+  if FCursorStmt = nil then
+  begin
+    Result.Success := True;
+    Result.HasMore := False;
+    Exit;
+  end;
+
+  LSW := TStopwatch.StartNew;
+  Result.Columns := FCursorCols;
+  Result.IsSelect := True;
+
+  try
+    var LHasMore := FetchRows(FCursorStmt, Result, FCursorColCount, AMaxRows, SCPG_Step(FCursorStmt));
+    Result.HasMore := LHasMore;
+
+    { FetchRows 가 페치 도중 오류를 만나면 ErrorMessage 만 채우고 반환하므로,
+      QueryResultPaged 와 동일하게 오류 유무로 Success 를 가드한다 —
+      무조건 True 로 두면 Step 오류가 조용히 마스킹된다. }
+    if Result.ErrorMessage = '' then
+    begin
+      Result.Success := True;
+    end;
+
+    Result.ElapsedMs := LSW.Elapsed.TotalMilliseconds;
+
+    if not LHasMore then
+    begin
+      SCPG_Finalize(FCursorStmt);
+      FCursorStmt := nil;
+    end;
+  except
+    { 페치 중 예외 — 커서 finalize + 부분 결과 객체 해제 후 재전파. }
+    CloseCursor;
+    FreeAndNil(Result);
+    raise;
+  end;
+end;
+
+procedure TPgConnection.CloseCursor;
+begin
+  if FCursorStmt <> nil then
+  begin
+    SCPG_Finalize(FCursorStmt);
+    FCursorStmt := nil;
+  end;
+end;
+
+function TPgConnection.QueryMultiResult(const ASQL: string): TArray<TQueryResult>;
+begin
+  Result := TConnectionCommon.QueryMultiResult(Self, ASQL);
+end;
+
+function TPgConnection.DrainServerMessages: string;
+var
+  LBuf: array[0..16383] of WideChar;
+begin
+  Result := '';
+
+  if (FDatabase = nil) or (FDatabase.Handle = nil) then
+  begin
+    Exit;
+  end;
+
+  { sc_pgsql.dll 가 SCPG_DrainNotices export 시 활성화. 미빌드 DLL 인 경우
+    delayed external 호출 실패를 try/except 로 보호. }
+  try
+    { 반환된 글자 수만큼만 정확히 변환 — 널 종료/잔여 쓰레기 문자에 의존하지 않는다.
+      DLL 이 버퍼 크기를 초과해 보고해도 Length(LBuf) 로 clamp. }
+    var LLen := SCPG_DrainNotices(FDatabase.Handle, @LBuf[0], Length(LBuf));
+    if LLen > 0 then
+    begin
+      if LLen > Length(LBuf) then
+        LLen := Length(LBuf);
+
+      SetString(Result, PWideChar(@LBuf[0]), LLen);
+    end;
+  except
+    on E: Exception do
+    begin
+      Result := '';
+      ODS('[PG] DrainServerMessages skipped: %s', [E.Message]);
+    end;
+  end;
+end;
+
+{ PG WHERE 절 — ctid 형식 `(N,M)` 만 지원. InjectColumnAfterSelect 가 항상 ctid 컬럼을
+  부착하므로 정상 경로에서는 항상 ctid 형식. 비-ctid RowKey 는 호출 측 버그/외부 위·변조 →
+  매칭되지 않는 WHERE 로 안전 폴백 (PK 컬럼 추론은 ATable 이 'public.foo' 등 스키마 한정될 때
+  올바르게 동작하지 않아 의도적으로 비활성화). }
+function BuildPgWhere(const ARowKey: string): string;
+begin
+  if ARowKey.StartsWith('(') and ARowKey.EndsWith(')') then
+    { ARowKey 안의 single-quote escape — ctid 자체에 single-quote 가 들어갈 수
+      없지만 외부 위·변조 차단용 defense in depth. }
+    Result := Format('ctid = ''%s''::tid', [StringReplace(ARowKey, '''', '''''', [rfReplaceAll])])
+  else
+    Result := '1=0';
+end;
+
+function TPgConnection.ReadBlobChunk(const ATable, AColumn, ARowKey: string;  AOffset, ASize: Int64): TBytes;
+var
+  LSql: string;
+  LResult: TQueryResult;
+begin
+  { 진짜 청크 읽기 — PG substring(col from start for length) 는 1-based.
+    BYTEA 컬럼 가정. Large Object (lo_*) 는 별도 — 미지원. }
+  Result := nil;
+  if (FDatabase = nil) or not FDatabase.Connected or (ARowKey = '') then
+    Exit;
+
+  if (ATable = '') or (AColumn = '') or (AOffset < 0) then
+    Exit;
+
+  var LRequested: Int64 := ASize;
+  if LRequested < 0 then
+    LRequested := MaxInt;
+
+  { 식별자에 `"` 포함 시 `""` 로 escape — defense in depth. }
+  LSql := Format(
+    'SELECT substring("%s" FROM %d FOR %d) FROM "%s" WHERE %s',
+    [StringReplace(AColumn, '"', '""', [rfReplaceAll]), AOffset + 1, LRequested,
+     StringReplace(ATable, '"', '""', [rfReplaceAll]),
+     BuildPgWhere(ARowKey)]);
+
+  { 내부 SELECT — BLOB lazy 주입 차단(재귀/빈 데이터 방지). }
+  FInternalQuery := True;
+  try
+    LResult := QueryResult(LSql);
+  finally
+    FInternalQuery := False;
+  end;
+
+  try
+    if (LResult = nil) or (LResult.BlobList.Count = 0) then
+      Exit;
+
+    Result := LResult.BlobList[0].Data;
+  finally
+    LResult.Free;
+  end;
+end;
+
+function TPgConnection.GetBlobSize(const ATable, AColumn, ARowKey: string): Int64;
+var
+  LSql: string;
+  LResult: TQueryResult;
+begin
+  Result := -1;
+  if (FDatabase = nil) or not FDatabase.Connected or (ARowKey = '') then
+    Exit;
+
+  if (ATable = '') or (AColumn = '') then
+    Exit;
+
+  LSql := Format('SELECT octet_length("%s") FROM "%s" WHERE %s',
+    [StringReplace(AColumn, '"', '""', [rfReplaceAll]),
+     StringReplace(ATable, '"', '""', [rfReplaceAll]),
+     BuildPgWhere(ARowKey)]);
+
+  { 내부 SELECT — BLOB lazy 주입 차단. }
+  FInternalQuery := True;
+  try
+    LResult := QueryResult(LSql);
+  finally
+    FInternalQuery := False;
+  end;
+
+  try
+    if (LResult <> nil) and (LResult.RowCount = 1) and (Length(LResult.Rows[0]) > 0) then
+      Result := StrToInt64Def(LResult.Rows[0][0], -1);
+  finally
+    LResult.Free;
+  end;
+end;
+
+function TPgConnection.GetPgHandle: HPgDB;
+begin
+  if FDatabase <> nil then
+    Result := FDatabase.Handle
+  else
+    Result := nil;
+end;
+
+{ IBulkCopy — PostgreSQL COPY FROM STDIN(text) 캡슐화 }
+
+{ [col] 형태 브래킷 식별자 목록을 PG 큰따옴표 식별자로 변환한다. 각 식별자 내부의
+  " 는 "" 로 이중화해 인용 식별자 인젝션을 차단한다(브래킷 밖 콤마·공백은 그대로).
+  브래킷이 하나도 없으면 원본을 그대로 반환(호출자가 이미 정규 식별자를 전달한 경우). }
+function BuildQuotedColumnList(const AColumnList: string): string;
+begin
+  if AColumnList.IndexOf('[') < 0 then
+  begin
+    Exit(AColumnList);
+  end;
+
+  var LSb := TStringBuilder.Create;
+  try
+    var LInIdent := False;
+    for var C in AColumnList do
+    begin
+      case C of
+        '[':
+          begin
+            LInIdent := True;
+            LSb.Append('"');
+          end;
+        ']':
+          begin
+            LInIdent := False;
+            LSb.Append('"');
+          end;
+        '"':
+          begin
+            { 식별자 내부의 " 만 "" 로 이중화. 브래킷 밖이면 원문 유지. }
+            if LInIdent then
+            begin
+              LSb.Append('""');
+            end
+            else
+            begin
+              LSb.Append('"');
+            end;
+          end;
+      else
+        LSb.Append(C);
+      end;
+    end;
+
+    Result := LSb.ToString;
+  finally
+    LSb.Free;
+  end;
+end;
+
+procedure TPgConnection.BulkAppendField(const AValue: string);
+begin
+  if AValue = '' then
+  begin
+    FBulkSb.Append('\N');   { text format 의 NULL 표현 }
+    Exit;
+  end;
+
+  for var C in AValue do
+  begin
+    case C of
+      #9:  FBulkSb.Append('\t');
+      #10: FBulkSb.Append('\n');
+      #13: FBulkSb.Append('\r');
+      '\': FBulkSb.Append('\\');
+      else
+        FBulkSb.Append(C);
+    end;
+  end;
+end;
+
+function TPgConnection.BulkFlushChunk: Boolean;
+begin
+  { FBulkStarted 인데 FBulkSb=nil 인 모순 상태 방어 — 전송할 버퍼가 없으면 no-op 성공. }
+  if FBulkSb = nil then
+  begin
+    Exit(True);
+  end;
+
+  var LBytes := TEncoding.UTF8.GetBytes(FBulkSb.ToString);
+  FBulkSb.Clear;
+  if Length(LBytes) = 0 then
+  begin
+    Exit(True);
+  end;
+
+  Result := SCPG_CopyData(FBulkHandle, PAnsiChar(LBytes), Length(LBytes)) = SCPG_OK;
+end;
+
+function TPgConnection.BulkBegin(const ATableName, AColumnList: string): Boolean;
+begin
+  Result := False;
+
+  { 진행 중 세션에서 재진입하면 기존 COPY 세션을 먼저 정리한다 — 정리 없이 새 세션을
+    시작하면 서버측에 고아 COPY-IN 이 남는다. }
+  if FBulkStarted then
+  begin
+    BulkAbort;
+  end;
+
+  FBulkStarted := False;
+  FBulkHandle := GetPgHandle;
+  if FBulkHandle = nil then
+  begin
+    Exit;
+  end;
+
+  { [] 브래킷 식별자를 PG 표준 큰따옴표로 변환(각 식별자 내부 " 는 "" 로 이중화). }
+  var LCols := BuildQuotedColumnList(AColumnList);
+  { 테이블명 내 " 이중화 — 인용 식별자 이스케이프(식별자 인젝션 방지) }
+  var LSQL := Format('COPY "%s" (%s) FROM STDIN WITH (FORMAT text)',
+    [ATableName.Replace('"', '""', [rfReplaceAll]), LCols]);
+
+  var LRC: Integer;
+  try
+    LRC := SCPG_CopyBegin(FBulkHandle, PWideChar(LSQL));
+  except
+    on E: EExternalException do
+    begin
+      { DLL 미빌드/export 부재(delay-load 실패)만 폴백 — COPY 미시작, 호출자가 INSERT 폴백.
+        그 외 예외(프로그래밍 오류 등)는 삼키지 않고 전파한다. }
+      ODS('[PG] BulkBegin: SCPG_CopyBegin 사용 불가(%s) — 폴백', [E.Message]);
+      Exit;
+    end;
+  end;
+
+  if LRC <> SCPG_OK then
+  begin
+    Exit;
+  end;
+
+  { CopyBegin 성공 → COPY 진행 중. 이후 실패는 폴백 금지(중복 INSERT 위험) → 예외 raise. }
+  FBulkStarted := True;
+  if FBulkSb = nil then
+  begin
+    FBulkSb := TStringBuilder.Create(64 * 1024);
+  end
+  else
+  begin
+    FBulkSb.Clear;
+  end;
+
+  Result := True;
+end;
+
+procedure TPgConnection.BulkAddRow(const AValues: TArray<string>);
+begin
+  { 미시작/중단 상태에서의 호출 방어 — 유효하지 않은 COPY 세션에 데이터 전송 차단. }
+  if not FBulkStarted then
+  begin
+    Exit;
+  end;
+
+  { FBulkStarted 인데 버퍼가 없는 모순 상태 방어 — Append 의 nil 역참조 차단. }
+  if FBulkSb = nil then
+  begin
+    Exit;
+  end;
+
+  for var I := 0 to High(AValues) do
+  begin
+    if I > 0 then
+    begin
+      FBulkSb.Append(#9);
+    end;
+
+    BulkAppendField(AValues[I]);
+  end;
+
+  FBulkSb.Append(#10);
+
+  if FBulkSb.Length >= 64 * 1024 then
+  begin
+    if not BulkFlushChunk then
+    begin
+      { 에러 메시지를 먼저 확보(CopyEnd 가 상태를 리셋할 수 있음) 후 세션 중단·정리.
+        BulkAbort 가 FBulkStarted 를 내리므로 호출자 예외 경로의 BulkAbort 재호출은 no-op. }
+      var LErr := string(SCPG_GetErrorMessage(FBulkHandle));
+      BulkAbort;
+      raise Exception.Create(SRes(@SPgCopyDataSendFailed, [LErr]));
+    end;
+  end;
+end;
+
+procedure TPgConnection.BulkEnd;
+begin
+  { 미시작/이미 종료 상태에서의 재호출 방어 — 이중 CopyEnd·nil 역참조 차단. }
+  if not FBulkStarted then
+  begin
+    Exit;
+  end;
+
+  try
+    if not BulkFlushChunk then
+    begin
+      { 에러 메시지를 CopyEnd 호출 전에 선확보한다 — CopyEnd 가 연결 에러 상태를
+        덮어써 실제 실패 원인이 사라질 수 있다. }
+      var LErr := string(SCPG_GetErrorMessage(FBulkHandle));
+      SCPG_CopyEnd(FBulkHandle, 'aborted');
+      raise Exception.Create(SRes(@SPgCopyDataSendFailed, [LErr]));
+    end;
+
+    if SCPG_CopyEnd(FBulkHandle, nil) <> SCPG_OK then
+    begin
+      raise Exception.Create(SRes(@SPgCopyCompleteFailed,
+        [string(SCPG_GetErrorMessage(FBulkHandle))]));
+    end;
+  finally
+    FreeAndNil(FBulkSb);
+    FBulkStarted := False;
+  end;
+end;
+
+procedure TPgConnection.BulkAbort;
+begin
+  { 진행 중 COPY 세션 중단·정리. 미시작/이미 종료·중단된 상태면 no-op —
+    BulkAddRow/BulkEnd 내부 실패 경로가 이미 중단·정리한 뒤 raise 하므로 재호출에 안전하다. }
+  if not FBulkStarted then
+  begin
+    Exit;
+  end;
+
+  { 핸들이 이미 무효(연결 Close 등)면 서버 호출 없이 상태만 리셋한다(no-op). }
+  if FBulkHandle <> nil then
+  begin
+    SCPG_CopyEnd(FBulkHandle, 'aborted');   { 결과 무시 — 이미 실패 경로, 서버측 세션 정리 시도만 }
+  end;
+
+  FreeAndNil(FBulkSb);
+  FBulkStarted := False;
+end;
+
+function TPgConnection.BulkStarted: Boolean;
+begin
+  Result := FBulkStarted;
+end;
+
+{$ENDREGION}
+
+end.

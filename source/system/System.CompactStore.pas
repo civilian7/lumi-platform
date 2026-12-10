@@ -45,7 +45,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.TypInfo,
-  System.JSON,
+  System.JsonDataObjects,
   System.Variants;
 {$ENDREGION}
 
@@ -96,8 +96,8 @@ begin
     tkWString, tkString];
 end;
 
-function ObjToJson(AObj, ADefault: TPersistent): TJSONObject; forward;
-procedure JsonToObj(AObj: TPersistent; AJson: TJSONObject); forward;
+procedure ObjToJson(AObj, ADefault: TPersistent; ATarget: TJsonObject); forward;
+procedure JsonToObj(AObj: TPersistent; AJson: TJsonObject); forward;
 
 /// <summary>기본값을 보려고 같은 클래스의 빈 항목 하나. 만들 수 없으면(소유자를 요구하는 항목 등) nil — 전부 쓴다.</summary>
 function NewScratch(ACollection: TCollection; out AScratch: TCollection): TCollectionItem;
@@ -112,24 +112,22 @@ begin
   end;
 end;
 
-function CollToJson(ACollection: TCollection): TJSONArray;
+procedure CollToJson(ACollection: TCollection; ATarget: TJsonArray);
 begin
-  Result := TJSONArray.Create;
   var LScratch: TCollection;
   var LDefault := NewScratch(ACollection, LScratch);
   try
     for var I := 0 to ACollection.Count - 1 do
     begin
-      Result.AddElement(ObjToJson(ACollection.Items[I], LDefault));
+      ObjToJson(ACollection.Items[I], LDefault, ATarget.AddObject);
     end;
   finally
     LScratch.Free;
   end;
 end;
 
-function ObjToJson(AObj, ADefault: TPersistent): TJSONObject;
+procedure ObjToJson(AObj, ADefault: TPersistent; ATarget: TJsonObject);
 begin
-  Result := TJSONObject.Create;
   var LList: PPropList;
   var N := GetPropList(AObj, LList);
   try
@@ -151,7 +149,7 @@ begin
           Continue;
         end;
 
-        Result.AddPair(LName, LValue);
+        ATarget.S[LName] := LValue;
       end
       else
       if LKind = tkClass then
@@ -166,7 +164,7 @@ begin
         begin
           if TCollection(O).Count > 0 then
           begin
-            Result.AddPair(LName, CollToJson(TCollection(O)));
+            CollToJson(TCollection(O), ATarget.A[LName]);
           end;
         end
         else
@@ -177,14 +175,12 @@ begin
             LDefSub := TPersistent(GetObjectProp(ADefault, LName));
           end;
 
-          var LSub := ObjToJson(TPersistent(O), LDefSub);
-          if LSub.Count > 0 then
+          { 빈 하위 객체는 남기지 않는다 }
+          var LSub := ATarget.O[LName];
+          ObjToJson(TPersistent(O), LDefSub, LSub);
+          if LSub.Count = 0 then
           begin
-            Result.AddPair(LName, LSub);
-          end
-          else
-          begin
-            LSub.Free;
+            ATarget.Remove(LName);
           end;
         end;
       end;
@@ -194,50 +190,53 @@ begin
   end;
 end;
 
-procedure JsonToObj(AObj: TPersistent; AJson: TJSONObject);
+procedure JsonToObj(AObj: TPersistent; AJson: TJsonObject);
 begin
-  for var LPair in AJson do
+  for var I := 0 to AJson.Count - 1 do
   begin
-    var P := GetPropInfo(AObj, LPair.JsonString.Value);
+    var LName := AJson.Names[I];
+    var P := GetPropInfo(AObj, LName);
     if not Assigned(P) then
     begin
       Continue;   { 그 사이 없어진 속성 — 건너뛴다 }
     end;
 
-    if LPair.JsonValue is TJSONArray then
-    begin
-      var O := GetObjectProp(AObj, P);
-      if O is TCollection then
-      begin
-        var C := TCollection(O);
-        C.BeginUpdate;
-        try
-          C.Clear;
-          for var V in TJSONArray(LPair.JsonValue) do
+    case AJson.Types[LName] of
+      jdtArray:
+        begin
+          var O := GetObjectProp(AObj, P);
+          if O is TCollection then
           begin
-            if V is TJSONObject then
-            begin
-              JsonToObj(C.Add, TJSONObject(V));
+            var C := TCollection(O);
+            var LItems := AJson.A[LName];
+            C.BeginUpdate;
+            try
+              C.Clear;
+              for var J := 0 to LItems.Count - 1 do
+              begin
+                if LItems.Types[J] = jdtObject then
+                begin
+                  JsonToObj(C.Add, LItems.O[J]);
+                end;
+              end;
+            finally
+              C.EndUpdate;
             end;
           end;
-        finally
-          C.EndUpdate;
         end;
-      end;
-    end
+      jdtObject:
+        begin
+          var O := GetObjectProp(AObj, P);
+          if O is TPersistent then
+          begin
+            JsonToObj(TPersistent(O), AJson.O[LName]);
+          end;
+        end;
     else
-    if LPair.JsonValue is TJSONObject then
-    begin
-      var O := GetObjectProp(AObj, P);
-      if O is TPersistent then
+      if IsSimpleKind(P^.PropType.Kind) and Assigned(P^.SetProc) then
       begin
-        JsonToObj(TPersistent(O), TJSONObject(LPair.JsonValue));
+        WriteSimple(AObj, P, AJson.S[LName]);
       end;
-    end
-    else
-    if IsSimpleKind(P^.PropType.Kind) and Assigned(P^.SetProc) then
-    begin
-      WriteSimple(AObj, P, LPair.JsonValue.Value);
     end;
   end;
 end;
@@ -250,8 +249,9 @@ begin
   try
     for var I := 0 to ACollection.Count - 1 do
     begin
-      var O := ObjToJson(ACollection.Items[I], LDefault);
+      var O := TJsonObject.Create;
       try
+        ObjToJson(ACollection.Items[I], LDefault, O);
         Result := Result + [O.ToJSON];
       finally
         O.Free;
@@ -269,11 +269,11 @@ begin
     ACollection.Clear;
     for var LLine in ALines do
     begin
-      var V := TJSONObject.ParseJSONValue(LLine);
+      var V := ParseJsonObject(LLine);
       try
-        if V is TJSONObject then
+        if Assigned(V) then
         begin
-          JsonToObj(ACollection.Add, TJSONObject(V));
+          JsonToObj(ACollection.Add, V);
         end;
       finally
         V.Free;

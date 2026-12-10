@@ -1,0 +1,4521 @@
+﻿/// <summary>
+///   Delphi 표준 TDataSource/TDataSet 패턴 지원을 위한 디자인타임 DB 컴포넌트.
+///     TDbPool       — DSN/구성 디자인타임 설정 + Manager.GetOrCreatePool 위임
+///     TDbConnection — TDbPool 의 lease 자동 획득(또는 직접 URI)
+///     TQuery      — TMemoryDataSet 자손. SQL + Connection 으로 Active:=True 실행.
+///                       Mapper(TMapper) 서브프로퍼티로 MyBatis 매퍼 3모드(고전 SQL /
+///                       인라인 Xml / 전역 StatementId) 통합 실행 지원
+///   사용자 코드 0 줄 워크플로:
+///     1) 폼에 TDbPool 드롭 → URI/Dialect/Password 설정
+///     2) TDbConnection 드롭 → Pool 지정
+///     3) TQuery 드롭 → Connection 지정, SQL.Lines 입력
+///     4) TDataSource → DataSet := SCDbQuery
+///     5) TDBGrid → DataSource := DataSource
+///     6) SCDbQuery.Active := True
+///   Master/Detail: detail SCDbQuery 의 DataSource 프로퍼티에 master TDataSource 지정 →
+///     master 의 현재 row 필드 값을 detail SQL 의 <c>:fieldName</c> placeholder 에 자동 바인딩.
+///     master cursor 이동 시 detail 자동 재실행.
+/// </summary>
+unit Data.Sql.Components;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.Variants,
+  System.Generics.Collections,
+  Data.DB,
+  Data.Sql.Provider,
+  Data.Sql.Manager,
+  Data.Sql.Connection.Pool,
+  Data.Sql.QueryResult,
+  Data.Sql.MemoryDataSet,
+  Data.Sql.MyBatis;
+{$ENDREGION}
+
+resourcestring
+  SDbConnectionProviderFactoryNotRegistered = 'TDatabase: dialect 에 등록된 provider factory 없음: %s';
+  STransactionAlreadyActive = '이미 트랜잭션이 활성입니다(중첩 트랜잭션은 세이브포인트를 사용하십시오)';
+  SNoActiveTransaction = '활성 트랜잭션이 없습니다';
+  SMacroNotFound = '매크로 "%s" 없음';
+  SMapperActiveXmlAndStatementIdBothEmpty = 'Mapper.Active=True 인데 Xml/StatementId 둘 다 비어 있습니다';
+  SMacroValueNotSet = '매크로 "%s" 값 미설정';
+  SParamNotFound = '파라미터 "%s" 없음';
+  SParamValueNotSet = '파라미터 "%s" 값 미설정';
+  SSetParamListMapperModeOnly = 'SetParamList 는 매퍼 모드 전용입니다(Mapper.Active=True 필요)';
+  SQueryFetchAllFalseParamBindingNotSupported =
+    'TQuery: FetchAll=False 는 파라미터 바인딩 SQL(Params/Macros)을 지원하지 않습니다 — ' +
+    'provider QueryResultPaged 가 파라미터 바인딩을 받지 않습니다';
+  SMapperStatementIsSelectUseOpen = '매퍼 statement 가 SELECT 입니다 — Open 을 사용하세요';
+  SExecSqlConnectionNotSpecified = 'TQuery.ExecSQL: Connection 이 지정되지 않았습니다';
+  SExecSqlNoResult = 'TQuery.ExecSQL: 실행 결과가 없습니다';
+  SExecSqlFailed = 'TQuery.ExecSQL: 실행 실패: %s';
+  SMapperStatementNotSelectUseExecSql = '매퍼 statement 가 SELECT 가 아닙니다 — ExecSQL 을 사용하세요';
+  SQueryExecuteFailed = 'TQuery: 쿼리 실행 실패: %s';
+  SQueryRefreshFailed = 'TQuery: refresh 실패: %s';
+  SFetchMoreCursorInvalidatedByOtherExecution =
+    'FetchMore: 부분 페치 커서가 같은 연결의 다른 SQL 실행으로 무효화되었습니다 — ' +
+    '재조회(Close/Open)하거나 FetchAll=True 를 사용하세요';
+  SFetchMoreConnectionNotSpecified = 'TQuery.FetchMore: Connection 이 지정되지 않았습니다';
+  SFetchMoreQueryFailed = 'TQuery.FetchMore: 조회 실패: %s';
+  SCachedUpdatesToggleBlockedByPendingChanges =
+    '미적용 변경이 있어 CachedUpdates 를 전환할 수 없습니다 — ' +
+    'ApplyUpdates/CancelUpdates 를 먼저 수행하십시오';
+  SImmediateFlushConnectionNil = 'DoImmediateFlush: Connection.Connection 이 nil 입니다';
+  SApplyUpdatesKeyFieldsNotMatched = 'ApplyUpdates: KeyFields 가 row 에 매칭 안됨';
+  SApplyUpdatesDeltaExecFailed = 'ApplyUpdates: 델타 실행 실패: %s';
+  SApplyUpdatesDeltaResultNil = 'ApplyUpdates: 델타 실행 결과가 nil';
+  SApplyUpdatesOptimisticConcurrencyConflict = 'ApplyUpdates: 낙관적 동시성 충돌 — WHERE 조건에 매칭된 행이 없습니다(0행 영향)';
+  SApplyDeltaConnectionNotSpecified = '델타 적용: Connection 미지정';
+  SApplyDeltaTableNameNotSpecified = '델타 적용: TableName 미지정';
+  SApplyDeltaKeyFieldsNotSpecified = '델타 적용: KeyFields 미지정';
+  SApplyDeltaConnectionNil = '델타 적용: Connection.Connection is nil';
+  SApplyDeltaSourceNil = 'ApplyDelta: 소스가 nil';
+  SRefreshRecordConnectionNotSpecified = 'RefreshRecord: Connection 미지정';
+  SRefreshRecordTableNameNotSpecified = 'RefreshRecord: TableName 미지정';
+  SRefreshRecordKeyFieldsNotSpecified = 'RefreshRecord: KeyFields 미지정';
+  SRefreshRecordCursorNotOnValidRow = 'RefreshRecord: 커서가 유효한 행을 가리키고 있지 않습니다';
+  SRefreshRecordConnectionNil = 'RefreshRecord: Connection.Connection 이 nil 입니다';
+  SRefreshRecordKeyFieldNotInSchema = 'RefreshRecord: KeyFields 필드 ''%s'' 를 스키마에서 찾을 수 없습니다';
+  SRefreshRecordRequeryFailed = 'RefreshRecord: 재조회 실패: %s';
+  SRefreshRecordRequeryResultNil = 'RefreshRecord: 재조회 결과가 nil';
+  SRefreshRecordRowNoLongerExists = 'RefreshRecord: 행이 더 이상 존재하지 않습니다';
+  SDatabaseNothingToOpen = 'TDatabase: DatabaseName 과 URI 가 모두 비어 있습니다';
+  STableNameEmpty = 'TTable: TableName 이 비어 있습니다';
+
+type
+  /// <summary>
+  ///   풀 디자인타임 컴포넌트. URI/Dialect/Password + 풀 구성 프로퍼티 노출.
+  ///     실제 풀은 첫 Acquire 호출 시 <c>Manager.GetOrCreatePool</c> 으로 위임.
+  /// </summary>
+  [ComponentPlatforms(pfidWindows)]
+  TDbPool = class(TComponent)
+  strict private
+    FURI: string;
+    FDialect: string;
+    FPassword: string;
+    FMinIdle: Integer;
+    FMaxTotal: Integer;
+    FIdleTimeoutMs: Integer;
+    FAcquireTimeoutMs: Integer;
+    FDestroyWaitMs: Integer;
+    FValidateOnAcquire: Boolean;
+    FInitSQL: TStrings;
+    FPool: TConnectionPool;
+    // 풀 생성 시점에 실제 사용한 키(URI/Dialect)를 캡처 — Destroy 가 published 프로퍼티
+    //   변경에 영향받지 않고 정확한 키로 DestroyPool 을 호출하게 한다(풀 누수 방지).
+    FCreatedURI: string;
+    FCreatedDialect: string;
+
+    procedure SetInitSQL(AValue: TStrings);
+    function  BuildConfig: TConnectionPoolConfig;
+    function  IsDialectStored: Boolean;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+
+    /// <summary>
+    ///   풀에서 lease 1개 빌리기. 풀이 없으면 자동 생성.
+    /// </summary>
+    function Acquire: IDbLease;
+    /// <summary>
+    ///   풀 통계.
+    /// </summary>
+    function Stats: TConnectionPoolStats;
+  published
+    /// <summary>
+    ///   접속 문자열. 풀은 <c>(URI, Dialect)</c> 짝으로 공유되므로 이 값이 곧 풀의 열쇠입니다.
+    /// </summary>
+    /// <remarks>주의: 비밀번호를 여기에 넣지 말고 <see cref="Password"/> 를 쓰십시오.</remarks>
+    property URI: string read FURI write FURI;
+    /// <summary>DBMS 종류(<c>'sqlite'</c>·<c>'postgres'</c> 등). <see cref="URI"/> 와 함께 풀의 열쇠입니다.</summary>
+    property Dialect: string read FDialect write FDialect stored IsDialectStored;
+    /// <summary>
+    ///   접속 비밀번호.
+    /// </summary>
+    /// <remarks>
+    ///   주의: published 지만 <c>.dfm</c> 은 평문 파일입니다 — 디자이너에 넣으면 소스 관리에
+    ///   그대로 남으므로 <b>코드나 설정 파일에서</b> 채우십시오.
+    /// </remarks>
+    property Password: string read FPassword write FPassword;
+    /// <summary>놀고 있어도 유지할 최소 연결 수(기본 0).</summary>
+    property MinIdle: Integer read FMinIdle write FMinIdle default 0;
+    /// <summary>동시에 열 수 있는 최대 연결 수(기본 10). 넘으면 반납될 때까지 기다립니다.</summary>
+    property MaxTotal: Integer read FMaxTotal write FMaxTotal default 10;
+    /// <summary>
+    ///   놀고 있는 연결을 닫기까지의 시간(밀리초, 기본 300000 = 5분).
+    /// </summary>
+    property IdleTimeoutMs: Integer read FIdleTimeoutMs write FIdleTimeoutMs default 300000;
+    /// <summary>
+    ///   <see cref="Acquire"/> 가 연결을 기다릴 최대 시간(밀리초, 기본 30000). 넘으면 예외가 납니다.
+    /// </summary>
+    property AcquireTimeoutMs: Integer read FAcquireTimeoutMs write FAcquireTimeoutMs default 30000;
+    /// <summary>풀을 없앨 때 쓰던 연결이 반납되기를 기다릴 시간(밀리초, 기본 5000).</summary>
+    property DestroyWaitMs: Integer read FDestroyWaitMs write FDestroyWaitMs default 5000;
+    /// <summary>
+    ///   빌려줄 때마다 연결이 살아 있는지 확인할지(기본 False).
+    /// </summary>
+    /// <remarks>
+    ///   방화벽·DB 재시작으로 끊긴 연결을 걸러 내지만 매번 왕복이 한 번 더 듭니다 —
+    ///   끊김이 잦은 환경에서만 켜십시오.
+    /// </remarks>
+    property ValidateOnAcquire: Boolean read FValidateOnAcquire write FValidateOnAcquire default False;
+    /// <summary>
+    ///   연결을 새로 열 때마다 실행할 SQL(한 줄에 하나). 세션 문자셋·타임존 설정 등에 씁니다.
+    /// </summary>
+    property InitSQL: TStrings read FInitSQL write SetInitSQL;
+  end;
+
+  /// <summary>
+  ///   연결 내장 풀링 옵션(UniDAC/FireDAC 스타일). TDatabase/TDbConnection 의
+  ///   Pooling 프로퍼티로 노출 — 별도 TDbPool 컴포넌트 없이 풀 config 를 지정한다.
+  ///   풀은 (URI, Dialect) 로 Manager 에 공유되므로 같은 URI 를 여는 첫 연결의 옵션이
+  ///   풀 생성 config 가 되고 이후 연결은 그 풀을 공유한다(UniDAC 과 동일 semantics).
+  ///   Enabled=False 이면 MaxPoolSize=1 로 강제해 사실상 단일 연결로 동작한다.
+  /// </summary>
+  TPoolingOptions = class(TPersistent)
+  strict private
+    FEnabled: Boolean;
+    FMaxPoolSize: Integer;
+    FMinPoolSize: Integer;
+    FIdleTimeoutMs: Integer;
+    FAcquireTimeoutMs: Integer;
+    FValidateOnAcquire: Boolean;
+
+    FOnChange: TNotifyEvent;
+    procedure Changed;
+    procedure SetAcquireTimeoutMs(AValue: Integer);
+    procedure SetEnabled(AValue: Boolean);
+    procedure SetIdleTimeoutMs(AValue: Integer);
+    procedure SetMaxPoolSize(AValue: Integer);
+    procedure SetMinPoolSize(AValue: Integer);
+    procedure SetValidateOnAcquire(AValue: Boolean);
+  public
+    constructor Create;
+    procedure Assign(ASource: TPersistent); override;
+    /// <summary>현재 옵션을 TConnectionPoolConfig 로 변환(Default 에서 시작해 override).</summary>
+    function ToConfig: TConnectionPoolConfig;
+
+    /// <summary>옵션이 바뀔 때 발생합니다. 소유 연결이 풀 설정을 다시 읽는 자리입니다.</summary>
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  published
+    /// <summary>풀링 사용 여부(기본 True). False 면 단일 연결(MaxPoolSize=1)로 동작.</summary>
+    property Enabled: Boolean read FEnabled write SetEnabled default True;
+    /// <summary>최대 풀 크기(MaxTotal, 기본 10).</summary>
+    property MaxPoolSize: Integer read FMaxPoolSize write SetMaxPoolSize default 10;
+    /// <summary>최소 유지 idle 연결 수(MinIdle, 기본 0).</summary>
+    property MinPoolSize: Integer read FMinPoolSize write SetMinPoolSize default 0;
+    /// <summary>idle 연결 만료 시간(ms, 기본 300000=5분).</summary>
+    property IdleTimeoutMs: Integer read FIdleTimeoutMs write SetIdleTimeoutMs default 300000;
+    /// <summary>Acquire 대기 한도(ms, 기본 30000=30초).</summary>
+    property AcquireTimeoutMs: Integer read FAcquireTimeoutMs write SetAcquireTimeoutMs default 30000;
+    /// <summary>Acquire 시 연결 유효성 검사 여부(기본 False).</summary>
+    property ValidateOnAcquire: Boolean read FValidateOnAcquire write SetValidateOnAcquire default False;
+  end;
+
+  /// <summary>TDatabase 가 여는 DBMS. 드라이버마다 플랫폼의 DLL 하나가 붙는다.</summary>
+  TDatabaseDriver = (
+    dbSQLite,
+    dbPostgreSQL,
+    dbMySQL,
+    dbOracle,
+    dbSQLServer,
+    dbODBC
+  );
+
+  /// <summary>
+  ///   풀 lease 를 보유하는 connection 컴포넌트.
+  ///     Pool 프로퍼티 지정 시 그 풀(TDbPool 컴포넌트)에서 lease 획득.
+  ///     Pool 미지정 시 URI/Dialect/Password + 내장 Pooling 옵션으로 (URI별 공유) 풀 lease 획득.
+  /// </summary>
+  [ComponentPlatforms(pfidWindows)]
+  TDatabase = class(TComponent)
+  strict private
+    FActive: Boolean;
+    // Pooling.Enabled=False 일 때 사용하는 이 컴포넌트 전용 풀(매니저 공유 풀 우회).
+    FDedicatedPool: TConnectionPool;
+    FDatabaseName: string;
+    FDriver: TDatabaseDriver;
+    FLease: IDbLease;
+    FParams: TStrings;
+    FPassword: string;
+    FPort: Integer;
+    FServer: string;
+    FUserName: string;
+    FPool: TDbPool;
+    FPooling: TPoolingOptions;
+    // DFM 스트리밍 중 지연된 Active 값 — 모든 프로퍼티 로드 후 Loaded 에서 실제 활성화.
+    FStreamedActive: Boolean;
+    FURI: string;
+
+    // 활성 트랜잭션 동안 핀 고정된 연결. FTxConn 이 nil 이 아니면 트랜잭션 활성 상태이며,
+    //   Connection/Lease 는 이 필드를 우선 반환해 트랜잭션 내 모든 실행이 같은 물리 연결을 탄다.
+    FTxConn: IDatabaseConnection;
+    FTxLease: IDbLease;
+
+    procedure PoolingChanged(Sender: TObject);
+    procedure SetActive(AValue: Boolean);
+    procedure SetParams(AValue: TStrings);
+    procedure SetPool(AValue: TDbPool);
+    procedure SetPooling(AValue: TPoolingOptions);
+  protected
+    procedure DoClose; virtual;
+    procedure DoOpen; virtual;
+    procedure Loaded; override;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+
+    /// <summary>
+    ///   질의에 쓸 연결을 돌려줍니다. 아직 열려 있지 않으면 먼저 엽니다.
+    /// </summary>
+    /// <returns>연결 인터페이스. 수명은 참조 카운트가 관리합니다.</returns>
+    /// <remarks>
+    ///   주의: 트랜잭션 중에는 <b>같은 물리 연결</b>이 계속 돌아옵니다(풀에서 매번 다른 연결이
+    ///   섞여 트랜잭션이 흩어지는 것을 막습니다).
+    /// </remarks>
+    function  Connection: IDatabaseConnection;
+    /// <summary>
+    ///   풀에서 빌린 연결(lease)을 돌려줍니다. 참조가 사라지면 <b>자동으로 반납</b>됩니다.
+    /// </summary>
+    /// <returns>대여 인터페이스.</returns>
+    function  Lease: IDbLease;
+
+    /// <summary>
+    ///   새 트랜잭션을 시작합니다. 연결이 아직 열려있지 않으면 먼저 엽니다(Active:=True).
+    ///     시작 후 <c>Commit</c>/<c>Rollback</c> 으로 종료하기 전까지 <c>Connection</c>/<c>Lease</c>
+    ///     는 이 트랜잭션에 핀 고정된 동일 물리 연결을 반환합니다(풀 모드에서 매 호출마다
+    ///     다른 연결이 섞여 트랜잭션이 흩어지는 것을 방지).
+    /// </summary>
+    /// <exception cref="EDatabaseError">
+    ///   이미 트랜잭션이 활성인 경우 발생. 중첩 트랜잭션은 지원하지 않으며, 필요하면
+    ///     <c>IDatabaseConnection.BeginSavepoint</c> 로 세이브포인트를 사용하십시오.
+    /// </exception>
+    procedure StartTransaction;
+
+    /// <summary>활성 트랜잭션을 커밋하고 핀 고정을 해제합니다.</summary>
+    /// <exception cref="EDatabaseError">활성 트랜잭션이 없는 경우 발생</exception>
+    procedure Commit;
+
+    /// <summary>활성 트랜잭션을 롤백하고 핀 고정을 해제합니다.</summary>
+    /// <exception cref="EDatabaseError">활성 트랜잭션이 없는 경우 발생</exception>
+    procedure Rollback;
+
+    /// <summary>현재 <c>StartTransaction</c> 으로 시작한 트랜잭션이 활성 상태인지 반환합니다.</summary>
+    /// <returns>트랜잭션이 활성이면 True.</returns>
+    function  InTransaction: Boolean;
+
+    /// <summary>드라이버의 방언 이름(<c>TDialects</c>). URI 가 있으면 URI 의 스킴을 따른다.</summary>
+    function  Dialect: string;
+    /// <summary>
+    ///   여는 데 쓰는 접속 URI. <c>URI</c> 가 있으면 그것, 없으면 <c>Driver</c>·<c>Server</c>·<c>Port</c>·
+    ///   <c>DatabaseName</c>·<c>UserName</c>·<c>Params</c> 로 만든다. 비밀번호는 담지 않는다(ODBC 만 예외).
+    /// </summary>
+    function  ConnectionURI: string;
+
+    /// <summary><c>Connected</c> 와 같다(SC 의 이름).</summary>
+    property Active: Boolean read FActive write SetActive;
+  published
+    /// <summary>
+    ///   True 로 만들면 연결을 엽니다. 실패하면 예외가 나고 값은 False 로 남습니다.
+    /// </summary>
+    property Connected: Boolean read FActive write SetActive default False;
+    /// <summary>
+    ///   데이터베이스. SQLite 는 파일 경로, Oracle 은 서비스 이름, 나머지는 데이터베이스 이름.
+    /// </summary>
+    property DatabaseName: string read FDatabaseName write FDatabaseName;
+    /// <summary>여는 DBMS.</summary>
+    property Driver: TDatabaseDriver read FDriver write FDriver default dbSQLite;
+    /// <summary>
+    ///   드라이버에 넘길 그 밖의 설정, 한 줄에 <c>이름=값</c>. 예: PostgreSQL <c>sslmode=require</c>,
+    ///   SQL Server·ODBC <c>driver=ODBC Driver 18 for SQL Server</c>·<c>trusted_connection=yes</c>.
+    /// </summary>
+    property Params: TStrings read FParams write SetParams;
+    /// <summary>
+    ///   접속 비밀번호.
+    /// </summary>
+    /// <remarks>
+    ///   주의: <c>.dfm</c> 은 평문 파일입니다 — 디자이너에 넣으면 소스 관리에 그대로 남으므로
+    ///   <b>코드나 설정 파일에서</b> 채우십시오.
+    /// </remarks>
+    property Password: string read FPassword write FPassword;
+    /// <summary>명시적 공유 풀 컴포넌트. 지정 시 내장 Pooling 옵션 대신 이 풀을 사용.</summary>
+    property Pool: TDbPool read FPool write SetPool;
+    /// <summary>내장 풀링 옵션(Pool 미지정 시 사용). Enabled/MaxPoolSize/… 로 URI별 공유 풀 구성.</summary>
+    property Pooling: TPoolingOptions read FPooling write SetPooling;
+    /// <summary>서버의 포트. 0 이면 드라이버의 기본 포트.</summary>
+    property Port: Integer read FPort write FPort default 0;
+    /// <summary>서버 호스트 이름이나 주소. SQLite 는 쓰지 않는다.</summary>
+    property Server: string read FServer write FServer;
+    /// <summary>
+    ///   접속 URI(<c>postgresql://user@host:5432/db</c> 등). 채우면 개별 속성 대신 이것으로 연다.
+    /// </summary>
+    property URI: string read FURI write FURI;
+    /// <summary>접속 사용자.</summary>
+    property UserName: string read FUserName write FUserName;
+  end;
+
+  /// <summary>
+  ///   ApplyUpdates/ApplyDelta 중 델타 한 건의 적용이 실패했을 때 그 건을 어떻게 처리할지
+  ///     지정하는 reconcile 액션. <c>OnReconcileError</c> 핸들러가 <c>var</c> 파라미터로 돌려준다.
+  /// </summary>
+  TReconcileAction = (
+    /// <summary>이 델타를 건너뛴다(오류 카운트 +1). 나머지 델타는 계속 적용한다.</summary>
+    raSkip,
+    /// <summary>전체 적용을 중단한다 — 자체 소유 트랜잭션이면 롤백하고 원본 예외를 다시 던진다.</summary>
+    raAbort,
+    /// <summary>같은 델타를 한 번 더 재실행한다. 재시도도 실패하면 <c>raSkip</c> 으로 강등된다(무한 루프 방지).</summary>
+    raRetry,
+    /// <summary>이 델타를 취소하고 대응 로컬 편집을 원본 값으로 되돌린다(<c>RevertCurrentRecord</c> 상당). 오류로 집계된다.</summary>
+    raCancel,
+    /// <summary>
+    ///   이 행을 <c>RefreshRecord</c> 로 DB 기준으로 재조회한 뒤 <c>raSkip</c> 과 동일하게
+    ///   오류로 집계한다. 재조회 자체가 실패해도(예: 이미 삭제됨) 무해하게 넘어간다.
+    /// </summary>
+    raRefresh
+  );
+
+  /// <summary>
+  ///   ApplyUpdates/ApplyDelta 중 델타 적용이 실패했을 때 호출되어, 사용자가 처리 방향
+  ///     (<see cref="TReconcileAction"/>)을 결정하게 하는 이벤트.
+  /// </summary>
+  /// <param name="ASender">이벤트를 발생시킨 TQuery.</param>
+  /// <param name="ADelta">적용에 실패한 델타 레코드.</param>
+  /// <param name="AError">실패 원인 메시지(예외 메시지).</param>
+  /// <param name="AAction">처리 액션(in: 기본값 <c>raSkip</c>, out: 핸들러가 고른 값).</param>
+  TReconcileErrorEvent = procedure(ASender: TObject; const ADelta: TDeltaRecord; const AError: string; var AAction: TReconcileAction) of object;
+
+  /// <summary>
+  ///   델타 한 건에 대해 사용자가 SQL/파라미터를 직접 만들 수 있는 훅.
+  ///     AHandled := True 면 표준 SQL 자동생성을 건너뛰고 ASQL/AParams 를 그대로 실행.
+  /// </summary>
+  TUpdateRecordEvent = procedure(Sender: TObject; const ADelta: TDeltaRecord; var ASQL: string; var AParams: TArray<TParamValue>; var AHandled: Boolean) of object;
+
+  /// <summary>
+  ///   매크로 항목 하나. SQL 텍스트의 <c>&amp;name</c> 토큰을 <c>Value</c> 로 텍스트 치환하는 데 쓰인다
+  ///     (테이블/컬럼명 등 SQL 식별자용 — TQuery.Macros 참조).
+  /// </summary>
+  TMacro = class(TCollectionItem)
+  strict private
+    FName: string;
+    FValue: string;
+    procedure SetValue(const AValue: string);
+  protected
+    function GetDisplayName: string; override;
+  public
+    procedure Assign(ASource: TPersistent); override;
+  published
+    /// <summary>매크로 이름('&amp;' 접두어 제외).</summary>
+    property Name: string read FName write FName;
+    /// <summary>
+    ///   치환될 텍스트. 비어있으면 실행 시 <c>EDatabaseError</c> 발생.
+    ///   <para>
+    ///     주의: SQL 인젝션 경고: 파라미터(:name)와 달리 이스케이프·바인딩 없이 SQL 문자열에
+    ///     그대로 삽입된다. 사용자 입력을 직접 연결하지 말 것 — 화이트리스트로 검증된
+    ///     식별자(테이블/컬럼명 등)에만 사용한다.
+    ///   </para>
+    /// </summary>
+    property Value: string read FValue write SetValue;
+  end;
+
+  /// <summary>
+  ///   TMacro 컬렉션. TQuery.Macros 프로퍼티 타입.
+  /// </summary>
+  TMacros = class(TOwnedCollection)
+  strict private
+    function  GetItem(AIndex: Integer): TMacro;
+    procedure SetItem(AIndex: Integer; AValue: TMacro);
+  protected
+    // 항목 추가/삭제 또는 Value 변경(TMacro.SetValue 의 Changed 경유) 시 호출된다.
+    //   Owner(TQuery)의 Prepare 캐시를 무효화한다.
+    procedure Update(AItem: TCollectionItem); override;
+  public
+    constructor Create(AOwner: TPersistent);
+
+    /// <summary>빈 매크로를 추가합니다.</summary>
+    /// <returns>추가된 매크로.</returns>
+    function Add: TMacro;
+    /// <summary>이름으로 매크로를 찾아 반환(대소문자 무시). 없으면 nil.</summary>
+    function FindMacro(const AName: string): TMacro;
+    /// <summary>이름으로 매크로를 찾아 반환(대소문자 무시). 없으면 예외.</summary>
+    /// <exception cref="EDatabaseError">해당 이름의 매크로가 없는 경우 발생</exception>
+    function MacroByName(const AName: string): TMacro;
+
+    /// <summary>인덱스로 매크로에 접근합니다.</summary>
+    property Items[AIndex: Integer]: TMacro read GetItem write SetItem; default;
+  end;
+
+  TCustomQuery = class;
+
+  /// <summary>
+  ///   master-detail <c>DetailDelay</c> 디바운스용 내부 취소 토큰(비공개 사용 전용).
+  ///     <c>TThread.ForceQueue</c> 로 지연 큐잉된 클로저가 이 인터페이스를 강참조로
+  ///     캡처해 <c>TQuery</c> 소멸 이후에도 생존한다 — 클로저는 먼저 <c>Cancelled</c>
+  ///     를 확인해 이미 소멸된 소유자(<c>Owner</c>)에 대한 접근을 사전에 차단한다.
+  ///   <para>
+  ///     주의: Cancelled 체크와 Owner 접근 사이에는 레이스가 없다 — 토큰 발급·Cancelled 갱신·
+  ///     클로저 실행이 모두 메인 스레드(ForceQueue 대상)에서만 일어난다.
+  ///   </para>
+  /// </summary>
+  IDetailDebounceToken = interface
+    ['{E1F5D9B2-6C3A-4D8E-9F1B-2A7C4E5D6F80}']
+    /// <summary><see cref="Cancelled"/> 의 게터.</summary>
+    function GetCancelled: Boolean;
+    /// <summary><see cref="Owner"/> 의 게터.</summary>
+    function GetOwner: TCustomQuery;
+    /// <summary><see cref="Cancelled"/> 의 세터.</summary>
+    procedure SetCancelled(AValue: Boolean);
+
+    /// <summary>토큰을 발급한 질의. 취소된 뒤에는 접근하지 마십시오.</summary>
+    property Owner: TCustomQuery read GetOwner;
+    /// <summary>
+    ///   True 면 지연 큐잉된 갱신을 실행하지 않습니다. 소유자가 사라지기 전에 세웁니다.
+    /// </summary>
+    property Cancelled: Boolean read GetCancelled write SetCancelled;
+  end;
+
+  /// <summary>
+  ///   <c>TQuery.Mapper</c> 서브프로퍼티 — MyBatis 매퍼 구동 실행을 opt-in 으로 켠다.
+  ///   <para>
+  ///     <c>Active=False</c>(기본)면 매퍼를 무시하고 <c>TQuery</c> 의 고전 <c>SQL</c> +
+  ///     <c>Params</c> 로 실행한다. <c>Active=True</c> 면 매퍼 모드로 전환되어 <c>StatementId</c>
+  ///     가 항상 우선 대상 지정자로 쓰인다.
+  ///     <list type="bullet">
+  ///       <item><c>Xml</c> 만 지정(단일 statement) — <c>StatementId</c> 는 비워둔다.</item>
+  ///       <item><c>Xml</c>(<c>&lt;mapper&gt;</c> 래퍼, 다중 statement) + <c>StatementId</c> —
+  ///         래퍼 안에서 'namespace.id' 로 대상 statement 를 선택한다.</item>
+  ///       <item><c>StatementId</c> 만 지정 — <c>Xml</c> 은 비워두고 전역
+  ///         <see cref="TMyBatisRegistry"/> 에 등록된 statement 를 조회한다.</item>
+  ///     </list>
+  ///     <c>Xml</c> 과 <c>StatementId</c> 가 둘 다 비어 있으면(SQL 원천이 전혀 없는 경우) 실행
+  ///     시 예외가 발생한다.
+  ///   </para>
+  /// </summary>
+  /// <remarks>
+  ///   매퍼 모드 데이터셋의 편집(Post/Delete)은 매퍼 statement 가 아니라 고전 경로
+  ///     (<c>TableName</c>/<c>KeyFields</c> 기반 자동 SQL)로 저장된다. 다중 테이블·조인 결과
+  ///     매퍼는 편집 저장이 부정확할 수 있으니 read-only 로 쓰거나 <c>OnUpdateRecord</c> 로
+  ///     저장 SQL 을 직접 제공하라.
+  /// </remarks>
+  TMapper = class(TPersistent)
+  strict private
+    FActive: Boolean;
+    FStatementId: string;
+    FXml: TStrings;
+
+    FOnChange: TNotifyEvent;
+    procedure Changed;
+    procedure SetActive(AValue: Boolean);
+    procedure SetStatementId(const AValue: string);
+    procedure SetXml(AValue: TStrings);
+    procedure XmlChanged(ASender: TObject);
+  public
+    constructor Create;
+    destructor Destroy; override;
+    procedure Assign(ASource: TPersistent); override;
+    /// <summary>
+    ///   현재 인라인 <c>Xml</c> 을 로컬 파싱해 등록된 statement id 목록을 돌려준다.
+    ///   디자인타임 프로퍼티 에디터(Task 9)의 드롭다운 후보 제공용 — 파싱에 실패하거나
+    ///   <c>Xml</c> 이 비어 있으면 빈 배열을 돌려준다(예외를 던지지 않는다).
+    /// </summary>
+    /// <returns>인라인 매퍼에 등록된 statement id 배열(단일 statement 는 빈 문자열 1개).</returns>
+    function StatementIds: TArray<string>;
+    /// <summary>
+    ///   매퍼 프로퍼티(Active/Xml/StatementId) 중 하나라도 바뀌면 발화한다. 소유
+    ///   <see cref="TQuery"/> 가 Unprepare + 로컬 매퍼 무효화를 위해 구독한다.
+    /// </summary>
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  published
+    /// <summary>
+    ///   True 면 매퍼 모드(Xml/StatementId)로 실행, False(기본)면 고전 SQL 로 실행.
+    /// </summary>
+    property Active: Boolean read FActive write SetActive default False;
+    /// <summary>
+    ///   대상 statement id. 매퍼 모드에서 항상 우선 대상 지정자로 쓰인다: 인라인 <c>Xml</c> 이
+    ///     <c>&lt;mapper&gt;</c> 래퍼(다중 statement)면 'namespace.id' 로 그 중 하나를 선택하고,
+    ///     <c>Xml</c> 없이 이 값만 지정하면 전역 레지스트리에 등록된 statement id 를 조회한다.
+    ///     인라인 단일 statement 면 비워둔다.
+    /// </summary>
+    property StatementId: string read FStatementId write SetStatementId;
+    /// <summary>
+    ///   인라인 매퍼 XML. 지정 시 전역 레지스트리 대신 이 컴포넌트 로컬로 파싱해 사용한다.
+    ///     단일 statement 면 <c>StatementId</c> 를 비워두고, <c>&lt;mapper&gt;</c> 래퍼(다중
+    ///     statement)면 <c>StatementId</c> 로 대상 statement 를 선택한다(함께 지정 가능).
+    /// </summary>
+    property Xml: TStrings read FXml write SetXml;
+  end;
+
+  /// <summary>
+  ///   TMemoryDataSet 자손. SQL + Connection 으로 Active:=True 시 실행.
+  ///     Master/Detail 지원: DataSource 프로퍼티에 master TDataSource 지정 시
+  ///     <c>:fieldName</c> placeholder 가 master 의 현재 row 필드로 자동 바인딩.
+  ///     편집 가능(CanModify=True): TClientDataSet 식 Delta 추적 + ApplyUpdates 로 DB 반영.
+  ///     Mapper(TMapper) 서브프로퍼티로 MyBatis 매퍼 3모드 실행을 opt-in 지원.
+  /// </summary>
+  TCustomQuery = class(TCustomMemoryDataSet)
+  strict private
+    // ApplyUpdates/후속 태스크(ApplyDelta/RefreshRecord)가 내부에서 엔진을 조작하는 동안
+    //   DoImmediateFlush 의 write-through 재진입을 막는 가드.
+    FApplying: Boolean;
+    // 캐시 모드(True)면 델타 누적 후 ApplyUpdates 로 일괄 반영, 즉시 모드(False, 기본)면
+    //   Post/Delete 마다 write-through. LogChanges 를 동반 토글한다.
+    FCachedUpdates: Boolean;
+    FConnection: TDatabase;
+    FDataSource: TDataSource;
+    // DetailDelay 디바운스 세대 카운터 — 마스터 변경마다 증가. 지연 큐잉된 클로저는
+    //   실행 시점의 FDetailGen 과 자기 캡처 세대를 비교해 최신 요청만 재조회한다.
+    FDetailDelay: Integer;
+    FDetailGen: Integer;
+    // DetailDelay 디바운스 취소 토큰. FDetailDelay > 0 인 첫 재조회 요청에서 지연 생성되며,
+    //   소멸자에서 Cancelled:=True 로 무효화한다(강참조는 클로저가 별도로 보유해 생존).
+    FDetailToken: IDetailDebounceToken;
+    // FetchAll=False 일 때 서버 커서가 소진되었는지(더 이상 FetchMore 로 가져올 행이 없는지).
+    //   FetchAll=True 이거나 아직 Open 되지 않았으면 True(로드분 전체 = 서버 전체 취급).
+    FAllFetched: Boolean;
+    // True(기본)면 Open 시 결과 전량을 한 번에 적재. False 면 QueryResultPaged 로 FetchRows
+    //   만큼 첫 배치만 적재하고, 이후 FetchMore 로 이어받는다.
+    FFetchAll: Boolean;
+    // FetchAll=False 일 때 QueryResultPaged/FetchMore(ACount=0 기본값 사용 시)의 배치 행 수.
+    //   0(기본)이면 provider 에 그대로 전달되어 "제한 없음"(남은 전체)으로 동작한다.
+    FFetchRows: Integer;
+    // 부분 페치(FetchAll=False, AllFetched=False) 커서가 같은 연결의 다른 SQL 실행으로 무효화되었는지.
+    //   MySQL/PostgreSQL/ODBC/Oracle 은 QueryResult 진입 시 페이징 커서를 닫으므로, 자기 유발
+    //   실행(즉시모드 Post/Delete·ExecSQL·RefreshRecord·ApplyUpdates) 직전에 True 로 세워
+    //   이후 FetchMore 가 무통보 절단 대신 예외로 알리게 한다. Open/Close/Refresh 에서 False 로 리셋.
+    FPartialCursorInvalidated: Boolean;
+    // MyBatis 매퍼 3모드 통합. FMapper 는 디자인타임 서브프로퍼티(TPersistent), FMapperLocal 은
+    //   인라인 Xml 을 lazy 파싱한 로컬 엔진(Xml/SQL 변경 시 FreeAndNil 로 무효화). FLastStmtKind 는
+    //   매퍼 모드 실행 직전 조회한 statement 종류(Task 7 정합검사용 — 이 태스크는 세팅만).
+    FMapper: TMapper;
+    FMapperLocal: TMyBatis;
+    FLastStmtKind: TMyBatisStmtKind;
+    FMacros: TMacros;
+    // master TDataSource 변경 구독용 자체 DataLink. master 의 OnDataChange 를 탈취하지 않아
+    //   사용자 핸들러를 보존한다.
+    FMasterLink: TDataLink;
+    FKeyFields: string;
+    FParamCheck: Boolean;
+    // foreach IN 절용 리스트 파라미터 저장소(SetParamList). 매퍼 모드 전용이며 Close 후에도
+    //   유지된다(재조회 재사용 — Params 와 동일 관례). 항목 타입은 SetParamList 오버로드가
+    //   TParamValue 로 변환해 저장하므로 BuildMyBatisParams 는 그대로 SetListValues 에 전달한다.
+    FParamLists: TDictionary<string, TArray<TParamValue>>;
+    FParams: TParams;
+    FPrepared: Boolean;
+    // Prepare 가 캐시한(매크로 치환 완료) SQL 과 그 SQL 에서 추출한 ':name' 파라미터 이름 목록.
+    FPreparedNames: TArray<string>;
+    FPreparedSql: string;
+    FRowsAffected: Integer;
+    FSQL: TStrings;
+    FTableName: string;
+
+    FOnReconcileError: TReconcileErrorEvent;
+    FOnUpdateRecord: TUpdateRecordEvent;
+
+    procedure SetCachedUpdates(AValue: Boolean);
+    procedure SetConnection(AValue: TDatabase);
+    procedure SetSQL(AValue: TStrings);
+    procedure SetDataSource(AValue: TDataSource);
+    procedure SetMacros(AValue: TMacros);
+    procedure SetMapper(AValue: TMapper);
+    // FMapper 프로퍼티 변경 구독. Unprepare + 로컬 매퍼 무효화 + 파라미터 재생성.
+    procedure MapperChanged(ASender: TObject);
+    // 인라인 Xml 을 lazy 로 파싱한 로컬 매퍼(FMapperLocal)를 보장한다. Xml 이 비어 있으면 예외.
+    procedure EnsureLocalMapper;
+    // 매퍼 모드의 대상 엔진/statement id 를 결정한다(인라인 Xml 단일/래퍼/전역 레지스트리 3분기).
+    //   BuildExecutionSQL 과 PeekMapperKind 가 공유하는 단일 판단 로직 — Xml/StatementId 가
+    //   둘 다 비어 있으면 예외(SQL 원천이 전혀 없는 경우).
+    procedure ResolveMapper(out AMb: TMyBatis; out AStmtId: string);
+    // 매퍼 모드에서 실행 전 대상 statement 의 종류를 사전 조회한다(Open/ExecSQL 진입 시 정합
+    //   검사용, Task 7). ResolveMapper 를 거치므로 EnsureLocalMapper 를 유발할 수 있으나
+    //   FMapperLocal lazy 캐시 덕에 이미 로드됐으면 재파싱하지 않는다.
+    function  PeekMapperKind: TMyBatisStmtKind;
+    // 고전 SQL + Params 실행용 SQL 빌드(구 BuildExecutionSQL 본체). 매퍼 비활성 경로.
+    function  BuildClassicSQL(out AParams: TArray<TParamValue>): string;
+    // 현재 FParams(+master/detail 필드)를 MyBatis 파라미터로 브리지한다(호출자 Free).
+    function  BuildMyBatisParams: TMyBatisParams;
+    procedure SetParamCheck(AValue: Boolean);
+    procedure SetParams(AValue: TParams);
+    procedure SQLChanged(Sender: TObject);
+    // ParamCheck=True 일 때 SQL 텍스트를 재파싱해 Params 를 재생성(동일 이름 파라미터는 기존 값 보존).
+    //   주의: 매크로 치환 전 SQL 원문 기준(BuildExecutionSQL 은 치환 후 기준 — 그 아래 doc 참조).
+    procedure RebuildParams;
+    // SQL 텍스트를 재파싱해 Macros 컬렉션을 재생성(동일 이름 매크로는 기존 Value 보존).
+    //   RebuildParams 와 동일 병합 패턴 — 역시 SQL 원문 기준.
+    procedure RebuildMacros;
+    // SQL 의 '&name' 매크로를 Macros.Value 로 텍스트 치환(리터럴/주석 안은 치환 금지, ExtractSqlNames 와
+    //   같은 스캐너 공유). SQL 인젝션 경고는 공개 Macros/TMacro.Value 프로퍼티 문서 참조.
+    function  ApplyMacros(const ASQL: string): string;
+    // SQL 실행 → TQueryResult(호출자 Free). Connection.Connection 이 nil 이면 예외.
+    function  ExecuteSQLToResult: TQueryResult;
+    // FetchAll=False 시 QueryResultPaged 로 첫 배치만 조회 → TQueryResult(호출자 Free).
+    //   Params/Macros 로 바인딩 파라미터가 있으면 예외(provider QueryResultPaged 는 파라미터
+    //   바인딩을 받지 않음 — SCDatabaseProvider.pas:460).
+    function  ExecutePagedSQLToResult: TQueryResult;
+    // 이 연결의 암묵적 페이징 커서를 정리한다("연결당 커서 1개" 규약). Connection 이 없거나
+    //   이미 닫혀 있어도 안전(멱등 호출).
+    procedure CloseServerCursor;
+    // 부분 페치 커서가 살아있는 상태에서 같은 연결로 다른 SQL 을 실행하기 직전에 호출한다.
+    //   4/5 엔진(MySQL/PostgreSQL/ODBC/Oracle)이 QueryResult 진입 시 커서를 파괴하므로 여기서
+    //   커서를 명시적으로 정리(멱등)하고 FPartialCursorInvalidated 를 세워 다음 FetchMore 가
+    //   무통보 절단 대신 예외로 알리게 한다. 부분 페치가 아니면 아무 동작도 하지 않는다.
+    procedure InvalidatePartialCursor;
+    // QueryResult 의 행을 현재 FSchema 기준으로 파싱해 적재(스키마 설정은 하지 않음).
+    procedure AppendRowsFromQueryResult(AQR: TQueryResult);
+    // INSERT(susInserted)이고 회수 대상 생성키가 있으며 방언이 RETURNING 을 지원(Oracle)하면
+    //   ExecuteBound + OUT 파라미터로 INSERT 와 동시에 생성키를 회수한다(별도 SELECT 없음).
+    //   그 경우 AGenKeyFound=True/AGenKeyValue=회수값. 그 외(비-Oracle/대상 없음)에는 기존
+    //   AConn.QueryResult 경로 그대로 실행하고 AGenKeyFound=False — 호출자가 기존
+    //   TryFetchLastInsertId 폴백을 그대로 수행한다(무회귀).
+    procedure ExecuteOneDelta(AConn: IDatabaseConnection; ADialect: ISQLDialect; const ADelta: TDeltaRecord;
+      const AKeyFields: TArray<string>; out AGenKeyFound: Boolean; out AGenKeyValue: Variant);
+    // 현재 스키마 컬럼 이름 배열(델타 FieldNames 용). 행 Variant 배열과 인덱스 정렬이 일치한다.
+    function  SchemaFieldNames: TArray<string>;
+    // 행 Variant 배열 깊은 복사. nil 행(insert 원본/delete 새값)은 빈 배열을 돌려준다.
+    function  CopyRowValues(const ARow: TMemoryRow): TArray<Variant>;
+    // KeyFields(쉼표/세미콜론 구분)를 Trim 한 이름 배열로 파싱한다. ExecuteOneDelta WHERE 절용.
+    function  ParseKeyFields: TArray<string>;
+    // ApplyUpdates/ApplyDelta 공용 본체. 델타 배열을 (자체 소유 시) 트랜잭션으로 감싸 DB 에
+    //   반영하고 reconcile 액션(raSkip/Abort/Retry/Cancel/Refresh)을 처리한다. 반환값 = 오류
+    //   건수. raAbort/치명 예외 시 다시 던진다. Merge/Refresh 후처리는 호출자가 담당한다.
+    //   AAllowLocalRevert=True 면 raCancel 시 자기 로컬 편집을 원복(ApplyUpdates 경로).
+    function  ApplyDeltaRecords(const ADelta: TDeltaRecords; AMaxErrors: Integer; AAllowLocalRevert: Boolean): Integer;
+    // ADelta 의 키 값으로 자기 로컬 행 위치를 찾아 커서를 옮긴다(raCancel/raRefresh 공용).
+    //   키 값을 델타에서 특정할 수 없거나 Active 가 아니면 False.
+    function  LocateDeltaRow(const ADelta: TDeltaRecord; const AKeyFields: TArray<string>): Boolean;
+    // raCancel: 실패 델타에 대응하는 자기 로컬 편집을 키 값으로 찾아 RevertCurrentRecord 로 원복.
+    procedure RevertDeltaLocal(const ADelta: TDeltaRecord; const AKeyFields: TArray<string>);
+    // raRefresh: 실패 델타에 대응하는 자기 로컬 행을 키 값으로 찾아 RefreshRecord 로 DB 기준
+    //   재조회한다. 재조회 자체가 실패하면(예: 이미 삭제됨) 로깅만 하고 무해하게 넘어간다.
+    procedure RefreshDeltaLocal(const ADelta: TDeltaRecord; const AKeyFields: TArray<string>);
+    // INSERT 직후 서버 생성키 회수 대상 셀의 스키마 인덱스를 찾는다. 우선순위: ①KeyFields 가
+    //   단일 필드이고 그 값이 Null ②스키마상 ftAutoInc 필드가 Null. 대상 없으면 -1.
+    function  FindGeneratedKeyIndex(const ARow: TMemoryRow): Integer;
+    // dialect.LastInsertIdSQL 을 조회해 Int64 로 반환한다. 방언 미지원('')/조회 실패/NULL 이면 False.
+    function  TryFetchLastInsertId(AConn: IDatabaseConnection; ADialect: ISQLDialect; out AId: Int64): Boolean;
+    function  IsMacrosStored: Boolean;
+    function  IsParamsStored: Boolean;
+  private
+    /// <summary>
+    ///   master TDataSource 커서 변경 시 <c>TQueryMasterLink</c> 가 호출하는 detail 재조회
+    ///     진입점(같은 유닛의 <c>TQueryMasterLink</c> 전용 — 외부 공개 API 아님). <c>DetailDelay</c>=0
+    ///     (기본)이면 즉시 <c>Refresh</c> 한다.
+    ///   <para>
+    ///     <c>DetailDelay</c> &gt; 0 이면 <c>TThread.ForceQueue</c> 로 <c>DetailDelay</c> ms 만큼
+    ///     지연시켜 재조회한다 — 그 사이 master 가 여러 번 이동해도 세대 카운터
+    ///     (<c>FDetailGen</c>) 비교로 마지막 이동 기준 1회만 재조회하고 중간 상태는 건너뛴다.
+    ///     지연 중 이 컴포넌트가 소멸되면 취소 토큰으로 무효화되어 안전하게 no-op 된다.
+    ///   </para>
+    /// </summary>
+    procedure RequeryDetail;
+  protected
+    /// <summary>
+    ///   즉시 모드 write-through 훅. 엔진이 행을 변형하기 직전에 호출되며, 대응 델타를
+    ///   구성해 즉시 <c>ExecuteOneDelta</c>(INSERT/UPDATE/DELETE)로 발사한다. 실패 시
+    ///   예외를 전파해 엔진 변형을 중단시킨다(편집 상태 유지). 캐시 모드(<c>FCachedUpdates</c>)·
+    ///   연결 없음·재진입(<c>FApplying</c>) 시에는 아무 것도 하지 않고 반환한다.
+    /// </summary>
+    procedure DoImmediateFlush(AKind: TRowChangeKind; ARawRowIdx: Integer;
+      const AOldRow: TMemoryRow; var ANewRow: TMemoryRow); override;
+    /// <summary>
+    ///   실행 직전 SQL 을 조립하고 바인딩할 파라미터 배열을 만든다. Macros 가 지정된 경우
+    ///     먼저 <c>&amp;name</c> 토큰을 텍스트 치환한 뒤(<c>ApplyMacros</c>), 그 치환 결과를
+    ///     기준으로 <c>:name</c> 파라미터 이름을 추출한다 — 매크로가 새로운 <c>:name</c> 을
+    ///     만들어내는 경우도 자연스럽게 처리된다. Prepared 상태면 Prepare 가 캐시한 SQL/이름
+    ///     목록을 그대로 재사용한다(재파싱 생략).
+    ///   <para>
+    ///     주의: 이는 <c>RebuildParams</c>(디자인타임 Params 컬렉션 재생성)와 기준이 다르다.
+    ///     RebuildParams 는 매크로 치환 전 SQL 원문을 기준으로 파싱한다 — 그래야 매크로가
+    ///     아직 값 미설정(빈 Value)이라도 디자인타임에 Params 컬렉션이 채워진다.
+    ///   </para>
+    /// </summary>
+    /// <param name="AParams">실행에 바인딩할 파라미터 값 배열(out).</param>
+    /// <returns>매크로 치환이 완료된 실행용 SQL 텍스트.</returns>
+    /// <exception cref="EDatabaseError">SQL 에 등장하는 매크로의 Value 가 비어있거나 파라미터 값이 미설정인 경우 발생</exception>
+    function  BuildExecutionSQL(out AParams: TArray<TParamValue>): string; virtual;
+    procedure InternalClose; override;
+    procedure InternalOpen; override;
+    procedure InternalRefresh; override;
+    procedure LoadFromQueryResult(AQR: TQueryResult);
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+
+    /// <summary>
+    ///   BuildDelta 의 변경 사항을 DB 에 반영한다. 성공 시 <c>MergeChangeLog</c> 를, 부분 실패 시
+    ///     <c>Refresh</c>(DB 기준 재조회)를 자동 호출한다. 즉시(write-through) 모드에서는 no-op(0 반환).
+    ///   <para>
+    ///     AMaxErrors=-1(기본): 첫 오류에서 즉시 중단(자체 트랜잭션이면 rollback)하고 예외를 던진다.
+    ///     0 이상: 그 수까지 오류를 허용하며 각 오류마다 <c>OnReconcileError</c> 로 처리 방향을 묻는다.
+    ///   </para>
+    ///   <para>
+    ///     주의: 중첩 트랜잭션 규칙: 호출 시점에 Connection 에 사용자 트랜잭션이 활성
+    ///     (<c>StartTransaction</c> → <c>InTransaction</c>=True)이면 자체
+    ///     <c>BeginTransaction/Commit/Rollback</c> 래핑을 생략하고 그 트랜잭션에 참여한다. 이 경우
+    ///     <c>raAbort</c> 나 실행 실패는 예외로만 알리며, 실제 롤백/커밋 시점은 사용자 소유다
+    ///     (사용자가 직접 <c>Commit</c>/<c>Rollback</c> 을 호출해 확정해야 한다).
+    ///   </para>
+    ///   <para>
+    ///     주의: 사용자 트랜잭션(<c>TDbConnection.StartTransaction</c>) 참여 중 성공하면 메모리 변경
+    ///     로그는 즉시 병합(<c>MergeChangeLog</c>)된다 — 이후 사용자가 <c>Rollback</c> 하면 DB 는
+    ///     되돌아가지만 메모리는 병합된 상태로 남고 델타도 소실되어 재적용할 수 없다. 사용자
+    ///     트랜잭션 안에서 <c>ApplyUpdates</c> 를 호출했다면 반드시 <c>Commit</c> 하거나, <c>Rollback</c>
+    ///     후 <c>Refresh</c> 로 재조회하라.
+    ///   </para>
+    /// </summary>
+    /// <param name="AMaxErrors">허용 오류 상한. -1=첫 오류 즉시 중단, 0 이상=그 수까지 OnReconcileError 로 처리.</param>
+    /// <returns>발생한 오류 건수(0 이면 모두 성공).</returns>
+    /// <exception cref="EDatabaseError">Connection/TableName/KeyFields 미지정이거나 raAbort/치명 오류가 발생한 경우 발생</exception>
+    function ApplyUpdates(AMaxErrors: Integer = -1): Integer;
+    /// <summary>
+    ///   외부 데이터셋(<paramref name="ASource"/>)에 누적된 변경 델타(<c>BuildDelta</c>)를 이
+    ///     쿼리의 테이블(<c>TableName</c>)에 일괄 반영한다 — 브리프케이스(오프라인 편집분) 소비
+    ///     시나리오. <c>ApplyUpdates</c> 와 동일한 트랜잭션 래핑·중첩 규칙·reconcile 규칙을 따르되,
+    ///     델타의 출처가 자기 자신이 아니라 소스라는 점만 다르다. 전건 성공(반환 0) 시 소스의
+    ///     <c>MergeChangeLog</c> 를 호출해 소스 델타를 체크포인트한다(부분 실패 시 소스는 건드리지 않는다).
+    ///   <para>
+    ///     소스 델타의 <c>FieldNames</c> 는 이 쿼리 테이블의 컬럼명과 일치해야 하며, 키 컬럼은 이
+    ///     쿼리의 <c>KeyFields</c> 로 식별한다. 값의 필드 타입은 이 쿼리가 열려 있으면 그 필드 정의로,
+    ///     아니면 텍스트로 바인딩한다. 외부 소스 델타이므로 <c>raCancel</c> 시 로컬 원복은 하지 않고
+    ///     오류로만 집계한다(원복 주체는 소스).
+    ///   </para>
+    ///   <para>
+    ///     주의: 중첩 트랜잭션 규칙: <c>ApplyUpdates</c> 와 동일 — 사용자 트랜잭션이 활성이면 자체 래핑을
+    ///     생략하고 그 트랜잭션에 참여하며, 롤백/커밋 시점은 사용자 소유다.
+    ///   </para>
+    /// </summary>
+    /// <param name="ASource">변경 델타를 제공하는 소스 데이터셋. nil 이면 예외.</param>
+    /// <param name="AMaxErrors">허용 오류 상한. -1(기본)=첫 오류 즉시 중단, 0 이상=그 수까지 OnReconcileError 로 처리.</param>
+    /// <returns>발생한 오류 건수(0 이면 전건 성공).</returns>
+    /// <exception cref="EDatabaseError">ASource 가 nil 이거나 Connection/TableName/KeyFields 미지정인 경우 발생</exception>
+    function ApplyDelta(ASource: TCustomMemoryDataSet; AMaxErrors: Integer = -1): Integer;
+    /// <summary>
+    ///   현재 커서 위치의 행 하나만 <c>KeyFields</c> 조건으로 DB 에서 다시 SELECT 하여 즉시
+    ///   최신화한다(<c>SELECT * FROM TableName WHERE …</c>). <c>InternalRefresh</c>(전체 재조회)와
+    ///   달리 이 한 행만 대상이며, 결과는 컬럼 이름으로 현재 스키마에 매칭해 반영한다. 변경
+    ///   추적(델타)에는 기록되지 않는다 — 순수 리프레시.
+    /// </summary>
+    /// <exception cref="EDatabaseError">
+    ///   Connection/TableName/KeyFields 가 미지정이거나, 커서가 유효한 행을 가리키고 있지
+    ///   않거나, 조회에 실패하거나, DB 에 해당 행이 더 이상 존재하지 않는 경우(삭제됨) 발생.
+    /// </exception>
+    procedure RefreshRecord;
+    /// <summary>
+    ///   비-SELECT SQL(INSERT/UPDATE/DELETE 등)을 즉시 실행하는 고전 실행 표면.
+    ///     결과셋을 여는 SELECT 는 <c>Open</c>/<c>Active</c> 를 사용할 것 — <c>ExecSQL</c> 은 결과셋을
+    ///     반환하지 않고 영향 받은 행 수만 <c>RowsAffected</c> 에 남긴다. 데이터셋이 열려 있으면
+    ///     실행 전 먼저 <c>Close</c> 한다(결과셋 상태에서 실행 방지, 고전 TQuery 관례).
+    /// </summary>
+    /// <exception cref="EDatabaseError">Connection 이 지정되지 않았거나 SQL 실행이 실패한 경우 발생</exception>
+    procedure ExecSQL;
+    /// <summary>
+    ///   <c>FetchAll=False</c> 로 열린 부분 로드 결과셋의 다음 배치를 서버 커서에서 추가로
+    ///     가져와 현재 행 뒤에 append 한다. <c>AllFetched</c> 가 이미 True 면 아무 것도 하지
+    ///     않고 0 을 반환한다.
+    ///   <para>
+    ///     적재는 델타(변경 이력)로 취급하지 않는다 — <c>CachedUpdates=True</c>(캐시 모드)라도
+    ///     이 메서드가 추가한 행은 <c>ChangeCount</c>/<c>BuildDelta</c> 대상이 아니다.
+    ///   </para>
+    ///   <para>
+    ///     주의: 부분 로드 중 같은 <c>Connection</c> 으로 이 쿼리 자신이 다른 SQL(즉시모드
+    ///     Post/Delete·<c>ExecSQL</c>·<c>RefreshRecord</c>·<c>ApplyUpdates</c>)을 실행했다면 서버
+    ///     커서가 파괴되어 있으므로, 다음 <c>FetchMore</c> 는 무통보 절단 대신
+    ///     <see cref="EDatabaseError"/> 를 던진다 — 재조회(<c>Close</c>/<c>Open</c>)하거나
+    ///     <c>FetchAll=True</c> 를 사용하라. 상세는 <c>FetchAll</c> 프로퍼티 문서 참조.
+    ///   </para>
+    /// </summary>
+    /// <param name="ACount">가져올 최대 행 수. 0(기본)이면 provider 에 그대로 전달되어
+    ///   "제한 없음"(남은 전체)으로 동작한다.</param>
+    /// <returns>새로 적재된 행 수. 0 이면 서버 커서가 소진된 것이며 이후 <c>AllFetched</c> 는 True.</returns>
+    /// <exception cref="EDatabaseError">Connection 이 지정되지 않았거나 조회가 실패한 경우, 또는
+    ///   부분 페치 커서가 같은 연결의 다른 SQL 실행으로 무효화된 경우 발생</exception>
+    function FetchMore(ACount: Integer = 0): Integer;
+    /// <summary>
+    ///   <c>FetchAll=False</c> 로 연 결과셋의 서버 커서가 소진되어 더 이상 <c>FetchMore</c> 로
+    ///     가져올 행이 없는지 여부. <c>FetchAll=True</c>(기본)이거나 아직 Open 되지 않은
+    ///     상태에서는 항상 True(로드된 분량이 곧 전체).
+    ///   <para>
+    ///     주의: <c>Eof</c> 는 현재까지 <b>로드된</b> 행 기준 커서 위치일 뿐이며 서버 커서 소진
+    ///     여부와는 별개다 — 부분 로드 중에는 <c>Eof=True</c> 이면서 <c>AllFetched=False</c> 인
+    ///     상태(마지막 로드 행에 도달했지만 서버에는 더 있음)가 정상적으로 발생한다.
+    ///   </para>
+    /// </summary>
+    /// <returns>서버 커서가 소진되어 더 가져올 행이 없으면 True.</returns>
+    function AllFetched: Boolean;
+    /// <summary>
+    ///   이름으로 파라미터를 찾아 반환. 없으면 nil.
+    /// </summary>
+    /// <param name="AName">파라미터 이름(':' 접두어 제외).</param>
+    /// <returns>해당 이름의 TParam, 없으면 nil.</returns>
+    function FindParam(const AName: string): TParam;
+    /// <summary>
+    ///   이름으로 매크로를 찾아 반환(대소문자 무시). 없으면 예외.
+    /// </summary>
+    /// <param name="AName">매크로 이름('&amp;' 접두어 제외).</param>
+    /// <returns>해당 이름의 TMacro.</returns>
+    /// <exception cref="EDatabaseError">해당 이름의 매크로가 없는 경우 발생</exception>
+    function MacroByName(const AName: string): TMacro;
+    /// <summary>
+    ///   이름으로 파라미터를 찾아 반환. 없으면 예외.
+    /// </summary>
+    /// <param name="AName">파라미터 이름(':' 접두어 제외).</param>
+    /// <returns>해당 이름의 TParam.</returns>
+    /// <exception cref="EDatabaseError">해당 이름의 파라미터가 없는 경우 발생</exception>
+    function ParamByName(const AName: string): TParam;
+    /// <summary>
+    ///   매퍼 모드(<c>Mapper.Active=True</c>) 전용 리스트 파라미터. <c>&lt;foreach collection="AName"&gt;</c>
+    ///     절이 순회할 값 목록을 문자열 배열로 등록한다. <c>Close</c> 후에도 유지되어 재조회 시
+    ///     재사용된다(<c>Params</c> 와 동일 관례) — 명시적으로 비우려면 <c>ClearParamLists</c> 를 호출하라.
+    /// </summary>
+    /// <param name="AName">foreach 의 <c>collection</c> 속성과 매칭되는 컬렉션 키.</param>
+    /// <param name="AValues">순서대로 바인딩될 문자열 값 배열.</param>
+    /// <exception cref="EDatabaseError"><c>Mapper.Active=False</c>(고전 모드)에서 호출한 경우 발생</exception>
+    procedure SetParamList(const AName: string; const AValues: TArray<string>); overload;
+    /// <summary>
+    ///   <see cref="SetParamList"/> 의 정수 오버로드. 값 배열을 Int64 로 받는다.
+    /// </summary>
+    /// <param name="AName">foreach 의 <c>collection</c> 속성과 매칭되는 컬렉션 키.</param>
+    /// <param name="AValues">순서대로 바인딩될 정수 값 배열.</param>
+    /// <exception cref="EDatabaseError"><c>Mapper.Active=False</c>(고전 모드)에서 호출한 경우 발생</exception>
+    procedure SetParamList(const AName: string; const AValues: TArray<Int64>); overload;
+    /// <summary>
+    ///   <c>SetParamList</c> 로 등록된 리스트 파라미터를 전부 제거한다.
+    /// </summary>
+    procedure ClearParamLists;
+    /// <summary>
+    ///   현재 SQL(매크로 치환 완료)과 파라미터 이름 목록을 캐시해 이후 실행(Open/ExecSQL)마다
+    ///     매크로 치환·파라미터 파싱을 반복하지 않게 한다. 이미 Prepared 상태면 아무 동작도
+    ///     하지 않는다(재호출 안전).
+    ///   <para>
+    ///     SQL 텍스트가 바뀌거나 Macros 컬렉션(항목 추가/삭제 또는 Value 변경)이 바뀌면
+    ///     자동으로 <c>Unprepare</c> 되어 캐시가 무효화된다.
+    ///   </para>
+    /// </summary>
+    /// <exception cref="EDatabaseError">SQL 에 등장하는 매크로의 Value 가 비어있는 경우 발생</exception>
+    procedure Prepare;
+    /// <summary>
+    ///   Prepare 로 캐시된 SQL/파라미터 이름 목록을 폐기하고 Prepared 를 False 로 되돌린다.
+    ///     이후 실행은 SQL/Macros 를 다시 파싱한다. SQL 변경/Macros 변경 시 내부적으로 자동 호출된다.
+    /// </summary>
+    procedure Unprepare;
+
+    /// <summary>
+    ///   Prepare 로 SQL/파라미터 이름 목록이 캐시된 상태인지 여부. SQL 또는 Macros 가
+    ///     바뀌면 자동으로 False 로 되돌아간다.
+    /// </summary>
+    property Prepared: Boolean read FPrepared;
+    /// <summary>
+    ///   가장 최근 <c>ExecSQL</c> 실행이 영향을 준 행 수(INSERT/UPDATE/DELETE). <c>Open</c> 으로 연
+    ///     SELECT 결과셋에는 의미 없음(갱신되지 않음).
+    /// </summary>
+    property RowsAffected: Integer read FRowsAffected;
+  public
+    /// <summary>필드 표시 이름(한글) — <c>필드이름=한글 이름</c>. 열 때 DisplayLabel 로 옮긴다.</summary>
+    property FieldLabels;
+    property Active default False;
+    /// <summary>
+    ///   편집 반영 모드. <c>False</c>(기본, 즉시/write-through 모드)면 Post/Delete 가 엔진에
+    ///   반영되기 **직전**에 대응 SQL(INSERT/UPDATE/DELETE)을 즉시 발사한다 — DB 가 성공해야만
+    ///   메모리에 반영되고, 실패하면 예외가 전파되어 편집 상태가 유지된다. 이 모드에서는
+    ///   변경 추적(<c>LogChanges</c>)을 꺼두므로 <c>ChangeCount</c> 는 상시 0 이고 델타가 남지
+    ///   않으며 <c>ApplyUpdates</c> 는 no-op(0 반환)이다.
+    ///   <para>
+    ///     스펙 §5.3 은 즉시 모드의 성공 Post/Delete 를 "단건 Merge" 로 기술하나, 본 구현은
+    ///     추적 자체를 끄므로(<c>LogChanges=False</c>) 병합할 저널/델타가 존재하지 않는다 —
+    ///     관찰 가능한 계약(ChangeCount 상시 0·잔류 델타 없음)은 동등하며 더 단순하다.
+    ///   </para>
+    ///   <para>
+    ///     주의: 사용자 트랜잭션 안의 즉시 모드 Post/Delete 는 그 트랜잭션에서 실행된다 —
+    ///     <c>Rollback</c> 시 DB 는 되돌아가지만 메모리 행은 남으므로 <c>Refresh</c> 로 재동기하라.
+    ///   </para>
+    ///   <para>
+    ///     주의: PK 필드만 변경한 Post 는 UPDATE 대상 SET 절이 없어 SQL 이 실행되지 않는다
+    ///     (메모리만 변경 — PK 편집은 지원하지 않는다).
+    ///   </para>
+    ///   <para>
+    ///     <c>True</c>(캐시 모드)면 편집을 델타로 누적했다가 <c>ApplyUpdates</c> 로 트랜잭션
+    ///     안에서 일괄 반영한다(TClientDataSet 식). 이때 <c>LogChanges</c> 는 켜진다.
+    ///   </para>
+    ///   미적용 델타(<c>UpdatesPending</c>)가 있는 채로 모드를 전환하면 <see cref="EDatabaseError"/>
+    ///   가 발생한다 — 먼저 <c>ApplyUpdates</c>/<c>CancelUpdates</c> 로 정리해야 한다.
+    /// </summary>
+    property CachedUpdates: Boolean read FCachedUpdates write SetCachedUpdates default False;
+    /// <summary>이 질의가 쓸 데이터베이스. 지정하지 않으면 열 수 없습니다.</summary>
+    property Database: TDatabase read FConnection write SetConnection;
+    /// <summary>
+    ///   Master TDataSource — 지정 시 master 변경에 따라 detail 자동 refresh.
+    /// </summary>
+    property DataSource: TDataSource read FDataSource write SetDataSource;
+    /// <summary>
+    ///   master 커서 이동에 따른 detail 재조회 디바운스 지연(ms). 0(기본)이면 마스터가
+    ///     이동할 때마다 즉시 재조회한다. 0 보다 크면 짧은 시간에 여러 번 이동해도 마지막
+    ///     이동 후 지정한 ms 만큼 대기했다가 최종 상태 기준으로 1회만 재조회한다(중간
+    ///     상태는 건너뜀).
+    /// </summary>
+    property DetailDelay: Integer read FDetailDelay write FDetailDelay default 0;
+    /// <summary>
+    ///   True(기본)면 Open 시 결과 전량을 한 번에 적재(현행 동작, 무변경). False 면 provider의
+    ///     paged 커서를 사용해 Open 시 <c>FetchRows</c> 만큼 첫 배치만 적재하고, 이후
+    ///     <c>FetchMore</c>/<c>AllFetched</c> 로 나머지를 이어받는다.
+    ///   <para>
+    ///     주의: 부분 로드 중(<c>AllFetched=False</c>)에는 <c>IndexFieldNames</c>/<c>Filter</c> 가
+    ///     <b>현재까지 로드된 행에만</b> 적용된다 — 아직 서버에서 가져오지 않은 행은 정렬·필터
+    ///     결과에 나타나지 않는다. 전체 데이터 기준 정렬/필터가 필요하면 먼저 <c>AllFetched</c>
+    ///     가 True 가 될 때까지 <c>FetchMore</c> 를 반복하거나 <c>FetchAll=True</c> 를 사용하라.
+    ///   </para>
+    ///   <para>
+    ///     주의: 부분 로드 중(<c>AllFetched=False</c>)에는 같은 <c>Connection</c>(물리 연결)으로
+    ///     실행되는 <b>모든</b> SQL 이 서버 페이징 커서를 닫는다 — provider 가 연결당 커서를 1개만
+    ///     유지하기 때문이다. 이 쿼리 자신의 즉시모드 Post/Delete(write-through)·<c>ExecSQL</c>·
+    ///     <c>RefreshRecord</c>·<c>ApplyUpdates</c>, 그리고 같은 연결을 쓰는 다른 부분 로드 쿼리를
+    ///     여는 것까지 모두 포함된다.
+    ///   </para>
+    ///   <para>
+    ///     주의: 자기 유발 케이스(이 쿼리 자신의 위 실행)는 다음 <c>FetchMore</c> 호출이
+    ///     <see cref="EDatabaseError"/> 로 알린다 — 무통보 데이터 절단(조용히 0 반환·
+    ///     <c>AllFetched=True</c> 오승격) 대신 명시적 예외로 전환된다. 그러나 <b>다른 컴포넌트</b>
+    ///     (같은 연결을 공유하는 타 <c>TQuery</c> 등)의 실행은 이 쿼리가 감지할 수 없어
+    ///     <c>FetchMore</c> 가 조용히 0/<c>AllFetched=True</c> 가 될 수 있다 — 부분 페치가 끝날
+    ///     때까지(또는 <c>FetchAll=True</c> 를 쓸 것) 같은 연결을 다른 실행과 공유하지 말 것.
+    ///   </para>
+    ///   <para>
+    ///     캐시 모드(<c>CachedUpdates=True</c>)는 Post/Delete 가 DB 를 즉시 타지 않고 델타로만
+    ///     누적하므로 부분 페치 중에도 커서를 닫지 않는다 — 부분 페치와 자연스럽게 결합된다
+    ///     (변경 반영은 <c>AllFetched=True</c> 이후 <c>ApplyUpdates</c> 로 일괄 수행).
+    ///   </para>
+    ///   <para>
+    ///     주의: <c>Params</c>/<c>Macros</c> 로 바인딩 파라미터가 있는 SQL 은 <c>FetchAll=False</c>
+    ///     를 지원하지 않는다(provider 의 paged 조회는 파라미터 바인딩을 받지 않음) — Open 시
+    ///     <see cref="EDatabaseError"/> 가 발생한다.
+    ///   </para>
+    /// </summary>
+    property FetchAll: Boolean read FFetchAll write FFetchAll default True;
+    /// <summary>
+    ///   <c>FetchAll=False</c> 일 때 Open 첫 배치 및 <c>ACount=0</c> 으로 호출한
+    ///     <c>FetchMore</c> 의 배치 행 수. 0(기본)이면 provider 에 그대로 전달되어
+    ///     "제한 없음"(남은 전체를 한 번에)으로 동작한다 — 진짜 배치 단위 로드가 필요하면
+    ///     양수를 지정해야 한다. <c>FetchAll=True</c> 이면 무시된다.
+    /// </summary>
+    property FetchRows: Integer read FFetchRows write FFetchRows default 0;
+    /// <summary>
+    ///   PK 컬럼명들(쉼표 구분). UPDATE/DELETE WHERE 절에 사용.
+    /// </summary>
+    property KeyFields: string read FKeyFields write FKeyFields;
+    /// <summary>
+    ///   SQL 텍스트 치환용 매크로 컬렉션. SQL 안의 <c>&amp;name</c> 토큰이 Value 로 그대로
+    ///     텍스트 치환된다(테이블/컬럼명 등 식별자 전용). SQL 텍스트 변경 시 자동으로
+    ///     <c>&amp;name</c> 토큰을 재파싱해 재생성된다(동일 이름 매크로는 기존 Value 보존).
+    ///   <para>
+    ///     주의: SQL 인젝션 경고: 매크로 Value 는 파라미터(:name)처럼 이스케이프·바인딩되지 않고
+    ///     SQL 문자열에 그대로 삽입된다. 사용자 입력(폼 텍스트 등)을 매크로 Value 에 직접
+    ///     연결하지 말 것 — 반드시 화이트리스트로 검증된 식별자(테이블/컬럼명)에만 사용한다.
+    ///   </para>
+    /// </summary>
+    property Macros: TMacros read FMacros write SetMacros stored IsMacrosStored;
+    /// <summary>
+    ///   MyBatis 매퍼 서브프로퍼티. <c>Mapper.Active=True</c> 면 인라인 <c>Mapper.Xml</c> 및/또는
+    ///     전역 <c>Mapper.StatementId</c> 로 SQL 을 빌드해 실행한다(<c>Mapper.StatementId</c> 의
+    ///     조합 규칙은 <see cref="TMapper"/> 참조). 기본(<c>Active=False</c>)은 고전
+    ///     <c>SQL</c> + <c>Params</c> 실행이다.
+    /// </summary>
+    property Mapper: TMapper read FMapper write SetMapper;
+    /// <summary>
+    ///   True(기본값)면 SQL 텍스트가 바뀔 때마다 ':name' 플레이스홀더를 파싱해 Params 를
+    ///     자동 재생성한다(동일 이름 파라미터는 기존 값 보존, 사라진 이름은 제거). False 면 수동 관리.
+    /// </summary>
+    property ParamCheck: Boolean read FParamCheck write SetParamCheck default True;
+    /// <summary>
+    ///   SQL 실행 파라미터. ParamCheck=True(기본값)면 SQL 텍스트 변경 시 자동 재생성된다.
+    /// </summary>
+    property Params: TParams read FParams write SetParams stored IsParamsStored;
+    /// <summary>
+    ///   실행할 SQL 문. 여러 줄로 나눠 적어도 됩니다.
+    /// </summary>
+    /// <remarks>
+    ///   <c>ParamCheck</c> 가 True(기본)면 이 값을 바꿀 때마다 <c>Params</c> 가 다시 만들어집니다 —
+    ///   미리 넣어 둔 파라미터 값이 사라지므로 <b>SQL 을 먼저 넣고 값을 채우십시오</b>.
+    /// </remarks>
+    property SQL: TStrings read FSQL write SetSQL;
+    /// <summary>
+    ///   ApplyUpdates 가 사용할 테이블 이름. 미지정 시 ApplyUpdates 호출 시 예외.
+    /// </summary>
+    property TableName: string read FTableName write FTableName;
+
+    /// <summary>
+    ///   델타 적용 실패 시 호출 — 사용자가 처리 방향 결정.
+    /// </summary>
+    property OnReconcileError: TReconcileErrorEvent read FOnReconcileError write FOnReconcileError;
+    /// <summary>
+    ///   델타마다 호출 — 사용자가 SQL/파라미터를 직접 제공할 수 있음.
+    /// </summary>
+    property OnUpdateRecord: TUpdateRecordEvent read FOnUpdateRecord write FOnUpdateRecord;
+  end;
+
+  /// <summary>
+  ///   SQL 질의 데이터셋. <c>Database</c> 와 <c>SQL</c> 을 넣고 <c>Open</c>(조회) 또는 <c>ExecSQL</c>(실행).
+  ///     어느 DBMS 든 같다 — 드라이버는 <c>TDatabase</c> 가 고른다.
+  /// </summary>
+  [ComponentPlatforms(pfidWindows)]
+  TQuery = class(TCustomQuery)
+  published
+    property Active;
+    property CachedUpdates;
+    property Database;
+    property DataSource;
+    property DetailDelay;
+    property FetchAll;
+    property FetchRows;
+    property FieldLabels;
+    property Filter;
+    property Filtered;
+    property KeyFields;
+    property Macros;
+    property Mapper;
+    property ParamCheck;
+    property Params;
+    property SQL;
+    property TableName;
+    property AfterCancel;
+    property AfterClose;
+    property AfterDelete;
+    property AfterEdit;
+    property AfterInsert;
+    property AfterOpen;
+    property AfterPost;
+    property AfterRefresh;
+    property AfterScroll;
+    property BeforeCancel;
+    property BeforeClose;
+    property BeforeDelete;
+    property BeforeEdit;
+    property BeforeInsert;
+    property BeforeOpen;
+    property BeforePost;
+    property BeforeRefresh;
+    property BeforeScroll;
+    property OnCalcFields;
+    property OnDeleteError;
+    property OnEditError;
+    property OnFilterRecord;
+    property OnNewRecord;
+    property OnPostError;
+    property OnReconcileError;
+    property OnUpdateRecord;
+  end;
+
+  /// <summary>
+  ///   테이블 하나를 통째로 여는 데이터셋. <c>Database</c> 와 <c>TableName</c> 만 넣으면 된다 —
+  ///     SQL 은 열 때 그 DBMS 의 인용 규칙으로 만든다. 편집은 <c>KeyFields</c> 로 행을 찾아 반영한다.
+  /// </summary>
+  [ComponentPlatforms(pfidWindows)]
+  TTable = class(TCustomQuery)
+  protected
+    procedure DoBeforeOpen; override;
+  published
+    property Active;
+    property CachedUpdates;
+    property Database;
+    property DataSource;
+    property DetailDelay;
+    property FetchAll;
+    property FetchRows;
+    property FieldLabels;
+    property Filter;
+    property Filtered;
+    property KeyFields;
+    property TableName;
+    property AfterCancel;
+    property AfterClose;
+    property AfterDelete;
+    property AfterEdit;
+    property AfterInsert;
+    property AfterOpen;
+    property AfterPost;
+    property AfterRefresh;
+    property AfterScroll;
+    property BeforeCancel;
+    property BeforeClose;
+    property BeforeDelete;
+    property BeforeEdit;
+    property BeforeInsert;
+    property BeforeOpen;
+    property BeforePost;
+    property BeforeRefresh;
+    property BeforeScroll;
+    property OnCalcFields;
+    property OnDeleteError;
+    property OnEditError;
+    property OnFilterRecord;
+    property OnNewRecord;
+    property OnPostError;
+    property OnReconcileError;
+    property OnUpdateRecord;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.IOUtils,
+  System.StrUtils,
+  System.RegularExpressions,
+  System.Log,
+  System.Lang,
+  { the drivers: each one registers its factory, so TDatabase.Driver opens any of them }
+  Data.Sql.SQLite.Provider,
+  Data.Sql.PostgreSQL.Provider,
+  Data.Sql.MySQL.Provider,
+  Data.Sql.Oracle.Provider,
+  Data.Sql.SQLServer.Provider,
+  Data.Sql.Odbc.Provider;
+{$ENDREGION}
+
+type
+  /// <summary>
+  ///   IDetailDebounceToken 구현체. FOwner 는 소유 TQuery 로의 비참조카운트 역참조 —
+  ///     소유자 소멸 시 Cancelled 만 True 로 세팅되고 이 토큰 자체는(클로저가 강참조를
+  ///     들고 있는 한) 계속 생존한다.
+  /// </summary>
+  TDetailDebounceToken = class(TInterfacedObject, IDetailDebounceToken)
+  strict private
+    FCancelled: Boolean;
+    FOwner: TCustomQuery;
+    function  GetCancelled: Boolean;
+    function  GetOwner: TCustomQuery;
+    procedure SetCancelled(AValue: Boolean);
+  public
+    constructor Create(AOwner: TCustomQuery);
+  end;
+
+constructor TDetailDebounceToken.Create(AOwner: TCustomQuery);
+begin
+  inherited Create;
+
+  FOwner := AOwner;
+end;
+
+function TDetailDebounceToken.GetCancelled: Boolean;
+begin
+  Result := FCancelled;
+end;
+
+function TDetailDebounceToken.GetOwner: TCustomQuery;
+begin
+  Result := FOwner;
+end;
+
+procedure TDetailDebounceToken.SetCancelled(AValue: Boolean);
+begin
+  FCancelled := AValue;
+end;
+
+type
+  /// <summary>
+  ///   master TDataSource 의 활성/현재행 변화를 detail(TQuery)에 전달하는 링크.
+  ///   master 의 OnDataChange 이벤트를 덮어쓰지 않아 사용자 핸들러가 보존된다.
+  /// </summary>
+  TQueryMasterLink = class(TDataLink)
+  strict private
+    FQuery: TCustomQuery;
+    procedure DoMasterChange;
+  protected
+    procedure ActiveChanged; override;
+    procedure RecordChanged(Field: TField); override;
+  public
+    constructor Create(AQuery: TCustomQuery);
+  end;
+
+constructor TQueryMasterLink.Create(AQuery: TCustomQuery);
+begin
+  inherited Create;
+
+  FQuery := AQuery;
+end;
+
+procedure TQueryMasterLink.DoMasterChange;
+begin
+  // master 커서 이동/활성 변화 → detail 재조회(즉시 또는 DetailDelay 디바운스).
+  //   detail 이 활성이고 링크가 유효할 때만.
+  if (FQuery <> nil) and FQuery.Active and Self.Active then
+  begin
+    FQuery.RequeryDetail;
+  end;
+end;
+
+procedure TQueryMasterLink.ActiveChanged;
+begin
+  DoMasterChange;
+end;
+
+procedure TQueryMasterLink.RecordChanged(Field: TField);
+begin
+  DoMasterChange;
+end;
+
+{$REGION 'helpers — column kind → TFieldType'}
+
+function DeclTypeToFieldType(const ADeclType: string;
+  out AFieldSize: Integer): TFieldType;
+var
+  LT: string;
+begin
+  AFieldSize := 0;
+  LT := UpperCase(Trim(ADeclType));
+  if (LT = 'INT') or (LT = 'INTEGER') or (LT = 'SMALLINT') or (LT = 'TINYINT') or (LT.StartsWith('INT(')) then
+    Result := ftInteger
+  else
+  if (LT = 'BIGINT') or (LT = 'INT8') or LT.StartsWith('BIGINT') then
+    Result := ftLargeint
+  else
+  if (LT = 'BOOL') or (LT = 'BOOLEAN') or (LT = 'BIT') then
+    Result := ftBoolean
+  else
+  if (LT = 'REAL') or (LT = 'FLOAT') or (LT = 'DOUBLE') or (LT = 'NUMERIC') or (LT = 'DECIMAL') or LT.StartsWith('NUMERIC') or LT.StartsWith('DECIMAL') or LT.StartsWith('DOUBLE') or LT.StartsWith('FLOAT') then
+    Result := ftFloat
+  else
+  if (LT = 'DATE') then
+    Result := ftDate
+  else
+  if (LT = 'TIME') then
+    Result := ftTime
+  else
+  if (LT = 'DATETIME') or (LT = 'TIMESTAMP') or LT.StartsWith('TIMESTAMP') then
+    Result := ftDateTime
+  else
+  if (LT = 'BLOB') or (LT = 'BYTEA') or LT.StartsWith('VARBINARY') then
+    Result := ftBlob
+  else
+  begin
+    Result := ftString;
+    AFieldSize := 255;   // 기본 string 크기
+  end;
+end;
+
+{ 문자열 컬럼의 필드 크기를 실제 값에 맞춘다.
+  주의: 드라이버는 문자열 컬럼의 선언 길이를 주지 않는다(VARCHAR(2000) 도 TEXT 도 이름뿐이다). 그래서 크기를
+    255 로 못박으면 그보다 긴 값은 필드에서 잘려 보이고, 그 잘린 글자를 고쳐 저장하면 잘린 값이 DB 에 쓰인다.
+    받은 행에서 가장 긴 값을 보고 단계(255·1024·4000)를 고르고, 그보다 길면 메모 필드로 둔다.
+    단계를 쓰는 까닭: 크기가 행마다 달라지면 폼에 둔 영속 필드가 열 때마다 「크기가 맞지 않는다」로 실패한다.
+    255 이하인 컬럼은 그대로라, 긴 값이 없는 데이터셋은 달라지는 것이 없다. }
+procedure FitStringField(AQR: TQueryResult; ACol: Integer; var AFieldType: TFieldType; var AFieldSize: Integer);
+const
+  STEPS: array[0..1] of Integer = (1024, 4000);
+begin
+  var LMax := 0;
+  for var I := 0 to AQR.RowCount - 1 do
+  begin
+    var LLen := Length(AQR.Rows[I][ACol]);
+    if LLen > LMax then
+    begin
+      LMax := LLen;
+    end;
+  end;
+
+  if LMax <= AFieldSize then
+  begin
+    Exit;
+  end;
+
+  for var LStep in STEPS do
+  begin
+    if LMax <= LStep then
+    begin
+      AFieldSize := LStep;
+      Exit;
+    end;
+  end;
+
+  AFieldType := ftWideMemo;
+  AFieldSize := 0;
+end;
+
+{$ENDREGION}
+
+{$REGION 'TPoolingOptions'}
+
+constructor TPoolingOptions.Create;
+begin
+  inherited Create;
+
+  // 기본값 = TConnectionPoolConfig.Default 와 일치(하위 호환).
+  FEnabled := True;
+  FMaxPoolSize := 10;
+  FMinPoolSize := 0;
+  FIdleTimeoutMs := 300000;
+  FAcquireTimeoutMs := 30000;
+  FValidateOnAcquire := False;
+end;
+
+procedure TPoolingOptions.Assign(ASource: TPersistent);
+begin
+  if ASource is TPoolingOptions then
+  begin
+    var LSrc := TPoolingOptions(ASource);
+    FEnabled := LSrc.FEnabled;
+    FMaxPoolSize := LSrc.FMaxPoolSize;
+    FMinPoolSize := LSrc.FMinPoolSize;
+    FIdleTimeoutMs := LSrc.FIdleTimeoutMs;
+    FAcquireTimeoutMs := LSrc.FAcquireTimeoutMs;
+    FValidateOnAcquire := LSrc.FValidateOnAcquire;
+    Changed;
+  end
+  else
+  begin
+    inherited Assign(ASource);
+  end;
+end;
+
+function TPoolingOptions.ToConfig: TConnectionPoolConfig;
+begin
+  Result := TConnectionPoolConfig.Default;
+  if FEnabled then
+  begin
+    Result.MaxTotal := FMaxPoolSize;
+    Result.MinIdle := FMinPoolSize;
+    Result.IdleTimeoutMs := FIdleTimeoutMs;
+    Result.AcquireTimeoutMs := FAcquireTimeoutMs;
+    Result.ValidateOnAcquire := FValidateOnAcquire;
+  end
+  else
+  begin
+    // 풀링 비활성 = 단일 연결(전용 풀 크기 1)로 동작(매니저 공유 풀 우회).
+    Result.MaxTotal := 1;
+    Result.MinIdle := 0;
+  end;
+end;
+
+procedure TPoolingOptions.Changed;
+begin
+  if Assigned(FOnChange) then
+    FOnChange(Self);
+end;
+
+procedure TPoolingOptions.SetAcquireTimeoutMs(AValue: Integer);
+begin
+  if AValue < 0 then
+    AValue := 0;
+
+  if FAcquireTimeoutMs <> AValue then
+  begin
+    FAcquireTimeoutMs := AValue;
+    Changed;
+  end;
+end;
+
+procedure TPoolingOptions.SetEnabled(AValue: Boolean);
+begin
+  if FEnabled <> AValue then
+  begin
+    FEnabled := AValue;
+    Changed;
+  end;
+end;
+
+procedure TPoolingOptions.SetIdleTimeoutMs(AValue: Integer);
+begin
+  if AValue < 0 then
+    AValue := 0;
+
+  if FIdleTimeoutMs <> AValue then
+  begin
+    FIdleTimeoutMs := AValue;
+    Changed;
+  end;
+end;
+
+procedure TPoolingOptions.SetMaxPoolSize(AValue: Integer);
+begin
+  if AValue < 1 then
+    AValue := 1;
+
+  if FMaxPoolSize <> AValue then
+  begin
+    FMaxPoolSize := AValue;
+    Changed;
+  end;
+end;
+
+procedure TPoolingOptions.SetMinPoolSize(AValue: Integer);
+begin
+  if AValue < 0 then
+    AValue := 0;
+
+  if FMinPoolSize <> AValue then
+  begin
+    FMinPoolSize := AValue;
+    Changed;
+  end;
+end;
+
+procedure TPoolingOptions.SetValidateOnAcquire(AValue: Boolean);
+begin
+  if FValidateOnAcquire <> AValue then
+  begin
+    FValidateOnAcquire := AValue;
+    Changed;
+  end;
+end;
+
+{$ENDREGION}
+
+{$REGION 'TDbPool'}
+
+function TDbPool.IsDialectStored: Boolean;
+begin
+  Result := FDialect <> 'sqlite';
+end;
+
+constructor TDbPool.Create(AOwner: TComponent);
+begin
+  inherited;
+
+  FInitSQL := TStringList.Create;
+  FMinIdle := 0;
+  FMaxTotal := 10;
+  FIdleTimeoutMs := 300000;
+  FAcquireTimeoutMs := 30000;
+  FDestroyWaitMs := 5000;
+  FValidateOnAcquire := False;
+  FDialect := 'sqlite';
+end;
+
+destructor TDbPool.Destroy;
+begin
+  // 생성 시 캡처한 키로 매니저에 반납한다(이후 URI/Dialect 가 바뀌어도 원본 풀 정확히 지목).
+  //   주의: 풀은 (URI,Dialect) 로 매니저에 공유되므로 여기서 직접 Free 하지 않고 반드시 매니저 API 로만
+  //     해제한다. 실제 파괴는 매니저의 참조 카운트(FPoolRefs)가 0 이 될 때만 일어난다(Data.Sql.Manager
+  //     의 GetOrCreatePool 증가 / DestroyPool 감소 — 공유 소유자 dangling 방지). 그 배선은
+  //     Data.Sql.Manager 담당.
+  if (FPool <> nil) and (FCreatedURI <> '') then
+  begin
+    TDatabaseManager.Instance.DestroyPool(FCreatedURI, FCreatedDialect);
+  end;
+
+  FInitSQL.Free;
+
+  inherited;
+end;
+
+procedure TDbPool.SetInitSQL(AValue: TStrings);
+begin
+  FInitSQL.Assign(AValue);
+end;
+
+function TDbPool.BuildConfig: TConnectionPoolConfig;
+begin
+  Result := TConnectionPoolConfig.Default;
+  Result.MinIdle := FMinIdle;
+  Result.MaxTotal := FMaxTotal;
+  Result.IdleTimeoutMs := FIdleTimeoutMs;
+  Result.AcquireTimeoutMs := FAcquireTimeoutMs;
+  Result.DestroyWaitMs := FDestroyWaitMs;
+  Result.ValidateOnAcquire := FValidateOnAcquire;
+  SetLength(Result.InitSQL, FInitSQL.Count);
+  for var I := 0 to FInitSQL.Count - 1 do
+    Result.InitSQL[I] := FInitSQL[I];
+end;
+
+function TDbPool.Acquire: IDbLease;
+begin
+  if FURI = '' then
+    raise Exception.Create('TDbPool.URI is empty');
+
+  if FPool = nil then
+  begin
+    FPool := TDatabaseManager.Instance.GetOrCreatePool(FURI, FDialect, FPassword, BuildConfig);
+    // 풀이 등록된 키를 캡처 — Destroy 가 이 값으로 DestroyPool 호출.
+    FCreatedURI := FURI;
+    FCreatedDialect := FDialect;
+  end;
+
+  Result := FPool.Acquire;
+end;
+
+function TDbPool.Stats: TConnectionPoolStats;
+begin
+  if FPool <> nil then
+    Result := FPool.Stats
+  else
+    Result := Default(TConnectionPoolStats);
+end;
+
+{$ENDREGION}
+
+{$REGION 'TDbConnection'}
+
+constructor TDatabase.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+
+  FPooling := TPoolingOptions.Create;
+  FPooling.OnChange := PoolingChanged;
+  FParams := TStringList.Create;
+end;
+
+destructor TDatabase.Destroy;
+begin
+  DoClose;
+  FPooling.Free;
+  FParams.Free;
+
+  inherited;
+end;
+
+procedure TDatabase.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited;
+  if (Operation = opRemove) and (AComponent = FPool) then
+    FPool := nil;
+end;
+
+procedure TDatabase.SetParams(AValue: TStrings);
+begin
+  FParams.Assign(AValue);
+end;
+
+{ One part of a URI, percent-encoded as UTF-8 (RFC 3986): the drivers decode %XX only, so a space is %20, not +. }
+function EncodeUriPart(const AText: string): string;
+begin
+  var LBuilder := TStringBuilder.Create;
+  try
+    for var LByte in TEncoding.UTF8.GetBytes(AText) do
+    begin
+      if AnsiChar(LByte) in ['A'..'Z', 'a'..'z', '0'..'9', '-', '_', '.', '~'] then
+        LBuilder.Append(Char(LByte))
+      else
+        LBuilder.Append('%').Append(IntToHex(LByte, 2));
+    end;
+
+    Result := LBuilder.ToString;
+  finally
+    LBuilder.Free;
+  end;
+end;
+
+const
+  DriverDialects: array[TDatabaseDriver] of string = (TDialects.SQLite, TDialects.PostgreSQL, TDialects.MySQL,
+    TDialects.Oracle, TDialects.MSSQL, TDialects.ODBC);
+
+function TDatabase.Dialect: string;
+begin
+  if FURI <> '' then
+    Result := TDialects.FromURI(FURI)
+  else
+    Result := DriverDialects[FDriver];
+end;
+
+function TDatabase.ConnectionURI: string;
+begin
+  if FURI <> '' then
+    Exit(FURI);
+
+  if FDriver = dbSQLite then
+    Exit(FDatabaseName);
+
+  if (FServer = '') and (FDatabaseName = '') then
+    Exit('');
+
+  { scheme://user@host:port/database?name=value&... — the form every server driver parses }
+  var LUser := EncodeUriPart(FUserName);
+  if (FDriver = dbODBC) and (FPassword <> '') then
+  begin
+    { ODBC's factory ignores the password argument: it rides in the URI }
+    LUser := LUser + ':' + EncodeUriPart(FPassword);
+  end;
+
+  var LBuilder := TStringBuilder.Create;
+  try
+    LBuilder.Append(DriverDialects[FDriver]).Append('://');
+    if LUser <> '' then
+    begin
+      LBuilder.Append(LUser).Append('@');
+    end;
+
+    LBuilder.Append(FServer);
+    if FPort > 0 then
+    begin
+      LBuilder.Append(':').Append(FPort);
+    end;
+
+    LBuilder.Append('/').Append(EncodeUriPart(FDatabaseName));
+
+    var LSeparator := '?';
+    for var I := 0 to FParams.Count - 1 do
+    begin
+      var LName := Trim(FParams.Names[I]);
+      if LName = '' then
+      begin
+        Continue;
+      end;
+
+      LBuilder.Append(LSeparator).Append(EncodeUriPart(LName)).Append('=')
+        .Append(EncodeUriPart(FParams.ValueFromIndex[I]));
+      LSeparator := '&';
+    end;
+
+    Result := LBuilder.ToString;
+  finally
+    LBuilder.Free;
+  end;
+end;
+
+procedure TDatabase.PoolingChanged(Sender: TObject);
+begin
+  // 활성 상태에서 옵션 변경 시 다음 Open 부터 반영(현재 lease 는 이미 획득됨).
+  // 즉시 반영이 필요하면 Active 를 껐다 켜면 된다.
+end;
+
+procedure TDatabase.SetPool(AValue: TDbPool);
+begin
+  if FPool <> AValue then
+  begin
+    if FActive then
+    begin
+      DoClose;
+    end;
+
+    if FPool <> nil then
+    begin
+      FPool.RemoveFreeNotification(Self);
+    end;
+
+    FPool := AValue;
+    if FPool <> nil then
+    begin
+      FPool.FreeNotification(Self);
+    end;
+
+  end;
+end;
+
+procedure TDatabase.SetPooling(AValue: TPoolingOptions);
+begin
+  FPooling.Assign(AValue);
+end;
+
+procedure TDatabase.SetActive(AValue: Boolean);
+begin
+  // DFM 스트리밍 중에는 실제 Open 을 미루고 값만 저장한다. Pool/URI/Pooling 등 다른
+  //   published 프로퍼티가 아직 로드되기 전에 Active:=True 로 열려버리는 회귀를 막고,
+  //   모든 프로퍼티 로드가 끝난 Loaded 에서 실제 활성화한다.
+  if csLoading in ComponentState then
+  begin
+    FStreamedActive := AValue;
+    Exit;
+  end;
+
+  if FActive = AValue then
+    Exit;
+
+  if AValue then
+  begin
+    DoOpen;
+  end
+  else
+  begin
+    DoClose;
+  end;
+end;
+
+procedure TDatabase.Loaded;
+begin
+  inherited;
+
+  // 스트리밍 중 지연된 Active 를 실제 반영(모든 프로퍼티 로드 완료 후).
+  if FStreamedActive then
+  begin
+    FStreamedActive := False;
+    SetActive(True);
+  end;
+end;
+
+procedure TDatabase.DoOpen;
+begin
+  if FPool <> nil then
+  begin
+    FLease := FPool.Acquire;
+  end
+  else
+  begin
+    var LURI := ConnectionURI;
+    if LURI = '' then
+      raise EDatabaseError.Create(SRes(@SDatabaseNothingToOpen));
+
+    var LDialect := Dialect;
+
+    if FPooling.Enabled then
+    begin
+      // 내장 Pooling 옵션으로 (URI, Dialect) 공유 풀을 구성해 lease 획득(UniDAC 스타일).
+      FLease := TDatabaseManager.Instance.AcquireLease(LURI, LDialect, FPassword, FPooling.ToConfig);
+    end
+    else
+    begin
+      // Pooling.Enabled=False = 전용 연결. 매니저 공유 풀(키=URI,Dialect)에 MaxTotal=1 을
+      //   강제하면 같은 URI 를 여는 다른 연결들이 하나뿐인 lease 를 두고 굶는(starvation)
+      //   문제가 생긴다. 그래서 공유 풀을 우회해 이 컴포넌트 전용 풀을 만들어 격리한다.
+      var LFactory := TDatabaseManager.Instance.GetFactory(LDialect);
+      if LFactory = nil then
+        raise Exception.Create(SRes(@SDbConnectionProviderFactoryNotRegistered, [LDialect]));
+
+      FDedicatedPool := TConnectionPool.Create(LURI, LDialect, FPassword, LFactory, FPooling.ToConfig);
+      try
+        FLease := FDedicatedPool.Acquire;
+      except
+        { 주의: 접속에 실패하면 방금 만든 풀을 여기서 해제한다. 남겨 두면 다음 시도가 새 풀로 덮어써
+          접속이 실패할 때마다 풀이 하나씩 샌다(서버가 내려가 있는 동안 재시도하는 앱에서 쌓인다). }
+        FreeAndNil(FDedicatedPool);
+        raise;
+      end;
+    end;
+  end;
+
+  FActive := True;
+end;
+
+procedure TDatabase.DoClose;
+begin
+  // 활성 트랜잭션이 있으면 암묵적 커밋 없이 롤백 후 진행한다 — 연결을 닫으면서 미완료
+  //   트랜잭션을 조용히 커밋해버리면 사용자 의도와 다른 데이터 변경이 영구히 남을 수 있다.
+  if InTransaction then
+  begin
+    try
+      Rollback;
+    except
+      on E: Exception do
+      begin
+        // 죽은 연결 등으로 물리 Rollback 자체가 실패해도 연결/lease 해제는 반드시 진행해야
+        //   누수가 없다(destructor 경로에서는 여기서 삼키지 않으면 inherited Destroy 까지
+        //   건너뛰어 더 위험). Rollback 의 finally 가 FTxConn/FTxLease 는 이미 정리했으므로
+        //   여기서는 예외를 로깅만 하고 삼킨다.
+        TLog.Instance.Warn(Format('DoClose: 활성 트랜잭션 Rollback 실패(연결 해제는 계속 진행) — %s: %s',
+          [E.ClassName, E.Message]), 'DB');
+      end;
+    end;
+  end;
+
+  // lease 를 먼저 반납(nil)한 뒤 전용 풀을 해제해야 풀 destructor 가 outstanding lease 를
+  //   기다리지 않는다.
+  FLease := nil;
+  if FDedicatedPool <> nil then
+  begin
+    FreeAndNil(FDedicatedPool);
+  end;
+
+  FActive := False;
+end;
+
+function TDatabase.Lease: IDbLease;
+begin
+  // 트랜잭션 활성 중에는 핀 고정된 lease 를 그대로 반환 — 풀 모드에서 재획득 시 다른
+  //   물리 연결이 섞이는 것을 막는다.
+  if Assigned(FTxLease) then
+    Exit(FTxLease);
+
+  if not FActive then
+    DoOpen;
+
+  Result := FLease;
+end;
+
+function TDatabase.Connection: IDatabaseConnection;
+begin
+  // 트랜잭션 활성 중에는 핀 고정된 연결을 그대로 반환(Lease 와 동일 규칙).
+  if Assigned(FTxConn) then
+    Exit(FTxConn);
+
+  Result := Lease.Connection;
+end;
+
+procedure TDatabase.StartTransaction;
+begin
+  if InTransaction then
+  begin
+    raise EDatabaseError.Create(SRes(@STransactionAlreadyActive));
+  end;
+
+  if not FActive then
+  begin
+    Active := True;
+  end;
+
+  // Lease/Connection 은 활성 세션 동안 동일 FLease 를 캐시해 반환하므로, 여기서 한 번
+  //   획득해 핀 고정해두면(FTxLease/FTxConn) 트랜잭션 동안의 모든 실행이 이 물리 연결로
+  //   고정된다. 풀/비풀 모드를 별도로 분기하지 않고 기존 Lease 획득 경로를 그대로 재사용한다.
+  FTxLease := Lease;
+  FTxConn := FTxLease.Connection;
+
+  try
+    FTxConn.BeginTransaction;
+  except
+    FTxConn := nil;
+    FTxLease := nil;
+    raise;
+  end;
+end;
+
+procedure TDatabase.Commit;
+begin
+  if not InTransaction then
+  begin
+    raise EDatabaseError.Create(SRes(@SNoActiveTransaction));
+  end;
+
+  try
+    FTxConn.Commit;
+  finally
+    FTxConn := nil;
+    FTxLease := nil;
+  end;
+end;
+
+procedure TDatabase.Rollback;
+begin
+  if not InTransaction then
+  begin
+    raise EDatabaseError.Create(SRes(@SNoActiveTransaction));
+  end;
+
+  try
+    FTxConn.Rollback;
+  finally
+    FTxConn := nil;
+    FTxLease := nil;
+  end;
+end;
+
+function TDatabase.InTransaction: Boolean;
+begin
+  Result := Assigned(FTxConn);
+end;
+
+{$ENDREGION}
+
+// SQL 을 스캔하며 APrefix(':' 또는 '&') 뒤에 오는 식별자 토큰마다 ACallback 을 호출한다.
+//   '...'(''이스케이프)·--줄주석·/*블록주석*/ 내부와 PostgreSQL 캐스트(::)는 스킵(치환/추출 대상 아님).
+//   콜백 인자 = (접두문자 위치, 이름 시작 위치, 이름 길이) — 1-based 인덱스, 등장 순서대로 호출.
+//   ExtractSqlNames(이름 수집)와 TQuery.ApplyMacros(위치 기반 텍스트 치환)가 이 스캐너를 공유한다.
+procedure ScanSqlNames(const ASQL: string; APrefix: Char; const ACallback: TProc<Integer, Integer, Integer>);
+var
+  I: Integer;
+begin
+  I := 1;
+  while I <= Length(ASQL) do
+  begin
+    var LCh := ASQL[I];
+    if LCh = '''' then
+    begin
+      // 문자열 리터럴 스킵 ('' 이스케이프 포함)
+      Inc(I);
+      while I <= Length(ASQL) do
+      begin
+        if ASQL[I] = '''' then
+        begin
+          if (I < Length(ASQL)) and (ASQL[I + 1] = '''') then
+          begin
+            Inc(I, 2);
+            Continue;
+          end;
+
+          Break;
+        end;
+
+        Inc(I);
+      end;
+
+      Inc(I);
+      Continue;
+    end;
+
+    if (LCh = '-') and (I < Length(ASQL)) and (ASQL[I + 1] = '-') then
+    begin
+      // 줄 주석 스킵
+      while (I <= Length(ASQL)) and not CharInSet(ASQL[I], [#10, #13]) do
+      begin
+        Inc(I);
+      end;
+
+      Continue;
+    end;
+
+    if (LCh = '/') and (I < Length(ASQL)) and (ASQL[I + 1] = '*') then
+    begin
+      // 블록 주석 스킵
+      Inc(I, 2);
+      while (I < Length(ASQL)) and not ((ASQL[I] = '*') and (ASQL[I + 1] = '/')) do
+      begin
+        Inc(I);
+      end;
+
+      Inc(I, 2);
+      Continue;
+    end;
+
+    if LCh = APrefix then
+    begin
+      if (APrefix = ':') and (I < Length(ASQL)) and (ASQL[I + 1] = ':') then
+      begin
+        // PostgreSQL 캐스트(::) — 둘 다 스킵
+        Inc(I, 2);
+        Continue;
+      end;
+
+      var LPrefixPos := I;
+      var LStart := I + 1;
+      var J := LStart;
+      while (J <= Length(ASQL)) and
+            (CharInSet(ASQL[J], ['A'..'Z', 'a'..'z', '0'..'9', '_']) or (Ord(ASQL[J]) > 127)) do
+      begin
+        Inc(J);
+      end;
+
+      if J > LStart then
+      begin
+        ACallback(LPrefixPos, LStart, J - LStart);
+      end;
+
+      I := J;
+      Continue;
+    end;
+
+    Inc(I);
+  end;
+end;
+
+// SQL 에서 APrefix(':' 또는 '&') 접두 이름들을 추출한다. 등장 순서 보존, 대소문자 무시 중복 제거.
+//   TQuery.RebuildParams/RebuildMacros 가 사용(둘 다 SQL 원문 기준). ScanSqlNames 공용 스캐너 사용.
+function ExtractSqlNames(const ASQL: string; APrefix: Char): TArray<string>;
+var
+  LNames: TList<string>;
+  LSeen: TDictionary<string, Boolean>;
+begin
+  LNames := TList<string>.Create;
+  LSeen := TDictionary<string, Boolean>.Create;
+  try
+    ScanSqlNames(ASQL, APrefix,
+      procedure(APrefixPos, AStart, ALen: Integer)
+      begin
+        var LName := Copy(ASQL, AStart, ALen);
+        if not LSeen.ContainsKey(LowerCase(LName)) then
+        begin
+          LSeen.Add(LowerCase(LName), True);
+          LNames.Add(LName);
+        end;
+      end);
+
+    Result := LNames.ToArray;
+  finally
+    LSeen.Free;
+    LNames.Free;
+  end;
+end;
+
+// MyBatis 인라인 매퍼 Xml 텍스트에서 '#{name}' 바인딩 토큰의 이름을 등장 순서대로 추출한다
+//   (중복 제거). '#{id,jdbcType=INTEGER}' 처럼 이름 뒤 옵션이 붙으면 첫 쉼표 앞까지만 이름으로 본다.
+//   RebuildParams 가 매퍼 모드에서 FParams 를 재생성할 때 사용한다('${}' 텍스트 치환 토큰은 제외).
+function ExtractMapperParamNames(const AText: string): TArray<string>;
+var
+  LNames: TList<string>;
+  LSeen: TDictionary<string, Boolean>;
+begin
+  LNames := TList<string>.Create;
+  LSeen := TDictionary<string, Boolean>.Create;
+  try
+    var I := 1;
+    while I < Length(AText) do
+    begin
+      if (AText[I] = '#') and (AText[I + 1] = '{') then
+      begin
+        var LEnd := I + 2;
+        while (LEnd <= Length(AText)) and (AText[LEnd] <> '}') do
+        begin
+          Inc(LEnd);
+        end;
+
+        var LToken := Copy(AText, I + 2, LEnd - (I + 2));
+        var LComma := Pos(',', LToken);
+        if LComma > 0 then
+        begin
+          LToken := Copy(LToken, 1, LComma - 1);
+        end;
+
+        LToken := Trim(LToken);
+        if (LToken <> '') and not LSeen.ContainsKey(LowerCase(LToken)) then
+        begin
+          LSeen.Add(LowerCase(LToken), True);
+          LNames.Add(LToken);
+        end;
+
+        I := LEnd + 1;
+      end
+      else
+      begin
+        Inc(I);
+      end;
+    end;
+
+    Result := LNames.ToArray;
+  finally
+    LSeen.Free;
+    LNames.Free;
+  end;
+end;
+
+// 인라인 매퍼 Xml 텍스트에서 statement id 목록을 best-effort 로 추출한다(디자인타임 에디터용).
+//   <mapper> 래퍼면 namespace 를 접두해 'namespace.id' 를, 래퍼 없는 단일 statement 면 빈
+//   문자열 1개를 돌려준다. 엔진에 id 열거 API 가 없어 정규식으로 태그 id 속성을 긁는다.
+function ExtractMapperStatementIds(const AXml: string): TArray<string>;
+begin
+  var LNamespace := '';
+  var LMapperMatch := TRegEx.&Match(AXml, '<mapper\b[^>]*\bnamespace\s*=\s*"([^"]*)"',
+    [roIgnoreCase, roSingleLine]);
+  var LHasMapper := TRegEx.IsMatch(AXml, '<mapper\b', [roIgnoreCase]);
+  if LMapperMatch.Success then
+  begin
+    LNamespace := LMapperMatch.Groups[1].Value;
+  end;
+
+  // 단일 statement(<mapper> 래퍼 없음) — 빈 id 로 등록되므로 빈 문자열 1개.
+  if not LHasMapper then
+  begin
+    Result := [''];
+    Exit;
+  end;
+
+  var LList := TList<string>.Create;
+  try
+    for var LMatch in TRegEx.Matches(AXml,
+      '<(?:select|insert|update|delete)\b[^>]*\bid\s*=\s*"([^"]+)"', [roIgnoreCase, roSingleLine]) do
+    begin
+      var LId := LMatch.Groups[1].Value;
+      if LNamespace <> '' then
+      begin
+        LId := LNamespace + '.' + LId;
+      end;
+
+      LList.Add(LId);
+    end;
+
+    Result := LList.ToArray;
+  finally
+    LList.Free;
+  end;
+end;
+
+// TField → TParamValue 변환(DataType 기준 팩토리 디스패치, ParamToSCValue 의 TField 판).
+//   Master/Detail 자동 바인딩 전용 — FParams 엔트리를 mutate 하지 않고 매 조회마다 transient 값을 만든다.
+function FieldToSCValue(AField: TField; const AName: string): TParamValue;
+begin
+  if AField.IsNull then
+  begin
+    Exit(TParamValue.FromNull(AName));
+  end;
+
+  case AField.DataType of
+    ftSmallint, ftInteger, ftWord, ftLargeint, ftAutoInc, ftByte, ftShortint, ftLongWord:
+      Result := TParamValue.FromInt(AName, AField.AsLargeInt);
+    ftFloat, ftCurrency, ftSingle, ftBCD, ftFMTBcd, ftExtended:
+      Result := TParamValue.FromFloat(AName, AField.AsFloat);
+    ftBoolean:
+      Result := TParamValue.FromBool(AName, AField.AsBoolean);
+    ftDate, ftTime, ftDateTime, ftTimeStamp:
+      Result := TParamValue.FromDateTime(AName, AField.AsDateTime);
+    ftBlob, ftBytes, ftVarBytes, ftGraphic:
+      Result := TParamValue.FromBlob(AName, AField.AsBytes);
+  else
+    Result := TParamValue.FromText(AName, AField.AsString);
+  end;
+end;
+
+// TParam → TParamValue 변환(DataType 기준 팩토리 디스패치). BuildExecutionSQL 이 사용한다.
+function ParamToSCValue(AParam: TParam): TParamValue;
+begin
+  if AParam.IsNull then
+  begin
+    Exit(TParamValue.FromNull(AParam.Name));
+  end;
+
+  case AParam.DataType of
+    ftSmallint, ftInteger, ftWord, ftLargeint, ftAutoInc, ftByte, ftShortint, ftLongWord:
+      Result := TParamValue.FromInt(AParam.Name, AParam.AsLargeInt);
+    ftFloat, ftCurrency, ftSingle, ftBCD, ftFMTBcd, ftExtended:
+      Result := TParamValue.FromFloat(AParam.Name, AParam.AsFloat);
+    ftBoolean:
+      Result := TParamValue.FromBool(AParam.Name, AParam.AsBoolean);
+    ftDate, ftTime, ftDateTime, ftTimeStamp:
+      Result := TParamValue.FromDateTime(AParam.Name, AParam.AsDateTime);
+    ftBlob, ftBytes, ftVarBytes, ftGraphic:
+      Result := TParamValue.FromBlob(AParam.Name, AParam.AsBytes);
+  else
+    Result := TParamValue.FromText(AParam.Name, AParam.AsString);
+  end;
+end;
+
+{$REGION 'TMacro'}
+
+function TMacro.GetDisplayName: string;
+begin
+  if FName <> '' then
+    Result := FName
+  else
+    Result := inherited GetDisplayName;
+end;
+
+procedure TMacro.Assign(ASource: TPersistent);
+begin
+  if ASource is TMacro then
+  begin
+    var LSrc := TMacro(ASource);
+    FName := LSrc.FName;
+    Value := LSrc.FValue;   // 세터 경유 — Owner(TQuery) 의 Prepare 캐시 무효화 훅과 일관
+  end
+  else
+  begin
+    inherited Assign(ASource);
+  end;
+end;
+
+procedure TMacro.SetValue(const AValue: string);
+begin
+  if FValue <> AValue then
+  begin
+    FValue := AValue;
+    Changed(False);   // TMacros.Update 경유 — Owner(TQuery).Unprepare 호출
+  end;
+end;
+
+{$ENDREGION}
+
+{$REGION 'TMacros'}
+
+constructor TMacros.Create(AOwner: TPersistent);
+begin
+  inherited Create(AOwner, TMacro);
+end;
+
+function TMacros.Add: TMacro;
+begin
+  Result := TMacro(inherited Add);
+end;
+
+function TMacros.FindMacro(const AName: string): TMacro;
+begin
+  for var I := 0 to Count - 1 do
+  begin
+    if SameText(Items[I].Name, AName) then
+    begin
+      Exit(Items[I]);
+    end;
+  end;
+
+  Result := nil;
+end;
+
+function TMacros.MacroByName(const AName: string): TMacro;
+begin
+  Result := FindMacro(AName);
+  if Result = nil then
+  begin
+    raise EDatabaseError.Create(SRes(@SMacroNotFound, [AName]));
+  end;
+end;
+
+function TMacros.GetItem(AIndex: Integer): TMacro;
+begin
+  Result := TMacro(inherited Items[AIndex]);
+end;
+
+procedure TMacros.SetItem(AIndex: Integer; AValue: TMacro);
+begin
+  inherited Items[AIndex] := AValue;
+end;
+
+procedure TMacros.Update(AItem: TCollectionItem);
+begin
+  // 항목 추가/삭제(구조 변경) 또는 TMacro.SetValue 의 Changed 경유로 호출된다.
+  //   Owner 는 항상 TQuery(생성 시 Self 로 고정) — is 가드는 방어적 안전장치.
+  if not (Owner is TCustomQuery) then
+  begin
+    Exit;
+  end;
+
+  var LQuery := TCustomQuery(Owner);
+  if not (csDestroying in LQuery.ComponentState) then
+  begin
+    LQuery.Unprepare;
+  end;
+end;
+
+{$ENDREGION}
+
+{$REGION 'TTable'}
+
+procedure TTable.DoBeforeOpen;
+begin
+  if Trim(TableName) = '' then
+  begin
+    raise EDatabaseError.Create(SRes(@STableNameEmpty));
+  end;
+
+  { the statement in the open database's own quoting: the same component on any DBMS }
+  if Database <> nil then
+  begin
+    SQL.Text := 'SELECT * FROM ' + Database.Lease.Provider.Dialect.QuoteIdentifier(TableName);
+  end;
+
+  inherited;
+end;
+
+{$ENDREGION}
+
+{$REGION 'TCustomQuery'}
+
+function TCustomQuery.IsParamsStored: Boolean;
+begin
+  Result := Params.Count > 0;
+end;
+
+function TCustomQuery.IsMacrosStored: Boolean;
+begin
+  Result := Macros.Count > 0;
+end;
+
+constructor TCustomQuery.Create(AOwner: TComponent);
+begin
+  inherited;
+
+  FMasterLink := TQueryMasterLink.Create(Self);
+  FSQL := TStringList.Create;
+  TStringList(FSQL).OnChange := SQLChanged;
+  FParams := TParams.Create(Self);
+  FParamCheck := True;
+  FParamLists := TDictionary<string, TArray<TParamValue>>.Create;
+  FMacros := TMacros.Create(Self);
+
+  // MyBatis 매퍼 서브프로퍼티 — OnChange 를 실제로 배선한다(조사 §5.2 미완성 갭 반복 금지).
+  FMapper := TMapper.Create;
+  FMapper.OnChange := MapperChanged;
+
+  // 즉시(write-through) 모드가 기본 — 엔진 기본 LogChanges=True 를 TQuery 만 꺼서
+  //   추적 오버헤드 없이 Post/Delete 마다 DB 로 직접 반영한다. (단독 TMemoryDataSet 은 무영향)
+  FCachedUpdates := False;
+  LogChanges := False;
+
+  // 전량 적재가 기본 — 아직 Open 되지 않은 상태에서도 "로드분=전체" 로 취급한다.
+  FFetchAll := True;
+  FAllFetched := True;
+end;
+
+destructor TCustomQuery.Destroy;
+begin
+  SetDataSource(nil);
+
+  // 소멸 중 MapperChanged 재진입 차단: FParams/FParamLists 해제가 FMapper 해제보다 먼저
+  //   일어나므로, 그 사이 FMapper.OnChange(=MapperChanged)가 발화하면 이미 해제된 필드에
+  //   접근할 위험이 있다(현재는 FXml.Free 가 OnChange 를 발화하지 않아 도달 불가하나 방어적으로 차단).
+  if FMapper <> nil then
+  begin
+    FMapper.OnChange := nil;
+  end;
+
+  // 지연 큐잉된 DetailDelay 디바운스 클로저가 소멸 후 Self 에 접근하지 않도록 무효화.
+  //   토큰 자체는 클로저가 별도로 강참조를 들고 있으면 계속 생존한다(UAF 아님).
+  if FDetailToken <> nil then
+  begin
+    FDetailToken.Cancelled := True;
+    FDetailToken := nil;
+  end;
+
+  FreeAndNil(FMasterLink);
+  FreeAndNil(FParams);
+  FreeAndNil(FParamLists);
+  FreeAndNil(FMacros);
+  FreeAndNil(FMapper);
+  FreeAndNil(FMapperLocal);
+  FSQL.Free;
+
+  inherited;
+end;
+
+procedure TCustomQuery.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited;
+
+  if Operation = opRemove then
+  begin
+    if AComponent = FConnection then
+    begin
+      FConnection := nil;
+    end;
+
+    if AComponent = FDataSource then
+    begin
+      FDataSource := nil;
+      if FMasterLink <> nil then
+        FMasterLink.DataSource := nil;
+    end;
+  end;
+end;
+
+procedure TCustomQuery.SetConnection(AValue: TDatabase);
+begin
+  if FConnection <> AValue then
+  begin
+    if Active then
+      Close;
+
+    if FConnection <> nil then
+      FConnection.RemoveFreeNotification(Self);
+
+    FConnection := AValue;
+    if FConnection <> nil then
+      FConnection.FreeNotification(Self);
+  end;
+end;
+
+procedure TCustomQuery.SetSQL(AValue: TStrings);
+begin
+  FSQL.Assign(AValue);
+end;
+
+procedure TCustomQuery.SetParamCheck(AValue: Boolean);
+begin
+  if FParamCheck <> AValue then
+  begin
+    FParamCheck := AValue;
+    if FParamCheck then
+    begin
+      RebuildParams;
+    end;
+  end;
+end;
+
+procedure TCustomQuery.SetParams(AValue: TParams);
+begin
+  FParams.AssignValues(AValue);
+end;
+
+procedure TCustomQuery.SetMacros(AValue: TMacros);
+begin
+  FMacros.Assign(AValue);
+end;
+
+procedure TCustomQuery.SQLChanged(Sender: TObject);
+begin
+  if Active then
+  begin
+    Close;
+  end;
+
+  Unprepare;
+  RebuildParams;
+  RebuildMacros;
+end;
+
+procedure TCustomQuery.SetMapper(AValue: TMapper);
+begin
+  FMapper.Assign(AValue);
+end;
+
+procedure TCustomQuery.MapperChanged(ASender: TObject);
+begin
+  if Active then
+  begin
+    Close;
+  end;
+
+  Unprepare;
+  // 인라인 로컬 매퍼 캐시 무효화 — 다음 실행에서 최신 Xml 로 재파싱한다.
+  FreeAndNil(FMapperLocal);
+  RebuildParams;
+end;
+
+procedure TCustomQuery.EnsureLocalMapper;
+begin
+  if FMapperLocal = nil then
+  begin
+    FMapperLocal := TMyBatis.Create;
+    FMapperLocal.LoadMapperString(FMapper.Xml.Text);
+  end;
+end;
+
+procedure TCustomQuery.ResolveMapper(out AMb: TMyBatis; out AStmtId: string);
+begin
+  // 매퍼 모드 — StatementId 는 항상 우선 대상 지정자.
+  //   Xml(인라인) 이 있으면 로컬 매퍼로 파싱하고, StatementId 가 지정됐으면 그 id 로,
+  //   비었으면 단일 statement(빈 id)로 BuildSQL 한다. 예외는 Xml/StatementId 가
+  //   둘 다 빈 경우(SQL 원천이 전혀 없는 경우)에만 발생한다.
+  var LHasXml := FMapper.Xml.Count > 0;
+  var LHasId := FMapper.StatementId <> '';
+  if (not LHasXml) and (not LHasId) then
+  begin
+    raise EDatabaseError.Create(SRes(@SMapperActiveXmlAndStatementIdBothEmpty));
+  end;
+
+  if LHasXml then
+  begin
+    // 인라인 Xml — 로컬 엔진으로 파싱. 단일 statement 면 빈 id, <mapper> 래퍼면 StatementId 로
+    //   대상 statement 를 선택한다.
+    EnsureLocalMapper;
+    AMb := FMapperLocal;
+    AStmtId := FMapper.StatementId;
+  end
+  else
+  begin
+    // Xml 없이 StatementId 만 지정 — 전역 레지스트리 등록 statement.
+    AMb := TMyBatisRegistry.Instance.Mapper;
+    AStmtId := FMapper.StatementId;
+  end;
+end;
+
+function TCustomQuery.PeekMapperKind: TMyBatisStmtKind;
+begin
+  var LMb: TMyBatis;
+  var LStmtId: string;
+  try
+    ResolveMapper(LMb, LStmtId);
+    Result := LMb.StatementKind(LStmtId);
+  except
+    on E: EMyBatisError do
+    begin
+      // 매퍼 엔진 예외(잘못된 StatementId·malformed Xml 등)를 컴포넌트 경계 예외로
+      //   단일화한다 — EDatabaseError 만 잡는 소비자가 놓치지 않도록. 원본 메시지는 보존.
+      raise EDatabaseError.Create(E.Message);
+    end;
+  end;
+end;
+
+procedure TCustomQuery.RebuildParams;
+begin
+  if not FParamCheck then
+  begin
+    Exit;
+  end;
+
+  // 매퍼 활성 + 인라인 Xml 이면 '#{name}' 토큰 기준(정적 텍스트 스캔)으로, 매퍼 활성 + 레지스트리
+  //   모드(Xml 없이 StatementId 만 지정)면 엔진에 등록된 statement 트리에서 StatementParamNames 로,
+  //   매퍼 비활성이면 고전 SQL 의 ':name' 기준으로 파라미터를 재생성한다(동일 이름 파라미터는 기존 값 보존).
+  var LNames: TArray<string>;
+  if (FMapper <> nil) and FMapper.Active and (FMapper.Xml.Count > 0) then
+  begin
+    LNames := ExtractMapperParamNames(FMapper.Xml.Text);
+  end
+  else
+  if (FMapper <> nil) and FMapper.Active and (FMapper.StatementId <> '') then
+  begin
+    // 레지스트리 모드 — statement 가 아직 등록 전이거나 파싱 오류일 수 있으므로(디자인타임/SQL
+    //   변경 훅) 조용히 파라미터 미생성으로 처리한다. 실행 시점 BuildExecutionSQL(ResolveMapper) 이
+    //   같은 조건에서 정식 예외를 던진다.
+    try
+      var LMb: TMyBatis;
+      var LStmtId: string;
+      ResolveMapper(LMb, LStmtId);
+      LNames := LMb.StatementParamNames(LStmtId);
+    except
+      // statement 미등록 예외만 흡수한다. 그 외 예기치 못한 예외는 그대로 전파한다.
+      on EMyBatisError do
+      begin
+        LNames := [];
+      end;
+    end;
+  end
+  else
+  begin
+    LNames := ExtractSqlNames(FSQL.Text, ':');
+  end;
+
+  var LOld := TParams.Create(nil);
+  try
+    LOld.Assign(FParams);
+    FParams.Clear;
+    for var LName in LNames do
+    begin
+      var LParam := TParam(FParams.Add);
+      LParam.Name := LName;
+      var LPrev := LOld.FindParam(LName);
+      if LPrev <> nil then
+      begin
+        LParam.Assign(LPrev);
+        LParam.Name := LName;   // Assign 이 이름까지 복사하므로 재확정(동일하지만 명시)
+      end;
+    end;
+  finally
+    LOld.Free;
+  end;
+end;
+
+procedure TCustomQuery.RebuildMacros;
+begin
+  var LOld := TMacros.Create(nil);
+  try
+    LOld.Assign(FMacros);
+    FMacros.Clear;
+    for var LName in ExtractSqlNames(FSQL.Text, '&') do
+    begin
+      var LMacro := FMacros.Add;
+      LMacro.Name := LName;
+      var LPrev := LOld.FindMacro(LName);
+      if LPrev <> nil then
+      begin
+        LMacro.Value := LPrev.Value;
+      end;
+    end;
+  finally
+    LOld.Free;
+  end;
+end;
+
+function TCustomQuery.ApplyMacros(const ASQL: string): string;
+var
+  LBuilder: TStringBuilder;
+  LLastPos: Integer;
+begin
+  if FMacros.Count = 0 then
+  begin
+    Exit(ASQL);
+  end;
+
+  LBuilder := TStringBuilder.Create;
+  try
+    LLastPos := 1;
+    ScanSqlNames(ASQL, '&',
+      procedure(APrefixPos, AStart, ALen: Integer)
+      begin
+        var LName := Copy(ASQL, AStart, ALen);
+        var LMacro := FMacros.FindMacro(LName);
+        if (LMacro = nil) or (LMacro.Value = '') then
+        begin
+          raise EDatabaseError.Create(SRes(@SMacroValueNotSet, [LName]));
+        end;
+
+        LBuilder.Append(Copy(ASQL, LLastPos, APrefixPos - LLastPos));
+        LBuilder.Append(LMacro.Value);
+        LLastPos := AStart + ALen;
+      end);
+
+    LBuilder.Append(Copy(ASQL, LLastPos, MaxInt));
+    Result := LBuilder.ToString;
+  finally
+    LBuilder.Free;
+  end;
+end;
+
+function TCustomQuery.FindParam(const AName: string): TParam;
+begin
+  Result := FParams.FindParam(AName);
+end;
+
+function TCustomQuery.MacroByName(const AName: string): TMacro;
+begin
+  Result := FMacros.MacroByName(AName);
+end;
+
+function TCustomQuery.ParamByName(const AName: string): TParam;
+begin
+  Result := FParams.FindParam(AName);
+  if Result = nil then
+  begin
+    raise EDatabaseError.Create(SRes(@SParamNotFound, [AName]));
+  end;
+end;
+
+procedure TCustomQuery.Prepare;
+begin
+  if FPrepared then
+  begin
+    Exit;
+  end;
+
+  FPreparedSql := ApplyMacros(FSQL.Text);
+  FPreparedNames := ExtractSqlNames(FPreparedSql, ':');
+  FPrepared := True;
+end;
+
+procedure TCustomQuery.Unprepare;
+begin
+  FPrepared := False;
+  FPreparedSql := '';
+  FPreparedNames := nil;
+end;
+
+procedure TCustomQuery.SetDataSource(AValue: TDataSource);
+begin
+  if FDataSource = AValue then
+    Exit;
+
+  if FDataSource <> nil then
+    FDataSource.RemoveFreeNotification(Self);
+
+  FDataSource := AValue;
+  // 자체 DataLink 로 master 변경을 구독 — master 의 OnDataChange 를 탈취하지 않는다.
+  FMasterLink.DataSource := AValue;
+
+  if FDataSource <> nil then
+    FDataSource.FreeNotification(Self);
+end;
+
+function TCustomQuery.BuildExecutionSQL(out AParams: TArray<TParamValue>): string;
+begin
+  // 매퍼 비활성(기본) — 고전 SQL + Params 경로.
+  if not FMapper.Active then
+  begin
+    Result := BuildClassicSQL(AParams);
+    Exit;
+  end;
+
+  // 매퍼 모드 대상 엔진/statement id 결정 — PeekMapperKind 와 판단 로직을 공유한다(ResolveMapper).
+  var LMb: TMyBatis;
+  var LStmtId: string;
+  try
+    ResolveMapper(LMb, LStmtId);
+
+    var LMbParams := BuildMyBatisParams;
+    try
+      Result := LMb.BuildSQL(LStmtId, LMbParams, AParams);
+    finally
+      LMbParams.Free;
+    end;
+
+    // Task 7(statement 종류 정합검사)용 — 이 태스크는 종류만 조회해 저장한다.
+    FLastStmtKind := LMb.StatementKind(LStmtId);
+  except
+    on E: EMyBatisError do
+    begin
+      // PeekMapperKind 와 동일하게 매퍼 엔진 예외를 EDatabaseError 로 단일화한다(원본 메시지 보존).
+      //   고전 모드(위의 Exit 분기)는 이 try 블록에 진입하지 않으므로 영향받지 않는다.
+      raise EDatabaseError.Create(E.Message);
+    end;
+  end;
+end;
+
+function TCustomQuery.BuildClassicSQL(out AParams: TArray<TParamValue>): string;
+var
+  LList: TList<TParamValue>;
+  LHasMaster: Boolean;
+  LNames: TArray<string>;
+begin
+  if FPrepared then
+  begin
+    // Prepare 가 캐시한 치환 SQL·파라미터 이름을 그대로 재사용 — SQL/Macros 변경 시
+    //   Unprepare 훅이 캐시를 무효화하므로 여기선 재계산하지 않는다.
+    Result := FPreparedSql;
+    LNames := FPreparedNames;
+  end
+  else
+  begin
+    // 매크로 치환 결과를 기준으로 파라미터를 파싱한다(매크로가 새 ':name' 을 만들어내는 경우도 처리).
+    Result := ApplyMacros(FSQL.Text);
+    LNames := ExtractSqlNames(Result, ':');
+  end;
+
+  LHasMaster := (FDataSource <> nil) and (FDataSource.DataSet <> nil) and FDataSource.DataSet.Active;
+
+  LList := TList<TParamValue>.Create;
+  try
+    // SQL 등장 순서대로 파라미터를 찾아 값을 채운다(ParamCheck=True 면 FParams 가 이미 동기화됨).
+    for var LName in LNames do
+    begin
+      var LParam := FParams.FindParam(LName);
+      if LParam = nil then
+      begin
+        raise EDatabaseError.Create(SRes(@SParamValueNotSet, [LName]));
+      end;
+
+      // Master/Detail — 사용자가 값을 지정하지 않은(IsNull且Bound=False) 파라미터만
+      //   master 의 현재 행 필드로 채운다. FParams 엔트리는 그대로 두고(영속 Bound 오염 금지)
+      //   바인딩 목록에는 로컬 transient 값을 add — 매 재조회마다 master 의 최신 행을 반영한다.
+      if LHasMaster and LParam.IsNull and not LParam.Bound then
+      begin
+        var LMasterFld := FDataSource.DataSet.FindField(LName);
+        if LMasterFld <> nil then
+        begin
+          LList.Add(FieldToSCValue(LMasterFld, LName));
+          Continue;
+        end;
+      end;
+
+      LList.Add(ParamToSCValue(LParam));
+    end;
+
+    AParams := LList.ToArray;
+  finally
+    LList.Free;
+  end;
+end;
+
+function TCustomQuery.BuildMyBatisParams: TMyBatisParams;
+begin
+  // FParams(+master/detail 필드 +FParamLists)를 MyBatis 파라미터로 정식 브리지한다.
+  //   ParamToSCValue/FieldToSCValue 가 Blob 을 포함한 모든 종류를 처리하므로 SetParam 으로
+  //   종류를 그대로 보존하고, foreach IN 절용 리스트는 SetListValues 로 그대로 전달한다.
+  Result := TMyBatisParams.Create;
+  try
+    for var I := 0 to FParams.Count - 1 do
+    begin
+      var LParam := FParams[I];
+      Result.SetParam(LParam.Name, ParamToSCValue(LParam));
+    end;
+
+    // foreach IN 절용 리스트 파라미터 — SetParamList 로 등록된 항목을 그대로 전달한다.
+    for var LPair in FParamLists do
+    begin
+      Result.SetListValues(LPair.Key, LPair.Value);
+    end;
+
+    // Master/Detail 필드 자동 바인딩 — master 의 현재 행 필드를 이름 그대로 브리지한다.
+    if (FDataSource <> nil) and (FDataSource.DataSet <> nil) and FDataSource.DataSet.Active then
+    begin
+      var LMaster := FDataSource.DataSet;
+      for var I := 0 to LMaster.FieldCount - 1 do
+      begin
+        var LFld := LMaster.Fields[I];
+        Result.SetParam(LFld.FieldName, FieldToSCValue(LFld, LFld.FieldName));
+      end;
+    end;
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+procedure TCustomQuery.SetParamList(const AName: string; const AValues: TArray<string>);
+begin
+  // 고전 모드(Mapper.Active=False)는 foreach 가 없으므로 리스트 파라미터 개념이 없다.
+  if not FMapper.Active then
+  begin
+    raise EDatabaseError.Create(SRes(@SSetParamListMapperModeOnly));
+  end;
+
+  var LArr: TArray<TParamValue>;
+  SetLength(LArr, Length(AValues));
+  for var I := 0 to High(AValues) do
+  begin
+    LArr[I] := TParamValue.FromText(AName + '_' + IntToStr(I), AValues[I]);
+  end;
+
+  FParamLists.AddOrSetValue(AName, LArr);
+end;
+
+procedure TCustomQuery.SetParamList(const AName: string; const AValues: TArray<Int64>);
+begin
+  if not FMapper.Active then
+  begin
+    raise EDatabaseError.Create(SRes(@SSetParamListMapperModeOnly));
+  end;
+
+  var LArr: TArray<TParamValue>;
+  SetLength(LArr, Length(AValues));
+  for var I := 0 to High(AValues) do
+  begin
+    LArr[I] := TParamValue.FromInt(AName + '_' + IntToStr(I), AValues[I]);
+  end;
+
+  FParamLists.AddOrSetValue(AName, LArr);
+end;
+
+procedure TCustomQuery.ClearParamLists;
+begin
+  FParamLists.Clear;
+end;
+
+procedure TCustomQuery.AppendRowsFromQueryResult(AQR: TQueryResult);
+var
+  LValues: array of Variant;
+  LCell: string;
+  LFS: TFormatSettings;
+  LDt: TDateTime;
+  LFlt: Double;
+  LIn: Int64;
+begin
+  if AQR = nil then
+  begin
+    Exit;
+  end;
+
+  LFS := TFormatSettings.Create;
+  LFS.DecimalSeparator := '.';
+
+  SetLength(LValues, Length(SchemaDefs));
+  // 주의: 묶는다 — 정렬·필터가 켜진 채 새로 고침하면 행마다 뷰 전체를 다시 정렬했다(n² log n).
+  BeginAppendBatch;
+  try
+    for var I := 0 to AQR.RowCount - 1 do
+    begin
+      var LSchemaIdx := 0;
+      for var J := 0 to High(AQR.Columns) do
+      begin
+        if SameText(AQR.Columns[J].Name, ROWID_HIDDEN_COL) then
+        begin
+          Continue;
+        end;
+
+        if LSchemaIdx > High(SchemaDefs) then
+        begin
+          Break;
+        end;
+
+        LCell := AQR.Rows[I][J];
+        if LCell = SC_NULL_MARKER then
+          LValues[LSchemaIdx] := Null
+        else
+          case SchemaDefs[LSchemaIdx].DataType of
+            ftInteger, ftSmallint, ftLargeint:
+              begin
+                if TryStrToInt64(LCell, LIn) then
+                  LValues[LSchemaIdx] := LIn
+                else
+                  LValues[LSchemaIdx] := Null;
+              end;
+            ftFloat, ftCurrency, ftBCD:
+              begin
+                if TryStrToFloat(LCell, LFlt, LFS) then
+                  LValues[LSchemaIdx] := LFlt
+                else
+                  LValues[LSchemaIdx] := Null;
+              end;
+            ftBoolean:
+              begin
+                // 드라이버별 boolean 직렬화 표현이 't'/'f'(PG), -1/0, 'Y'/'N' 등으로 다양해
+                //   화이트리스트로 명시 매핑한다. 어디에도 안 맞으면 Null(모호한 추정 금지).
+                var LTrimmed := Trim(LCell);
+                if MatchText(LTrimmed, ['1', 'true', 't', 'y', 'yes', '-1']) then
+                begin
+                  LValues[LSchemaIdx] := True;
+                end
+                else
+                if MatchText(LTrimmed, ['0', 'false', 'f', 'n', 'no']) then
+                begin
+                  LValues[LSchemaIdx] := False;
+                end
+                else
+                begin
+                  LValues[LSchemaIdx] := Null;
+                end;
+              end;
+            ftDate, ftTime, ftDateTime, ftTimeStamp:
+              begin
+                if SCTryParseDbDateTime(LCell, LDt) then
+                  LValues[LSchemaIdx] := LDt
+                else
+                  LValues[LSchemaIdx] := Null;
+              end;
+          else
+            LValues[LSchemaIdx] := LCell;
+          end;
+        Inc(LSchemaIdx);
+      end;
+
+      AppendRow(LValues);
+    end;
+  finally
+    EndAppendBatch;
+  end;
+end;
+
+procedure TCustomQuery.LoadFromQueryResult(AQR: TQueryResult);
+var
+  LSchema: TArray<TMemoryFieldDef>;
+  LSize: Integer;
+  LFt: TFieldType;
+  LResultMap: TArray<TResultMapping>;
+  LFieldName: string;
+begin
+  Clear;
+  if AQR = nil then
+  begin
+    Exit;
+  end;
+
+  // 매퍼 모드면 resultMap(컬럼 별칭 + javaType 힌트)을 조회해 스키마 생성에 반영한다.
+  //   고전 모드(FMapper.Active=False)는 조회하지 않아 기존 동작을 그대로 유지한다.
+  if FMapper.Active then
+  begin
+    var LMb: TMyBatis;
+    var LStmtId: string;
+    ResolveMapper(LMb, LStmtId);
+    LResultMap := LMb.ResultMapOf(LStmtId);
+  end;
+
+  // 스키마 — _rowid_ 자동 제외
+  SetLength(LSchema, 0);
+  for var I := 0 to High(AQR.Columns) do
+  begin
+    if SameText(AQR.Columns[I].Name, ROWID_HIDDEN_COL) then
+    begin
+      Continue;
+    end;
+
+    LFt := DeclTypeToFieldType(AQR.Columns[I].DeclType, LSize);
+
+    // resultMap 에 이 컬럼의 매핑이 있으면 property 명으로 치환 + FieldType 힌트 적용.
+    //   매핑에 없는 컬럼은 원래 컬럼명·추론 타입을 그대로 유지한다.
+    LFieldName := AQR.Columns[I].Name;
+    for var J := 0 to High(LResultMap) do
+    begin
+      if SameText(LResultMap[J].Column, AQR.Columns[I].Name) then
+      begin
+        LFieldName := LResultMap[J].Prop;
+        if LResultMap[J].FieldType <> ftUnknown then
+        begin
+          LFt := LResultMap[J].FieldType;
+        end;
+
+        Break;
+      end;
+    end;
+
+    if (LFt = ftString) and (LSize > 0) then
+    begin
+      FitStringField(AQR, I, LFt, LSize);
+    end;
+
+    SetLength(LSchema, Length(LSchema) + 1);
+    LSchema[High(LSchema)] := TMemoryFieldDef.Make(LFieldName, LFt, LSize);
+  end;
+  SetSchema(LSchema);
+
+  AppendRowsFromQueryResult(AQR);
+end;
+
+function TCustomQuery.ExecuteSQLToResult: TQueryResult;
+var
+  LSQL: string;
+  LParams: TArray<TParamValue>;
+  LConn: IDatabaseConnection;
+begin
+  LConn := FConnection.Connection;
+  if LConn = nil then
+    raise EDatabaseError.Create('TQuery: Connection.Connection is nil');
+
+  LSQL := BuildExecutionSQL(LParams);
+  if Length(LParams) > 0 then
+    Result := LConn.QueryResult(LSQL, LParams)
+  else
+    Result := LConn.QueryResult(LSQL);
+end;
+
+function TCustomQuery.ExecutePagedSQLToResult: TQueryResult;
+var
+  LSQL: string;
+  LParams: TArray<TParamValue>;
+  LConn: IDatabaseConnection;
+begin
+  LConn := FConnection.Connection;
+  if LConn = nil then
+    raise EDatabaseError.Create('TQuery: Connection.Connection is nil');
+
+  LSQL := BuildExecutionSQL(LParams);
+  // provider 의 QueryResultPaged 는 파라미터 바인딩 오버로드가 없다(SCDatabaseProvider.pas:460)
+  //   — Params/Macros 로 실제 바인딩할 값이 있으면 조용히 무시하는 대신 명시적으로 막는다.
+  if Length(LParams) > 0 then
+    raise EDatabaseError.Create(SRes(@SQueryFetchAllFalseParamBindingNotSupported));
+
+  Result := LConn.QueryResultPaged(LSQL, FFetchRows);
+end;
+
+procedure TCustomQuery.CloseServerCursor;
+var
+  LConn: IDatabaseConnection;
+begin
+  if FConnection = nil then
+  begin
+    Exit;
+  end;
+
+  LConn := FConnection.Connection;
+  if LConn = nil then
+  begin
+    Exit;
+  end;
+
+  LConn.CloseCursor;
+end;
+
+procedure TCustomQuery.InvalidatePartialCursor;
+begin
+  // 부분 페치 활성(열려 있고, FetchAll=False 로 아직 서버 커서가 소진되지 않음)일 때만 동작.
+  if Active and (not FFetchAll) and (not FAllFetched) then
+  begin
+    // 같은 연결의 SQL 실행이 4/5 엔진에서 커서를 파괴하므로 명시 무효화 — 이후 FetchMore 는
+    //   무통보 절단 대신 예외로 알린다.
+    CloseServerCursor;
+    FPartialCursorInvalidated := True;
+  end;
+end;
+
+procedure TCustomQuery.ExecSQL;
+var
+  LQR: TQueryResult;
+begin
+  // statement kind 정합 검사(Task 7) — 매퍼 모드에서 select statement 를 ExecSQL 로 실행하면
+  //   차단한다(고전 모드는 kind 개념이 없으므로 검사를 스킵한다).
+  if FMapper.Active and (PeekMapperKind = skSelect) then
+  begin
+    raise EDatabaseError.Create(SRes(@SMapperStatementIsSelectUseOpen));
+  end;
+
+  // 부분 페치 중이면 이 실행이 같은 연결의 커서를 파괴하므로 먼저 무효화 표시한다(Close 가
+  //   플래그를 리셋하더라도 부분 페치 dataset 은 곧바로 Close 되어 정직하게 소진된다).
+  InvalidatePartialCursor;
+
+  // 결과셋이 열려 있는 상태에서 실행하면 상태가 꼬이므로 먼저 닫는다(고전 TQuery 관례).
+  if Active then
+  begin
+    Close;
+  end;
+
+  if FConnection = nil then
+  begin
+    raise EDatabaseError.Create(SRes(@SExecSqlConnectionNotSpecified));
+  end;
+
+  // 부분 fetch 중이던 페이징 커서가 남아있으면 이 연결의 다음 실행을 방해하지 않도록 정리한다
+  //   (연결당 커서 1개 규약).
+  CloseServerCursor;
+
+  // 연결 획득 + SQL/파라미터 빌드는 ExecuteSQLToResult 와 동일 경로를 재사용한다.
+  LQR := ExecuteSQLToResult;
+  try
+    if LQR = nil then
+    begin
+      raise EDatabaseError.Create(SRes(@SExecSqlNoResult));
+    end;
+
+    if not LQR.Success then
+    begin
+      raise EDatabaseError.Create(SRes(@SExecSqlFailed, [LQR.ErrorMessage]));
+    end;
+
+    FRowsAffected := LQR.Changes;
+  finally
+    LQR.Free;
+  end;
+end;
+
+procedure TCustomQuery.InternalOpen;
+var
+  LQR: TQueryResult;
+begin
+  // Connection 미지정, 또는 (SQL 비어있음 AND 매퍼 비활성) → 일반 메모리 데이터셋 모드.
+  //   사용자가 SetSchema/AppendRow/LoadFromFile 로 직접 채울 수 있다. 매퍼 모드는 SQL 이
+  //   비어 있어도 Mapper.Xml/StatementId 로 실행하므로 여기서 걸러내지 않는다.
+  if (FConnection = nil) or ((Trim(FSQL.Text) = '') and (not FMapper.Active)) then
+  begin
+    inherited InternalOpen;
+    Exit;
+  end;
+
+  // statement kind 정합 검사(Task 7) — 매퍼 모드에서 비-select statement 를 Open 하면
+  //   차단한다(고전 모드는 kind 개념이 없으므로 검사를 스킵한다).
+  if FMapper.Active and (PeekMapperKind <> skSelect) then
+  begin
+    raise EDatabaseError.Create(SRes(@SMapperStatementNotSelectUseExecSql));
+  end;
+
+  // 재Open 시 이전 부분 fetch(다른 Open 세션)의 커서가 남아있으면 정리한다
+  //   (연결당 커서 1개 규약 — QueryResultPaged 는 시작 시 자동으로도 정리하지만,
+  //   FetchAll=True 경로는 그 자동 정리를 타지 않으므로 여기서 명시적으로 처리한다).
+  CloseServerCursor;
+
+  // 재조회(Open)는 새 커서를 여므로 이전 무효화 상태를 리셋한다.
+  FPartialCursorInvalidated := False;
+
+  if FFetchAll then
+  begin
+    LQR := ExecuteSQLToResult;
+    try
+      // 프로바이더는 예외 대신 Success=False/ErrorMessage 로 실패를 보고하므로 반드시 검사한다.
+      //   미검사 시 오류 SQL 이 빈 데이터셋으로 정상 오픈된 것처럼 은폐된다.
+      if (LQR <> nil) and (not LQR.Success) then
+        raise EDatabaseError.Create(SRes(@SQueryExecuteFailed, [LQR.ErrorMessage]));
+
+      LoadFromQueryResult(LQR);
+    finally
+      LQR.Free;
+    end;
+
+    FAllFetched := True;
+  end
+  else
+  begin
+    LQR := ExecutePagedSQLToResult;
+    try
+      if (LQR <> nil) and (not LQR.Success) then
+        raise EDatabaseError.Create(SRes(@SQueryExecuteFailed, [LQR.ErrorMessage]));
+
+      LoadFromQueryResult(LQR);
+      FAllFetched := (LQR = nil) or (not LQR.HasMore);
+    finally
+      LQR.Free;
+    end;
+  end;
+
+  inherited InternalOpen;
+end;
+
+procedure TCustomQuery.InternalRefresh;
+var
+  LQR: TQueryResult;
+begin
+  // Connection 없거나 (SQL 없음 AND 매퍼 비활성) 이면 메모리 모드 — base 동작(no-op).
+  if (FConnection = nil) or ((Trim(FSQL.Text) = '') and (not FMapper.Active)) then
+  begin
+    inherited InternalRefresh;
+    Exit;
+  end;
+
+  // Refresh 는 항상 전량 재조회(ExecuteSQLToResult, 비-paged) — 이전 부분 fetch 로 남아있을
+  //   수 있는 커서를 먼저 정리한다(연결당 커서 1개 규약).
+  CloseServerCursor;
+
+  LQR := ExecuteSQLToResult;
+  try
+    if (LQR <> nil) and (not LQR.Success) then
+      raise EDatabaseError.Create(SRes(@SQueryRefreshFailed, [LQR.ErrorMessage]));
+
+    // 활성 상태이므로 Close 하지 않고(필드/스키마 바인딩 유지) 행만 in-place 재적재한다.
+    //   동일 SQL 재실행이라 스키마는 불변으로 가정. reintroduce Refresh 를 제거하고 이 가상
+    //   메서드로 일원화해 TDataSet 참조로 호출해도 SQL 이 재실행되게 한다.
+    DisableControls;
+    try
+      ClearDataKeepFields;
+      AppendRowsFromQueryResult(LQR);
+    finally
+      EnableControls;
+    end;
+
+    // Refresh 는 항상 전량 재조회이므로 부분 로드 상태를 벗어난다.
+    FAllFetched := True;
+    // 전량 재조회로 부분 페치 상태가 사라지므로 무효화 플래그도 리셋한다.
+    FPartialCursorInvalidated := False;
+  finally
+    LQR.Free;
+  end;
+end;
+
+procedure TCustomQuery.InternalClose;
+begin
+  inherited InternalClose;
+
+  { 주의: 비워도 될 때만 비운다. 클론은 원본의 저장소를 빌려 볼 뿐이라 비울 것이 없고, 원본도 클론이 살아 있는
+    동안에는 그 저장소를 다른 커서가 보고 있다 — 그때 Clear 는 예외를 낸다. 닫기(와 해제)가 예외로 끝나면 안 된다. }
+  if CanClearStore then
+  begin
+    Clear;
+  end;
+
+  // 부분 fetch 중이던(AllFetched=False) 커서가 남아있으면 정리한다 — 멱등 호출이라
+  //   이미 소진되어 provider 가 자동 finalize 한 경우에도 안전하다(연결당 커서 1개 규약).
+  CloseServerCursor;
+  FAllFetched := True;
+  // 닫히면 부분 페치 상태가 사라지므로 무효화 플래그도 리셋한다.
+  FPartialCursorInvalidated := False;
+end;
+
+function TCustomQuery.AllFetched: Boolean;
+begin
+  Result := FAllFetched;
+end;
+
+function TCustomQuery.FetchMore(ACount: Integer): Integer;
+var
+  LQR: TQueryResult;
+  LConn: IDatabaseConnection;
+  LWasLog: Boolean;
+begin
+  Result := 0;
+
+  // 같은 연결의 다른 SQL 실행으로 커서가 무효화되었으면 무통보 절단(0/AllFetched=True) 대신
+  //   정직한 예외로 알린다 — FAllFetched 검사보다 먼저 두어 오승격된 소진 상태에도 발동한다.
+  if FPartialCursorInvalidated then
+  begin
+    raise EDatabaseError.Create(SRes(@SFetchMoreCursorInvalidatedByOtherExecution));
+  end;
+
+  if FAllFetched then
+  begin
+    Exit;
+  end;
+
+  if FConnection = nil then
+  begin
+    raise EDatabaseError.Create(SRes(@SFetchMoreConnectionNotSpecified));
+  end;
+
+  LConn := FConnection.Connection;
+  if LConn = nil then
+  begin
+    raise EDatabaseError.Create('TQuery.FetchMore: Connection.Connection is nil');
+  end;
+
+  LQR := LConn.FetchMore(ACount);
+  try
+    if (LQR <> nil) and (not LQR.Success) then
+    begin
+      raise EDatabaseError.Create(SRes(@SFetchMoreQueryFailed, [LQR.ErrorMessage]));
+    end;
+
+    Result := LQR.RowCount;
+
+    // 추가 적재는 델타(변경 이력)가 아니다 — 캐시 모드(LogChanges=True)라도 일시 해제 후 append.
+    // 주의: <c>LogChanges := False</c> 로 끄면 안 된다 — 그 세터는 지금까지의 변경을 기준점으로 확정해,
+    //   아직 적용하지 않은 편집이 「변경 없음」이 되어 ApplyUpdates 에서 빠진다. 이력은 두고 추적만 멈춘다.
+    DisableControls;
+    try
+      LWasLog := LogChanges;
+      SetLogChangesKeepingLog(False);
+      try
+        AppendRowsFromQueryResult(LQR);
+      finally
+        SetLogChangesKeepingLog(LWasLog);
+      end;
+    finally
+      EnableControls;
+    end;
+
+    FAllFetched := (LQR = nil) or (not LQR.HasMore);
+  finally
+    LQR.Free;
+  end;
+
+  if Result = 0 then
+  begin
+    FAllFetched := True;
+  end;
+end;
+
+procedure TCustomQuery.SetCachedUpdates(AValue: Boolean);
+begin
+  if FCachedUpdates = AValue then
+  begin
+    Exit;
+  end;
+
+  if UpdatesPending then
+  begin
+    raise EDatabaseError.Create(SRes(@SCachedUpdatesToggleBlockedByPendingChanges));
+  end;
+
+  FCachedUpdates := AValue;
+  // 즉시 모드=추적 불필요(ChangeCount 상시 0), 캐시 모드=델타 누적 위해 추적 필수.
+  LogChanges := AValue;
+end;
+
+function TCustomQuery.SchemaFieldNames: TArray<string>;
+begin
+  SetLength(Result, Length(SchemaDefs));
+  for var I := 0 to High(SchemaDefs) do
+  begin
+    Result[I] := SchemaDefs[I].Name;
+  end;
+end;
+
+function TCustomQuery.CopyRowValues(const ARow: TMemoryRow): TArray<Variant>;
+begin
+  SetLength(Result, Length(ARow));
+  for var I := 0 to High(ARow) do
+  begin
+    Result[I] := ARow[I];
+  end;
+end;
+
+function TCustomQuery.ParseKeyFields: TArray<string>;
+begin
+  var LRaw := FKeyFields.Split([',', ';']);
+  SetLength(Result, Length(LRaw));
+  for var I := 0 to High(LRaw) do
+  begin
+    Result[I] := Trim(LRaw[I]);
+  end;
+end;
+
+procedure TCustomQuery.DoImmediateFlush(AKind: TRowChangeKind; ARawRowIdx: Integer;
+  const AOldRow: TMemoryRow; var ANewRow: TMemoryRow);
+var
+  LDelta: TDeltaRecord;
+begin
+  inherited;
+
+  if FCachedUpdates then
+  begin
+    Exit;   // 캐시 모드 — 델타 누적 후 ApplyUpdates 로 반영(write-through 안 함)
+  end;
+
+  if FConnection = nil then
+  begin
+    Exit;   // 연결 없는 오프라인 편집 — 순수 메모리 동작
+  end;
+
+  if FApplying then
+  begin
+    Exit;   // ApplyUpdates/ApplyDelta/RefreshRecord 내부 조작 재진입 방지
+  end;
+
+  LDelta := Default(TDeltaRecord);
+  LDelta.RawRowIdx := ARawRowIdx;
+  case AKind of
+    ckInsert:
+      LDelta.Status := susInserted;
+    ckModify:
+      LDelta.Status := susModified;
+    ckDelete:
+      LDelta.Status := susDeleted;
+  end;
+
+  LDelta.FieldNames := SchemaFieldNames;
+  LDelta.OriginalValues := CopyRowValues(AOldRow);
+  LDelta.CurrentValues := CopyRowValues(ANewRow);
+
+  var LConn := FConnection.Connection;
+  if LConn = nil then
+  begin
+    raise EDatabaseError.Create(SRes(@SImmediateFlushConnectionNil));
+  end;
+
+  var LDialect := FConnection.Lease.Provider.Dialect;
+
+  // 부분 페치 중 이 즉시모드 write-through 가 같은 연결의 페이징 커서를 파괴하므로 무효화 표시.
+  InvalidatePartialCursor;
+
+  // ExecuteOneDelta 가 Success 검사·실패 시 raise — 예외는 그대로 전파되어
+  //   엔진(InternalPost/InternalDelete)이 행을 변형하기 전에 편집이 중단된다.
+  var LGenKeyFound: Boolean;
+  var LGenKeyValue: Variant;
+  ExecuteOneDelta(LConn, LDialect, LDelta, ParseKeyFields, LGenKeyFound, LGenKeyValue);
+
+  // 즉시 반영 성공 — 마지막 write-through 가 영향 준 행 1건을 기록한다.
+  FRowsAffected := 1;
+
+  if AKind = ckInsert then
+  begin
+    // INSERT 로 생성된 서버 키(AUTO_INCREMENT/IDENTITY/Oracle RETURNING 등)를 회수해
+    //   ANewRow(var) 를 채운다. 엔진(InternalPost)이 이 반환값을 그대로 FRows.Add 에
+    //   사용하므로 메모리 행에 즉시 반영된다.
+    var LKeyIdx := FindGeneratedKeyIndex(ANewRow);
+    if LKeyIdx >= 0 then
+    begin
+      if LGenKeyFound then
+      begin
+        // Oracle RETURNING 경로 — ExecuteOneDelta 가 INSERT 와 동시에 이미 회수했다.
+        ANewRow[LKeyIdx] := LGenKeyValue;
+      end
+      else
+      begin
+        // 비-Oracle 방언 — 기존 별도 SELECT 폴백(무회귀).
+        var LId: Int64;
+        if TryFetchLastInsertId(LConn, LDialect, LId) then
+        begin
+          ANewRow[LKeyIdx] := LId;
+        end;
+      end;
+    end;
+  end;
+end;
+
+procedure TCustomQuery.ExecuteOneDelta(AConn: IDatabaseConnection; ADialect: ISQLDialect; const ADelta: TDeltaRecord;
+  const AKeyFields: TArray<string>; out AGenKeyFound: Boolean; out AGenKeyValue: Variant);
+
+  function IsKey(const AName: string): Boolean;
+  begin
+    for var LK in AKeyFields do
+    begin
+      if SameText(AName, LK) then
+      begin
+        Exit(True);
+      end;
+    end;
+
+    Result := False;
+  end;
+
+  function FieldTypeOf(const AName: string): TFieldType;
+  begin
+    var LF := FindField(AName);
+    if LF <> nil then
+    begin
+      Exit(LF.DataType);
+    end;
+
+    Result := ftString;
+  end;
+
+  // 생성키 컬럼의 Data.DB.TFieldType 을 OUT 파라미터 회수용 TParamKind 로 매핑한다.
+  function ParamKindOfFieldType(AFieldType: TFieldType): TParamKind;
+  begin
+    case AFieldType of
+      ftInteger, ftAutoInc, ftLargeint:
+        Result := pkInteger;
+      ftFloat:
+        Result := pkFloat;
+    else
+      Result := pkText;
+    end;
+  end;
+
+var
+  LSQL: string;
+  LParams: TArray<TParamValue>;
+  LHandled: Boolean;
+  LCols: string;
+  LVals: string;
+  LSetPart: string;
+  LWherePart: string;
+  LName: string;
+  LParamSeq: Integer;
+  LUseReturning: Boolean;
+
+  // 값은 인라인 리터럴로 조립하지 않고 :pN 파라미터로 바인딩한다.
+  // dialect 별 이스케이프 차이(MySQL 백슬래시 등)와 SQL 인젝션을 원천 차단.
+  // AValue/AType 으로 TParamValue 를 만들어 LParams 에 추가하고 placeholder 이름을 돌려준다.
+  function AddParam(const AValue: Variant; AType: TFieldType): string;
+  begin
+    var LPName := 'p' + IntToStr(LParamSeq);
+    Inc(LParamSeq);
+    SetLength(LParams, Length(LParams) + 1);
+    if VarIsNull(AValue) or VarIsEmpty(AValue) then
+    begin
+      LParams[High(LParams)] := TParamValue.FromNull(LPName);
+    end
+    else
+    begin
+      case AType of
+        ftInteger, ftSmallint, ftLargeint:
+          LParams[High(LParams)] := TParamValue.FromInt(LPName, Int64(VarAsType(AValue, varInt64)));
+        ftFloat, ftCurrency:
+          LParams[High(LParams)] := TParamValue.FromFloat(LPName, Double(AValue));
+        ftBoolean:
+          LParams[High(LParams)] := TParamValue.FromBool(LPName, Boolean(AValue));
+        ftDate, ftTime, ftDateTime, ftTimeStamp:
+          LParams[High(LParams)] := TParamValue.FromDateTime(LPName, TDateTime(AValue));
+      else
+        LParams[High(LParams)] := TParamValue.FromText(LPName, VarToStr(AValue));
+      end;
+    end;
+
+    Result := ':' + LPName;
+  end;
+
+begin
+  LSQL := '';
+  SetLength(LParams, 0);
+  LHandled := False;
+  LParamSeq := 0;
+  LUseReturning := False;
+  AGenKeyFound := False;
+  AGenKeyValue := Null;
+
+  if Assigned(FOnUpdateRecord) then
+  begin
+    FOnUpdateRecord(Self, ADelta, LSQL, LParams, LHandled);
+  end;
+
+  // 원본 스냅샷이 없는 삭제/수정 델타(insert→delete phantom 등)는 DB 반영 대상이 아니며,
+  //   OriginalValues[I] 인덱싱 시 AV 를 유발한다. BuildDelta 가 이미 제외하므로 정상 경로에선
+  //   도달하지 않지만, 외부에서 OnUpdateRecord 로 직접 델타를 넘기는 경우까지 방어한다.
+  if (not LHandled) and (ADelta.Status in [susModified, susDeleted]) and (Length(ADelta.OriginalValues) = 0) then
+  begin
+    Exit;
+  end;
+
+  if not LHandled then
+  begin
+    case ADelta.Status of
+      susInserted:
+        begin
+          LCols := '';
+          LVals := '';
+          for var I := 0 to High(ADelta.FieldNames) do
+          begin
+            LName := ADelta.FieldNames[I];
+            if I > 0 then
+            begin
+              LCols := LCols + ', ';
+              LVals := LVals + ', ';
+            end;
+
+            LCols := LCols + ADialect.QuoteIdentifier(LName);
+            LVals := LVals + AddParam(ADelta.CurrentValues[I], FieldTypeOf(LName));
+          end;
+
+          LSQL := Format('INSERT INTO %s (%s) VALUES (%s)', [ADialect.QuoteIdentifier(FTableName), LCols, LVals]);
+
+          // 회수 대상 생성키가 있고 방언이 RETURNING 을 지원(Oracle)하면 INSERT 뒤에 붙여
+          //   ExecuteBound + OUT 파라미터('ret_key' — dialect 와 이름 고정 계약)로 INSERT 와
+          //   동시에 회수한다. 미지원(비-Oracle) 방언은 BuildInsertReturning 이 '' 를 돌려주므로
+          //   이 분기가 성립하지 않고 아래 공통 QueryResult 경로로 그대로 진행한다(무회귀).
+          var LRetKeyIdx := FindGeneratedKeyIndex(ADelta.CurrentValues);
+          if LRetKeyIdx >= 0 then
+          begin
+            var LReturningClause := ADialect.BuildInsertReturning(FTableName, ADelta.FieldNames[LRetKeyIdx]);
+            if LReturningClause <> '' then
+            begin
+              LSQL := LSQL + LReturningClause;
+              SetLength(LParams, Length(LParams) + 1);
+              LParams[High(LParams)] := TParamValue.FromOut('ret_key', ParamKindOfFieldType(SchemaDefs[LRetKeyIdx].DataType));
+              LUseReturning := True;
+            end;
+          end;
+        end;
+      susModified:
+        begin
+          LSetPart := '';
+          LWherePart := '';
+          // 파라미터를 SQL 등장 순서(SET … WHERE)대로 추가해야 한다 — QueryResult 의 :pN 바인딩이
+          // 위치 기반이라, WHERE(키) 파라미터를 SET 보다 먼저 추가하면 값이 어긋나 UPDATE 가 0행
+          // 매칭된다(그래서 INSERT/DELETE 는 되고 UPDATE 만 조용히 실패했음). SET 먼저, WHERE 나중.
+          for var I := 0 to High(ADelta.FieldNames) do
+          begin
+            LName := ADelta.FieldNames[I];
+            if IsKey(LName) then
+            begin
+              Continue;
+            end;
+
+            if LSetPart <> '' then
+            begin
+              LSetPart := LSetPart + ', ';
+            end;
+
+            LSetPart := LSetPart + ADialect.QuoteIdentifier(LName)
+              + ' = ' + AddParam(ADelta.CurrentValues[I], FieldTypeOf(LName));
+          end;
+
+          for var I := 0 to High(ADelta.FieldNames) do
+          begin
+            LName := ADelta.FieldNames[I];
+            if not IsKey(LName) then
+            begin
+              Continue;
+            end;
+
+            if LWherePart <> '' then
+            begin
+              LWherePart := LWherePart + ' AND ';
+            end;
+
+            LWherePart := LWherePart + ADialect.QuoteIdentifier(LName)
+              + ' = ' + AddParam(ADelta.OriginalValues[I], FieldTypeOf(LName));
+          end;
+
+          if LSetPart = '' then
+          begin
+            Exit;       // PK 만 변경된 케이스 — 단순화로 스킵
+          end;
+
+          if LWherePart = '' then
+          begin
+            raise Exception.Create(SRes(@SApplyUpdatesKeyFieldsNotMatched));
+          end;
+
+          LSQL := Format('UPDATE %s SET %s WHERE %s',
+            [ADialect.QuoteIdentifier(FTableName), LSetPart, LWherePart]);
+        end;
+      susDeleted:
+        begin
+          LWherePart := '';
+          for var I := 0 to High(ADelta.FieldNames) do
+          begin
+            LName := ADelta.FieldNames[I];
+            if not IsKey(LName) then
+            begin
+              Continue;
+            end;
+
+            if LWherePart <> '' then
+            begin
+              LWherePart := LWherePart + ' AND ';
+            end;
+
+            LWherePart := LWherePart + ADialect.QuoteIdentifier(LName)
+              + ' = ' + AddParam(ADelta.OriginalValues[I], FieldTypeOf(LName));
+          end;
+
+          if LWherePart = '' then
+          begin
+            raise Exception.Create(SRes(@SApplyUpdatesKeyFieldsNotMatched));
+          end;
+
+          LSQL := Format('DELETE FROM %s WHERE %s',
+            [ADialect.QuoteIdentifier(FTableName), LWherePart]);
+        end;
+    end;
+  end;
+
+  if LSQL = '' then
+  begin
+    Exit;
+  end;
+
+  if LUseReturning then
+  begin
+    // Oracle RETURNING 경로 — ExecuteBound 로 INSERT 실행과 동시에 생성키를 회수한다(별도
+    //   SELECT 없음). 실패 시 provider 가 예외(EOracleError 등)를 던지며 그대로 전파된다 —
+    //   QueryResult 의 Success/ErrorMessage 패턴과 달리 ExecuteBound 는 예외 기반 오류 보고다.
+    AConn.ExecuteBound(LSQL, LParams);
+
+    var LOutParam := LParams[High(LParams)];
+    if not LOutParam.IsNull then
+    begin
+      AGenKeyFound := True;
+      case LOutParam.Kind of
+        pkInteger:
+          AGenKeyValue := LOutParam.IntValue;
+        pkFloat:
+          AGenKeyValue := LOutParam.FloatValue;
+      else
+        AGenKeyValue := LOutParam.Value;
+      end;
+    end;
+
+    Exit;
+  end;
+
+  // 값 있는/없는 경로 모두 QueryResult 로 실행해 Success/Changes 를 회수한다.
+  //   (Execute 는 결과를 안 돌려줘 실패/영향행수를 검사할 수 없다.)
+  var LQR: TQueryResult;
+  if Length(LParams) > 0 then
+    LQR := AConn.QueryResult(LSQL, LParams)
+  else
+    LQR := AConn.QueryResult(LSQL);
+
+  try
+    // 프로바이더는 예외 대신 Success=False/ErrorMessage 로 실패를 보고한다. 미검사 시
+    //   UNIQUE 위반/오컬럼 등이 성공 처리돼 델타가 폐기된다(무통보 데이터 손실).
+    if (LQR = nil) or (not LQR.Success) then
+    begin
+      if LQR <> nil then
+      begin
+        raise EDatabaseError.Create(SRes(@SApplyUpdatesDeltaExecFailed, [LQR.ErrorMessage]));
+      end
+      else
+      begin
+        raise EDatabaseError.Create(SRes(@SApplyUpdatesDeltaResultNil));
+      end;
+    end;
+
+    // DELETE 가 0행 매칭 → 원본이 이미 다른 세션에서 변경/삭제됨(낙관적 동시성 충돌).
+    //   예외로 올려 ApplyUpdates 의 rollback/OnReconcileError 경로가 발동하게 한다.
+    //   susModified(UPDATE)는 이 검사에서 제외한다 — MySQL 은 CLIENT_FOUND_ROWS 플래그를
+    //   기본 설정하지 않아 affected_rows 가 "매칭행수"가 아닌 "실제변경행수"를 반환한다.
+    //   즉 값을 동일하게 편집한 정상 UPDATE(no-op) 도 Changes=0 이 되어, 여기서 UPDATE 까지
+    //   검사하면 정상 델타를 충돌로 오검출해 전체 rollback 되는 회귀가 발생한다.
+    //   DELETE 는 WHERE 매칭 자체가 0행이면 이미 없는 행이므로 이 함정이 없다.
+    if (ADelta.Status = susDeleted) and (LQR.Changes = 0) then
+    begin
+      raise EDatabaseError.Create(SRes(@SApplyUpdatesOptimisticConcurrencyConflict));
+    end;
+  finally
+    LQR.Free;
+  end;
+end;
+
+function TCustomQuery.ApplyDeltaRecords(const ADelta: TDeltaRecords; AMaxErrors: Integer; AAllowLocalRevert: Boolean): Integer;
+var
+  LConn: IDatabaseConnection;
+  LDialect: ISQLDialect;
+  LKeyArr: TArray<string>;
+  LErrors: Integer;
+  LRolledBack: Boolean;
+  LOwnTx: Boolean;
+begin
+  if FConnection = nil then
+  begin
+    // ApplyUpdates/ApplyDelta 양쪽 진입점이 공유하는 본체이므로 접두를 특정 진입점 이름으로
+    //   고정하지 않는다(ApplyUpdates 호출자가 'ApplyDelta:' 를 보고 혼동하는 것을 방지).
+    raise EDatabaseError.Create(SRes(@SApplyDeltaConnectionNotSpecified));
+  end;
+
+  if FTableName = '' then
+  begin
+    raise EDatabaseError.Create(SRes(@SApplyDeltaTableNameNotSpecified));
+  end;
+
+  if FKeyFields = '' then
+  begin
+    raise EDatabaseError.Create(SRes(@SApplyDeltaKeyFieldsNotSpecified));
+  end;
+
+  if Length(ADelta) = 0 then
+  begin
+    Exit(0);
+  end;
+
+  LKeyArr := ParseKeyFields;
+
+  LConn := FConnection.Connection;
+  if LConn = nil then
+  begin
+    raise EDatabaseError.Create(SRes(@SApplyDeltaConnectionNil));
+  end;
+
+  LDialect := FConnection.Lease.Provider.Dialect;
+
+  // 중첩 규칙(B-5): 사용자 트랜잭션(StartTransaction)이 이미 활성이면 자체 트랜잭션 래핑을
+  //   생략하고 그 트랜잭션에 참여한다(LOwnTx=False). 이 경우 raAbort/Commit 실패 시에도 자체적으로
+  //   롤백하지 않는다 — 롤백/커밋 시점 결정은 사용자 소유다(raAbort 는 예외로만 알린다).
+  LOwnTx := not FConnection.InTransaction;
+
+  LErrors := 0;
+  LRolledBack := False;
+
+  // 델타 반영 SQL 이 같은 연결의 페이징 커서를 파괴하므로 부분 페치 중이면 무효화 표시.
+  //   실제 무효화 SQL(트랜잭션 시작+ExecuteOneDelta 루프)이 확실히 나가기 직전으로 위치.
+  InvalidatePartialCursor;
+
+  // FApplying 로 감싸 내부 조작(RevertDeltaLocal 등)이 write-through 훅(DoImmediateFlush)을
+  //   재진입하지 않게 한다. try/finally 로 예외/Exit 경로에서도 반드시 해제.
+  FApplying := True;
+  try
+    if LOwnTx then
+    begin
+      LConn.BeginTransaction;
+    end;
+
+    try
+      for var I := 0 to High(ADelta) do
+      begin
+        var LRetried := False;
+        var LResolved := False;
+        repeat
+          try
+            var LGenKeyFound: Boolean;
+            var LGenKeyValue: Variant;
+            ExecuteOneDelta(LConn, LDialect, ADelta[I], LKeyArr, LGenKeyFound, LGenKeyValue);
+            LResolved := True;   // 성공
+
+            // 캐시 모드(자기 델타, AAllowLocalRevert=True)의 INSERT 성공 직후 서버 생성키를
+            //   회수해 자기 엔진 행(RawRowIdx)의 키 셀만 교체한다. 외부 소스 델타(ApplyDelta,
+            //   AAllowLocalRevert=False)는 RawRowIdx 가 자기 행을 가리키지 않으므로 스킵한다.
+            if AAllowLocalRevert and (ADelta[I].Status = susInserted) then
+            begin
+              var LKeyIdx := FindGeneratedKeyIndex(ADelta[I].CurrentValues);
+              if LKeyIdx >= 0 then
+              begin
+                if LGenKeyFound then
+                begin
+                  // Oracle RETURNING 경로 — ExecuteOneDelta 가 INSERT 와 동시에 이미 회수했다.
+                  var LNewRow := CopyRowValues(ADelta[I].CurrentValues);
+                  LNewRow[LKeyIdx] := LGenKeyValue;
+                  SetRowValues(ADelta[I].RawRowIdx, LNewRow);
+                end
+                else
+                begin
+                  // 비-Oracle 방언 — 기존 별도 SELECT 폴백(무회귀).
+                  var LId: Int64;
+                  if TryFetchLastInsertId(LConn, LDialect, LId) then
+                  begin
+                    var LNewRow := CopyRowValues(ADelta[I].CurrentValues);
+                    LNewRow[LKeyIdx] := LId;
+                    SetRowValues(ADelta[I].RawRowIdx, LNewRow);
+                  end;
+                end;
+              end;
+            end;
+          except
+            on E: Exception do
+            begin
+              var LAction: TReconcileAction;
+              if Assigned(FOnReconcileError) then
+              begin
+                LAction := raSkip;   // 핸들러에 전달하는 기본값
+                FOnReconcileError(Self, ADelta[I], E.Message, LAction);
+              end
+              else
+              begin
+                // 핸들러 없음: AMaxErrors=-1 은 첫 오류에서 즉시 중단(문서 계약), 그 외는 skip.
+                if AMaxErrors < 0 then
+                begin
+                  LAction := raAbort;
+                end
+                else
+                begin
+                  LAction := raSkip;
+                end;
+              end;
+
+              // raRetry: 아직 재시도하지 않았으면 같은 델타를 1회 재실행한다. 재시도도 실패해 여기
+              //   다시 오면 raSkip 으로 강등한다(무한 루프 방지 — 재시도 카운터 1).
+              if (LAction = raRetry) and (not LRetried) then
+              begin
+                LRetried := True;
+              end
+              else
+              begin
+                if LAction = raRetry then
+                begin
+                  LAction := raSkip;
+                end;
+
+                case LAction of
+                  raAbort:
+                    begin
+                      // 즉시 중단 — 반환값(오류 건수)은 의미 없다(예외로 전파). 집계 없이 롤백/재던짐.
+                      if LOwnTx then
+                      begin
+                        LConn.Rollback;
+                        LRolledBack := True;   // 아래 안전망 except 의 이중 Rollback 방지
+                      end;
+
+                      raise;
+                    end;
+                  raCancel:
+                    begin
+                      // v1 단순화(브리프 말미 허용): raCancel = raSkip 집계 + 로컬 편집 원복.
+                      //   오류로 집계되므로 부분 성공 경로(Refresh)를 타 결국 DB 기준으로 재조회된다.
+                      Inc(LErrors);
+                      if AAllowLocalRevert then
+                      begin
+                        RevertDeltaLocal(ADelta[I], LKeyArr);
+                      end;
+                    end;
+                  raRefresh:
+                    begin
+                      // RefreshRecord 로 이 행만 DB 기준 재조회한 뒤 raSkip 과 동일하게 집계한다.
+                      //   재조회 자체가 실패해도(예: 이미 삭제됨) 무해하게 넘어간다.
+                      Inc(LErrors);
+                      if AAllowLocalRevert then
+                      begin
+                        RefreshDeltaLocal(ADelta[I], LKeyArr);
+                      end;
+                    end;
+                  raSkip:
+                    begin
+                      Inc(LErrors);
+                    end;
+                end;
+
+                if (AMaxErrors >= 0) and (LErrors > AMaxErrors) then
+                begin
+                  if LOwnTx then
+                  begin
+                    LConn.Rollback;
+                    LRolledBack := True;
+                  end;
+
+                  Result := LErrors;
+                  Exit;
+                end;
+
+                LResolved := True;
+              end;
+            end;
+          end;
+        until LResolved;
+      end;
+
+      if LOwnTx then
+      begin
+        LConn.Commit;
+      end;
+    except
+      // 안전망: raAbort 경로에서 이미 롤백됐으면(LRolledBack) 이중 Rollback 을 피한다. 자체 소유
+      //   트랜잭션이고(LOwnTx) 아직 롤백되지 않았을 때만(예: Commit 자체 실패) 롤백을 시도한다.
+      //   사용자 소유 트랜잭션(LOwnTx=False)이면 롤백하지 않는다 — 사용자가 결정한다. rollback 자체가
+      //   실패하면 연결/트랜잭션 상태 이상이므로 로깅 후 원본 예외를 그대로 다시 던진다.
+      if LOwnTx and (not LRolledBack) then
+      begin
+        try
+          LConn.Rollback;
+        except
+          on ERb: Exception do
+          begin
+            TLog.Instance.Error(Format('ApplyDelta 안전망 rollback 실패: %s: %s',
+              [ERb.ClassName, ERb.Message]), 'DB');
+          end;
+        end;
+      end;
+
+      raise;
+    end;
+
+    Result := LErrors;
+  finally
+    FApplying := False;
+  end;
+end;
+
+function TCustomQuery.LocateDeltaRow(const ADelta: TDeltaRecord; const AKeyFields: TArray<string>): Boolean;
+var
+  LVals: TArray<Variant>;
+begin
+  // 델타의 키 컬럼 현재 값으로 자기 로컬 행을 찾아(Locate) 커서를 옮긴다. 델타 배열은
+  //   스냅샷이라 커서 이동이 이후 반복에 영향을 주지 않는다. 키 값을 특정할 수 없으면
+  //   (예: 원본 스냅샷만 있는 삭제 델타) False — 호출자가 best-effort 로 조용히 넘어간다.
+  Result := False;
+  if not Active then
+  begin
+    Exit;
+  end;
+
+  var LNames := TStringBuilder.Create;
+  try
+    for var K in AKeyFields do
+    begin
+      var LIdx := -1;
+      for var I := 0 to High(ADelta.FieldNames) do
+      begin
+        if SameText(ADelta.FieldNames[I], K) then
+        begin
+          LIdx := I;
+          Break;
+        end;
+      end;
+
+      if (LIdx < 0) or (LIdx > High(ADelta.CurrentValues)) then
+      begin
+        Exit;
+      end;
+
+      if LNames.Length > 0 then
+      begin
+        LNames.Append(';');
+      end;
+
+      LNames.Append(K);
+      SetLength(LVals, Length(LVals) + 1);
+      LVals[High(LVals)] := ADelta.CurrentValues[LIdx];
+    end;
+
+    if Length(LVals) = 0 then
+    begin
+      Exit;
+    end;
+
+    var LKeyValues: Variant;
+    if Length(LVals) = 1 then
+    begin
+      LKeyValues := LVals[0];
+    end
+    else
+    begin
+      LKeyValues := VarArrayCreate([0, High(LVals)], varVariant);
+      for var I := 0 to High(LVals) do
+      begin
+        LKeyValues[I] := LVals[I];
+      end;
+    end;
+
+    Result := Locate(LNames.ToString, LKeyValues, []);
+  finally
+    LNames.Free;
+  end;
+end;
+
+procedure TCustomQuery.RevertDeltaLocal(const ADelta: TDeltaRecord; const AKeyFields: TArray<string>);
+begin
+  // 실패한 델타에 대응하는 자기 로컬 편집을 원본 값으로 되돌린다. 수정/삭제 revert 는 물리
+  //   인덱스를 옮기지 않아 raw 인덱스 정합이 유지된다. 위치를 찾지 못하면 조용히 넘어간다
+  //   (best-effort — raCancel 은 어차피 오류로 집계되어 이후 Refresh 가 DB 기준으로 되돌린다).
+  if LocateDeltaRow(ADelta, AKeyFields) then
+  begin
+    RevertCurrentRecord;
+  end;
+end;
+
+procedure TCustomQuery.RefreshDeltaLocal(const ADelta: TDeltaRecord; const AKeyFields: TArray<string>);
+begin
+  if not LocateDeltaRow(ADelta, AKeyFields) then
+  begin
+    Exit;
+  end;
+
+  try
+    RefreshRecord;
+  except
+    on E: Exception do
+    begin
+      // 재조회 실패(행이 이미 삭제됨 등)는 무해 스킵 — raRefresh 는 호출측에서 이미 오류로 집계했다.
+      TLog.Instance.Warn(Format('raRefresh: RefreshRecord 실패(무시): %s: %s', [E.ClassName, E.Message]), 'DB');
+    end;
+  end;
+end;
+
+function TCustomQuery.FindGeneratedKeyIndex(const ARow: TMemoryRow): Integer;
+begin
+  // 우선순위 ①: KeyFields 가 단일 필드이고 그 값이 Null 이면 그 필드가 회수 대상이다
+  //   (가장 흔한 경우 — 단일 PK 컬럼을 서버가 채번).
+  var LKeys := ParseKeyFields;
+  if Length(LKeys) = 1 then
+  begin
+    var LNames := SchemaFieldNames;
+    for var I := 0 to High(LNames) do
+    begin
+      if SameText(LNames[I], LKeys[0]) then
+      begin
+        if (I <= High(ARow)) and (VarIsNull(ARow[I]) or VarIsEmpty(ARow[I])) then
+        begin
+          Exit(I);
+        end;
+
+        Break;
+      end;
+    end;
+  end;
+
+  // 우선순위 ②: 스키마상 ftAutoInc 필드가 Null 이면 그 필드가 회수 대상이다.
+  for var I := 0 to High(SchemaDefs) do
+  begin
+    if (SchemaDefs[I].DataType = ftAutoInc) and (I <= High(ARow)) and
+       (VarIsNull(ARow[I]) or VarIsEmpty(ARow[I])) then
+    begin
+      Exit(I);
+    end;
+  end;
+
+  Result := -1;
+end;
+
+function TCustomQuery.TryFetchLastInsertId(AConn: IDatabaseConnection; ADialect: ISQLDialect; out AId: Int64): Boolean;
+begin
+  Result := False;
+  AId := 0;
+
+  var LSQL := ADialect.LastInsertIdSQL;
+  if LSQL = '' then
+  begin
+    Exit;   // 방언 미지원 — 회수 스킵(예: Oracle)
+  end;
+
+  var LQR := AConn.QueryResult(LSQL);
+  try
+    if (LQR = nil) or (not LQR.Success) or (LQR.RowCount <> 1) or (Length(LQR.Columns) = 0) then
+    begin
+      Exit;   // 조회 실패 — INSERT 자체는 이미 성공했으므로 조용히 스킵(회수만 실패)
+    end;
+
+    var LCell := LQR.Rows[0][0];
+    if LCell = SC_NULL_MARKER then
+    begin
+      Exit;
+    end;
+
+    Result := TryStrToInt64(LCell, AId);
+  finally
+    LQR.Free;
+  end;
+end;
+
+function TCustomQuery.ApplyUpdates(AMaxErrors: Integer): Integer;
+var
+  LDelta: TDeltaRecords;
+begin
+  // 즉시(write-through) 모드에서는 Post/Delete 시점에 이미 DB 로 반영됐고 추적 델타가 없다.
+  //   ApplyUpdates 는 no-op(0 반환) — 캐시 모드에서만 실제 일괄 반영을 수행한다.
+  if not FCachedUpdates then
+  begin
+    Exit(0);
+  end;
+
+  LDelta := BuildDelta;
+
+  // 자기 델타를 공용 본체로 반영(트랜잭션 래핑·중첩 규칙·reconcile 포함). raCancel 로컬 원복 허용.
+  //   델타가 비어도 검증(Connection/TableName/KeyFields)은 수행하고 0 을 돌려준다.
+  Result := ApplyDeltaRecords(LDelta, AMaxErrors, True);
+
+  if Length(LDelta) = 0 then
+  begin
+    // 반영할 변경이 없었으므로 Merge/Refresh 후처리도 불필요.
+    Exit;
+  end;
+
+  if Result = 0 then
+  begin
+    MergeChangeLog;
+  end
+  else
+  begin
+    // 부분 성공(일부 skip/cancel/refresh). 커밋된 델타가 change log 에 남으면 재호출 시 중복
+    //   적용(INSERT 중복 등)되므로, 커밋된 결과를 DB 기준으로 재조회(Refresh)해 change log 를
+    //   정리한다. 스킵된 델타의 편집 내용은 DB 에 반영되지 않았으므로 함께 폐기되며, 사용자는
+    //   OnReconcileError 로 이미 통지받았다. (사용자 트랜잭션 참여 중이면 아직 미커밋일 수 있으나
+    //   Refresh 는 현재 트랜잭션 스냅샷 기준으로 조회하므로 정합은 유지된다.)
+    TLog.Instance.Warn(Format('ApplyUpdates 부분 성공(실패 %d 건) — 커밋분 재조회로 change log 정리',
+      [Result]), 'DB');
+    Refresh;
+  end;
+end;
+
+function TCustomQuery.ApplyDelta(ASource: TCustomMemoryDataSet; AMaxErrors: Integer): Integer;
+begin
+  if ASource = nil then
+  begin
+    raise EDatabaseError.Create(SRes(@SApplyDeltaSourceNil));
+  end;
+
+  // 외부 소스 델타는 소스가 원복 주체이므로 로컬 revert 를 허용하지 않는다(False).
+  //   ApplyDeltaRecords 가 FApplying 래핑·트랜잭션 래핑·중첩 규칙·reconcile 을 모두 담당한다.
+  Result := ApplyDeltaRecords(ASource.BuildDelta, AMaxErrors, False);
+
+  if Result = 0 then
+  begin
+    // 전건 성공 시 소스 델타를 체크포인트(커밋)한다. 부분 실패 시 소스는 그대로 둔다.
+    ASource.MergeChangeLog;
+  end;
+end;
+
+procedure TCustomQuery.RefreshRecord;
+
+  // 이름으로 필드 타입을 찾는다(ExecuteOneDelta 의 FieldTypeOf 와 동일 패턴 — WHERE 절 바인딩용).
+  function FieldTypeOf(const AName: string): TFieldType;
+  begin
+    var LF := FindField(AName);
+    if LF <> nil then
+    begin
+      Exit(LF.DataType);
+    end;
+
+    Result := ftString;
+  end;
+
+var
+  LRawIdx: Integer;
+  LKeyArr: TArray<string>;
+  LNames: TArray<string>;
+  LConn: IDatabaseConnection;
+  LDialect: ISQLDialect;
+  LWherePart: string;
+  LParams: TArray<TParamValue>;
+  LParamSeq: Integer;
+begin
+  if FConnection = nil then
+  begin
+    raise EDatabaseError.Create(SRes(@SRefreshRecordConnectionNotSpecified));
+  end;
+
+  if FTableName = '' then
+  begin
+    raise EDatabaseError.Create(SRes(@SRefreshRecordTableNameNotSpecified));
+  end;
+
+  if FKeyFields = '' then
+  begin
+    raise EDatabaseError.Create(SRes(@SRefreshRecordKeyFieldsNotSpecified));
+  end;
+
+  LRawIdx := CurrentRawRowIdx;
+  if LRawIdx < 0 then
+  begin
+    raise EDatabaseError.Create(SRes(@SRefreshRecordCursorNotOnValidRow));
+  end;
+
+  LConn := FConnection.Connection;
+  if LConn = nil then
+  begin
+    raise EDatabaseError.Create(SRes(@SRefreshRecordConnectionNil));
+  end;
+
+  LDialect := FConnection.Lease.Provider.Dialect;
+  LKeyArr := ParseKeyFields;
+  LNames := SchemaFieldNames;
+
+  // WHERE 절 조립 — ExecuteOneDelta 의 키 경로와 동일 패턴(:pN 바인딩, 값은 현재 행 기준).
+  LWherePart := '';
+  SetLength(LParams, 0);
+  LParamSeq := 0;
+  for var LK in LKeyArr do
+  begin
+    var LIdx := -1;
+    for var I := 0 to High(LNames) do
+    begin
+      if SameText(LNames[I], LK) then
+      begin
+        LIdx := I;
+        Break;
+      end;
+    end;
+
+    if LIdx < 0 then
+    begin
+      raise EDatabaseError.Create(SRes(@SRefreshRecordKeyFieldNotInSchema, [LK]));
+    end;
+
+    var LPName := 'k' + IntToStr(LParamSeq);
+    Inc(LParamSeq);
+    if LWherePart <> '' then
+    begin
+      LWherePart := LWherePart + ' AND ';
+    end;
+
+    LWherePart := LWherePart + LDialect.QuoteIdentifier(LK) + ' = :' + LPName;
+
+    var LKeyVal := GetActiveFieldValue(LIdx);
+    SetLength(LParams, Length(LParams) + 1);
+    case FieldTypeOf(LK) of
+      ftInteger, ftSmallint, ftLargeint, ftAutoInc:
+        LParams[High(LParams)] := TParamValue.FromInt(LPName, Int64(VarAsType(LKeyVal, varInt64)));
+      ftFloat, ftCurrency:
+        LParams[High(LParams)] := TParamValue.FromFloat(LPName, Double(LKeyVal));
+      ftBoolean:
+        LParams[High(LParams)] := TParamValue.FromBool(LPName, Boolean(LKeyVal));
+      ftDate, ftTime, ftDateTime, ftTimeStamp:
+        LParams[High(LParams)] := TParamValue.FromDateTime(LPName, TDateTime(LKeyVal));
+    else
+      LParams[High(LParams)] := TParamValue.FromText(LPName, VarToStr(LKeyVal));
+    end;
+  end;
+
+  // 이 한 행 재조회 SELECT 가 같은 연결의 페이징 커서를 파괴하므로 부분 페치 중이면 무효화 표시.
+  //   실제 무효화 SQL(QueryResult 호출)이 확실히 나가기 직전으로 위치.
+  InvalidatePartialCursor;
+
+  var LSQL := Format('SELECT * FROM %s WHERE %s', [LDialect.QuoteIdentifier(FTableName), LWherePart]);
+  var LQR := LConn.QueryResult(LSQL, LParams);
+  try
+    if (LQR = nil) or (not LQR.Success) then
+    begin
+      if LQR <> nil then
+      begin
+        raise EDatabaseError.Create(SRes(@SRefreshRecordRequeryFailed, [LQR.ErrorMessage]));
+      end
+      else
+      begin
+        raise EDatabaseError.Create(SRes(@SRefreshRecordRequeryResultNil));
+      end;
+    end;
+
+    if LQR.RowCount = 0 then
+    begin
+      raise EDatabaseError.Create(SRes(@SRefreshRecordRowNoLongerExists));
+    end;
+
+    // 스키마 이름 매칭으로 TMemoryRow 구성 — SELECT * 결과 컬럼 순서가 스키마 순서와 다를 수 있다.
+    var LRow: TMemoryRow;
+    SetLength(LRow, Length(LNames));
+    var LFS := TFormatSettings.Create;
+    LFS.DecimalSeparator := '.';
+    for var J := 0 to High(LQR.Columns) do
+    begin
+      if SameText(LQR.Columns[J].Name, ROWID_HIDDEN_COL) then
+      begin
+        Continue;
+      end;
+
+      var LSchemaIdx := -1;
+      for var I := 0 to High(LNames) do
+      begin
+        if SameText(LNames[I], LQR.Columns[J].Name) then
+        begin
+          LSchemaIdx := I;
+          Break;
+        end;
+      end;
+
+      if LSchemaIdx < 0 then
+      begin
+        Continue;   // 스키마에 없는 컬럼(SELECT * 가 더 많은 컬럼을 반환하는 경우) — 무시
+      end;
+
+      var LCell := LQR.Rows[0][J];
+      if LCell = SC_NULL_MARKER then
+      begin
+        LRow[LSchemaIdx] := Null;
+        Continue;
+      end;
+
+      case SchemaDefs[LSchemaIdx].DataType of
+        ftInteger, ftSmallint, ftLargeint:
+          begin
+            var LIn: Int64;
+            if TryStrToInt64(LCell, LIn) then
+              LRow[LSchemaIdx] := LIn
+            else
+              LRow[LSchemaIdx] := Null;
+          end;
+        ftFloat, ftCurrency, ftBCD:
+          begin
+            var LFlt: Double;
+            if TryStrToFloat(LCell, LFlt, LFS) then
+              LRow[LSchemaIdx] := LFlt
+            else
+              LRow[LSchemaIdx] := Null;
+          end;
+        ftBoolean:
+          begin
+            var LTrimmed := Trim(LCell);
+            if MatchText(LTrimmed, ['1', 'true', 't', 'y', 'yes', '-1']) then
+              LRow[LSchemaIdx] := True
+            else
+            if MatchText(LTrimmed, ['0', 'false', 'f', 'n', 'no']) then
+              LRow[LSchemaIdx] := False
+            else
+              LRow[LSchemaIdx] := Null;
+          end;
+        ftDate, ftTime, ftDateTime, ftTimeStamp:
+          begin
+            var LDt: TDateTime;
+            if SCTryParseDbDateTime(LCell, LDt) then
+              LRow[LSchemaIdx] := LDt
+            else
+              LRow[LSchemaIdx] := Null;
+          end;
+      else
+        LRow[LSchemaIdx] := LCell;
+      end;
+    end;
+
+    // LogChanges/저널 무관 직접 대입(SetRowValues) — 리프레시는 델타로 기록되지 않는다.
+    //   FApplying 로 감싸 내부 조작이 write-through 훅을 재진입하지 않게 한다(관례 일치).
+    //   중첩 호출(raRefresh 경유 ApplyDeltaRecords 루프 안에서 호출되는 경우) 시
+    //   바깥 가드를 무력화하지 않도록 직전 값을 저장/복원한다.
+    var LWasApplying := FApplying;
+    FApplying := True;
+    try
+      SetRowValues(LRawIdx, LRow);
+    finally
+      FApplying := LWasApplying;
+    end;
+  finally
+    LQR.Free;
+  end;
+end;
+
+procedure TCustomQuery.RequeryDetail;
+var
+  LToken: IDetailDebounceToken;   // 클로저 캡처 — var 블록 필수(CLAUDE.md)
+  LGen: Integer;                    // 클로저 캡처 — var 블록 필수
+begin
+  // DetailDelay=0(기본) — 즉시 재조회, 기존(수정 전) 동작과 동일.
+  if FDetailDelay <= 0 then
+  begin
+    Refresh;
+    Exit;
+  end;
+
+  // DetailDelay>0 — 세대 카운터 증가 후 지연 큐잉. 토큰은 인스턴스당 1개만 지연 생성하고
+  //   재사용한다(재조회 요청마다 새로 만들 필요 없음 — 소멸 시에만 Cancelled 로 무효화).
+  Inc(FDetailGen);
+  if FDetailToken = nil then
+  begin
+    FDetailToken := TDetailDebounceToken.Create(Self);
+  end;
+
+  LToken := FDetailToken;
+  LGen := FDetailGen;
+  TThread.ForceQueue(nil,
+    procedure
+    begin
+      // 소유자가 이미 소멸됐으면 Owner 역참조에 절대 접근하지 않는다(UAF 방지).
+      if LToken.Cancelled then
+      begin
+        Exit;
+      end;
+
+      // 이 클로저를 큐잉한 이후 master 가 더 이동했으면(더 최신 세대가 큐잉됨) 건너뛴다
+      //   — 마지막 이동 기준 1회만 재조회.
+      if LToken.Owner.FDetailGen <> LGen then
+      begin
+        Exit;
+      end;
+
+      if not LToken.Owner.Active then
+      begin
+        Exit;
+      end;
+
+      LToken.Owner.Refresh;
+    end, FDetailDelay);
+end;
+
+{$ENDREGION}
+
+{$REGION 'TMapper'}
+
+constructor TMapper.Create;
+begin
+  inherited Create;
+
+  FActive := False;
+  FXml := TStringList.Create;
+  TStringList(FXml).OnChange := XmlChanged;
+end;
+
+destructor TMapper.Destroy;
+begin
+  FXml.Free;
+
+  inherited;
+end;
+
+procedure TMapper.Assign(ASource: TPersistent);
+begin
+  if ASource is TMapper then
+  begin
+    var LSrc := TMapper(ASource);
+    FActive := LSrc.FActive;
+    FStatementId := LSrc.FStatementId;
+    FXml.Assign(LSrc.FXml);   // XmlChanged → Changed 발화(값 반영 통보)
+    Changed;
+
+    Exit;
+  end;
+
+  inherited Assign(ASource);
+end;
+
+procedure TMapper.Changed;
+begin
+  if Assigned(FOnChange) then
+  begin
+    FOnChange(Self);
+  end;
+end;
+
+procedure TMapper.SetActive(AValue: Boolean);
+begin
+  if FActive <> AValue then
+  begin
+    FActive := AValue;
+    Changed;
+  end;
+end;
+
+procedure TMapper.SetStatementId(const AValue: string);
+begin
+  if FStatementId <> AValue then
+  begin
+    FStatementId := AValue;
+    Changed;
+  end;
+end;
+
+procedure TMapper.SetXml(AValue: TStrings);
+begin
+  FXml.Assign(AValue);   // XmlChanged 가 Changed 를 발화한다.
+end;
+
+procedure TMapper.XmlChanged(ASender: TObject);
+begin
+  Changed;
+end;
+
+function TMapper.StatementIds: TArray<string>;
+begin
+  Result := [];
+  if FXml.Count = 0 then
+  begin
+    Exit;
+  end;
+
+  // 디자인타임 조회용(Task 9 에디터 드롭다운) — 엔진에 statement id 열거 API 가 없어
+  //   Xml 텍스트에서 statement 태그의 id 속성을 best-effort 로 추출한다. 어떤 실패도
+  //   조용히 빈 배열로 흡수한다(에디터가 예외로 죽지 않게).
+  try
+    // 먼저 파싱 유효성만 확인한다(루트 형태 검증). 실패하면 빈 배열.
+    var LMb := TMyBatis.Create;
+    try
+      LMb.LoadMapperString(FXml.Text);
+    finally
+      LMb.Free;
+    end;
+
+    Result := ExtractMapperStatementIds(FXml.Text);
+  except
+    Result := [];
+  end;
+end;
+
+{$ENDREGION}
+
+end.

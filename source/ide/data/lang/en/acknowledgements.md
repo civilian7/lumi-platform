@@ -44,7 +44,7 @@ lumiStudio is built on this work.
 | Name | Used for |
 |---|---|
 | [Free Pascal](https://www.freepascal.org) | The compiler's base, the original of the run-time library |
-| Unleashed Pascal, MoonCompiler | The paths opened first on Free Pascal |
+| [Unleashed Pascal](https://github.com/unleashedpascal/compiler), [MoonCompiler](https://github.com/Moonbot-Tech/MoonCompiler) | The paths opened first on Free Pascal |
 | [CivetWeb](https://github.com/civetweb/civetweb) | HTTP and WebSocket server (sc_httpserver.dll) |
 | [ThorVG](https://www.thorvg.org) | Lottie animations (sc_thorvg.dll) |
 | merman | Diagram drawing (sc_mermaid.dll) |

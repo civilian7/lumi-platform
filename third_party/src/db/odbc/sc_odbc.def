@@ -1,0 +1,64 @@
+LIBRARY sc_odbc
+EXPORTS
+    ; Lifecycle
+    SCODBC_Open
+    SCODBC_Close
+    SCODBC_GetErrorMessage
+    SCODBC_GetErrorCode
+    SCODBC_GetSqlState
+    SCODBC_Ping
+    SCODBC_ServerVersion
+
+    ; Query Execution
+    SCODBC_Execute
+    SCODBC_AffectedRows
+    SCODBC_LastInsertId
+
+    ; Prepared Statement
+    SCODBC_Prepare
+    SCODBC_Step
+    SCODBC_Finalize
+    SCODBC_Reset
+
+    ; Column Info
+    SCODBC_ColumnCount
+    SCODBC_ColumnName
+    SCODBC_ColumnType
+    SCODBC_ColumnDeclType
+    SCODBC_ColumnInt64
+    SCODBC_ColumnDouble
+    SCODBC_ColumnText
+    SCODBC_ColumnBlob
+    SCODBC_ColumnBytes
+    SCODBC_ColumnIsNull
+
+    ; Parameter Binding
+    SCODBC_BindParamCount
+    SCODBC_BindInt64
+    SCODBC_BindDouble
+    SCODBC_BindText
+    SCODBC_BindBlob
+    SCODBC_BindNull
+
+    ; Transaction
+    SCODBC_Begin
+    SCODBC_Commit
+    SCODBC_Rollback
+    SCODBC_IsAutoCommit
+
+    ; Cancel
+    SCODBC_Cancel
+
+    ; Server-side info messages
+    SCODBC_GetInfoMessageCount
+    SCODBC_DrainInfoMessages
+
+    ; Metadata (JSON)
+    SCODBC_GetTables
+    SCODBC_GetColumns
+    SCODBC_GetIndexes
+    SCODBC_GetForeignKeys
+    SCODBC_GetTriggers
+    SCODBC_GetDBInfo
+    SCODBC_GetTableSQL
+    SCODBC_GetTableInfo

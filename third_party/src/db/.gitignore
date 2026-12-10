@@ -1,0 +1,4 @@
+# inputs the builds link or ship, which the root .gitignore's *.a / *.dll would drop:
+# mecab-ko's static library and MariaDB Connector/C's DLLs
+!sqlite3/mecab/libmecab_static.a
+!mysql/third_party/mariadb-connector-c/**/*.dll

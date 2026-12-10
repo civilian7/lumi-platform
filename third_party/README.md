@@ -9,3 +9,41 @@ programs run from while they are developed). An application ships one only if a 
 | win64\sc_httpserver.dll | Net.HttpServer.Api (HTTP/SSE/WebSocket server, civetweb) | rtl | E:\SmartWorks\LIB\dll |
 | win64\sc_mermaid.dll | Vcl.Mermaid (View > Model View: class diagram, unit graph; merman) | vclx | E:\SmartWorks\LIB\dll |
 | win64\sc_thorvg.dll | Vcl.ThorVG (Lottie animations: TLottieViewer, TLottieButton) | vcllottie | E:\SmartWorks\LIB\dll |
+| win64\sc_sqlite3.dll | the Data.Sql driver for SQLite (SQLite3 Multiple Ciphers, sqlite-vec, FTS5 icu/mecab-ko) | dbsql | third_party\src\db\sqlite3, built by build.ps1 |
+| win64\sc_pgsql.dll | the Data.Sql driver for PostgreSQL | dbsql | third_party\src\db\pgsql, built by build.ps1 |
+| win64\libpq.dll | sc_pgsql.dll (PostgreSQL client library 18.4) | dbsql | vcpkg libpq:x64-windows, copied by build.ps1 |
+| win64\libssl-3-x64.dll, win64\libcrypto-3-x64.dll | libpq.dll (OpenSSL 3.6.5) | dbsql | vcpkg openssl:x64-windows (libpq's dependency), copied by build.ps1 |
+| win64\sc_mysql.dll | the Data.Sql driver for MySQL / MariaDB | dbsql | third_party\src\db\mysql, built by build.ps1 |
+| win64\libmariadb.dll | sc_mysql.dll (MariaDB Connector/C 3.4.11, Schannel) | dbsql | third_party\src\db\mysql\third_party\mariadb-connector-c (prebuilt, from MariaDB's MSI), copied by build.ps1 |
+| win64\caching_sha2_password.dll, win64\sha256_password.dll, win64\client_ed25519.dll, win64\parsec.dll | libmariadb.dll's authentication plugins (looked for beside the program; MySQL 8.0+ needs caching_sha2_password) | dbsql | the same Connector/C folder (lib\plugin), copied by build.ps1 |
+| win64\sc_oracle.dll | the Data.Sql driver for Oracle | dbsql | third_party\src\db\oracle, built by build.ps1 |
+| win64\sc_odbc.dll | the Data.Sql driver for ODBC (SQL Server and any ODBC data source) | dbsql | third_party\src\db\odbc, built by build.ps1 |
+
+Oracle: sc_oracle.dll delay-loads oci.dll, which is not shipped - the machine that connects to Oracle needs the
+Oracle Instant Client (Basic or Basic Light, x64) installed and on PATH. sc_oracle.dll itself loads without it.
+
+## Building the database drivers
+
+third_party\src\db holds the drivers' sources (C/C++, one CMake project each, taken from SC's dll\{sqlite3,pgsql,
+mysql,oracle,odbc}, win64 only) and what they link: the SQLite3 Multiple Ciphers amalgamation and sqlite-vec,
+mecab-ko's static library (prebuilt, sqlite3\mecab\README.md), MariaDB Connector/C (prebuilt) and the Oracle Instant
+Client SDK (headers and oci.lib; terms in its SDK_LICENSE). Each library's license text is beside it.
+
+Prerequisites:
+
+- Visual Studio 2022 or 2026 with "Desktop development with C++" (its bundled CMake is used; found with vswhere).
+- For pgsql, vcpkg with libpq (classic mode). build.ps1 looks at -VcpkgRoot, VCPKG_ROOT, C:\tools\vcpkg and
+  E:\tools\vcpkg:
+
+  ```powershell
+  <vcpkg>\vcpkg.exe install libpq --triplet x64-windows
+  ```
+
+Build all five, or one, into out\dbdrivers\<name>; each sc_<name>.dll and its client DLLs are copied into win64:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File third_party\src\db\build.ps1
+powershell -ExecutionPolicy Bypass -File third_party\src\db\build.ps1 -Only pgsql
+```
+
+The license texts go into About's Open Source Licenses through tools\licenses\gen_licenses.py (its FIXED table).

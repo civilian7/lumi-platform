@@ -1,0 +1,167 @@
+LIBRARY sc_sqlite3
+EXPORTS
+    ; Lifecycle
+    SCSQL_Open
+    SCSQL_Close
+    SCSQL_GetErrorMessage
+    SCSQL_GetErrorCode
+    SCSQL_Version
+    SCSQL_VersionString
+    SCSQL_SQLiteVersionString
+
+    ; Query Execution
+    SCSQL_Execute
+    SCSQL_Changes
+    SCSQL_TotalChanges
+    SCSQL_LastInsertRowId
+    SCSQL_Prepare
+    SCSQL_PreparePrimary
+    SCSQL_Step
+    SCSQL_Finalize
+    SCSQL_Reset
+
+    ; Column Info
+    SCSQL_ColumnCount
+    SCSQL_ColumnName
+    SCSQL_ColumnType
+    SCSQL_ColumnDeclType
+    SCSQL_ColumnInt64
+    SCSQL_ColumnDouble
+    SCSQL_ColumnText
+    SCSQL_ColumnBlob
+    SCSQL_ColumnBytes
+    SCSQL_ColumnOriginName
+    SCSQL_ColumnTableName
+    SCSQL_ColumnDatabaseName
+
+    ; Parameter Binding
+    SCSQL_BindParamCount
+    SCSQL_BindParamName
+    SCSQL_BindInt64
+    SCSQL_BindDouble
+    SCSQL_BindText
+    SCSQL_BindBlob
+    SCSQL_BindNull
+    SCSQL_ClearBindings
+
+    ; Transaction
+    SCSQL_Begin
+    SCSQL_Commit
+    SCSQL_Rollback
+    SCSQL_IsAutoCommit
+
+    ; PRAGMA
+    SCSQL_GetPragma
+    SCSQL_SetPragma
+    SCSQL_SetBusyTimeout
+    SCSQL_SetForeignKeys
+    SCSQL_GetJournalMode
+    SCSQL_SetJournalMode
+
+    ; Metadata
+    SCSQL_GetTables
+    SCSQL_GetColumns
+    SCSQL_GetIndexes
+    SCSQL_GetForeignKeys
+    SCSQL_GetTriggers
+    SCSQL_GetDBInfo
+    SCSQL_GetTableSQL
+    SCSQL_GetTableInfo
+
+    ; Extension & Maintenance
+    SCSQL_LoadExtension
+    SCSQL_AttachDatabase
+    SCSQL_DetachDatabase
+    SCSQL_Vacuum
+    SCSQL_Analyze
+    SCSQL_IntegrityCheck
+
+    ; Callback
+    SCSQL_SetProgressCallback
+    SCSQL_SetBusyCallback
+    SCSQL_Interrupt
+
+    ; Script Execution
+    SCSQL_ExecuteScript
+
+    ; Encryption
+    SCSQL_Key
+    SCSQL_ReKey
+    SCSQL_IsEncrypted
+    SCSQL_ConfigCipher
+    SCSQL_CipherCount
+    SCSQL_CipherName
+
+    ; Online Backup
+    SCSQL_BackupInit
+    SCSQL_BackupStep
+    SCSQL_BackupFinish
+    SCSQL_BackupRemaining
+    SCSQL_BackupPageCount
+    SCSQL_BackupToFile
+    SCSQL_RestoreFromFile
+
+    ; WAL Checkpoint
+    SCSQL_WalCheckpoint
+
+    ; Table Column Metadata
+    SCSQL_TableColumnMetadata
+
+    ; BLOB I/O
+    SCSQL_BlobOpen
+    SCSQL_BlobRead
+    SCSQL_BlobWrite
+    SCSQL_BlobClose
+    SCSQL_BlobBytes
+    SCSQL_BlobReopen
+
+    ; User-Defined Functions
+    SCSQL_CreateScalarFunction
+    SCSQL_CreateAggregateFunction
+    SCSQL_DeleteFunction
+
+    ; Value Getters
+    SCSQL_ValueType
+    SCSQL_ValueInt64
+    SCSQL_ValueDouble
+    SCSQL_ValueText
+    SCSQL_ValueBlob
+    SCSQL_ValueBytes
+
+    ; Result Setters
+    SCSQL_ResultNull
+    SCSQL_ResultInt64
+    SCSQL_ResultDouble
+    SCSQL_ResultText
+    SCSQL_ResultBlob
+    SCSQL_ResultError
+
+    ; Aggregate Context
+    SCSQL_AggregateContext
+
+    ; Collation
+    SCSQL_CreateCollation
+
+    ; Hooks
+    SCSQL_SetUpdateHook
+    SCSQL_SetCommitHook
+    SCSQL_SetRollbackHook
+
+    ; Serialize / Deserialize
+    SCSQL_Serialize
+    SCSQL_Deserialize
+    SCSQL_Free
+
+    ; Comments
+    SCSQL_CommentExists
+    SCSQL_CommentEnsure
+    SCSQL_CommentSet
+    SCSQL_CommentGet
+    SCSQL_CommentList
+
+    ; Recovery
+    SCSQL_Recover
+
+    ; Virtual Table Bridge
+    SCSQL_RegisterVTab
+    SCSQL_UnregisterVTab

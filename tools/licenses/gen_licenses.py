@@ -28,6 +28,7 @@ OUT = ROOT / 'docs' / 'licenses'
 LUMIMD = Path(r'E:\SmartWorks\Projects\LumiMarkdownEditor\licenses')   # verbatim copies made from the originals
 PORT = Path(r'E:\SmartWorks\Component-port\dll')
 MOON = Path(r'E:\ide\MoonCompiler')
+DB = ROOT / 'third_party' / 'src' / 'db'   # the database drivers' sources, the license texts beside them
 
 # (name, version, license, where it is, file under docs\licenses, homepage, original: a path, or (path, first line
 #  regex, last line regex) for the license block of a source file)
@@ -68,6 +69,23 @@ FIXED = [
     # --- sc_shell.dll: the terminal panel (the owner's RataShell; its crates: --crates) ---
     ('RataShell (rata_shell)', '0.1.0', 'MIT', 'sc_shell.dll', 'rata-shell.txt', 'https://github.com/civilian7/SCShell',
      Path(r'E:\Works\PROJECTS\SHELL\LICENSE')),
+    # --- the database drivers (third_party\src\db, built by its build.ps1) and the client libraries beside them ---
+    ('SQLite', '3.53.4', 'Public domain', 'sc_sqlite3.dll', 'sqlite.txt', 'https://sqlite.org',
+     (DB / 'sqlite3' / 'sqlite3.h', r'^\*\* 2001-09-15$', r'^\*{20,}$')),
+    ('SQLite3 Multiple Ciphers', '2.5.1', 'MIT', 'sc_sqlite3.dll', 'sqlite3mc.txt',
+     'https://github.com/utelle/SQLite3MultipleCiphers', DB / 'sqlite3' / 'LICENSE-sqlite3mc.txt'),
+    ('sqlite-vec', '0.1.9', 'MIT OR Apache-2.0 (MIT)', 'sc_sqlite3.dll', 'sqlite-vec.txt',
+     'https://github.com/asg017/sqlite-vec', DB / 'sqlite3' / 'LICENSE-sqlite-vec-MIT.txt'),
+    ('MeCab (mecab-ko-msvc)', 'mecab-ko-msvc', 'GPL OR LGPL-2.1 OR BSD-3-Clause (BSD-3-Clause)', 'sc_sqlite3.dll',
+     'mecab.txt', 'https://github.com/Pusnow/mecab-ko-msvc', DB / 'sqlite3' / 'mecab' / 'BSD'),
+    ('libpq (PostgreSQL)', '18.4', 'PostgreSQL', 'libpq.dll', 'libpq.txt', 'https://www.postgresql.org',
+     DB / 'pgsql' / 'LICENSE-libpq.txt'),
+    ('OpenSSL', '3.6.5', 'Apache-2.0', 'libssl-3-x64.dll, libcrypto-3-x64.dll', 'openssl.txt',
+     'https://www.openssl.org', DB / 'pgsql' / 'LICENSE-openssl.txt'),
+    ('MariaDB Connector/C', '3.4.11', 'LGPL-2.1',
+     'libmariadb.dll, caching_sha2_password.dll, sha256_password.dll, client_ed25519.dll, parsec.dll',
+     'mariadb-connector-c.txt', 'https://github.com/mariadb-corporation/mariadb-connector-c',
+     DB / 'mysql' / 'third_party' / 'mariadb-connector-c' / 'COPYING.LIB'),
 ]
 # crates with no text of their own whose license FIXED carries
 COVERED = {'merman-elk-layered'}

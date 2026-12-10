@@ -1,0 +1,981 @@
+/**
+ * sc_odbc.cpp - Core implementation: lifecycle, query, bind, transaction
+ */
+#include "sc_odbc.h"
+#include "sc_odbc_internal.h"
+#include <cstring>
+#include <mutex>
+
+static const int COL_BUF_SIZE = 65536;
+
+/* Cancel ↔ Finalize 직렬화용 전역 락. OdbcDB::activeStmt 를 한 스레드가 SQLCancel
+   로 읽는 사이 다른 스레드가 Finalize 로 stmt 를 free/clear 하면 UAF 가 되므로
+   activeStmt 설정/클리어/사용을 이 락으로 감싼다. (헤더 구조체 변경 없이 전역으로
+   직렬화 — Cancel/Finalize 는 드물어 경합 무시 가능) */
+static std::mutex g_activeStmtMutex;
+
+/* ---- Helper: check SQL return code ---- */
+static bool SqlOk(SQLRETURN ARC)
+{
+    return (ARC == SQL_SUCCESS || ARC == SQL_SUCCESS_WITH_INFO);
+}
+
+/* exec(SQLExecute/SQLExecDirect) 성공 판정 — SQL_NO_DATA(=100) 는 검색 UPDATE/DELETE
+   가 0 행에 영향을 준 정상 결과이므로 성공으로 취급(affected=0). SqlOk 는 fetch 등
+   다른 경로에서 SQL_NO_DATA 를 종료로 다루므로 exec 전용 헬퍼를 따로 둔다. */
+static bool SqlExecOk(SQLRETURN ARC)
+{
+    return SqlOk(ARC) || ARC == SQL_NO_DATA;
+}
+
+/* ---- Lifecycle ---- */
+
+int __stdcall SCODBC_Open(const wchar_t* AURI, HOdbcDB* AOutDB)
+{
+    if (!AOutDB) return SCODBC_MISUSE;
+    *AOutDB = nullptr;
+
+    if (!AURI || !*AURI) return SCODBC_MISUSE;
+
+    /* Parse URI: odbc://user:password@host:port/database?driver=ODBC+Driver+18+for+SQL+Server */
+    URIParams LP;
+    LP.port = 0;
+    if (!ParseURI(AURI, LP))
+        return SCODBC_MISUSE;
+
+    if (LP.port <= 0) LP.port = 1433;
+
+    auto* LDB = new OdbcDB();
+    LDB->host = Utf8ToWide(LP.host.c_str());
+    LDB->port = LP.port;
+    LDB->user = Utf8ToWide(LP.user.c_str());
+    LDB->database = Utf8ToWide(LP.database.c_str());
+    LDB->lastErrorCode = 0;
+    LDB->lastAffectedRows = 0;
+    LDB->hEnv = SQL_NULL_HENV;
+    LDB->hDbc = SQL_NULL_HDBC;
+    LDB->activeStmt = SQL_NULL_HSTMT;
+
+    SQLRETURN LRC;
+
+    /* Allocate environment */
+    LRC = SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &LDB->hEnv);
+    if (!SqlOk(LRC))
+    {
+        SetError(LDB, SCODBC_ERROR, L"SQLAllocHandle(ENV) failed");
+        *AOutDB = static_cast<HOdbcDB>(LDB);  /* 에러 시에도 반환 — 호출자가 Close로 해제 */
+        return SCODBC_ERROR;
+    }
+
+    /* ODBC 3.0 */
+    SQLSetEnvAttr(LDB->hEnv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, 0);
+
+    /* Allocate connection */
+    LRC = SQLAllocHandle(SQL_HANDLE_DBC, LDB->hEnv, &LDB->hDbc);
+    if (!SqlOk(LRC))
+    {
+        SetOdbcError(LDB, SQL_HANDLE_ENV, LDB->hEnv);
+        *AOutDB = static_cast<HOdbcDB>(LDB);
+        return SCODBC_ERROR;
+    }
+
+    /* Set connection timeout */
+    SQLSetConnectAttr(LDB->hDbc, SQL_ATTR_CONNECTION_TIMEOUT, (SQLPOINTER)10, 0);
+    SQLSetConnectAttr(LDB->hDbc, SQL_ATTR_LOGIN_TIMEOUT, (SQLPOINTER)10, 0);
+
+    /* Build ODBC connection string */
+    auto LConnStr = BuildOdbcConnStr(LP);
+
+    /* Connect */
+    LRC = SQLDriverConnectW(LDB->hDbc, NULL,
+        (SQLWCHAR*)LConnStr.c_str(), SQL_NTS,
+        NULL, 0, NULL, SQL_DRIVER_NOPROMPT);
+    if (!SqlOk(LRC))
+    {
+        SetOdbcError(LDB, SQL_HANDLE_DBC, LDB->hDbc);
+        *AOutDB = static_cast<HOdbcDB>(LDB);
+        return SCODBC_ERROR;
+    }
+
+    /* AutoCommit ON by default */
+    SQLSetConnectAttr(LDB->hDbc, SQL_ATTR_AUTOCOMMIT,
+        (SQLPOINTER)SQL_AUTOCOMMIT_ON, 0);
+
+    /* Cache server version */
+    SQLWCHAR LVerBuf[256];
+    SQLSMALLINT LVerLen = 0;
+    if (SqlOk(SQLGetInfoW(LDB->hDbc, SQL_DBMS_VER, LVerBuf, sizeof(LVerBuf), &LVerLen)))
+        LDB->serverVersion = std::wstring(LVerBuf, LVerLen / sizeof(SQLWCHAR));
+
+    /* Cache driver name */
+    SQLWCHAR LDrvBuf[256];
+    SQLSMALLINT LDrvLen = 0;
+    if (SqlOk(SQLGetInfoW(LDB->hDbc, SQL_DRIVER_NAME, LDrvBuf, sizeof(LDrvBuf), &LDrvLen)))
+        LDB->driverName = std::wstring(LDrvBuf, LDrvLen / sizeof(SQLWCHAR));
+
+    *AOutDB = static_cast<HOdbcDB>(LDB);
+    return SCODBC_OK;
+}
+
+int __stdcall SCODBC_Close(HOdbcDB ADB)
+{
+    if (!ADB) return SCODBC_MISUSE;
+    auto* LDB = static_cast<OdbcDB*>(ADB);
+
+    if (LDB->hDbc != SQL_NULL_HDBC)
+    {
+        SQLDisconnect(LDB->hDbc);
+        SQLFreeHandle(SQL_HANDLE_DBC, LDB->hDbc);
+    }
+    if (LDB->hEnv != SQL_NULL_HENV)
+        SQLFreeHandle(SQL_HANDLE_ENV, LDB->hEnv);
+
+    delete LDB;
+    return SCODBC_OK;
+}
+
+const wchar_t* __stdcall SCODBC_GetErrorMessage(HOdbcDB ADB)
+{
+    if (!ADB) return L"";
+    return static_cast<OdbcDB*>(ADB)->lastError.c_str();
+}
+
+int __stdcall SCODBC_GetErrorCode(HOdbcDB ADB)
+{
+    if (!ADB) return 0;
+    return static_cast<OdbcDB*>(ADB)->lastErrorCode;
+}
+
+/* 마지막 에러의 SQLSTATE (5자 ASCII, 예: "23000"). 진단 레코드가 없으면 빈 문자열. */
+const wchar_t* __stdcall SCODBC_GetSqlState(HOdbcDB ADB)
+{
+    if (!ADB) return L"";
+    return static_cast<OdbcDB*>(ADB)->lastSqlState.c_str();
+}
+
+int __stdcall SCODBC_Ping(HOdbcDB ADB)
+{
+    if (!ADB) return SCODBC_MISUSE;
+    auto* LDB = static_cast<OdbcDB*>(ADB);
+
+    /* Execute a lightweight query to check connectivity */
+    SQLHSTMT LStmt;
+    SQLRETURN LRC = SQLAllocHandle(SQL_HANDLE_STMT, LDB->hDbc, &LStmt);
+    if (!SqlOk(LRC))
+    {
+        SetOdbcError(LDB, SQL_HANDLE_DBC, LDB->hDbc);
+        return SCODBC_ERROR;
+    }
+
+    LRC = SQLExecDirectW(LStmt, (SQLWCHAR*)L"SELECT 1", SQL_NTS);
+    if (!SqlOk(LRC))
+    {
+        /* 진단 레코드는 STMT 에 붙으므로 free 전에 조회해야 실제 오류가 보존된다. */
+        SetOdbcError(LDB, SQL_HANDLE_STMT, LStmt);
+        SQLFreeHandle(SQL_HANDLE_STMT, LStmt);
+        return SCODBC_ERROR;
+    }
+
+    SQLFreeHandle(SQL_HANDLE_STMT, LStmt);
+    return SCODBC_OK;
+}
+
+const wchar_t* __stdcall SCODBC_ServerVersion(HOdbcDB ADB)
+{
+    if (!ADB) return L"";
+    return static_cast<OdbcDB*>(ADB)->serverVersion.c_str();
+}
+
+/* ---- Query Execution (simple, no result set) ---- */
+
+int __stdcall SCODBC_Execute(HOdbcDB ADB, const wchar_t* ASQL)
+{
+    if (!ADB || !ASQL) return SCODBC_MISUSE;
+    auto* LDB = static_cast<OdbcDB*>(ADB);
+
+    SQLHSTMT LStmt;
+    SQLRETURN LRC = SQLAllocHandle(SQL_HANDLE_STMT, LDB->hDbc, &LStmt);
+    if (!SqlOk(LRC))
+    {
+        SetOdbcError(LDB, SQL_HANDLE_DBC, LDB->hDbc);
+        return SCODBC_ERROR;
+    }
+
+    LRC = SQLExecDirectW(LStmt, (SQLWCHAR*)ASQL, SQL_NTS);
+    if (!SqlExecOk(LRC))   /* SQL_NO_DATA(0행 UPDATE/DELETE)는 성공으로 취급 */
+    {
+        SetOdbcError(LDB, SQL_HANDLE_STMT, LStmt);
+        CollectInfoMessages(LDB, SQL_HANDLE_STMT, LStmt);
+        SQLFreeHandle(SQL_HANDLE_STMT, LStmt);
+        return SCODBC_ERROR;
+    }
+
+    /* SQL_SUCCESS_WITH_INFO 또는 PRINT 가 있는 경우 정보 메시지 채집. */
+    CollectInfoMessages(LDB, SQL_HANDLE_STMT, LStmt);
+
+    /* Get affected rows */
+    SQLLEN LRows = 0;
+    SQLRowCount(LStmt, &LRows);
+    LDB->lastAffectedRows = LRows;
+
+    SQLFreeHandle(SQL_HANDLE_STMT, LStmt);
+
+    LDB->lastErrorCode = 0;
+    LDB->lastError.clear();
+    return SCODBC_OK;
+}
+
+int64_t __stdcall SCODBC_AffectedRows(HOdbcDB ADB)
+{
+    if (!ADB) return 0;
+    return static_cast<OdbcDB*>(ADB)->lastAffectedRows;
+}
+
+int64_t __stdcall SCODBC_LastInsertId(HOdbcDB ADB)
+{
+    if (!ADB) return 0;
+    auto* LDB = static_cast<OdbcDB*>(ADB);
+
+    /* MSSQL: SELECT @@IDENTITY (세션 마지막 identity) */
+    SQLHSTMT LStmt;
+    if (!SqlOk(SQLAllocHandle(SQL_HANDLE_STMT, LDB->hDbc, &LStmt)))
+        return 0;
+
+    int64_t LResult = 0;
+    /* SCOPE_IDENTITY() 는 "현재 스코프"의 identity 를 돌려주는데, 이 SELECT 는 직전
+       INSERT 와 다른 스코프(별도 배치)라 항상 NULL 이 된다. 세션 전체의 마지막
+       identity 를 주는 @@IDENTITY 를 사용한다. */
+    if (SqlOk(SQLExecDirectW(LStmt, (SQLWCHAR*)L"SELECT @@IDENTITY", SQL_NTS)))
+    {
+        if (SQL_SUCCEEDED(SQLFetch(LStmt)))
+        {
+            SQLWCHAR LBuf[64];
+            SQLLEN LInd = 0;
+            if (SqlOk(SQLGetData(LStmt, 1, SQL_C_WCHAR, LBuf, sizeof(LBuf), &LInd)))
+            {
+                if (LInd != SQL_NULL_DATA)
+                    LResult = _wtoi64(LBuf);
+            }
+        }
+    }
+
+    SQLFreeHandle(SQL_HANDLE_STMT, LStmt);
+    return LResult;
+}
+
+/* ---- Prepared Statement ---- */
+
+static void FreeStmtBuffers(OdbcStmt* AStmt)
+{
+    delete[] AStmt->colNames;    AStmt->colNames = nullptr;
+    delete[] AStmt->colDeclTypes;AStmt->colDeclTypes = nullptr;
+    delete[] AStmt->colSqlTypes; AStmt->colSqlTypes = nullptr;
+    delete[] AStmt->rowTexts;    AStmt->rowTexts = nullptr;
+    delete[] AStmt->indicators;  AStmt->indicators = nullptr;
+}
+
+static std::wstring MapSqlTypeName(SQLSMALLINT AType)
+{
+    switch (AType)
+    {
+    case SQL_CHAR:          return L"CHAR";
+    case SQL_VARCHAR:       return L"VARCHAR";
+    case SQL_LONGVARCHAR:   return L"TEXT";
+    case SQL_WCHAR:         return L"NCHAR";
+    case SQL_WVARCHAR:      return L"NVARCHAR";
+    case SQL_WLONGVARCHAR:  return L"NTEXT";
+    case SQL_TINYINT:       return L"TINYINT";
+    case SQL_SMALLINT:      return L"SMALLINT";
+    case SQL_INTEGER:       return L"INT";
+    case SQL_BIGINT:        return L"BIGINT";
+    case SQL_REAL:          return L"REAL";
+    case SQL_FLOAT:         return L"FLOAT";
+    case SQL_DOUBLE:        return L"FLOAT";
+    case SQL_DECIMAL:       return L"DECIMAL";
+    case SQL_NUMERIC:       return L"NUMERIC";
+    case SQL_BIT:           return L"BIT";
+    case SQL_BINARY:        return L"BINARY";
+    case SQL_VARBINARY:     return L"VARBINARY";
+    case SQL_LONGVARBINARY: return L"IMAGE";
+    case SQL_TYPE_DATE:     return L"DATE";
+    case SQL_TYPE_TIME:     return L"TIME";
+    case SQL_TYPE_TIMESTAMP:return L"DATETIME";
+    case SQL_GUID:          return L"UNIQUEIDENTIFIER";
+    default:                return L"TEXT";
+    }
+}
+
+static int MapSqlTypeToCategory(SQLSMALLINT AType)
+{
+    switch (AType)
+    {
+    case SQL_TINYINT:
+    case SQL_SMALLINT:
+    case SQL_INTEGER:
+    case SQL_BIGINT:
+    case SQL_BIT:
+        return SCODBC_INTEGER;
+    case SQL_REAL:
+    case SQL_FLOAT:
+    case SQL_DOUBLE:
+    case SQL_DECIMAL:
+    case SQL_NUMERIC:
+        return SCODBC_FLOAT;
+    case SQL_BINARY:
+    case SQL_VARBINARY:
+    case SQL_LONGVARBINARY:
+        return SCODBC_BLOB;
+    case SQL_TYPE_DATE:
+        return SCODBC_DATE;
+    case SQL_TYPE_TIME:
+    case SQL_TYPE_TIMESTAMP:
+        return SCODBC_DATETIME;
+    default:
+        return SCODBC_TEXT;
+    }
+}
+
+/* SQLExecute 후 결과 컬럼 메타데이터를 구성한다(SELECT 면 colCount>0, 아니면 0).
+   execute 직후 호출해야 SQLNumResultCols/SQLDescribeCol 이 유효하다. */
+static void SetupOdbcColumns(OdbcStmt* LSt)
+{
+    SQLSMALLINT LNumCols = 0;
+    SQLNumResultCols(LSt->hStmt, &LNumCols);
+    LSt->colCount = LNumCols;
+
+    if (LNumCols > 0)
+    {
+        LSt->colNames = new std::wstring[LNumCols];
+        LSt->colDeclTypes = new std::wstring[LNumCols];
+        LSt->colSqlTypes = new SQLSMALLINT[LNumCols];
+        LSt->rowTexts = new std::wstring[LNumCols];
+        LSt->indicators = new SQLLEN[LNumCols];
+
+        for (SQLSMALLINT i = 0; i < LNumCols; i++)
+        {
+            SQLWCHAR LName[256];
+            SQLSMALLINT LNameLen = 0;
+            SQLSMALLINT LDataType = 0;
+            SQLULEN LColSize = 0;
+            SQLSMALLINT LDecDigits = 0;
+            SQLSMALLINT LNullable = 0;
+
+            SQLDescribeColW(LSt->hStmt, (SQLUSMALLINT)(i + 1), LName, 256,
+                &LNameLen, &LDataType, &LColSize, &LDecDigits, &LNullable);
+
+            LSt->colNames[i] = std::wstring(LName, LNameLen);
+            LSt->colDeclTypes[i] = MapSqlTypeName(LDataType);
+            LSt->colSqlTypes[i] = LDataType;
+            LSt->indicators[i] = 0;
+        }
+        LSt->colsCached = true;
+    }
+
+    /* Get affected rows for non-SELECT */
+    SQLLEN LRows = 0;
+    SQLRowCount(LSt->hStmt, &LRows);
+    LSt->db->lastAffectedRows = LRows;
+}
+
+int __stdcall SCODBC_Prepare(HOdbcDB ADB, const wchar_t* ASQL, HOdbcStmt* AOutStmt)
+{
+    if (!ADB || !ASQL || !AOutStmt) return SCODBC_MISUSE;
+    *AOutStmt = nullptr;
+
+    auto* LDB = static_cast<OdbcDB*>(ADB);
+    SQLHSTMT LStmt;
+
+    SQLRETURN LRC = SQLAllocHandle(SQL_HANDLE_STMT, LDB->hDbc, &LStmt);
+    if (!SqlOk(LRC))
+    {
+        SetOdbcError(LDB, SQL_HANDLE_DBC, LDB->hDbc);
+        return SCODBC_ERROR;
+    }
+
+    /* Prepare */
+    LRC = SQLPrepareW(LStmt, (SQLWCHAR*)ASQL, SQL_NTS);
+    if (!SqlOk(LRC))
+    {
+        SetOdbcError(LDB, SQL_HANDLE_STMT, LStmt);
+        SQLFreeHandle(SQL_HANDLE_STMT, LStmt);
+        return SCODBC_ERROR;
+    }
+
+    auto* LSt = new OdbcStmt();
+    LSt->hStmt = LStmt;
+    LSt->db = LDB;
+
+    /* Track active statement for Cancel — Cancel/Finalize 와 직렬화(UAF 방지) */
+    {
+        std::lock_guard<std::mutex> LLock(g_activeStmtMutex);
+        LDB->activeStmt = LStmt;
+    }
+
+    /* ? 파라미터가 있으면 즉시 실행하지 않고 deferred — Bind* 후 첫 Step 에서 실행 */
+    SQLSMALLINT LNumParams = 0;
+    SQLNumParams(LStmt, &LNumParams);
+    if (LNumParams > 0)
+    {
+        LSt->deferred = true;
+        LSt->executed = false;
+        LSt->paramCount = LNumParams;
+        LSt->paramText.resize(LNumParams);
+        LSt->paramBin.resize(LNumParams);
+        LSt->paramIsBlob.assign(LNumParams, 0);
+        LSt->paramIsNull.assign(LNumParams, 1);   /* 미바인딩 파라미터는 NULL */
+        LSt->paramInd.assign(LNumParams, 0);
+        *AOutStmt = static_cast<HOdbcStmt>(LSt);
+        return SCODBC_OK;
+    }
+
+    /* 무파라미터: 즉시 실행 + 컬럼 메타데이터 (기존 스트리밍 경로 무변경) */
+    LRC = SQLExecute(LStmt);
+    if (!SqlExecOk(LRC))   /* SQL_NO_DATA(0행 UPDATE/DELETE)는 성공 */
+    {
+        SetOdbcError(LDB, SQL_HANDLE_STMT, LStmt);
+        /* activeStmt 로 등록해 둔 핸들을 free 하므로 Cancel 과 직렬화하며 클리어 */
+        {
+            std::lock_guard<std::mutex> LLock(g_activeStmtMutex);
+            if (LDB->activeStmt == LStmt)
+                LDB->activeStmt = SQL_NULL_HSTMT;
+            SQLFreeHandle(SQL_HANDLE_STMT, LStmt);
+        }
+        delete LSt;
+        return SCODBC_ERROR;
+    }
+    LSt->executed = true;
+    SetupOdbcColumns(LSt);
+
+    *AOutStmt = static_cast<HOdbcStmt>(LSt);
+    return SCODBC_OK;
+}
+
+/* deferred stmt 를 첫 Step 에서 실행: 저장된 파라미터를 SQLBindParameter 후 SQLExecute.
+   텍스트는 SQL_C_WCHAR, 바이너리는 SQL_C_BINARY, NULL 은 indicator=SQL_NULL_DATA 로 바인딩
+   (SQL Server 가 대상 컬럼 타입으로 변환). 버퍼/indicator 는 stmt 멤버라 execute 동안 유지된다. */
+static int ExecuteDeferredOdbcStmt(OdbcStmt* LSt)
+{
+    for (int I = 0; I < LSt->paramCount; ++I)
+    {
+        SQLRETURN LBindRC;
+        if (LSt->paramIsNull[I])
+        {
+            LSt->paramInd[I] = SQL_NULL_DATA;
+            LBindRC = SQLBindParameter(LSt->hStmt, (SQLUSMALLINT)(I + 1), SQL_PARAM_INPUT,
+                SQL_C_WCHAR, SQL_WVARCHAR, 1, 0, nullptr, 0, &LSt->paramInd[I]);
+        }
+        else if (LSt->paramIsBlob[I])
+        {
+            SQLLEN LSize = (SQLLEN)LSt->paramBin[I].size();
+            LSt->paramInd[I] = LSize;
+            LBindRC = SQLBindParameter(LSt->hStmt, (SQLUSMALLINT)(I + 1), SQL_PARAM_INPUT,
+                SQL_C_BINARY, SQL_VARBINARY, LSize > 0 ? LSize : 1, 0,
+                (SQLPOINTER)LSt->paramBin[I].data(), LSize, &LSt->paramInd[I]);
+        }
+        else
+        {
+            SQLLEN LChars = (SQLLEN)LSt->paramText[I].size();
+            LSt->paramInd[I] = SQL_NTS;
+            LBindRC = SQLBindParameter(LSt->hStmt, (SQLUSMALLINT)(I + 1), SQL_PARAM_INPUT,
+                SQL_C_WCHAR, SQL_WVARCHAR, LChars > 0 ? LChars : 1, 0,
+                (SQLPOINTER)LSt->paramText[I].c_str(), 0, &LSt->paramInd[I]);
+        }
+
+        if (!SqlOk(LBindRC))
+        {
+            SetOdbcError(LSt->db, SQL_HANDLE_STMT, LSt->hStmt);
+            return SCODBC_ERROR;
+        }
+    }
+
+    if (!SqlExecOk(SQLExecute(LSt->hStmt)))   /* SQL_NO_DATA(0행 UPDATE/DELETE)는 성공 */
+    {
+        SetOdbcError(LSt->db, SQL_HANDLE_STMT, LSt->hStmt);
+        return SCODBC_ERROR;
+    }
+
+    SetupOdbcColumns(LSt);
+    return SCODBC_OK;
+}
+
+int __stdcall SCODBC_Step(HOdbcStmt AStmt)
+{
+    if (!AStmt) return SCODBC_MISUSE;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+
+    /* 행 텍스트 누적 시 std::bad_alloc 등이 extern "C" 경계를 넘지 않도록 방어 */
+    try
+    {
+    LSt->rowFetched = false;
+
+    /* deferred 파라미터 쿼리 — 첫 Step 에서 바인딩된 값으로 실행 */
+    if (LSt->deferred && !LSt->executed)
+    {
+        LSt->executed = true;
+        if (ExecuteDeferredOdbcStmt(LSt) != SCODBC_OK)
+            return SCODBC_ERROR;
+    }
+
+    if (LSt->colCount == 0)
+        return SCODBC_DONE;
+
+    SQLRETURN LRC = SQLFetch(LSt->hStmt);
+    if (LRC == SQL_NO_DATA)
+        return SCODBC_DONE;
+
+    if (!SqlOk(LRC))
+    {
+        SetOdbcError(LSt->db, SQL_HANDLE_STMT, LSt->hStmt);
+        return SCODBC_ERROR;
+    }
+
+    /* Fetch each column via SQLGetData (1-based!) */
+    for (int i = 0; i < LSt->colCount; i++)
+    {
+        LSt->indicators[i] = 0;
+        LSt->rowTexts[i].clear();
+
+        /* First call to get data */
+        SQLWCHAR LBuf[COL_BUF_SIZE / sizeof(SQLWCHAR)];
+        SQLLEN LInd = 0;
+
+        LRC = SQLGetData(LSt->hStmt, (SQLUSMALLINT)(i + 1),
+            SQL_C_WCHAR, LBuf, sizeof(LBuf), &LInd);
+
+        if (LInd == SQL_NULL_DATA)
+        {
+            LSt->indicators[i] = SQL_NULL_DATA;
+            continue;
+        }
+
+        if (SqlOk(LRC) || LRC == SQL_SUCCESS_WITH_INFO)
+        {
+            SQLLEN LBufChars = (sizeof(LBuf) / sizeof(SQLWCHAR)) - 1;
+
+            if (LInd >= 0 && (LInd / (SQLLEN)sizeof(SQLWCHAR)) <= LBufChars)
+            {
+                /* 한 번에 전부 수신 */
+                LSt->rowTexts[i] = std::wstring(LBuf, LInd / sizeof(SQLWCHAR));
+            }
+            else
+            {
+                /* 잘림: LInd 가 버퍼보다 큰 실제 길이이거나 SQL_NO_TOTAL(-4, 길이 미상).
+                   기존 코드는 SQL_NO_TOTAL 일 때 첫 청크만 담고 멈춰 데이터가 유실됐다.
+                   → SQL_SUCCESS 가 나올 때까지 청크를 이어붙인다. 첫 청크는 이미 LBuf 에
+                   있고 LRC/LInd 가 그 상태이므로, 그것부터 처리한다. */
+                for (;;)
+                {
+                    SQLLEN LChunkChars;
+                    if (LInd == SQL_NO_TOTAL || (LInd / (SQLLEN)sizeof(SQLWCHAR)) > LBufChars)
+                        LChunkChars = LBufChars;                 /* 버퍼가 꽉 참 → 더 있음 */
+                    else
+                        LChunkChars = LInd / sizeof(SQLWCHAR);   /* 마지막(부분) 청크 */
+
+                    if (LChunkChars > 0)
+                        LSt->rowTexts[i].append(LBuf, LChunkChars);
+
+                    if (LRC != SQL_SUCCESS_WITH_INFO)
+                        break;                                   /* SQL_SUCCESS → 끝 */
+
+                    LRC = SQLGetData(LSt->hStmt, (SQLUSMALLINT)(i + 1),
+                        SQL_C_WCHAR, LBuf, sizeof(LBuf), &LInd);
+                    if (!(SqlOk(LRC) || LRC == SQL_SUCCESS_WITH_INFO))
+                        break;
+                    if (LInd == SQL_NULL_DATA)
+                        break;
+                }
+            }
+        }
+    }
+
+    LSt->rowFetched = true;
+    return SCODBC_ROW;
+    }
+    catch (...)
+    {
+        if (LSt->db)
+            SetError(LSt->db, SCODBC_ERROR, L"Step: 예외 발생");
+        return SCODBC_ERROR;
+    }
+}
+
+int __stdcall SCODBC_Finalize(HOdbcStmt AStmt)
+{
+    if (!AStmt) return SCODBC_MISUSE;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+
+    /* activeStmt 클리어와 핸들 free 를 한 락 구간에서 처리 — Cancel 이 그 사이에
+       핸들을 읽어 SQLCancel 하는 UAF 를 원천 차단한다. */
+    {
+        std::lock_guard<std::mutex> LLock(g_activeStmtMutex);
+        if (LSt->db && LSt->db->activeStmt == LSt->hStmt)
+            LSt->db->activeStmt = SQL_NULL_HSTMT;
+
+        if (LSt->hStmt != SQL_NULL_HSTMT)
+        {
+            SQLFreeHandle(SQL_HANDLE_STMT, LSt->hStmt);
+            LSt->hStmt = SQL_NULL_HSTMT;
+        }
+    }
+
+    FreeStmtBuffers(LSt);
+    delete LSt;
+    return SCODBC_OK;
+}
+
+int __stdcall SCODBC_Reset(HOdbcStmt AStmt)
+{
+    if (!AStmt) return SCODBC_MISUSE;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+
+    SQLCloseCursor(LSt->hStmt);
+
+    if (LSt->deferred)
+    {
+        /* deferred: 파라미터 바인딩을 풀고 다음 Step 이 현재 값으로 다시 bind+execute 하도록
+           표시한다(Reset 후 Bind* 로 값을 바꾸면 옛 std::string/vector 버퍼가 재할당돼 dangling). */
+        SQLFreeStmt(LSt->hStmt, SQL_RESET_PARAMS);
+        LSt->executed = false;
+    }
+    else if (LSt->executed)
+    {
+        /* 무파라미터 stmt 는 재실행해 커서를 처음으로 되감는다(스트리밍은 rewind 불가). */
+        if (!SqlExecOk(SQLExecute(LSt->hStmt)))   /* SQL_NO_DATA 는 성공 */
+        {
+            SetOdbcError(LSt->db, SQL_HANDLE_STMT, LSt->hStmt);
+            return SCODBC_ERROR;
+        }
+    }
+    LSt->rowFetched = false;
+    return SCODBC_OK;
+}
+
+/* ---- Column Info ---- */
+
+int __stdcall SCODBC_ColumnCount(HOdbcStmt AStmt)
+{
+    if (!AStmt) return 0;
+    return static_cast<OdbcStmt*>(AStmt)->colCount;
+}
+
+const wchar_t* __stdcall SCODBC_ColumnName(HOdbcStmt AStmt, int ACol)
+{
+    if (!AStmt) return L"";
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    if (ACol < 0 || ACol >= LSt->colCount) return L"";
+    return LSt->colNames[ACol].c_str();
+}
+
+int __stdcall SCODBC_ColumnType(HOdbcStmt AStmt, int ACol)
+{
+    if (!AStmt) return SCODBC_NULL;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return SCODBC_NULL;
+    if (LSt->indicators[ACol] == SQL_NULL_DATA) return SCODBC_NULL;
+    return MapSqlTypeToCategory(LSt->colSqlTypes[ACol]);
+}
+
+const wchar_t* __stdcall SCODBC_ColumnDeclType(HOdbcStmt AStmt, int ACol)
+{
+    if (!AStmt) return L"";
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    if (ACol < 0 || ACol >= LSt->colCount) return L"";
+    return LSt->colDeclTypes[ACol].c_str();
+}
+
+int64_t __stdcall SCODBC_ColumnInt64(HOdbcStmt AStmt, int ACol)
+{
+    if (!AStmt) return 0;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return 0;
+    if (LSt->indicators[ACol] == SQL_NULL_DATA) return 0;
+    return _wtoi64(LSt->rowTexts[ACol].c_str());
+}
+
+double __stdcall SCODBC_ColumnDouble(HOdbcStmt AStmt, int ACol)
+{
+    if (!AStmt) return 0.0;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return 0.0;
+    if (LSt->indicators[ACol] == SQL_NULL_DATA) return 0.0;
+    return _wtof(LSt->rowTexts[ACol].c_str());
+}
+
+const wchar_t* __stdcall SCODBC_ColumnText(HOdbcStmt AStmt, int ACol)
+{
+    if (!AStmt) return nullptr;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return nullptr;
+    if (LSt->indicators[ACol] == SQL_NULL_DATA) return nullptr;
+    return LSt->rowTexts[ACol].c_str();
+}
+
+const void* __stdcall SCODBC_ColumnBlob(HOdbcStmt AStmt, int ACol)
+{
+    if (!AStmt) return nullptr;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return nullptr;
+    if (LSt->indicators[ACol] == SQL_NULL_DATA) return nullptr;
+    /* Return raw text data as blob bytes */
+    return LSt->rowTexts[ACol].c_str();
+}
+
+int __stdcall SCODBC_ColumnBytes(HOdbcStmt AStmt, int ACol)
+{
+    if (!AStmt) return 0;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return 0;
+    if (LSt->indicators[ACol] == SQL_NULL_DATA) return 0;
+    return (int)(LSt->rowTexts[ACol].size() * sizeof(wchar_t));
+}
+
+int __stdcall SCODBC_ColumnIsNull(HOdbcStmt AStmt, int ACol)
+{
+    if (!AStmt) return 1;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return 1;
+    return (LSt->indicators[ACol] == SQL_NULL_DATA) ? 1 : 0;
+}
+
+/* ---- Parameter Binding ---- */
+
+int __stdcall SCODBC_BindParamCount(HOdbcStmt AStmt)
+{
+    if (!AStmt) return 0;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    SQLSMALLINT LCount = 0;
+    SQLNumParams(LSt->hStmt, &LCount);
+    return (int)LCount;
+}
+
+int __stdcall SCODBC_BindInt64(HOdbcStmt AStmt, int AIdx, int64_t AValue)
+{
+    wchar_t LBuf[32];
+    swprintf_s(LBuf, L"%lld", AValue);
+    return SCODBC_BindText(AStmt, AIdx, LBuf);
+}
+
+int __stdcall SCODBC_BindDouble(HOdbcStmt AStmt, int AIdx, double AValue)
+{
+    wchar_t LBuf[64];
+    swprintf_s(LBuf, L"%.17g", AValue);
+    return SCODBC_BindText(AStmt, AIdx, LBuf);
+}
+
+int __stdcall SCODBC_BindText(HOdbcStmt AStmt, int AIdx, const wchar_t* AValue)
+{
+    if (!AStmt || AIdx < 1) return SCODBC_MISUSE;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    if (!LSt->deferred || AIdx > LSt->paramCount) return SCODBC_OK;
+    int LK = AIdx - 1;
+    LSt->paramText[LK] = AValue ? AValue : L"";
+    LSt->paramIsNull[LK] = 0;
+    LSt->paramIsBlob[LK] = 0;
+    return SCODBC_OK;
+}
+
+int __stdcall SCODBC_BindBlob(HOdbcStmt AStmt, int AIdx, const void* AData, int ASize)
+{
+    if (!AStmt || AIdx < 1) return SCODBC_MISUSE;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    if (!LSt->deferred || AIdx > LSt->paramCount) return SCODBC_OK;
+    int LK = AIdx - 1;
+    if (AData && ASize > 0)
+        LSt->paramBin[LK].assign(static_cast<const char*>(AData), ASize);
+    else
+        LSt->paramBin[LK].clear();
+    LSt->paramIsNull[LK] = 0;
+    LSt->paramIsBlob[LK] = 1;
+    return SCODBC_OK;
+}
+
+int __stdcall SCODBC_BindNull(HOdbcStmt AStmt, int AIdx)
+{
+    if (!AStmt || AIdx < 1) return SCODBC_MISUSE;
+    auto* LSt = static_cast<OdbcStmt*>(AStmt);
+    if (!LSt->deferred || AIdx > LSt->paramCount) return SCODBC_OK;
+    LSt->paramIsNull[AIdx - 1] = 1;
+    return SCODBC_OK;
+}
+
+/* ---- Transaction ---- */
+
+int __stdcall SCODBC_Begin(HOdbcDB ADB)
+{
+    if (!ADB) return SCODBC_MISUSE;
+    auto* LDB = static_cast<OdbcDB*>(ADB);
+
+    SQLRETURN LRC = SQLSetConnectAttr(LDB->hDbc, SQL_ATTR_AUTOCOMMIT,
+        (SQLPOINTER)SQL_AUTOCOMMIT_OFF, 0);
+    if (!SqlOk(LRC))
+    {
+        SetOdbcError(LDB, SQL_HANDLE_DBC, LDB->hDbc);
+        return SCODBC_ERROR;
+    }
+    return SCODBC_OK;
+}
+
+int __stdcall SCODBC_Commit(HOdbcDB ADB)
+{
+    if (!ADB) return SCODBC_MISUSE;
+    auto* LDB = static_cast<OdbcDB*>(ADB);
+
+    SQLRETURN LRC = SQLEndTran(SQL_HANDLE_DBC, LDB->hDbc, SQL_COMMIT);
+    if (!SqlOk(LRC))
+    {
+        SetOdbcError(LDB, SQL_HANDLE_DBC, LDB->hDbc);
+        return SCODBC_ERROR;
+    }
+
+    /* Restore autocommit */
+    SQLSetConnectAttr(LDB->hDbc, SQL_ATTR_AUTOCOMMIT,
+        (SQLPOINTER)SQL_AUTOCOMMIT_ON, 0);
+    return SCODBC_OK;
+}
+
+int __stdcall SCODBC_Rollback(HOdbcDB ADB)
+{
+    if (!ADB) return SCODBC_MISUSE;
+    auto* LDB = static_cast<OdbcDB*>(ADB);
+
+    SQLRETURN LRC = SQLEndTran(SQL_HANDLE_DBC, LDB->hDbc, SQL_ROLLBACK);
+    if (!SqlOk(LRC))
+    {
+        SetOdbcError(LDB, SQL_HANDLE_DBC, LDB->hDbc);
+        return SCODBC_ERROR;
+    }
+
+    /* Restore autocommit */
+    SQLSetConnectAttr(LDB->hDbc, SQL_ATTR_AUTOCOMMIT,
+        (SQLPOINTER)SQL_AUTOCOMMIT_ON, 0);
+    return SCODBC_OK;
+}
+
+int __stdcall SCODBC_IsAutoCommit(HOdbcDB ADB)
+{
+    if (!ADB) return 1;
+    auto* LDB = static_cast<OdbcDB*>(ADB);
+
+    SQLULEN LVal = 0;
+    SQLGetConnectAttr(LDB->hDbc, SQL_ATTR_AUTOCOMMIT,
+        &LVal, SQL_IS_UINTEGER, nullptr);
+    return (LVal == SQL_AUTOCOMMIT_ON) ? 1 : 0;
+}
+
+/* ---- Cancel ---- */
+
+int __stdcall SCODBC_Cancel(HOdbcDB ADB)
+{
+    if (!ADB) return SCODBC_MISUSE;
+    auto* LDB = static_cast<OdbcDB*>(ADB);
+
+    /* Finalize 와 직렬화 — 락 안에서 핸들을 읽고 SQLCancel 까지 마쳐야
+       그 사이 Finalize 가 핸들을 free 하는 UAF 를 막는다. */
+    std::lock_guard<std::mutex> LLock(g_activeStmtMutex);
+    if (LDB->activeStmt != SQL_NULL_HSTMT)
+        SQLCancel(LDB->activeStmt);
+
+    return SCODBC_OK;
+}
+
+/* ---- Server-side info messages (PRINT / RAISERROR severity ≤ 10) ---- */
+
+int __stdcall SCODBC_GetInfoMessageCount(HOdbcDB ADB)
+{
+    if (!ADB) return 0;
+    auto* LDB = static_cast<OdbcDB*>(ADB);
+    return static_cast<int>(LDB->infoMessages.size());
+}
+
+int __stdcall SCODBC_DrainInfoMessages(HOdbcDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    auto* LDB = static_cast<OdbcDB*>(ADB);
+    if (LDB->infoMessages.empty())
+    {
+        if (ABuf && ABufLen > 0) ABuf[0] = 0;
+        return 0;
+    }
+
+    std::wstring LJoined;
+    for (size_t i = 0; i < LDB->infoMessages.size(); ++i)
+    {
+        if (i > 0) LJoined += L"\n";
+        LJoined += LDB->infoMessages[i];
+    }
+
+    int LNeeded = static_cast<int>(LJoined.size()) + 1;
+    if (!ABuf || ABufLen < LNeeded)
+        return LNeeded;  /* caller 가 다시 호출 */
+
+    wcsncpy_s(ABuf, ABufLen, LJoined.c_str(), _TRUNCATE);
+    int LCount = static_cast<int>(LDB->infoMessages.size());
+    LDB->infoMessages.clear();
+    return LCount;
+}
+
+/* ---- Metadata (JSON) — delegate to sc_odbc_meta.cpp ---- */
+
+/* 메타데이터 export 는 JSON wstring 을 대량 할당하므로 std::bad_alloc/length_error
+   가 extern "C" 경계를 넘지 않도록 try/catch 로 감싼다(경계 밖 예외는 UB). */
+int __stdcall SCODBC_GetTables(HOdbcDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    try { return CopyToBuffer(MetaGetTables(static_cast<OdbcDB*>(ADB)), ABuf, ABufLen); }
+    catch (...) { return 0; }
+}
+
+int __stdcall SCODBC_GetColumns(HOdbcDB ADB, const wchar_t* ATable,
+    wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    try { return CopyToBuffer(MetaGetColumns(static_cast<OdbcDB*>(ADB), ATable), ABuf, ABufLen); }
+    catch (...) { return 0; }
+}
+
+int __stdcall SCODBC_GetIndexes(HOdbcDB ADB, const wchar_t* ATable,
+    wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    try { return CopyToBuffer(MetaGetIndexes(static_cast<OdbcDB*>(ADB), ATable), ABuf, ABufLen); }
+    catch (...) { return 0; }
+}
+
+int __stdcall SCODBC_GetForeignKeys(HOdbcDB ADB, const wchar_t* ATable,
+    wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    try { return CopyToBuffer(MetaGetForeignKeys(static_cast<OdbcDB*>(ADB), ATable), ABuf, ABufLen); }
+    catch (...) { return 0; }
+}
+
+int __stdcall SCODBC_GetTriggers(HOdbcDB ADB, const wchar_t* ATable,
+    wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    try { return CopyToBuffer(MetaGetTriggers(static_cast<OdbcDB*>(ADB), ATable), ABuf, ABufLen); }
+    catch (...) { return 0; }
+}
+
+int __stdcall SCODBC_GetDBInfo(HOdbcDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    try { return CopyToBuffer(MetaGetDBInfo(static_cast<OdbcDB*>(ADB)), ABuf, ABufLen); }
+    catch (...) { return 0; }
+}
+
+int __stdcall SCODBC_GetTableSQL(HOdbcDB ADB, const wchar_t* ATable,
+    wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    try { return CopyToBuffer(MetaGetTableSQL(static_cast<OdbcDB*>(ADB), ATable), ABuf, ABufLen); }
+    catch (...) { return 0; }
+}
+
+int __stdcall SCODBC_GetTableInfo(HOdbcDB ADB, const wchar_t* ATable,
+    wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    try { return CopyToBuffer(MetaGetTableInfo(static_cast<OdbcDB*>(ADB), ATable), ABuf, ABufLen); }
+    catch (...) { return 0; }
+}

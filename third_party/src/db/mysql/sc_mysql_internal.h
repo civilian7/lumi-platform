@@ -1,0 +1,115 @@
+/**
+ * sc_mysql_internal.h - Internal structures and helpers
+ */
+#ifndef SC_MYSQL_INTERNAL_H
+#define SC_MYSQL_INTERNAL_H
+
+#include <mysql.h>
+#include <string>
+#include <map>
+#include <vector>
+
+/* ---- Internal structures ---- */
+
+struct MySQLDB {
+    MYSQL*       primary;        /* UI thread: metadata, SHOW, information_schema */
+    MYSQL*       worker;         /* Worker thread: user queries */
+    unsigned long workerConnId;  /* mysql_thread_id(worker) for KILL QUERY */
+
+    /* 단일 연결(기본)에서 SCMY_Kill 이 잠깐 여는 연결에 쓴다 — 쿼리가 도는 연결로는 KILL 을 보낼 수 없다. */
+    std::string  connHost;
+    int          connPort = 0;
+    std::string  connUser;
+    std::string  connPass;
+    std::string  connDb;
+    int          connFlags = 0;
+
+    std::wstring host;
+    int          port;
+    std::wstring user;
+    std::wstring database;
+
+    std::wstring lastError;
+    int          lastErrorCode = 0;
+    std::wstring lastSqlState;   /* mysql_sqlstate / mysql_stmt_sqlstate (5자 ANSI) */
+
+    std::wstring serverVersion;
+
+    int64_t      lastAffectedRows = 0;  /* SCMY_Execute 가 drain 전에 캡처 (mysql_next_result 가 -1 로 리셋하는 버그 회피) */
+    bool         inTransaction = false; /* SCMY_Begin/Commit/Rollback 가 추적 — IsAutoCommit 용 */
+};
+
+struct MySQLStmt {
+    MYSQL_STMT*   stmt = nullptr;
+    MYSQL_RES*    metaResult = nullptr;    /* mysql_stmt_result_metadata */
+    MySQLDB*      db = nullptr;
+
+    /* Cached column info */
+    int           colCount = 0;
+    std::wstring* colNames = nullptr;
+    std::wstring* colDeclTypes = nullptr;
+    bool          colsCached = false;
+
+    /* Result binding (for Step) */
+    MYSQL_BIND*   resultBinds = nullptr;
+    unsigned long* lengths = nullptr;
+    my_bool*      isNulls = nullptr;
+    my_bool*      errors = nullptr;
+    char**        buffers = nullptr;
+    int           bufSize = 0;       /* per-column buffer size */
+
+    /* Current row text cache (for ColumnText/ColumnInt64 etc.) */
+    std::wstring* rowTexts = nullptr;
+    bool          rowFetched = false;
+
+    /* 파라미터 바인딩 — ? 플레이스홀더가 있으면 deferred 실행.
+       Prepare 시점엔 mysql_stmt_prepare 만, Bind* 로 값 모은 뒤 첫 Step 에서 bind_param+execute. */
+    bool          deferred = false;
+    bool          executed = false;   /* execute 완료 (non-deferred 는 Prepare 에서 true) */
+    int           paramCount = 0;
+    std::vector<std::string>   paramVals;   /* 텍스트 또는 바이너리 바이트 */
+    std::vector<unsigned long> paramLens;   /* 바이트 길이 */
+    std::vector<unsigned char> paramNull;   /* 1=NULL */
+    std::vector<unsigned char> paramIsBlob; /* 1=BLOB(바이너리), 0=텍스트 */
+};
+
+/* ---- Utility functions (sc_mysql_util.cpp) ---- */
+
+std::wstring Utf8ToWide(const char* AStr);
+std::wstring Utf8ToWide(const char* AStr, int ALen);
+std::string  WideToUtf8(const wchar_t* AStr);
+std::wstring JsonEscape(const std::wstring& AStr);
+
+void SetError(MySQLDB* ADB, int ACode, const char* AMsg);
+void SetError(MySQLDB* ADB, int ACode, const wchar_t* AMsg);
+void SetErrorFromConn(MySQLDB* ADB, MYSQL* AConn);
+void SetErrorFromStmt(MySQLDB* ADB, MYSQL_STMT* AStmt);
+
+int CopyToBuffer(const std::wstring& ASrc, wchar_t* ABuf, int ABufLen);
+
+/* ---- URI parsing (sc_mysql_util.cpp) ---- */
+
+struct URIParams {
+    std::string scheme;
+    std::string user;
+    std::string password;
+    std::string host;
+    int port;
+    std::string database;
+    std::map<std::string, std::string> options;
+};
+
+bool ParseURI(const wchar_t* AURI, URIParams& AOut);
+
+/* ---- Metadata functions (sc_mysql_meta.cpp) ---- */
+
+std::wstring MetaGetTables(MySQLDB* ADB);
+std::wstring MetaGetColumns(MySQLDB* ADB, const wchar_t* ATable);
+std::wstring MetaGetIndexes(MySQLDB* ADB, const wchar_t* ATable);
+std::wstring MetaGetForeignKeys(MySQLDB* ADB, const wchar_t* ATable);
+std::wstring MetaGetTriggers(MySQLDB* ADB, const wchar_t* ATable);
+std::wstring MetaGetDBInfo(MySQLDB* ADB);
+std::wstring MetaGetTableSQL(MySQLDB* ADB, const wchar_t* ATable);
+std::wstring MetaGetTableInfo(MySQLDB* ADB, const wchar_t* ATable);
+
+#endif /* SC_MYSQL_INTERNAL_H */

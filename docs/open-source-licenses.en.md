@@ -20,6 +20,13 @@ The open-source software in lumiStudio and its licenses. The full texts are besi
 | [ELK Layered port (merman-elk-layered)](https://github.com/Latias94/merman) | 0.8.0 | EPL-2.0 | sc_mermaid.dll | elk-EPL-2.0.txt |
 | [KaTeX fonts (ratex-katex-fonts)](https://github.com/KaTeX/katex-fonts) | 0.1.14 | OFL-1.1 | sc_mermaid.dll | katex-fonts-OFL.txt |
 | [RataShell (rata_shell)](https://github.com/civilian7/SCShell) | 0.1.0 | MIT | sc_shell.dll | rata-shell.txt |
+| [SQLite](https://sqlite.org) | 3.53.4 | Public domain | sc_sqlite3.dll | sqlite.txt |
+| [SQLite3 Multiple Ciphers](https://github.com/utelle/SQLite3MultipleCiphers) | 2.5.1 | MIT | sc_sqlite3.dll | sqlite3mc.txt |
+| [sqlite-vec](https://github.com/asg017/sqlite-vec) | 0.1.9 | MIT OR Apache-2.0 (MIT) | sc_sqlite3.dll | sqlite-vec.txt |
+| [MeCab (mecab-ko-msvc)](https://github.com/Pusnow/mecab-ko-msvc) | mecab-ko-msvc | GPL OR LGPL-2.1 OR BSD-3-Clause (BSD-3-Clause) | sc_sqlite3.dll | mecab.txt |
+| [libpq (PostgreSQL)](https://www.postgresql.org) | 18.4 | PostgreSQL | libpq.dll | libpq.txt |
+| [OpenSSL](https://www.openssl.org) | 3.6.5 | Apache-2.0 | libssl-3-x64.dll, libcrypto-3-x64.dll | openssl.txt |
+| [MariaDB Connector/C](https://github.com/mariadb-corporation/mariadb-connector-c) | 3.4.11 | LGPL-2.1 | libmariadb.dll, caching_sha2_password.dll, sha256_password.dll, client_ed25519.dll, parsec.dll | mariadb-connector-c.txt |
 
 ## Rust crates
 

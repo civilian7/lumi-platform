@@ -1,0 +1,102 @@
+LIBRARY lumiwebview
+EXPORTS
+    WebView_SetWebSecurityEnabled
+    WebView_PreInitialize
+    WebView_Prewarm
+
+    WebView_Create
+    WebView_CreateIsolated
+    WebView_CreateAsync
+    WebView_Destroy
+    WebView_BeginShutdown
+    WebView_IsReady
+
+    WebView_Resize
+    WebView_Reparent
+    WebView_Park
+    WebView_SetFocus
+    WebView_MoveFocus
+    WebView_SetVisible
+
+    WebView_Navigate
+    WebView_NavigateAsync
+    WebView_NavigateToString
+
+    WebView_GoBack
+    WebView_GoForward
+    WebView_Reload
+    WebView_Stop
+    WebView_CanGoBack
+    WebView_CanGoForward
+    WebView_GetSource
+    WebView_SetZoomFactor
+    WebView_GetZoomFactor
+    WebView_SetAllowExternalDrop
+
+    WebView_SetDocumentCreatedScript
+    WebView_SetPreferredColorScheme
+    WebView_ExecuteScript
+    WebView_ExecuteScriptSync
+
+    WebView_SetMessageCallback
+    WebView_PostWebMessage
+
+    WebView_AddVirtualHost
+
+    WebView_AddAllowedPath
+    WebView_EnableLocalFileAccess
+    WebView_SetArchive
+    WebView_SetArchiveMemory
+    WebView_SetResourceProvider
+
+    WebView_SetStatusBarTextChangedCallback
+    WebView_SetDownloadCompletedCallback
+
+    WebView_SetAcceleratorKeyCallback
+
+    WebView_SetNavigationStartingCallback
+    WebView_SetNavigationCompletedCallback
+    WebView_SetDocumentTitleChangedCallback
+    WebView_SetNewWindowRequestedCallback
+    WebView_SetSourceChangedCallback
+    WebView_SetMoveFocusRequestedCallback
+    WebView_SetContentLoadingCallback
+    WebView_SetHistoryChangedCallback
+    WebView_SetWindowCloseRequestedCallback
+    WebView_SetProcessFailedCallback
+    WebView_SetDownloadStartingCallback
+    WebView_SetPermissionRequestedCallback
+    WebView_SetScriptDialogCallback
+    WebView_SetContextMenuCallback
+
+    WebView_SetSetting
+
+    WebView_PrintToPdf
+    WebView_PrintToPdfEx
+    WebView_Print
+
+    WebView_GetVersion
+    WebView_IsRuntimeInstalled
+
+    WebView_GetApiLevel
+    WebView_AddRequestFilter
+    WebView_RemoveRequestFilter
+    WebView_SetWebResourceRequestedCallback
+    WebView_RequestSetHeader
+    WebView_RequestRemoveHeader
+    WebView_RequestSetResponse
+    WebView_SetWebResourceResponseReceivedCallback
+    WebView_NavigateWithRequest
+    WebView_AddCookie
+    WebView_DeleteCookies
+    WebView_DeleteAllCookies
+    WebView_DeleteCookiesForUri
+    WebView_GetCookies
+    WebView_ClearBrowsingData
+    WebView_GetRasterizationScale
+    WebView_SetRasterizationScale
+    WebView_SetShouldDetectMonitorScaleChanges
+    WebView_SyncRasterizationScale
+    WebView_TrySuspend
+    WebView_Resume
+    WebView_SetMemoryUsageTargetLevel

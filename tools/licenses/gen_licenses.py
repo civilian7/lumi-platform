@@ -29,6 +29,7 @@ LUMIMD = Path(r'E:\SmartWorks\Projects\LumiMarkdownEditor\licenses')   # verbati
 PORT = Path(r'E:\SmartWorks\Component-port\dll')
 MOON = Path(r'E:\ide\MoonCompiler')
 DB = ROOT / 'third_party' / 'src' / 'db'   # the database drivers' sources, the license texts beside them
+NATIVE = ROOT / 'third_party' / 'src'   # lumiwebview's and lumiquickjs's sources (build.ps1 there)
 
 # (name, version, license, where it is, file under docs\licenses, homepage, original: a path, or (path, first line
 #  regex, last line regex) for the license block of a source file)
@@ -61,12 +62,12 @@ FIXED = [
      LUMIMD / 'zlib-ng.txt'),
     # --- lumiwebview.dll (zlib and zstd's decoder above) ---
     ('WebView2 SDK (WebView2LoaderStatic)', '1.0.2903.40', 'BSD-3-Clause', 'lumiwebview.dll', 'webview2.txt',
-     'https://www.nuget.org/packages/Microsoft.Web.WebView2', PORT / 'webview' / 'third_party' / 'WebView2' / 'LICENSE.txt'),
+     'https://www.nuget.org/packages/Microsoft.Web.WebView2', NATIVE / 'webview' / 'third_party' / 'WebView2' / 'LICENSE.txt'),
     ('MiniZip', '1.1', 'Zlib', 'lumiwebview.dll', 'minizip.txt', 'https://www.winimage.com/zLibDll/minizip.html',
-     (PORT / 'webview' / 'third_party' / 'minizip' / 'unzip.h', r'^/\* unzip\.h', r'^  -{20,}$')),
+     (NATIVE / 'webview' / 'third_party' / 'minizip' / 'unzip.h', r'^/\* unzip\.h', r'^  -{20,}$')),
     # --- lumiquickjs.dll ---
     ('QuickJS-ng', '0.18.0', 'MIT', 'lumiquickjs.dll', 'quickjs.txt', 'https://github.com/quickjs-ng/quickjs',
-     PORT / 'quickjs' / 'LICENSE'),
+     NATIVE / 'quickjs' / 'LICENSE'),
     # --- lumithorvg.dll ---
     ('ThorVG', '1.0.7', 'MIT', 'lumithorvg.dll', 'thorvg.txt', 'https://www.thorvg.org', LUMIMD / 'thorvg.txt'),
     ('RapidJSON (in ThorVG\'s Lottie loader)', 'ThorVG 1.0.7', 'MIT', 'lumithorvg.dll', 'rapidjson.txt',

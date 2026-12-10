@@ -19,34 +19,9 @@ $Here = $PSScriptRoot
 $Root = [IO.Path]::GetFullPath((Join-Path $Here '..\..\..'))
 $OutRoot = Join-Path $Root 'out\dbdrivers'
 $Win64 = Join-Path $Root 'third_party\win64'
+. (Join-Path $Here '..\VisualStudio.ps1')
 $Drivers = 'sqlite3', 'pgsql', 'mysql', 'oracle', 'odbc'
 if ($Only) { $Drivers = $Drivers | Where-Object { $Only -contains $_ } }
-
-function Find-VisualStudio {
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-    if (-not (Test-Path $vswhere)) {
-        throw "vswhere.exe not found ($vswhere): install Visual Studio 2022 or later with 'Desktop development with C++'."
-    }
-    $found = & $vswhere -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
-        -format json | ConvertFrom-Json
-    if (-not $found) {
-        throw "No Visual Studio with the C++ x64 tools found: install the 'Desktop development with C++' workload."
-    }
-    $install = $found[0].installationPath
-    $major = [int]($found[0].installationVersion.Split('.')[0])
-    $generator = switch ($major) {
-        18 { 'Visual Studio 18 2026' }
-        17 { 'Visual Studio 17 2022' }
-        default { throw "Visual Studio $($found[0].installationVersion) is not supported here (2022 or 2026)." }
-    }
-    $cmake = Join-Path $install 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
-    if (-not (Test-Path $cmake)) {
-        throw "CMake not found in Visual Studio ($cmake): add the component 'C++ CMake tools for Windows'."
-    }
-    $dumpbin = Get-ChildItem (Join-Path $install 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe') |
-        Sort-Object FullName | Select-Object -Last 1
-    [pscustomobject]@{ Path = $install; Generator = $generator; CMake = $cmake; Dumpbin = $dumpbin.FullName }
-}
 
 function Find-Libpq {
     # vcpkg's VCPKG_ROOT inside Visual Studio (the copy VS bundles, set by its developer prompt) has no classic-mode

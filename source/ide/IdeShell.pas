@@ -10722,7 +10722,7 @@ const
   {$I IdeCorePackages.inc}
 
 var
-  { the units of the core packages the IDE loaded (upper case, as packages export them) and the package of each }
+  { the units of the core packages (upper case, as packages export them) and the package of each }
   CoreUnits: TDictionary<string, string>;
 
 { the units of AFileName that a core package (IdeCorePackages.inc) has too - two copies of a unit in one process
@@ -10736,10 +10736,17 @@ begin
     CoreUnits := TDictionary<string, string>.Create;
     for var Package in IdeCorePackages do
     begin
+      { the loaded one, else the one it would load: a core package the IDE has not loaded (vcleditorcode comes with
+        its design package) is protected all the same }
       var Module := GetModuleHandle(PChar(Package + '.fpl'));
-      if Module = 0 then
+      var PackageFile := '';
+      if Module <> 0 then
+        PackageFile := GetModuleName(Module)
+      else
+        PackageFile := FileSearch(Package + '.fpl', ExtractFilePath(ParamStr(0)) + ';' + GetEnvironmentVariable('PATH'));
+      if PackageFile = '' then
         Continue;
-      var Units := autofree PackageUnitNames(GetModuleName(Module));
+      var Units := autofree PackageUnitNames(PackageFile);
       for var UnitName in Units do
         CoreUnits.AddOrSetValue(UnitName, Package);
     end;

@@ -5,6 +5,8 @@
 #include "lumimysql_internal.h"
 #include <cstring>
 #include <mutex>
+#include <string>
+#include <windows.h>
 
 static const int COL_BUF_SIZE = 65536;  /* per-column buffer for stmt fetch */
 
@@ -22,6 +24,35 @@ static void EnsureLibraryInit()
     });
 }
 
+/* 인증 플러그인(caching_sha2_password 등)은 libmariadb.dll 곁에 둔다. 경로를 주지 않으면 libmariadb 가
+   LoadLibrary("caching_sha2_password.dll") 처럼 이름만으로 불러 exe 폴더·PATH 를 뒤진다 — 프로그램이 bin 밖에
+   있으면 MySQL 8 기본 인증이 "Plugin ... could not be loaded" 로 실패하거나 PATH 에 있는 다른 사본을 집었다. */
+static const std::string& PluginDir()
+{
+    static std::string LDir;
+    static std::once_flag LOnce;
+    std::call_once(LOnce, []()
+    {
+        HMODULE LModule = GetModuleHandleW(L"libmariadb.dll");
+        char LPath[MAX_PATH];
+        DWORD LLen = LModule ? GetModuleFileNameA(LModule, LPath, MAX_PATH) : 0;
+        if (LLen > 0 && LLen < MAX_PATH)
+        {
+            std::string LFile(LPath, LLen);
+            size_t LSlash = LFile.find_last_of("\\/");
+            if (LSlash != std::string::npos)
+                LDir = LFile.substr(0, LSlash);
+        }
+    });
+    return LDir;
+}
+
+static void SetPluginDir(MYSQL* AConn)
+{
+    if (!PluginDir().empty())
+        mysql_options(AConn, MYSQL_PLUGIN_DIR, PluginDir().c_str());
+}
+
 /* ---- Helper: connect one MYSQL* ---- */
 static MYSQL* ConnectOne(const char* AHost, int APort,
     const char* AUser, const char* APass, const char* ADB,
@@ -35,6 +66,8 @@ static MYSQL* ConnectOne(const char* AHost, int APort,
         SetError(AOwner, SCMY_NOMEM, "mysql_init failed");
         return nullptr;
     }
+
+    SetPluginDir(LConn);
 
     /* Timeouts */
     unsigned int LTimeout = 10;
@@ -69,6 +102,7 @@ static MYSQL* ConnectOne(const char* AHost, int APort,
                 return nullptr;
             }
 
+            SetPluginDir(LConn);
             mysql_options(LConn, MYSQL_OPT_CONNECT_TIMEOUT, &LTimeout);
             my_bool LOff = 0;
             mysql_options(LConn, MYSQL_OPT_SSL_ENFORCE, &LOff);

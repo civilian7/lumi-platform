@@ -164,6 +164,11 @@ for native_dir, native_exe, native_name in [('rtl/hash', 'HashCheck.exe', 'hash'
     native_bad = [line for line in native_lines if line.startswith('FAIL')]
     check(run.returncode == 0 and native_ok and not native_bad,
           '%s: %d checks' % (native_name, len(native_ok)), '\n'.join(native_bad) or str(run.returncode))
+# 2e'''. lumimysql loads MySQL's authentication plugins from beside libmariadb.dll, PATH emptied of other copies
+run = subprocess.run([sys.executable, '-I', str(ROOT / 'tests' / 'db' / 'mysql_plugin_dir.py')], capture_output=True,
+                     timeout=120, creationflags=FLAGS)
+plugin_line = run.stdout.decode('utf-8', 'replace').strip()
+check(run.returncode == 0, 'mysql: authentication plugins beside libmariadb.dll', plugin_line)
 # 2e''. form file syntax: every value kind loads, malformed text gives its code
 code, result = lumi('build', ROOT / 'tests' / 'formfile')
 check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'form file: test form builds and checks clean',

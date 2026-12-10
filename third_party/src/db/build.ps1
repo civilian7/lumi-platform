@@ -84,7 +84,7 @@ function Get-RuntimeDlls($name, $libpqRoot) {
         'mysql' {
             $lib = Join-Path $Here 'mysql\third_party\mariadb-connector-c\x64\lib'
             Join-Path $lib 'libmariadb.dll'
-            # authentication plugins: libmariadb looks for them beside the program
+            # authentication plugins: beside libmariadb.dll (lumimysql gives that folder as MYSQL_PLUGIN_DIR)
             'caching_sha2_password.dll', 'sha256_password.dll', 'client_ed25519.dll', 'parsec.dll' |
                 ForEach-Object { Join-Path $lib "plugin\$_" }
         }

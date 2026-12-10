@@ -68,10 +68,11 @@ uses
   System.Classes,
   System.Hash,
   System.IOUtils,
-  Net.Http.Fluent;
+  Net.HttpClient,
+  Net.HttpRequest;
 {$ENDREGION}
 
-// 주의: <b>RTL 의 System.Net.HttpClient 를 쓰지 않는다</b> — 우리 SCHttp 로 받는다.
+// 주의: <b>RTL 의 System.Net.HttpClient 를 쓰지 않는다</b> — 네이티브 HTTP(Net.HttpRequest)로 받는다.
 //
 // 그것을 uses 하면 RTL 의 Winapi.WinHTTP 가 딸려 오는데, 그 C++ 헤더가
 // Winapi.WinInet(거의 모든 패키지가 문다)과 함께 실리면 URL_COMPONENTS ·
@@ -81,8 +82,33 @@ uses
 // (WinHTTP 는 단독으로도 깨진다 — RTL 이 WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3 을 상수로
 //  선언하는데 SDK 는 같은 이름을 매크로로 정의한다. #undef·include 순서 우회는 실패했다.)
 //
-// 이어받기 · Range · If-Range · 200 폴백 · 완료 시 rename 은 SCHttp 의
+// 이어받기 · Range · If-Range · 200 폴백 · 완료 시 rename 은 Net.HttpRequest 의
 // DownloadResumable 이 한다 — 이 유닛에서 다시 짜지 않는다.
+
+const
+  { 유휴 기준 — 이만큼 아무것도 오지 않으면 끊는다. }
+  DOWNLOAD_TIMEOUT_MS = 60000;
+
+var
+  GClient: IHttpClient;
+  GClientLock: TObject;
+
+/// <summary>다운로드 전용 클라이언트. 처음 받을 때 만든다(IO 스레드를 미리 띄우지 않으려고).</summary>
+function DownloadClient: IHttpClient;
+begin
+  TMonitor.Enter(GClientLock);
+  try
+    if GClient = nil then
+    begin
+      GClient := THttpClient.Create(2);
+      GClient.TimeoutMs := DOWNLOAD_TIMEOUT_MS;
+    end;
+
+    Result := GClient;
+  finally
+    TMonitor.Exit(GClientLock);
+  end;
+end;
 
 {$REGION 'TDownloader'}
 class function TDownloader.FileSha256(const AFilePath: string): string;
@@ -137,21 +163,19 @@ begin
     지운 뒤</b>가 된다. 스테이징 경로로 받고, 검증을 통과한 것만 목적지로 옮긴다. }
   var LStage := ADestPath + '.dl';
 
-  var LClient := THttpClient.New;
-  LClient.SetUserAgent('Vcl.Downloader');
-  LClient.SetTimeouts(15000, 0, 60000);
-
-  var LOk: Boolean;
+  var LReply: IHttpReply;
   try
-    LOk := LClient.DownloadResumable(AUrl, LStage,
-      procedure (AReceived, ATotal: Int64)
-      begin
-        if Assigned(LProgress) then
+    LReply := THttpRequest.New('GET', AUrl, DownloadClient)
+      .UserAgent('Vcl.Downloader')
+      .DownloadResumable(LStage,
+        procedure (AReceived, ATotal: Int64)
         begin
-          LProgress(AReceived, ATotal);
-        end;
-      end,
-      ACancel);
+          if Assigned(LProgress) then
+          begin
+            LProgress(AReceived, ATotal);
+          end;
+        end,
+        ACancel);
   except
     on E: Exception do
     begin
@@ -166,16 +190,26 @@ begin
     end;
   end;
 
-  { 취소와 실패는 반환값이 같다(둘 다 False) — 플래그를 다시 봐서 가른다. 어느 쪽이든
+  { 취소도 실패처럼 상태 0 으로 온다 — 플래그를 다시 봐서 가른다. 어느 쪽이든
     받다 만 조각은 남겨 두므로 다음 호출에서 이어받는다. }
   if (ACancel <> nil) and (ACancel^ <> 0) then
   begin
     Exit(ddrCancelled);
   end;
 
-  if not LOk then
+  if not LReply.IsSuccess then
   begin
-    AError := SRes(@SDownloadFailed, [AUrl]);
+    var LReason: string;
+    if LReply.StatusCode = 0 then
+    begin
+      LReason := LReply.Error;
+    end
+    else
+    begin
+      LReason := Format('HTTP %d', [LReply.StatusCode]);
+    end;
+
+    AError := SRes(@SDownloadFailed, [Format('%s (%s)', [AUrl, LReason])]);
 
     Exit(ddrFailed);
   end;
@@ -217,5 +251,12 @@ begin
   Result := ddrCompleted;
 end;
 {$ENDREGION}
+
+initialization
+  GClientLock := TObject.Create;
+
+finalization
+  GClient := nil;
+  GClientLock.Free;
 
 end.

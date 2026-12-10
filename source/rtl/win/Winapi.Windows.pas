@@ -108,6 +108,11 @@ type
   LPSTR = PAnsiChar;
   LPCSTR = PAnsiChar;
   PLPWSTR = ^LPWSTR;
+  { Delphi's: the generic (W) string pointers, a GUID's pointer, System's PWChar }
+  LPTSTR = PWideChar;
+  LPCTSTR = PWideChar;
+  LPGUID = ^TGUID;
+  PWChar = PWideChar;
 
   { GetKeyboardState's buffer }
   TKeyboardState = array[0..255] of Byte;

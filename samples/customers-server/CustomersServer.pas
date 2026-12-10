@@ -10,11 +10,11 @@ program CustomersServer;
     PUT  /customers/<id>            <- object, answers the stored object
     POST /customers                 <- object, answers it with a new id
 
-  HTTP and JSON are the platform's (Net.Http.Server, System.JsonDataObjects), from rtl.fpl.
+  HTTP and JSON are the platform's (Net.HttpServer from net.fpl, System.JsonDataObjects from rtl.fpl).
   Requests run on the server's threads, so the store is locked. }
 
 uses
-  SysUtils, Classes, SyncObjs, System.JsonDataObjects, Net.Http.Server;
+  SysUtils, Classes, SyncObjs, System.JsonDataObjects, Net.HttpServer.Base, Net.HttpServer, Net.HttpMiddleware;
 
 type
   TStore = class
@@ -60,35 +60,45 @@ begin
   Result := -1;
 end;
 
+{ the status and a JSON text as the answer }
+procedure SendJson(const AResponse: IHttpResponse; AStatus: Integer; const AJson: string);
+begin
+  AResponse.StatusCode := AStatus;
+  AResponse.ContentType := 'application/json';
+  AResponse.Send(AJson);
+end;
+
 var
   Store: TStore;
-  Http: THttpServer;
   Port: Integer;
 begin
   Port := StrToIntDef(ParamStr(1), 8080);
   Store := TStore.Create;
-  Http := THttpServer.Create(Port);
   try
-    Http.Get('/health', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
+    var Http: IHttpServer := THttpServer.Create(4, False);
+    Http.Get('/health', procedure(const ARequest: IHttpRequest; const AResponse: IHttpResponse; var AHandled: Boolean)
       begin
-        ARes.Json(200, '{"status":"ok"}');
+        AHandled := True;
+        SendJson(AResponse, 200, '{"status":"ok"}');
       end);
-    Http.Get('/customers', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
+    Http.Get('/customers', procedure(const ARequest: IHttpRequest; const AResponse: IHttpResponse; var AHandled: Boolean)
       begin
+        AHandled := True;
         Store.Guard.Enter;
         try
-          ARes.Json(200, Store.Items.ToJSON(True));
+          SendJson(AResponse, 200, Store.Items.ToJSON(True));
         finally
           Store.Guard.Leave;
         end;
       end);
-    Http.Put('/customers/:id', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
+    Http.Put('/customers/:id', procedure(const ARequest: IHttpRequest; const AResponse: IHttpResponse; var AHandled: Boolean)
       begin
-        var Id := StrToInt64Def(AReq.Params.Get('id'), -1);
-        var Body := ParseJsonObject(AReq.Body);
+        AHandled := True;
+        var Id := StrToInt64Def(ARequest.Params['id'], -1);
+        var Body := ParseJsonObject(THttpMiddleware.GetBodyString(ARequest));
         if Body = nil then
         begin
-          ARes.Json(400, '{"error":"expected an object"}');
+          SendJson(AResponse, 400, '{"error":"expected an object"}');
           Exit;
         end;
         Store.Guard.Enter;
@@ -97,37 +107,40 @@ begin
           if At < 0 then
           begin
             Body.Free;
-            ARes.Json(404, '{"error":"no such customer"}');
+            SendJson(AResponse, 404, '{"error":"no such customer"}');
             Exit;
           end;
           Body.L['id'] := Id;
-          ARes.Json(200, Body.ToJSON(True));
+          SendJson(AResponse, 200, Body.ToJSON(True));
           Store.Items.O[At] := Body;
         finally
           Store.Guard.Leave;
         end;
       end);
-    Http.Post('/customers', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
+    Http.Post('/customers', procedure(const ARequest: IHttpRequest; const AResponse: IHttpResponse; var AHandled: Boolean)
       begin
-        var Body := ParseJsonObject(AReq.Body);
+        AHandled := True;
+        var Body := ParseJsonObject(THttpMiddleware.GetBodyString(ARequest));
         if Body = nil then
         begin
-          ARes.Json(400, '{"error":"expected an object"}');
+          SendJson(AResponse, 400, '{"error":"expected an object"}');
           Exit;
         end;
         Store.Guard.Enter;
         try
           Body.L['id'] := Store.NextId;
           Inc(Store.NextId);
-          ARes.Json(201, Body.ToJSON(True));
+          SendJson(AResponse, 201, Body.ToJSON(True));
           Store.Items.Add(Body);
         finally
           Store.Guard.Leave;
         end;
       end);
-    if not Http.Start then
+    Http.Listen('', Port);
+    Http.Start;
+    if not Http.Active then
     begin
-      WriteLn('CustomersServer: port ', Port, ': ', Http.GetLastError);
+      WriteLn('CustomersServer: port ', Port, ': cannot listen');
       Halt(1);
     end;
     WriteLn('CustomersServer listening on port ', Port);
@@ -135,7 +148,6 @@ begin
     while True do
       Sleep(1000);
   finally
-    Http.Free;
     Store.Free;
   end;
 end.

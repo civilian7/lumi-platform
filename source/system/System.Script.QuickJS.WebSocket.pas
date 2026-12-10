@@ -1,20 +1,19 @@
 ﻿unit System.Script.QuickJS.WebSocket;
 
 /// <summary>
-///   SCHttp WebSocket(IHttpWebSocket)을 JS 의 표준 <c>WebSocket</c> 으로 노출한다.
+///   네이티브 WebSocket 클라이언트(<c>Net.WebSocketClient</c>)를 JS 의 표준 <c>WebSocket</c> 으로 노출한다.
 /// </summary>
 /// <remarks>
-///   두 겹이다. 아래는 lumihttp.dll 의 WebSocket 을 Bridge(RTTI 클래스 노출) + Events(JS
+///   두 겹이다. 아래는 네이티브 WebSocket 을 Bridge(RTTI 클래스 노출) + Events(JS
 ///   함수 ↔ Delphi 이벤트)로 감싼 <c>TJSWebSocket</c>(JS 전역 이름도 같다). 그 위에
 ///   JS 폴리필이 표준 <c>WebSocket</c> 클래스를 얹는다 — readyState 상수,
 ///   addEventListener/onopen/onmessage/onclose/onerror, 이벤트 객체(<c>{data}</c>·
 ///   CloseEvent.code/reason), <c>close(code, reason)</c>, binaryType, protocol.
 ///   lumiquickjs.dll(C)은 변경하지 않는다.
 ///
-///   주의: <b>open 은 진짜 핸드셰이크 완료다</b>. lumihttp 가
-///   <c>SCHTTP_WSEVT_OPEN</c> 으로 알려 주므로 <c>onopen</c> 안에서 곧바로 <c>send</c> 해도
-///   첫 메시지가 사라지지 않는다(연결 식별자만 보고 open 을 쏘면 그 뒤 약 46ms 동안
-///   전송이 <b>조용히 거부</b>된다).
+///   주의: <b>open 은 진짜 핸드셰이크 완료다</b>. 클라이언트가 101 응답과
+///   <c>Sec-WebSocket-Accept</c> 를 확인하고 연결을 붙인 뒤에 OnOpen 을 내므로 <c>onopen</c> 안에서
+///   곧바로 <c>send</c> 해도 첫 메시지가 사라지지 않는다.
 ///   보내기 큐는 <b>안전망으로 남겨 둔다</b> — 순서 보장과, 전송이 일시적으로 거부될 때의
 ///   재시도용이다(정상 경로에서는 첫 시도에 나가므로 타이머가 돌지 않는다).
 ///
@@ -27,8 +26,9 @@
 ///   EventTarget/URL/MessageEvent 가 폴리필에서 오기 때문이다. 그때는 조용히 넘어가지
 ///   않고 console.error 를 남긴다.
 ///
-///   SCHttp 의 이벤트 콜백은 이미 TThread.Queue 로 메인 VCL 스레드에 마샬링되므로,
-///   JS 콜백을 그 안에서 직접 호출해도 안전하다(추가 동기화 불필요).
+///   주의: 네이티브 클라이언트의 콜백은 IO 스레드에서 온다. 그래서 이 유닛이 모든 이벤트를
+///   <c>TThread.Queue</c> 로 메인 VCL 스레드에 넘긴 뒤 JS 콜백을 부른다 — QuickJS 컨텍스트는
+///   메인 스레드 전용이다. 콘솔·서비스 호스트는 <c>CheckSynchronize</c> 를 돌려야 이벤트가 온다.
 ///   JS 사용 예:
 ///   <code>
 ///     const ws = new WebSocket('wss://host/path', ['chat']);
@@ -42,7 +42,8 @@ interface
 
 {$REGION 'uses'}
 uses
-  Net.Http.Fluent,
+  System.SysUtils,
+  Net.WebSocketClient,
   System.Script.QuickJS.Api;
 {$ENDREGION}
 
@@ -75,26 +76,29 @@ type
   TWSErrorEvent = procedure(const AError: string) of object;
 
   /// <summary>
-  ///   JS 에 노출되는 저수준 WebSocket 클래스. SCHttp WebSocket 을 래핑한다.
+  ///   JS 에 노출되는 저수준 WebSocket 클래스. 네이티브 WebSocket 을 래핑한다.
   ///   스크립트는 보통 이것을 직접 쓰지 않고 표준 <c>WebSocket</c> 을 쓴다.
   /// </summary>
   {$RTTI EXPLICIT METHODS([vcPublic]) PROPERTIES([vcPublished])}
   {$M+} // published 프로퍼티 RTTI 를 명시적으로 활성화 — QuickJS 브리지가 GetProperties 로 열거
   TJSWebSocket = class
   private
-    FClient: IHttpClient;
+    { 핸드셰이크 응답의 HTTP 상태. 응답을 못 받았으면 0. }
+    FHandshakeStatus: Integer;
     FProtocol: string;
     FSerial: Int64;
     FReadyState: Integer;
     FUrl: string;
-    FWebSocket: IHttpWebSocket;
+    FWebSocket: IWebSocket;
 
     FOnClose: TWSCloseEvent;
     FOnError: TWSErrorEvent;
     FOnMessage: TWSMessageEvent;
     FOnOpen: TWSOpenEvent;
 
-    procedure HandleEvent(const AEvent: THttpWSEvent);
+    procedure HandleClosed;
+    procedure HandleMessage(AIsBinary: Boolean; const AData: TBytes);
+    procedure HandleOpen;
   public
     /// <summary>지정 URL(ws:// 또는 wss://)로 WebSocket 연결을 시작합니다.</summary>
     /// <param name="AUrl">접속 URL</param>
@@ -143,7 +147,6 @@ type
 /// </summary>
 /// <remarks>
 ///   주의: 호출 순서는 <c>InstallStandardRuntime</c> → <c>InstallWebSocket</c> 이다.
-///   lumihttp.dll 이 필요합니다.
 /// </remarks>
 /// <param name="ACtx">대상 QuickJS 컨텍스트</param>
 procedure InstallWebSocket(ACtx: PJSContext);
@@ -152,10 +155,11 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.SysUtils,
   System.Classes,
   System.NetEncoding,
   System.Generics.Collections,
+  Net.HttpClient,
+  Net.WebSocketParser,
   System.Script.QuickJS.Bridge,
   System.Script.QuickJS.Polyfills;
 {$ENDREGION}
@@ -282,12 +286,6 @@ const
                 return;
               }
               const f = s.queue[0];
-              // 주의: 전송 계층(SCHttp)은 길이 0 인 이진 프레임을 받지 않는다 — 보낸 것으로 치고 넘긴다.
-              // 그대로 두면 그 프레임이 재시도 한도까지 큐 머리를 막는다.
-              if (f.bin && f.d === '') {
-                s.queue.shift();
-                continue;
-              }
               if (!(f.bin ? s.raw.SendBinary(f.d) : s.raw.Send(f.d))) {
                 if (++s.tries > 500) {
                   // 주의: 머리 프레임 하나만 버리고 이어 간다 — 큐를 통째로 비우고 돌아서면 뒤 메시지와
@@ -448,9 +446,25 @@ var
   GNextSerial: Int64;
 
 {$REGION 'TJSWebSocket'}
+/// <summary>
+///   IO 스레드에서 온 이벤트를 메인 스레드로 넘긴다. 그 사이 인스턴스가 해제됐으면 버린다.
+/// </summary>
+procedure PostToMain(ASocket: TJSWebSocket; ASerial: Int64; const AAction: TProc<TJSWebSocket>);
+begin
+  TThread.Queue(nil,
+    procedure
+    begin
+      if Assigned(GLiveSockets) and (GLiveSockets.IndexOf(ASocket) >= 0) and (ASocket.FSerial = ASerial) then
+      begin
+        AAction(ASocket);
+      end;
+    end);
+end;
+
 constructor TJSWebSocket.Create(const AUrl: string; const AProtocols: string);
 var
   LSelf: TJSWebSocket;
+  LSerial: Int64;
 begin
   inherited Create;
   FUrl := AUrl;
@@ -460,16 +474,77 @@ begin
   FSerial := GNextSerial;
 
   LSelf := Self;
-  var LSerial := FSerial;
-  FClient := THttpClient.New;
-  FWebSocket := FClient.ConnectWebSocketEx(AUrl,
-    procedure(const AEvent: THttpWSEvent)
+  LSerial := FSerial;
+  FWebSocket := TWebSocketMgr.Default.CreateWebSocket(AUrl);
+
+  var LProtocols: TArray<string> := nil;
+  for var LItem in AProtocols.Split([',']) do
+  begin
+    if LItem.Trim <> '' then
     begin
-      { 콜백은 SCHttp 가 메인 스레드로 마샬링해 나중에 실행한다 — 그 사이 인스턴스가
-        해제됐을 수 있으므로 생존 목록으로 가드한다. }
-      if (GLiveSockets.IndexOf(LSelf) >= 0) and (LSelf.FSerial = LSerial) then
-        LSelf.HandleEvent(AEvent);
-    end, AProtocols);
+      LProtocols := LProtocols + [LItem.Trim];
+    end;
+  end;
+
+  FWebSocket.SubProtocols := LProtocols;
+
+  { 주의: 콜백이 FWebSocket 을 붙잡지 않게 한다 — 소켓이 자기 콜백을 통해 자기를 붙잡으면 해제되지 않는다.
+    값은 메인 스레드에서 인스턴스를 거쳐 읽는다. }
+  FWebSocket.OnOpenResponse(
+    procedure(const AResponse: IHttpClientResponse)
+    var
+      LStatus: Integer;
+    begin
+      // 연결이 없는 응답은 클라이언트가 지어낸 전송 실패다 — HTTP 상태가 아니다.
+      LStatus := 0;
+      if (AResponse <> nil) and (AResponse.Connection <> nil) then
+      begin
+        LStatus := AResponse.StatusCode;
+      end;
+
+      PostToMain(LSelf, LSerial,
+        procedure(ASocket: TJSWebSocket)
+        begin
+          ASocket.FHandshakeStatus := LStatus;
+        end);
+    end);
+
+  FWebSocket.OnOpen(
+    procedure
+    begin
+      PostToMain(LSelf, LSerial,
+        procedure(ASocket: TJSWebSocket)
+        begin
+          ASocket.HandleOpen;
+        end);
+    end);
+
+  FWebSocket.OnMessage(
+    procedure(const AType: TWsMessageType; const AData: TBytes)
+    var
+      LIsBinary: Boolean;
+      LData: TBytes;
+    begin
+      LIsBinary := AType = wtBinary;
+      LData := AData;
+      PostToMain(LSelf, LSerial,
+        procedure(ASocket: TJSWebSocket)
+        begin
+          ASocket.HandleMessage(LIsBinary, LData);
+        end);
+    end);
+
+  FWebSocket.OnClose(
+    procedure
+    begin
+      PostToMain(LSelf, LSerial,
+        procedure(ASocket: TJSWebSocket)
+        begin
+          ASocket.HandleClosed;
+        end);
+    end);
+
+  FWebSocket.Open;
 end;
 
 destructor TJSWebSocket.Destroy;
@@ -482,7 +557,6 @@ begin
     FWebSocket := nil;
   end;
 
-  FClient := nil;
   inherited;
 end;
 
@@ -500,62 +574,122 @@ begin
 
   FReadyState := WS_CLOSING;
   if FWebSocket <> nil then
-    FWebSocket.CloseWith(ACode, AReason);
+  begin
+    // 1005 는 전선에 싣지 않는 값이다 — 코드 0 이 「상태 없는」 닫기 프레임이다.
+    if ACode = 1005 then
+    begin
+      FWebSocket.Close(0, '');
+    end
+    else
+    begin
+      FWebSocket.Close(Word(ACode), AReason);
+    end;
+  end;
 end;
 
-procedure TJSWebSocket.HandleEvent(const AEvent: THttpWSEvent);
+procedure TJSWebSocket.HandleOpen;
 begin
-  case AEvent.MsgType of
-    wsmOpen:
-      begin
-        { 주의: 연결 중에 닫기를 시작했으면 늦게 온 open 을 버린다 — 상태를 OPEN 으로 되돌리면
-          다음 CloseWith 가 닫기 요청을 한 번 더 보낸다. }
-        if FReadyState <> WS_CONNECTING then
-          Exit;
+  { 주의: 연결 중에 닫기를 시작했으면 늦게 온 open 을 버린다 — 상태를 OPEN 으로 되돌리면
+    다음 CloseWith 가 닫기 요청을 한 번 더 보낸다. }
+  if FReadyState <> WS_CONNECTING then
+  begin
+    Exit;
+  end;
 
-        FProtocol := AEvent.Protocol;
-        FReadyState := WS_OPEN;
-        if Assigned(FOnOpen) then
-          FOnOpen(FProtocol);
-      end;
+  FProtocol := FWebSocket.SubProtocol;
+  FReadyState := WS_OPEN;
+  if Assigned(FOnOpen) then
+  begin
+    FOnOpen(FProtocol);
+  end;
+end;
 
-    wsmText:
-      if Assigned(FOnMessage) then
-        FOnMessage(AEvent.Text, False);
+procedure TJSWebSocket.HandleMessage(AIsBinary: Boolean; const AData: TBytes);
+begin
+  { 주의: 닫기를 시작한 뒤(CLOSING)에 온 메시지는 내지 않는다(WHATWG WebSocket). 전송 계층은 상대의
+    닫기를 기다리는 동안에도 읽으므로 여기서 걸러야 한다. }
+  if FReadyState <> WS_OPEN then
+  begin
+    Exit;
+  end;
 
-    wsmBinary:
-      // 브리지는 문자열만 나른다 — 바이트를 잃지 않으려면 base64 가 유일한 길이다.
-      if Assigned(FOnMessage) then
-        FOnMessage(TNetEncoding.Base64.EncodeBytesToString(AEvent.Bytes), True);
+  if not Assigned(FOnMessage) then
+  begin
+    Exit;
+  end;
 
-    wsmError:
-      if Assigned(FOnError) then
-      begin
-        // 핸드셰이크가 HTTP 상태로 거절된 경우(401/403/404…) 그 값만이 까닭을 말해 준다 —
-        // 메시지에 실어 JS error 이벤트까지 가게 한다.
-        if AEvent.Code > 0 then
-          FOnError(Format('%s (HTTP %d)', [AEvent.Error, AEvent.Code]))
-        else
-          FOnError(AEvent.Error);
-      end;
+  if AIsBinary then
+  begin
+    // 브리지는 문자열만 나른다 — 바이트를 잃지 않으려면 base64 가 유일한 길이다.
+    FOnMessage(TNetEncoding.Base64.EncodeBytesToString(AData), True);
+  end
+  else
+  begin
+    FOnMessage(TEncoding.UTF8.GetString(AData), False);
+  end;
+end;
 
-    wsmClose:
-      begin
-        FReadyState := WS_CLOSED;
-        if Assigned(FOnClose) then
-          FOnClose(AEvent.Code, AEvent.Reason);
-      end;
+procedure TJSWebSocket.HandleClosed;
+begin
+  if FReadyState = WS_CLOSED then
+  begin
+    Exit;
+  end;
+
+  var LWasOpen := FReadyState <> WS_CONNECTING;
+
+  { 닫기 프레임을 받았으면 그 코드(빈 닫기 프레임은 1005), 받지 못하고 끊겼으면 1006 이다.
+    우리가 닫기를 시작했어도 전송 계층이 상대의 닫기를 기다려 그 코드·사유를 싣는다. }
+  var LCode: Integer := FWebSocket.CloseCode;
+  var LReason := FWebSocket.CloseReason;
+  if LCode = 0 then
+  begin
+    LCode := 1006;
+    LReason := '';
+  end;
+
+  if (LCode = 1006) and Assigned(FOnError) then
+  begin
+    if LWasOpen then
+    begin
+      FOnError('WebSocket connection lost');
+    end
+    else
+    if (FHandshakeStatus > 0) and (FHandshakeStatus <> 101) then
+    begin
+      // 핸드셰이크가 HTTP 상태로 거절된 경우(401/403/404…) 그 값만이 까닭을 말해 준다 —
+      // 메시지에 실어 JS error 이벤트까지 가게 한다.
+      FOnError(Format('WebSocket handshake rejected (HTTP %d)', [FHandshakeStatus]));
+    end
+    else
+    begin
+      FOnError('WebSocket connection failed');
+    end;
+  end;
+
+  FReadyState := WS_CLOSED;
+  if Assigned(FOnClose) then
+  begin
+    FOnClose(LCode, LReason);
   end;
 end;
 
 function TJSWebSocket.Send(const AData: string): Boolean;
 begin
-  Result := (FWebSocket <> nil) and (FReadyState = WS_OPEN) and FWebSocket.Send(AData);
+  if (FWebSocket = nil) or (FReadyState <> WS_OPEN) or (FWebSocket.Status <> wsConnected) then
+  begin
+    Result := False;
+    Exit;
+  end;
+
+  // 연결별 송신 큐에 넣는다 — 호출 순서대로 나간다.
+  FWebSocket.Send(AData);
+  Result := True;
 end;
 
 function TJSWebSocket.SendBinary(const ABase64: string): Boolean;
 begin
-  if (FWebSocket = nil) or (FReadyState <> WS_OPEN) then
+  if (FWebSocket = nil) or (FReadyState <> WS_OPEN) or (FWebSocket.Status <> wsConnected) then
   begin
     Result := False;
     Exit;
@@ -573,7 +707,8 @@ begin
     end;
   end;
 
-  Result := FWebSocket.SendBinary(LBytes);
+  FWebSocket.Send(LBytes);
+  Result := True;
 end;
 {$ENDREGION}
 

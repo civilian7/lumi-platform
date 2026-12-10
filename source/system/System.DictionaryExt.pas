@@ -8,7 +8,9 @@ uses
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
-  System.Generics.Defaults;
+  System.Generics.Defaults,
+  System.SyncObjs,
+  System.SyncObjsExt;
 {$ENDREGION}
 
 type
@@ -93,6 +95,47 @@ type
     property Keys: TArray<K> read GetKeys;
     /// <summary>맵에 저장된 모든 값을 배열로 반환합니다.</summary>
     property Values: TArray<V> read GetValues;
+  end;
+
+  { TMap behind a monitor: each call locked (Net.Socket.Base's connections and listens) }
+  TSafeMap<K, V> = class(TMap<K, V>, ILockable)
+  strict private
+    LockObject: TObject;
+  private
+    procedure Enter; inline;
+    procedure Leave; inline;
+    function  TryEnter: Boolean; inline;
+  protected
+    {$REGION 'Getter/Setter'}
+    function  GetCount: Integer; override;
+    function  GetKeys: TArray<K>; override;
+    function  GetValues: TArray<V>; override;
+    {$ENDREGION}
+  public
+    constructor Create(const AOwnsObjects: TDictionaryOwnerships = []; ACapacity: Integer = 0); override;
+    destructor Destroy; override;
+
+    /// <summary>지정한 객체 소유권과 초기 용량으로 잠금을 사용하는 빈 맵을 만들어 인터페이스로 반환합니다.</summary>
+    class function New(const AOwnsObjects: TDictionaryOwnerships = []; ACapacity: Integer = 0): IMap<K, V>;
+
+    /// <summary>키와 값을 추가하거나 기존 값을 교체합니다.</summary>
+    /// <remarks>콜백을 지정하면 잠금을 유지한 채 키와 값을 전달합니다.</remarks>
+    procedure Add(const AKey: K; const AValue: V; const AProc: TProc<K, V> = nil); override;
+    /// <summary>잠금 상태에서 저장된 쌍을 모두 제거한 뒤, 콜백이 지정되면 호출합니다.</summary>
+    procedure Clear(const AProc: TProc = nil); override;
+    /// <summary>잠금 상태에서 지정한 키의 존재 여부를 반환합니다.</summary>
+    function  Exists(const AKey: K): Boolean; override;
+    /// <summary>잠금 상태에서 키와 값 쌍을 배열로 복사한 뒤, 잠금을 해제하고 각 쌍에 콜백을 호출합니다.</summary>
+    procedure ForEach(const AProc: TProc<TPair<K, V>>); override;
+    /// <summary>잠금 상태에서 키의 존재 여부를 반환하고, AValue에는 해당 값 또는 키가 없을 때 값 형식의 기본값을 대입합니다.</summary>
+    function  Get(const AKey: K; out AValue: V): Boolean; overload; override;
+    /// <summary>잠금 상태에서 지정한 키의 값을 조회하며, 키가 없으면 값 형식의 기본값을 반환합니다.</summary>
+    function  Get(const AKey: K): V; overload; override;
+    /// <summary>잠금 상태에서 지정한 키의 쌍을 제거한 뒤, 콜백이 지정되면 키를 전달합니다.</summary>
+    /// <remarks>주의: 콜백을 지정하면 키가 없어도 잠금 상태에서 호출됩니다.</remarks>
+    procedure Remove(const AKey: K; const AProc: TProc<K> = nil); override;
+    /// <summary>잠금 상태에서 키와 값 쌍을 배열로 복사해 반환합니다.</summary>
+    function  ToArray: TArray<TPair<K, V>>; override;
   end;
 
   TStringMap<V> = class(TMap<string, V>)
@@ -382,6 +425,154 @@ end;
 function TMap<K, V>.ToArray: TArray<TPair<K, V>>;
 begin
   Result := FItems.ToArray;
+end;
+
+{$ENDREGION}
+
+{$REGION 'TSafeMap<K, V>'}
+
+constructor TSafeMap<K, V>.Create(const AOwnsObjects: TDictionaryOwnerships; ACapacity: Integer);
+begin
+  inherited;
+
+  LockObject := TObject.Create;
+end;
+
+destructor TSafeMap<K, V>.Destroy;
+begin
+  LockObject.Free;
+
+  inherited;
+end;
+
+procedure TSafeMap<K, V>.Add(const AKey: K; const AValue: V; const AProc: TProc<K, V> = nil);
+begin
+  Enter;
+  try
+    inherited Add(AKey, AValue, AProc);
+  finally
+    Leave;
+  end;
+end;
+
+procedure TSafeMap<K, V>.Clear(const AProc: TProc);
+begin
+  Enter;
+  try
+    inherited Clear(AProc);
+  finally
+    Leave;
+  end;
+end;
+
+procedure TSafeMap<K, V>.Enter;
+begin
+  System.TMonitor.Enter(LockObject);
+end;
+
+function TSafeMap<K, V>.Exists(const AKey: K): Boolean;
+begin
+  Enter;
+  try
+    Result := inherited Exists(AKey);
+  finally
+    Leave;
+  end;
+end;
+
+procedure TSafeMap<K, V>.ForEach(const AProc: TProc<TPair<K, V>>);
+begin
+  // 락 밖에서 콜백을 호출하기 위해 스냅샷을 먼저 만든다 (ToArray 가 락을 잡음)
+  var LPairs := ToArray;
+
+  for var LPair in LPairs do
+    AProc(LPair);
+end;
+
+function TSafeMap<K, V>.Get(const AKey: K; out AValue: V): Boolean;
+begin
+  Enter;
+  try
+    Result := inherited Get(AKey, AValue);
+  finally
+    Leave;
+  end;
+end;
+
+function TSafeMap<K, V>.Get(const AKey: K): V;
+begin
+  Enter;
+  try
+    Result := inherited Get(AKey);
+  finally
+    Leave;
+  end;
+end;
+
+function TSafeMap<K, V>.GetCount: Integer;
+begin
+  Enter;
+  try
+    Result := inherited GetCount;
+  finally
+    Leave;
+  end;
+end;
+
+function TSafeMap<K, V>.GetKeys: TArray<K>;
+begin
+  Enter;
+  try
+    Result := inherited GetKeys;
+  finally
+    Leave;
+  end;
+end;
+
+function TSafeMap<K, V>.GetValues: TArray<V>;
+begin
+  Enter;
+  try
+    Result := inherited GetValues;
+  finally
+    Leave;
+  end;
+end;
+
+procedure TSafeMap<K, V>.Leave;
+begin
+  System.TMonitor.Exit(LockObject);
+end;
+
+class function TSafeMap<K, V>.New(const AOwnsObjects: TDictionaryOwnerships;
+  ACapacity: Integer): IMap<K, V>;
+begin
+  Result := TSafeMap<K, V>.Create(AOwnsObjects, ACapacity);
+end;
+
+procedure TSafeMap<K, V>.Remove(const AKey: K; const AProc: TProc<K> = nil);
+begin
+  Enter;
+  try
+    inherited Remove(AKey, AProc);
+  finally
+    Leave;
+  end;
+end;
+
+function TSafeMap<K, V>.ToArray: TArray<TPair<K, V>>;
+begin
+  Enter;
+  try
+    Result := inherited ToArray;
+  finally
+    Leave;
+  end;
+end;
+
+function TSafeMap<K, V>.TryEnter: Boolean;
+begin
+  Result := System.TMonitor.TryEnter(LockObject);
 end;
 
 {$ENDREGION}

@@ -18,7 +18,7 @@ unit Vcl.DataWindow;
     PUT  <Url>/<key>    <- JSON object (changed rows)
     POST <Url>          <- JSON object (new rows), answers the stored object
 
-  HTTP and JSON are the platform's (Net.Http.Client, System.JsonDataObjects).
+  HTTP and JSON are the platform's (Net.HttpRequest, System.JsonDataObjects).
 
   Retrieve and Update run on a worker thread (unleashed `async`); the UI never
   waits. Completion events fire on the main thread (unleashed `sync`). The
@@ -27,7 +27,7 @@ unit Vcl.DataWindow;
 interface
 
 uses
-  System.JsonDataObjects, Net.Http.Client,
+  System.JsonDataObjects, Net.HttpRequest,
   SysUtils, Classes, Variants, Vcl.Base.Controls, Vcl.Grids;
 
 type
@@ -288,14 +288,7 @@ end;
 function TDataWindow.Http(const AMethod, AUrl: string; const ABody: string;
   const AExpected: array of Integer): string;
 begin
-  var Client: IHttpClient := THttpClient.Create;
-  var Request := Client.NewRequest.Url(AUrl).Accept('application/json');
-  if AMethod = 'POST' then
-    Request.Method(hmPost)
-  else if AMethod = 'PUT' then
-    Request.Method(hmPut)
-  else
-    Request.Method(hmGet);
+  var Request := THttpRequest.New(AMethod, AUrl).Accept('application/json');
   if ABody <> '' then
     Request.Json(ABody);
   var Answer := Request.Send;

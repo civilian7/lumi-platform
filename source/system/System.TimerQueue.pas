@@ -401,7 +401,7 @@ initialization
     (SysGetMem 안의 AV · CheckSynchronize 의 EInvalidPointer · VMT 가 0 인 갓 만든 객체).
     주의: 타이머 하나만 쓰려고 이 유닛을 들이는 앱은 스스로 스레드를 만들지 않아 플래그가
     <b>꺼진 채</b>일 가능성이 가장 높다 — 그래서 여기서 세운다
-    (Net.Http.Fluent·SCUia.Events·System.ThreadPoolExt 이 같은 까닭으로 같은 일을 한다). }
+    (SCUia.Events·System.ThreadPoolExt 이 같은 까닭으로 같은 일을 한다). }
   System.IsMultiThread := True;
 {$ENDIF}
 

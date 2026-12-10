@@ -445,7 +445,8 @@ uses
   Vcl.Dialogs,
   Vcl.Image,
   Vcl.Image.Types,
-  Net.Http.Fluent,
+  Net.HttpClient,
+  Net.HttpRequest,
   System.Log,
   Vcl.Style,
   System.Utils;
@@ -1454,18 +1455,13 @@ function TImageBox.LoadFromURL(const AUrl: string; ATimeoutMs: Integer): Boolean
 begin
   Result := False;
   try
-    var LClient := THttpClient.New;
-    LClient.SetTimeouts(ATimeoutMs, ATimeoutMs, ATimeoutMs);   // 연결/전송/수신 동일 타임아웃 적용
-    var LResp := LClient.Get(AUrl);
-    if not Assigned(LResp) or (LResp.StatusCode < 200) or (LResp.StatusCode >= 300) then
+    { 그림 하나: 그 시간 제한을 가진 클라이언트(IO 스레드 하나)로 받고 버린다 }
+    var LClient: IHttpClient := THttpClient.Create(1);
+    LClient.TimeoutMs := ATimeoutMs;
+    var LResp := THttpRequest.New('GET', AUrl, LClient).Send;
+    if not LResp.IsSuccess then
     begin
-      var LStatus := 0;
-      if Assigned(LResp) then
-      begin
-        LStatus := LResp.StatusCode;
-      end;
-
-      TLog.Instance.Warn(SRes(@SImageBoxUrlLoadHttpFailedFormat, [AUrl, LStatus]), 'ImageBox');
+      TLog.Instance.Warn(SRes(@SImageBoxUrlLoadHttpFailedFormat, [AUrl, LResp.StatusCode]), 'ImageBox');
       Exit;
     end;
 

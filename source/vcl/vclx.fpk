@@ -14,10 +14,6 @@ requires
 contains
   System.Consts,
   System.Consts.Core,
-  System.Crypt.Argon2,
-  System.Crypt.Ed25519,
-  System.Crypt.SecretBox,
-  System.Crypt,
   System.FileAssoc,
   System.Win.RegistryExt,
   Vcl.AppEvnts,

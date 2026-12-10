@@ -45,20 +45,12 @@ FIXED = [
      'https://github.com/TextEditorPro/TTextEditor', LUMIMD / 'texteditor.txt'),
     ('HashLib4Pascal', '465c0c7 (System.Hash.*)', 'MIT', 'rtl.fpl', 'hashlib4pascal.txt',
      'https://github.com/Xor-el/HashLib4Pascal', ROOT / 'source' / 'system' / 'LICENSE-HashLib4Pascal.txt'),
-    # --- lumihttpserver.dll ---
-    ('CivetWeb', '1.16', 'MIT', 'lumihttpserver.dll', 'civetweb.txt', 'https://github.com/civetweb/civetweb',
-     (PORT / 'httpserver' / 'civetweb.c', r'^/\* Copyright \(c\) 2013', r'^ \*/$')),
-    ('zlib', '1.3.1', 'Zlib', 'lumihttpserver.dll', 'zlib.txt', 'https://zlib.net', LUMIMD / 'zlib.txt'),
-    ('brotli', '1.1.0', 'MIT', 'lumihttp.dll, lumihttpserver.dll, lumicompress.dll', 'brotli.txt', 'https://github.com/google/brotli',
+    # --- lumicompress.dll, lumiwebview.dll ---
+    ('brotli', '1.1.0', 'MIT', 'lumicompress.dll', 'brotli.txt', 'https://github.com/google/brotli',
      LUMIMD / 'brotli.txt'),
-    # --- lumihttp.dll ---
-    ('simdutf', '9.0.0', 'MIT OR Apache-2.0 (MIT)', 'lumihttp.dll', 'simdutf.txt', 'https://github.com/simdutf/simdutf',
-     LUMIMD / 'simdutf.txt'),
-    ('mimalloc', '3.3.2', 'MIT', 'lumihttp.dll', 'mimalloc.txt', 'https://github.com/microsoft/mimalloc',
-     LUMIMD / 'mimalloc.txt'),
-    ('zstd', '1.5.6', 'BSD-3-Clause OR GPL-2.0 (BSD-3-Clause)', 'lumihttp.dll, lumiwebview.dll, lumicompress.dll', 'zstd.txt',
+    ('zstd', '1.5.6', 'BSD-3-Clause OR GPL-2.0 (BSD-3-Clause)', 'lumiwebview.dll, lumicompress.dll', 'zstd.txt',
      'https://github.com/facebook/zstd', LUMIMD / 'zstd.txt'),
-    ('zlib-ng', '2.2.2', 'Zlib', 'lumihttp.dll, lumicompress.dll', 'zlib-ng.txt', 'https://github.com/zlib-ng/zlib-ng',
+    ('zlib-ng', '2.2.2', 'Zlib', 'lumicompress.dll', 'zlib-ng.txt', 'https://github.com/zlib-ng/zlib-ng',
      LUMIMD / 'zlib-ng.txt'),
     # --- lumiwebview.dll (zstd's decoder above) ---
     ('WebView2 SDK (WebView2LoaderStatic)', '1.0.2903.40', 'BSD-3-Clause', 'lumiwebview.dll', 'webview2.txt',
@@ -96,7 +88,7 @@ FIXED = [
      'mecab.txt', 'https://github.com/Pusnow/mecab-ko-msvc', DB / 'sqlite3' / 'mecab' / 'BSD'),
     ('libpq (PostgreSQL)', '18.4', 'PostgreSQL', 'libpq.dll', 'libpq.txt', 'https://www.postgresql.org',
      DB / 'pgsql' / 'LICENSE-libpq.txt'),
-    ('OpenSSL', '3.6.5', 'Apache-2.0', 'libssl-3-x64.dll, libcrypto-3-x64.dll', 'openssl.txt',
+    ('OpenSSL', '3.6.5', 'Apache-2.0', 'libssl-3-x64.dll, libcrypto-3-x64.dll (net.fpl, libpq.dll)', 'openssl.txt',
      'https://www.openssl.org', DB / 'pgsql' / 'LICENSE-openssl.txt'),
     ('MariaDB Connector/C', '3.4.11', 'LGPL-2.1',
      'libmariadb.dll, caching_sha2_password.dll',

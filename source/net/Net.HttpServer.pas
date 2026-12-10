@@ -1,1595 +1,1701 @@
-﻿/// <summary>
-///   HTTP 서버 래퍼 — 라우터 + 미들웨어 + 람다
-/// </summary>
+﻿{******************************************************************************}
+{                                                                              }
+{       Delphi network library                                                          }
+{                                                                              }
+{       Copyright (c) 2017 WiNDDRiVER(soulawing@gmail.com)                     }
+{                                                                              }
+{       Homepage: https://github.com/winddriver/Delphi-Cross-Socket            }
+{                                                                              }
+{******************************************************************************}
 unit Net.HttpServer;
+
+{ 풀 기능 HTTP 서버 유닛: 린 코어(Net.HttpServer.Base) + 라우팅 + 미들웨어 +
+  정적파일 + 세션. 라우팅이 필요 없는 파생은 Net.HttpServer.Base 만 use 한다. }
+{
+  Linux에서는 zlib1g-dev 개발 패키지를 설치해야 합니다
+  sudo apt-get install zlib1g-dev
+}
 
 interface
 
-{$REGION 'uses'}
 uses
-  System.SysUtils,
   System.Classes,
+  System.SysUtils,
+  System.Math,
   System.Generics.Collections,
-  System.NetEncoding,
-  Net.HttpServer.Api,
-  System.JsonDataObjects;
-{$ENDREGION}
+  System.ZLib,
 
+  Net.SocketAPI,
+  Net.Socket.Base,
+  Net.Socket,
+  Net.SslSocket.Base,
+  Net.SslSocket,
+  Net.Acl,
+  Net.Server,
+  Net.HttpParams,
+  Net.HttpUtils,
+  Net.HttpCompress,
+  Net.HttpParser,
+
+  System.IOUtilsExt,
+  System.Hash,
+  System.RegExExt,
+  System.SyncObjsExt,
+  System.ArrayUtils,
+  System.DateUtilsExt,
+  Net.HttpServer.Base;
 type
-  /// <summary>문자열 키·값 사전. 키가 없으면 기본값을 돌려주는 Get 을 더한다.</summary>
-  TStringMap = class(TDictionary<string, string>)
-  public
-    /// <summary>키의 값을 돌려준다. 키가 없으면 ADefault 를 돌려준다.</summary>
-    function Get(const AKey: string; const ADefault: string = ''): string;
-  end;
+
+  IHttpServer = interface;
+
+  THttpRouter = class;
+  THttpServer = class;
 
   /// <summary>
-  ///   업로드된 파일
+  ///   라우터 인터페이스
   /// </summary>
-  TUploadedFile = record
-    FieldName: string;
-    FileName: string;
-    ContentType: string;
-    /// <summary>
-    ///   파일 내용. 주의: <b>글자에만 쓸 수 있다</b> — 바이너리는 <see cref="TUploadedBinFile"/> 로.
-    /// </summary>
-    Data: string;
-    Size: Integer;
+  IHttpRouter = interface
+  ['{2B095450-6A5D-450F-8DCD-6911526C733F}']
+    /// <summary>라우터가 매칭하는 HTTP 메서드(<c>*</c> 는 전체).</summary>
+    function  GetMethod: string;
+    /// <summary>라우터가 매칭하는 경로 패턴.</summary>
+    function  GetPath: string;
+
+    /// <summary>라우터 익명 함수를 호출한다.</summary>
+    procedure Execute(const ARequest: IHttpRequest; const AResponse: IHttpResponse; var AHandled: Boolean);
+    /// <summary>메서드와 경로가 모두 맞는지 본다. 맞으면 경로 매개변수를 <c>ARequest.Params</c> 에 채운다.</summary>
+    function  IsMatch(const ARequest: IHttpRequest): Boolean;
+
+    /// <summary>메서드는 보지 않고 <b>경로만</b> 맞는지 본다.</summary>
+    /// <param name="ARequest">검사할 요청.</param>
+    /// <returns>경로가 맞으면 True(메서드가 달라도 True).</returns>
+    /// <remarks>
+    ///   주의: <b>405 를 만들기 위해 있다.</b> 「경로는 있는데 메서드가 없다」와 「경로가 없다」를
+    ///   가르려면 경로만 맞춰 보는 수단이 필요하다.
+    ///   주의: <b>바깥에서 이 판정을 흉내 내면 안 된다</b> — <c>:param</c>·정규식·catch-all 이
+    ///   섞여 있어 재구현은 <b>실제 라우팅과 조용히 어긋난다</b>. 그래서 라우터가 자기 매처를
+    ///   그대로 노출한다.
+    ///   주의: <see cref="IsMatch"/> 와 같이 <c>ARequest.Params</c> 를 채우는 <b>부작용이 있다</b>.
+    ///   응답을 만들지 않는 조회에만 쓴다.
+    /// </remarks>
+    function  IsMatchPath(const ARequest: IHttpRequest): Boolean;
+
+    /// <summary>매칭 메서드.</summary>
+    property Method: string read GetMethod;
+    /// <summary>매칭 경로 패턴.</summary>
+    property Path: string read GetPath;
   end;
+  THttpRouters = TList<IHttpRouter>;
 
   /// <summary>
-  ///   올라온 파일 하나 — <b>바이트 그대로</b>.
+  ///   라우터/미들웨어 전용 스레드 안전 컬렉션.
   /// </summary>
   /// <remarks>
-  ///   주의: <b>사진·zip 처럼 글자가 아닌 것은 반드시 이쪽을 쓴다.</b>
-  ///   <see cref="TUploadedFile"/> 의 <c>Data: string</c> 은 네이티브가 UTF-8 로 디코드한
-  ///   결과라, 유효한 UTF-8 이 아닌 바이트열이 U+FFFD 로 뭉개진 뒤다 — 되돌릴 수 없다.
-  ///   텍스트만 올리는 동안에는 멀쩡해 보여서 더 위험하다.
+  ///   리스트 + RW 락 + COW(copy-on-write) 스냅샷을 한 클래스로 캡슐화한다.
+  ///   - 변경(Add/Remove/Clear)은 write 락 안에서 수행하고 즉시 스냅샷을 갱신
+  ///   - 읽기(Snapshot)는 짧은 read 락으로 불변 스냅샷 참조만 복사(요소 복사 없음)
+  ///   - Update(콜백)는 외부 일괄 변경을 write 락 스코프 안에서 자체완결 처리(누수된
+  ///     Lock/Unlock 쌍 대체: 언락 누락 불가, 예외 안전)
+  ///   순서가 매칭 우선순위이고 method/path 중복(미들웨어)이 가능하므로 맵이 아닌 리스트 기반
   /// </remarks>
-  TUploadedBinFile = record
-    FieldName: string;
-    FileName: string;
-    ContentType: string;
-    Data: TBytes;
-  end;
-
-  /// <summary>
-  ///   HTTP 요청
-  /// </summary>
-  THttpRequest = record
-    ReqId: Integer;
-    Method: string;
-    Path: string;
-    Query: string;
-    Headers: string;
-    Body: string;
-    BodyLen: Integer;
-    Params: TStringMap;
-    Items: TStringMap;   // 미들웨어 간 데이터 전달용
-    Claims: TObject;
-    UserId: string;
-    /// <summary>
-    ///   붙은 쪽의 IP(<c>192.168.0.7</c>). 알 수 없으면 빈 문자열.
-    /// </summary>
-    /// <remarks>
-    ///   주의: <b>핸들러 안에서만 뜻이 있다</b> — 응답을 보낸 뒤에는 빈 문자열이 온다.
-    ///   들고 있어야 하면 <b>복사</b>해 둘 것.
-    ///   <para>주의: <b>프록시·로드밸런서 뒤에서는 그 장비의 주소</b>다. 진짜 손님을 알려면
-    ///   <c>X-Forwarded-For</c> 를 봐야 하는데 <b>그 헤더는 보내는 쪽이 지어낼 수 있다</b> —
-    ///   앞단이 그것을 덮어쓴다고 확신할 때만 믿는다.</para>
-    ///   <para>주의: <b>낡은 DLL 에는 이 통로가 없다</b> — 그때는 빈 문자열이다
-    ///   (<c>SCHttpHasRemoteAddr</c>).</para>
-    /// </remarks>
-    function RemoteAddr: string;
-    /// <summary>
-    ///   쿠키 값 조회
-    /// </summary>
-    function Cookie(const AName: string): string;
-    /// <summary>
-    ///   헤더 값 조회
-    /// </summary>
-    function Header(const AName: string): string;
-    /// <summary>
-    ///   쿼리 파라미터 조회
-    /// </summary>
-    function QueryParam(const AName: string): string;
-    /// <summary>
-    ///   Content-Type 조회
-    /// </summary>
-    function ContentType: string;
-    /// <summary>
-    ///   multipart/form-data 파일 파싱
-    /// </summary>
-    function ParseFiles: TArray<TUploadedFile>;
-    /// <summary>
-    ///   요청 본문을 <b>바이트 그대로</b> 가져온다. 없으면 빈 배열.
-    /// </summary>
-    /// <remarks>
-    ///   주의: <b>핸들러 안에서만 뜻이 있다</b> — 응답을 보내면 그 요청은 사라진다.
-    ///   <para>주의: 낡은 <c>lumihttpserver.dll</c> 에는 이 통로가 없다.
-    ///   그때는 빈 배열이 온다 — 예외를 던지지 않는다.</para>
-    /// </remarks>
-    function BodyBytes: TBytes;
-    /// <summary>
-    ///   multipart/form-data 파일 파싱 — <b>바이너리 안전</b>.
-    /// </summary>
-    /// <remarks>
-    ///   주의: <see cref="ParseFiles"/> 와 달리 <see cref="BodyBytes"/> 위에서 판다.
-    ///   사진·zip 을 받는 자리는 반드시 이쪽이다.
-    /// </remarks>
-    function ParseFilesBin: TArray<TUploadedBinFile>;
-    /// <summary>
-    ///   JSON 바디 파싱 (호출자가 Free)
-    /// </summary>
-    function BodyAsJson: TJsonObject;
-  end;
-
-  /// <summary>
-  ///   쿠키 옵션
-  /// </summary>
-  TCookieOption = (coHttpOnly, coSecure, coSameSiteStrict, coSameSiteLax, coSameSiteNone);
-  /// <summary>쿠키 옵션의 집합.</summary>
-  TCookieOptions = set of TCookieOption;
-
-  /// <summary>
-  ///   HTTP 응답
-  /// </summary>
-  THttpResponse = record
+  THttpRouteList = class
   private
-    FReqId: Integer;
-    FHeadersSent: Boolean;
-    FCustomHeaders: string;
-    FStatusCode: Integer;
-    function BuildHeaders: PWideChar;
+    FList: THttpRouters;
+    FLock: IReadWriteLock;
+    FSnapshot: TArray<IHttpRouter>;
+
+    procedure UpdateSnapshot; inline;   // write 락 보유 상태에서 호출
   public
-    /// <summary>
-    ///   텍스트 응답 전송
-    /// </summary>
-    procedure Send(AStatus: Integer; const AContentType, ABody: string); overload;
-    /// <summary>
-    ///   JSON 응답 전송 (문자열)
-    /// </summary>
-    procedure Json(AStatus: Integer; const AJson: string); overload;
-    /// <summary>
-    ///   JSON 응답 전송 (TJsonObject → 직렬화 후 Free)
-    /// </summary>
-    procedure Json(AStatus: Integer; AObj: TJsonObject); overload;
-    /// <summary>
-    ///   SSE 스트리밍 응답 시작 (Streamable HTTP)
-    /// </summary>
-    procedure StartSSE;
-    /// <summary>
-    ///   SSE 이벤트 전송
-    /// </summary>
-    procedure SendSSE(const AEvent, AData: string; const AId: string = '');
-    /// <summary>
-    ///   SSE 스트리밍 응답 종료
-    /// </summary>
-    procedure EndSSE;
-    /// <summary>
-    ///   바이너리 응답 전송
-    /// </summary>
-    procedure SendBinary(AStatus: Integer; const AContentType: string;
-      AData: Pointer; ALen: Integer);
-    /// <summary>
-    ///   리다이렉트
-    /// </summary>
-    procedure Redirect(AStatus: Integer; const AUrl: string);
-    /// <summary>
-    ///   빈 응답
-    /// </summary>
-    procedure NoContent;
-    /// <summary>
-    ///   커스텀 헤더 추가 (Send 전에 호출)
-    /// </summary>
-    procedure SetHeader(const AName, AValue: string);
-    /// <summary>
-    ///   쿠키 설정
-    /// </summary>
-    /// <param name="AMaxAge">
-    ///   초 단위 수명 (-1이면 세션 쿠키)
-    /// </param>
-    procedure SetCookie(const AName, AValue: string;
-      AOptions: TCookieOptions = []; AMaxAge: Integer = -1;
-      const APath: string = '/');
-    /// <summary>
-    ///   전송된 응답 상태 코드 (미들웨어 로깅용)
-    /// </summary>
-    property StatusCode: Integer read FStatusCode;
-  end;
-
-  /// <summary>
-  ///   SSE 연결
-  /// </summary>
-  TSSEConnection = record
-  private
-    FConnId: Integer;
-  public
-    /// <summary>SSE 연결을 서버 안에서 가리키는 번호.</summary>
-    property ConnId: Integer read FConnId;
-    /// <summary>
-    ///   이벤트 전송
-    /// </summary>
-    procedure Send(const AEvent, AData: string); overload;
-    /// <summary>
-    ///   이벤트 전송 (ID 포함)
-    /// </summary>
-    procedure Send(const AEvent, AData, AId: string); overload;
-    /// <summary>
-    ///   연결 종료
-    /// </summary>
-    procedure Close;
-  end;
-
-  /// <summary>
-  ///   WebSocket 메시지 타입
-  /// </summary>
-  TWSMessageType = (wmOpen, wmText, wmBinary, wmClose);
-
-  /// <summary>
-  ///   WebSocket 연결
-  /// </summary>
-  TWSConnection = record
-  private
-    FConnId: Integer;
-    function  GetRemoteAddr: string;
-    function  GetRemotePort: Integer;
-  public
-    /// <summary>WebSocket 연결을 서버 안에서 가리키는 번호.</summary>
-    property ConnId: Integer read FConnId;
-
-    /// <summary>붙은 쪽의 IP(<c>192.168.0.7</c>). 연결이 끊겼으면 빈 문자열.</summary>
-    /// <remarks>
-    ///   주의: <b>연결이 맺어질 때 잡아 둔 값</b>이다. civetweb 의 요청 정보는 자기 스레드
-    ///   안에서만 뜻이 있어, 나중에 물어보면 이미 늦다.
-    ///   주의: <b>프록시·역방향 프록시 뒤라면 그 프록시의 주소</b>다. 원 클라이언트를 알려면
-    ///   <c>X-Forwarded-For</c> 를 봐야 하는데, 그 헤더는 <b>보내는 쪽이 지어낼 수 있다</b>.
-    /// </remarks>
-    property RemoteAddr: string read GetRemoteAddr;
-
-    /// <summary>붙은 쪽의 포트. 연결이 끊겼으면 <c>0</c>.</summary>
-    property RemotePort: Integer read GetRemotePort;
-    /// <summary>
-    ///   텍스트 메시지 전송
-    /// </summary>
-    procedure Send(const AMessage: string);
-    /// <summary>
-    ///   바이너리 메시지 전송
-    /// </summary>
-    procedure SendBinary(AData: Pointer; ALen: Integer);
-    /// <summary>
-    ///   연결 종료
-    /// </summary>
-    procedure Close;
-  end;
-
-  /// <summary>
-  ///   HTTP 라우트 핸들러
-  /// </summary>
-  THttpRouteHandler = reference to procedure(
-    const AReq: THttpRequest; var ARes: THttpResponse);
-
-  /// <summary>
-  ///   SSE 연결 핸들러
-  /// </summary>
-  TSSEConnectHandler = reference to procedure(const AConn: TSSEConnection);
-
-  /// <summary>
-  ///   SSE 연결 해제 핸들러
-  /// </summary>
-  TSSEDisconnectHandler = reference to procedure(AConnId: Integer);
-
-  /// <summary>
-  ///   WebSocket 핸들러
-  /// </summary>
-  TWSHandler = reference to procedure(const AConn: TWSConnection;
-    AMsgType: TWSMessageType; const AData: string);
-
-  /// <summary>
-  ///   미들웨어 Next 프로시저
-  /// </summary>
-  TNextProc = reference to procedure;
-
-  /// <summary>
-  ///   미들웨어
-  /// </summary>
-  TMiddleware = reference to procedure(
-    const AReq: THttpRequest; var ARes: THttpResponse; ANext: TNextProc);
-
-  /// <summary>
-  ///   글로벌 에러 핸들러
-  /// </summary>
-  TErrorHandler = reference to procedure(
-    const AReq: THttpRequest; var ARes: THttpResponse; AError: Exception);
-
-  /// <summary>
-  ///   인증 결과
-  /// </summary>
-  TAuthResult = record
-    Authenticated: Boolean;
-    UserId: string;
-    ErrorMessage: string;
-    Claims: TObject;
-  end;
-
-  /// <summary>
-  ///   인증 인터페이스
-  /// </summary>
-  IAuth = interface
-    ['{A1B2C3D4-E5F6-4A5B-8C9D-0E1F2A3B4C5D}']
-    /// <summary>요청의 인증을 검사한다. Authenticated 가 False 면 401 로 거부하고 ErrorMessage 를 응답에 싣는다.</summary>
-    function Authenticate(const AReq: THttpRequest): TAuthResult;
-  end;
-
-  // Forward
-  TRouteGroup = class;
-
-  /// <summary>
-  ///   라우트 컨텍스트 (람다 참조 보관)
-  /// </summary>
-  TRouteContext = class
-    Server: TObject; // THttpServer back-reference
-    Handler: THttpRouteHandler;
-    Auth: IAuth;
-    constructor Create(AServer: TObject; AHandler: THttpRouteHandler; AAuth: IAuth = nil);
-  end;
-
-  /// <summary>SSE 라우트의 연결·해제 핸들러를 보관한다 (람다 참조 보관용).</summary>
-  TSSERouteContext = class
-    OnConnect: TSSEConnectHandler;
-    OnDisconnect: TSSEDisconnectHandler;
-    constructor Create(AOnConnect: TSSEConnectHandler;
-      AOnDisconnect: TSSEDisconnectHandler);
-  end;
-
-  /// <summary>WebSocket 라우트의 핸들러를 보관한다 (람다 참조 보관용).</summary>
-  TWSRouteContext = class
-    Handler: TWSHandler;
-    constructor Create(AHandler: TWSHandler);
-  end;
-
-  /// <summary>
-  ///   라우트 그룹 등록 콜백
-  /// </summary>
-  TGroupSetup = reference to procedure(const AGroup: TRouteGroup);
-
-  /// <summary>
-  ///   라우트 그룹
-  /// </summary>
-  TRouteGroup = class
-  private
-    FServer: TObject; // THttpServer (forward ref)
-    FPrefix: string;
-    FAuth: IAuth;
-  public
-    constructor Create(AServer: TObject; const APrefix: string; AAuth: IAuth);
-    /// <summary>그룹 접두어를 붙인 경로로 등록한다. 그룹의 인증도 함께 건다.</summary>
-    procedure Route(const AMethod, APattern: string; AHandler: THttpRouteHandler);
-  end;
-
-  /// <summary>
-  ///   HTTP 서버
-  /// </summary>
-  THttpServer = class
-  private
-    FHandle: Integer;
-    FPort: Integer;
-    FContexts: TObjectList<TObject>;
-    FMiddlewares: TList<TMiddleware>;
-    FGlobalAuth: IAuth;
-    FExcludePaths: TList<string>;
-    FOnError: TErrorHandler;
-
-    function IsExcluded(const APath: string): Boolean;
-    procedure DispatchHTTP(AReqId: Integer; const AMethod, APath,
-      APathParams, AQuery, AHeaders, ABody: string; ABodyLen: Integer;
-      AContext: TRouteContext);
-  public
-    constructor Create(APort: Integer = 8080);
+    constructor Create;
     destructor Destroy; override;
 
-    { Configuration }
-    /// <summary>HTTPS 인증서와 개인키 파일 경로를 지정한다.</summary>
-    procedure SetTLS(const ACertPath, AKeyPath: string);
-    /// <summary>URL 접두어 아래 요청을 로컬 폴더의 정적 파일로 응답한다.</summary>
-    procedure SetStaticDir(const AUrlPrefix, ALocalPath: string);
-    /// <summary>요청 타임아웃을 밀리초 단위로 지정한다.</summary>
-    procedure SetTimeout(AMilliseconds: Integer);
-    /// <summary>요청을 처리할 스레드 수를 지정한다.</summary>
-    procedure SetThreads(ACount: Integer);
-    /// <summary>CORS 허용 Origin 을 지정한다.</summary>
-    procedure SetCORS(const AAllowOrigin: string);
-    /// <summary>서버가 묶을 로컬 주소를 지정한다.</summary>
-    procedure SetBindAddress(const AAddress: string);
-    /// <summary>
-    ///   자동 압축 활성화 (Brotli > gzip, AMinSize=최소 바이트)
-    /// </summary>
-    procedure SetCompression(AMinSize: Integer = 1024);
+    /// <summary>라우터(또는 미들웨어)를 목록 끝에 추가하고 스냅샷을 갱신한다.</summary>
+    procedure Add(const ARouter: IHttpRouter);
+    /// <summary>메서드와 경로가 같은 항목을 모두 제거한다.</summary>
+    procedure Remove(const AMethod, APath: string);
+    /// <summary>모든 항목을 제거한다.</summary>
+    procedure Clear;
+    /// <summary>매칭 반복용 불변 스냅샷(요청 핫패스, 무복사)</summary>
+    function Snapshot: TArray<IHttpRouter>;
+    /// <summary>원자적 일괄 변경: write 락 안에서 콜백 실행 후 스냅샷 갱신(예외 안전,
+    ///   언락 누락 불가). 인자 리스트는 콜백 스코프 안에서만 유효.</summary>
+    procedure Update(const AProc: TProc<THttpRouters>);
+  end;
 
-    { Router — HTTP }
-    /// <summary>메서드·패턴에 핸들러를 등록한다. AAuth 가 nil 이면 전역 인증(UseAuth)을 따른다.</summary>
-    procedure Route(const AMethod, APattern: string;
-      AHandler: THttpRouteHandler; AAuth: IAuth = nil);
-    /// <summary>
-    ///   GET 단축
-    /// </summary>
-    procedure Get(const APattern: string; AHandler: THttpRouteHandler);
-    /// <summary>
-    ///   POST 단축
-    /// </summary>
-    procedure Post(const APattern: string; AHandler: THttpRouteHandler);
-    /// <summary>
-    ///   PUT 단축
-    /// </summary>
-    procedure Put(const APattern: string; AHandler: THttpRouteHandler);
-    /// <summary>
-    ///   Delete 단축
-    /// </summary>
-    procedure Delete(const APattern: string; AHandler: THttpRouteHandler);
+  /// <summary>라우터 컬렉션</summary>
+  THttpRouterList = class(THttpRouteList);
 
-    { Router — SSE }
-    /// <summary>SSE 경로를 등록한다. 연결·해제 때 각각의 핸들러가 호출된다.</summary>
-    procedure RouteSSE(const APattern: string;
-      AOnConnect: TSSEConnectHandler;
-      AOnDisconnect: TSSEDisconnectHandler = nil);
+  /// <summary>미들웨어 컬렉션</summary>
+  THttpMiddlewareList = class(THttpRouteList);
 
-    { Router — WebSocket }
-    /// <summary>WebSocket 경로를 등록한다. 메시지 종류마다 핸들러가 호출된다.</summary>
-    procedure RouteWS(const APattern: string; AHandler: TWSHandler);
+  THttpRouterProc = reference to procedure(const ARequest: IHttpRequest; const AResponse: IHttpResponse; var AHandled: Boolean);
 
-    { Router — Group }
-    /// <summary>라우트 그룹을 구성한다. ASetup 안에서 등록한 라우트는 APrefix 접두어와 AAuth 인증을 갖는다.</summary>
-    procedure Group(const APrefix: string; AAuth: IAuth; ASetup: TGroupSetup);
-
-    { Middleware }
-    /// <summary>미들웨어를 추가한다. 등록 순서대로 실행된다.</summary>
-    procedure UseMiddleware(AMiddleware: TMiddleware);
-    /// <summary>전역 인증을 지정한다. 라우트에 자체 인증이 없고 제외 경로가 아니면 이 인증을 쓴다.</summary>
-    procedure UseAuth(AAuth: IAuth);
-    /// <summary>
-    ///   서버 소유 객체 등록. 서버 해제 시 자동 Free.
-    /// </summary>
-    procedure OwnObject(AObj: TObject);
-
-    { Auth exclusion }
-    /// <summary>전역 인증에서 제외할 경로 패턴을 추가한다. 끝이 <c>*</c> 이면 접두어로 비교한다.</summary>
-    procedure ExcludePath(const APattern: string);
-
-    { Server Control }
-    /// <summary>서버를 시작한다. 성공하면 True.</summary>
-    function Start: Boolean;
-    /// <summary>서버를 바로 멈춘다.</summary>
+  /// <summary>HTTP 서버 인터페이스. 소켓·SSL 표면과 라우팅·미들웨어·세션을 함께 제공한다.</summary>
+  IHttpServer = interface(IHttpServerCore)
+  ['{224D16AA-317C-435E-9C2E-92868E578DB3}']
+    // 소켓/SSL 서버 표면(IHttpServerCore 는 소켓-프리 유지를 위해 IServer 를 상속하지 않으므로,
+    //   풀 서버 인터페이스에서 데모/사용자 코드 호환을 위해 다시 노출한다. 구상 THttpServer 가
+    //   TServer/TSslSocket 에서 상속받아 충족한다)
+    /// <summary>SSL 사용 여부.</summary>
+    function  GetSsl: Boolean;
+    /// <summary>메모리 버퍼의 인증서를 설정한다.</summary>
+    procedure SetCertificate(const ACertBuf: Pointer; const ACertBufSize: Integer); overload;
+    /// <summary>인증서 문자열을 설정한다.</summary>
+    procedure SetCertificate(const ACertStr: string); overload;
+    /// <summary>인증서 파일 경로를 설정한다.</summary>
+    procedure SetCertificateFile(const ACertFile: string);
+    /// <summary>메모리 버퍼의 개인 키를 설정한다.</summary>
+    procedure SetPrivateKey(const APKeyBuf: Pointer; const APKeyBufSize: Integer); overload;
+    /// <summary>개인 키 문자열을 설정한다.</summary>
+    procedure SetPrivateKey(const APKeyStr: string); overload;
+    /// <summary>개인 키 파일 경로를 설정한다.</summary>
+    procedure SetPrivateKeyFile(const APKeyFile: string);
+    /// <summary>바인드 주소를 돌려준다.</summary>
+    function  GetAddr: string;
+    /// <summary>바인드 주소를 설정한다.</summary>
+    procedure SetAddr(const Value: string);
+    /// <summary>listen 포트를 돌려준다.</summary>
+    function  GetPort: Word;
+    /// <summary>listen 포트를 설정한다.</summary>
+    procedure SetPort(const Value: Word);
+    /// <summary>서버 실행 여부를 돌려준다.</summary>
+    function  GetActive: Boolean;
+    /// <summary>서버를 시작하거나 정지한다.</summary>
+    procedure SetActive(const Value: Boolean);
+    /// <summary>하트비트 옵션을 돌려준다.</summary>
+    function  GetHeartbeat: THeartbeatOptions;
+    /// <summary>접근 제어 목록을 돌려준다.</summary>
+    function  GetAcl: TIpAcl;
+    /// <summary>연결 시간 초과 이벤트를 돌려준다.</summary>
+    function  GetOnConnectionTimeout: TConnTimeoutEvent;
+    /// <summary>연결 시간 초과 이벤트를 설정한다.</summary>
+    procedure SetOnConnectionTimeout(const AValue: TConnTimeoutEvent);
+    /// <summary>연결 거부 이벤트를 돌려준다.</summary>
+    function  GetOnConnectionRejected: TConnRejectedEvent;
+    /// <summary>연결 거부 이벤트를 설정한다.</summary>
+    procedure SetOnConnectionRejected(const AValue: TConnRejectedEvent);
+    /// <summary>지정한 주소와 포트에서 listen 하고 서버 객체를 돌려준다.</summary>
+    function  Listen(const AAddr: string; const APort: Word): IServer; overload;
+    /// <summary>서버를 시작한다. <c>ACallback</c> 으로 시작 결과를 받을 수 있다.</summary>
+    procedure Start(const ACallback: TListenCallback = nil);
+    /// <summary>서버를 정지한다.</summary>
     procedure Stop;
-    /// <summary>진행 중인 요청을 ATimeoutMs 밀리초까지 기다린 뒤 서버를 멈춘다.</summary>
-    function StopGraceful(ATimeoutMs: Integer = 5000): Boolean;
-    /// <summary>서버가 실행 중이면 True.</summary>
-    function IsRunning: Boolean;
-    /// <summary>마지막 오류 메시지. 없으면 빈 문자열.</summary>
-    function GetLastError: string;
 
-    { Error Handler }
-    /// <summary>라우트 핸들러가 예외를 던지면 호출된다. 없으면 500 응답을 보낸다.</summary>
-    property OnError: TErrorHandler read FOnError write FOnError;
-    /// <summary>생성할 때 지정한 포트 번호.</summary>
-    property Port: Integer read FPort;
-    /// <summary>SCHS_* 함수에 넘기는 내부 서버 핸들.</summary>
-    property Handle: Integer read FHandle;
+    /// <summary>SSL 사용 여부(읽기 전용).</summary>
+    property Ssl: Boolean read GetSsl;
+    /// <summary>바인드 주소.</summary>
+    property Addr: string read GetAddr write SetAddr;
+    /// <summary>listen 포트.</summary>
+    property Port: Word read GetPort write SetPort;
+    /// <summary>서버 실행 여부. 쓰면 시작하거나 정지한다.</summary>
+    property Active: Boolean read GetActive write SetActive;
+    /// <summary>하트비트 옵션(읽기 전용).</summary>
+    property Heartbeat: THeartbeatOptions read GetHeartbeat;
+    /// <summary>접근 제어 목록(읽기 전용).</summary>
+    property Acl: TIpAcl read GetAcl;
+    /// <summary>연결 시간 초과 이벤트.</summary>
+    property OnConnectionTimeout: TConnTimeoutEvent read GetOnConnectionTimeout write SetOnConnectionTimeout;
+    /// <summary>연결 거부 이벤트.</summary>
+    property OnConnectionRejected: TConnRejectedEvent read GetOnConnectionRejected write SetOnConnectionRejected;
+
+    /// <summary>세션 관리 인터페이스를 돌려준다.</summary>
+    function GetSessions: ISessions;
+    /// <summary>세션 ID 쿠키 이름을 돌려준다.</summary>
+    function GetSessionIDCookieName: string;
+    /// <summary>세션 관리 인터페이스를 설정한다.</summary>
+    procedure SetSessions(const Value: ISessions);
+    /// <summary>세션 ID 쿠키 이름을 설정한다.</summary>
+    procedure SetSessionIDCookieName(const Value: string);
+
+    /// <summary>
+    ///   라우터 객체를 생성합니다
+    /// </summary>
+    /// <param name="AMethod">
+    ///   요청 방식
+    /// </param>
+    /// <param name="APath">
+    ///   요청 경로
+    /// </param>
+    /// <param name="ARouterProc">
+    ///   라우터 익명 함수
+    /// </param>
+    function CreateRouter(const AMethod, APath: string; const ARouterProc: THttpRouterProc): IHttpRouter;
+
+    /// <summary>
+    ///   미들웨어를 등록합니다
+    /// </summary>
+    /// <param name="AMethod">
+    ///   요청 방식
+    /// </param>
+    /// <param name="APath">
+    ///   요청 경로
+    /// </param>
+    /// <param name="AMiddlewareProc">
+    ///   미들웨어 처리 익명 함수. 처리 함수 실행이 끝난 뒤 AHandled=False이면 이후 매칭되는 미들웨어 및 라우터가 계속 실행되고,
+    ///   그렇지 않으면 이후 매칭되는 미들웨어 및 라우터는 실행되지 않습니다
+    /// </param>
+    /// <remarks>
+    ///   <list type="bullet">
+    ///     <item>
+    ///       미들웨어는 등록된 순서대로 엄격하게 호출됩니다
+    ///     </item>
+    ///     <item>
+    ///       미들웨어는 라우터보다 먼저 실행됩니다
+    ///     </item>
+    ///   </list>
+    /// </remarks>
+    function Use(const AMethod, APath: string; const AMiddlewareProc: THttpRouterProc): IHttpServer; overload;
+
+    /// <summary>
+    ///   미들웨어를 등록합니다
+    /// </summary>
+    /// <param name="APath">
+    ///   요청 경로
+    /// </param>
+    /// <param name="AMiddlewareProc">
+    ///   미들웨어 처리 익명 함수. 처리 함수 실행이 끝난 뒤 AHandled=False이면 이후 매칭되는 미들웨어 및 라우터가 계속 실행되고,
+    ///   그렇지 않으면 이후 매칭되는 미들웨어 및 라우터는 실행되지 않습니다
+    /// </param>
+    /// <remarks>
+    ///   <list type="bullet">
+    ///     <item>
+    ///       미들웨어는 등록된 순서대로 엄격하게 호출됩니다
+    ///     </item>
+    ///     <item>
+    ///       미들웨어는 라우터보다 먼저 실행됩니다
+    ///     </item>
+    ///   </list>
+    /// </remarks>
+    function Use(const APath: string; const AMiddlewareProc: THttpRouterProc): IHttpServer; overload;
+
+    /// <summary>
+    ///   미들웨어를 등록합니다
+    /// </summary>
+    /// <param name="AMiddlewareProc">
+    ///   미들웨어 처리 익명 함수. 처리 함수 실행이 끝난 뒤 AHandled=False이면 이후 매칭되는 미들웨어 및 라우터가 계속 실행되고,
+    ///   그렇지 않으면 이후 매칭되는 미들웨어 및 라우터는 실행되지 않습니다
+    /// </param>
+    /// <remarks>
+    ///   <list type="bullet">
+    ///     <item>
+    ///       미들웨어는 등록된 순서대로 엄격하게 호출됩니다
+    ///     </item>
+    ///     <item>
+    ///       미들웨어는 라우터보다 먼저 실행됩니다
+    ///     </item>
+    ///   </list>
+    /// </remarks>
+    function Use(const AMiddlewareProc: THttpRouterProc): IHttpServer; overload;
+
+    /// <summary>
+    ///   라우터(요청 처리 함수)를 등록합니다
+    /// </summary>
+    /// <param name="AMethod">
+    ///   요청 방식, GET/POST/PUT/DELETE 등, 정규식 지원, *는 모든 요청 방식을 처리함을 의미합니다
+    /// </param>
+    /// <param name="APath">
+    ///   요청 경로, 정규식 지원, *는 모든 요청 경로를 처리함을 의미합니다,<br />예:
+    ///   /path/:param1/:param2(\d+)|/path/:param
+    /// </param>
+    /// <param name="ARouterProc">
+    ///   라우터 처리 익명 함수
+    /// </param>
+    /// <remarks>
+    ///   <list type="bullet">
+    ///     <item>
+    ///       라우터는 등록된 순서대로 엄격하게 호출됩니다. 따라서 AMethod=*,
+    ///       APath=*인 라우터를 등록한 이후에 등록된 다른 라우터는 호출되지 않습니다. 그러므로 "* 라우터"는 맨 마지막에 등록하기를 강력히 권장합니다.
+    ///     </item>
+    ///     <item>
+    ///       라우터에서의 정규식 사용법은 node.js express와 동일합니다
+    ///     </item>
+    ///   </list>
+    /// </remarks>
+    function Route(const AMethod, APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
+
+    /// <summary>
+    ///   GET 라우터(요청 처리 함수)를 등록합니다
+    /// </summary>
+    /// <param name="APath">
+    ///   요청 경로, 정규식 지원, *는 모든 요청 경로를 처리함을 의미합니다,<br />예:
+    ///   /path/:param1/:param2(\d+)|/path/:param
+    /// </param>
+    /// <param name="ARouterProc">
+    ///   라우터 처리 익명 함수
+    /// </param>
+    /// <remarks>
+    ///   <list type="bullet">
+    ///     <item>
+    ///       라우터는 등록된 순서대로 엄격하게 호출됩니다. 따라서 AMethod=*,
+    ///       APath=*인 라우터를 등록한 이후에 등록된 다른 라우터는 호출되지 않습니다. 그러므로 "* 라우터"는 맨 마지막에 등록하기를 강력히 권장합니다.
+    ///     </item>
+    ///     <item>
+    ///       라우터에서의 정규식 사용법은 node.js express와 동일합니다
+    ///     </item>
+    ///   </list>
+    /// </remarks>
+    function Get(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
+
+    /// <summary>
+    ///   PUT 라우터(요청 처리 함수)를 등록합니다
+    /// </summary>
+    /// <param name="APath">
+    ///   요청 경로, 정규식 지원, *는 모든 요청 경로를 처리함을 의미합니다,<br />예:
+    ///   /path/:param1/:param2(\d+)|/path/:param
+    /// </param>
+    /// <param name="ARouterProc">
+    ///   라우터 처리 익명 함수
+    /// </param>
+    /// <remarks>
+    ///   <list type="bullet">
+    ///     <item>
+    ///       라우터는 등록된 순서대로 엄격하게 호출됩니다. 따라서 AMethod=*,
+    ///       APath=*인 라우터를 등록한 이후에 등록된 다른 라우터는 호출되지 않습니다. 그러므로 "* 라우터"는 맨 마지막에 등록하기를 강력히 권장합니다.
+    ///     </item>
+    ///     <item>
+    ///       라우터에서의 정규식 사용법은 node.js express와 동일합니다
+    ///     </item>
+    ///   </list>
+    /// </remarks>
+    function Put(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
+
+    /// <summary>
+    ///   POST 라우터(요청 처리 함수)를 등록합니다
+    /// </summary>
+    /// <param name="APath">
+    ///   요청 경로, 정규식 지원, *는 모든 요청 경로를 처리함을 의미합니다,<br />예:
+    ///   /path/:param1/:param2(\d+)|/path/:param
+    /// </param>
+    /// <param name="ARouterProc">
+    ///   라우터 처리 익명 함수
+    /// </param>
+    /// <remarks>
+    ///   <list type="bullet">
+    ///     <item>
+    ///       라우터는 등록된 순서대로 엄격하게 호출됩니다. 따라서 AMethod=*,
+    ///       APath=*인 라우터를 등록한 이후에 등록된 다른 라우터는 호출되지 않습니다. 그러므로 "* 라우터"는 맨 마지막에 등록하기를 강력히 권장합니다.
+    ///     </item>
+    ///     <item>
+    ///       라우터에서의 정규식 사용법은 node.js express와 동일합니다
+    ///     </item>
+    ///   </list>
+    /// </remarks>
+    function Post(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
+
+    /// <summary>
+    ///   DELETE 라우터(요청 처리 함수)를 등록합니다
+    /// </summary>
+    /// <param name="APath">
+    ///   요청 경로, 정규식 지원, *는 모든 요청 경로를 처리함을 의미합니다,<br />예:
+    ///   /path/:param1/:param2(\d+)|/path/:param
+    /// </param>
+    /// <param name="ARouterProc">
+    ///   라우터 처리 익명 함수
+    /// </param>
+    /// <remarks>
+    ///   <list type="bullet">
+    ///     <item>
+    ///       라우터는 등록된 순서대로 엄격하게 호출됩니다. 따라서 AMethod=*,
+    ///       APath=*인 라우터를 등록한 이후에 등록된 다른 라우터는 호출되지 않습니다. 그러므로 "* 라우터"는 맨 마지막에 등록하기를 강력히 권장합니다.
+    ///     </item>
+    ///     <item>
+    ///       라우터에서의 정규식 사용법은 node.js express와 동일합니다
+    ///     </item>
+    ///   </list>
+    /// </remarks>
+    function Delete(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
+
+    /// <summary>
+    ///   모든 요청 방식 라우터(요청 처리 함수)를 등록합니다
+    /// </summary>
+    /// <param name="APath">
+    ///   요청 경로, 정규식 지원, *는 모든 요청 경로를 처리함을 의미합니다,<br />예:
+    ///   /path/:param1/:param2(\d+)|/path/:param
+    /// </param>
+    /// <param name="ARouterProc">
+    ///   라우터 처리 익명 함수
+    /// </param>
+    /// <remarks>
+    ///   <list type="bullet">
+    ///     <item>
+    ///       라우터는 등록된 순서대로 엄격하게 호출됩니다. 따라서 AMethod=*,
+    ///       APath=*인 라우터를 등록한 이후에 등록된 다른 라우터는 호출되지 않습니다. 그러므로 "* 라우터"는 맨 마지막에 등록하기를 강력히 권장합니다.
+    ///     </item>
+    ///     <item>
+    ///       라우터에서의 정규식 사용법은 node.js express와 동일합니다
+    ///     </item>
+    ///   </list>
+    /// </remarks>
+    function All(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
+
+    /// <summary>
+    ///   정적 파일 라우터를 등록합니다
+    /// </summary>
+    /// <param name="APath">
+    ///   요청 경로
+    /// </param>
+    /// <param name="ALocalStaticDir">
+    ///   정적 파일 디렉터리. 이 디렉터리 및 하위 디렉터리의 파일이 모두 정적 파일로 반환됩니다
+    /// </param>
+    function &Static(const APath, ALocalStaticDir: string): IHttpServer;
+
+    /// <summary>
+    ///   기본 인덱스 파일을 포함하는 정적 파일 라우터를 등록합니다
+    /// </summary>
+    /// <param name="APath">
+    ///   요청 경로
+    /// </param>
+    /// <param name="ALocalDir">
+    ///   기본 인덱스 파일을 포함하는 로컬 디렉터리
+    /// </param>
+    /// <param name="ADefIndexFiles">
+    ///   기본 인덱스 파일. 순서대로 선택하며, 먼저 찾은 파일을 사용합니다
+    /// </param>
+    function Index(const APath, ALocalDir: string; const ADefIndexFiles: TArray<string>): IHttpServer;
+
+    /// <summary>라우터 컬렉션을 돌려준다.</summary>
+    function GetRouters: THttpRouteList;
+    /// <summary>미들웨어 컬렉션을 돌려준다.</summary>
+    function GetMiddlewares: THttpRouteList;
+
+    /// <summary>이 경로에 등록된 메서드를 <c>Allow</c> 헤더 꼴로 모은다.</summary>
+    /// <param name="ARequest">경로를 볼 요청.</param>
+    /// <returns>예: <c>GET, HEAD, OPTIONS</c>. 경로 자체가 없으면 빈 문자열.</returns>
+    /// <remarks>
+    ///   주의: <b>매칭되지 않은 요청에 405 를 내려는 앱이 쓴다.</b> <c>OnRequest</c> 훅은
+    ///   디스패처의 기본 응답보다 <b>먼저</b> 불리므로, 거기서 자기 형식(problem+json 등)으로
+    ///   답하려면 «경로는 있는데 메서드만 다른가»를 스스로 물어볼 수단이 필요하다.
+    ///   주의: <b>바깥에서 이 판정을 흉내 내면 안 된다</b> — <c>:param</c>·정규식 경로가 섞여
+    ///   있어 재구현은 실제 라우팅과 조용히 어긋난다.
+    /// </remarks>
+    function AllowedMethods(const ARequest: IHttpRequest): string;
+
+    // 라우터/미들웨어의 삭제·일괄변경·스냅샷 등 관리 연산은 자체완결 컬렉션
+    // (THttpRouteList: Add/Remove/Clear/Snapshot/Update)에 있다. 서버는 등록 슈가
+    // (Get/Post/Route/Use 등)만 제공하고, 그 외 관리는 Routers/Middlewares 로 위임한다.
+    //   예) Server.Routers.Remove(m, p) / Server.Routers.Clear / Server.Middlewares.Update(...)
+
+    // 코어 프로퍼티(StoragePath/AutoDeleteFiles/MaxHeaderSize/MaxPostDataSize/
+    // Compressible/MinCompressSize/OnRequest*)는 IHttpServerCore 에서 상속
+
+    /// <summary>
+    ///   라우터 컬렉션(자체완결: Add/Remove/Clear/Snapshot/Update). 서버가 소유하므로 Free 금지.
+    /// </summary>
+    /// <remarks>등록은 Get/Post/Route 등 슈가를 권장. 삭제/일괄변경/스냅샷은 이 컬렉션으로.</remarks>
+    property Routers: THttpRouteList read GetRouters;
+
+    /// <summary>
+    ///   미들웨어 컬렉션(자체완결). 서버가 소유하므로 Free 금지.
+    /// </summary>
+    /// <remarks>등록은 Use 슈가를 권장. 삭제/일괄변경/스냅샷은 이 컬렉션으로.</remarks>
+    property Middlewares: THttpRouteList read GetMiddlewares;
+
+    /// <summary>
+    ///   Sessions 인터페이스 객체
+    /// </summary>
+    /// <remarks>
+    ///   이를 통해 모든 Session을 관리하며, 설정하지 않으면 Session 기능이 활성화되지 않습니다
+    /// </remarks>
+    property Sessions: ISessions read GetSessions write SetSessions;
+
+    /// <summary>
+    ///   <para>
+    ///     SessionID가 Cookie에 저장될 때의 이름
+    ///   </para>
+    /// </summary>
+    /// <remarks>
+    ///   비어 있게 설정하면 Session 기능이 활성화되지 않습니다
+    /// </remarks>
+    property SessionIDCookieName: string read GetSessionIDCookieName write SetSessionIDCookieName;
+  end;
+
+  /// <summary>경로 패턴을 세그먼트 매처 또는 정규식으로 컴파일해 요청과 맞춰 보는 라우터.</summary>
+  THttpRouter = class(TInterfacedObject, IHttpRouter)
+  private type
+    TSegKind = (skLiteral, skParam, skCatchAll);
+    TSeg = record
+      Kind: TSegKind;
+      Text: string;   // 리터럴 값 또는 파라미터 이름
+    end;
+  private
+    FMethod, FPath: string;
+    FRouterProc: THttpRouterProc;
+    FMethodPattern, FPathPattern: string;
+    FPathParamKeys: TArray<string>;
+    FMethodRegEx, FPathRegEx: IRegEx;
+    FRegExLock: ILockable;
+    // 무락 세그먼트 매처(정규식 제약 없는 :param/catch-all 경로). 불가하면 정규식 폴백.
+    FFastSegs: TArray<TSeg>;
+    FFastPlan: Boolean;
+    FFastCatchAll: Boolean;
+
+    function MakeMethodPattern(const AMethod: string): string;
+    function MakePathPattern(const APath: string; var AKeys: TArray<string>): string;
+    function BuildFastPlan: Boolean;
+    function MatchFastPath(const ARequest: IHttpRequest): Boolean;
+    /// <summary>경로 매칭 본체. <c>Params</c> 를 지우지 않는다(호출자가 정한다).</summary>
+    function DoMatchPath(const ARequest: IHttpRequest): Boolean;
+    procedure RemakePattern;
+
+    function GetMethod: string;
+    function GetPath: string;
+  public
+    constructor Create(const AMethod, APath: string; const ARouterProc: THttpRouterProc);
+
+    /// <summary>메서드와 경로가 모두 맞는지 본다. 맞으면 경로 매개변수를 <c>ARequest.Params</c> 에 채운다.</summary>
+    function IsMatch(const ARequest: IHttpRequest): Boolean;
+    /// <summary>경로만 맞는지 본다(메서드는 보지 않는다).</summary>
+    /// <remarks>
+    ///   <c>ARequest.Params</c> 를 비운 뒤 채우므로 응답을 만들지 않는 조회에만 쓴다.
+    /// </remarks>
+    function IsMatchPath(const ARequest: IHttpRequest): Boolean;
+    /// <summary>라우터 익명 함수를 호출한다.</summary>
+    procedure Execute(const ARequest: IHttpRequest; const AResponse: IHttpResponse; var AHandled: Boolean);
+  end;
+
+  /// <summary>
+  ///   트랜스포트 무관 디스패치 호스트. 라우터/미들웨어/세션을 보유하고
+  ///   완성된 요청/응답 쌍을 받아 디스패치한다(세션→미들웨어→라우터→OnRequest→404).
+  ///   IOCP·http.sys 서버가 공유한다.
+  /// </summary>
+  THttpDispatcher = class
+  private
+    FRouters: THttpRouterList;
+    FMiddlewares: THttpMiddlewareList;
+    FSessions: ISessions;
+    FSessionIDCookieName: string;
+
+    procedure ApplySession(const ARequest: IHttpRequest; const AResponse: IHttpResponse);
+    function  RunMiddlewares(const ARequest: IHttpRequest; const AResponse: IHttpResponse): Boolean;
+    function  RunRouters(const ARequest: IHttpRequest; const AResponse: IHttpResponse): Boolean;
+    function  RegisterMiddleware(const AMethod, APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+    function  RegisterRouter(const AMethod, APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+
+    /// <summary>이 경로에 등록된 메서드를 <c>Allow</c> 헤더 꼴로 모은다.</summary>
+    /// <param name="ARequest">경로를 볼 요청.</param>
+    /// <returns>예: <c>GET, HEAD, OPTIONS</c>. 경로 자체가 없으면 빈 문자열.</returns>
+    /// <remarks>
+    ///   주의: <c>*</c> 나 정규식으로 등록된 라우터의 메서드는 <b>빼고</b> 센다 — <c>Allow</c> 에
+    ///   <c>*</c> 를 적을 수는 없고, 정규식을 풀어 쓸 수도 없다. <c>'GET|HEAD'</c> 처럼
+    ///   <b>대안 나열</b>인 경우만 갈라서 담는다(우리가 실제로 쓰는 형태다).
+    ///   주의: <c>OPTIONS</c> 는 아래에서 우리가 직접 답하므로 목록에 늘 넣는다.
+    /// </remarks>
+    function  AllowedMethods(const ARequest: IHttpRequest): string;
+
+    /// <summary>아무 라우터도 매칭되지 않았을 때의 응답을 만든다.</summary>
+    /// <param name="ARequest">요청.</param>
+    /// <param name="AResponse">응답.</param>
+    /// <remarks>
+    ///   주의: <b>경로가 있고 메서드만 다르면 404 가 아니라 405 다</b>(RFC 9110 §15.5.6).
+    ///   404 를 주면 클라이언트는 «오타를 냈나»를 «메서드를 잘못 썼다»와 구별하지 못한다.
+    ///   규격은 405 에 <c>Allow</c> 를 <b>반드시 붙이라</b>고 정한다 — 그것이 없으면 405 는
+    ///   "틀렸다"만 말하고 "무엇이 맞는지"는 말하지 않는 답이 된다.
+    ///   주의: <c>OPTIONS</c> 는 여기서 <c>204 + Allow</c> 로 답한다(§9.3.7). 라우터를 따로
+    ///   등록하지 않아도 되는 편이 낫다 — 경로마다 손으로 붙이면 반드시 빠지는 곳이 생긴다.
+    /// </remarks>
+    procedure SendNotMatched(const ARequest: IHttpRequest; const AResponse: IHttpResponse);
+  public
+    constructor Create;
+    destructor Destroy; override;
+
+    /// <summary>완성된 요청/응답을 디스패치한다. ACore 는 OnRequest 폴백/예외 통지/코어 설정에 사용.</summary>
+    procedure Dispatch(const ARequest: IHttpRequest; const AResponse: IHttpResponse; const ACore: IHttpServerCore); reintroduce;
+
+    /// <summary>라우터 객체를 만든다. 등록하지는 않는다.</summary>
+    function CreateRouter(const AMethod, APath: string; const AProc: THttpRouterProc): IHttpRouter;
+    /// <summary>지정한 메서드와 경로에 라우터를 등록한다.</summary>
+    function Route(const AMethod, APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+    /// <summary>GET 라우터를 등록한다.</summary>
+    function Get(const APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+    /// <summary>POST 라우터를 등록한다.</summary>
+    function Post(const APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+    /// <summary>PUT 라우터를 등록한다.</summary>
+    function Put(const APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+    /// <summary>DELETE 라우터를 등록한다.</summary>
+    function Delete(const APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+    /// <summary>모든 메서드(<c>*</c>)에 대한 라우터를 등록한다.</summary>
+    function All(const APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+    /// <summary>지정한 메서드와 경로에 미들웨어를 등록한다.</summary>
+    function Use(const AMethod, APath: string; const AProc: THttpRouterProc): THttpDispatcher; overload;
+    /// <summary>모든 메서드의 지정 경로에 미들웨어를 등록한다.</summary>
+    function Use(const APath: string; const AProc: THttpRouterProc): THttpDispatcher; overload;
+    /// <summary>모든 요청에 대한 미들웨어를 등록한다.</summary>
+    function Use(const AProc: THttpRouterProc): THttpDispatcher; overload;
+    function &Static(const APath, ALocalStaticDir: string): THttpDispatcher;
+    /// <summary>지정 경로 아래에서 로컬 디렉터리의 기본 인덱스 파일을 서빙하는 미들웨어를 등록한다.</summary>
+    function Index(const APath, ALocalDir: string; const ADefIndexFiles: TArray<string>): THttpDispatcher;
+
+    /// <summary>라우터 컬렉션.</summary>
+    property Routers: THttpRouterList read FRouters;
+    /// <summary>미들웨어 컬렉션.</summary>
+    property Middlewares: THttpMiddlewareList read FMiddlewares;
+    /// <summary>세션 관리 인터페이스.</summary>
+    property Sessions: ISessions read FSessions write FSessions;
+    /// <summary>세션 ID 쿠키 이름.</summary>
+    property SessionIDCookieName: string read FSessionIDCookieName write FSessionIDCookieName;
+  end;
+
+  // 풀 기능 HTTP 서버: 린 코어 + 라우팅 + 미들웨어 + 정적파일 + 세션 (편의 슈퍼셋).
+  /// <summary>풀 기능 HTTP 서버. 라우팅·미들웨어·정적 파일·세션은 디스패처에 위임한다.</summary>
+  THttpServer = class(THttpServerBase, IHttpServer)
+  private
+    FDispatcher: THttpDispatcher;
+  protected
+    function GetSessions: ISessions;
+    function GetSessionIDCookieName: string;
+    procedure SetSessions(const Value: ISessions);
+    procedure SetSessionIDCookieName(const Value: string);
+  protected
+    function  CreateRouter(const AMethod, APath: string; const ARouterProc: THttpRouterProc): IHttpRouter; virtual;
+
+    procedure DoOnRequest(const AConnection: IHttpConnection); override;
+  public
+    constructor Create(const AIoThreads: Integer; const ASsl: Boolean); override;
+    destructor Destroy; override;
+
+    /// <summary>모든 메서드(<c>*</c>)에 대한 라우터를 등록한다.</summary>
+    function  All(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
+    /// <summary>DELETE 라우터를 등록한다.</summary>
+    function  Delete(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
+    /// <summary>GET 라우터를 등록한다.</summary>
+    function  Get(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
+    /// <summary>POST 라우터를 등록한다.</summary>
+    function  Post(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
+    /// <summary>PUT 라우터를 등록한다.</summary>
+    function  Put(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
+    /// <summary>지정한 메서드와 경로에 라우터를 등록한다.</summary>
+    function  Route(const AMethod, APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
+    /// <summary>지정한 메서드와 경로에 미들웨어를 등록한다.</summary>
+    function  Use(const AMethod, APath: string; const AMiddlewareProc: THttpRouterProc): IHttpServer; overload;
+    /// <summary>모든 메서드의 지정 경로에 미들웨어를 등록한다.</summary>
+    function  Use(const APath: string; const AMiddlewareProc: THttpRouterProc): IHttpServer; overload;
+    /// <summary>모든 요청에 대한 미들웨어를 등록한다.</summary>
+    function  Use(const AMiddlewareProc: THttpRouterProc): IHttpServer; overload;
+    function  &Static(const APath, ALocalStaticDir: string): IHttpServer;
+    /// <summary>지정 경로 아래에서 로컬 디렉터리의 기본 인덱스 파일을 서빙한다.</summary>
+    function  Index(const APath, ALocalDir: string; const ADefIndexFiles: TArray<string>): IHttpServer;
+    /// <summary>라우터 컬렉션을 돌려준다.</summary>
+    function  GetRouters: THttpRouteList;
+    /// <summary>미들웨어 컬렉션을 돌려준다.</summary>
+    function  GetMiddlewares: THttpRouteList;
+    /// <summary>경로에 등록된 메서드를 <c>Allow</c> 헤더 꼴로 모은다. 디스패처에 위임한다.</summary>
+    function  AllowedMethods(const ARequest: IHttpRequest): string;
+
+    // 코어 프로퍼티(StoragePath/MaxHeaderSize/Compressible/OnRequest* 등)는 THttpServerBase 에서 상속
+    /// <summary>라우터 컬렉션.</summary>
+    property Routers: THttpRouteList read GetRouters;
+    /// <summary>미들웨어 컬렉션.</summary>
+    property Middlewares: THttpRouteList read GetMiddlewares;
+    /// <summary>세션 관리 인터페이스.</summary>
+    property Sessions: ISessions read GetSessions write SetSessions;
+    /// <summary>세션 ID 쿠키 이름.</summary>
+    property SessionIDCookieName: string read GetSessionIDCookieName write SetSessionIDCookieName;
   end;
 
 implementation
 
-{$REGION 'uses'}
 uses
-  Winapi.Windows,   { GetProcAddress — 낡은 DLL 에 새 함수가 있는지 먼저 본다 }
-  System.DllLoader,
-  System.Utils;
-{$ENDREGION}
+  {$IFDEF MSWINDOWS}
+  Winapi.Windows,
+  {$ENDIF}
+  System.Utils,
+  Net.HttpRouter;
 
-{ TStringMap }
 
-{$REGION 'TStringMap'}
-function TStringMap.Get(const AKey: string; const ADefault: string): string;
+{ THttpRouter }
+
+constructor THttpRouter.Create(const AMethod, APath: string; const ARouterProc: THttpRouterProc);
 begin
-  if not TryGetValue(AKey, Result) then
-    Result := ADefault;
+  FMethod := AMethod;
+  FPath := APath;
+  FRouterProc := ARouterProc;
+
+  FMethodRegEx := TRegExExt.Create;
+  FMethodRegEx.Options := [roIgnoreCase];
+
+  FPathRegEx := TRegExExt.Create;
+  FPathRegEx.Options := [roIgnoreCase];
+
+  FRegExLock := TSafeObject.Create;
+
+  RemakePattern;
 end;
 
-{ THttpRequest helpers }
-
-{$ENDREGION}
-
-{$REGION 'THttpRequest'}
-function THttpRequest.Header(const AName: string): string;
-begin
-  Result := '';
-  var LLines := Headers.Split([#13#10]);
-  var LSearch := AName.ToLower + ':';
-  for var LLine in LLines do
-  begin
-    if LLine.ToLower.StartsWith(LSearch) then
-      Exit(LLine.Substring(Length(LSearch)).Trim);
-  end;
-end;
-
-{ 이 DLL 에 <c>SCHS_GetRemoteAddr</c> 가 있는지. 주의: 한 번만 묻고 기억한다.
-
-  주의: <b>있는지 <u>먼저</u> 확인해야 한다.</b> <c>delayed</c> 임포트가 실패하면 델파이가
-    <b>SEH</b>(<c>0xC06D007F</c>)를 던지는데, 그것은 <c>Exception</c> 후손이 아니라
-    <c>except on Exception do</c> 를 <b>그냥 통과해 프로세스를 죽인다</b>.
-    잡으려 하지 말고 부르기 전에 본다(<c>lumiuia</c> 로 이미 겪은 함정이다).
-  주의: <b>낡은 DLL 에는 이 함수가 없다</b> — 그런 DLL 을 쓰는 컴퓨터가 있다. }
+function THttpRouter.MakeMethodPattern(const AMethod: string): string;
 var
-  { 0 = 아직 안 봤다 · 1 = 있다 · 2 = 없다.
-    주의: <b>여러 스레드가 동시에 재도 안전하다</b> — 답이 늘 같으므로 두 번 물어도 무해하다. }
-  GRemoteAddrProbe: Integer = 0;
+  LPattern: string;
+begin
+  LPattern := AMethod;
 
-{ 이 DLL 에 <c>SCHS_GetRequestBody</c> 가 있는지. SCHttpHasRemoteAddr 와 같은 이유·같은 방식.
-  주의: <b>낡은 DLL 에는 없다</b> — 그때는 없는 채로 조용히 지나가야 한다. }
+  // 와일드카드 *를 정규식으로 변환
+  LPattern := TRegExExt.Replace(LPattern, '(?<!\.)\*', '.*');
+
+  if not LPattern.StartsWith('^', True) then
+    LPattern := '^' + LPattern;
+  if not LPattern.EndsWith('$') then
+    LPattern := LPattern + '$';
+
+  Result := LPattern;
+end;
+
+function THttpRouter.MakePathPattern(const APath: string;
+  var AKeys: TArray<string>): string;
 var
-  GRequestBodyProbe: Integer = 0;
-
-function SCHttpHasRequestBody: Boolean;
+  LPattern: string;
+  LKeys: TArray<string>;
 begin
-  if GRequestBodyProbe = 0 then
-  begin
-    var LLib := GetModuleHandle(SCHttpServerDll);
-    if LLib = 0 then
-    begin
-      LLib := TDllLoader.Load(SCHttpServerDll);
-    end;
+  LKeys := [];
+  LPattern := APath;
 
-    if (LLib <> 0) and Assigned(GetProcAddress(LLib, 'SCHS_GetRequestBody')) then
-    begin
-      GRequestBodyProbe := 1;
-    end
-    else
-    begin
-      GRequestBodyProbe := 2;
-    end;
-  end;
+  LPattern := '(?:' + LPattern + ')';
 
-  Result := GRequestBodyProbe = 1;
+  // /( 를 /(?: 로 치환
+  LPattern := TRegExExt.Replace(LPattern, '\/\(', '/(?:');
+
+  // /. 를 \/\. 로 치환
+  LPattern := TRegExExt.Replace(LPattern, '([\/\.])', '\\$1');
+
+  // :keyname 형태의 매개변수 이름을 추출
+  // 매개변수 뒤에 정규식 한정자를 추가할 수 있습니다 :number(\d+), :word(\w+)
+  LPattern := TRegExExt.Replace(LPattern, ':(\w+)(\(.*?\))?',
+    function(const AMatch: TMatch): string
+    var
+      LKey, LCapture: string;
+    begin
+      if not AMatch.Success then Exit('');
+
+      if (AMatch.Groups.Count > 1) then
+        LKey := AMatch.Groups[1].Value
+      else
+        LKey := '';
+      if (AMatch.Groups.Count > 2) then
+        LCapture := AMatch.Groups[2].Value
+      else
+        LCapture := '';
+
+      if (LCapture = '') then
+        LCapture := '[^\/\?]+';
+      Result := '(?P<' + LKey + '>' + LCapture + ')';
+
+      LKeys := LKeys + [LKey];
+    end);
+
+  // 와일드카드 *를 정규식으로 변환
+  LPattern := TRegExExt.Replace(LPattern, '(?<!\.)\*', '.*');
+
+  if not LPattern.StartsWith('^', True) then
+    LPattern := '^' + LPattern;
+
+  // 대상은 쿼리를 뗀 경로(ARequest.Path)다 — 후행 '/' 하나만 허용한다.
+  // 주의: 디코드된 PathAndParams 에 쿼리 꼬리를 허용하는 패턴을 맞추면, 쿼리에 '/' 가 있을 때
+  //   라우트가 404 가 되고 '/admin%3Fx'(디코드하면 '/admin?x')가 '/admin' 라우트에 걸린다 —
+  //   경로로 판정하는 ACL 과 라우터가 서로 다른 경로를 보게 된다.
+  if not LPattern.EndsWith('$') then
+    LPattern := LPattern + '\/?$';
+
+  AKeys := LKeys;
+  Result := LPattern;
 end;
 
-function SCHttpHasRemoteAddr: Boolean;
-begin
-  if GRemoteAddrProbe = 0 then
+function THttpRouter.BuildFastPlan: Boolean;
+// FPath 를 무락 세그먼트 플랜으로 변환. 정규식 제약(:id(\d+)) 이나 중간 '*' 등이 있으면 False(정규식 폴백).
+  function IsIdentName(const S: string): Boolean;
   begin
-    var LLib := GetModuleHandle(SCHttpServerDll);
-    if LLib = 0 then
-    begin
-      LLib := TDllLoader.Load(SCHttpServerDll);
-    end;
-
-    if (LLib <> 0) and Assigned(GetProcAddress(LLib, 'SCHS_GetRemoteAddr')) then
-    begin
-      GRemoteAddrProbe := 1;
-    end
-    else
-    begin
-      GRemoteAddrProbe := 2;
-    end;
+    Result := (S <> '');
+    if Result then
+      for var C in S do
+        if not (CharInSet(C, ['A'..'Z', 'a'..'z', '0'..'9', '_'])) then Exit(False);
   end;
 
-  Result := GRemoteAddrProbe = 1;
-end;
-
-function THttpRequest.RemoteAddr: string;
-begin
-  Result := '';
-
-  if not SCHttpHasRemoteAddr then
+  function HasRegexMeta(const S: string): Boolean;
   begin
-    Exit;
+    for var C in S do
+      if CharInSet(C, ['(', ')', '[', ']', '{', '}', '+', '?', '^', '$', '|', '\', '*', ':']) then
+        Exit(True);
+    Result := False;
   end;
-
-  { 주의: DLL 이 준 포인터는 <b>이 요청을 처리하는 동안만</b> 유효하다 — 곧바로 복사한다. }
-  var LText := SCHS_GetRemoteAddr(ReqId);
-  if LText = nil then
-  begin
-    Exit;
-  end;
-
-  Result := string(LText);
-end;
-
-function THttpRequest.Cookie(const AName: string): string;
-begin
-  Result := '';
-  var LCookieHeader := Header('Cookie');
-  if LCookieHeader = '' then
-  begin
-    Exit;
-  end;
-
-  var LPairs := LCookieHeader.Split([';']);
-  for var LPair in LPairs do
-  begin
-    var LTrimmed := LPair.Trim;
-    var LPos := LTrimmed.IndexOf('=');
-    if (LPos > 0) and (LTrimmed.Substring(0, LPos).Trim = AName) then
-      Exit(LTrimmed.Substring(LPos + 1).Trim);
-  end;
-end;
-
-function THttpRequest.QueryParam(const AName: string): string;
-begin
-  Result := '';
-  if Query = '' then
-  begin
-    Exit;
-  end;
-
-  var LPairs := Query.Split(['&']);
-  for var LPair in LPairs do
-  begin
-    var LPos := LPair.IndexOf('=');
-    if (LPos > 0) and (TNetEncoding.URL.Decode(LPair.Substring(0, LPos)) = AName) then
-      Exit(TNetEncoding.URL.Decode(LPair.Substring(LPos + 1)));
-  end;
-end;
-
-function THttpRequest.ContentType: string;
-begin
-  Result := Header('Content-Type');
-end;
-
-function THttpRequest.BodyAsJson: TJsonObject;
-begin
-  if Body.Trim = '' then
-    Result := TJsonObject.Create
-  else
-    Result := TJsonObject.Parse(Body) as TJsonObject;
-end;
-
-function THttpRequest.BodyBytes: TBytes;
-begin
-  Result := nil;
-
-  if not SCHttpHasRequestBody then
-  begin
-    Exit;
-  end;
-
-  var LLen := SCHS_GetRequestBody(ReqId, nil, 0);
-  if LLen <= 0 then
-  begin
-    Exit;
-  end;
-
-  SetLength(Result, LLen);
-
-  { 주의: 두 번 부르는 사이에 요청이 사라질 수 있다 — 두 번째 값을 믿고 자른다. }
-  var LGot := SCHS_GetRequestBody(ReqId, @Result[0], LLen);
-  if LGot <> LLen then
-  begin
-    SetLength(Result, 0);
-  end;
-end;
-
-{ 바이트 배열 안에서 부분열을 찾는다(1-based 아님 — 0 부터, 없으면 -1). }
-function SCBytesIndexOf(const AHay: TBytes; const ANeedle: TBytes; AFrom: Integer): Integer;
-begin
-  Result := -1;
-
-  if (Length(ANeedle) = 0) or (Length(AHay) < Length(ANeedle)) then
-  begin
-    Exit;
-  end;
-
-  for var I := AFrom to Length(AHay) - Length(ANeedle) do
-  begin
-    var LOk := True;
-
-    for var J := 0 to Length(ANeedle) - 1 do
-    begin
-      if AHay[I + J] <> ANeedle[J] then
-      begin
-        LOk := False;
-        Break;
-      end;
-    end;
-
-    if LOk then
-    begin
-      Exit(I);
-    end;
-  end;
-end;
-
-{ Content-Disposition 의 파라미터 하나를 꺼낸다.
-
-  주의: <b>따옴표가 없을 수 있다.</b> 브라우저는 RFC 7578 대로 늘 따옴표를 붙이지만, 다른
-  클라이언트는 그렇지 않다 — PowerShell 의 <c>Invoke-WebRequest -Form</c> 은
-  <c>name=file; filename=a.dat</c> 처럼 <b>맨값</b>으로 보낸다.
-  따옴표만 보는 파서는 그때 <b>파일 이름을 조용히 빈 문자열로</b> 만든다.
-
-  주의: <b>토큰 경계를 본다.</b> 그냥 <c>name=</c> 를 찾으면 <c>filename=</c> 안의 것을 먼저
-  집는다 — 파라미터 순서가 뒤바뀐 클라이언트에서 필드명 자리에 파일명이 들어간다.
-
-  주의: <c>filename*=UTF-8''%ED%95%9C</c>(RFC 5987)이 있으면 그쪽이 이긴다 — 비 ASCII 이름을
-  그렇게 보내는 클라이언트가 있다. }
-function SCDispositionParam(const ADisp, AName: string): string;
-
-  function Decode5987(const AValue: string): string;
-  begin
-    { charset'lang'pct-encoded — 마지막 작은따옴표 뒤가 값이다. }
-    var LAt := AValue.LastIndexOf('''');
-    if LAt < 0 then
-    begin
-      Exit(AValue);
-    end;
-
-    var LEnc := AValue.Substring(LAt + 1);
-    var LBytes: TBytes := [];
-    var I := 0;
-
-    while I < Length(LEnc) do
-    begin
-      if (LEnc[I + 1] = '%') and (I + 2 < Length(LEnc)) then
-      begin
-        var LHex := LEnc.Substring(I + 1, 2);
-        var LB := 0;
-        if TryStrToInt('$' + LHex, LB) then
-        begin
-          LBytes := LBytes + [Byte(LB)];
-          Inc(I, 3);
-
-          Continue;
-        end;
-      end;
-
-      LBytes := LBytes + TEncoding.UTF8.GetBytes(LEnc[I + 1]);
-      Inc(I);
-    end;
-
-    Result := TEncoding.UTF8.GetString(LBytes);
-  end;
-
-  function Find(const AKey: string): Integer;
-  begin
-    { 앞이 문자열 처음이거나 구분자(;·공백)여야 그 파라미터다. }
-    var LFrom := 0;
-
-    while True do
-    begin
-      Result := ADisp.IndexOf(AKey, LFrom);
-      if Result < 0 then
-      begin
-        Exit;
-      end;
-
-      if Result = 0 then
-      begin
-        Exit;
-      end;
-
-      var LPrev := ADisp.Chars[Result - 1];
-      if CharInSet(LPrev, [';', ' ', #9]) then
-      begin
-        Exit;
-      end;
-
-      LFrom := Result + 1;
-    end;
-  end;
-
-  function ValueAt(APos: Integer; AKeyLen: Integer): string;
-  begin
-    var LRest := ADisp.Substring(APos + AKeyLen);
-
-    if LRest.StartsWith('"') then
-    begin
-      LRest := LRest.Substring(1);
-      var LEnd := LRest.IndexOf('"');
-      if LEnd < 0 then
-      begin
-        Exit(LRest);
-      end;
-
-      Exit(LRest.Substring(0, LEnd));
-    end;
-
-    var LEnd := LRest.IndexOf(';');
-    if LEnd < 0 then
-    begin
-      Exit(LRest.Trim);
-    end;
-
-    Result := LRest.Substring(0, LEnd).Trim;
-  end;
-
-begin
-  Result := '';
-
-  { RFC 5987 확장이 있으면 그쪽이 이긴다. }
-  var LPos := Find(AName + '*=');
-  if LPos >= 0 then
-  begin
-    Exit(Decode5987(ValueAt(LPos, Length(AName) + 2)));
-  end;
-
-  LPos := Find(AName + '=');
-  if LPos >= 0 then
-  begin
-    Result := ValueAt(LPos, Length(AName) + 1);
-  end;
-end;
-
-function THttpRequest.ParseFilesBin: TArray<TUploadedBinFile>;
-begin
-  Result := [];
-
-  var LCT := ContentType;
-  if not LCT.Contains('multipart/form-data') then
-  begin
-    Exit;
-  end;
-
-  var LPos := LCT.IndexOf('boundary=');
-  if LPos < 0 then
-  begin
-    Exit;
-  end;
-
-  var LRaw := BodyBytes;
-  if Length(LRaw) = 0 then
-  begin
-    Exit;
-  end;
-
-  { 경계는 ASCII 다(RFC 2046) — 바이트로 바꿔 놓고 바이트만 다룬다. }
-  var LBoundary := TEncoding.ANSI.GetBytes('--' + LCT.Substring(LPos + 9).Trim([' ', '"']));
-  var LCrLf2 := TBytes.Create(13, 10, 13, 10);
-
-  var LAt := SCBytesIndexOf(LRaw, LBoundary, 0);
-  while LAt >= 0 do
-  begin
-    var LPartStart := LAt + Length(LBoundary);
-    var LNext := SCBytesIndexOf(LRaw, LBoundary, LPartStart);
-
-    var LPartEnd := LNext;
-    if LPartEnd < 0 then
-    begin
-      LPartEnd := Length(LRaw);
-    end;
-
-    var LSep := SCBytesIndexOf(LRaw, LCrLf2, LPartStart);
-    if (LSep >= 0) and (LSep < LPartEnd) then
-    begin
-      { 머리는 ASCII 범위라 그대로 디코드해도 안전하다. }
-      var LHeadBytes := Copy(LRaw, LPartStart, LSep - LPartStart);
-      var LHead := TEncoding.UTF8.GetString(LHeadBytes);
-
-      var LDataStart := LSep + 4;
-      var LDataEnd := LPartEnd;
-
-      { 경계 앞의 CRLF 는 구분자이지 내용이 아니다. }
-      if (LDataEnd - 2 >= LDataStart) and (LRaw[LDataEnd - 2] = 13) and (LRaw[LDataEnd - 1] = 10) then
-      begin
-        LDataEnd := LDataEnd - 2;
-      end;
-
-      var LDisp := '';
-      for var LLine in LHead.Split([#13#10]) do
-      begin
-        if LLine.ToLower.StartsWith('content-disposition:') then
-        begin
-          LDisp := LLine;
-        end;
-      end;
-
-      if LDisp.Contains('filename=') then
-      begin
-        var LFile := Default(TUploadedBinFile);
-
-        LFile.FieldName := SCDispositionParam(LDisp, 'name');
-        LFile.FileName := SCDispositionParam(LDisp, 'filename');
-
-        for var LLine in LHead.Split([#13#10]) do
-        begin
-          if LLine.ToLower.StartsWith('content-type:') then
-          begin
-            LFile.ContentType := LLine.Substring(13).Trim;
-          end;
-        end;
-
-        if LDataEnd > LDataStart then
-        begin
-          LFile.Data := Copy(LRaw, LDataStart, LDataEnd - LDataStart);
-        end;
-
-        Result := Result + [LFile];
-      end;
-    end;
-
-    LAt := LNext;
-  end;
-end;
-
-function THttpRequest.ParseFiles: TArray<TUploadedFile>;
 var
-  LCT, LBoundary, LDisp, LHeaders, LData: string;
   LParts: TArray<string>;
-  LBoundaryPos, LSep, LNamePos, LFilePos, LEndPos, I: Integer;
-  LFile: TUploadedFile;
+  LSeg: TSeg;
+  LName, LCap: string;
+  LParen, I: Integer;
 begin
-  Result := [];
-  LCT := ContentType;
-  if not LCT.Contains('multipart/form-data') then
-  begin
-    Exit;
-  end;
+  FFastSegs := nil;
+  FFastCatchAll := False;
+  LParts := FPath.Split(['/']);
 
-  LBoundaryPos := LCT.IndexOf('boundary=');
-  if LBoundaryPos < 0 then
-  begin
-    Exit;
-  end;
-
-  LBoundary := '--' + LCT.Substring(LBoundaryPos + 9).Trim([' ', '"']);
-
-  LParts := Body.Split([LBoundary]);
   for I := 0 to High(LParts) do
   begin
-    if (LParts[I] = '') or (LParts[I] = '--'#13#10) or (LParts[I].StartsWith('--')) then
-      Continue;
+    var S := LParts[I];
 
-    LSep := LParts[I].IndexOf(#13#10#13#10);
-    if LSep < 0 then
+    // 빈 세그먼트: 선두('/')는 리터럴, 말미(후행 '/')는 무시, 중간('//')은 폴백
+    if (S = '') then
     begin
+      if (I = High(LParts)) then Continue;   // 후행 슬래시
+      if (I > 0) then Exit(False);           // 중간 빈 세그먼트
+      LSeg.Kind := skLiteral; LSeg.Text := '';
+      FFastSegs := FFastSegs + [LSeg];
       Continue;
     end;
 
-    LHeaders := LParts[I].Substring(0, LSep);
-    LData := LParts[I].Substring(LSep + 4);
-    if LData.EndsWith(#13#10) then
-      LData := LData.Substring(0, LData.Length - 2);
+    if S.Contains('?') then Exit(False);     // 쿼리 표기 포함 패턴 → 폴백
 
-    LFile := Default(TUploadedFile);
-    LDisp := '';
-    for var LLine in LHeaders.Split([#13#10]) do
+    // 전체 catch-all
+    if (S = '*') then
     begin
-      if LLine.ToLower.StartsWith('content-disposition:') then
-        LDisp := LLine
+      if (I <> High(LParts)) then Exit(False);   // '*' 는 말미에서만
+      LSeg.Kind := skCatchAll; LSeg.Text := '';
+      FFastSegs := FFastSegs + [LSeg];
+      FFastCatchAll := True;
+      Continue;
+    end;
+
+    if S.StartsWith(':') then
+    begin
+      LParen := S.IndexOf('(');
+      if (LParen < 0) then
+      begin
+        LName := S.Substring(1);
+        if not IsIdentName(LName) then Exit(False);
+        LSeg.Kind := skParam; LSeg.Text := LName;
+        FFastSegs := FFastSegs + [LSeg];
+        Continue;
+      end
       else
-      if LLine.ToLower.StartsWith('content-type:') then
-        LFile.ContentType := LLine.Substring(14).Trim;
+      begin
+        // :name(...) — 말미의 catch-all((*)/(.*)) 만 지원, 그 외 정규식 제약은 폴백
+        LName := S.Substring(1, LParen - 1);
+        LCap := S.Substring(LParen);
+        if (I = High(LParts)) and IsIdentName(LName) and ((LCap = '(*)') or (LCap = '(.*)')) then
+        begin
+          LSeg.Kind := skCatchAll; LSeg.Text := LName;
+          FFastSegs := FFastSegs + [LSeg];
+          FFastCatchAll := True;
+          Continue;
+        end;
+        Exit(False);
+      end;
     end;
 
-    if LDisp = '' then
-    begin
-      Continue;
-    end;
-
-    LNamePos := LDisp.IndexOf('name="');
-    if LNamePos >= 0 then
-    begin
-      LEndPos := LDisp.IndexOf('"', LNamePos + 6);
-      if LEndPos > 0 then
-        LFile.FieldName := LDisp.Substring(LNamePos + 6, LEndPos - LNamePos - 6);
-    end;
-
-    LFilePos := LDisp.IndexOf('filename="');
-    if LFilePos >= 0 then
-    begin
-      LEndPos := LDisp.IndexOf('"', LFilePos + 10);
-      if LEndPos > 0 then
-        LFile.FileName := LDisp.Substring(LFilePos + 10, LEndPos - LFilePos - 10);
-    end;
-
-    LFile.Data := LData;
-    LFile.Size := Length(LData);
-    Result := Result + [LFile];
+    // 리터럴: 정규식 메타문자 없어야 함('.' 은 리터럴 허용)
+    if HasRegexMeta(S) then Exit(False);
+    LSeg.Kind := skLiteral; LSeg.Text := S;
+    FFastSegs := FFastSegs + [LSeg];
   end;
+
+  Result := True;
 end;
 
-{ THttpResponse }
-
-{$ENDREGION}
-
-{$REGION 'THttpResponse'}
-function THttpResponse.BuildHeaders: PWideChar;
+function THttpRouter.MatchFastPath(const ARequest: IHttpRequest): Boolean;
+var
+  LParts: TArray<string>;
+  LRi, I: Integer;
+  LRest: string;
 begin
-  if FCustomHeaders = '' then
-    Result := nil
-  else
-    Result := PWideChar(FCustomHeaders);
-end;
+  // 무락: 요청 경로(쿼리 제외)를 세그먼트 단위로 플랜과 대조하며 :param 캡처
+  LParts := ARequest.Path.Split(['/']);
+  LRi := 0;
 
-procedure THttpResponse.SetHeader(const AName, AValue: string);
-begin
-  FCustomHeaders := FCustomHeaders + AName + ': ' + AValue + #13#10;
-end;
-
-procedure THttpResponse.SetCookie(const AName, AValue: string;
-  AOptions: TCookieOptions; AMaxAge: Integer; const APath: string);
-begin
-  var LCookie := AName + '=' + AValue;
-  if APath <> '' then
-    LCookie := LCookie + '; Path=' + APath;
-  if AMaxAge >= 0 then
-    LCookie := LCookie + '; Max-Age=' + AMaxAge.ToString;
-  if coHttpOnly in AOptions then
-    LCookie := LCookie + '; HttpOnly';
-  if coSecure in AOptions then
-    LCookie := LCookie + '; Secure';
-  if coSameSiteStrict in AOptions then
-    LCookie := LCookie + '; SameSite=Strict'
-  else
-  if coSameSiteLax in AOptions then
-    LCookie := LCookie + '; SameSite=Lax'
-  else
-  if coSameSiteNone in AOptions then
-    LCookie := LCookie + '; SameSite=None';
-  FCustomHeaders := FCustomHeaders + 'Set-Cookie: ' + LCookie + #13#10;
-end;
-
-procedure THttpResponse.Send(AStatus: Integer; const AContentType, ABody: string);
-begin
-  if FHeadersSent then
+  for I := 0 to High(FFastSegs) do
   begin
-    Exit;
+    case FFastSegs[I].Kind of
+      skLiteral:
+        begin
+          if (LRi > High(LParts)) then Exit(False);
+          if not SameText(LParts[LRi], FFastSegs[I].Text) then Exit(False);
+          Inc(LRi);
+        end;
+
+      skParam:
+        begin
+          if (LRi > High(LParts)) or (LParts[LRi] = '') then Exit(False);
+          ARequest.Params[FFastSegs[I].Text] := LParts[LRi];   // 원시값(정규식 경로와 동일)
+          Inc(LRi);
+        end;
+
+      skCatchAll:
+        begin
+          LRest := '';
+          while (LRi <= High(LParts)) do
+          begin
+            if (LRest <> '') then LRest := LRest + '/';
+            LRest := LRest + LParts[LRi];
+            Inc(LRi);
+          end;
+          if (FFastSegs[I].Text <> '') then
+            ARequest.Params[FFastSegs[I].Text] := LRest;
+        end;
+    end;
   end;
 
-  FHeadersSent := True;
-  FStatusCode := AStatus;
-  SCHS_Respond(FReqId, AStatus, PWideChar(AContentType), BuildHeaders, PWideChar(ABody));
+  if FFastCatchAll then
+    Exit(True);
+
+  // 후행 슬래시 1개 허용
+  if (LRi = High(LParts)) and (LParts[High(LParts)] = '') then
+    Inc(LRi);
+  Result := (LRi > High(LParts));
 end;
 
-procedure THttpResponse.Json(AStatus: Integer; const AJson: string);
+procedure THttpRouter.RemakePattern;
 begin
-  Send(AStatus, 'application/json', AJson);
-end;
+  if (FPath.Chars[0] <> '/') then
+    FPath := '/' + FPath;
 
-procedure THttpResponse.Json(AStatus: Integer; AObj: TJsonObject);
-begin
+  FMethodPattern := MakeMethodPattern(FMethod);
+  FPathPattern := MakePathPattern(FPath, FPathParamKeys);
+  FFastPlan := BuildFastPlan;   // 무락 매칭 가능 여부 분석(불가 시 정규식 폴백)
+
+  FRegExLock.Enter;
   try
-    Send(AStatus, 'application/json', AObj.ToJSON);
+    FMethodRegEx.Pattern := FMethodPattern;
+    FPathRegEx.Pattern := FPathPattern;
   finally
-    AObj.Free;
+    FRegExLock.Leave;
   end;
 end;
 
-procedure THttpResponse.StartSSE;
+function THttpRouter.IsMatch(const ARequest: IHttpRequest): Boolean;
+  function _IsMatchMethod: Boolean;
+  begin
+    // Method에는 매개변수가 포함되지 않으므로 SameText를 사용해 속도를 높임(락 불필요)
+    if (FMethod = '*') or SameText(ARequest.Method, FMethod) then Exit(True);
+
+    // 정규식은 상태(Subject/Match)를 스레드 간 공유하므로 이 구간만 잠금
+    FRegExLock.Enter;
+    try
+      FMethodRegEx.Subject := ARequest.Method;
+      Result := FMethodRegEx.&Match;
+    finally
+      FRegExLock.Leave;
+    end;
+  end;
+
 begin
-  if FHeadersSent then
+  ARequest.Params.Clear;
+
+  // 정적 경로(파라미터 없음)는 무락으로 매칭, 정규식 사용 시에만 라우터별 잠금
+  Result := _IsMatchMethod and DoMatchPath(ARequest);
+end;
+
+function THttpRouter.IsMatchPath(const ARequest: IHttpRequest): Boolean;
+begin
+  // 주의: IsMatch 와 같은 자리에서 지운다 — 경로 매칭이 성공하면 Params 를 채우므로,
+  //   앞 라우터가 남긴 값이 섞이면 안 된다.
+  ARequest.Params.Clear;
+
+  Result := DoMatchPath(ARequest);
+end;
+
+function THttpRouter.DoMatchPath(const ARequest: IHttpRequest): Boolean;
+  function _GetPurePathLen(const APath: string): Integer;
+  begin
+    Result := Length(APath);
+    if APath.EndsWith('/?', True) then
+      Dec(Result, 2)
+    else if APath.EndsWith('?', True) then
+      Dec(Result)
+    else if APath.EndsWith('/', True) then
+      Dec(Result);
+  end;
+
+  function _SamePath(const APath1, APath2: string): Boolean;
+  var
+    LPureLen1, LPureLen2: Integer;
+  begin
+    if (APath1 = '') or (APath2 = '') then Exit(False);
+
+    LPureLen1 := _GetPurePathLen(APath1);
+    LPureLen2 := _GetPurePathLen(APath2);
+
+    if (LPureLen1 <> LPureLen2) then Exit(False);
+
+    Result := (string.Compare(APath1, 0, APath2, 0, LPureLen1, True) = 0);
+  end;
+var
+  LParamName: string;
+  LParamIndex: Integer;
+begin
+  // Path에 매개변수가 포함되지 않을 때 _SamePath를 사용해 속도를 높임(락 불필요)
+  if (FPath = '*') or (FPath = '/*') or
+    ((Length(FPathParamKeys) = 0) and _SamePath(ARequest.Path, FPath)) then Exit(True);
+
+  // 무락 세그먼트 매처(:param/catch-all, 정규식 제약 없음) → 정규식 락 회피로 동시성 향상
+  if FFastPlan then
+    Exit(MatchFastPath(ARequest));
+
+  // 정규식은 상태(Subject/Match/Groups)를 스레드 간 공유하므로 이 구간만 잠금
+  FRegExLock.Enter;
+  try
+    FPathRegEx.Subject := ARequest.Path;
+    Result := FPathRegEx.&Match;
+    if not Result or (FPathRegEx.GroupCount <= 0) then Exit;
+
+    // Path의 매개변수를 파싱하여 Request.Params에 저장
+    for LParamName in FPathParamKeys do
+    begin
+      LParamIndex := FPathRegEx.GetGroupIndex(LParamName);
+      if (LParamIndex >= 0) then
+        ARequest.Params[LParamName] := FPathRegEx.Groups[LParamIndex];
+    end;
+  finally
+    FRegExLock.Leave;
+  end;
+end;
+
+procedure THttpRouter.Execute(const ARequest: IHttpRequest;
+  const AResponse: IHttpResponse; var AHandled: Boolean);
+begin
+  if Assigned(FRouterProc) then
+    FRouterProc(ARequest, AResponse, AHandled);
+end;
+
+function THttpRouter.GetMethod: string;
+begin
+  Result := FMethod;
+end;
+
+function THttpRouter.GetPath: string;
+begin
+  Result := FPath;
+end;
+
+
+{ THttpRouteList }
+
+constructor THttpRouteList.Create;
+begin
+  inherited Create;
+
+  FList := THttpRouters.Create;
+  FLock := TReadWriteLock.Create;
+end;
+
+destructor THttpRouteList.Destroy;
+begin
+  FLock.BeginWrite;
+  try
+    FreeAndNil(FList);
+  finally
+    FLock.EndWrite;
+  end;
+
+  inherited Destroy;
+end;
+
+procedure THttpRouteList.UpdateSnapshot;
+begin
+  FSnapshot := FList.ToArray;
+end;
+
+procedure THttpRouteList.Add(const ARouter: IHttpRouter);
+begin
+  FLock.BeginWrite;
+  try
+    FList.Add(ARouter);
+    UpdateSnapshot;
+  finally
+    FLock.EndWrite;
+  end;
+end;
+
+procedure THttpRouteList.Remove(const AMethod, APath: string);
+var
+  I: Integer;
+begin
+  FLock.BeginWrite;
+  try
+    for I := FList.Count - 1 downto 0 do
+      if SameText(FList[I].Method, AMethod) and SameText(FList[I].Path, APath) then
+        FList.Delete(I);
+    UpdateSnapshot;
+  finally
+    FLock.EndWrite;
+  end;
+end;
+
+procedure THttpRouteList.Clear;
+begin
+  FLock.BeginWrite;
+  try
+    FList.Clear;
+    FSnapshot := nil;
+  finally
+    FLock.EndWrite;
+  end;
+end;
+
+function THttpRouteList.Snapshot: TArray<IHttpRouter>;
+begin
+  FLock.BeginRead;
+  try
+    Result := FSnapshot;
+  finally
+    FLock.EndRead;
+  end;
+end;
+
+procedure THttpRouteList.Update(const AProc: TProc<THttpRouters>);
+begin
+  if not Assigned(AProc) then Exit;
+
+  FLock.BeginWrite;
+  try
+    AProc(FList);
+    UpdateSnapshot;
+  finally
+    FLock.EndWrite;
+  end;
+end;
+
+
+{ THttpDispatcher }
+
+constructor THttpDispatcher.Create;
+begin
+  inherited Create;
+
+  FRouters := THttpRouterList.Create;
+  FMiddlewares := THttpMiddlewareList.Create;
+  FSessionIDCookieName := 'cross_sessionid';   // 기존 SESSIONID_COOKIE_NAME 과 동일 값
+end;
+
+destructor THttpDispatcher.Destroy;
+begin
+  FreeAndNil(FRouters);
+  FreeAndNil(FMiddlewares);
+
+  inherited Destroy;
+end;
+
+function THttpDispatcher.CreateRouter(const AMethod, APath: string; const AProc: THttpRouterProc): IHttpRouter;
+begin
+  Result := THttpRouter.Create(AMethod, APath, AProc);
+end;
+
+procedure THttpDispatcher.ApplySession(const ARequest: IHttpRequest; const AResponse: IHttpResponse);
+var
+  LSessionID: string;
+  LSession: ISession;
+  LSessions: ISessions;
+  LCookieName: string;
+  LSecure: Boolean;
+begin
+  if (FSessions = nil) or (FSessionIDCookieName = '') then
   begin
     Exit;
   end;
 
-  FHeadersSent := True;
-  FStatusCode := 200;
-  SCHS_RespondSSEStart(FReqId, BuildHeaders);
-end;
+  LSessionID := ARequest.Cookies[FSessionIDCookieName];
+  LSession := nil;
 
-procedure THttpResponse.SendSSE(const AEvent, AData: string; const AId: string);
-begin
-  SCHS_RespondSSESend(FReqId, PWideChar(AEvent), PWideChar(AData),
-    PWideChar(AId));
-end;
-
-procedure THttpResponse.EndSSE;
-begin
-  SCHS_RespondSSEEnd(FReqId);
-end;
-
-procedure THttpResponse.NoContent;
-begin
-  Send(204, 'text/plain', '');
-end;
-
-procedure THttpResponse.Redirect(AStatus: Integer; const AUrl: string);
-begin
-  if FHeadersSent then
+  // 주의: 쿠키가 준 ID 는 <b>서버가 발급해 아직 살아 있는 것</b>만 받는다. 모르는 ID 로 세션을
+  //   만들어 주면 공격자가 심어 둔 ID 가 피해자의 로그인 세션이 되고(세션 고정), 요청마다
+  //   다른 값을 보내는 것만으로 세션이 끝없이 쌓인다.
+  // 주의: 있는지 보기와 가져오기를 <b>한 잠금 안에서</b> 한다 — 둘 사이에 만료 정리가 끼면
+  //   「있다」고 본 ID 로 새 세션이 만들어진다.
+  if (LSessionID <> '') then
   begin
+    FSessions.BeginRead;
+    try
+      if not FSessions.ExistsSession(LSessionID, LSession) then
+        LSession := nil;
+    finally
+      FSessions.EndRead;
+    end;
+  end;
+
+  if (LSession <> nil) then
+  begin
+    (ARequest as THttpRequest).SetSession(LSession);
     Exit;
   end;
 
-  SetHeader('Location', AUrl);
-  FHeadersSent := True;
-  FStatusCode := AStatus;
-  SCHS_Respond(FReqId, AStatus, PWideChar('text/plain'), BuildHeaders, nil);
+  // 주의: 세션은 핸들러가 <c>Session</c> 을 처음 읽을 때 만든다 — 쿠키 없는 요청마다 만들면
+  //   봇·헬스체크가 세션을 끝없이 쌓는다.
+  LSessions := FSessions;
+  LCookieName := FSessionIDCookieName;
+  LSecure := (ARequest.Connection <> nil) and ARequest.Connection.IsSsl;
+  (ARequest as THttpRequest).SetSessionResolver(
+    function(AResp: IHttpResponse): ISession
+    begin
+      Result := LSessions.Sessions[''];
+      // Path=/ 가 없으면 경로마다 세션이 갈리고, HttpOnly 가 없으면 스크립트가 ID 를 읽는다.
+      // SameSite=Lax 는 다른 사이트가 시작한 POST 에 쿠키를 싣지 않는다. TLS 면 Secure 를 붙인다.
+      if (Result <> nil) and (AResp <> nil) and not AResp.Sent then
+      begin
+        AResp.Cookies.AddOrSet(LCookieName, Result.SessionID, 0, '/', '', True, LSecure, ssmLax);
+      end;
+    end);
 end;
 
-procedure THttpResponse.SendBinary(AStatus: Integer; const AContentType: string;
-  AData: Pointer; ALen: Integer);
+function THttpDispatcher.RunMiddlewares(const ARequest: IHttpRequest; const AResponse: IHttpResponse): Boolean;
+var
+  LHandled: Boolean;
+  LMiddleware: IHttpRouter;
+  LMiddlewares: TArray<IHttpRouter>;
 begin
-  if FHeadersSent then
+  // 불변 스냅샷으로 매칭(락/복사는 컬렉션 내부에서 처리)
+  LMiddlewares := FMiddlewares.Snapshot;
+  for LMiddleware in LMiddlewares do
   begin
-    Exit;
+    // 매칭되는 미들웨어를 실행
+    if LMiddleware.IsMatch(ARequest) then
+    begin
+      // 미들웨어는 보통 요청의 전처리에 사용됩니다
+      // 따라서 기본적으로 LHandled를 False로 설정하여 이후 라우터가 실행될 수 있도록 보장합니다
+      // 사용자가 미들웨어에서 명시적으로 LHandled := True로 지정한 경우는 예외이며, 이는 해당 요청이 이후 라우터의 응답을 필요로 하지 않음을 의미합니다
+      LHandled := False;
+      LMiddleware.Execute(ARequest, AResponse, LHandled);
+
+      // 이미 데이터를 전송했다면 이후의 이벤트 및 라우터 응답은 실행할 필요가 없습니다
+      if LHandled or AResponse.Sent then Exit(True);
+    end;
   end;
 
-  FHeadersSent := True;
-  FStatusCode := AStatus;
-  SCHS_RespondBinary(FReqId, AStatus, PWideChar(AContentType), BuildHeaders, AData, ALen);
+  Result := False;
 end;
 
-{ TSSEConnection }
-
-{$ENDREGION}
-
-{$REGION 'TSSEConnection'}
-procedure TSSEConnection.Send(const AEvent, AData: string);
+/// 라우터가 GET 을 받는가 — '*' 는 HEAD 를 이미 받았으므로 빼고, 'GET|POST' 같은 목록은 낱낱이 본다.
+function _RouterTakesGet(const ARouter: IHttpRouter): Boolean;
 begin
-  SCHS_SSESend(FConnId, PWideChar(AEvent), PWideChar(AData));
-end;
-
-procedure TSSEConnection.Send(const AEvent, AData, AId: string);
-begin
-  SCHS_SSESendEx(FConnId, PWideChar(AEvent), PWideChar(AData), PWideChar(AId));
-end;
-
-procedure TSSEConnection.Close;
-begin
-  SCHS_SSEClose(FConnId);
-end;
-
-{ TWSConnection }
-
-{$ENDREGION}
-
-{$REGION 'TWSConnection'}
-procedure TWSConnection.Send(const AMessage: string);
-begin
-  SCHS_WSSend(FConnId, PWideChar(AMessage));
-end;
-
-procedure TWSConnection.SendBinary(AData: Pointer; ALen: Integer);
-begin
-  SCHS_WSSendBinary(FConnId, AData, ALen);
-end;
-
-procedure TWSConnection.Close;
-begin
-  SCHS_WSClose(FConnId);
-end;
-
-function TWSConnection.GetRemoteAddr: string;
-begin
-  { 주의: DLL 이 준 포인터는 <b>연결이 살아 있는 동안만</b> 유효하다 — 여기서 곧바로
-    복사한다. 보관해 두면 연결이 끊긴 뒤 죽은 메모리를 읽는다. }
-  var LText := SCHS_WSGetRemoteAddr(FConnId);
-  if LText = nil then
+  for var LToken in ARouter.GetMethod.Split(['|']) do
   begin
-    Exit('');
+    if SameText(LToken.Trim, 'GET') then
+    begin
+      Exit(True);
+    end;
   end;
 
-  Result := string(LText);
+  Result := False;
 end;
 
-function TWSConnection.GetRemotePort: Integer;
+function THttpDispatcher.RunRouters(const ARequest: IHttpRequest; const AResponse: IHttpResponse): Boolean;
+var
+  LHandled: Boolean;
+  LRouter: IHttpRouter;
+  LRouters: TArray<IHttpRouter>;
 begin
-  Result := SCHS_WSGetRemotePort(FConnId);
-end;
-
-{ TRouteContext }
-
-{$ENDREGION}
-
-{$REGION 'TRouteContext'}
-constructor TRouteContext.Create(AServer: TObject; AHandler: THttpRouteHandler; AAuth: IAuth);
-begin
-  inherited Create;
-  Server := AServer;
-  Handler := AHandler;
-  Auth := AAuth;
-end;
-
-{ TSSERouteContext }
-
-{$ENDREGION}
-
-{$REGION 'TSSERouteContext'}
-constructor TSSERouteContext.Create(AOnConnect: TSSEConnectHandler;
-  AOnDisconnect: TSSEDisconnectHandler);
-begin
-  inherited Create;
-  OnConnect := AOnConnect;
-  OnDisconnect := AOnDisconnect;
-end;
-
-{ TWSRouteContext }
-
-{$ENDREGION}
-
-{$REGION 'TWSRouteContext'}
-constructor TWSRouteContext.Create(AHandler: TWSHandler);
-begin
-  inherited Create;
-  Handler := AHandler;
-end;
-
-{ TRouteGroup }
-
-{$ENDREGION}
-
-{$REGION 'TRouteGroup'}
-constructor TRouteGroup.Create(AServer: TObject; const APrefix: string; AAuth: IAuth);
-begin
-  inherited Create;
-  FServer := AServer;
-  FPrefix := APrefix;
-  FAuth := AAuth;
-end;
-
-procedure TRouteGroup.Route(const AMethod, APattern: string;
-  AHandler: THttpRouteHandler);
-begin
-  THttpServer(FServer).Route(AMethod, FPrefix + APattern, AHandler, FAuth);
-end;
-
-{ Helper: Build JSON error response with proper escaping }
-
-function ErrorJson(const AMessage: string): string;
-begin
-Result := BuildJson(
-  procedure(LObj: TJsonObject)
+  // 불변 스냅샷으로 매칭(락/복사는 컬렉션 내부에서 처리)
+  LRouters := FRouters.Snapshot;
+  for LRouter in LRouters do
   begin
-    LObj.S['error'] := AMessage;
-  end);
-end;
-{ Helper: Parse "key=value\r\n" pairs into TStringMap }
+    // 매칭되는 라우터를 실행
+    if LRouter.IsMatch(ARequest) then
+    begin
+      // 라우터는 요청에 응답하는 데 사용됩니다
+      // 따라서 기본적으로 LHandled를 True로 설정하여 매칭되는 여러 라우터가 실행되지 않도록 보장합니다
+      // 사용자가 라우터에서 명시적으로 LHandled := False로 지정한 경우는 예외이며, 이는 해당 라우터가
+      // 요청 응답을 완료하지 못하여 이후 라우터가 계속 응답을 진행해야 함을 의미합니다
+      LHandled := True;
+      LRouter.Execute(ARequest, AResponse, LHandled);
 
-function ParseParams(const AParams: string): TStringMap;
-begin
-  Result := TStringMap.Create;
-  if AParams = '' then
-  begin
-    Exit;
+      // 이미 데이터를 전송했다면 이후의 이벤트 및 라우터 응답은 실행할 필요가 없습니다
+      if LHandled or AResponse.Sent then Exit(True);
+    end;
   end;
 
-  var LLines := AParams.Split([#13#10]);
-  for var LLine in LLines do
+  // HEAD 는 본문 없는 GET 이다(RFC 9110 §9.3.2 — 범용 서버는 GET 과 HEAD 를 모두 지원해야 한다).
+  // HEAD 로 등록한 라우터가 없을 때만 GET 라우터를 돌리고, 본문은 응답이 HEAD 를 보고 내보내지 않는다.
+  if SameText(ARequest.Method, 'HEAD') then
   begin
-    if LLine = '' then
+    for LRouter in LRouters do
+    begin
+      if _RouterTakesGet(LRouter) and LRouter.IsMatchPath(ARequest) then
+      begin
+        LHandled := True;
+        LRouter.Execute(ARequest, AResponse, LHandled);
+        if LHandled or AResponse.Sent then
+        begin
+          Exit(True);
+        end;
+      end;
+    end;
+  end;
+
+  Result := False;
+end;
+
+function THttpDispatcher.AllowedMethods(const ARequest: IHttpRequest): string;
+var
+  LFound: TArray<string>;
+
+  function _IsPlainMethod(const AToken: string): Boolean;
+  begin
+    // 정규식 메타문자가 섞였으면 이름으로 쓸 수 없다. 영문 대문자만 통과시킨다.
+    Result := AToken <> '';
+    for var I := Low(AToken) to High(AToken) do
+    begin
+      if not CharInSet(AToken[I], ['A'..'Z']) then
+      begin
+        Exit(False);
+      end;
+    end;
+  end;
+
+  procedure _Add(const AMethod: string);
+  begin
+    for var LExists in LFound do
+    begin
+      if LExists = AMethod then
+      begin
+        Exit;
+      end;
+    end;
+
+    LFound := LFound + [AMethod];
+  end;
+
+begin
+  Result := '';
+  LFound := nil;
+
+  for var LRouter in FRouters.Snapshot do
+  begin
+    if not LRouter.IsMatchPath(ARequest) then
     begin
       Continue;
     end;
 
-    var LPos := LLine.IndexOf('=');
-    if LPos > 0 then
-      Result.AddOrSetValue(LLine.Substring(0, LPos), LLine.Substring(LPos + 1));
-  end;
-end;
-
-{ stdcall callbacks — bridge DLL → Delphi lambdas }
-
-procedure StdcallHTTPCallback(AReqId: Integer; AMethod, APath, APathParams,
-  AQuery, AHeaders, ABody: PWideChar; ABodyLen: Integer;
-  AUserData: Pointer); stdcall;
-begin
-  var LCtx := TRouteContext(AUserData);
-
-  // Delegate to server's DispatchHTTP (middleware + auth chain)
-  if Assigned(LCtx.Server) then
-  begin
-    THttpServer(LCtx.Server).DispatchHTTP(AReqId,
-      string(AMethod), string(APath), string(APathParams),
-      string(AQuery), string(AHeaders), string(ABody), ABodyLen, LCtx);
-  end;
-end;
-
-procedure StdcallSSEConnectCallback(AConnId: Integer; APath, APathParams,
-  AQuery, AHeaders: PWideChar; AUserData: Pointer); stdcall;
-begin
-  var LCtx := TSSERouteContext(AUserData);
-  var LConn: TSSEConnection;
-  LConn.FConnId := AConnId;
-
-  if Assigned(LCtx.OnConnect) then
-    LCtx.OnConnect(LConn);
-end;
-
-procedure StdcallSSEDisconnectCallback(AConnId: Integer;
-  AUserData: Pointer); stdcall;
-begin
-  var LCtx := TSSERouteContext(AUserData);
-  if Assigned(LCtx.OnDisconnect) then
-    LCtx.OnDisconnect(AConnId);
-end;
-
-procedure StdcallWSCallback(AConnId: Integer; AData: PWideChar;
-  ADataLen: Integer; AMsgType: Integer; AUserData: Pointer); stdcall;
-begin
-  var LCtx := TWSRouteContext(AUserData);
-  var LConn: TWSConnection;
-  LConn.FConnId := AConnId;
-
-  var LMsgType: TWSMessageType;
-  case AMsgType of
-    0: LMsgType := wmOpen;
-    1: LMsgType := wmText;
-    2: LMsgType := wmBinary;
-  else
-    LMsgType := wmClose;
-  end;
-
-  var LData := '';
-  if (AData <> nil) then
-  begin
-    case AMsgType of
-      1: LData := string(AData);                              // text: wchar_t*
-      2: SetString(LData, PAnsiChar(AData), ADataLen);        // binary: raw bytes as AnsiString→string
+    for var LToken in LRouter.Method.ToUpper.Split(['|']) do
+    begin
+      if _IsPlainMethod(LToken) then
+      begin
+        _Add(LToken);
+      end;
     end;
   end;
 
-  LCtx.Handler(LConn, LMsgType, LData);
+  // 경로 자체가 없으면 빈 문자열 — 호출자가 404 로 간다.
+  if Length(LFound) = 0 then
+  begin
+    Exit;
+  end;
+
+  // GET 을 받으면 HEAD 도 받는다(본문 없는 GET 이다). 라우터가 'GET' 만으로 등록돼
+  // 있어도 서버가 HEAD 를 처리하므로 목록에 넣는 것이 정직하다.
+  for var LExists in LFound do
+  begin
+    if LExists = 'GET' then
+    begin
+      _Add('HEAD');
+      Break;
+    end;
+  end;
+
+  _Add('OPTIONS');
+
+  Result := string.Join(', ', LFound);
 end;
+
+procedure THttpDispatcher.SendNotMatched(const ARequest: IHttpRequest;
+  const AResponse: IHttpResponse);
+begin
+  var LAllow := AllowedMethods(ARequest);
+
+  // 경로가 아예 없다 — 그대로 404 다.
+  if LAllow = '' then
+  begin
+    AResponse.SendStatus(404);
+    Exit;
+  end;
+
+  // OPTIONS 는 "무엇을 받는가"를 묻는 것이므로 Allow 만 돌려주면 답이 끝난다.
+  if SameText(ARequest.Method, THttpMethod.OPTIONS) then
+  begin
+    AResponse.Header[HEADER_ALLOW] := LAllow;
+    AResponse.SendStatus(204);
+    Exit;
+  end;
+
+  // 주의: <b>요청한 메서드가 허용 목록에 들어 있으면 405 가 아니다.</b>
+  //   그런 상태가 생기는 이유는 <b>스냅샷이 둘</b>이기 때문이다 — 라우터 매칭은 요청
+  //   시작 시점의 스냅샷을 보고, <c>AllowedMethods</c> 는 <b>지금</b>의 스냅샷을 본다.
+  //   그 사이에 라우트가 등록되면 "매칭은 실패했는데 목록에는 그 메서드가 있는" 상태가 된다.
+  //   그때 405 를 주면 <b>요청한 바로 그 메서드를 Allow 에 적어 놓고 거절하는</b>
+  //   자기모순이고, 클라이언트는 재시도해도 소용없다고 판단한다.
+  //   주의: 서비스를 100회 리로드하며 <b>GET 만</b> 흘려도 405 가 나온다 —
+  //     라우트가 붙는 순간과 겹친 GET 이다.
+  //   주의: 경합에서는 <b>404 로 물러난다</b> — 그 순간 자원이 없었던 것은 사실이라 거짓이
+  //     아니고, 클라이언트가 재시도할 수 있는 답이다.
+  if THttpUtils.MethodInList(ARequest.Method, LAllow) then
+  begin
+    AResponse.SendStatus(404);
+    Exit;
+  end;
+
+  AResponse.Header[HEADER_ALLOW] := LAllow;
+  AResponse.SendStatus(405);
+end;
+
+procedure THttpDispatcher.Dispatch(const ARequest: IHttpRequest; const AResponse: IHttpResponse;
+  const ACore: IHttpServerCore);
+var
+  LHandled: Boolean;
+begin
+  LHandled := False;
+
+  try
+    ApplySession(ARequest, AResponse);
+
+    if RunMiddlewares(ARequest, AResponse) then
+      Exit;
+
+    if RunRouters(ARequest, AResponse) then
+      Exit;
+
+    if Assigned(ACore.OnRequest) and not (LHandled or AResponse.Sent) then
+    begin
+      ACore.OnRequest(ACore as TObject, ARequest, AResponse, LHandled);
+
+      // 이미 데이터를 전송했다면 이후의 이벤트 및 라우터 응답은 실행할 필요가 없습니다
+      if LHandled or AResponse.Sent then
+        Exit;
+    end;
+
+    // 해당 요청이 어떤 미들웨어, 이벤트, 라우터에도 응답되지 않았다면 404를 반환합니다
+    // 주의: 단, 경로는 있고 메서드만 다르면 404 가 아니라 405 다(AllowedMethods 주석 참조).
+    if not (LHandled or AResponse.Sent) then
+      SendNotMatched(ARequest, AResponse);
+  except
+    on E: Exception do
+    begin
+      if Assigned(ACore.OnRequestException) then
+        ACore.OnRequestException(ACore as TObject, ARequest, AResponse, E)
+      else
+      if AResponse.Sent then
+        // 라우터가 이미 응답을 전송한 후 예외가 발생한 경우 중복 전송을 방지합니다
+      else
+      if (E is EHttpStatusException) then
+        AResponse.SendStatus(EHttpStatusException(E).StatusCode, EHttpStatusException(E).Message)
+      else
+      if ((ACore as TObject) is THttpServerBase) and THttpServerBase(ACore as TObject).ExposeErrorDetails then
+        AResponse.SendStatus(500, E.Message)
+      else
+        // 주의: 예외 메시지(경로·SQL·내부 이름)를 상대에게 보이지 않는다.
+        AResponse.SendStatus(500);
+    end;
+  end;
+end;
+
+function THttpDispatcher.RegisterRouter(const AMethod, APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+begin
+  FRouters.Add(CreateRouter(AMethod, APath, AProc));
+  Result := Self;
+end;
+
+function THttpDispatcher.RegisterMiddleware(const AMethod, APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+begin
+  FMiddlewares.Add(CreateRouter(AMethod, APath, AProc));
+  Result := Self;
+end;
+
+function THttpDispatcher.Route(const AMethod, APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+begin
+  Result := RegisterRouter(AMethod, APath, AProc);
+end;
+
+function THttpDispatcher.Get(const APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+begin
+  Result := Route('GET', APath, AProc);
+end;
+
+function THttpDispatcher.Post(const APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+begin
+  Result := Route('POST', APath, AProc);
+end;
+
+function THttpDispatcher.Put(const APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+begin
+  Result := Route('PUT', APath, AProc);
+end;
+
+function THttpDispatcher.Delete(const APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+begin
+  Result := Route('DELETE', APath, AProc);
+end;
+
+function THttpDispatcher.All(const APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+begin
+  Result := Route('*', APath, AProc);
+end;
+
+function THttpDispatcher.Use(const AMethod, APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+begin
+  Result := RegisterMiddleware(AMethod, APath, AProc);
+end;
+
+function THttpDispatcher.Use(const APath: string; const AProc: THttpRouterProc): THttpDispatcher;
+begin
+  Result := Use('*', APath, AProc);
+end;
+
+function THttpDispatcher.Use(const AProc: THttpRouterProc): THttpDispatcher;
+begin
+  Result := Use('*', '*', AProc);
+end;
+
+function THttpDispatcher.Static(const APath, ALocalStaticDir: string): THttpDispatcher;
+var
+  LReqPath: string;
+begin
+  LReqPath := APath;
+  if not LReqPath.EndsWith('/') then
+    LReqPath := LReqPath + '/';
+  LReqPath := LReqPath + ':file(*)';
+  // 정적 서빙은 "파일 있으면 응답, 없으면 통과(AHandled:=False)"하는 폴스루 필터 →
+  // 라우터(종단)가 아니라 미들웨어로 등록(라우트보다 먼저 해석, Express 의 express.static 과 동일)
+  // 주의: HEAD 도 받는다 — 미들웨어에는 라우터의 HEAD→GET 대체가 없어 GET 만 걸면 HEAD 가 404 다.
+  Use('GET|HEAD', LReqPath, TNetRouter.Static(ALocalStaticDir, 'file'));
+  Result := Self;
+end;
+
+function THttpDispatcher.Index(const APath, ALocalDir: string; const ADefIndexFiles: TArray<string>): THttpDispatcher;
+var
+  LReqPath: string;
+begin
+  LReqPath := APath;
+  if not LReqPath.EndsWith('/') then
+    LReqPath := LReqPath + '/';
+  LReqPath := LReqPath + ':file(*)';
+  // 정적 인덱스도 폴스루 필터이므로 미들웨어로 등록(위 Static 과 동일 사유)
+  Use('GET|HEAD', LReqPath, TNetRouter.Index(ALocalDir, 'file', ADefIndexFiles));
+  Result := Self;
+end;
+
 
 { THttpServer }
 
-{$ENDREGION}
-
-{$REGION 'THttpServer'}
-constructor THttpServer.Create(APort: Integer);
+function THttpServer.All(const APath: string;
+  const ARouterProc: THttpRouterProc): IHttpServer;
 begin
-  inherited Create;
-  FPort := APort;
-  FContexts := TObjectList<TObject>.Create(True);
-  FMiddlewares := TList<TMiddleware>.Create;
-  FExcludePaths := TList<string>.Create;
-  FHandle := SCHS_Create;
-  SCHS_SetPort(FHandle, FPort);
+  FDispatcher.All(APath, ARouterProc);
+  Result := Self;
+end;
+
+constructor THttpServer.Create(const AIoThreads: Integer; const ASsl: Boolean);
+begin
+  inherited Create(AIoThreads, ASsl);
+
+  FDispatcher := THttpDispatcher.Create;
+end;
+
+function THttpServer.CreateRouter(const AMethod, APath: string;
+  const ARouterProc: THttpRouterProc): IHttpRouter;
+begin
+  Result := FDispatcher.CreateRouter(AMethod, APath, ARouterProc);
 end;
 
 destructor THttpServer.Destroy;
 begin
-  if IsRunning then
-    Stop;
-  SCHS_Destroy(FHandle);
-  FExcludePaths.Free;
-  FMiddlewares.Free;
-  FContexts.Free;
-  inherited;
+  Stop;
+
+  FreeAndNil(FDispatcher);
+
+  inherited Destroy;
 end;
 
-procedure THttpServer.SetTLS(const ACertPath, AKeyPath: string);
+function THttpServer.Delete(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
 begin
-  SCHS_SetTLS(FHandle, PWideChar(ACertPath), PWideChar(AKeyPath));
+  FDispatcher.Delete(APath, ARouterProc);
+  Result := Self;
 end;
 
-procedure THttpServer.SetStaticDir(const AUrlPrefix, ALocalPath: string);
+procedure THttpServer.DoOnRequest(const AConnection: IHttpConnection);
+var
+  LConnObj: THttpConnection;
 begin
-  SCHS_SetStaticDir(FHandle, PWideChar(AUrlPrefix), PWideChar(ALocalPath));
+  LConnObj := AConnection as THttpConnection;
+  FDispatcher.Dispatch(LConnObj.HttpRequest, LConnObj.HttpResponse, Self);
 end;
 
-procedure THttpServer.SetTimeout(AMilliseconds: Integer);
+function THttpServer.Get(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
 begin
-  SCHS_SetTimeout(FHandle, AMilliseconds);
+  FDispatcher.Get(APath, ARouterProc);
+  Result := Self;
 end;
 
-procedure THttpServer.SetThreads(ACount: Integer);
+function THttpServer.GetSessionIDCookieName: string;
 begin
-  SCHS_SetThreads(FHandle, ACount);
+  Result := FDispatcher.SessionIDCookieName;
 end;
 
-procedure THttpServer.SetCORS(const AAllowOrigin: string);
+function THttpServer.GetSessions: ISessions;
 begin
-  Net.HttpServer.Api.SCHS_SetCORS(FHandle, PWideChar(AAllowOrigin));
+  Result := FDispatcher.Sessions;
 end;
 
-procedure THttpServer.SetBindAddress(const AAddress: string);
+procedure THttpServer.SetSessionIDCookieName(const Value: string);
 begin
-  SCHS_SetBindAddress(FHandle, PWideChar(AAddress));
+  FDispatcher.SessionIDCookieName := Value;
 end;
 
-procedure THttpServer.SetCompression(AMinSize: Integer);
+procedure THttpServer.SetSessions(const Value: ISessions);
 begin
-  SCHS_SetCompression(FHandle, AMinSize);
+  FDispatcher.Sessions := Value;
 end;
 
-procedure THttpServer.Get(const APattern: string; AHandler: THttpRouteHandler);
+function THttpServer.Static(const APath, ALocalStaticDir: string): IHttpServer;
 begin
-  Route('GET', APattern, AHandler);
+  FDispatcher.Static(APath, ALocalStaticDir);
+  Result := Self;
 end;
 
-procedure THttpServer.Post(const APattern: string; AHandler: THttpRouteHandler);
+function THttpServer.Index(const APath, ALocalDir: string; const ADefIndexFiles: TArray<string>): IHttpServer;
 begin
-  Route('POST', APattern, AHandler);
+  FDispatcher.Index(APath, ALocalDir, ADefIndexFiles);
+  Result := Self;
 end;
 
-procedure THttpServer.Put(const APattern: string; AHandler: THttpRouteHandler);
+function THttpServer.Post(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
 begin
-  Route('PUT', APattern, AHandler);
+  FDispatcher.Post(APath, ARouterProc);
+  Result := Self;
 end;
 
-procedure THttpServer.Delete(const APattern: string; AHandler: THttpRouteHandler);
+function THttpServer.Put(const APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
 begin
-  Route('DELETE', APattern, AHandler);
+  FDispatcher.Put(APath, ARouterProc);
+  Result := Self;
 end;
 
-function THttpServer.IsExcluded(const APath: string): Boolean;
+function THttpServer.Route(const AMethod, APath: string; const ARouterProc: THttpRouterProc): IHttpServer;
 begin
-  for var LPattern in FExcludePaths do
-  begin
-    if LPattern.EndsWith('*') then
-    begin
-      if APath.StartsWith(LPattern.Substring(0, LPattern.Length - 1)) then
-        Exit(True);
-    end
-    else
-    if APath = LPattern then
-      Exit(True);
-  end;
-  Result := False;
+  FDispatcher.Route(AMethod, APath, ARouterProc);
+  Result := Self;
 end;
 
-procedure THttpServer.DispatchHTTP(AReqId: Integer; const AMethod, APath,
-  APathParams, AQuery, AHeaders, ABody: string; ABodyLen: Integer;
-  AContext: TRouteContext);
+function THttpServer.GetRouters: THttpRouteList;
 begin
-  var LReq: THttpRequest;
-  LReq.ReqId := AReqId;
-  LReq.Method := AMethod;
-  LReq.Path := APath;
-  LReq.Query := AQuery;
-  LReq.Headers := AHeaders;
-  LReq.Body := ABody;
-  LReq.BodyLen := ABodyLen;
-  LReq.Params := ParseParams(APathParams);
-  LReq.Items := TStringMap.Create;
-  LReq.Claims := nil;
-  LReq.UserId := '';
-
-  var LRes: THttpResponse;
-  LRes.FReqId := AReqId;
-  LRes.FHeadersSent := False;
-  LRes.FCustomHeaders := '';
-
-  try
-    try
-      // Auth (route-specific or global)
-      var LAuth: IAuth := AContext.Auth;
-      if (LAuth = nil) and Assigned(FGlobalAuth) and not IsExcluded(APath) then
-        LAuth := FGlobalAuth;
-
-      if Assigned(LAuth) then
-      begin
-        var LResult := LAuth.Authenticate(LReq);
-        if not LResult.Authenticated then
-        begin
-          LRes.Json(401, ErrorJson(LResult.ErrorMessage));
-          Exit;
-        end;
-        LReq.UserId := LResult.UserId;
-        LReq.Claims := LResult.Claims;
-      end;
-
-      // Middleware chain
-      if FMiddlewares.Count > 0 then
-      begin
-        var LIndex := 0;
-        var LNext: TNextProc;
-        LNext := procedure
-        begin
-          Inc(LIndex);
-          if LIndex < FMiddlewares.Count then
-            FMiddlewares[LIndex](LReq, LRes, LNext)
-          else
-            AContext.Handler(LReq, LRes);
-        end;
-        FMiddlewares[0](LReq, LRes, LNext);
-      end
-      else
-        AContext.Handler(LReq, LRes);
-    except
-      on E: Exception do
-      begin
-        if Assigned(FOnError) then
-          FOnError(LReq, LRes, E)
-        else
-        if not LRes.FHeadersSent then
-          LRes.Json(500, ErrorJson('Internal Server Error'));
-      end;
-    end;
-  finally
-    LReq.Items.Free;
-    LReq.Params.Free;
-  end;
+  Result := FDispatcher.Routers;
 end;
 
-procedure THttpServer.Route(const AMethod, APattern: string;
-  AHandler: THttpRouteHandler; AAuth: IAuth);
+function THttpServer.AllowedMethods(const ARequest: IHttpRequest): string;
 begin
-  var LCtx := TRouteContext.Create(Self, AHandler, AAuth);
-  FContexts.Add(LCtx);
-  SCHS_Route(FHandle, PWideChar(AMethod), PWideChar(APattern),
-    @StdcallHTTPCallback, Pointer(LCtx));
+  Result := FDispatcher.AllowedMethods(ARequest);
 end;
 
-procedure THttpServer.RouteSSE(const APattern: string;
-  AOnConnect: TSSEConnectHandler; AOnDisconnect: TSSEDisconnectHandler);
+function THttpServer.GetMiddlewares: THttpRouteList;
 begin
-  var LCtx := TSSERouteContext.Create(AOnConnect, AOnDisconnect);
-  FContexts.Add(LCtx);
-  SCHS_RouteSSE(FHandle, PWideChar(APattern),
-    @StdcallSSEConnectCallback, @StdcallSSEDisconnectCallback, Pointer(LCtx));
+  Result := FDispatcher.Middlewares;
 end;
 
-procedure THttpServer.RouteWS(const APattern: string; AHandler: TWSHandler);
+function THttpServer.Use(const AMiddlewareProc: THttpRouterProc): IHttpServer;
 begin
-  var LCtx := TWSRouteContext.Create(AHandler);
-  FContexts.Add(LCtx);
-  SCHS_RouteWS(FHandle, PWideChar(APattern),
-    @StdcallWSCallback, Pointer(LCtx));
+  FDispatcher.Use(AMiddlewareProc);
+  Result := Self;
 end;
 
-procedure THttpServer.Group(const APrefix: string; AAuth: IAuth;
-  ASetup: TGroupSetup);
+function THttpServer.Use(const AMethod, APath: string; const AMiddlewareProc: THttpRouterProc): IHttpServer;
 begin
-  var LGroup := TRouteGroup.Create(Self, APrefix, AAuth);
-  try
-    ASetup(LGroup);
-  finally
-    LGroup.Free;
-  end;
+  FDispatcher.Use(AMethod, APath, AMiddlewareProc);
+  Result := Self;
 end;
 
-procedure THttpServer.UseMiddleware(AMiddleware: TMiddleware);
+function THttpServer.Use(const APath: string; const AMiddlewareProc: THttpRouterProc): IHttpServer;
 begin
-  FMiddlewares.Add(AMiddleware);
+  FDispatcher.Use(APath, AMiddlewareProc);
+  Result := Self;
 end;
-
-procedure THttpServer.OwnObject(AObj: TObject);
-begin
-  if AObj <> nil then
-    FContexts.Add(AObj);
-end;
-
-procedure THttpServer.UseAuth(AAuth: IAuth);
-begin
-  FGlobalAuth := AAuth;
-end;
-
-procedure THttpServer.ExcludePath(const APattern: string);
-begin
-  FExcludePaths.Add(APattern);
-end;
-
-function THttpServer.Start: Boolean;
-begin
-  Result := SCHS_Start(FHandle) = 1;
-end;
-
-procedure THttpServer.Stop;
-begin
-  SCHS_Stop(FHandle);
-end;
-
-function THttpServer.StopGraceful(ATimeoutMs: Integer): Boolean;
-begin
-  Result := SCHS_StopGraceful(FHandle, ATimeoutMs) = 1;
-end;
-
-function THttpServer.IsRunning: Boolean;
-begin
-  Result := SCHS_IsRunning(FHandle) = 1;
-end;
-
-function THttpServer.GetLastError: string;
-begin
-  var LErr := SCHS_GetLastError(FHandle);
-  if LErr <> nil then
-    Result := string(LErr)
-  else
-    Result := '';
-end;
-
-{$ENDREGION}
-
-initialization
-  { 주의: lumihttpserver.dll 의 콜백(StdcallHTTPCallback·StdcallSSE*·StdcallWSCallback)은
-    <b>civetweb 이 만든 연결 워커 스레드</b>에서 온다 — lumihttpserver.cpp 가
-    mg_set_request_handler 로 핸들러를 걸고, civetweb 이 제 스레드 풀에서 부른다.
-    그 스레드는 BeginThread/TThread 를 거치지 않으므로 RTL 이 IsMultiThread 를 세워 주지
-    않는다 — 그런데 콜백 본문은 PWideChar 인자 일곱 개를 전부 <b>델파이 문자열로 만들고</b>
-    (string(AMethod)…), 그 뒤 라우팅·미들웨어가 딕셔너리·객체를 더 만든다.
-    IsMultiThread 가 False 면 FastMM 이 잠금을 통째로 건너뛰므로, 메인 스레드와 이 워커들이
-    같은 블록을 동시에 받아 힙이 깨진다. 증상은 원인에서 멀리 떨어져 나온다
-    (SysGetMem 안의 AV · CheckSynchronize 의 EInvalidPointer · VMT 가 0 인 갓 만든 객체).
-    이 유닛이 링크됐다는 것은 그 콜백을 쓸 수 있다는 뜻이므로 여기서 세운다
-    (Net.Http.Fluent·SCUia.Events·System.ThreadPoolExt 이 같은 까닭으로 같은 일을 한다). }
-  System.IsMultiThread := True;
 
 end.

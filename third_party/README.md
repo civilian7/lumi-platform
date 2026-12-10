@@ -5,8 +5,6 @@ programs run from while they are developed). An application ships one only if a 
 
 | file | used by | package | origin |
 |---|---|---|---|
-| win64\lumihttp.dll | Net.Http.Api (HTTP client) | rtl | E:\SmartWorks\LIB\dll (SC's native libraries) |
-| win64\lumihttpserver.dll | Net.HttpServer.Api (HTTP/SSE/WebSocket server, civetweb) | rtl | E:\SmartWorks\LIB\dll |
 | win64\lumishell.dll | Vcl.Shell (the terminal: TTerminal; alacritty_terminal) | vclterminal | E:\SmartWorks\LIB\dll (sc_shell.dll) |
 | win64\lumiwebview.dll | Vcl.Edge (TWebView: Edge WebView2, its loader linked in) - the Markdown viewer (the IDE's preview, Help, update notes) | vclwebview | third_party\src\webview (from SC's sc_webview), built by build.ps1 |
 | win64\lumicompress.dll | System.Compress (zstd, brotli, lz4, lzma/xz, zlib/gzip/deflate; archives: 7z, zip, tar, tar.gz/zst/xz - libarchive) | compress | third_party\src\compress (from SC's sc_compress), built by build.ps1 |
@@ -16,7 +14,7 @@ programs run from while they are developed). An application ships one only if a 
 | win64\lumisqlite.dll | the Data.Sql driver for SQLite (SQLite3 Multiple Ciphers, sqlite-vec, FTS5 icu/mecab-ko) | dbsql | third_party\src\db\sqlite3, built by build.ps1 |
 | win64\lumipgsql.dll | the Data.Sql driver for PostgreSQL | dbsql | third_party\src\db\pgsql, built by build.ps1 |
 | win64\libpq.dll | lumipgsql.dll (PostgreSQL client library 18.4) | dbsql | vcpkg libpq:x64-windows, copied by build.ps1 |
-| win64\libssl-3-x64.dll, win64\libcrypto-3-x64.dll | libpq.dll (OpenSSL 3.6.5) | dbsql | vcpkg openssl:x64-windows (libpq's dependency), copied by build.ps1 |
+| win64\libssl-3-x64.dll, win64\libcrypto-3-x64.dll | Net.OpenSSL (the net package's TLS: HTTPS, WSS) and libpq.dll (OpenSSL 3.6.5) | net, dbsql | vcpkg openssl:x64-windows (libpq's dependency), copied by build.ps1 |
 | win64\lumimysql.dll | the Data.Sql driver for MySQL / MariaDB | dbsql | third_party\src\db\mysql, built by build.ps1 |
 | win64\libmariadb.dll | lumimysql.dll (MariaDB Connector/C 3.4.11, Schannel) | dbsql | third_party\src\db\mysql\third_party\mariadb-connector-c (prebuilt, from MariaDB's MSI), copied by build.ps1 |
 | win64\caching_sha2_password.dll | libmariadb.dll's authentication plugin for MySQL 8.0+'s default authentication (loaded from the folder of libmariadb.dll - lumimysql gives it as MYSQL_PLUGIN_DIR; tests\db\mysql_plugin_dir.py). The other plugins (sha256_password, MariaDB's client_ed25519 and parsec) are not shipped: an account using one of them cannot connect | dbsql | the same Connector/C folder (lib\plugin), copied by build.ps1 |

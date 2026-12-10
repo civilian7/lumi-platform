@@ -17,13 +17,13 @@ package rtl;
                SRes for resourcestrings) - an rtl unit's messages are translated
                too, not only a form's.
 
-  HTTP (Net.Http.*, Net.HttpServer*) is the net package above this one: it loads
-  lumihttp.dll and lumihttpserver.dll (user 2026-12-07: what loads a DLL is not
+  The network (sockets, TLS, HTTP, WebSocket: Net.*) is the net package above
+  this one: it loads OpenSSL for TLS (user 2026-12-07: what loads a DLL is not
   the RTL's).
 
   mORMot is not part of the client platform: it stays for Linux servers.
   fpjson and fphttpclient are not part of it either: use System.JsonDataObjects and
-  Net.Http.Client (net package). }
+  Net.HttpRequest (net package). }
 {$RUNONLY}
 {$I package.inc}
 
@@ -119,6 +119,12 @@ contains
   System.Manifest,
   System.ObjectPool,
   System.Process,
+  System.Crypt.Argon2,
+  System.Crypt.Ed25519,
+  System.Crypt.SecretBox,
+  System.Crypt,
+  System.JsonHelpers,
+  System.IOUtilsExt,
   System.Random,
   System.RegExExt,
   System.Resilience,

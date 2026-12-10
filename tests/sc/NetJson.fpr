@@ -1,14 +1,16 @@
 program NetJson;
 
-{ SC's JSON and HTTP on the platform - what replaces mORMot in client programs:
+{ SC's JSON and the network stack on the platform - what replaces mORMot in client programs:
   - System.JsonDataObjects: parse, read, build, write back (Korean text, numbers, nesting, escapes);
-  - Net.HttpServer (lumihttpserver.dll) on 127.0.0.1 with GET and POST routes;
-  - Net.Http.Fluent (lumihttp.dll) calling them: the status, the body, JSON both ways.
+  - Net.HttpServer on 127.0.0.1 with GET and POST routes;
+  - Net.HttpRequest calling them: the status, the body, JSON both ways;
+  - Net.WebSocketServer and Net.WebSocketClient: a text message there and back.
   Prints one ok/FAIL line per check (tests\sc\run_pilots.ps1). }
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils, Classes, Winapi.Windows, System.JsonDataObjects, Net.HttpServer, Net.Http.Fluent;
+  SysUtils, Classes, SyncObjs, Winapi.Windows, System.JsonDataObjects, Net.HttpServer.Base, Net.HttpServer,
+  Net.HttpMiddleware, Net.HttpRequest, Net.WebSocketParser, Net.WebSocketServer, Net.WebSocketClient;
 
 var
   Failures: Integer = 0;
@@ -24,9 +26,8 @@ begin
   end;
 end;
 
+procedure CheckJson;
 begin
-  SetConsoleOutputCP(CP_UTF8);
-  { JSON }
   var Parsed := TJsonObject.Parse('{"name":"고객","count":3,"ratio":0.25,"tags":["a","b"],"inner":{"ok":true},"quote":"say \"hi\"\n"}') as TJsonObject;
   try
     Check((Parsed.S['name'] = '고객') and (Parsed.I['count'] = 3) and (Abs(Parsed.F['ratio'] - 0.25) < 1e-9) and
@@ -51,51 +52,114 @@ begin
   finally
     Parsed.Free;
   end;
+end;
 
-  { HTTP: a server on a free local port, a client calling it }
-  var Port := 48900 + GetCurrentProcessId mod 500;
-  var Server := THttpServer.Create(Port);
-  try
-    Server.SetBindAddress('127.0.0.1');
-    Server.Get('/hello', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
-      begin
-        ARes.Json(200, '{"greeting":"안녕"}');
-      end);
-    Server.Post('/echo', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
-      begin
-        var Body := TJsonObject.Parse(AReq.Body) as TJsonObject;
-        try
-          Body.I['seen'] := Body.I['value'] + 1;
-          ARes.Json(200, Body.ToJSON(True));
-        finally
-          Body.Free;
-        end;
-      end);
-    var Started := Server.Start;
-    Check(Started, 'http server: started', 'port ' + IntToStr(Port) + ' ' + Server.GetLastError);
-    if Started then
+{ a server on a free local port, a client calling it }
+procedure CheckHttp(APort: Word);
+begin
+  var Server: IHttpServer := THttpServer.Create(2, False);
+  Server.Get('/hello', procedure(const ARequest: IHttpRequest; const AResponse: IHttpResponse; var AHandled: Boolean)
     begin
-      var Client: IHttpClient := THttpClient.Create;
-      var Hello := Client.Get(Format('http://127.0.0.1:%d/hello', [Port]));
-      var HelloJson := TJsonObject.Parse(Hello.Body) as TJsonObject;
+      AHandled := True;
+      AResponse.ContentType := 'application/json';
+      AResponse.Send('{"greeting":"안녕"}');
+    end);
+  Server.Post('/echo', procedure(const ARequest: IHttpRequest; const AResponse: IHttpResponse; var AHandled: Boolean)
+    begin
+      AHandled := True;
+      var Body := TJsonObject.Parse(THttpMiddleware.GetBodyString(ARequest)) as TJsonObject;
       try
-        Check((Hello.StatusCode = 200) and (HelloJson.S['greeting'] = '안녕'), 'http client: GET json', Hello.Body);
+        Body.I['seen'] := Body.I['value'] + 1;
+        AResponse.ContentType := 'application/json';
+        AResponse.Send(Body.ToJSON(True));
       finally
-        HelloJson.Free;
+        Body.Free;
       end;
-      var Echo := Client.Post(Format('http://127.0.0.1:%d/echo', [Port]), '{"value":41,"text":"폼"}');
-      var EchoJson := TJsonObject.Parse(Echo.Body) as TJsonObject;
-      try
-        Check((Echo.StatusCode = 200) and (EchoJson.I['seen'] = 42) and (EchoJson.S['text'] = '폼'),
-          'http client: POST json both ways', Echo.Body);
-      finally
-        EchoJson.Free;
-      end;
-      Server.Stop;
+    end);
+  Server.Listen('127.0.0.1', APort);
+  Server.Start;
+  try
+    Check(Server.Active, 'http server: started', 'port ' + IntToStr(APort));
+    if not Server.Active then
+      Exit;
+    var Hello := THttpRequest.New('GET', Format('http://127.0.0.1:%d/hello', [APort])).Send;
+    var HelloJson := TJsonObject.Parse(Hello.Body) as TJsonObject;
+    try
+      Check((Hello.StatusCode = 200) and (HelloJson.S['greeting'] = '안녕'), 'http client: GET json', Hello.Body);
+    finally
+      HelloJson.Free;
+    end;
+    var Echo := THttpRequest.New('POST', Format('http://127.0.0.1:%d/echo', [APort])).Json('{"value":41,"text":"폼"}').Send;
+    var EchoJson := TJsonObject.Parse(Echo.Body) as TJsonObject;
+    try
+      Check((Echo.StatusCode = 200) and (EchoJson.I['seen'] = 42) and (EchoJson.S['text'] = '폼'),
+        'http client: POST json both ways', Echo.Body);
+    finally
+      EchoJson.Free;
+    end;
+    { a JSON text posted as a form (curl -d, Python's urllib): the handler still reads the text }
+    var AsForm := THttpRequest.New('POST', Format('http://127.0.0.1:%d/echo', [APort]))
+      .ContentType('application/x-www-form-urlencoded').Body('{"value":1,"text":"한글"}').Send;
+    var AsFormJson := TJsonObject.Parse(AsForm.Body) as TJsonObject;
+    try
+      Check((AsForm.StatusCode = 200) and (AsFormJson.I['seen'] = 2) and (AsFormJson.S['text'] = '한글'),
+        'http server: JSON posted as a form', AsForm.Body);
+    finally
+      AsFormJson.Free;
+    end;
+    var Missing := THttpRequest.New('GET', Format('http://127.0.0.1:%d/none', [APort])).Send;
+    Check(Missing.StatusCode = 404, 'http client: no route', IntToStr(Missing.StatusCode) + ' ' + Missing.Error);
+  finally
+    Server.Stop;
+  end;
+end;
+
+{ the server answers each text with it upper-cased; the client sends one and waits for the answer }
+procedure CheckWebSocket(APort: Word);
+begin
+  var Server: IWebSocketServer := TWebSocketServer.Create(1, False);
+  Server.Addr := '127.0.0.1';
+  Server.Port := APort;
+  Server.OnMessage(procedure(const AConnection: IWebSocketConnection; const AType: TWsMessageType; const AData: TBytes)
+    begin
+      if AType = wtText then
+        AConnection.WsSend(UpperCase(TEncoding.UTF8.GetString(AData)) + ' 받음');
+    end);
+  Server.Start;
+  try
+    var Answered := TEvent.Create(nil, True, False, '');
+    try
+      var Answer := '';
+      var Client: IWebSocket := TWebSocket.Create(Format('ws://127.0.0.1:%d/', [APort]));
+      Client
+        .OnOpen(procedure
+          begin
+            Client.Send('hello');
+          end)
+        .OnMessage(procedure(const AType: TWsMessageType; const AData: TBytes)
+          begin
+            Answer := TEncoding.UTF8.GetString(AData);
+            Answered.SetEvent;
+          end);
+      Client.Open;
+      var Signaled := Answered.WaitFor(10000) = wrSignaled;
+      Check(Signaled and (Answer = 'HELLO 받음'), 'websocket: text there and back', Answer);
+      Client.Close;
+      Client := nil;
+    finally
+      Answered.Free;
     end;
   finally
-    Server.Free;
+    Server.Stop;
   end;
+end;
+
+begin
+  SetConsoleOutputCP(CP_UTF8);
+  CheckJson;
+  var Port := 48900 + GetCurrentProcessId mod 500;
+  CheckHttp(Port);
+  CheckWebSocket(Port + 1);
   if Failures > 0 then
     ExitCode := 1;
 end.

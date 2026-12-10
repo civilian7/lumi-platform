@@ -1188,7 +1188,7 @@ uses
   Vcl.Themes, Vcl.Direct2D, Vcl.InputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
   Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, Vcl.ActionList, Insight.Format,
   Vcl.MarkdownViewer, Vcl.LogViewer, System.Process, Vcl.Svg, Vcl.Glyphs,
-  Net.Http.Fluent, Vcl.Shell.DragFiles, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
+  Net.HttpClient, Net.HttpRequest, Vcl.Shell.DragFiles, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
   IdeDesignArea, LumiProjectFile, Vcl.Bevel;
 {$ENDREGION}
 
@@ -1405,11 +1405,11 @@ end;
 procedure TIdeShell.Build;
 begin
   DesignShell := Self;
-  { the proxy git and curl take (HTTPS_PROXY, HTTP_PROXY, ALL_PROXY, NO_PROXY), else Windows' (WinHTTP's default):
-    update checks, downloads, MCP }
-  var EnvironmentProxy: THttpProxySettings;
-  if SCHttpEnvironmentProxy(EnvironmentProxy) then
-    SCHttpSetDefaultProxy(EnvironmentProxy);
+  { the proxy git and curl take (HTTPS_PROXY, HTTP_PROXY, ALL_PROXY, NO_PROXY), else the one written in Windows'
+    settings: update checks, downloads }
+  var StartProxy: THttpProxy;
+  if THttpProxy.FromEnvironment(StartProxy) or THttpProxy.FromWindows(StartProxy) then
+    THttpClient.DefaultProxy := StartProxy;
   { every collection editor's inspector (the menu designer's, the action list editor's, a collection property's):
     an item's events as the IDE's inspector has them - a double click writes the handler, the drop-down lists the
     form's methods }
@@ -3879,7 +3879,8 @@ begin
   Router.Route('help.checkUpdates', procedure
     begin
       try
-        var Response := THttpClient.New.Get(IdeReleasesUrl);
+        { (GitHub's API answers no request without a User-Agent) }
+        var Response := THttpRequest.New('GET', IdeReleasesUrl).UserAgent('lumiStudio/' + IdeVersion).Send;
         if not Response.IsSuccess then
         begin
           Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Response.StatusCode)]));
@@ -3911,7 +3912,7 @@ begin
             var Stream := TFileStream.Create(Target, fmCreate);
             var Status := 0;
             try
-              Status := THttpClient.New.GetTo(AssetUrl, Stream);
+              Status := THttpRequest.New('GET', AssetUrl).UserAgent('lumiStudio/' + IdeVersion).SendTo(Stream).StatusCode;
             finally
               Stream.Free;
             end;
@@ -13128,9 +13129,9 @@ begin
     begin
       var Shown := '';
       try
-        var Client := THttpClient.New;
-        Client.SetTimeouts(5000, 10000, 30000);
-        var Response := Client.NewRequest.Method(hmGet).Url(AUrl).Send;
+        var Response := THttpRequest.New('GET', AUrl).Send;
+        if Response.StatusCode = 0 then
+          raise Exception.Create(Response.Error);
         Shown := Format('HTTP %d', [Response.StatusCode]) + sLineBreak;
         var Parsed := TJsonBaseObject.Parse(Response.Body);
         if Assigned(Parsed) then

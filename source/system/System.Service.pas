@@ -1650,7 +1650,7 @@ initialization
     주의: StartWorker 의 TThread 가 결국 이 플래그를 세우지만 <b>그것은 InternalStart 의 맨
     끝</b>이다 — 위에 적은 할당이 전부 그 앞에서 일어나고, 그 사이에 SCM 이 보내는 STOP·
     INTERROGATE 가 다른 스레드로 들어온다. 그래서 유닛이 링크되는 시점에 세운다
-    (Net.Http.Fluent·SCUia.Events·System.ThreadPoolExt 이 같은 까닭으로 같은 일을 한다). }
+    (SCUia.Events·System.ThreadPoolExt 이 같은 까닭으로 같은 일을 한다). }
   System.IsMultiThread := True;
 
   // 주의: 짝이 되는 DeleteCriticalSection 을 finalization 에 두지 않는다 — SCM·OS 가 만든

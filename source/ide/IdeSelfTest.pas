@@ -22,7 +22,7 @@ uses
   System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils, System.UITypes, System.Async,
   Winapi.Windows, Winapi.ActiveX, Winapi.ShellAPI, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
   Vcl.Commands, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
-  System.JsonDataObjects, Net.Http.Fluent, Vcl.Shell.DragFiles, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
+  System.JsonDataObjects, Net.HttpClient, Vcl.Shell.DragFiles, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
   Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, System.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, Vcl.InputDialog, Vcl.Bar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.XmlDoc, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
@@ -1908,19 +1908,20 @@ begin
     Check('files: dragged out as the shell has them', Assigned(Shell.FileTree.OnNodeDragOut) and SameText(DragOutDropped, DragOutFile) and
       (ShellDataObject([DragOutFile + '.none']) = nil), DragOutDropped);
     { the proxy from the environment as git and curl read it: the account apart and decoded, NO_PROXY's domains as
-      WinHTTP's bypass; nothing set, none (the variables put back) }
+      the bypass - a host of one is reached directly, this computer always; nothing set, none (the variables put
+      back) }
     var KeptProxyVars: TArray<string> := nil;
     for var ProxyVar in ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy'] do
     begin
       KeptProxyVars := KeptProxyVars + [GetEnvironmentVariable(ProxyVar)];
       SetEnvironmentVariable(PChar(ProxyVar), nil);
     end;
-    var NoProxy: THttpProxySettings;
-    var ProxyNone := not SCHttpEnvironmentProxy(NoProxy);
+    var NoProxy: THttpProxy;
+    var ProxyNone := not THttpProxy.FromEnvironment(NoProxy);
     SetEnvironmentVariable('HTTPS_PROXY', 'http://me:p%40ss@proxy.corp:8080/');
     SetEnvironmentVariable('NO_PROXY', '.corp.example, build01');
-    var EnvProxy: THttpProxySettings;
-    var ProxyFound := SCHttpEnvironmentProxy(EnvProxy);
+    var EnvProxy: THttpProxy;
+    var ProxyFound := THttpProxy.FromEnvironment(EnvProxy);
     var ProxyVarIndex := 0;
     for var ProxyVar in ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy'] do
     begin
@@ -1930,10 +1931,12 @@ begin
         SetEnvironmentVariable(PChar(ProxyVar), nil);
       Inc(ProxyVarIndex);
     end;
-    Check('net: the proxy from the environment', ProxyNone and ProxyFound and (EnvProxy.Mode = hpmManual) and
-      (EnvProxy.Address = 'proxy.corp:8080') and (EnvProxy.User = 'me') and (EnvProxy.Password = 'p@ss') and
-      EnvProxy.Bypass.Contains(';*.corp.example;corp.example') and EnvProxy.Bypass.EndsWith(';build01') and
-      EnvProxy.Bypass.StartsWith('localhost'), EnvProxy.Address + ' ' + EnvProxy.User + ' ' + EnvProxy.Bypass);
+    Check('net: the proxy from the environment', ProxyNone and ProxyFound and (EnvProxy.Host = 'proxy.corp') and
+      (EnvProxy.Port = 8080) and (EnvProxy.User = 'me') and (EnvProxy.Password = 'p@ss') and
+      (EnvProxy.Authorization = 'Basic bWU6cEBzcw==') and EnvProxy.Applies('example.com') and
+      not EnvProxy.Applies('git.corp.example') and not EnvProxy.Applies('corp.example') and
+      not EnvProxy.Applies('build01') and not EnvProxy.Applies('localhost') and not EnvProxy.Applies('[::1]'),
+      EnvProxy.Host + ':' + IntToStr(EnvProxy.Port) + ' ' + EnvProxy.User + ' ' + EnvProxy.Bypass);
     { the project desktop keeps the views' layout (Delphi 7's): a closed view comes back closed with it }
     Shell.RightDock.Docking.SetCollapsed('project', True);
     var ProjectDesk := Shell.Desktops.DesktopJson;
@@ -4054,7 +4057,8 @@ begin
         IdeNeeds := E.ClassName + ': ' + E.Message;
     end;
     Check('deployment', IdeNeeds.Contains('rtl.fpl') and IdeNeeds.Contains('vcl.fpl') and IdeNeeds.Contains('vclx.fpl') and
-      IdeNeeds.Contains('lumihttp.dll') and not IdeNeeds.Contains('kernel32'), IdeNeeds);
+      IdeNeeds.Contains('net.fpl') and IdeNeeds.Contains('libssl-3-x64.dll') and
+      not IdeNeeds.Contains('lumihttp') and not IdeNeeds.Contains('kernel32'), IdeNeeds);
     { View > Data Explorer: a data window put into a form file of the project - its resource and columns in the tree }
     var DataForm := TPath.Combine(Shell.FFolder, 'DataCheck.form');
     TFile.WriteAllText(DataForm, 'format 1' + sLineBreak + sLineBreak + 'form DataCheck: TForm {' + sLineBreak +
@@ -4759,7 +4763,7 @@ begin
     { About's documents beside the IDE: Acknowledgements (data), Open Source Licenses and the texts (licenses) }
     var AboutData := ExtractFilePath(ParamStr(0)) + 'data\';
     Check('about: documents', FileExists(AboutData + 'acknowledgements.md') and FileExists(AboutData + '..\licenses\open-source-licenses.md') and
-      FileExists(AboutData + '..\licenses\open-source-licenses.en.md') and FileExists(AboutData + '..\licenses\civetweb.txt'), AboutData);
+      FileExists(AboutData + '..\licenses\open-source-licenses.en.md') and FileExists(AboutData + '..\licenses\openssl.txt'), AboutData);
     { Debug spawned processes: the option reaches the debugger's environment }
     var ChildrenWas := Shell.Options.DebugChildren;
     Shell.Options.DebugChildren := True;

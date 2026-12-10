@@ -16,7 +16,6 @@ contains
   System.Embeddable,
   System.Hangul,
   System.Holiday,
-  System.JsonHelpers,
   System.Link,
   System.Lunar,
   System.ValidationRules,

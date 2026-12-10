@@ -62,7 +62,7 @@ const
     application's too); designide the form designer (a design host's, an application's with a designer);
     dbsql the database components (TDatabase, TQuery, TTable over the drivers' native libraries); compress the codecs
     and archives (lumicompress.dll) }
-  PlatformPackages: array[0..23] of string = ('rtlwin', 'rtl', 'dbrtl', 'dbsql', 'net', 'compress', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
+  PlatformPackages: array[0..23] of string = ('rtlwin', 'rtl', 'dbrtl', 'dbsql', 'compress', 'net', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
     'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'vclwebview', 'vclterminal', 'vclmermaid', 'vclscript', 'vclx', 'designide', 'testing');
 
 var
@@ -1194,7 +1194,7 @@ end;
 
 { A package's file name: its name, with source\package.inc's LIBSUFFIX if that has one (none since 2026-12-06:
   rtl.fpl); the symbol files (.fcp) never carry it. }
-{ the native libraries the platform's packages load (Net.Http.*: lumihttp.dll, lumihttpserver.dll)
+{ the native libraries the platform's packages load (net: OpenSSL's libssl-3-x64.dll, libcrypto-3-x64.dll)
   (third_party\win64) into bin, where programs run from while they are developed }
 procedure CopyNativeLibraries(const ADir: string);
 begin
@@ -1676,7 +1676,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, dbsql, net, compress, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclwebview, vclterminal, vclmermaid, vclscript, vclx, designide, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, dbsql, compress, net, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclwebview, vclterminal, vclmermaid, vclscript, vclx, designide, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then
@@ -1740,15 +1740,6 @@ begin
       Result := Compile(DataDir + '\dbsql.fpk', ['-WB13C000000', '-Xg', '@' + NetDir + '\net.cfg'], LibDir, LibDir,
         [LibDir, DataDir], False);
   end;
-  { HTTP (source\net: Net.Http.*, Net.HttpServer* over lumihttp.dll / lumihttpserver.dll), out of the rtl: its units
-    with net.cfg, then the package }
-  for U in PackageUnits(NetDir + '\net.fpk') do
-    if Result then
-      Result := Compile(NetDir + '\' + U + '.pas', ['@' + NetDir + '\net.cfg'], LibDir, LibDir,
-        [NetDir, PlatformDir + 'source\system', RtlDir, LibDir], False);
-  if Result then
-    Result := Compile(NetDir + '\net.fpk', ['-WB11C000000', '-Xg', '@' + NetDir + '\net.cfg'], LibDir, LibDir,
-      [LibDir, NetDir, PlatformDir + 'source\system', RtlDir], False);
   { compression and archives (System.Compress over lumicompress.dll): its unit, then its package }
   if Result then
     Result := Compile(PlatformDir + 'source\system\System.Compress.pas', [], LibDir, LibDir,
@@ -1756,6 +1747,35 @@ begin
   if Result then
     Result := Compile(RtlDir + '\compress.fpk', ['-WB11E000000', '-Xg'], LibDir, LibDir,
       [LibDir, PlatformDir + 'source\system', RtlDir], False);
+  { the network (source\net: sockets, TLS, HTTP, WebSocket - SC's), out of the rtl and over compress: its units in
+    one run (a driver unit naming them all, as dbsql's: compiled one by one, a unit compiled again as a main file
+    leaves the ones built on it out of date - internal error 2026032615), then the package }
+  if Result then
+  begin
+    var NetDriver := LibDir + 'net_all.pas';
+    with TStringList.Create do
+    try
+      Add('unit net_all;');
+      Add('');
+      Add('interface');
+      Add('');
+      Add('uses');
+      Add('  ' + string.Join(','#13#10'  ', PackageUnits(NetDir + '\net.fpk')) + ';');
+      Add('');
+      Add('implementation');
+      Add('');
+      Add('end.');
+      WriteBOM := False;
+      SaveToFile(NetDriver, TEncoding.UTF8);
+    finally
+      Free;
+    end;
+    Result := Compile(NetDriver, ['@' + NetDir + '\net.cfg'], LibDir, LibDir,
+      [LibDir, NetDir, PlatformDir + 'source\system', RtlDir], False);
+    if Result then
+      Result := Compile(NetDir + '\net.fpk', ['-WB11C000000', '-Xg', '@' + NetDir + '\net.cfg'], LibDir, LibDir,
+        [LibDir, NetDir, PlatformDir + 'source\system', RtlDir], False);
+  end;
   { the visual library: ui (the base), data, controls }
   if Result then
     Result := BuildControls;

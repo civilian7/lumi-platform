@@ -69,7 +69,7 @@ function CommandInstanceFile(const AKind: string): string;
 implementation
 
 uses
-  Win32.Foundation, Win32.Storage.FileSystem, Win32.System.Threading, Win32.System.Console, Variants, System.JsonDataObjects, Net.Http.Server, Vcl.Commands,
+  Win32.Foundation, Win32.Storage.FileSystem, Win32.System.Threading, Win32.System.Console, Variants, System.JsonDataObjects, Net.HttpServer.Base, Net.HttpServer, Net.HttpMiddleware, Vcl.Commands,
   Vcl.Events, Vcl.Jobs, System.Math;
 
 type
@@ -127,7 +127,7 @@ var
   GPipeName, GInstanceFile: string;
   GHttpPort: Word;
   GStopping: Boolean;
-  GHttpServer: THttpServer;
+  GHttpServer: IHttpServer;
 
 function JsonText(const AValue: Variant): string;
 begin
@@ -670,20 +670,37 @@ begin
   var Last := if APort = 0 then 48799 else APort;
   for var Port := First to Last do
   begin
-    var Server := THttpServer.Create(Port);
-    Server.SetBindAddress('127.0.0.1');
-    Server.Post('/rpc', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
+    var Server: IHttpServer := THttpServer.Create(2, False);
+    Server.Post('/rpc', procedure(const ARequest: IHttpRequest; const AResponse: IHttpResponse; var AHandled: Boolean)
       begin
-        var Reply := HandleCommandRequest(AReq.Body);
-        ARes.Json(if Reply = '' then 202 else 200, Reply);
+        AHandled := True;
+        { the body read on the IO thread; the request handled on a thread of its own - a command can wait on the
+          screen's thread, and the IO threads carry the other connections }
+        var Body := THttpMiddleware.GetBodyString(ARequest);
+        TThread.CreateAnonymousThread(procedure
+          begin
+            var Reply := '';
+            try
+              Reply := HandleCommandRequest(Body);
+            except
+              on E: Exception do
+                Reply := '';
+            end;
+            AResponse.StatusCode := if Reply = '' then 202 else 200;
+            AResponse.ContentType := 'application/json; charset=utf-8';
+            AResponse.Send(Reply);
+          end).Start;
       end);
-    if Server.Start then
+    { (an exclusive bind: a port another program holds is not shared) }
+    Server.Listen('127.0.0.1', Port);
+    Server.Start;
+    if Server.Active then
     begin
       GHttpServer := Server;
       GHttpPort := Port;
       Exit(Port);
     end;
-    Server.Free;
+    Server.Stop;
   end;
   raise Exception.CreateFmt('no free port for the command server (%d..%d)', [First, Last]);
 end;
@@ -727,7 +744,7 @@ begin
   end;
   if Assigned(GHttpServer) then
     GHttpServer.Stop;
-  FreeAndNil(GHttpServer);
+  GHttpServer := nil;
 end;
 
 finalization

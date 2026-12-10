@@ -562,10 +562,8 @@ begin
       Inc(LPos, LStep);
     end;
 
-    var LExpectedB := HashToHex(TBLAKE2b.HashKeyed(LKey, LData, LB.DigestLen));
-    var LExpectedS := HashToHex(TBLAKE2s.HashKeyed(LKey, LData, LS.DigestLen));
-    Expect.AreEqual(LExpectedB, HashToHex(LB.Final), 'BLAKE2b');
-    Expect.AreEqual(LExpectedS, HashToHex(LS.Final), 'BLAKE2s');
+    Expect.AreEqual(HashToHex(TBLAKE2b.HashKeyed(LKey, LData, LB.DigestLen)), HashToHex(LB.Final), 'BLAKE2b');
+    Expect.AreEqual(HashToHex(TBLAKE2s.HashKeyed(LKey, LData, LS.DigestLen)), HashToHex(LS.Final), 'BLAKE2s');
   end;
 end;
 

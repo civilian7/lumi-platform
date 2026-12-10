@@ -448,7 +448,7 @@ begin
       Result := TXLValue.FromFloat(AField.AsFloat);
     ftBoolean:
       Result := TXLValue.FromBool(AField.AsBoolean);
-    ftDate, ftTime, ftDateTime, ftTimeStamp, ftOraTimeStamp:
+    ftDate, ftTime, ftDateTime, ftTimeStamp, ftTimeStampOffset, ftOraTimeStamp:
       Result := TXLValue.FromDate(AField.AsDateTime);
     ftBlob, ftGraphic, ftBytes, ftVarBytes, ftOraBlob, ftTypedBinary:
       Result := TXLValue.FromBytes(AField.AsBytes);
@@ -467,7 +467,7 @@ function TDataSetScope.TryGetValue(const APath: string; out AValue: TXLValue): B
 begin
   AValue := TXLValue.Null;
   var LField := FDataSet.FindField(APath);
-  if (LField = nil) or (LField.DataType = ftDataSet) then
+  if (LField = nil) or (LField is TDataSetField) then
   begin
     Exit(False);
   end;
@@ -478,10 +478,16 @@ end;
 
 function TDataSetScope.TryGetList(const APath: string; out AList: IXLList): Boolean;
 begin
-  { 주의: 플랫폼의 Data.DB 에는 중첩 데이터셋 필드(TDataSetField)가 없다 — 데이터셋 필드는 목록이 되지 못한다.
-    밴드는 TXLReportData.AddDataSet 으로 넘긴 데이터셋으로 돈다. }
   AList := nil;
-  Result := False;
+  var LField := FDataSet.FindField(APath);
+  { 중첩 행을 내주는 데이터셋이 없는 필드(NestedDataSet = nil)는 목록이 아니다 }
+  if not (LField is TDataSetField) or (TDataSetField(LField).NestedDataSet = nil) then
+  begin
+    Exit(False);
+  end;
+
+  AList := TDataSetList.Create(TDataSetField(LField).NestedDataSet);
+  Result := True;
 end;
 
 constructor TDataSetList.Create(ADataSet: TDataSet);

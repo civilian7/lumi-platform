@@ -10829,7 +10829,8 @@ initialization
     TCurrencyField, TBCDField, TFMTBcdField,
     TDateField, TTimeField, TDateTimeField,
     TBooleanField,
-    TBlobField, TBytesField, TVarBytesField
+    TBlobField, TBytesField, TVarBytesField,
+    TDataSetField
   ]);
 
 end.

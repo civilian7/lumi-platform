@@ -110,7 +110,7 @@ type
     ftDataSet, ftOraBlob, ftOraClob, ftVariant, ftInterface,
     ftIDispatch, ftGuid, ftTimeStamp, ftFMTBcd, ftFixedWideChar, ftWideMemo,
     ftOraTimeStamp, ftOraInterval, ftLongWord, ftShortint, ftByte, ftExtended,
-    ftSingle);
+    ftSingle, ftTimeStampOffset);
 
 { Part of DBCommon, but temporarily defined here (bug 8206) }
 
@@ -1233,6 +1233,24 @@ type
     constructor Create(AOwner: TComponent); override;
   end;
 
+{ TDataSetField }
+
+  { Delphi: a field whose value is a dataset (ftDataSet). The dataset that holds the nested rows
+    hands it over with AssignNestedDataSet. }
+  TDataSetField = class(TObjectField)
+  private
+    FNestedDataSet: TDataSet;
+    FIncludeObjectField: Boolean;
+  protected
+    procedure AssignNestedDataSet(ADataSet: TDataSet);
+    function GetNestedDataSet: TDataSet; virtual;
+  public
+    constructor Create(AOwner: TComponent); override;
+    property NestedDataSet: TDataSet read GetNestedDataSet;
+  published
+    property IncludeObjectField: Boolean read FIncludeObjectField write FIncludeObjectField default False;
+  end;
+
 { TIndexDef }
 
   TIndexDefs = class;
@@ -2285,7 +2303,8 @@ const
       {ftShortint} varShortint,
       {ftByte} varByte,
       {ftExtended} varDouble,
-      {ftSingle} varSingle
+      {ftSingle} varSingle,
+      {ftTimeStampOffset} varOleStr
     );
 
 
@@ -2338,7 +2357,8 @@ Const
       {ftShortint} 'Shortint',
       {ftByte} 'Byte',
       {ftExtended} 'Extended',
-      {ftSingle} 'Single'
+      {ftSingle} 'Single',
+      {ftTimeStampOffset} 'TimeStampOffset'
     );
 
 
@@ -2374,7 +2394,7 @@ const
       { ftADT} Nil,
       { ftArray} TArrayField,
       { ftReference} Nil,
-      { ftDataSet} Nil,
+      { ftDataSet} TDataSetField,
       { ftOraBlob} TBlobField,
       { ftOraClob} TMemoField,
       { ftVariant} TVariantField,
@@ -2391,7 +2411,8 @@ const
       { ftShortint} TShortintField,
       { ftByte} TByteField,
       { ftExtended} TExtendedField,
-      { ftSingle} TSingleField
+      { ftSingle} TSingleField,
+      { ftTimeStampOffset} Nil
     );
 
   dsEditModes = [dsEdit, dsInsert, dsSetKey];
@@ -9760,6 +9781,24 @@ begin
   inherited Create(AOwner);
   SetDataType(ftArray);
   Size := 10;
+end;
+
+{ TDataSetField }
+
+constructor TDataSetField.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SetDataType(ftDataSet);
+end;
+
+procedure TDataSetField.AssignNestedDataSet(ADataSet: TDataSet);
+begin
+  FNestedDataSet := ADataSet;
+end;
+
+function TDataSetField.GetNestedDataSet: TDataSet;
+begin
+  Result := FNestedDataSet;
 end;
 
 { TFieldsEnumerator }

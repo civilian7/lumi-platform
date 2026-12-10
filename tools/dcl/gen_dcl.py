@@ -101,11 +101,16 @@ PACKAGES = [
     ('vclwebview', 'source/vcl/vclwebview.fpk', 'Vcl.WebViewReg', [
         ('Internet', [('Vcl.Edge', 'TWebView', None)]),
     ]),
-    ('vclx', 'source/vcl/vclx.fpk', 'Vcl.ExtraReg', [
-        ('Additional', [('Vcl.Tabs', 'TTabSet', 'TabControl'), ('Vcl.PaintBox.Script', 'TScriptPaintBox', 'PaintBox'),
-                        ('Vcl.TableSizePicker', 'TTableSizePicker', 'Grid'), ('Vcl.Inspector', 'TObjectInspector', 'ValueListEditor')]),
-        ('Windows 10', [('Vcl.NavView', 'TNavView', 'TreeView')]),
+    ('vclterminal', 'source/vcl/vclterminal.fpk', 'Vcl.TerminalReg', [
         ('System', [('Vcl.Terminal', 'TTerminal', None)]),
+    ]),
+    ('vclscript', 'source/vcl/vclscript.fpk', 'Vcl.ScriptReg', [
+        ('Additional', [('Vcl.PaintBox.Script', 'TScriptPaintBox', 'PaintBox')]),
+    ]),
+    # vclmermaid (TMermaid) has no component: the package is for programs that draw diagrams
+    ('vclx', 'source/vcl/vclx.fpk', 'Vcl.ExtraReg', [
+        ('Additional', [('Vcl.Tabs', 'TTabSet', 'TabControl'), ('Vcl.TableSizePicker', 'TTableSizePicker', 'Grid'), ('Vcl.Inspector', 'TObjectInspector', 'ValueListEditor')]),
+        ('Windows 10', [('Vcl.NavView', 'TNavView', 'TreeView')]),
         ('Docking', [('Vcl.Dock.Host', 'TDockHost', 'Panel'), ('Vcl.Dock.Panel', 'TDockPanel', 'Panel'),
                      ('Vcl.BarContainer', 'TBarContainer', 'ToolBar'), ('Vcl.Workbench', 'TWorkbench', 'Panel')]),
         ('Samples', [('Vcl.Shell.ShellCtrls', 'TShellTreeView', 'TreeView'), ('Vcl.Shell.ShellCtrls', 'TShellListView', 'ListView'),
@@ -228,13 +233,15 @@ DESCRIPTIONS = {
     'TLottieButton': ('로티 애니메이션이 든 단추입니다.', 'A button with a Lottie animation.'),
     # vclwebview
     'TWebView': ('웹 페이지를 보여 줍니다(Edge WebView2).', 'Shows web pages (Edge WebView2).'),
+    # vclscript
+    'TScriptPaintBox': ('자바스크립트가 만든 도형 목록을 그립니다.', 'Draws the shapes a JavaScript script returns.'),
+    # vclterminal
+    'TTerminal': ('명령줄 터미널입니다.', 'A command-line terminal.'),
     # vclx
     'TTabSet': ('탭 줄입니다. 도구 모음이나 상태 표시줄에도 넣을 수 있습니다.', 'A row of tabs; fits in a tool bar or a status bar too.'),
-    'TScriptPaintBox': ('자바스크립트가 만든 도형 목록을 그립니다.', 'Draws the shapes a JavaScript script returns.'),
     'TTableSizePicker': ('격자 위를 지나가며 표의 행과 열 수를 고릅니다.', 'Picks a table size by moving over a grid.'),
     'TObjectInspector': ('객체의 속성을 보여 주고 고칩니다.', "Shows and edits an object's properties."),
     'TNavView': ('섹션 접기, 배지, 검색을 갖춘 옆 탐색 메뉴입니다.', 'A side navigation menu: folding sections, badges, search.'),
-    'TTerminal': ('명령줄 터미널입니다.', 'A command-line terminal.'),
     'TDockHost': ('도킹 패널이 붙는 자리입니다.', 'Where docking panels dock.'),
     'TDockPanel': ('붙였다 뗐다 할 수 있는 도킹 패널입니다.', 'A panel that docks and floats.'),
     'TBarContainer': ('여러 도구 모음을 행으로 배치하고 넘치면 다음 행으로 넘깁니다.',

@@ -429,4 +429,28 @@ end;
 
 {$ENDREGION}
 
+{$REGION 'resource strings'}
+
+{ in vclscript, a package of its own: it registers its strings itself }
+var
+  GResStrings: array[0..4] of TResStringItem;
+
+procedure RegisterResStrings;
+begin
+  GResStrings[0].Res := @SScriptRuntimeCreateFailed; GResStrings[0].Name := 'SScriptRuntimeCreateFailed';
+  GResStrings[1].Res := @SScriptContextCreateFailed; GResStrings[1].Name := 'SScriptContextCreateFailed';
+  GResStrings[2].Res := @SScriptUnknownError; GResStrings[2].Name := 'SScriptUnknownError';
+  GResStrings[3].Res := @SScriptNoShapeArray; GResStrings[3].Name := 'SScriptNoShapeArray';
+  GResStrings[4].Res := @SScriptErrorPrefix; GResStrings[4].Name := 'SScriptErrorPrefix';
+  SCRegisterResStrings('Vcl.PaintBox.Script', GResStrings);
+end;
+
+{$ENDREGION}
+
+initialization
+  RegisterResStrings;
+
+finalization
+  SCUnregisterResStrings(GResStrings);
+
 end.

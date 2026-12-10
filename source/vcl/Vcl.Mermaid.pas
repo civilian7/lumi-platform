@@ -468,10 +468,29 @@ begin
 end;
 {$ENDREGION}
 
+{$REGION 'resource strings'}
+
+{ in vclmermaid, a package of its own: it registers its strings itself }
+var
+  GResStrings: array[0..3] of TResStringItem;
+
+procedure RegisterResStrings;
+begin
+  GResStrings[0].Res := @SMermaidEntryMissingFormat; GResStrings[0].Name := 'SMermaidEntryMissingFormat';
+  GResStrings[1].Res := @SMermaidLoadFailedFormat; GResStrings[1].Name := 'SMermaidLoadFailedFormat';
+  GResStrings[2].Res := @SMermaidBadImage; GResStrings[2].Name := 'SMermaidBadImage';
+  GResStrings[3].Res := @SMermaidBadArgs; GResStrings[3].Name := 'SMermaidBadArgs';
+  SCRegisterResStrings('Vcl.Mermaid', GResStrings);
+end;
+
+{$ENDREGION}
+
 initialization
   GLock := TCriticalSection.Create;
+  RegisterResStrings;
 
 finalization
+  SCUnregisterResStrings(GResStrings);
   // 주의: DLL 은 해제하지 않는다 — 언로드 시점에 워커가 굽는 중일 수 있고, 프로세스 종료 때 OS 가 회수한다.
   //   GAvailable·GTried 를 FreeAndNil(GLock) 보다 먼저 세운다 — 종료 뒤 호출이 락 밖 빠른 경로로 False 를 받게(SCHwp.Api 참조).
   GAvailable := False;

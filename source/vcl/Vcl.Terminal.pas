@@ -3577,7 +3577,25 @@ begin
 end;
 {$ENDREGION}
 
+{$REGION 'resource strings'}
+
+{ in vclterminal, a package of its own: it registers its strings itself }
+var
+  GResStrings: array[0..2] of TResStringItem;
+
+procedure RegisterResStrings;
+begin
+  GResStrings[0].Res := @STerminalShellDllLoadFailed; GResStrings[0].Name := 'STerminalShellDllLoadFailed';
+  GResStrings[1].Res := @STerminalSessionCreateFailed; GResStrings[1].Name := 'STerminalSessionCreateFailed';
+  GResStrings[2].Res := @STerminalSessionStartFailed; GResStrings[2].Name := 'STerminalSessionStartFailed';
+  SCRegisterResStrings('Vcl.Terminal', GResStrings);
+end;
+
+{$ENDREGION}
+
 initialization
+  RegisterResStrings;
+
   { 주의: lumishell.dll 의 콜백(RataRenderProc·RataExitProc·RataBellProc·RataTitleProc·
     RataClipboardProc)은 <b>러스트 리더 워커 스레드</b>에서 온다(RataClipboardProc 의
     주석 참조). 그 스레드는 BeginThread/TThread 를 거치지 않으므로 RTL 이 IsMultiThread 를
@@ -3594,6 +3612,7 @@ initialization
   GFormWheelHooks := TObjectDictionary<TCustomWinForm, TFormWheelHook>.Create([doOwnsValues]);
 
 finalization
+  SCUnregisterResStrings(GResStrings);
   // 정상 경로에서는 마지막 터미널이 빠질 때 훅이 이미 제거된다. 여기 남아 있다면 폼이 먼저
   // 소멸해 참조가 끊긴 훅들이다(FForm=nil 이라 WindowProc 복원 없이 그냥 해제된다).
   FreeAndNil(GFormWheelHooks);

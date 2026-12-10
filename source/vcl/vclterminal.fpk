@@ -1,0 +1,20 @@
+package vclterminal;
+
+{ The terminal (TTerminal): its own package, as it runs its shell through lumishell.dll (Vcl.Shell, the binding;
+  Vcl.Shell.Painter draws its screen) - an application that requires it ships that library, one that does not ships
+  none. The IDE's terminal window is one. }
+
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl,
+  vcl,
+  vclctrls;
+
+contains
+  Vcl.Shell,
+  Vcl.Shell.Painter,
+  Vcl.Terminal;
+
+end.

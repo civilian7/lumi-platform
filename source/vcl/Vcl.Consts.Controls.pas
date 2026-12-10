@@ -35,7 +35,6 @@ uses
   Vcl.ImageBox,
   Vcl.Labels,
   Vcl.Manual,
-  Vcl.Mermaid,
   Vcl.MonthCalendar,
   Vcl.Printers,
   Vcl.PrintExport,
@@ -75,7 +74,6 @@ var
   CSCImageBoxItems: array[0..6] of TResStringItem;
   CSCLabelsItems: array[0..0] of TResStringItem;
   CSCManualItems: array[0..5] of TResStringItem;
-  CSCMermaidItems: array[0..3] of TResStringItem;
   CSCMonthCalendarItems: array[0..13] of TResStringItem;
   CSCPrintItems: array[0..5] of TResStringItem;
   CSCPrintExportItems: array[0..3] of TResStringItem;
@@ -231,10 +229,6 @@ begin
   CSCManualItems[3].Res := @SManualNoViewerOpenBrowser; CSCManualItems[3].Name := 'SManualNoViewerOpenBrowser';
   CSCManualItems[4].Res := @SManualOpenFormat; CSCManualItems[4].Name := 'SManualOpenFormat';
   CSCManualItems[5].Res := @SManualFindFormat; CSCManualItems[5].Name := 'SManualFindFormat';
-  CSCMermaidItems[0].Res := @SMermaidEntryMissingFormat; CSCMermaidItems[0].Name := 'SMermaidEntryMissingFormat';
-  CSCMermaidItems[1].Res := @SMermaidLoadFailedFormat; CSCMermaidItems[1].Name := 'SMermaidLoadFailedFormat';
-  CSCMermaidItems[2].Res := @SMermaidBadImage; CSCMermaidItems[2].Name := 'SMermaidBadImage';
-  CSCMermaidItems[3].Res := @SMermaidBadArgs; CSCMermaidItems[3].Name := 'SMermaidBadArgs';
   CSCMonthCalendarItems[0].Res := @SMonthCalendarInfoCaptionFormat; CSCMonthCalendarItems[0].Name := 'SMonthCalendarInfoCaptionFormat';
   CSCMonthCalendarItems[1].Res := @SMonthCalendarYearMonthTitleFormat; CSCMonthCalendarItems[1].Name := 'SMonthCalendarYearMonthTitleFormat';
   CSCMonthCalendarItems[2].Res := @SMonthCalendarYearTitleFormat; CSCMonthCalendarItems[2].Name := 'SMonthCalendarYearTitleFormat';
@@ -460,7 +454,6 @@ begin
   SCRegisterResStrings('Vcl.ImageBox', CSCImageBoxItems);
   SCRegisterResStrings('Vcl.Labels', CSCLabelsItems);
   SCRegisterResStrings('Vcl.Manual', CSCManualItems);
-  SCRegisterResStrings('Vcl.Mermaid', CSCMermaidItems);
   SCRegisterResStrings('Vcl.MonthCalendar', CSCMonthCalendarItems);
   SCRegisterResStrings('Vcl.Printers', CSCPrintItems);
   SCRegisterResStrings('Vcl.PrintExport', CSCPrintExportItems);
@@ -499,7 +492,6 @@ begin
   SCUnregisterResStrings(CSCImageBoxItems);
   SCUnregisterResStrings(CSCLabelsItems);
   SCUnregisterResStrings(CSCManualItems);
-  SCUnregisterResStrings(CSCMermaidItems);
   SCUnregisterResStrings(CSCMonthCalendarItems);
   SCUnregisterResStrings(CSCPrintItems);
   SCUnregisterResStrings(CSCPrintExportItems);

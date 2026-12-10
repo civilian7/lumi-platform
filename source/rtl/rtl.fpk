@@ -32,6 +32,7 @@ requires
 
 contains
   System.SysUtils,
+  System.AnsiStrings,
   { line information (-gl): a stack's addresses as file and line for the error window }
   System.Internal.ExeInfo,
   lnfodwrf,

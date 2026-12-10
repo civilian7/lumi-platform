@@ -1,0 +1,16 @@
+package vclmermaid;
+
+{ Mermaid diagrams (TMermaid: text to a picture through lumimermaid.dll): its own package - an application that
+  requires it ships that library, one that does not ships none. The IDE's Markdown preview and diagrams use it. }
+
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl,
+  vcl;
+
+contains
+  Vcl.Mermaid;
+
+end.

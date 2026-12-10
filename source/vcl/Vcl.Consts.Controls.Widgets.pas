@@ -25,7 +25,6 @@ uses
   Vcl.ModuleManager,
   Vcl.NavView,
   Vcl.PaintBox,
-  Vcl.PaintBox.Script,
   Vcl.RangeSlider,
   Vcl.SettingsModel,
   Vcl.Shell.ShellCtrls,
@@ -47,7 +46,6 @@ var
   CSCModuleManagerItems: array[0..2] of TResStringItem;
   CSCNavViewItems: array[0..3] of TResStringItem;
   CSCPaintBoxItems: array[0..1] of TResStringItem;
-  CSCPaintBoxScriptItems: array[0..4] of TResStringItem;
   CSCRangeSliderItems: array[0..1] of TResStringItem;
   CSCSettingsModelItems: array[0..0] of TResStringItem;
   CSCShellCoreItems: array[0..0] of TResStringItem;
@@ -100,11 +98,6 @@ begin
   CSCNavViewItems[3].Res := @SNavViewCollapseCaption; CSCNavViewItems[3].Name := 'SNavViewCollapseCaption';
   CSCPaintBoxItems[0].Res := @SPaintBoxOffscreenRenderFailed; CSCPaintBoxItems[0].Name := 'SPaintBoxOffscreenRenderFailed';
   CSCPaintBoxItems[1].Res := @SPaintBoxPixelReadFailed; CSCPaintBoxItems[1].Name := 'SPaintBoxPixelReadFailed';
-  CSCPaintBoxScriptItems[0].Res := @SScriptRuntimeCreateFailed; CSCPaintBoxScriptItems[0].Name := 'SScriptRuntimeCreateFailed';
-  CSCPaintBoxScriptItems[1].Res := @SScriptContextCreateFailed; CSCPaintBoxScriptItems[1].Name := 'SScriptContextCreateFailed';
-  CSCPaintBoxScriptItems[2].Res := @SScriptUnknownError; CSCPaintBoxScriptItems[2].Name := 'SScriptUnknownError';
-  CSCPaintBoxScriptItems[3].Res := @SScriptNoShapeArray; CSCPaintBoxScriptItems[3].Name := 'SScriptNoShapeArray';
-  CSCPaintBoxScriptItems[4].Res := @SScriptErrorPrefix; CSCPaintBoxScriptItems[4].Name := 'SScriptErrorPrefix';
   CSCRangeSliderItems[0].Res := @SRangeSliderLowName; CSCRangeSliderItems[0].Name := 'SRangeSliderLowName';
   CSCRangeSliderItems[1].Res := @SRangeSliderHighName; CSCRangeSliderItems[1].Name := 'SRangeSliderHighName';
   CSCSettingsModelItems[0].Res := @SSettingsBuilderSectionRequiredBeforeField; CSCSettingsModelItems[0].Name := 'SSettingsBuilderSectionRequiredBeforeField';
@@ -140,7 +133,6 @@ begin
   SCRegisterResStrings('Vcl.ModuleManager', CSCModuleManagerItems);
   SCRegisterResStrings('Vcl.NavView', CSCNavViewItems);
   SCRegisterResStrings('Vcl.PaintBox', CSCPaintBoxItems);
-  SCRegisterResStrings('Vcl.PaintBox.Script', CSCPaintBoxScriptItems);
   SCRegisterResStrings('Vcl.RangeSlider', CSCRangeSliderItems);
   SCRegisterResStrings('Vcl.SettingsModel', CSCSettingsModelItems);
   SCRegisterResStrings('Vcl.Shell.ShellCtrls', CSCShellCoreItems);
@@ -161,7 +153,6 @@ begin
   SCUnregisterResStrings(CSCModuleManagerItems);
   SCUnregisterResStrings(CSCNavViewItems);
   SCUnregisterResStrings(CSCPaintBoxItems);
-  SCUnregisterResStrings(CSCPaintBoxScriptItems);
   SCUnregisterResStrings(CSCRangeSliderItems);
   SCUnregisterResStrings(CSCSettingsModelItems);
   SCUnregisterResStrings(CSCShellCoreItems);

@@ -521,6 +521,8 @@ type
     procedure EditorHoverInfo(ASender: TObject; const APosition: TTextEditorTextPosition; AProbe: Boolean; var AInfo: string);
     { those units taken out of the uses clauses (a clause left empty goes) }
     function RemoveUsesUnits(AEditor: TCodeEditor; const AUnits: TArray<string>): Boolean;
+    { AText without those units in its uses clauses ('' when none of them was there) }
+    function WithoutUsesUnits(const AText: string; const AUnits: TArray<string>): string;
     { AUnit into the editor's uses: the implementation's when there is one, else the interface's (a
       program's); a clause made when there is none; False when it was there already }
     function AddUsesUnit(AEditor: TCodeEditor; const AUnit: string): Boolean;
@@ -3757,11 +3759,19 @@ begin
         OpenFolder(SelectedProjectFolder);
     end);
 
-  { the user's decision (2026-12-02): Remove from Project is the group's - the selected project out of it }
+  { Remove from Project: a chosen file out of its project (kept on disk, user 2026-12-10), a chosen project out of
+    the group (2026-12-02). A file chosen took the active project out of the group before - nothing chosen does. }
   Router.Route('project.remove', procedure
     begin
+      var Node := Tree.SelectedNode;
+      if Assigned(Node) and FileExists(Node.Hint) and not SameText(Node.Hint, ProjectArea.GroupFile) then
+      begin
+        ProjectArea.RemoveFileFromProject(Node.Hint);
+        Exit;
+      end;
+
       var Folder := SelectedProjectFolder;
-      if (Folder = '') and (ProjectArea.GroupFile <> '') then
+      if (Node = nil) and (ProjectArea.GroupFile <> '') then
         Folder := FFolder;
       if Folder <> '' then
         ProjectArea.RemoveProjectFromGroup(Folder);
@@ -6029,9 +6039,13 @@ procedure TIdeShell.FillProjectTree;
     var Programs, Units, Forms, Others: TArray<string>;
     { the program (.lumiproj "main", a .fpr or a .pas) is the project itself: Project > View Source }
     var MainName := ProjectArea.ReadProjectSetting(AFolder, 'main');
+    { the files taken out of the project (Remove from Project): kept on disk, not listed }
+    var Excluded := ProjectArea.ExcludedFiles(AFolder);
     for var FileName in TDirectory.GetFiles(AFolder) do
     begin
       if (MainName <> '') and SameText(ExtractFileName(FileName), ExtractFileName(MainName)) then
+        Continue;
+      if IsListed(ExpandFileName(FileName), Excluded) then
         Continue;
       var Extension := LowerCase(ExtractFileExt(FileName));
       if (Extension = '.fpr') or (Extension = '.dpr') or (Extension = '.fpk') or (Extension = '.dpk') then
@@ -7537,13 +7551,16 @@ begin
   Result := nil;
   if not DirectoryExists(AFolder) then
     Exit;
+  { the files taken out of the folder's project (Remove from Project) are not its }
+  var Excluded := ProjectArea.ExcludedFiles(AFolder);
+
   for var Mask in AMasks.Split([';'], TStringSplitOptions.ExcludeEmpty) do
     for var FileName in TDirectory.GetFiles(AFolder, Trim(Mask), TSearchOption.soAllDirectories) do
     begin
       { compiler output is not searched: an out or lib folder below AFolder (the path above it does not
         count - a project may itself sit in some out folder) }
       var Below := '\' + ExtractRelativePath(IncludeTrailingPathDelimiter(AFolder), FileName);
-      if (Pos('\out\', Below) = 0) and (Pos('\lib\', Below) = 0) then
+      if (Pos('\out\', Below) = 0) and (Pos('\lib\', Below) = 0) and not IsListed(ExpandFileName(FileName), Excluded) then
         Result := Result + [FileName];
     end;
 end;
@@ -11967,9 +11984,20 @@ begin
   Result := False;
   if (AEditor = nil) or (Length(AUnits) = 0) then
     Exit;
-  var Outline := ParseOutline(AEditor.Text);
+
+  var Rewritten := WithoutUsesUnits(AEditor.Text, AUnits);
+  Result := Rewritten <> '';
+  if Result then
+    ReplaceEditorText(AEditor, Rewritten);
+end;
+
+function TIdeShell.WithoutUsesUnits(const AText: string; const AUnits: TArray<string>): string;
+begin
+  Result := '';
+  var Changed := False;
+  var Outline := ParseOutline(AText);
   try
-    var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+    var Lines := AText.Replace(#13#10, #10).Split([#10]);
     { from the last clause up: the lines above stay where they are }
     for var Index := Outline.Root.Count - 1 downto 0 do
     begin
@@ -11996,7 +12024,7 @@ begin
       end;
       if not Dropped then
         Continue;
-      Result := True;
+      Changed := True;
       Delete(Lines, First, Last - First + 1);
       if Length(Kept) = 0 then
       begin
@@ -12021,8 +12049,8 @@ begin
       Rewritten := Rewritten + [Current];
       Insert(Rewritten, Lines, First);
     end;
-    if Result then
-      ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+    if Changed then
+      Result := string.Join(sLineBreak, Lines);
   finally
     Outline.Free;
   end;

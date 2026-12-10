@@ -98,8 +98,15 @@ type
     function AddProjectToGroup(const AFolder: string): Boolean;
     { a project out of the group (its files stay) }
     function RemoveProjectFromGroup(const AFolder: string): Boolean;
-    { Project > Add to Project (Shift+F11): files copied into the project's folder (a lumi project is its folder) }
+    { Project > Add to Project (Shift+F11): files copied into the project's folder (a lumi project is its folder); one
+      of the folder's taken out before comes back }
     function AddFilesToProject(const AFiles: TArray<string>): Integer;
+    { Project > Remove from Project for a file: kept on disk, listed in the project file's "exclude" - the project
+      manager, the searches and Code Insight leave it out -, a unit (its form with it) out of the program's uses }
+    function RemoveFileFromProject(const AFileName: string): Boolean;
+    { the files taken out of AFolder's project, full names (.lumiproj "exclude": names relative to the folder) }
+    function ExcludedFiles(const AFolder: string): TArray<string>;
+    procedure WriteExcludedFiles(const AFolder: string; const AFiles: TArray<string>);
     { Project | Options: the project file's program, unit paths and unit scopes (other keys kept) }
     function ReadProjectSetting(const AFolder, AName: string): string;
     procedure WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
@@ -337,6 +344,24 @@ begin
   Result := 0;
   if Shell.FFolder = '' then
     Exit;
+
+  { the folder's own files taken out before: back in (a unit's form with it) }
+  var Excluded := ExcludedFiles(Shell.FFolder);
+  var Kept: TArray<string> := nil;
+  for var FileName in Excluded do
+  begin
+    var Returning := False;
+    for var Source in AFiles do
+      Returning := Returning or SameText(ExpandFileName(Source), FileName) or
+        SameText(ChangeFileExt(ExpandFileName(Source), '.form'), FileName);
+    if Returning then
+      Inc(Result)
+    else
+      Kept := Kept + [FileName];
+  end;
+  if Length(Kept) <> Length(Excluded) then
+    WriteExcludedFiles(Shell.FFolder, Kept);
+
   for var Source in AFiles do
   begin
     var Target := TPath.Combine(Shell.FFolder, ExtractFileName(Source));
@@ -352,6 +377,91 @@ begin
   end;
   if Result > 0 then
     Shell.OpenFolder(Shell.FFolder);
+end;
+
+function TIdeProject.ExcludedFiles(const AFolder: string): TArray<string>;
+begin
+  Result := nil;
+  if (AFolder = '') or not HasProjectFile(AFolder) then
+    Exit;
+
+  for var Name in ReadProjectSetting(AFolder, 'exclude').Split([';'], TStringSplitOptions.ExcludeEmpty) do
+    Result := Result + [ExpandFileName(TPath.Combine(AFolder, Trim(Name)))];
+end;
+
+procedure TIdeProject.WriteExcludedFiles(const AFolder: string; const AFiles: TArray<string>);
+begin
+  var ProjectFile := ProjectFileFor(AFolder);
+  var Doc: TJsonObject := nil;
+  if FileExists(ProjectFile) then
+    Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    if Length(AFiles) = 0 then
+    begin
+      if Doc.Contains('exclude') then
+        Doc.Remove('exclude');
+    end
+    else
+    begin
+      var List := Doc.A['exclude'];
+      List.Clear;
+      for var FileName in AFiles do
+        List.Add(ExtractRelativePath(IncludeTrailingPathDelimiter(AFolder), FileName));
+    end;
+
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
+function TIdeProject.RemoveFileFromProject(const AFileName: string): Boolean;
+begin
+  Result := False;
+  var FileName := ExpandFileName(AFileName);
+  var Folder := ExtractFileDir(FileName);
+  if not FileExists(FileName) or not HasProjectFile(Folder) or IsProjectFileName(FileName) then
+    Exit;
+
+  { a unit's form goes with it }
+  var Leaving: TArray<string> := [FileName];
+  var FormFile := ChangeFileExt(FileName, '.form');
+  if SameText(ExtractFileExt(FileName), '.pas') and FileExists(FormFile) then
+    Leaving := Leaving + [FormFile];
+
+  var Excluded := ExcludedFiles(Folder);
+  for var Leaver in Leaving do
+  begin
+    var Listed := False;
+    for var Item in Excluded do
+      Listed := Listed or SameText(Item, Leaver);
+    if not Listed then
+      Excluded := Excluded + [Leaver];
+  end;
+  WriteExcludedFiles(Folder, Excluded);
+
+  { the unit out of the program's uses: in its editor when it is open (undone there), else on disk }
+  var Main := ReadProjectSetting(Folder, 'main');
+  if SameText(ExtractFileExt(FileName), '.pas') and (Main <> '') then
+  begin
+    Main := ExpandFileName(TPath.Combine(Folder, Main));
+    var UnitName := ChangeFileExt(ExtractFileName(FileName), '');
+
+    var Editor := Shell.EditorForFile(Main);
+    if Assigned(Editor) then
+      Shell.RemoveUsesUnits(Editor, [UnitName])
+    else if FileExists(Main) then
+    begin
+      var Rewritten := Shell.WithoutUsesUnits(TFile.ReadAllText(Main, TEncoding.UTF8), [UnitName]);
+      if Rewritten <> '' then
+        TFile.WriteAllText(Main, Rewritten, TEncoding.UTF8);
+    end;
+  end;
+
+  Shell.FillProjectTree;
+  Result := True;
 end;
 
 procedure TIdeProject.RefreshDependencies;

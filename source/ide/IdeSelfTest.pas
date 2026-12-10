@@ -4569,6 +4569,27 @@ begin
     Shell.MessageArea.RefillErrors;
     Check('message info: under the chosen message', FirstUnfolded and FirstFolded,
       Format('unfolded %s, folded %s', [BoolToStr(FirstUnfolded, True), BoolToStr(FirstFolded, True)]));
+    { Remove from Project for a unit: it stays on disk, the project file lists it out (its form with it), the
+      program's uses lose it, the searches skip it (it did nothing before - user 2026-12-10) }
+    var RemoveProject := TPath.Combine(RunDir, 'lumi-remove-' + IntToStr(GetTickCount64));
+    ForceDirectories(RemoveProject);
+    TFile.WriteAllText(ProjectFileFor(RemoveProject), '{ "main": "Removing.fpr" }');
+    TFile.WriteAllText(TPath.Combine(RemoveProject, 'Removing.fpr'), 'program Removing;' + sLineBreak + 'uses' + sLineBreak +
+      '  Kept in ''Kept.pas'', Leaving in ''Leaving.pas'' {Form1};' + sLineBreak + 'begin' + sLineBreak + 'end.' + sLineBreak);
+    TFile.WriteAllText(TPath.Combine(RemoveProject, 'Kept.pas'), 'unit Kept;' + sLineBreak + 'interface' + sLineBreak +
+      'implementation' + sLineBreak + 'end.' + sLineBreak);
+    TFile.WriteAllText(TPath.Combine(RemoveProject, 'Leaving.pas'), 'unit Leaving;' + sLineBreak + 'interface' + sLineBreak +
+      'implementation' + sLineBreak + 'end.' + sLineBreak);
+    TFile.WriteAllText(TPath.Combine(RemoveProject, 'Leaving.form'), 'object Form1: TForm1' + sLineBreak + 'end' + sLineBreak);
+    var Removed := Shell.ProjectArea.RemoveFileFromProject(TPath.Combine(RemoveProject, 'Leaving.pas'));
+    var RemovedExcluded := Shell.ProjectArea.ExcludedFiles(RemoveProject);
+    var RemovedProgram := TFile.ReadAllText(TPath.Combine(RemoveProject, 'Removing.fpr'));
+    var RemovedSearch := Shell.SearchFiles('*.pas;*.form', RemoveProject);
+    var RemoveKept := FileExists(TPath.Combine(RemoveProject, 'Leaving.pas')) and (Length(RemovedExcluded) = 2) and
+      (Length(RemovedSearch) = 1) and RemovedProgram.Contains('Kept in') and not RemovedProgram.Contains('Leaving');
+    TDirectory.Delete(RemoveProject, True);
+    Check('project: remove a unit', Removed and RemoveKept, Format('excluded %d, searched %d, program %s',
+      [Length(RemovedExcluded), Length(RemovedSearch), RemovedProgram.Replace(sLineBreak, ' ')]));
     { Find source file: a unit of the platform's sources by its name }
     var FoundSource := Shell.FindSourceFile('Insight.Outline.pas', '');
     Check('open file at cursor: a platform unit', FoundSource.EndsWith('Insight.Outline.pas'), FoundSource);

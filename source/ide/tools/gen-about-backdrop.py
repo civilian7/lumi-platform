@@ -13,6 +13,8 @@ SUPER = 4
 GREY = (110, 110, 110)
 # each layer's opacity (0..1): the far ridges, Namsan, the tower, the city
 FAR, HILL, TOWER, CITY = 0.35, 0.6, 0.92, 0.78
+# Namsan: a long, gentle ridge (of the width; past the right edge), its crest under the tower
+NAMSAN_LEFT, NAMSAN_RIGHT, NAMSAN_BASE, NAMSAN_RISE = -0.05, 1.55, 0.9, 0.22
 
 
 def hill(width, height, left, right, crest, base, rise):
@@ -37,10 +39,10 @@ def main():
         draw.polygon(hill(width, height, 0.3, 1.1, 0.95, 0.86, 0.1), fill=255)
 
     def namsan(draw):
-        draw.polygon(hill(width, height, 0.38, 1.12, 0.74, 0.9, 0.28), fill=255)
+        draw.polygon(hill(width, height, NAMSAN_LEFT, NAMSAN_RIGHT, 0.74, NAMSAN_BASE, NAMSAN_RISE), fill=255)
 
     tower_x = 0.74 * width
-    foot = 0.62 * height + 2 * SUPER
+    foot = (NAMSAN_BASE - NAMSAN_RISE) * height + 2 * SUPER
     step = height * 0.56 / 100
 
     def at(x, y):

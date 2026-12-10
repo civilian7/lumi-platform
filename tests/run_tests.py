@@ -148,9 +148,11 @@ db_lines = run.stdout.decode('utf-8', 'replace').splitlines()
 check(run.returncode == 0 and len(db_lines) == 10 and all(line.startswith('ok ') for line in db_lines),
       'dbsql: database, query and table on SQLite', '\n'.join(line for line in db_lines if not line.startswith('ok ')))
 # 2e''''. the native ports from SC: hash (NIST/RFC vectors, CPU paths), crypt (Ed25519, SecretBox, Argon2,
-#       PBKDF2), the XLSX engine and the XLSX report engine. Each prints 'ok <name>' / 'FAIL <name>' per check
+#       PBKDF2), compress (every codec and archive format over lumicompress.dll), the XLSX engine and the XLSX
+#       report engine. Each prints 'ok <name>' / 'FAIL <name>' per check
 for native_dir, native_exe, native_name in [('rtl/hash', 'HashCheck.exe', 'hash'),
                                             ('rtl/crypt', 'CryptCheck.exe', 'crypt'),
+                                            ('rtl/compress', 'CompressCheck.exe', 'compress'),
                                             ('rtl/xlsx/engine', 'XlsxEngineCheck.exe', 'xlsx engine'),
                                             ('rtl/xlsx/xlreport', 'XlReportCheck.exe', 'xlsx report')]:
     native_root = ROOT / 'tests' / native_dir

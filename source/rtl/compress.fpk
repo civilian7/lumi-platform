@@ -1,0 +1,17 @@
+package compress;
+
+{ Compression (System.Compress: zstd, brotli, lz4, lzma/xz, zlib/gzip/deflate) and multi-file archives (tar, zip, 7z
+  ...) over lumicompress.dll (third_party\src\compress, loaded at the start of System.Compress). A package of its
+  own, as every native library's is: an application that requires it ships that library, one that does not ships
+  none. zlib/gzip/deflate fall back on the rtl's System.ZLib without the library. }
+{$RUNONLY}
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl;
+
+contains
+  System.Compress;
+
+end.

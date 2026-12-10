@@ -1,14 +1,14 @@
-# Builds lumiwebview.dll and lumiquickjs.dll from the sources beside this script (webview, quickjs), x64 Release, into
-# out\native\<name>, and copies each into third_party\win64 (build-studio.ps1 copies those into bin). The database
+# Builds lumiwebview.dll, lumiquickjs.dll and lumicompress.dll from the sources beside this script (webview, quickjs,
+# compress), x64 Release, into out\native\<name>, and copies each into third_party\win64 (build-studio.ps1 copies those into bin). The database
 # drivers have their own script: db\build.ps1.
 #
-#   powershell -File third_party\src\build.ps1                    both
+#   powershell -File third_party\src\build.ps1                    all three
 #   powershell -File third_party\src\build.ps1 -Only quickjs      one
 #
 # Needs: Visual Studio 2022 or later with "Desktop development with C++" (its bundled CMake is used), and for quickjs
 # its "C++ Clang tools for Windows" (clang-cl): without them the build stops rather than use cl, whose DLL is slower.
 param(
-    [ValidateSet('webview', 'quickjs')]
+    [ValidateSet('webview', 'quickjs', 'compress')]
     [string[]]$Only
 )
 $ErrorActionPreference = 'Stop'
@@ -18,7 +18,7 @@ $Root = [IO.Path]::GetFullPath((Join-Path $Here '..\..'))
 $OutRoot = Join-Path $Root 'out\native'
 $Win64 = Join-Path $Root 'third_party\win64'
 . (Join-Path $Here 'VisualStudio.ps1')
-$Libraries = 'webview', 'quickjs'
+$Libraries = 'webview', 'quickjs', 'compress'
 if ($Only) { $Libraries = $Libraries | Where-Object { $Only -contains $_ } }
 
 $vs = Find-VisualStudio

@@ -499,6 +499,29 @@ SCAIProvider.OpenAI.SOpenAIEmbedNoDataField=임베딩 응답에 data 필드가 �
 SCAIProvider.OpenAI.SOpenAIEmbedRequestFailedNoConnection=임베딩 요청 실패: 서버에 연결할 수 없습니다.
 SCAIProviderStore.SAIProviderStoreText1=AI API 키 복호화 실패: %s (%s)
 SCAIProviderStore.SAIProviderStoreText2=AI 설정 파일을 다시 읽지 못해 메모리 판으로 씁니다: %s
+System.Compress.SArchiveCreateFailed=아카이브 생성 실패: %s
+System.Compress.SArchiveDataReadError=데이터 읽기 오류
+System.Compress.SArchiveEntryAddFailed=엔트리 추가 실패: %s
+System.Compress.SArchiveEntryReadError=엔트리 읽기 오류
+System.Compress.SArchiveFileAddFailed=파일 추가 실패: %s
+System.Compress.SArchiveFinalizeFailed=아카이브 마무리 실패
+System.Compress.SArchiveMemoryOpenFailed=메모리 아카이브 열기 실패
+System.Compress.SArchiveOpenFailed=아카이브 열기 실패: %s
+System.Compress.SCodecNotAvailable=%s 미탑재 — lumicompress.dll 필요
+System.Compress.SCodecNotBuiltIn=코덱 미포함(빌드): algo=%d
+System.Compress.SCompressBoundFailed=ScCompressBound 실패
+System.Compress.SCompressFailed=ScCompress 실패(algo=%d)
+System.Compress.SCompressedDataCorruptEmptyPayload=압축 데이터 손상: 원본 길이가 %d 인데 payload 가 비어 있음
+System.Compress.SDecompressFailed=ScDecompress 실패(algo=%d)
+System.Compress.SDecompressOutputLimitExceeded=해제 출력 상한 초과(%d > %d)
+System.Compress.SDecompressRawFailed=DecompressRaw 실패(algo=%d)
+System.Compress.SDecompressRawOutputLimitExceeded=DecompressRaw 출력 상한 초과(>%d)
+System.Compress.SDecompressRawOutputLimitExceededRange=DecompressRaw 출력 상한 초과(%d > %d)
+System.Compress.SDecompressRawOutputLimitExceededStore=DecompressRaw 출력 상한 초과(store)
+System.Compress.SDllNotAvailable=lumicompress.dll 미탑재
+System.Compress.SDllNotAvailableForDecompress=lumicompress.dll 미탑재 — 해제 불가
+System.Compress.SEmptyBuffer=빈 버퍼
+System.Compress.SInvalidHeaderNotSCZ1=잘못된 헤더(SCZ1 아님)
 Vcl.Animate.SAnimPropByteNotFound=published 바이트 프로퍼티를 찾지 못했습니다: %s.%s
 Vcl.Animate.SAnimPropColorNotFound=published 색 프로퍼티를 찾지 못했습니다: %s.%s
 Vcl.Animate.SAnimPropFloatNotFound=published 실수 프로퍼티를 찾지 못했습니다: %s.%s

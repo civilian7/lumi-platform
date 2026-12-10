@@ -9,6 +9,7 @@ programs run from while they are developed). An application ships one only if a 
 | win64\lumihttpserver.dll | Net.HttpServer.Api (HTTP/SSE/WebSocket server, civetweb) | rtl | E:\SmartWorks\LIB\dll |
 | win64\lumishell.dll | Vcl.Shell (the terminal: TTerminal; alacritty_terminal) | vclx | E:\SmartWorks\LIB\dll (sc_shell.dll) |
 | win64\lumiwebview.dll | Vcl.Edge (TWebView: Edge WebView2, its loader linked in) - the Markdown viewer (the IDE's preview, Help, update notes) | vclwebview | third_party\src\webview (from SC's sc_webview), built by build.ps1 |
+| win64\lumicompress.dll | System.Compress (zstd, brotli, lz4, lzma/xz, zlib/gzip/deflate; archives: 7z, zip, tar, tar.gz/zst/xz - libarchive) | compress | third_party\src\compress (from SC's sc_compress), built by build.ps1 |
 | win64\lumiquickjs.dll | System.Script.QuickJS.* (TScriptPaintBox; quickjs-ng 0.18.0 - without its std/os modules: js_std_*, js_init_module_std/os are not in it) | vclx | third_party\src\quickjs (from SC's sc_quickjs), built by build.ps1 |
 | win64\lumimermaid.dll | Vcl.Mermaid (View > Model View: class diagram, unit graph; merman) | vclx | E:\SmartWorks\LIB\dll |
 | win64\lumithorvg.dll | Vcl.ThorVG (Lottie animations: TLottieViewer, TLottieButton) | vcllottie | E:\SmartWorks\LIB\dll |
@@ -51,12 +52,13 @@ powershell -ExecutionPolicy Bypass -File third_party\src\db\build.ps1 -Only pgsq
 
 The license texts go into About's Open Source Licenses through tools\licenses\gen_licenses.py (its FIXED table).
 
-## WebView2 and QuickJS
+## WebView2, QuickJS and compression
 
-third_party\src\webview and third_party\src\quickjs are lumiwebview.dll's and lumiquickjs.dll's sources, taken from
+third_party\src\webview, quickjs and compress are lumiwebview.dll's, lumiquickjs.dll's and lumicompress.dll's sources, taken from
 SC (dll\webview, dll\quickjs) with everything they build from: the WebView2 SDK's headers and x64 static loader
 (1.0.2903.40), zstd 1.5.6's decoder (for its tar+zstd web bundles),
-quickjs-ng 0.18.0 (VENDOR.md). Nothing is fetched. quickjs needs Visual Studio's "C++ Clang tools for Windows"
+quickjs-ng 0.18.0 (VENDOR.md), compress's six libraries (compress\third_party\README.md: versions,
+SHA-256). Nothing is fetched. quickjs needs Visual Studio's "C++ Clang tools for Windows"
 (clang-cl; the build stops without it).
 
 ```powershell

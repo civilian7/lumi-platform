@@ -499,6 +499,29 @@ SCAIProvider.OpenAI.SOpenAIEmbedNoDataField=Embedding response has no data field
 SCAIProvider.OpenAI.SOpenAIEmbedRequestFailedNoConnection=Embedding request failed: cannot connect to server.
 SCAIProviderStore.SAIProviderStoreText1=
 SCAIProviderStore.SAIProviderStoreText2=
+System.Compress.SArchiveCreateFailed=Archive creation failed: %s
+System.Compress.SArchiveDataReadError=Data read error
+System.Compress.SArchiveEntryAddFailed=Entry add failed: %s
+System.Compress.SArchiveEntryReadError=Entry read error
+System.Compress.SArchiveFileAddFailed=File add failed: %s
+System.Compress.SArchiveFinalizeFailed=Archive finalize failed
+System.Compress.SArchiveMemoryOpenFailed=Memory archive open failed
+System.Compress.SArchiveOpenFailed=Archive open failed: %s
+System.Compress.SCodecNotAvailable=%s not available — lumicompress.dll required
+System.Compress.SCodecNotBuiltIn=Codec not built in: algo=%d
+System.Compress.SCompressBoundFailed=ScCompressBound failed
+System.Compress.SCompressFailed=ScCompress failed (algo=%d)
+System.Compress.SCompressedDataCorruptEmptyPayload=Compressed data corrupt: original length is %d but payload is empty
+System.Compress.SDecompressFailed=ScDecompress failed (algo=%d)
+System.Compress.SDecompressOutputLimitExceeded=Decompress output limit exceeded (%d > %d)
+System.Compress.SDecompressRawFailed=DecompressRaw failed (algo=%d)
+System.Compress.SDecompressRawOutputLimitExceeded=DecompressRaw output limit exceeded (>%d)
+System.Compress.SDecompressRawOutputLimitExceededRange=DecompressRaw output limit exceeded (%d > %d)
+System.Compress.SDecompressRawOutputLimitExceededStore=DecompressRaw output limit exceeded (store)
+System.Compress.SDllNotAvailable=lumicompress.dll not available
+System.Compress.SDllNotAvailableForDecompress=lumicompress.dll not available — cannot decompress
+System.Compress.SEmptyBuffer=Empty buffer
+System.Compress.SInvalidHeaderNotSCZ1=Invalid header (not SCZ1)
 Vcl.Animate.SAnimPropByteNotFound=Published byte property not found: %s.%s
 Vcl.Animate.SAnimPropColorNotFound=Published color property not found: %s.%s
 Vcl.Animate.SAnimPropFloatNotFound=Published float property not found: %s.%s

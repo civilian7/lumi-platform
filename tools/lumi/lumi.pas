@@ -59,8 +59,9 @@ const
   { vcl, vclctrls: the components an application's forms are made of; vcleditor* the text editor by what it does
     (an application's too); vcllottie Lottie (lumithorvg.dll); vclwebview web pages (lumiwebview.dll); vclx docking, the inspector, viewers (an
     application's too); designide the form designer (a design host's, an application's with a designer);
-    dbsql the database components (TDatabase, TQuery, TTable over the drivers' native libraries) }
-  PlatformPackages: array[0..19] of string = ('rtlwin', 'rtl', 'dbrtl', 'dbsql', 'net', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
+    dbsql the database components (TDatabase, TQuery, TTable over the drivers' native libraries); compress the codecs
+    and archives (lumicompress.dll) }
+  PlatformPackages: array[0..20] of string = ('rtlwin', 'rtl', 'dbrtl', 'dbsql', 'net', 'compress', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
     'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'vclwebview', 'vclx', 'designide', 'testing');
 
 var
@@ -1661,7 +1662,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, dbsql, net, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclwebview, vclx, designide, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, dbsql, net, compress, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclwebview, vclx, designide, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then
@@ -1734,6 +1735,13 @@ begin
   if Result then
     Result := Compile(NetDir + '\net.fpk', ['-WB11C000000', '-Xg', '@' + NetDir + '\net.cfg'], LibDir, LibDir,
       [LibDir, NetDir, PlatformDir + 'source\system', RtlDir], False);
+  { compression and archives (System.Compress over lumicompress.dll): its unit, then its package }
+  if Result then
+    Result := Compile(PlatformDir + 'source\system\System.Compress.pas', [], LibDir, LibDir,
+      [LibDir, PlatformDir + 'source\system', RtlDir], False);
+  if Result then
+    Result := Compile(RtlDir + '\compress.fpk', ['-WB11E000000', '-Xg'], LibDir, LibDir,
+      [LibDir, PlatformDir + 'source\system', RtlDir], False);
   { the visual library: ui (the base), data, controls }
   if Result then
     Result := BuildControls;
@@ -1795,7 +1803,7 @@ begin
       PackageUnits(PlatformDir + 'source\vcl\vcleditor.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorcode.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditordiff.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorsql.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditormd.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditordb.fpk') +
-      PackageUnits(PlatformDir + 'source\data\dbsql.fpk') + NetUnits do
+      PackageUnits(PlatformDir + 'source\data\dbsql.fpk') + PackageUnits(PlatformDir + 'source\rtl\compress.fpk') + NetUnits do
       for var ScDir in ScDirs do
         if FileExists(ScDir + '\' + ScUnit + '.pas') then
         begin

@@ -11,12 +11,15 @@ lumiStudio 에 들어 있는 오픈소스와 그 라이선스입니다. 라이�
 | [HashLib4Pascal](https://github.com/Xor-el/HashLib4Pascal) | 465c0c7 (System.Hash.*) | MIT | rtl.fpl | hashlib4pascal.txt |
 | [CivetWeb](https://github.com/civetweb/civetweb) | 1.16 | MIT | lumihttpserver.dll | civetweb.txt |
 | [zlib](https://zlib.net) | 1.3.1 | Zlib | lumihttpserver.dll | zlib.txt |
-| [brotli](https://github.com/google/brotli) | 1.1.0 | MIT | lumihttp.dll, lumihttpserver.dll | brotli.txt |
+| [brotli](https://github.com/google/brotli) | 1.1.0 | MIT | lumihttp.dll, lumihttpserver.dll, lumicompress.dll | brotli.txt |
 | [simdutf](https://github.com/simdutf/simdutf) | 9.0.0 | MIT OR Apache-2.0 (MIT) | lumihttp.dll | simdutf.txt |
 | [mimalloc](https://github.com/microsoft/mimalloc) | 3.3.2 | MIT | lumihttp.dll | mimalloc.txt |
-| [zstd](https://github.com/facebook/zstd) | 1.5.6 | BSD-3-Clause OR GPL-2.0 (BSD-3-Clause) | lumihttp.dll, lumiwebview.dll | zstd.txt |
-| [zlib-ng](https://github.com/zlib-ng/zlib-ng) | 2.2.2 | Zlib | lumihttp.dll | zlib-ng.txt |
+| [zstd](https://github.com/facebook/zstd) | 1.5.6 | BSD-3-Clause OR GPL-2.0 (BSD-3-Clause) | lumihttp.dll, lumiwebview.dll, lumicompress.dll | zstd.txt |
+| [zlib-ng](https://github.com/zlib-ng/zlib-ng) | 2.2.2 | Zlib | lumihttp.dll, lumicompress.dll | zlib-ng.txt |
 | [WebView2 SDK (WebView2LoaderStatic)](https://www.nuget.org/packages/Microsoft.Web.WebView2) | 1.0.2903.40 | BSD-3-Clause | lumiwebview.dll | webview2.txt |
+| [LZ4](https://github.com/lz4/lz4) | 1.10.0 | BSD-2-Clause | lumicompress.dll | lz4.txt |
+| [XZ Utils (liblzma)](https://tukaani.org/xz/) | 5.6.3 | 0BSD | lumicompress.dll | xz.txt |
+| [libarchive](https://www.libarchive.org) | 3.7.7 | BSD-2-Clause | lumicompress.dll | libarchive.txt |
 | [QuickJS-ng](https://github.com/quickjs-ng/quickjs) | 0.18.0 | MIT | lumiquickjs.dll | quickjs.txt |
 | [ThorVG](https://www.thorvg.org) | 1.0.7 | MIT | lumithorvg.dll | thorvg.txt |
 | [RapidJSON (in ThorVG's Lottie loader)](https://rapidjson.org) | ThorVG 1.0.7 | MIT | lumithorvg.dll | rapidjson.txt |

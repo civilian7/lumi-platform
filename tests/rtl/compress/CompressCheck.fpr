@@ -1,0 +1,178 @@
+program CompressCheck;
+
+{ System.Compress (the package compress) over lumicompress.dll, built from third_party\src\compress: every codec
+  available and each one's round trip (with its own header and raw), a repetitive text actually smaller, a corrupt
+  payload refused, the output limit (ECompressLimitError), and an archive of every format written and read back.
+  One line a check, "ok <name>" or "FAIL <name>: <why>"; the exit code is 1 when one failed.
+
+  Built from the library (lib\win64): "lumi build" in this folder. }
+
+{$APPTYPE CONSOLE}
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.IOUtils,
+  System.TypInfo,
+  Win32.System.Threading,
+  System.Compress;
+{$ENDREGION}
+
+var
+  Failures: Integer;
+
+procedure Check(const AName: string; ACondition: Boolean; const AWhy: string = '');
+begin
+  if ACondition then
+    Writeln('ok ', AName)
+  else
+  begin
+    Writeln('FAIL ', AName, ': ', AWhy);
+    Inc(Failures);
+  end;
+end;
+
+{ a check whose body may raise: the exception is the failure }
+procedure Run(const AName: string; const ATest: TFunc<string>);
+begin
+  try
+    var Why := ATest();
+    Check(AName, Why = '', Why);
+  except
+    on E: Exception do
+      Check(AName, False, string(E.ClassName) + ': ' + E.Message);
+  end;
+end;
+
+function AlgoName(AAlgo: TCompressAlgo): string;
+begin
+  Result := GetEnumName(TypeInfo(TCompressAlgo), Ord(AAlgo));
+end;
+
+function FormatName(AFormat: TArchiveFormat): string;
+begin
+  Result := GetEnumName(TypeInfo(TArchiveFormat), Ord(AFormat));
+end;
+
+{ 64 KB of text that compresses well, with every byte value in it too }
+function SampleData: TBytes;
+begin
+  var Text := TStringBuilder.Create;
+  try
+    for var Line := 1 to 1500 do
+      Text.Append('line ').Append(Line).Append(': the quick brown fox jumps over the lazy dog').AppendLine;
+    Result := TEncoding.UTF8.GetBytes(Text.ToString);
+  finally
+    Text.Free;
+  end;
+  var Start := Length(Result);
+  SetLength(Result, Start + 256);
+  for var Value := 0 to 255 do
+    Result[Start + Value] := Value;
+end;
+
+function SameBytes(const A, B: TBytes): Boolean;
+begin
+  Result := (Length(A) = Length(B)) and ((Length(A) = 0) or CompareMem(@A[0], @B[0], Length(A)));
+end;
+
+function RoundTrip(AAlgo: TCompressAlgo; const AData: TBytes): string;
+begin
+  Result := '';
+  if not TCompress.Available(AAlgo) then
+    Exit('not available');
+  var Compressed := TCompress.Compress(AData, AAlgo);
+  if not SameBytes(TCompress.Decompress(Compressed), AData) then
+    Exit('Decompress gave other bytes');
+  var Raw := TCompress.CompressRaw(AData, AAlgo);
+  if not SameBytes(TCompress.DecompressRaw(Raw, AAlgo), AData) then
+    Exit('DecompressRaw gave other bytes');
+  if (AAlgo <> caStore) and (Length(Raw) * 4 > Length(AData)) then
+    Exit(Format('%d bytes from %d: not compressed', [Length(Raw), Length(AData)]));
+end;
+
+function ArchiveRoundTrip(AFormat: TArchiveFormat; const AData: TBytes): string;
+begin
+  Result := '';
+  var FileName := TPath.Combine(TPath.GetTempPath, Format('lumi-compress-%d-%d.arc', [GetCurrentProcessId, Ord(AFormat)]));
+  try
+    var Writer := TArchiveWriter.Create(FileName, AFormat);
+    try
+      Writer.AddBuffer('a.txt', AData);
+      Writer.AddBuffer('folder/b.bin', TEncoding.UTF8.GetBytes('second entry'));
+      Writer.Finish;
+    finally
+      Writer.Free;
+    end;
+
+    var Names: TArray<string> := nil;
+    var Reader := TArchiveReader.CreateFromMemory(TFile.ReadAllBytes(FileName));
+    try
+      var Entry: TArchiveEntry;
+      while Reader.Next(Entry) do
+      begin
+        var Content := Reader.ReadData;
+        Names := Names + [Entry.Name];
+        if (Entry.Name = 'a.txt') and not SameBytes(Content, AData) then
+          Exit('a.txt read back as other bytes');
+        if (Entry.Name = 'folder/b.bin') and (TEncoding.UTF8.GetString(Content) <> 'second entry') then
+          Exit('folder/b.bin read back as other bytes');
+      end;
+    finally
+      Reader.Free;
+    end;
+    if string.Join(',', Names) <> 'a.txt,folder/b.bin' then
+      Exit('entries: ' + string.Join(',', Names));
+  finally
+    TFile.Delete(FileName);
+  end;
+end;
+
+begin
+  var Data := SampleData;
+
+  for var Algo := Low(TCompressAlgo) to High(TCompressAlgo) do
+  begin
+    var Current := Algo;
+    Run('round trip ' + AlgoName(Current), function: string begin Result := RoundTrip(Current, Data); end);
+  end;
+
+  Run('a corrupt payload is refused',
+    function: string
+    begin
+      var Compressed := TCompress.CompressRaw(Data, caZstd);
+      for var Index := 8 to Length(Compressed) - 1 do
+        Compressed[Index] := Compressed[Index] xor $5A;
+      try
+        TCompress.DecompressRaw(Compressed, caZstd);
+        Result := 'decompressed';
+      except
+        on ECompressError do
+          Result := '';
+      end;
+    end);
+
+  Run('the output limit',
+    function: string
+    begin
+      var Compressed := TCompress.CompressRaw(Data, caZstd);
+      try
+        TCompress.DecompressRaw(Compressed, caZstd, 1024);
+        Result := 'no limit';
+      except
+        on ECompressLimitError do
+          Result := '';
+      end;
+    end);
+
+  Check('archives available', TArchive.Available);
+  for var ArchiveFormat := Low(TArchiveFormat) to High(TArchiveFormat) do
+  begin
+    var Current := ArchiveFormat;
+    Run('archive ' + FormatName(Current), function: string begin Result := ArchiveRoundTrip(Current, Data); end);
+  end;
+
+  if Failures > 0 then
+    ExitCode := 1;
+end.

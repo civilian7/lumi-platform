@@ -3823,7 +3823,7 @@ begin
     end);
 
   { Delphi's Use Unit (Alt+F11): a project unit to pick, into the unit in front's uses }
-  Router.Route('file.useUnit', procedure
+  Router.Route('refactor.useUnit', procedure
     begin
       var Editor := ActiveEditor;
       if (Editor = nil) or (Tabs.ActivePage = nil) then
@@ -3832,7 +3832,7 @@ begin
       for var UnitFile in ProjectArea.ProjectUnits do
         if not SameText(UnitFile, Tabs.ActivePage.Hint) then
           Units := Units + [ChangeFileExt(ExtractFileName(UnitFile), '')];
-      var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdFileUseUnit)), Units);
+      var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdRefactorUseUnit)), Units);
       if (Chosen >= 0) and (Chosen <= High(Units)) then
         AddUsesUnit(Editor, Units[Chosen]);
     end);
@@ -4677,7 +4677,7 @@ begin
   { a refactoring that changes the editor's text: its preview first (not rename - it has its own -, nor the ones
     that touch files or only switch a mode) }
   if Assigned(Result) and AId.StartsWith('refactor.') and not ((AId = 'refactor.rename') or (AId = 'refactor.renameUnit') or
-    (AId = 'refactor.syncEdit') or (AId = 'refactor.move')) then
+    (AId = 'refactor.syncEdit') or (AId = 'refactor.move') or (AId = 'refactor.useUnit')) then
   begin
     var Inner := Result;
     Result := procedure
@@ -6790,7 +6790,7 @@ begin
       'refactor.extractMethod', 'refactor.extractConstant', 'refactor.extractResourceString', '-',
       'refactor.encapsulateField', 'refactor.changeParams', 'refactor.constParameters', 'refactor.safeDelete', '-',
       'refactor.convertToFormat', 'refactor.completeCase', 'refactor.removeWith', 'refactor.syncEdit', '-',
-      'refactor.pullMembersUp', 'refactor.pushMembersDown', '-', 'refactor.cleanUses', 'refactor.findUnit', '<',
+      'refactor.pullMembersUp', 'refactor.pushMembersDown', '-', 'refactor.cleanUses', 'refactor.findUnit', 'refactor.useUnit', '<',
     '>' + SRes(@SMenuSurround), 'edit.surround.begin', '-', 'edit.surround.tryFinally', 'edit.surround.tryExcept', '-',
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '-', 'edit.surround.ifdef', 'edit.surround.template', '<',
     'editor.completeClass', 'edit.xmlDoc', 'edit.formatSource', '-',

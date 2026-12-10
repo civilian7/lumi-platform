@@ -127,7 +127,7 @@
         },
         {
           "name": "UseUnit",
-          "command": "file.useUnit",
+          "command": "refactor.useUnit",
           "doc": {"en": "A unit added to the file's uses (none given: the dialog).", "ko": "유닛을 파일의 uses 에 넣는다(주지 않으면 대화 상자)."},
           "args": [{"name": "file", "type": "file", "optional": true}, {"name": "unit", "type": "string", "optional": true}]
         },

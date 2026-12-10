@@ -424,7 +424,6 @@ const
     (Id: 'file.saveAll'; Schema: ''),
     (Id: 'file.saveAs'; Schema: ''),
     (Id: 'file.saveProjectAs'; Schema: ''),
-    (Id: 'file.useUnit'; Schema: ''),
     (Id: 'form.add'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
       's unit ('''' or none: the one in front)"},"class":{"type":"string","description":"a registered class (' +
       'TButton)"},"parent":{"type":"string","description":"a control to hold it ('''' the form)"},"x":{"type"' +
@@ -724,6 +723,7 @@ const
       'he changes shown, the file left as it was"}},"required":["kind"]}'),
     (Id: 'refactor.safeDelete'; Schema: ''),
     (Id: 'refactor.syncEdit'; Schema: ''),
+    (Id: 'refactor.useUnit'; Schema: ''),
     (Id: 'repository.add'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form (its .form or its uni' +
       't)"},"title":{"type":"string"}},"required":["path","title"]}'),
     (Id: 'run.addBreakpoint.address'; Schema: ''),

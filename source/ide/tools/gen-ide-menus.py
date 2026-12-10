@@ -45,8 +45,6 @@ file|파일(&F)|&File|
   file.close|닫기(&C)|&Close||pages
   file.closeAll|모두 닫기(&Y)|Close All||pages
   -
-  file.useUnit|유닛 사용(&U)...|&Use Unit...|Alt+F11|code
-  -
   file.compare|디스크 파일과 비교(&K)|Compare with Dis&k||code
   file.compareWith|다른 파일과 비교(&W)...|Compare &With...||file
   -
@@ -241,6 +239,7 @@ refactor|리팩터링(&O)|Refact&or|
   -
   refactor.cleanUses|uses 정리(&U)...|Clean &Uses...||writable
   refactor.findUnit|유닛 찾기(&A)...|Find Unit...|Shift+Ctrl+A|code
+  refactor.useUnit|유닛 사용(&E)...|Us&e Unit...|Alt+F11|code
 project|프로젝트(&P)|&Project|
   project.add|프로젝트에 추가(&A)...|&Add to Project...|Shift+F11|project
   project.remove|프로젝트에서 제거(&R)...|&Remove from Project...||project

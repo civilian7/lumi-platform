@@ -133,9 +133,6 @@
     "file.saveProjectAs": {
       "description": "Save Project As"
     },
-    "file.useUnit": {
-      "description": "Use Unit"
-    },
     "file.compare": {
       "description": "Compare: two files (left old, right new; an open file's text is its editor's), or with right none the file on disk against its editor (none: the one in front)",
       "args": {

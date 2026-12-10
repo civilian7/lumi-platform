@@ -7,6 +7,9 @@
     "refactor.cleanUses": {
       "description": "Clean Uses"
     },
+    "refactor.useUnit": {
+      "description": "Use Unit (Delphi's File > Use Unit: here among the refactorings, user 2026-12-10)"
+    },
     "refactor.completeCase": {
       "description": "Complete Case"
     },

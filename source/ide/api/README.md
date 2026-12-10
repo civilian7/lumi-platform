@@ -312,7 +312,6 @@ Arguments: `name: type`, `?` when optional.
 | `file.saveAll` | Save All |  |  |
 | `file.saveAs` | Save As |  |  |
 | `file.saveProjectAs` | Save Project As |  |  |
-| `file.useUnit` | Use Unit |  |  |
 
 ## form
 
@@ -614,6 +613,7 @@ Arguments: `name: type`, `?` when optional.
 | `refactor.run` | Run a refactoring at a place or on a range (or only see what it changes) | kind: string, path: string?, line: integer?, column: integer?, endLine: integer?, endColumn: integer?, name: string?, type: string?, parameters: string?, preview: boolean? | done: boolean?, applied: boolean?, changes: array?, text: string? |
 | `refactor.safeDelete` | Safe Delete |  |  |
 | `refactor.syncEdit` | Sync Edit |  |  |
+| `refactor.useUnit` | Use Unit (Delphi's File > Use Unit: here among the refactorings, user 2026-12-10) |  |  |
 
 ## run
 

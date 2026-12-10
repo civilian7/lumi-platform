@@ -38,7 +38,6 @@ resourcestring
   SCmdFileSaveAll = '모두 저장(&L)';
   SCmdFileClose = '닫기(&C)';
   SCmdFileCloseAll = '모두 닫기(&Y)';
-  SCmdFileUseUnit = '유닛 사용(&U)...';
   SCmdFileCompare = '디스크 파일과 비교(&K)';
   SCmdFileCompareWith = '다른 파일과 비교(&W)...';
   SCmdFilePrint = '인쇄(&P)...';
@@ -201,6 +200,7 @@ resourcestring
   SCmdRefactorExtractInterface = '인터페이스 추출(&X)...';
   SCmdRefactorCleanUses = 'uses 정리(&U)...';
   SCmdRefactorFindUnit = '유닛 찾기(&A)...';
+  SCmdRefactorUseUnit = '유닛 사용(&E)...';
   SCmdProject = '프로젝트(&P)';
   SCmdProjectAdd = '프로젝트에 추가(&A)...';
   SCmdProjectRemove = '프로젝트에서 제거(&R)...';
@@ -323,7 +323,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..348] of TMenuEntry = (
+  MenuEntries: array[0..347] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True; When: ''; Hidden: False),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True; When: ''; Hidden: False),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
@@ -351,8 +351,6 @@ const
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
     (Level: 1; Id: 'file.close'; Title: @SCmdFileClose; Shortcut: ''; IsMenu: False; When: 'pages'; Hidden: False),
     (Level: 1; Id: 'file.closeAll'; Title: @SCmdFileCloseAll; Shortcut: ''; IsMenu: False; When: 'pages'; Hidden: False),
-    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
-    (Level: 1; Id: 'file.useUnit'; Title: @SCmdFileUseUnit; Shortcut: 'Alt+F11'; IsMenu: False; When: 'code'; Hidden: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
     (Level: 1; Id: 'file.compare'; Title: @SCmdFileCompare; Shortcut: ''; IsMenu: False; When: 'code'; Hidden: False),
     (Level: 1; Id: 'file.compareWith'; Title: @SCmdFileCompareWith; Shortcut: ''; IsMenu: False; When: 'file'; Hidden: False),
@@ -548,6 +546,7 @@ const
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
     (Level: 1; Id: 'refactor.cleanUses'; Title: @SCmdRefactorCleanUses; Shortcut: ''; IsMenu: False; When: 'writable'; Hidden: False),
     (Level: 1; Id: 'refactor.findUnit'; Title: @SCmdRefactorFindUnit; Shortcut: 'Shift+Ctrl+A'; IsMenu: False; When: 'code'; Hidden: False),
+    (Level: 1; Id: 'refactor.useUnit'; Title: @SCmdRefactorUseUnit; Shortcut: 'Alt+F11'; IsMenu: False; When: 'code'; Hidden: False),
     (Level: 0; Id: 'project'; Title: @SCmdProject; Shortcut: ''; IsMenu: True; When: ''; Hidden: False),
     (Level: 1; Id: 'project.add'; Title: @SCmdProjectAdd; Shortcut: 'Shift+F11'; IsMenu: False; When: 'project'; Hidden: False),
     (Level: 1; Id: 'project.remove'; Title: @SCmdProjectRemove; Shortcut: ''; IsMenu: False; When: 'project'; Hidden: False),
@@ -942,7 +941,6 @@ const
     (Res: @SCmdFileSaveAll; Name: 'SCmdFileSaveAll'),
     (Res: @SCmdFileClose; Name: 'SCmdFileClose'),
     (Res: @SCmdFileCloseAll; Name: 'SCmdFileCloseAll'),
-    (Res: @SCmdFileUseUnit; Name: 'SCmdFileUseUnit'),
     (Res: @SCmdFileCompare; Name: 'SCmdFileCompare'),
     (Res: @SCmdFileCompareWith; Name: 'SCmdFileCompareWith'),
     (Res: @SCmdFilePrint; Name: 'SCmdFilePrint'),
@@ -1105,6 +1103,7 @@ const
     (Res: @SCmdRefactorExtractInterface; Name: 'SCmdRefactorExtractInterface'),
     (Res: @SCmdRefactorCleanUses; Name: 'SCmdRefactorCleanUses'),
     (Res: @SCmdRefactorFindUnit; Name: 'SCmdRefactorFindUnit'),
+    (Res: @SCmdRefactorUseUnit; Name: 'SCmdRefactorUseUnit'),
     (Res: @SCmdProject; Name: 'SCmdProject'),
     (Res: @SCmdProjectAdd; Name: 'SCmdProjectAdd'),
     (Res: @SCmdProjectRemove; Name: 'SCmdProjectRemove'),

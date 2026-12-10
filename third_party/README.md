@@ -55,7 +55,7 @@ The license texts go into About's Open Source Licenses through tools\licenses\ge
 
 third_party\src\webview and third_party\src\quickjs are lumiwebview.dll's and lumiquickjs.dll's sources, taken from
 SC (dll\webview, dll\quickjs) with everything they build from: the WebView2 SDK's headers and x64 static loader
-(1.0.2903.40), MiniZip, zlib 1.3.1 (the release tarball, SHA-256 9a93b2b7...df23), zstd 1.5.6's decoder,
+(1.0.2903.40), zstd 1.5.6's decoder (for its tar+zstd web bundles),
 quickjs-ng 0.18.0 (VENDOR.md). Nothing is fetched. quickjs needs Visual Studio's "C++ Clang tools for Windows"
 (clang-cl; the build stops without it).
 

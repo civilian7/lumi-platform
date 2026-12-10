@@ -48,7 +48,7 @@ FIXED = [
     # --- lumihttpserver.dll ---
     ('CivetWeb', '1.16', 'MIT', 'lumihttpserver.dll', 'civetweb.txt', 'https://github.com/civetweb/civetweb',
      (PORT / 'httpserver' / 'civetweb.c', r'^/\* Copyright \(c\) 2013', r'^ \*/$')),
-    ('zlib', '1.3.1', 'Zlib', 'lumihttpserver.dll, lumiwebview.dll', 'zlib.txt', 'https://zlib.net', LUMIMD / 'zlib.txt'),
+    ('zlib', '1.3.1', 'Zlib', 'lumihttpserver.dll', 'zlib.txt', 'https://zlib.net', LUMIMD / 'zlib.txt'),
     ('brotli', '1.1.0', 'MIT', 'lumihttp.dll, lumihttpserver.dll', 'brotli.txt', 'https://github.com/google/brotli',
      LUMIMD / 'brotli.txt'),
     # --- lumihttp.dll ---
@@ -60,11 +60,9 @@ FIXED = [
      'https://github.com/facebook/zstd', LUMIMD / 'zstd.txt'),
     ('zlib-ng', '2.2.2', 'Zlib', 'lumihttp.dll', 'zlib-ng.txt', 'https://github.com/zlib-ng/zlib-ng',
      LUMIMD / 'zlib-ng.txt'),
-    # --- lumiwebview.dll (zlib and zstd's decoder above) ---
+    # --- lumiwebview.dll (zstd's decoder above) ---
     ('WebView2 SDK (WebView2LoaderStatic)', '1.0.2903.40', 'BSD-3-Clause', 'lumiwebview.dll', 'webview2.txt',
      'https://www.nuget.org/packages/Microsoft.Web.WebView2', NATIVE / 'webview' / 'third_party' / 'WebView2' / 'LICENSE.txt'),
-    ('MiniZip', '1.1', 'Zlib', 'lumiwebview.dll', 'minizip.txt', 'https://www.winimage.com/zLibDll/minizip.html',
-     (NATIVE / 'webview' / 'third_party' / 'minizip' / 'unzip.h', r'^/\* unzip\.h', r'^  -{20,}$')),
     # --- lumiquickjs.dll ---
     ('QuickJS-ng', '0.18.0', 'MIT', 'lumiquickjs.dll', 'quickjs.txt', 'https://github.com/quickjs-ng/quickjs',
      NATIVE / 'quickjs' / 'LICENSE'),

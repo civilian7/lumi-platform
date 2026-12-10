@@ -1548,6 +1548,18 @@ begin
       Shell.EditorChanged(NotesEditor);
       var Preview := NotesEditor.Parent.FindComponent('MarkdownPreview');
       PreviewOk := (Preview is TMarkdownViewer) and (TMarkdownViewer(Preview).Markdown = '# Changed');
+      { its page up: the page says ready only once lumiwebview.dll has served it from the bundle (tar+zstd) }
+      if Preview is TMarkdownViewer then
+      begin
+        var ReadyStarted := GetTickCount64;
+        while not TMarkdownViewer(Preview).Ready and (GetTickCount64 - ReadyStarted < 15000) do
+        begin
+          Pump;
+          Sleep(10);
+        end;
+        Check('markdown preview: its page from the bundle', TMarkdownViewer(Preview).Ready,
+          Format('%d ms', [GetTickCount64 - ReadyStarted]));
+      end;
       { its menu's link: the one the mouse was over, when the menu opens near it, none far from it }
       var Cursor := Mouse.CursorPos;
       Shell.MarkdownLinkHover(Preview, 'https://example.com/a', 'web', Cursor);

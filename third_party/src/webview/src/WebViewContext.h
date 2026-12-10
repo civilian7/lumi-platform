@@ -15,7 +15,7 @@
 #include "WebView2.h"
 #include "WebView2EnvironmentOptions.h"
 #include "WebViewLib.h"
-#include "ZipArchive.h"
+#include "BundleArchive.h"
 
 using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
@@ -158,9 +158,9 @@ public:
     void AddAllowedPath(const wchar_t* path);
     void EnableLocalFileAccess();
 
-    /* Archive (zip) support — files served from zip before filesystem fallback */
+    /* a bundle (tar+zstd) served before the file system; the password is ignored (it was a zip's) */
     void SetArchive(const wchar_t* archivePath, const wchar_t* password);
-    /* In-memory zip (무-디스크) — 버퍼는 내부 복사 */
+    /* a bundle in memory: the buffer is copied */
     void SetArchiveMemory(const BYTE* data, int len, const wchar_t* password);
 
     /* Resource provider — Delphi 콜백이 바이트를 직접 제공(아카이브/파일시스템보다 우선) */
@@ -389,7 +389,7 @@ private:
     bool m_resHandlerInstalled = false;   /* WebResourceRequested 핸들러 설치 여부 */
 
     /* Archive support */
-    std::unique_ptr<ZipArchive> m_archive;
+    std::unique_ptr<BundleArchive> m_archive;
 
     /* Resource provider (Delphi 콜백) */
     WebViewResourceProviderCB m_resProvider = nullptr;

@@ -1856,14 +1856,14 @@ void WebViewContext::SetArchive(const wchar_t* archivePath, const wchar_t* passw
         return;
     }
 
-    m_archive = std::make_unique<ZipArchive>();
-    std::wstring pwd = password ? password : L"";
-    if (!m_archive->Open(archivePath, pwd)) {
+    (void)password;   /* a zip's: bundles are tar+zstd, which has none */
+    m_archive = std::make_unique<BundleArchive>();
+    if (!m_archive->Open(archivePath)) {
         OutputDebugStringW(L"[WebView] Failed to open archive");
         m_archive.reset();
         return;
     }
-    EnsureResourceHandler();   /* zip 은 https://local/* 핸들러를 통해 서빙 */
+    EnsureResourceHandler();   /* served through the https://local/* handler */
 }
 
 void WebViewContext::SetArchiveMemory(const BYTE* data, int len, const wchar_t* password) {
@@ -1872,9 +1872,9 @@ void WebViewContext::SetArchiveMemory(const BYTE* data, int len, const wchar_t* 
         return;
     }
 
-    m_archive = std::make_unique<ZipArchive>();
-    std::wstring pwd = password ? password : L"";
-    if (!m_archive->OpenMemory(data, (size_t)len, pwd)) {
+    (void)password;
+    m_archive = std::make_unique<BundleArchive>();
+    if (!m_archive->OpenMemory(data, (size_t)len)) {
         OutputDebugStringW(L"[WebView] Failed to open in-memory archive");
         m_archive.reset();
         return;
@@ -1958,7 +1958,7 @@ HRESULT WebViewContext::ServeLocalResource(ICoreWebView2WebResourceRequestedEven
             }
         }
 
-        /* 2. zip 아카이브(디스크/인메모리) */
+        /* 2. the bundle (tar+zstd; file or memory) */
         if (!served && m_archive && m_archive->IsOpen()) {
             served = m_archive->ReadFile(filePath, fileData);
         }

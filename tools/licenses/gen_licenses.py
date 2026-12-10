@@ -82,13 +82,13 @@ UPSTREAM = {
 UNKNOWN = []
 
 HEADINGS = {
-    'ko': ('# 오픈소스 라이선스', 'lumiStudio 에 들어 있는 오픈소스와 그 라이선스입니다. 라이선스 전문은 licenses 폴더에 있습니다.',
+    'ko': ('# 오픈소스 라이선스', 'lumiStudio 에 들어 있는 오픈소스와 그 라이선스입니다. 라이선스 전문은 이 문서와 같은 licenses 폴더에 있습니다.',
            '| 이름 | 판 | 라이선스 | 들어 있는 곳 | 전문 |', '## Rust 크레이트',
-           'Rust 로 만든 DLL(sc_mermaid.dll, sc_shell.dll)에 들어간 크레이트입니다. 전문은 licenses\\rust-crates.txt 에 크레이트별로 모았습니다.',
+           'Rust 로 만든 DLL(sc_mermaid.dll, sc_shell.dll)에 들어간 크레이트입니다. 전문은 rust-crates.txt 에 크레이트별로 모았습니다.',
            '| 크레이트 | 판 | 라이선스 | 들어 있는 곳 |', '## 확인 필요', '출처나 라이선스 전문을 아직 찾지 못한 것입니다.'),
-    'en': ('# Open Source Licenses', 'The open-source software in lumiStudio and its licenses. The full texts are in the licenses folder.',
+    'en': ('# Open Source Licenses', 'The open-source software in lumiStudio and its licenses. The full texts are beside this document, in the licenses folder.',
            '| Name | Version | License | Where | Text |', '## Rust crates',
-           'The crates in the DLLs made in Rust (sc_mermaid.dll, sc_shell.dll). Their texts are in licenses\\rust-crates.txt, crate by crate.',
+           'The crates in the DLLs made in Rust (sc_mermaid.dll, sc_shell.dll). Their texts are in rust-crates.txt, crate by crate.',
            '| Crate | Version | License | Where |', '## To check', 'Not yet found: the origin or the license text.'),
 }
 
@@ -191,7 +191,7 @@ def main():
         lines = [title, '', intro, '', head, '|---|---|---|---|---|']
         for name, version, license_, where, file, home, original in FIXED:
             if file in written:
-                lines.append(f'| [{name}]({home}) | {version} | {license_} | {where} | licenses\\{file} |')
+                lines.append(f'| [{name}]({home}) | {version} | {license_} | {where} | {file} |')
         if rows:
             lines += ['', crates_title, '', crates_intro, '', crates_head, '|---|---|---|---|']
             lines += [f'| {name} | {version} | {license_} | {dlls} |' for name, version, license_, has_text, dlls in rows]

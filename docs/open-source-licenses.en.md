@@ -1,29 +1,29 @@
 # Open Source Licenses
 
-The open-source software in lumiStudio and its licenses. The full texts are in the licenses folder.
+The open-source software in lumiStudio and its licenses. The full texts are beside this document, in the licenses folder.
 
 | Name | Version | License | Where | Text |
 |---|---|---|---|---|
-| [Free Pascal Run-Time Library](https://www.freepascal.org) | MoonCompiler toolchain | LGPL-2.1 with the static linking exception | lumiStudio.exe, *.fpl | licenses\fpc-rtl.txt |
-| [Free Pascal Run-Time Library (LGPL text)](https://www.freepascal.org) |  | LGPL-2.1 | lumiStudio.exe, *.fpl | licenses\fpc-rtl-lgpl.txt |
-| [JsonDataObjects](https://github.com/ahausladen/JsonDataObjects) | System.JsonDataObjects | MIT | rtl.fpl | licenses\jsondataobjects.txt |
-| [TTextEditor](https://github.com/TextEditorPro/TTextEditor) | fork (Vcl.TextEditor.*) | MIT | vcleditor*.fpl | licenses\texteditor.txt |
-| [CivetWeb](https://github.com/civetweb/civetweb) | 1.16 | MIT | sc_httpserver.dll | licenses\civetweb.txt |
-| [zlib](https://zlib.net) | 1.3.1 | Zlib | sc_httpserver.dll | licenses\zlib.txt |
-| [brotli](https://github.com/google/brotli) | 1.1.0 | MIT | sc_http.dll, sc_httpserver.dll | licenses\brotli.txt |
-| [simdutf](https://github.com/simdutf/simdutf) | 9.0.0 | MIT OR Apache-2.0 (MIT) | sc_http.dll | licenses\simdutf.txt |
-| [mimalloc](https://github.com/microsoft/mimalloc) | 3.3.2 | MIT | sc_http.dll | licenses\mimalloc.txt |
-| [zstd](https://github.com/facebook/zstd) | 1.5.6 | BSD-3-Clause OR GPL-2.0 (BSD-3-Clause) | sc_http.dll | licenses\zstd.txt |
-| [zlib-ng](https://github.com/zlib-ng/zlib-ng) | 2.2.2 | Zlib | sc_http.dll | licenses\zlib-ng.txt |
-| [ThorVG](https://www.thorvg.org) | 1.0.7 | MIT | sc_thorvg.dll | licenses\thorvg.txt |
-| [RapidJSON (in ThorVG's Lottie loader)](https://rapidjson.org) | ThorVG 1.0.7 | MIT | sc_thorvg.dll | licenses\rapidjson.txt |
-| [ELK Layered port (merman-elk-layered)](https://github.com/Latias94/merman) | 0.8.0 | EPL-2.0 | sc_mermaid.dll | licenses\elk-EPL-2.0.txt |
-| [KaTeX fonts (ratex-katex-fonts)](https://github.com/KaTeX/katex-fonts) | 0.1.14 | OFL-1.1 | sc_mermaid.dll | licenses\katex-fonts-OFL.txt |
-| [RataShell (rata_shell)](https://github.com/civilian7/SCShell) | 0.1.0 | MIT | sc_shell.dll | licenses\rata-shell.txt |
+| [Free Pascal Run-Time Library](https://www.freepascal.org) | MoonCompiler toolchain | LGPL-2.1 with the static linking exception | lumiStudio.exe, *.fpl | fpc-rtl.txt |
+| [Free Pascal Run-Time Library (LGPL text)](https://www.freepascal.org) |  | LGPL-2.1 | lumiStudio.exe, *.fpl | fpc-rtl-lgpl.txt |
+| [JsonDataObjects](https://github.com/ahausladen/JsonDataObjects) | System.JsonDataObjects | MIT | rtl.fpl | jsondataobjects.txt |
+| [TTextEditor](https://github.com/TextEditorPro/TTextEditor) | fork (Vcl.TextEditor.*) | MIT | vcleditor*.fpl | texteditor.txt |
+| [CivetWeb](https://github.com/civetweb/civetweb) | 1.16 | MIT | sc_httpserver.dll | civetweb.txt |
+| [zlib](https://zlib.net) | 1.3.1 | Zlib | sc_httpserver.dll | zlib.txt |
+| [brotli](https://github.com/google/brotli) | 1.1.0 | MIT | sc_http.dll, sc_httpserver.dll | brotli.txt |
+| [simdutf](https://github.com/simdutf/simdutf) | 9.0.0 | MIT OR Apache-2.0 (MIT) | sc_http.dll | simdutf.txt |
+| [mimalloc](https://github.com/microsoft/mimalloc) | 3.3.2 | MIT | sc_http.dll | mimalloc.txt |
+| [zstd](https://github.com/facebook/zstd) | 1.5.6 | BSD-3-Clause OR GPL-2.0 (BSD-3-Clause) | sc_http.dll | zstd.txt |
+| [zlib-ng](https://github.com/zlib-ng/zlib-ng) | 2.2.2 | Zlib | sc_http.dll | zlib-ng.txt |
+| [ThorVG](https://www.thorvg.org) | 1.0.7 | MIT | sc_thorvg.dll | thorvg.txt |
+| [RapidJSON (in ThorVG's Lottie loader)](https://rapidjson.org) | ThorVG 1.0.7 | MIT | sc_thorvg.dll | rapidjson.txt |
+| [ELK Layered port (merman-elk-layered)](https://github.com/Latias94/merman) | 0.8.0 | EPL-2.0 | sc_mermaid.dll | elk-EPL-2.0.txt |
+| [KaTeX fonts (ratex-katex-fonts)](https://github.com/KaTeX/katex-fonts) | 0.1.14 | OFL-1.1 | sc_mermaid.dll | katex-fonts-OFL.txt |
+| [RataShell (rata_shell)](https://github.com/civilian7/SCShell) | 0.1.0 | MIT | sc_shell.dll | rata-shell.txt |
 
 ## Rust crates
 
-The crates in the DLLs made in Rust (sc_mermaid.dll, sc_shell.dll). Their texts are in licenses\rust-crates.txt, crate by crate.
+The crates in the DLLs made in Rust (sc_mermaid.dll, sc_shell.dll). Their texts are in rust-crates.txt, crate by crate.
 
 | Crate | Version | License | Where |
 |---|---|---|---|

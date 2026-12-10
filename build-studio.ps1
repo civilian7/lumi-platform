@@ -169,11 +169,12 @@ function Install-RuntimeData([string]$Dir) {
   # About's Acknowledgements: kept in docs (a document to read), copied where the IDE reads it
   Copy-Item (Join-Path $Root 'docs\acknowledgements.md') (Join-Path $Dir 'data\acknowledgements.md') -Force
   Copy-Item (Join-Path $Root 'docs\acknowledgements.en.md') (Join-Path $langOut 'en\acknowledgements.md') -Force
-  # About's Open Source Licenses (tools\licenses\gen_licenses.py): the table and the texts
-  Copy-Item (Join-Path $Root 'docs\open-source-licenses.md') (Join-Path $Dir 'data\open-source-licenses.md') -Force
-  Copy-Item (Join-Path $Root 'docs\open-source-licenses.en.md') (Join-Path $langOut 'en\open-source-licenses.md') -Force
-  New-Item -ItemType Directory -Force (Join-Path $Dir 'data\licenses') | Out-Null
-  Copy-Item (Join-Path $Root 'docs\licenses\*.txt') (Join-Path $Dir 'data\licenses') -Force
+  # the open-source licenses (tools\licenses\gen_licenses.py) in the install folder's licenses\: the tables (About's
+  # Open Source Licenses reads them) and the texts, for anyone to read beside the program
+  $licensesOut = Join-Path $Dir 'licenses'
+  New-Item -ItemType Directory -Force $licensesOut | Out-Null
+  Copy-Item (Join-Path $Root 'docs\open-source-licenses*.md') $licensesOut -Force
+  Copy-Item (Join-Path $Root 'docs\licenses\*.txt') $licensesOut -Force
   Copy-Item (Join-Path $Root 'source\ide\data\contributors.json') (Join-Path $Dir 'data\contributors.json') -Force
   # F1 on a Windows API name: its page (tools\win32gen writes the table)
   Copy-Item (Join-Path $Root 'source\rtl\win32\win32-docs.txt') (Join-Path $Dir 'data\win32-docs.txt') -Force

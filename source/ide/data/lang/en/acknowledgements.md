@@ -13,6 +13,9 @@ codename, **seoul**, is where those lights met.
 Delphi was named for the temple at Delphi, where people went to ask the oracle. Delphi is where you go for an
 answer; Namsan is where the news comes in, carried by light.
 
+Later releases take their codenames, in turn, from where the five beacon routes began: Gyeongheung, Dongnae,
+Ganggye, Uiju, Suncheon.
+
 ## The icon
 
 lumiStudio's icon is a portrait of Blaise Pascal (1623-1662). When Niklaus Wirth released a new programming language in

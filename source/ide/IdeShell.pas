@@ -118,6 +118,8 @@ const
   { the IDE's version (SemVer, from 0.1.0 - the user's decision 2026-12-02): About shows it, Check for Updates
     compares it with the latest GitHub release's tag (vX.Y.Z) }
   IdeVersion = '0.2.0';
+  { the project's home (About links it) }
+  IdeHomeUrl = 'https://github.com/civilian7/lumi-platform';
   { where its releases are }
   IdeReleasesUrl = 'https://api.github.com/repos/civilian7/lumi-platform/releases/latest';
   { Help > What's New: the releases' notes }

@@ -73,7 +73,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils, System.UITypes, System.Math, Win32.UI.Shell, Vcl.Clipbrd, Vcl.IdeServices, Vcl.Memo, Vcl.Buttons, System.Lang, IdeShell,
-  System.Win.Registry, Vcl.Bevel, Vcl.Labels, Vcl.ListBox, IdeSplash, IdeStrings, IdeMenus;
+  System.Win.Registry, Vcl.Bevel, Vcl.Labels, Vcl.ListBox, System.JsonDataObjects, IdeSplash, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type
@@ -229,7 +229,7 @@ end;
 procedure TIdeHelp.AboutDialog;
 const
   SideWidth = 200;
-  Badge = 128;
+  Badge = 168;
 begin
   var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdHelpAbout)), dsLarge);
   try
@@ -242,6 +242,12 @@ begin
     Ok.Default := True;
     Ok.Cancel := True;
     Ok.SetBounds(Dialog.ClientWidth - 96, 8, 84, 28);
+    { the project's home at the bar's left }
+    var Home := TLinkLabel.Create(Dialog);
+    Home.Parent := Bar;
+    Home.Caption := IdeHomeUrl;
+    Home.URL := IdeHomeUrl;
+    Home.SetBounds(16, 14, 360, 20);
     var Side := TPanel.Create(Dialog);
     Side.Parent := Dialog;
     Side.Align := alLeft;
@@ -265,7 +271,39 @@ begin
     { the program's icon (Blaise Pascal); Acknowledgements and Version Info at the column's foot }
     var Emblem := TIdeEmblem.Create(Dialog);
     Emblem.Parent := Side;
-    Emblem.SetBounds((SideWidth - Badge) div 2, 32, Badge, Badge);
+    Emblem.SetBounds((SideWidth - Badge) div 2, 16, Badge, Badge);
+
+    { the sponsors and contributors (data\contributors.json: an array of objects with "name" and "email"), a list that scrolls: the name,
+      the e-mail under it }
+    var ContributorsHeading := TLabel.Create(Dialog);
+    ContributorsHeading.Parent := Side;
+    ContributorsHeading.Caption := SRes(@SAboutContributors);
+    ContributorsHeading.SetBounds(16, 16 + Badge + 16, SideWidth - 32, 20);
+    var Contributors := TListBox.Create(Dialog);
+    Contributors.Parent := Side;
+    Contributors.StyleClass := 'about-packages';
+    Contributors.Border.Visible := False;
+    var ListTop := 16 + Badge + 16 + 24;
+    Contributors.SetBounds(8, ListTop, SideWidth - 16, BodyHeight - 16 - 28 - 8 - 28 - 12 - ListTop);
+    var ContributorsFile := ExtractFilePath(ParamStr(0)) + 'data\contributors.json';
+    if FileExists(ContributorsFile) then
+    try
+      var People := TJsonArray.Parse(TFile.ReadAllText(ContributorsFile, TEncoding.UTF8)) as TJsonArray;
+      try
+        for var Index := 0 to People.Count - 1 do
+        begin
+          var Person := People.O[Index];
+          var Item := Contributors.Add(Person.S['name']);
+          Item.Description := Person.S['email'];
+        end;
+      finally
+        People.Free;
+      end;
+    except
+      on Error: Exception do
+        Contributors.Add(ContributorsFile + ': ' + Error.Message);
+    end;
+
     var ThanksButton := TButton.Create(Dialog);
     ThanksButton.Parent := Side;
     ThanksButton.Caption := SRes(@SAboutAcknowledgements);

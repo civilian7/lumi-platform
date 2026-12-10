@@ -403,6 +403,30 @@ begin
     Format('%s / %s / %s / %s / outside %s', [Names, NameLine, Tags, RefLine, BoolToStr(Outside, True)]));
 end;
 
+{ one popup at a time: a menu opened while another is up (a right click elsewhere - the menu loop passes the click
+  on) closes the first; both stayed up, one over the other (the project manager, 2026-12-10) }
+procedure TestOnePopup;
+begin
+  var PopupsTogether := -1;
+  var PopupsBefore := -1;
+  Vcl.Base.Forms.Queue(procedure
+    begin
+      PopupsBefore := ActivePopupCount;
+      Vcl.Base.Forms.Queue(procedure
+        begin
+          PopupsTogether := ActivePopupCount;
+          CloseAllBarPopups;
+        end);
+      var InnerHandled := False;
+      Shell.PanelContextPopup(Shell.PanelById('terminal'), Point(-1, -1), InnerHandled);
+    end);
+  var OuterHandled := False;
+  Shell.PanelContextPopup(Shell.PanelById('errors'), Point(-1, -1), OuterHandled);
+  Pump;
+  Check('menus: one popup at a time', (PopupsTogether = 1) and not HasActivePopup,
+    Format('open before %d, together %d', [PopupsBefore, PopupsTogether]));
+end;
+
 { the editor's checks by name (LUMI_SELFTEST_ONLY=xmlDocKeys,commentTips): a change's own checks, alone }
 function RunEditorTest(const AName: string; AEditor: TCodeEditor): Boolean;
 begin
@@ -419,6 +443,8 @@ begin
     TestXmlDocCompletion(AEditor)
   else if SameText(AName, 'insertedRows') then
     TestInsertedRowsPainted(AEditor)
+  else if SameText(AName, 'onePopup') then
+    TestOnePopup
   else
     Result := False;
 end;
@@ -3712,6 +3738,7 @@ begin
       Shell.PanelContextPopup(Shell.PanelById(MenuPanelId), Point(-1, -1), MenuHandled);
       Pump;
     end;
+    TestOnePopup;
     { the code editor's menu on the right button: its items are the IDE's commands (Cut is one) }
     var EditorMenuItems := 0;
     var EditorMenuHasCut := False;

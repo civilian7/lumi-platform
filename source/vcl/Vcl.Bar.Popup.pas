@@ -95,6 +95,9 @@ function ActivePopupsShownInside: Boolean;
 /// <summary>맨 위(처음 연) 팝업의 화면 사각형. 열린 것이 없으면 빈 사각형(시험·진단용).</summary>
 function ActivePopupScreenRect: TRect;
 
+/// <summary>열린 맨 위 팝업 수 — 펼친 하위 메뉴는 세지 않는다(시험·진단용).</summary>
+function ActivePopupCount: Integer;
+
 var
   /// <summary>
   ///   메뉴바 추적 콜백. True를 반환하면 팝업을 닫습니다.
@@ -326,6 +329,11 @@ begin
   if LMenu.Items.Count = 0 then
     Exit;
 
+  { 팝업은 한 번에 하나 — 새 맨 위 팝업이 뜨면 열려 있던 것은 닫는다. 주의: 메뉴 루프는 클릭을 그대로 보내므로,
+    떠 있는 동안 다른 곳을 오른쪽 클릭하면 그 문맥 메뉴가 <b>안쪽 루프로</b> 열려 둘이 겹쳐 남았다(프로젝트
+    관리자, 2026-12-10). 닫힌 바깥 팝업의 루프는 안쪽 것이 끝나면 FClosing 을 보고 빠진다. }
+  CloseAllBarPopups;
+
   var LWnd := TPopupWindow.CreatePopup(LMenu.Items, AZoom);
   try
     { 툴바 줄은 치수 계산 전에 넘겨야 한다 — CreatePopup 이 이미 Width/Height 를 잡았으므로
@@ -348,6 +356,11 @@ begin
   if LItems.Count = 0 then
     Exit;
 
+  { 팝업은 한 번에 하나 — 새 맨 위 팝업이 뜨면 열려 있던 것은 닫는다. 주의: 메뉴 루프는 클릭을 그대로 보내므로,
+    떠 있는 동안 다른 곳을 오른쪽 클릭하면 그 문맥 메뉴가 <b>안쪽 루프로</b> 열려 둘이 겹쳐 남았다(프로젝트
+    관리자, 2026-12-10). 닫힌 바깥 팝업의 루프는 안쪽 것이 끝나면 FClosing 을 보고 빠진다. }
+  CloseAllBarPopups;
+
   var LWnd := TPopupWindow.CreatePopup(LItems, AZoom);
   try
     LWnd.ShowAt(AX, AY);
@@ -361,6 +374,21 @@ begin
   Result := Default(TRect);
   if (GActivePopups <> nil) and (GActivePopups.Count > 0) then
     Result := GActivePopups[0].ScreenRect;
+end;
+
+function ActivePopupCount: Integer;
+begin
+  Result := 0;
+  if GActivePopups <> nil then
+    for var LPopup in GActivePopups do
+    begin
+      { a submenu is the one some open popup opened (IsSubmenu only looks at the order) }
+      var LOpened := False;
+      for var LOpener in GActivePopups do
+        LOpened := LOpened or (LOpener.FSubWindow = LPopup);
+      if not LOpened then
+        Inc(Result);
+    end;
 end;
 
 function ActivePopupsShownInside: Boolean;
@@ -949,7 +977,10 @@ begin
   inherited;
 
   { 주의: 메뉴가 열려 있는 동안 <b>주인이 해제되면</b>(폼이 닫히거나 동적 팝업을 타이머가 해제) 항목 목록도 함께
-    사라진다. 추적 루프와 그리기가 죽은 목록을 읽지 않도록 빈 목록으로 바꿔 끼우고 닫는다. }
+    사라진다. 추적 루프와 그리기가 죽은 목록을 읽지 않도록 빈 목록으로 바꿔 끼우고 닫는다.
+    주의: <b>FClosing 만 세우면 안 된다</b> — 창은 떠 있고 열린 목록에도 남는데, ClosePopup 은 FClosing 을 보고
+    곧바로 나가 아무도 닫지 못했다. 프로젝트 관리자의 메뉴는 열 때마다 앞 것을 해제하고 다시 만들므로, 메뉴가 떠
+    있는 채 다른 곳을 오른쪽 클릭하면 앞 메뉴가 그대로 남아 둘이 겹쳤다(2026-12-10). 실제로 닫는다. }
   if (AOperation = opRemove) and (AComponent = FItemsOwner) then
   begin
     FItemsOwner := nil;
@@ -966,7 +997,7 @@ begin
       FHotIndex := -1;
       FToolHotIndex := -1;
       FItemsDetached := True;
-      FClosing := True;
+      ClosePopup;
     end;
 
     Exit;
@@ -1542,14 +1573,14 @@ begin
       else
         GMenuPolledKeyDown[VK_ESCAPE] := False;
 
-      { 마우스 버튼 릴리스 감지 후부터 밖 클릭 체크 }
+      { 마우스 버튼 릴리스 감지 후부터 밖 클릭 체크 — 왼쪽·오른쪽 모두(윈도우 메뉴처럼 밖을 오른쪽 클릭해도 닫힌다) }
       if not LMouseReleased then
       begin
-        if GetAsyncKeyState(VK_LBUTTON) >= 0 then
+        if (GetAsyncKeyState(VK_LBUTTON) >= 0) and (GetAsyncKeyState(VK_RBUTTON) >= 0) then
           LMouseReleased := True;
       end
       else
-      if GetAsyncKeyState(VK_LBUTTON) < 0 then
+      if (GetAsyncKeyState(VK_LBUTTON) < 0) or (GetAsyncKeyState(VK_RBUTTON) < 0) then
       begin
         var LPt: TPoint;
         GetCursorPos(LPt);

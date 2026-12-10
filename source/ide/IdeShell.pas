@@ -10773,6 +10773,9 @@ begin
   for var Installed in InstalledPackages do
     if SameText(Installed.FileName, AFileName) then
       Exit;
+  { a statically linked IDE has its own copy of every platform unit: a package would bring a second }
+  if GetModuleHandle('vcl.fpl') = 0 then
+    Exit(SRes(@SPackageStaticIde));
   { built against the packages it would load with (their stamped interfaces, LumiAbi): beside it, then the IDE's }
   var Mismatch := MismatchedPackages(AFileName, [ExtractFilePath(AFileName), ExtractFilePath(ParamStr(0))]);
   if Mismatch <> '' then

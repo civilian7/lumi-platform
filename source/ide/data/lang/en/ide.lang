@@ -573,6 +573,7 @@ IdeStrings.SProjectMapFile=Map file
 IdeStrings.SProjectStripSymbols=Strip symbols
 IdeStrings.SProjectRuntimePackages=Link with runtime packages
 IdeStrings.SPackageAbiMismatch=The package %s was built against a different %s package; build it again.
+IdeStrings.SPackageStaticIde=This IDE was built without packages and cannot install any (build-studio.ps1 -Packages).
 IdeStrings.SPackageCoreConflict=The package %s contains units of the IDE's core packages: %s. Add those packages to its requires and build it again.
 IdeStrings.SProjectStackSize=Stack size (KB)
 IdeStrings.SProjectConfiguration=Build configuration

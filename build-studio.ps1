@@ -21,6 +21,8 @@ $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
 $Toolchain = if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { 'E:\ide\MoonCompiler\toolchain' }
 $Studio = -not $Program
+# lumiStudio always on its packages: built statically it loads no design package (an empty palette) and installs none
+if ($Studio) { $Packages = [switch]$true }
 if ($Studio) { $Program = Join-Path $Root 'source\ide\lumiStudio.fpr' }
 if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else { Join-Path $Root ('out\studio-' + [IO.Path]::GetFileNameWithoutExtension($Program)) } }
 

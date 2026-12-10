@@ -1610,6 +1610,7 @@ begin
   Output.ReadOnly := True;
   MessageArea.Errors := TListBox.Create(Self);
   MessageArea.Errors.OnDblClickItem := MessageArea.ErrorDblClick;
+  MessageArea.Errors.OnSelect := MessageArea.ErrorSelected;
   Terminal := TTerminal.Create(Self);
   Terminal.ShellPath := GetEnvironmentVariable('ComSpec');
 
@@ -1835,8 +1836,6 @@ begin
   LeakTree := TTreeView.Create(Self);
   LeakTree.OnNodeDblClick := LeakNodeDblClick;
   NewPanel('leaks', LeakTree, BottomDock);
-  MessageArea.MessageInfoTree := TTreeView.Create(Self);
-  NewPanel('messageInfo', MessageArea.MessageInfoTree, BottomDock);
   Debugging.CpuList := TListBox.Create(Self);
   Debugging.CpuList.Font.Name := 'Consolas';
   NewPanel('cpu', Debugging.CpuList, BottomDock);
@@ -3385,7 +3384,6 @@ begin
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
     else if Panel.PanelId = 'modules' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugModules))
     else if Panel.PanelId = 'leaks' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugMemoryLeaks))
-    else if Panel.PanelId = 'messageInfo' then Panel.Title := PlainCaption(SRes(@SCmdViewMessageInfo))
     else if Panel.PanelId = 'cpu' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugCpu))
     else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
     else if Panel.PanelId = 'positioner' then Panel.Title := SRes(@SPanelPositioner)
@@ -4549,7 +4547,6 @@ begin
       ShowBottomPanel('macros');
     end);
   Router.Route('view.findResults', procedure begin ShowBottomPanel('search'); end);
-  Router.Route('view.messageInfo', procedure begin MessageArea.RefreshMessageInfo; ShowBottomPanel('messageInfo'); end);
 
   { Delphi's Messages: the build's messages when there are some, else the output }
   Router.Route('view.messages', procedure begin if Length(FDiagnostics) > 0 then ShowBottomPanel('errors') else ShowBottomPanel('output'); end);
@@ -9343,24 +9340,6 @@ begin
         end).Enabled := MessageArea.Errors.SelectedIndex >= 0;
       ErrorsMenu(APopup);
       APopup.AddItem(SRes(@SClearAllMessages), procedure(ASender: TObject) begin MessageArea.ClearAllMessages; end);
-    end);
-  { Additional Message Info: copy the message, copy them all, clear }
-  SetPanelMenu('messageInfo', procedure(APopup: TPopupMenu)
-    begin
-      APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
-        begin
-          Vcl.Clipbrd.Clipboard.AsText := MessageArea.MessageInfoText(True);
-        end).Enabled := Assigned(MessageArea.MessageInfoTree) and Assigned(MessageArea.MessageInfoTree.SelectedNode);
-      APopup.AddItem(SRes(@SMenuCopyAll), procedure(ASender: TObject)
-        begin
-          Vcl.Clipbrd.Clipboard.AsText := MessageArea.MessageInfoText(False);
-        end);
-      APopup.AddSeparator;
-      APopup.AddItem(SRes(@SMenuClearList), procedure(ASender: TObject)
-        begin
-          MessageArea.MessageInfoTree.RootNodes.Clear;
-          MessageArea.MessageInfoTree.Invalidate;
-        end);
     end);
   SetListPanelMenu('search', SearchResults, SearchResultDblClick, True);
   { Bookmarks (d7studio's BookmarkPopup): Go To, Delete, Delete All, Copy }

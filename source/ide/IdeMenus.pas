@@ -114,7 +114,6 @@ resourcestring
   SCmdViewToolPalette = '도구 팔레트(&T)';
   SCmdViewComponentList = '컴포넌트 목록(&N)...';
   SCmdViewMessages = '메시지(&M)';
-  SCmdViewMessageInfo = '추가 메시지 정보(&A)';
   SCmdViewCodeWindows = '코드 창(&C)';
   SCmdViewClassExplorer = '클래스 탐색기(&C)';
   SCmdViewFileExplorer = '파일 탐색기(&I)';
@@ -324,7 +323,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..349] of TMenuEntry = (
+  MenuEntries: array[0..348] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True; When: ''; Hidden: False),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True; When: ''; Hidden: False),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
@@ -446,7 +445,6 @@ const
     (Level: 1; Id: 'view.toolPalette'; Title: @SCmdViewToolPalette; Shortcut: 'Ctrl+Alt+P'; IsMenu: False; When: ''; Hidden: False),
     (Level: 1; Id: 'view.componentList'; Title: @SCmdViewComponentList; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
     (Level: 1; Id: 'view.messages'; Title: @SCmdViewMessages; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
-    (Level: 1; Id: 'view.messageInfo'; Title: @SCmdViewMessageInfo; Shortcut: ''; IsMenu: False; When: 'messages'; Hidden: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
     (Level: 1; Id: 'view.codeWindows'; Title: @SCmdViewCodeWindows; Shortcut: ''; IsMenu: True; When: ''; Hidden: False),
     (Level: 2; Id: 'view.classExplorer'; Title: @SCmdViewClassExplorer; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
@@ -919,7 +917,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..288] of TResStringItem = (
+  IdeMenuItems: array[0..287] of TResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -1020,7 +1018,6 @@ const
     (Res: @SCmdViewToolPalette; Name: 'SCmdViewToolPalette'),
     (Res: @SCmdViewComponentList; Name: 'SCmdViewComponentList'),
     (Res: @SCmdViewMessages; Name: 'SCmdViewMessages'),
-    (Res: @SCmdViewMessageInfo; Name: 'SCmdViewMessageInfo'),
     (Res: @SCmdViewCodeWindows; Name: 'SCmdViewCodeWindows'),
     (Res: @SCmdViewClassExplorer; Name: 'SCmdViewClassExplorer'),
     (Res: @SCmdViewFileExplorer; Name: 'SCmdViewFileExplorer'),

@@ -168,9 +168,6 @@
     "view.macroLibrary": {
       "description": "Macro Library"
     },
-    "view.messageInfo": {
-      "description": "Additional Message Info"
-    },
     "view.messages": {
       "description": "Messages"
     },

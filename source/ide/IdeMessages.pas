@@ -1,12 +1,12 @@
 ﻿unit IdeMessages;
 
-{ the Messages window: the build's and the checks' diagnostics, Additional Message Info (the compiler's explanations), event comments - moved out of TIdeShell }
+{ the Messages window: the build's and the checks' diagnostics (the chosen one with the compiler's explanation), event comments - moved out of TIdeShell }
 
 interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView, Vcl.ListBox,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.ListBox,
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -21,12 +21,13 @@ type
     Errors: TListBox;
     { its rows' diagnostics }
     ErrorRows: TArray<TDiagnostic>;
-    { View > Additional Message Info (Delphi's Message Hints): each build message with the compiler's explanation of
-      its number (the toolchain's msg\errore.msg), read once }
-    MessageInfoTree: TTreeView;
+    { the compiler's explanation of each message number (the toolchain's msg\errore.msg), read once: Delphi's
+      Additional Message Info, here under the chosen row of the Messages list (user 2026-12-10: one window) }
     MessageExplanations: TStringList;
     constructor Create(AShell: Vcl.WinForms.TWinForm);
     procedure ErrorDblClick(ASender: TObject; AIndex: Integer);
+    { a row chosen: its explanation unfolds under it }
+    procedure ErrorSelected(ASender: TObject; AIndex: Integer);
     { the Error List: the build's diagnostics, then the quick ones }
     procedure RefillErrors;
     { Delphi's Messages > Clear All Messages: the build's messages, the search results, the message information,
@@ -34,11 +35,10 @@ type
     procedure ClearAllMessages;
     { the Event Log's Add Comment (d7studio's): the user's line among the events }
     procedure AddEventComment(const AText: string);
-    { Additional Message Info as text: each message, its explanation indented; AOnlySelected: the chosen message's }
-    function MessageInfoText(AOnlySelected: Boolean): string;
-    procedure RefreshMessageInfo;
     { a compiler message number's explanation ('' none) }
     function MessageExplanation(const ANumber: string): string;
+    { a diagnostic's explanation by the number in its message ('' none) }
+    function DiagnosticExplanation(const ADiagnostic: TDiagnostic): string;
     { the error list's title with its counts (errors, warnings) when there are any }
     function ErrorsTitle: string;
   end;
@@ -89,11 +89,6 @@ begin
   Errors.Items.Clear;
   Shell.SearchResults.Items.Clear;
   Shell.Output.Clear;
-  if Assigned(MessageInfoTree) then
-  begin
-    MessageInfoTree.RootNodes.Clear;
-    MessageInfoTree.Invalidate;
-  end;
 end;
 
 procedure TIdeMessages.AddEventComment(const AText: string);
@@ -102,23 +97,6 @@ begin
     Exit;
   Shell.Debugging.EventLog.Items.Add(FormatDateTime('hh:nn:ss.zzz', Now) + '  // ' + Trim(AText));
   Shell.Debugging.EventLog.SelectedIndex := Shell.Debugging.EventLog.Items.Count - 1;
-end;
-
-function TIdeMessages.MessageInfoText(AOnlySelected: Boolean): string;
-begin
-  var Lines: TArray<string> := nil;
-  if Assigned(MessageInfoTree) then
-    for var Index := 0 to MessageInfoTree.RootNodes.Count - 1 do
-    begin
-      var Node := TTreeNode(MessageInfoTree.RootNodes[Index]);
-      if AOnlySelected and (MessageInfoTree.SelectedNode <> Node) and
-        ((MessageInfoTree.SelectedNode = nil) or (MessageInfoTree.SelectedNode.Parent <> Node)) then
-        Continue;
-      Lines := Lines + [Node.Text];
-      for var Child := 0 to Node.Children.Count - 1 do
-        Lines := Lines + ['    ' + TTreeNode(Node.Children[Child]).Text];
-    end;
-  Result := string.Join(sLineBreak, Lines);
 end;
 
 function TIdeMessages.MessageExplanation(const ANumber: string): string;
@@ -165,28 +143,25 @@ begin
   Result := MessageExplanations.Values[IntToStr(StrToIntDef(ANumber, -1))].Replace(#10, sLineBreak);
 end;
 
-procedure TIdeMessages.RefreshMessageInfo;
+function TIdeMessages.DiagnosticExplanation(const ADiagnostic: TDiagnostic): string;
 begin
-  if MessageInfoTree = nil then
-    Exit;
-  MessageInfoTree.RootNodes.Clear;
-  var Numbers := TRegEx.Create('\((\d{4,5})\)');
-  for var Diagnostic in Shell.FDiagnostics do
+  Result := '';
+  var Found := TRegEx.Create('\((\d{4,5})\)').&Match(ADiagnostic.Message);
+  if Found.Success then
+    Result := MessageExplanation(Found.Groups[1].Value);
+end;
+
+procedure TIdeMessages.ErrorSelected(ASender: TObject; AIndex: Integer);
+begin
+  { the chosen row's explanation under it, the others' folded }
+  for var Index := 0 to Errors.Items.Count - 1 do
   begin
-    var Found := Numbers.&Match(Diagnostic.Message);
-    if not Found.Success then
-      Continue;
-    var Explained := MessageExplanation(Found.Groups[1].Value);
-    if Explained = '' then
-      Continue;
-    var Node := TTreeNode(MessageInfoTree.RootNodes.Add);
-    Node.Text := Format('%s(%d) %s: %s', [ExtractFileName(Diagnostic.FileName), Diagnostic.Line, Diagnostic.Severity,
-      Diagnostic.Message]);
-    for var Line in Explained.Split([sLineBreak]) do
-      Node.AddChild(Line);
-    Node.Expanded := True;
+    var Explained := '';
+    if (Index = AIndex) and (Index < Length(ErrorRows)) then
+      Explained := DiagnosticExplanation(ErrorRows[Index]);
+
+    Errors.Items[Index].Description := Explained;
   end;
-  MessageInfoTree.Invalidate;
 end;
 
 procedure TIdeMessages.RefillErrors;
@@ -211,7 +186,6 @@ begin
   finally
     Errors.Items.EndUpdate;
   end;
-  RefreshMessageInfo;
 end;
 
 procedure TIdeMessages.ErrorDblClick(ASender: TObject; AIndex: Integer);

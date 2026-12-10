@@ -810,7 +810,6 @@ Arguments: `name: type`, `?` when optional.
 | `view.forms` | Forms |  |  |
 | `view.gitHistory` | Git History |  |  |
 | `view.macroLibrary` | Macro Library |  |  |
-| `view.messageInfo` | Additional Message Info |  |  |
 | `view.messages` | Messages |  |  |
 | `view.minimap` | Minimap |  |  |
 | `view.minimapLarge` | Large Minimap |  |  |

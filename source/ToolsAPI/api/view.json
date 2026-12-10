@@ -78,14 +78,6 @@
           }
         },
         {
-          "name": "ShowMessageInfo",
-          "command": "view.messageInfo",
-          "doc": {
-            "en": "The Additional Message Info window shown and focused.",
-            "ko": "추가 메시지 정보 창을 보이고 초점을 준다."
-          }
-        },
-        {
           "name": "ShowClassExplorer",
           "command": "view.classExplorer",
           "doc": {

@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..616] of TApiMethod = (
+  Methods: array[0..615] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -883,7 +883,6 @@ const
     (Id: 'view.forms'; Schema: ''),
     (Id: 'view.gitHistory'; Schema: ''),
     (Id: 'view.macroLibrary'; Schema: ''),
-    (Id: 'view.messageInfo'; Schema: ''),
     (Id: 'view.messages'; Schema: ''),
     (Id: 'view.minimap'; Schema: ''),
     (Id: 'view.minimapLarge'; Schema: ''),

@@ -4549,6 +4549,26 @@ begin
     { Additional Message Info: a compiler message number's explanation }
     var Explained5027 := Shell.MessageArea.MessageExplanation('5027');
     Check('message info: an explanation', Explained5027.Contains('assigned') and not Explained5027.Contains('\var'), Explained5027 + ' count=' + IntToStr(Shell.MessageArea.MessageExplanations.Count));
+    { ... unfolded under the chosen row of the Messages list, the other rows folded }
+    var ExplainedBefore := Shell.FDiagnostics;
+    var Numbered: TDiagnostic;
+    Numbered.FileName := 'menu-test.pas';
+    Numbered.Line := 3;
+    Numbered.Column := 1;
+    Numbered.Severity := 'Hint';
+    Numbered.Message := 'Local variable "X" is assigned but never used (5027)';
+    var Plain := Numbered;
+    Plain.Message := 'no number here';
+    Shell.FDiagnostics := [Numbered, Plain];
+    Shell.MessageArea.RefillErrors;
+    Shell.MessageArea.ErrorSelected(nil, 0);
+    var FirstUnfolded := Shell.MessageArea.Errors.Items[0].Description.Contains('assigned');
+    Shell.MessageArea.ErrorSelected(nil, 1);
+    var FirstFolded := (Shell.MessageArea.Errors.Items[0].Description = '') and (Shell.MessageArea.Errors.Items[1].Description = '');
+    Shell.FDiagnostics := ExplainedBefore;
+    Shell.MessageArea.RefillErrors;
+    Check('message info: under the chosen message', FirstUnfolded and FirstFolded,
+      Format('unfolded %s, folded %s', [BoolToStr(FirstUnfolded, True), BoolToStr(FirstFolded, True)]));
     { Find source file: a unit of the platform's sources by its name }
     var FoundSource := Shell.FindSourceFile('Insight.Outline.pas', '');
     Check('open file at cursor: a platform unit', FoundSource.EndsWith('Insight.Outline.pas'), FoundSource);

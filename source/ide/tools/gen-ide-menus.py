@@ -138,7 +138,6 @@ view|보기(&V)|&View|
   view.toolPalette|도구 팔레트(&T)|&Tool Palette|Ctrl+Alt+P
   view.componentList|컴포넌트 목록(&N)...|Compo&nent List...|
   view.messages|메시지(&M)|&Messages|
-  view.messageInfo|추가 메시지 정보(&A)|&Additional Message Info||messages
   -
   view.codeWindows|코드 창(&C)|&Code Windows|
     view.classExplorer|클래스 탐색기(&C)|&Class Explorer|

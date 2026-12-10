@@ -435,6 +435,8 @@ var
   GLock: CRITICAL_SECTION;
   { every TWinControl alive: a control freed while out of any window clears itself from all of them }
   GWinControls: TList;
+  { a window is handing a wheel to a control (WM_MOUSEWHEEL): one coming back to a window then goes no further }
+  WheelDispatching: Boolean;
 
 procedure UILock;
 begin
@@ -2151,13 +2153,22 @@ begin
       end;    WM_MOUSEWHEEL:
       begin
         var Wheeled := if Assigned(FHover) then FHover else FFocused;
+        { a wheel the hovered control could not use comes back here: a control passes it to its parent's window
+          (TCustomControl.WMMouseWheel), and a windowless control's parent window is this one - handing it to the
+          hovered control again recursed until the stack overflowed (TMemo in About's Version Info, 2026-12-10).
+          Back here, it goes no further. }
+        if WheelDispatching then
+          Wheeled := nil;
         if Assigned(Wheeled) then
-        begin
+        try
+          WheelDispatching := True;
           var WheelDone := False;
           if Assigned(Wheeled.FOnMouseWheel) then
             Wheeled.FOnMouseWheel(Wheeled, SmallInt(HiWord(AWParam)), WheelDone);
           if not WheelDone then
             Wheeled.MouseWheel(SmallInt(HiWord(AWParam)));
+        finally
+          WheelDispatching := False;
         end;
       end;
     WM_KEYDOWN:

@@ -26,7 +26,7 @@ uses
   Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, System.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, Vcl.InputDialog, Vcl.Bar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.XmlDoc, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
-  Vcl.Image, Vcl.Image.Types,
+  Vcl.Image, Vcl.Image.Types, Vcl.Memo,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions, IdeRun,
@@ -4461,6 +4461,21 @@ begin
     SendMessage(Shell.Handle, WM_MOUSELEAVE, 0, 0);
     Check('controls: a hovered control taken out is forgotten', ProbeHovered and ProbeForgotten,
       Format('hovered %s, forgotten %s', [BoolToStr(ProbeHovered, True), BoolToStr(ProbeForgotten, True)]));
+    { a wheel over a memo that cannot scroll: the memo passes it to its parent's window, which is the one that gave
+      it - this recursed until the stack overflowed (About's Version Info, 2026-12-10); it must just end }
+    var WheelProbe := TMemo.Create(nil);
+    WheelProbe.Parent := Shell;
+    WheelProbe.SetBounds(Shell.ClientWidth div 2 - 60, Shell.ClientHeight div 2 - 30, 120, 60);
+    WheelProbe.BringToFront;
+    WheelProbe.Text := 'one line';
+    SendMessage(Shell.Handle, WM_MOUSEMOVE, 0, MakeLParam(Shell.ClientWidth div 2, Shell.ClientHeight div 2));
+    var WheelHovered := Shell.HoverControl = WheelProbe;
+    var Center := Shell.ClientToScreen(Point(Shell.ClientWidth div 2, Shell.ClientHeight div 2));
+    SendMessage(Shell.Handle, WM_MOUSEWHEEL, WPARAM(Cardinal(Word(SmallInt(-120))) shl 16), MakeLParam(Center.X, Center.Y));
+    WheelProbe.Parent := nil;
+    WheelProbe.Free;
+    SendMessage(Shell.Handle, WM_MOUSELEAVE, 0, 0);
+    Check('controls: a wheel nobody uses ends', WheelHovered, 'hovered ' + BoolToStr(WheelHovered, True));
 
     TestUiThreadCalls;
     { the active tab of a tabbed group dragged to the group's bottom: split off below the others (it was taken for a

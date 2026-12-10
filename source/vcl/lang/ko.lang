@@ -4231,7 +4231,6 @@ Vcl.CodeEditorReg.SCodeEditorDescription=코드 편집기입니다. TTextEditor 
 Vcl.CodeEditorReg.SEditorStatusBarDescription=코드 편집기에 붙이는 상태 표시줄입니다. 줄, 칸 같은 값을 스스로 읽습니다.
 Vcl.CodeEditorReg.SHighlighterLibraryDescription=구문 강조 정의를 모아 둡니다.
 Vcl.DiffViewerReg.SDiffViewerDescription=두 텍스트의 차이를 나란히 보여 줍니다.
-Vcl.MarkdownEditorReg.SMarkdownSourceEditorDescription=마크다운 원문 편집기입니다.
 Vcl.DBTextEditorReg.SDBTextEditorDescription=필드에 연결한 텍스트 편집기입니다.
 Vcl.LottieReg.SLottieViewerDescription=로티 애니메이션을 재생합니다.
 Vcl.LottieReg.SLottieButtonDescription=로티 애니메이션이 든 단추입니다.

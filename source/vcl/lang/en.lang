@@ -4231,7 +4231,6 @@ Vcl.CodeEditorReg.SCodeEditorDescription=A code editor: TTextEditor with an edit
 Vcl.CodeEditorReg.SEditorStatusBarDescription=A status bar for a code editor; it reads the line, the column and the like itself.
 Vcl.CodeEditorReg.SHighlighterLibraryDescription=Holds syntax highlighting definitions.
 Vcl.DiffViewerReg.SDiffViewerDescription=Shows two texts' differences side by side.
-Vcl.MarkdownEditorReg.SMarkdownSourceEditorDescription=A Markdown source editor.
 Vcl.DBTextEditorReg.SDBTextEditorDescription=A text editor bound to a field.
 Vcl.LottieReg.SLottieViewerDescription=Plays a Lottie animation.
 Vcl.LottieReg.SLottieButtonDescription=A button with a Lottie animation.

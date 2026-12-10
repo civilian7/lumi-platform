@@ -90,9 +90,7 @@ PACKAGES = [
     ('vcleditordiff', 'source/vcl/vcleditordiff.fpk', 'Vcl.DiffViewerReg', [
         ('Text Editor', [('Vcl.TextEditor.DiffViewer', 'TDiffViewer', None)]),
     ]),
-    ('vcleditormd', 'source/vcl/vcleditormd.fpk', 'Vcl.MarkdownEditorReg', [
-        ('Text Editor', [('Vcl.TextEditor.MarkdownSource', 'TMarkdownSourceEditor', 'Memo')]),
-    ]),
+    # vcleditormd (TMarkdownSourceEditor) is not a palette control: the package stays for programs that use it
     ('vcleditordb', 'source/vcl/vcleditordb.fpk', 'Vcl.DBTextEditorReg', [
         ('Data Controls', [('Vcl.TextEditor.DB', 'TDBTextEditor', 'Memo')]),
     ]),
@@ -221,7 +219,6 @@ DESCRIPTIONS = {
                          "A status bar for a code editor; it reads the line, the column and the like itself."),
     'THighlighterLibrary': ('구문 강조 정의를 모아 둡니다.', 'Holds syntax highlighting definitions.'),
     'TDiffViewer': ('두 텍스트의 차이를 나란히 보여 줍니다.', "Shows two texts' differences side by side."),
-    'TMarkdownSourceEditor': ('마크다운 원문 편집기입니다.', 'A Markdown source editor.'),
     'TDBTextEditor': ('필드에 연결한 텍스트 편집기입니다.', 'A text editor bound to a field.'),
     # vcllottie
     'TLottieViewer': ('로티 애니메이션을 재생합니다.', 'Plays a Lottie animation.'),

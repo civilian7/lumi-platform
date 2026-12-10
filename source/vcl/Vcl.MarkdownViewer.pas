@@ -1979,4 +1979,48 @@ end;
 
 {$ENDREGION}
 
+{$REGION 'resource strings'}
+
+{ not in a package (the IDE and the programs that use it link it in), so it registers its own strings
+  instead of vclx's Vcl.Consts.Controls.Widgets }
+var
+  GResStrings: array[0..23] of TResStringItem;
+
+procedure RegisterResStrings;
+begin
+  GResStrings[0].Res := @SMarkdownViewerBundleReadFailedFormat; GResStrings[0].Name := 'SMarkdownViewerBundleReadFailedFormat';
+  GResStrings[1].Res := @SMarkdownViewerNoWebView2Runtime; GResStrings[1].Name := 'SMarkdownViewerNoWebView2Runtime';
+  GResStrings[2].Res := @SMarkdownViewerPageReady; GResStrings[2].Name := 'SMarkdownViewerPageReady';
+  GResStrings[3].Res := @SMarkdownViewerBundleProbeSucceeded; GResStrings[3].Name := 'SMarkdownViewerBundleProbeSucceeded';
+  GResStrings[4].Res := @SMarkdownViewerBundleProbeFailedFormat; GResStrings[4].Name := 'SMarkdownViewerBundleProbeFailedFormat';
+  GResStrings[5].Res := @SMarkdownViewerMessageParseFailedIgnored; GResStrings[5].Name := 'SMarkdownViewerMessageParseFailedIgnored';
+  GResStrings[6].Res := @SMarkdownViewerDrawImageFailedFormat; GResStrings[6].Name := 'SMarkdownViewerDrawImageFailedFormat';
+  GResStrings[7].Res := @SMarkdownViewerPageRenderFailedFormat; GResStrings[7].Name := 'SMarkdownViewerPageRenderFailedFormat';
+  GResStrings[8].Res := @SMarkdownViewerDocumentRenderFailed; GResStrings[8].Name := 'SMarkdownViewerDocumentRenderFailed';
+  GResStrings[9].Res := @SMarkdownViewerRenderDoneFormat; GResStrings[9].Name := 'SMarkdownViewerRenderDoneFormat';
+  GResStrings[10].Res := @SMarkdownViewerImageBase64DecodeFailedFormat; GResStrings[10].Name := 'SMarkdownViewerImageBase64DecodeFailedFormat';
+  GResStrings[11].Res := @SMarkdownViewerMessageHandlerExceptionFormat; GResStrings[11].Name := 'SMarkdownViewerMessageHandlerExceptionFormat';
+  GResStrings[12].Res := @SMarkdownViewerBundleLoadBytesFormat; GResStrings[12].Name := 'SMarkdownViewerBundleLoadBytesFormat';
+  GResStrings[13].Res := @SMarkdownViewerBundleResourceReadFailedFormat; GResStrings[13].Name := 'SMarkdownViewerBundleResourceReadFailedFormat';
+  GResStrings[14].Res := @SMarkdownViewerEngineReadFailed; GResStrings[14].Name := 'SMarkdownViewerEngineReadFailed';
+  GResStrings[15].Res := @SMarkdownViewerReinstallHint; GResStrings[15].Name := 'SMarkdownViewerReinstallHint';
+  GResStrings[16].Res := @SMarkdownViewerImageBaseFormat; GResStrings[16].Name := 'SMarkdownViewerImageBaseFormat';
+  GResStrings[17].Res := @SMarkdownViewerPreviewLaunchFailed; GResStrings[17].Name := 'SMarkdownViewerPreviewLaunchFailed';
+  GResStrings[18].Res := @SMarkdownViewerEngineCrashedReopenHint; GResStrings[18].Name := 'SMarkdownViewerEngineCrashedReopenHint';
+  GResStrings[19].Res := @SMarkdownViewerReloadingAfterCrash; GResStrings[19].Name := 'SMarkdownViewerReloadingAfterCrash';
+  GResStrings[20].Res := @SMarkdownViewerRenderFailedNoticeFormat; GResStrings[20].Name := 'SMarkdownViewerRenderFailedNoticeFormat';
+  GResStrings[21].Res := @SMarkdownViewerBundleDirIndexNotFoundFormat; GResStrings[21].Name := 'SMarkdownViewerBundleDirIndexNotFoundFormat';
+  GResStrings[22].Res := @SMarkdownViewerReadyTimeoutFormat; GResStrings[22].Name := 'SMarkdownViewerReadyTimeoutFormat';
+  GResStrings[23].Res := @SMarkdownViewerEngineTimeoutDetail; GResStrings[23].Name := 'SMarkdownViewerEngineTimeoutDetail';
+  SCRegisterResStrings('Vcl.MarkdownViewer', GResStrings);
+end;
+
+{$ENDREGION}
+
+initialization
+  RegisterResStrings;
+
+finalization
+  SCUnregisterResStrings(GResStrings);
+
 end.

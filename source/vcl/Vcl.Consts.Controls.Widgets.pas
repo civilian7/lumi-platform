@@ -22,7 +22,6 @@ uses
   Vcl.Downloader,
   Vcl.FormContainer,
   Vcl.MainForm,
-  Vcl.MarkdownViewer,
   Vcl.ModuleManager,
   Vcl.NavView,
   Vcl.PaintBox,
@@ -46,7 +45,6 @@ var
   CSCDownloaderItems: array[0..3] of TResStringItem;
   CSCFormContainerItems: array[0..3] of TResStringItem;
   CSCMainFormItems: array[0..2] of TResStringItem;
-  CSCMarkdownViewerItems: array[0..23] of TResStringItem;
   CSCModuleManagerItems: array[0..2] of TResStringItem;
   CSCNavViewItems: array[0..3] of TResStringItem;
   CSCPaintBoxItems: array[0..1] of TResStringItem;
@@ -95,30 +93,6 @@ begin
   CSCMainFormItems[0].Res := @SMainFormSettingsButtonHint; CSCMainFormItems[0].Name := 'SMainFormSettingsButtonHint';
   CSCMainFormItems[1].Res := @SMainFormHelpButton; CSCMainFormItems[1].Name := 'SMainFormHelpButton';
   CSCMainFormItems[2].Res := @SMainFormHelpButtonDesc; CSCMainFormItems[2].Name := 'SMainFormHelpButtonDesc';
-  CSCMarkdownViewerItems[0].Res := @SMarkdownViewerBundleReadFailedFormat; CSCMarkdownViewerItems[0].Name := 'SMarkdownViewerBundleReadFailedFormat';
-  CSCMarkdownViewerItems[1].Res := @SMarkdownViewerNoWebView2Runtime; CSCMarkdownViewerItems[1].Name := 'SMarkdownViewerNoWebView2Runtime';
-  CSCMarkdownViewerItems[2].Res := @SMarkdownViewerPageReady; CSCMarkdownViewerItems[2].Name := 'SMarkdownViewerPageReady';
-  CSCMarkdownViewerItems[3].Res := @SMarkdownViewerBundleProbeSucceeded; CSCMarkdownViewerItems[3].Name := 'SMarkdownViewerBundleProbeSucceeded';
-  CSCMarkdownViewerItems[4].Res := @SMarkdownViewerBundleProbeFailedFormat; CSCMarkdownViewerItems[4].Name := 'SMarkdownViewerBundleProbeFailedFormat';
-  CSCMarkdownViewerItems[5].Res := @SMarkdownViewerMessageParseFailedIgnored; CSCMarkdownViewerItems[5].Name := 'SMarkdownViewerMessageParseFailedIgnored';
-  CSCMarkdownViewerItems[6].Res := @SMarkdownViewerDrawImageFailedFormat; CSCMarkdownViewerItems[6].Name := 'SMarkdownViewerDrawImageFailedFormat';
-  CSCMarkdownViewerItems[7].Res := @SMarkdownViewerPageRenderFailedFormat; CSCMarkdownViewerItems[7].Name := 'SMarkdownViewerPageRenderFailedFormat';
-  CSCMarkdownViewerItems[8].Res := @SMarkdownViewerDocumentRenderFailed; CSCMarkdownViewerItems[8].Name := 'SMarkdownViewerDocumentRenderFailed';
-  CSCMarkdownViewerItems[9].Res := @SMarkdownViewerRenderDoneFormat; CSCMarkdownViewerItems[9].Name := 'SMarkdownViewerRenderDoneFormat';
-  CSCMarkdownViewerItems[10].Res := @SMarkdownViewerImageBase64DecodeFailedFormat; CSCMarkdownViewerItems[10].Name := 'SMarkdownViewerImageBase64DecodeFailedFormat';
-  CSCMarkdownViewerItems[11].Res := @SMarkdownViewerMessageHandlerExceptionFormat; CSCMarkdownViewerItems[11].Name := 'SMarkdownViewerMessageHandlerExceptionFormat';
-  CSCMarkdownViewerItems[12].Res := @SMarkdownViewerBundleLoadBytesFormat; CSCMarkdownViewerItems[12].Name := 'SMarkdownViewerBundleLoadBytesFormat';
-  CSCMarkdownViewerItems[13].Res := @SMarkdownViewerBundleResourceReadFailedFormat; CSCMarkdownViewerItems[13].Name := 'SMarkdownViewerBundleResourceReadFailedFormat';
-  CSCMarkdownViewerItems[14].Res := @SMarkdownViewerEngineReadFailed; CSCMarkdownViewerItems[14].Name := 'SMarkdownViewerEngineReadFailed';
-  CSCMarkdownViewerItems[15].Res := @SMarkdownViewerReinstallHint; CSCMarkdownViewerItems[15].Name := 'SMarkdownViewerReinstallHint';
-  CSCMarkdownViewerItems[16].Res := @SMarkdownViewerImageBaseFormat; CSCMarkdownViewerItems[16].Name := 'SMarkdownViewerImageBaseFormat';
-  CSCMarkdownViewerItems[17].Res := @SMarkdownViewerPreviewLaunchFailed; CSCMarkdownViewerItems[17].Name := 'SMarkdownViewerPreviewLaunchFailed';
-  CSCMarkdownViewerItems[18].Res := @SMarkdownViewerEngineCrashedReopenHint; CSCMarkdownViewerItems[18].Name := 'SMarkdownViewerEngineCrashedReopenHint';
-  CSCMarkdownViewerItems[19].Res := @SMarkdownViewerReloadingAfterCrash; CSCMarkdownViewerItems[19].Name := 'SMarkdownViewerReloadingAfterCrash';
-  CSCMarkdownViewerItems[20].Res := @SMarkdownViewerRenderFailedNoticeFormat; CSCMarkdownViewerItems[20].Name := 'SMarkdownViewerRenderFailedNoticeFormat';
-  CSCMarkdownViewerItems[21].Res := @SMarkdownViewerBundleDirIndexNotFoundFormat; CSCMarkdownViewerItems[21].Name := 'SMarkdownViewerBundleDirIndexNotFoundFormat';
-  CSCMarkdownViewerItems[22].Res := @SMarkdownViewerReadyTimeoutFormat; CSCMarkdownViewerItems[22].Name := 'SMarkdownViewerReadyTimeoutFormat';
-  CSCMarkdownViewerItems[23].Res := @SMarkdownViewerEngineTimeoutDetail; CSCMarkdownViewerItems[23].Name := 'SMarkdownViewerEngineTimeoutDetail';
   CSCModuleManagerItems[0].Res := @SModulePackageNotFound; CSCModuleManagerItems[0].Name := 'SModulePackageNotFound';
   CSCModuleManagerItems[1].Res := @SFormClassNotFound; CSCModuleManagerItems[1].Name := 'SFormClassNotFound';
   CSCModuleManagerItems[2].Res := @SScreenIdNotRegistered; CSCModuleManagerItems[2].Name := 'SScreenIdNotRegistered';
@@ -179,7 +153,6 @@ begin
   SCRegisterResStrings('Vcl.Downloader', CSCDownloaderItems);
   SCRegisterResStrings('Vcl.FormContainer', CSCFormContainerItems);
   SCRegisterResStrings('Vcl.MainForm', CSCMainFormItems);
-  SCRegisterResStrings('Vcl.MarkdownViewer', CSCMarkdownViewerItems);
   SCRegisterResStrings('Vcl.ModuleManager', CSCModuleManagerItems);
   SCRegisterResStrings('Vcl.NavView', CSCNavViewItems);
   SCRegisterResStrings('Vcl.PaintBox', CSCPaintBoxItems);
@@ -202,7 +175,6 @@ begin
   SCUnregisterResStrings(CSCDownloaderItems);
   SCUnregisterResStrings(CSCFormContainerItems);
   SCUnregisterResStrings(CSCMainFormItems);
-  SCUnregisterResStrings(CSCMarkdownViewerItems);
   SCUnregisterResStrings(CSCModuleManagerItems);
   SCUnregisterResStrings(CSCNavViewItems);
   SCUnregisterResStrings(CSCPaintBoxItems);

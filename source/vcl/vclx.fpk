@@ -63,7 +63,6 @@ contains
   Vcl.LogViewer,
   Vcl.MainForm,
   Vcl.Manual,
-  Vcl.MarkdownViewer,
   Vcl.Mermaid,
   Vcl.ModuleManager,
   Vcl.ModuleResidents,

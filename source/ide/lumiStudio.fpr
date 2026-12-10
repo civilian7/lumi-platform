@@ -61,7 +61,10 @@ begin
     Splash.Detail := Format(SRes(@SSplashBuild), [FormatDateTime('yyyy-mm-dd', FileDateToDateTime(FileAge(ParamStr(0))))]);
     SplashWindow.Show;
     SplashStep(Splash, SRes(@SSplashStarting));
+    { the steps inside building the IDE and opening the project on it too (each package as it loads) }
+    StartupSplash := Splash;
   end;
+  StartupStep(SRes(@SSplashWindows));
   Shell.Build;
   { the IDE's component editors (Delphi's design packages register theirs) }
   RegisterComponentEditor(Vcl.Base.StdCtrls.TImage, TImageEditor);
@@ -79,6 +82,7 @@ begin
   Shell.LoadExternalTools;
   Shell.BuildMenu;
   { the startup desktop chosen (View > Desktops), else the last session's }
+  StartupStep(SRes(@SSplashDesktop));
   if (Shell.Options.StartupDesktop = '') or not Shell.Desktops.LoadDesktop(Shell.Options.StartupDesktop) then
     Shell.Desktops.LoadDesktop('Last');
   { a folder named on the command line; else the last session (Delphi reopens its last project) }
@@ -97,11 +101,13 @@ begin
     %LOCALAPPDATA%\Lumi\ide\<pid>.json (lumi ide call ...) }
   SplashStep(Splash, SRes(@SSplashPlugins));
   Shell.LoadPlugins;
+  StartupStep(SRes(@SSplashServices));
   StartCommandPipe(CommandPipeName('lumi-ide'));
   StartCommandHttp(0);
   RegisterCommandInstance('ide');
   { the IDE is ready: the splash goes (the user: its look has been checked, it closes by itself now) and the
     IDE's window gets the activation it held }
+  StartupSplash := nil;
   if Assigned(SplashWindow) then
   begin
     SplashWindow.Hide;

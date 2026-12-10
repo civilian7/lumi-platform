@@ -27,9 +27,17 @@ type
     { Help > Help (F1): the name under the caret in the help panel - its declaration, its comment, where it is;
       else the platform's documents to choose from (docs\*.md); False when there was nothing to show }
     function ShowHelp: Boolean;
-    { Help > About (Delphi's): the splash's picture with the version, then what this IDE is made of - its
-      program, its build, the packages it loaded - to read or copy }
+    { Help > About (Delphi's): the program's icon with Acknowledgements and Version Info at the left; the name, version and
+      build, the packages loaded, Windows' version and memory at the right }
     procedure AboutDialog;
+    { About's Version Info: AboutText with Windows' lines, to read or copy }
+    procedure VersionInfoDialog;
+    { About's Acknowledgements: the work the IDE is built on (data acknowledgements.md, the language's own first) }
+    procedure AcknowledgementsDialog;
+    { the packages loaded: those beside the IDE or on the PATH, the installed ones, the plugins - file names }
+    function LoadedPackages: TArray<string>;
+    { 'Windows 11 (Version 26H2, OS Build 26300.10075, 64-bit Edition)' and the memory Windows has, as About shows }
+    function WindowsLines: TArray<string>;
     { Help > Create Bug Report: the About text, Windows' version and the newest of the error windows' log
       (%LOCALAPPDATA%\Lumi\lumiStudio\errors.log, Vcl.Base.Forms) as bugreport.txt beside it, opened in the editor;
       the file's name }
@@ -64,8 +72,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, Win32.UI.Shell, Vcl.Clipbrd, Vcl.IdeServices, Vcl.Memo, Vcl.Buttons, System.Lang, IdeShell,
-  IdeSplash, IdeStrings, IdeMenus;
+  System.IOUtils, System.UITypes, System.Math, Win32.UI.Shell, Vcl.Clipbrd, Vcl.IdeServices, Vcl.Memo, Vcl.Buttons, System.Lang, IdeShell,
+  System.Win.Registry, Vcl.Bevel, Vcl.Labels, IdeSplash, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type
@@ -85,11 +93,9 @@ begin
   ShellForm := AShell;
 end;
 
-function TIdeHelp.AboutText: string;
+function TIdeHelp.LoadedPackages: TArray<string>;
 begin
-  var Built := FormatDateTime('yyyy-mm-dd hh:nn', TFile.GetLastWriteTime(ParamStr(0)));
-  var Lines: TArray<string> := [ProductName + ' ' + IdeVersion + ' (' + ProductCodename + ')', Format(SRes(@SSplashBuild), [Built]),
-    ParamStr(0), '', SRes(@SAboutLoadedPackages)];
+  var Lines: TArray<string> := nil;
   { the packages beside the IDE that it has loaded (the rtl, ui and the design packages), then the installed ones }
   var Loaded := TStringList.Create;
   try
@@ -103,7 +109,7 @@ begin
     for var Folder in Folders do
       for var FileName in TDirectory.GetFiles(Folder, '*.fpl') do
         if GetModuleHandle(PChar(ExtractFileName(FileName))) <> 0 then
-          Loaded.Add('  ' + ExtractFileName(FileName));
+          Loaded.Add(ExtractFileName(FileName));
     for var Name in Loaded do
       Lines := Lines + [Name];
   finally
@@ -111,13 +117,66 @@ begin
   end;
   for var Installed in Shell.InstalledPackages do
     if Installed.Handle <> 0 then
-      Lines := Lines + ['  ' + Installed.FileName];
-  { the plugins, and what they add }
+      Lines := Lines + [ExtractFileName(Installed.FileName)];
+  { the plugins }
   for var Plugin in LoadedIdePlugins do
-    Lines := Lines + ['  ' + Plugin.FileName];
+    Lines := Lines + [ExtractFileName(Plugin.FileName)];
+  Result := Lines;
+end;
+
+function TIdeHelp.AboutText: string;
+begin
+  var Built := FormatDateTime('yyyy-mm-dd hh:nn', TFile.GetLastWriteTime(ParamStr(0)));
+  var Lines: TArray<string> := [ProductName + ' ' + IdeVersion + ' (' + ProductCodename + ')', Format(SRes(@SSplashBuild), [Built]),
+    ParamStr(0), '', SRes(@SAboutLoadedPackages)];
+  for var Name in LoadedPackages do
+    Lines := Lines + ['  ' + Name];
   if Length(AboutLines) > 0 then
     Lines := Lines + [''] + AboutLines;
   Result := string.Join(sLineBreak, Lines);
+end;
+
+function TIdeHelp.WindowsLines: TArray<string>;
+type
+  TVersionInfo = record
+    Size, Major, Minor, Build, Platform_: Cardinal;
+    ServicePack: array[0..127] of WideChar;
+    Rest: array[0..7] of Byte;
+  end;
+  TRtlGetVersion = function(var AInfo: TVersionInfo): Integer; stdcall;
+begin
+  Result := nil;
+  { the build from RtlGetVersion (GetVersionEx answers what the manifest claims), its name (26H2) and update number
+    from the registry, as winver shows them }
+  var Info := Default(TVersionInfo);
+  Info.Size := SizeOf(Info);
+  var GetVersion := TRtlGetVersion(GetProcAddress(GetModuleHandle('ntdll.dll'), 'RtlGetVersion'));
+  if Assigned(GetVersion) and (GetVersion(Info) = 0) then
+  begin
+    var Named := '';
+    var Update := 0;
+    var Registry := TRegistry.Create(KEY_READ);
+    try
+      Registry.RootKey := HKEY_LOCAL_MACHINE;
+      if Registry.OpenKeyReadOnly('SOFTWARE\Microsoft\Windows NT\CurrentVersion') then
+      begin
+        if Registry.ValueExists('DisplayVersion') then
+          Named := Registry.ReadString('DisplayVersion');
+        if Registry.ValueExists('UBR') then
+          Update := Registry.ReadInteger('UBR');
+      end;
+    finally
+      Registry.Free;
+    end;
+    { Windows 11 keeps 10.0 and is told by its build }
+    var Edition := if (Info.Major = 10) and (Info.Build >= 22000) then '11' else IntToStr(Info.Major);
+    Result := Result + [Format(SRes(@SAboutWindows), [Edition, Named, Info.Build, Update])];
+  end;
+
+  var Memory := Default(MEMORYSTATUSEX);
+  Memory.dwLength := SizeOf(Memory);
+  if GlobalMemoryStatusEx(Memory) then
+    Result := Result + [Format(SRes(@SAboutMemory), [FormatFloat('#,##0', Memory.ullTotalPhys div 1024)])];
 end;
 
 function TIdeHelp.BugReportText: string;
@@ -168,32 +227,124 @@ begin
 end;
 
 procedure TIdeHelp.AboutDialog;
+const
+  SideWidth = 200;
+  Badge = 128;
 begin
   var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdHelpAbout)), dsLarge);
   try
-    { the splash's picture (320 high) over the information }
-    var Picture := TIdeSplash.Create(Dialog);
-    Picture.Parent := Dialog;
-    Picture.Align := alTop;
-    Picture.Height := 320;
-    Picture.Title := ProductName;
-    Picture.Codename := ProductCodename;
-    Picture.Detail := IdeVersion + '  ' + Format(SRes(@SSplashBuild),
-      [FormatDateTime('yyyy-mm-dd', FileDateToDateTime(FileAge(ParamStr(0))))]);
+    { OK at the bottom right, under a line; the badge's column at the left, a line, the information }
+    var Bar := Shell.DialogBar(Dialog);
+    var Ok := TButton.Create(Dialog);
+    Ok.Parent := Bar;
+    Ok.Caption := SRes(@SDialogOk);
+    Ok.ModalResult := mrOk;
+    Ok.Default := True;
+    Ok.Cancel := True;
+    Ok.SetBounds(Dialog.ClientWidth - 96, 8, 84, 28);
+    var Side := TPanel.Create(Dialog);
+    Side.Parent := Dialog;
+    Side.Align := alLeft;
+    Side.Width := SideWidth;
+    var Line := TBevel.Create(Dialog);
+    Line.Parent := Dialog;
+    Line.Shape := bkRightLine;
+    Line.Align := alLeft;
+    Line.Width := 2;
+    Line.Left := SideWidth;
+    var Work := TPanel.Create(Dialog);
+    Work.Parent := Dialog;
+    Work.Align := alClient;
+    { Namsan and its tower, faint behind the information (made first: drawn under it) }
+    var Backdrop := TIdeSeoulBackdrop.Create(Dialog);
+    Backdrop.Parent := Work;
+    Backdrop.Align := alClient;
+    var BodyHeight := Dialog.ClientHeight - Bar.Height;
+    var Wide := Dialog.ClientWidth - SideWidth - 2 - 48;
+
+    { the program's icon (Blaise Pascal); Acknowledgements and Version Info at the column's foot }
+    var Emblem := TIdeEmblem.Create(Dialog);
+    Emblem.Parent := Side;
+    Emblem.SetBounds((SideWidth - Badge) div 2, 32, Badge, Badge);
+    var ThanksButton := TButton.Create(Dialog);
+    ThanksButton.Parent := Side;
+    ThanksButton.Caption := SRes(@SAboutAcknowledgements);
+    ThanksButton.SetBounds(16, BodyHeight - 16 - 28 - 8 - 28, SideWidth - 32, 28);
+    ThanksButton.OnClick := ToolButtonHandler(procedure begin AcknowledgementsDialog; end);
+    var VersionButton := TButton.Create(Dialog);
+    VersionButton.Parent := Side;
+    VersionButton.Caption := SRes(@SAboutVersionInfo);
+    VersionButton.SetBounds(16, BodyHeight - 16 - 28, SideWidth - 32, 28);
+    VersionButton.OnClick := ToolButtonHandler(procedure begin VersionInfoDialog; end);
+
+    { the name and version, the build under it }
+    var Title := TLabel.Create(Dialog);
+    Title.Parent := Work;
+    Title.Font.Size := 13;
+    Title.Caption := ProductName + ' ' + IdeVersion + ' (' + ProductCodename + ')';
+    Title.SetBounds(24, 24, Wide, 28);
+    var Built := TLabel.Create(Dialog);
+    Built.Parent := Work;
+    Built.Caption := Format(SRes(@SSplashBuild), [FormatDateTime('yyyy-mm-dd hh:nn', TFile.GetLastWriteTime(ParamStr(0)))]);
+    Built.SetBounds(24, 56, Wide, 20);
+
+    { the packages loaded, under their heading and a line beside it, in two columns }
+    var Heading := TLabel.Create(Dialog);
+    Heading.Parent := Work;
+    Heading.Font.Size := 11;
+    Heading.Caption := SRes(@SAboutLoadedPackages);
+    Heading.SetBounds(24, 104, 140, 24);
+    var HeadingLine := TBevel.Create(Dialog);
+    HeadingLine.Parent := Work;
+    HeadingLine.Shape := bkTopLine;
+    HeadingLine.SetBounds(24 + 148, 116, Wide - 148, 2);
+    var Packages := LoadedPackages;
+    var Column := (Wide - 16) div 2;
+    var WindowsTop := BodyHeight - 24 - 2 * 20;
+    { the rows that fit above Windows' lines (Version Info lists them all) }
+    var Rows := Max(1, Min((Length(Packages) + 1) div 2, (WindowsTop - 16 - 136) div 22));
+    for var Index := 0 to Min(High(Packages), 2 * Rows - 1) do
+    begin
+      var Name := TLabel.Create(Dialog);
+      Name.Parent := Work;
+      Name.Caption := Packages[Index];
+      Name.SetBounds(40 + (Index div Rows) * (Column + 8), 136 + (Index mod Rows) * 22, Column - 16, 20);
+    end;
+
+    { Windows' version and its memory at the foot }
+    var Lines := WindowsLines;
+    for var Index := 0 to High(Lines) do
+    begin
+      var WindowsLine := TLabel.Create(Dialog);
+      WindowsLine.Parent := Work;
+      WindowsLine.Caption := Lines[Index];
+      WindowsLine.SetBounds(24, WindowsTop + Index * 20, Wide, 20);
+    end;
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TIdeHelp.VersionInfoDialog;
+begin
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SAboutVersionInfo)).Replace('...', ''), dsMedium);
+  try
+    var Text := AboutText + sLineBreak + sLineBreak + string.Join(sLineBreak, WindowsLines);
+    var Bar := Shell.DialogBar(Dialog);
     var Info := TMemo.Create(Dialog);
     Info.Parent := Dialog;
     Info.ReadOnly := True;
-    Info.Text := AboutText;
-    { Copy at the left (the information as text, for a report), OK at the right }
-    var Bar := Shell.DialogBar(Dialog);
-    Info.SetBounds(16, Picture.Height + 16, Dialog.ClientWidth - 32, Dialog.ClientHeight - Bar.Height - Picture.Height - 32);
+    Info.Text := Text;
+    Info.SetBounds(16, 16, Dialog.ClientWidth - 32, Dialog.ClientHeight - Bar.Height - 32);
+    { Copy at the left (the text for a report), OK at the right }
     var CopyButton := TButton.Create(Dialog);
     CopyButton.Parent := Bar;
     CopyButton.Caption := SRes(@SAboutCopy);
     CopyButton.SetBounds(16, 8, 96, 28);
     CopyButton.OnClick := ToolButtonHandler(procedure
       begin
-        Vcl.Clipbrd.Clipboard.AsText := AboutText;
+        Vcl.Clipbrd.Clipboard.AsText := Text;
       end);
     var Ok := TButton.Create(Dialog);
     Ok.Parent := Bar;
@@ -202,6 +353,34 @@ begin
     Ok.Default := True;
     Ok.Cancel := True;
     Ok.SetBounds(Dialog.ClientWidth - 96, 8, 84, 28);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TIdeHelp.AcknowledgementsDialog;
+begin
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SAboutAcknowledgements)).Replace('...', ''), dsLarge);
+  try
+    var Bar := Shell.DialogBar(Dialog);
+    var Ok := TButton.Create(Dialog);
+    Ok.Parent := Bar;
+    Ok.Caption := SRes(@SDialogOk);
+    Ok.ModalResult := mrOk;
+    Ok.Default := True;
+    Ok.Cancel := True;
+    Ok.SetBounds(Dialog.ClientWidth - 96, 8, 84, 28);
+    { the language's own text (data\lang\<code>\acknowledgements.md), else the Korean original (data\) }
+    var Data := ExtractFilePath(ParamStr(0)) + 'data\';
+    var TextFile := Data + 'lang\' + CurrentLangCode + '\acknowledgements.md';
+    if not FileExists(TextFile) then
+      TextFile := Data + 'acknowledgements.md';
+    var Viewer := TMarkdownViewer.Create(Dialog);
+    Viewer.Parent := Dialog;
+    Viewer.SetBounds(16, 16, Dialog.ClientWidth - 32, Dialog.ClientHeight - Bar.Height - 32);
+    if FileExists(TextFile) then
+      Viewer.Markdown := TFile.ReadAllText(TextFile, TEncoding.UTF8);
     Dialog.ShowModal;
   finally
     Dialog.Free;

@@ -34,6 +34,14 @@ resourcestring
   SSplashOptions = '설정 읽는 중...';
   SSplashProject = '프로젝트 여는 중... %s';
   SSplashPlugins = '플러그인 불러오는 중...';
+  SSplashWindows = '화면 만드는 중...';
+  SSplashPackage = '패키지 불러오는 중: %s';
+  SSplashRegister = '컴포넌트 등록하는 중: %s';
+  SSplashPalette = '도구 팔레트 채우는 중...';
+  SSplashDesktop = '데스크톱 불러오는 중...';
+  SSplashFile = '파일 여는 중: %s';
+  SSplashPlugin = '플러그인 불러오는 중: %s';
+  SSplashServices = '외부 연결 준비하는 중...';
   SInsightTitle = 'IDE 인사이트';
   SInsightCommand = '명령';
   SInsightFile = '파일';
@@ -643,6 +651,11 @@ resourcestring
   SOptionsDebugChildren = '자식 프로세스 디버그(&S)';
   SAboutLoadedPackages = '불러온 패키지';
   SAboutCopy = '복사(&C)';
+  SAboutAcknowledgements = '감사의 말(&A)...';
+  SAboutVersionInfo = '버전 정보(&V)...';
+  { the edition (10, 11), its version (26H2), the build and its update number }
+  SAboutWindows = 'Windows %s (버전 %s, OS 빌드 %d.%d, 64비트)';
+  SAboutMemory = 'Windows 가 쓸 수 있는 메모리: %s KB';
   SPromptErrorAddress = '오류 주소';
   SFindErrorNotFound = '%s: 소스 줄을 찾지 못했습니다';
   SOpenFileAtCursor = '커서의 파일 열기(&F)';
@@ -819,7 +832,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..784] of TResStringItem = (
+  IdeStringItems: array[0..796] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -840,6 +853,14 @@ const
     (Res: @SSplashOptions; Name: 'SSplashOptions'),
     (Res: @SSplashProject; Name: 'SSplashProject'),
     (Res: @SSplashPlugins; Name: 'SSplashPlugins'),
+    (Res: @SSplashWindows; Name: 'SSplashWindows'),
+    (Res: @SSplashPackage; Name: 'SSplashPackage'),
+    (Res: @SSplashRegister; Name: 'SSplashRegister'),
+    (Res: @SSplashPalette; Name: 'SSplashPalette'),
+    (Res: @SSplashDesktop; Name: 'SSplashDesktop'),
+    (Res: @SSplashFile; Name: 'SSplashFile'),
+    (Res: @SSplashPlugin; Name: 'SSplashPlugin'),
+    (Res: @SSplashServices; Name: 'SSplashServices'),
     (Res: @SInsightTitle; Name: 'SInsightTitle'),
     (Res: @SInsightCommand; Name: 'SInsightCommand'),
     (Res: @SInsightFile; Name: 'SInsightFile'),
@@ -1449,6 +1470,10 @@ const
     (Res: @SOptionsDebugChildren; Name: 'SOptionsDebugChildren'),
     (Res: @SAboutLoadedPackages; Name: 'SAboutLoadedPackages'),
     (Res: @SAboutCopy; Name: 'SAboutCopy'),
+    (Res: @SAboutAcknowledgements; Name: 'SAboutAcknowledgements'),
+    (Res: @SAboutVersionInfo; Name: 'SAboutVersionInfo'),
+    (Res: @SAboutWindows; Name: 'SAboutWindows'),
+    (Res: @SAboutMemory; Name: 'SAboutMemory'),
     (Res: @SPromptErrorAddress; Name: 'SPromptErrorAddress'),
     (Res: @SFindErrorNotFound; Name: 'SFindErrorNotFound'),
     (Res: @SOpenFileAtCursor; Name: 'SOpenFileAtCursor'),

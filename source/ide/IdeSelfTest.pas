@@ -728,20 +728,12 @@ begin
     Check('tool bar', Shell.Tools.Items.Count >= 18, 'buttons=' + IntToStr(Shell.Tools.Items.Count));
     Check('commands', (Length(CommandIds) > 150) and (ExecuteCommand('refactor.rename') = 'null'),
       IntToStr(Length(CommandIds)) + ' commands');
-    { Tools > Language > Korean: the Tools menu's first submenu (its items may move; the menu is made again
-      on a language change, found again after) }
-    var LanguageMenu := function: TMenuItem
-      begin
-        Result := Shell.Menu.Items[8].Items[0];
-        for var ToolIndex := Shell.Menu.Items[8].Items.Count - 1 downto 0 do
-          if Shell.Menu.Items[8].Items[ToolIndex].Items.Count > 0 then
-            Result := Shell.Menu.Items[8].Items[ToolIndex];
-      end;
-    var KoreanItem := LanguageMenu().Items[0];
-    KoreanItem.ClickHandler()(KoreanItem);
+    { the language Korean (Tools > Options > Language; its command, no menu item): the menus and panels made again
+      in it }
+    ExecuteCommand('tools.language.korean');
     Pump;
-    Check('language menu', (Shell.Menu.Items[0].Caption = '파일(&F)') and (Shell.Panels[0].Title = '프로젝트') and
-      LanguageMenu().Items[0].Checked, 'first menu="' + Shell.Menu.Items[0].Caption + '"');
+    Check('language command', (Shell.Menu.Items[0].Caption = '파일(&F)') and (Shell.Panels[0].Title = '프로젝트') and
+      (CurrentLangCode = 'ko'), 'first menu="' + Shell.Menu.Items[0].Caption + '"');
 
     { a form file opens in the designer (its base form from the folder); the
       inspector follows the selection; a move saved is one line of the file }
@@ -4599,6 +4591,12 @@ begin
     var About := Shell.HelpArea.AboutText;
     Check('about: version and packages', About.Contains(IdeVersion) and About.Contains(ParamStr(0)) and
       About.Contains('rtl.fpl') and About.Contains('vcl.fpl'), About.Replace(sLineBreak, ' | '));
+    { About's right side: the packages by name, Windows' edition, version name and build, the memory }
+    var AboutWindows := Shell.HelpArea.WindowsLines;
+    var AboutPackages := string.Join(',', Shell.HelpArea.LoadedPackages);
+    Check('about: windows and packages', (Length(AboutWindows) = 2) and AboutWindows[0].StartsWith('Windows 1') and
+      (Pos('.', AboutWindows[0]) > 0) and AboutWindows[1].Contains('KB') and AboutPackages.Contains('vcl.fpl') and
+      not AboutPackages.Contains(PathDelim), string.Join(' | ', AboutWindows) + ' / ' + AboutPackages);
     { Debug spawned processes: the option reaches the debugger's environment }
     var ChildrenWas := Shell.Options.DebugChildren;
     Shell.Options.DebugChildren := True;
@@ -4918,8 +4916,8 @@ begin
     Shell.Settings.ApplyOptions;
     Check('options', (ReadBack.GridSize = 8) and not ReadBack.SnapLines and ReadBack.ShowGrid and
       (NewDesign.Designer.Grid = 8) and not NewDesign.Designer.SnapLines, Saved.ToJson);
-    { View > Editor's toggles kept in the options: word wrap and code lens turned on by the menu are in them, come
-      back from their JSON and are put on again by ApplyOptions; turned off again after }
+    { the editor's view toggles kept in the options: word wrap and code lens turned on by their commands are in them,
+      come back from their JSON and are put on again by ApplyOptions; turned off again after }
     var WrapWas := Shell.EditorsWordWrap;
     var LensWas := Shell.CodeInsight.EditorsCodeLens;
     if not WrapWas then
@@ -4932,8 +4930,9 @@ begin
     Shell.Options := ViewKept;
     Shell.Settings.ApplyOptions;
     var ViewBack := Shell.EditorsWordWrap and Shell.CodeInsight.EditorsCodeLens;
-    { the menu shows them on (Delphi's check marks): the main menu's items, all levels }
-    var CheckedIds := '';
+    { what Tools > Options holds is not in the menus again (its commands stay, for a key and the open API): none of
+      these is an item of the main menu, at any level }
+    var InMenu := '';
     var Pending: TArray<TMenuItem> := [];
     for var TopIndex := 0 to Shell.Menu.Items.Count - 1 do
       Pending := Pending + [Shell.Menu.Items[TopIndex]];
@@ -4941,19 +4940,23 @@ begin
     begin
       var Item := Pending[High(Pending)];
       SetLength(Pending, Length(Pending) - 1);
-      if Item.Checked and ((Item.Name = 'view.wordWrap') or (Item.Name = 'view.codeLens')) then
-        CheckedIds := CheckedIds + Item.Name + ',';
+      for var SettingId in ['view.wordWrap', 'view.minimap', 'view.minimapLarge', 'view.stickyScroll', 'view.codeLens',
+        'view.parameterNames', 'tools.editorOptions', 'tools.debuggerOptions', 'tools.formatterOptions',
+        'tools.language.korean', 'tools.language.english', 'tools.keymap.default', 'tools.keymap.visualStudio',
+        'run.parameters'] do
+        if Item.Name = SettingId then
+          InMenu := InMenu + Item.Name + ',';
       for var ChildIndex := 0 to Item.Items.Count - 1 do
         Pending := Pending + [Item.Items[ChildIndex]];
     end;
-    ViewBack := ViewBack and (Length(CheckedIds.Split([','], TStringSplitOptions.ExcludeEmpty)) = 2) and
-      FindCommand('view.codeLens').Checked;
+    ViewBack := ViewBack and FindCommand('view.codeLens').Checked;
     if not WrapWas then
       ExecuteCommand('view.wordWrap');
     if not LensWas then
       ExecuteCommand('view.codeLens');
     Check('editor view toggles kept', ViewKept.EditorWordWrap and ViewKept.EditorCodeLens and ViewBack and
       (Shell.EditorsWordWrap = WrapWas) and (Shell.Options.EditorWordWrap = WrapWas), ViewKept.ToJson);
+    Check('options not again in the menus', InMenu = '', InMenu);
     { the design style sheet (Tools > Options): the designed form's controls drawn with it, in the platform's CSS
       (variables resolved), the IDE's own look not }
     var DesignSheetFile := ExtractFilePath(MainFile) + 'design-test.css';

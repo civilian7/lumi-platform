@@ -183,14 +183,6 @@ view|보기(&V)|&View|
     view.zoomOut|축소(&O)|Zoom &Out||code
     view.zoomReset|원래 크기(&Z)|Reset &Zoom||code
     view.zoomFit|화면에 맞추기(&F)|Zoom to &Fit||code
-    -
-    view.wordWrap|자동 줄 바꿈(&W)|&Word Wrap|
-    view.minimap|미니맵(&M)|&Minimap|
-    view.minimapLarge|큰 미니맵(&G)|Lar&ge Minimap|
-    view.stickyScroll|고정 스크롤(&S)|&Sticky Scroll|
-    -
-    view.codeLens|코드 렌즈(&L)|Code &Lens|
-    view.parameterNames|매개변수 이름 힌트(&P)|&Parameter Name Hints|
   view.toolbars|도구 막대(&R)|Toolba&rs|
     view.toolbars.standard|표준(&S)|&Standard|
     view.toolbars.debug|디버그(&D)|&Debug|
@@ -297,8 +289,6 @@ run|실행(&R)|&Run|
   run.debugTests|테스트 디버그(&G)|Debu&g Tests||idle
   run.profile|프로파일러로 실행(&F)|Run with Pro&filer||idle
   -
-  run.parameters|매개변수(&P)...|&Parameters...||project
-  -
   run.attach|프로세스에 연결(&A)...|&Attach to Process...||notDebugging
   run.detach|프로그램에서 분리(&H)|Detac&h From Program||debugging
   -
@@ -332,15 +322,6 @@ component|컴포넌트(&C)|&Component|
   component.packageEditor|패키지 편집기(&E)...|Package &Editor...|
 tools|도구(&T)|&Tools|
   tools.options|옵션(&O)...|&Options...|
-  tools.editorOptions|편집기 옵션(&E)...|&Editor Options...|
-  tools.debuggerOptions|디버거 옵션(&B)...|De&bugger Options...|
-  tools.formatterOptions|서식기 옵션(&F)...|&Formatter Options...|
-  tools.language|언어(&L)|&Language|
-    tools.language.korean|한국어(&K)|&Korean|
-    tools.language.english|English(&E)|&English|
-  tools.keymap|키맵(&K)|&Keymap|
-    tools.keymap.default|기본(델파이)(&D)|&Default (Delphi)|
-    tools.keymap.visualStudio|Visual Studio(&V)|&Visual Studio|
   -
   tools.packageManager|패키지 관리자(&G)...|Packa&ge Manager...|
   tools.repository|저장소(&Y)...|Repositor&y...|
@@ -374,6 +355,25 @@ help|도움말(&H)|&Help|
   help.about|정보(&A)...|&About...|
 """
 
+# Commands with no menu item: what the Options dialogs hold is set there, not again in the menus (the user's rule).
+# They stay commands - a key can run them, the open API reaches them; the Options pages take their captions. Same
+# line format, no indent.
+COMMANDS = r"""
+tools.editorOptions|편집기 옵션...|Editor Options...|
+tools.debuggerOptions|디버거 옵션...|Debugger Options...|
+tools.formatterOptions|서식기 옵션...|Formatter Options...|
+tools.language.korean|한국어|Korean|
+tools.language.english|English|English|
+tools.keymap.default|기본(델파이)|Default (Delphi)|
+tools.keymap.visualStudio|Visual Studio|Visual Studio|
+view.wordWrap|자동 줄 바꿈|Word Wrap|
+view.minimap|미니맵|Minimap|
+view.minimapLarge|큰 미니맵|Large Minimap|
+view.stickyScroll|고정 스크롤|Sticky Scroll|
+view.codeLens|코드 렌즈|Code Lens|
+view.parameterNames|매개변수 이름 힌트|Parameter Name Hints|
+run.parameters|매개변수...|Parameters...||project
+"""
 # the contexts a command can need (the when column); the shell answers each (TIdeShell.ContextOf)
 CONDITIONS = {
     'pages': 'a tab open',
@@ -439,6 +439,8 @@ TYPES = r"""type
     IsMenu: Boolean;
     { the screen's context the command needs ('' always): the table's when (gen-ide-menus.py CONDITIONS) }
     When: string;
+    { a command with no menu item (the table's COMMANDS: the Options dialogs hold it) }
+    Hidden: Boolean;
   end;
 
   TToolEntry = record
@@ -550,6 +552,8 @@ begin
   var Open: array[0..7] of TMenuItem;
   for var Entry in MenuEntries do
   begin
+    if Entry.Hidden then
+      Continue;
     if Entry.Level = 0 then
     begin
       Open[0] := AMenu.Items.Add;
@@ -654,9 +658,9 @@ def resource_name(command_id):
     return 'SCmd' + ''.join(part[:1].upper() + part[1:] for part in re.split(r'[.]', command_id))
 
 
-def parse():
+def parse(table=MENU):
     entries = []   # (level, id, ko, en, shortcut) or (level, '-')
-    for raw in MENU.strip('\n').splitlines():
+    for raw in table.strip('\n').splitlines():
         if not raw.strip():
             continue
         level = (len(raw) - len(raw.lstrip(' '))) // 2
@@ -730,10 +734,14 @@ def main():
     here = Path(__file__).resolve().parent.parent
     entries = parse()
     check(entries)
+    menu_count = len(entries)
+    hidden = parse(COMMANDS)
+    assert all(e[0] == 0 and e[1] != '-' for e in hidden), 'COMMANDS: one command a line, no indent'
+    entries += [(1,) + e[1:] for e in hidden]
     # which ids have children: menus, not commands
     parents = set()
-    for index, (level, command_id, *_rest) in enumerate(entries):
-        if command_id != '-' and index + 1 < len(entries) and entries[index + 1][0] > level:
+    for index, (level, command_id, *_rest) in enumerate(entries[:menu_count]):
+        if command_id != '-' and index + 1 < menu_count and entries[index + 1][0] > level:
             parents.add(command_id)
     names = [resource_name(c) for _l, c, _k, _e, _s, _w in entries if c != '-']
     assert len(names) == len(set(names)), 'an id twice'
@@ -744,14 +752,15 @@ def main():
     out.append('')
     out.append(TYPES + f'  MenuEntries: array[0..{len(entries) - 1}] of TMenuEntry = (')
     rows = []
-    for level, command_id, korean, english, shortcut, when in entries:
+    for index, (level, command_id, korean, english, shortcut, when) in enumerate(entries):
+        hidden_entry = 'True' if index >= menu_count else 'False'
         if command_id == '-':
-            rows.append(f"    (Level: {level}; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False; When: '')")
+            rows.append(f"    (Level: {level}; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False; When: ''; Hidden: False)")
         else:
             assert not (command_id in parents and when), f'{command_id}: a submenu has no condition'
             rows.append(f"    (Level: {level}; Id: {pascal_string(command_id)}; Title: @{resource_name(command_id)}; "
                         f"Shortcut: {pascal_string(shortcut)}; IsMenu: {'True' if command_id in parents else 'False'}; "
-                        f"When: {pascal_string(when)})")
+                        f"When: {pascal_string(when)}; Hidden: {hidden_entry})")
     out.append(',\n'.join(rows) + ');')
     tools = []
     for raw in TOOLBARS.strip().splitlines():

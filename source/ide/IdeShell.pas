@@ -1144,6 +1144,12 @@ function SourceLanguageOf(const AFileName: string): Integer;
 function SplitArguments(const AText: string): TArray<string>;
 function VersionNewer(const ATag, ACurrent: string): Boolean;
 procedure SplashStep(ASplash: TIdeSplash; const AText: string);
+{ what the start does now, on the splash (Delphi's: each package as it loads): the splash's status line, painted
+  at once - no messages handled (it is called in the middle of building the IDE). Nothing when there is no splash }
+procedure StartupStep(const AText: string);
+var
+  { the splash showing the start's steps (lumiStudio.fpr: while it is up), nil else }
+  StartupSplash: TIdeSplash;
 function FindDockSplitter(AParent: Vcl.Base.Controls.TControl): TDockSplitter;
 { AText in AList, case ignored }
 function IsListed(const AText: string; const AList: TArray<string>): Boolean;
@@ -1989,6 +1995,7 @@ begin
   Inspector.OnGetEditorClass := InspectorEditorClass;
   Structure.OnSelectionChange := StructureSelected;
   LoadPlatformDesignPackages;
+  StartupStep(SRes(@SSplashPalette));
   FormDesigner.FillPalette;
   TemplatesFolder := ExtractFilePath(RecentFile) + 'templates';
   RepositoryFolder := ExtractFilePath(RecentFile) + 'repository';
@@ -2088,6 +2095,7 @@ begin
     Exit;
   for var Plugin in TDirectory.GetFiles(Folder, '*.dll') do
     try
+      StartupStep(Format(SRes(@SSplashPlugin), [ExtractFileName(Plugin)]));
       LoadIdePlugin(Plugin);
     except
       on E: Exception do
@@ -3442,16 +3450,6 @@ begin
         for var Index := 0 to Min(High(NewMenuItems), 19) do
           Item.AddItem(NewMenuItems[Index], MenuClickOf('file.new.item.' + IntToStr(Index + 1)), '');
         Break;
-      end;
-    end;
-  for var Index := 0 to Menu.Items.Count - 1 do
-    for var ItemIndex := 0 to Menu.Items[Index].Items.Count - 1 do
-    begin
-      var Item := Menu.Items[Index].Items[ItemIndex];
-      if (Item.Items.Count = 2) and (PlainCaption(Item.Caption) = PlainCaption(SRes(@SCmdToolsLanguage))) then
-      begin
-        Item.Items[0].Checked := CurrentLangCode = 'ko';
-        Item.Items[1].Checked := CurrentLangCode = 'en';
       end;
     end;
 end;
@@ -5897,7 +5895,10 @@ begin
       Front := FileName;
     end;
     if FileExists(FileName) then
+    begin
+      StartupStep(Format(SRes(@SSplashFile), [ExtractFileName(FileName)]));
       OpenFile(FileName);
+    end;
   end;
   if Front <> '' then
     OpenFile(Front);
@@ -5947,6 +5948,12 @@ begin
     Exit;
   ASplash.Status := AText;
   Vcl.Base.Forms.Application.ProcessMessages;
+end;
+
+procedure StartupStep(const AText: string);
+begin
+  if Assigned(StartupSplash) then
+    StartupSplash.Status := AText;
 end;
 
 procedure TIdeShell.OpenFolder(const AFolder: string);
@@ -7330,7 +7337,7 @@ begin
   TitleNotices.Hint := SRes(@SNotices);
   TitleNotices.Caption := if UnreadNotices > 0 then IntToStr(UnreadNotices) else '';
   TitleNotices.Width := if UnreadNotices > 0 then 48 else 32;
-  TitleLanguage.Hint := PlainCaption(SRes(@SCmdToolsLanguage)) + ': ' + (if CurrentLangCode = 'en' then 'English' else '한국어');
+  TitleLanguage.Hint := PlainCaption(SRes(@SOptionsLanguage)) + ': ' + (if CurrentLangCode = 'en' then 'English' else '한국어');
   { the theme it changes to }
   { Brightness, QuietHours }
   TitleTheme.Glyph := if Options.Theme = 'dark' then #$E706 else #$E708;
@@ -10725,6 +10732,7 @@ begin
     Exit(Format(SRes(@SPackageAbiMismatch), [ChangeFileExt(ExtractFileName(AFileName), ''), Mismatch]));
   var Package := Default(TInstalledPackage);
   Package.FileName := AFileName;
+  StartupStep(Format(SRes(@SSplashPackage), [ExtractFileName(AFileName)]));
   try
     Package.Handle := LoadPackage(AFileName);
   except
@@ -10751,6 +10759,7 @@ begin
     begin
       var Package := Default(TInstalledPackage);
       Package.FileName := FileName;
+      StartupStep(Format(SRes(@SSplashPackage), [ExtractFileName(FileName)]));
       try
         Package.Handle := LoadPackage(FileName);
       except
@@ -10759,6 +10768,7 @@ begin
         on E: Exception do
           Continue;
       end;
+      StartupStep(Format(SRes(@SSplashRegister), [ExtractFileName(FileName)]));
       RunRegisterProcs(Package.Handle);
       PlatformDesignPackages := PlatformDesignPackages + [Package];
     end;
@@ -14104,7 +14114,7 @@ begin
     { what the menus and tool bars offer (not the open API's own commands, nor the menus themselves) }
     var Offered := Id = 'designer.viewAsText';
     for var Item in MenuEntries do
-      if (Item.Id = Id) and not Item.IsMenu then
+      if (Item.Id = Id) and not Item.IsMenu and not Item.Hidden then
         Offered := True;
     for var Tool in ToolEntries do
       if Tool.Id = Id then

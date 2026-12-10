@@ -1,3 +1,5 @@
-[
-  { "name": "시골프로그래머", "email": "civilian7@gmail.com" }
-]
+{
+  "owner": { "name": "시골프로그래머", "email": "civilian7@gmail.com" },
+  "contributors": [
+  ]
+}

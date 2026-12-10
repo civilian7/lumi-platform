@@ -5,6 +5,7 @@ package dclvclgrid;
   palette). Never linked into an application. }
 {$DESIGNONLY}
 {$I package.inc}
+{$R dclvclgrid.rc}
 
 requires
   rtlwin,

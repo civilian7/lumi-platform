@@ -5,6 +5,7 @@ package dclvcl;
   palette). Never linked into an application. }
 {$DESIGNONLY}
 {$I package.inc}
+{$R dclvcl.rc}
 
 requires
   rtlwin,

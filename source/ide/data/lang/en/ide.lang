@@ -639,6 +639,7 @@ IdeStrings.SAboutCopy=&Copy
 IdeStrings.SAboutAcknowledgements=&Acknowledgements...
 IdeStrings.SAboutVersionInfo=&Version Info...
 IdeStrings.SAboutContributors=Sponsors and Contributors
+IdeStrings.SAboutOwner=Project Owner
 IdeStrings.SAboutWindows=Windows %s (Version %s, OS Build %d.%d, 64-bit Edition)
 IdeStrings.SAboutMemory=Memory Available to Windows: %s KB
 IdeStrings.SPromptErrorAddress=Error address

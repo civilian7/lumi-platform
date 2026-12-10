@@ -13,6 +13,14 @@ codename, **seoul**, is where those lights met.
 Delphi was named for the temple at Delphi, where people went to ask the oracle. Delphi is where you go for an
 answer; Namsan is where the news comes in, carried by light.
 
+## The icon
+
+lumiStudio's icon is a portrait of Blaise Pascal (1623-1662). When Niklaus Wirth released a new programming language in
+1970, he named it after this French mathematician, and that language is the Pascal that Delphi and lumiStudio use. At
+nineteen, in 1642, Pascal built the Pascaline, a calculator that added and subtracted with gears, to help his father
+with the tax accounts that weighed on him. He made a machine that took work off people's hands, so he is the face of
+a tool for making business programs.
+
 ## Why I am making it
 
 I have used Delphi for more than 31 years, from the beta of Delphi 1.0 to this day. Through my whole career as a

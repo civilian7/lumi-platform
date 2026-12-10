@@ -6,7 +6,8 @@ below this writes
   source\ide\IdePaletteOrder.inc        the palette's order within a page (Delphi's), whatever order the
                                         packages load in
 lumi lib builds every source\vcl\dcl*.fpk; the IDE and lumidesign load every dcl*.fpl beside the run-time ones.
-A run-time package with no component (rtl, rtlwin, testing, vcleditorsql) has none.
+A run-time package with no component (rtl, rtlwin, testing, vcleditorsql) has none. Each dcl*.fpk names its version
+resource, dcl<package>.rc (tools\pkginfo\gen_pkginfo.py).
 
   python tools\dcl\gen_dcl.py
 """
@@ -327,7 +328,8 @@ for package, dpk, unit, pages in PACKAGES:
     requires = list(dict.fromkeys(requires))
     dpk_lines = [f'package dcl{package};', '',
                  f'{{ {GENERATED}', f'  Design-time package of {package}: registers its components with a design host (the IDE\'s',
-                 '  palette). Never linked into an application. }', '{$DESIGNONLY}', '{$I package.inc}', '', 'requires']
+                 '  palette). Never linked into an application. }', '{$DESIGNONLY}', '{$I package.inc}',
+                 f'{{$R dcl{package}.rc}}', '', 'requires']
     dpk_lines += [f'  {r}' + (';' if i == len(requires) - 1 else ',') for i, r in enumerate(requires)]
     dpk_lines += ['', 'contains', f'  {unit};', '', 'end.', '']
     write(VCL / f'dcl{package}.fpk', '\n'.join(dpk_lines))

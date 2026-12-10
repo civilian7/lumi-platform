@@ -4590,12 +4590,22 @@ begin
     { About: the version, the program, the packages it loaded }
     var About := Shell.HelpArea.AboutText;
     Check('about: version and packages', About.Contains(IdeVersion) and About.Contains(ParamStr(0)) and
-      About.Contains('rtl.fpl') and About.Contains('vcl.fpl'), About.Replace(sLineBreak, ' | '));
+      About.Contains('dclvcl.fpl ' + IdeVersion + ' - ') and About.Contains('designide.fpl'), About.Replace(sLineBreak, ' | '));
     { About's right side: the packages by name, Windows' edition, version name and build, the memory }
     var AboutWindows := Shell.HelpArea.WindowsLines;
-    var AboutPackages := string.Join(',', Shell.HelpArea.LoadedPackages);
+    { only the design-time packages and the IDE's own, each with its version and what it is }
+    var AboutPackages := '';
+    var AboutDescribed := True;
+    for var Package in Shell.HelpArea.LoadedPackages do
+    begin
+      AboutPackages := AboutPackages + ',' + Package.Name;
+      if Package.Name.StartsWith('dcl') and ((Package.Version <> IdeVersion) or (Package.Description = '')) then
+        AboutDescribed := False;
+    end;
+    AboutPackages := AboutPackages + ',';
     Check('about: windows and packages', (Length(AboutWindows) = 2) and AboutWindows[0].StartsWith('Windows 1') and
-      (Pos('.', AboutWindows[0]) > 0) and AboutWindows[1].Contains('KB') and AboutPackages.Contains('vcl.fpl') and
+      (Pos('.', AboutWindows[0]) > 0) and AboutWindows[1].Contains('KB') and AboutPackages.Contains(',dclvcl.fpl,') and
+      not AboutPackages.Contains(',vcl.fpl,') and not AboutPackages.Contains(',rtl.fpl,') and AboutDescribed and
       not AboutPackages.Contains(PathDelim), string.Join(' | ', AboutWindows) + ' / ' + AboutPackages);
     { Debug spawned processes: the option reaches the debugger's environment }
     var ChildrenWas := Shell.Options.DebugChildren;

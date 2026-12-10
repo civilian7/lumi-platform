@@ -5,6 +5,7 @@ package dclvcleditormd;
   palette). Never linked into an application. }
 {$DESIGNONLY}
 {$I package.inc}
+{$R dclvcleditormd.rc}
 
 requires
   rtlwin,

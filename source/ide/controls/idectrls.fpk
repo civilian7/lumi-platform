@@ -4,6 +4,7 @@ package idectrls;
   applications - they are built on the SC components and the platform's designer (designide). }
 
 {$I package.inc}
+{$R idectrls.rc}
 
 requires
   rtl,

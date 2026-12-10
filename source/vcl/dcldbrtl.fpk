@@ -5,6 +5,7 @@ package dcldbrtl;
   palette). Never linked into an application. }
 {$DESIGNONLY}
 {$I package.inc}
+{$R dcldbrtl.rc}
 
 requires
   rtlwin,

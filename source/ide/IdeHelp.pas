@@ -15,6 +15,13 @@ uses
 {$ENDREGION}
 
 type
+  { a package About lists: its file name, version and what it is (its version resource) }
+  TLoadedPackage = record
+    Name: string;
+    Version: string;
+    Description: string;
+  end;
+
   TIdeHelp = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
@@ -34,8 +41,9 @@ type
     procedure VersionInfoDialog;
     { About's Acknowledgements: the work the IDE is built on (data acknowledgements.md, the language's own first) }
     procedure AcknowledgementsDialog;
-    { the packages loaded: those beside the IDE or on the PATH, the installed ones, the plugins - file names }
-    function LoadedPackages: TArray<string>;
+    { the packages About lists: the design-time packages and the IDE's own loaded from beside the IDE or the PATH, the
+      installed ones, the plugins }
+    function LoadedPackages: TArray<TLoadedPackage>;
     { 'Windows 11 (Version 26H2, OS Build 26300.10075, 64-bit Edition)' and the memory Windows has, as About shows }
     function WindowsLines: TArray<string>;
     { Help > Create Bug Report: the About text, Windows' version and the newest of the error windows' log
@@ -72,7 +80,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, System.Math, Win32.UI.Shell, Vcl.Clipbrd, Vcl.IdeServices, Vcl.Memo, Vcl.Buttons, System.Lang, IdeShell,
+  System.IOUtils, System.UITypes, System.Math, System.StrUtils, Win32.UI.Shell, Vcl.Clipbrd, Vcl.IdeServices, Vcl.Memo, Vcl.Buttons, System.Lang, IdeShell,
   System.Win.Registry, Vcl.Bevel, Vcl.Labels, Vcl.ListBox, System.JsonDataObjects, IdeSplash, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -93,10 +101,53 @@ begin
   ShellForm := AShell;
 end;
 
-function TIdeHelp.LoadedPackages: TArray<string>;
+{ a package's file name, its version and what it is, from its version resource (tools\pkginfo\gen_pkginfo.py) in
+  the IDE's language (else the first it has); empty when it has none }
+function PackageInfo(const AFileName: string): TLoadedPackage;
 begin
-  var Lines: TArray<string> := nil;
-  { the packages beside the IDE that it has loaded (the rtl, ui and the design packages), then the installed ones }
+  Result.Name := ExtractFileName(AFileName);
+  Result.Version := '';
+  Result.Description := '';
+  var Size := GetFileVersionInfoSizeW(PChar(AFileName), nil);
+  if Size = 0 then
+    Exit;
+  var Buffer: TBytes;
+  SetLength(Buffer, Size);
+  if not GetFileVersionInfoW(PChar(AFileName), 0, Size, @Buffer[0]) then
+    Exit;
+
+  { the languages it has: (language, code page) pairs }
+  var Translations: PWord;
+  var Length_: Cardinal;
+  if not VerQueryValueW(@Buffer[0], PChar('\VarFileInfo\Translation'), Translations, Length_) or (Length_ < 4) then
+    Exit;
+  var Wanted: Word := if CurrentLangCode = 'ko' then $0412 else $0409;
+  var Language := Translations^;
+  var CodePage := PWord(PByte(Translations) + 2)^;
+  for var Index := 0 to Integer(Length_ div 4) - 1 do
+    if PWord(PByte(Translations) + Index * 4)^ = Wanted then
+    begin
+      Language := Wanted;
+      CodePage := PWord(PByte(Translations) + Index * 4 + 2)^;
+    end;
+
+  var Block := Format('\StringFileInfo\%.4x%.4x\', [Language, CodePage]);
+  var Value: PChar;
+  var ValueLength: Cardinal;
+  if VerQueryValueW(@Buffer[0], PChar(Block + 'FileVersion'), Value, ValueLength) and (ValueLength > 0) then
+    Result.Version := Value;
+  if VerQueryValueW(@Buffer[0], PChar(Block + 'FileDescription'), Value, ValueLength) and (ValueLength > 0) then
+    Result.Description := Value;
+end;
+
+function TIdeHelp.LoadedPackages: TArray<TLoadedPackage>;
+const
+  { the packages of the IDE's own (not a component's design-time package) }
+  IdePackages: array[0..1] of string = ('designide.fpl', 'idectrls.fpl');
+begin
+  Result := nil;
+  { the design-time packages beside the IDE that it has loaded (each with its run-time package: not listed) and the
+    IDE's own, then the installed ones and the plugins }
   var Loaded := TStringList.Create;
   try
     Loaded.Sorted := True;
@@ -108,20 +159,22 @@ begin
         Folders := Folders + [Trim(Folder)];
     for var Folder in Folders do
       for var FileName in TDirectory.GetFiles(Folder, '*.fpl') do
-        if GetModuleHandle(PChar(ExtractFileName(FileName))) <> 0 then
-          Loaded.Add(ExtractFileName(FileName));
-    for var Name in Loaded do
-      Lines := Lines + [Name];
+      begin
+        var Name := ExtractFileName(FileName);
+        var Listed := Name.StartsWith('dcl', True) or MatchText(Name, IdePackages);
+        if Listed and (GetModuleHandle(PChar(Name)) <> 0) and (Loaded.IndexOfName(Name) < 0) then
+          Loaded.Add(Name + '=' + FileName);
+      end;
+    for var Index := 0 to Loaded.Count - 1 do
+      Result := Result + [PackageInfo(Loaded.ValueFromIndex[Index])];
   finally
     Loaded.Free;
   end;
   for var Installed in Shell.InstalledPackages do
     if Installed.Handle <> 0 then
-      Lines := Lines + [ExtractFileName(Installed.FileName)];
-  { the plugins }
+      Result := Result + [PackageInfo(Installed.FileName)];
   for var Plugin in LoadedIdePlugins do
-    Lines := Lines + [ExtractFileName(Plugin.FileName)];
-  Result := Lines;
+    Result := Result + [PackageInfo(Plugin.FileName)];
 end;
 
 function TIdeHelp.AboutText: string;
@@ -129,8 +182,9 @@ begin
   var Built := FormatDateTime('yyyy-mm-dd hh:nn', TFile.GetLastWriteTime(ParamStr(0)));
   var Lines: TArray<string> := [ProductName + ' ' + IdeVersion + ' (' + ProductCodename + ')', Format(SRes(@SSplashBuild), [Built]),
     ParamStr(0), '', SRes(@SAboutLoadedPackages)];
-  for var Name in LoadedPackages do
-    Lines := Lines + ['  ' + Name];
+  for var Package in LoadedPackages do
+    Lines := Lines + [('  ' + Package.Name + ' ' + Package.Version).TrimRight +
+      (if Package.Description <> '' then ' - ' + Package.Description else '')];
   if Length(AboutLines) > 0 then
     Lines := Lines + [''] + AboutLines;
   Result := string.Join(sLineBreak, Lines);
@@ -273,29 +327,29 @@ begin
     Emblem.Parent := Side;
     Emblem.SetBounds((SideWidth - Badge) div 2, 16, Badge, Badge);
 
-    { the sponsors and contributors (data\contributors.json: an array of objects with "name" and "email"), a list that scrolls: the name,
-      the e-mail under it }
-    var ContributorsHeading := TLabel.Create(Dialog);
-    ContributorsHeading.Parent := Side;
-    ContributorsHeading.Caption := SRes(@SAboutContributors);
-    ContributorsHeading.SetBounds(16, 16 + Badge + 16, SideWidth - 32, 20);
+    { the project's owner, then its sponsors and contributors (data\contributors.json: "owner" and "contributors", each
+      person "name" and "email"), a list that scrolls: the name, the e-mail under it }
     var Contributors := TListBox.Create(Dialog);
     Contributors.Parent := Side;
     Contributors.StyleClass := 'about-packages';
     Contributors.Border.Visible := False;
-    var ListTop := 16 + Badge + 16 + 24;
+    var ListTop := 16 + Badge + 12;
     Contributors.SetBounds(8, ListTop, SideWidth - 16, BodyHeight - 16 - 28 - 8 - 28 - 12 - ListTop);
     var ContributorsFile := ExtractFilePath(ParamStr(0)) + 'data\contributors.json';
     if FileExists(ContributorsFile) then
     try
-      var People := TJsonArray.Parse(TFile.ReadAllText(ContributorsFile, TEncoding.UTF8)) as TJsonArray;
+      var People := TJsonObject.Parse(TFile.ReadAllText(ContributorsFile, TEncoding.UTF8)) as TJsonObject;
       try
-        for var Index := 0 to People.Count - 1 do
+        if People.Contains('owner') then
         begin
-          var Person := People.O[Index];
-          var Item := Contributors.Add(Person.S['name']);
-          Item.Description := Person.S['email'];
+          Contributors.AddGroupHeader(SRes(@SAboutOwner));
+          Contributors.Add(People.O['owner'].S['name']).Description := People.O['owner'].S['email'];
         end;
+        var Others := People.A['contributors'];
+        if Others.Count > 0 then
+          Contributors.AddGroupHeader(SRes(@SAboutContributors));
+        for var Index := 0 to Others.Count - 1 do
+          Contributors.Add(Others.O[Index].S['name']).Description := Others.O[Index].S['email'];
       finally
         People.Free;
       end;
@@ -343,8 +397,11 @@ begin
     Packages.StyleClass := 'about-packages';
     Packages.Border.Visible := False;
     Packages.SetBounds(32, 132, Wide - 8, WindowsTop - 16 - 132);
-    for var Name in LoadedPackages do
-      Packages.Add(Name);
+    for var Package in LoadedPackages do
+    begin
+      var Item := Packages.Add((Package.Name + '  ' + Package.Version).TrimRight);
+      Item.Description := Package.Description;
+    end;
 
     { Windows' version and its memory at the foot }
     var Lines := WindowsLines;

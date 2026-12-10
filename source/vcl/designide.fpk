@@ -5,6 +5,7 @@ package designide;
   descriptions). What a design host links - the IDE, lumidesign, an application with a designer of its own - and
   what every design package (dcl*.fpk) requires; an application without a designer does not link it. }
 {$I package.inc}
+{$R designide.rc}
 
 requires
   rtlwin,

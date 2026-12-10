@@ -3417,6 +3417,21 @@ begin
       DeleteFile(Stale);
       Check('install packages: built against another vcl', VclStamped and StaleWritten and StaleFailure.Contains('vcl') and
         (Length(Shell.InstalledPackages) = 0) and (Matching = ''), StaleFailure + ' / ' + Matching);
+      { a package with a core package's units compiled in (here a copy of vcleditorcode: built against the same
+        packages, so its stamp matches): refused, the message names its units and their core package; checkpkg (above)
+        has none }
+      var CodeEditorPath := FileSearch('vcleditorcode.fpl', ExtractFilePath(ParamStr(0)) + ';' + GetEnvironmentVariable('PATH'), []);
+      { beside it, so its stamp's packages are found (a pilot's IDE is not in bin) }
+      var CoreCopy := TPath.Combine(ExtractFilePath(CodeEditorPath), 'lumi-core-' + IntToStr(GetCurrentProcessId) + '.fpl');
+      var CoreFailure := 'no vcleditorcode.fpl';
+      if CodeEditorPath <> '' then
+      begin
+        TFile.Copy(CodeEditorPath, CoreCopy, True);
+        CoreFailure := Shell.InstallDesignPackage(CoreCopy);
+        DeleteFile(CoreCopy);
+      end;
+      Check('install packages: a core package''s units compiled in', CoreFailure.Contains(' (vcleditorcode)') and
+        (Length(Shell.InstalledPackages) = 0), CoreFailure);
     end
     else
       Check('install packages', False, 'no out\designpkg\checkpkg.fpl above ' + ParamStr(0));

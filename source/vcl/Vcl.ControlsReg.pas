@@ -46,8 +46,7 @@ uses
   Vcl.StatusBar,
   Vcl.WinXCtrls,
   Vcl.PrintDialog,
-  Vcl.TaskDialog,
-  Vcl.MemTable;
+  Vcl.TaskDialog;
 {$ENDREGION}
 
 resourcestring
@@ -89,10 +88,9 @@ resourcestring
   SSearchBoxDescription = '검색어 입력 칸입니다.';
   SPrintDialogDescription = '인쇄 대화상자입니다.';
   STaskDialogDescription = '제목, 설명, 단추, 확인란을 갖춘 작업 대화상자입니다.';
-  SMemTableDescription = '메모리 안의 표입니다. 필드 정의와 행을 폼 파일에 글자로 담습니다.';
 
 var
-  Descriptions: array[0..38] of TResStringItem;
+  Descriptions: array[0..37] of TResStringItem;
 
 {$embedstr MenuBarIcon 'icons\MenuBar.svg'}
 {$embedstr PopupMenuIcon 'icons\PopupMenu.svg'}
@@ -132,7 +130,6 @@ var
 {$embedstr SearchBoxIcon 'icons\SearchBox.svg'}
 {$embedstr PrintDialogIcon 'icons\PrintDialog.svg'}
 {$embedstr TaskDialogIcon 'icons\TaskDialog.svg'}
-{$embedstr MemDataSetIcon 'icons\MemDataSet.svg'}
 
 procedure Register;
 begin
@@ -141,7 +138,6 @@ begin
   RegisterComponents('Win32', [Vcl.TabControl.TTabControl, Vcl.PageControl.TPageControl, Vcl.RangeControls.TSlider, Vcl.RangeControls.TProgressBar, Vcl.UpDown.TUpDown, Vcl.DateTimePicker.TDateTimePicker, Vcl.MonthCalendar.TMonthCalendar, Vcl.TreeView.TTreeView, Vcl.ListView.TListView, Vcl.StatusBar.TStatusBar, Vcl.Bar.TToolBar]);
   RegisterComponents('Windows 10', [Vcl.WinXCtrls.TSwitch, Vcl.WinXCtrls.TSearchBox]);
   RegisterComponents('Dialogs', [Vcl.PrintDialog.TPrintDialog, Vcl.TaskDialog.TTaskDialog]);
-  RegisterComponents('Data Access', [Vcl.MemTable.TMemTable]);
 
   RegisterFormClassIcon(Vcl.Bar.TMenuBar, DecodeEmbedded(MenuBarIcon));
   RegisterFormClassIcon(Vcl.Bar.TPopupMenu, DecodeEmbedded(PopupMenuIcon));
@@ -181,7 +177,6 @@ begin
   RegisterFormClassIcon(Vcl.WinXCtrls.TSearchBox, DecodeEmbedded(SearchBoxIcon));
   RegisterFormClassIcon(Vcl.PrintDialog.TPrintDialog, DecodeEmbedded(PrintDialogIcon));
   RegisterFormClassIcon(Vcl.TaskDialog.TTaskDialog, DecodeEmbedded(TaskDialogIcon));
-  RegisterFormClassIcon(Vcl.MemTable.TMemTable, DecodeEmbedded(MemDataSetIcon));
 
   RegisterComponentDescription(Vcl.Bar.TMenuBar, @SMenuBarDescription);
   RegisterComponentDescription(Vcl.Bar.TPopupMenu, @SPopupMenuDescription);
@@ -221,7 +216,6 @@ begin
   RegisterComponentDescription(Vcl.WinXCtrls.TSearchBox, @SSearchBoxDescription);
   RegisterComponentDescription(Vcl.PrintDialog.TPrintDialog, @SPrintDialogDescription);
   RegisterComponentDescription(Vcl.TaskDialog.TTaskDialog, @STaskDialogDescription);
-  RegisterComponentDescription(Vcl.MemTable.TMemTable, @SMemTableDescription);
 end;
 
 initialization
@@ -263,7 +257,6 @@ initialization
   Descriptions[35].Res := @SSearchBoxDescription; Descriptions[35].Name := 'SSearchBoxDescription';
   Descriptions[36].Res := @SPrintDialogDescription; Descriptions[36].Name := 'SPrintDialogDescription';
   Descriptions[37].Res := @STaskDialogDescription; Descriptions[37].Name := 'STaskDialogDescription';
-  Descriptions[38].Res := @SMemTableDescription; Descriptions[38].Name := 'SMemTableDescription';
   SCRegisterResStrings('Vcl.ControlsReg', Descriptions);
 
 finalization
@@ -306,7 +299,6 @@ finalization
   UnregisterComponentDescription(Vcl.WinXCtrls.TSearchBox);
   UnregisterComponentDescription(Vcl.PrintDialog.TPrintDialog);
   UnregisterComponentDescription(Vcl.TaskDialog.TTaskDialog);
-  UnregisterComponentDescription(Vcl.MemTable.TMemTable);
   SCUnregisterResStrings(Descriptions);
 
 end.

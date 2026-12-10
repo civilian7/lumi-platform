@@ -1438,6 +1438,33 @@ begin
   Result := '';
 end;
 
+{ no unit in two of the platform's packages: a package that uses a unit of a package it does not require gets a copy
+  of it (the compiler's note 13005), and a process that loads both has two (two TDataSet classes, two sets of
+  globals). The units come from what each package exports (LumiPe.PackageUnitNames). }
+function CheckDuplicateUnits(const APackages: array of string): Boolean;
+begin
+  Result := True;
+  var Owners := autofree TStringList.Create;
+  Owners.Sorted := True;
+  for var Package in APackages do
+  begin
+    var Units := autofree PackageUnitNames(RedistDir + FplName(Package));
+    for var UnitName in Units do
+    begin
+      var Index := Owners.IndexOfName(UnitName);
+      if Index < 0 then
+        Owners.Add(UnitName + '=' + Package)
+      else
+      begin
+        AddDiag(RedistDir + FplName(Package), 0, 0, 'error', 'LUMI0021',
+          Format('the unit %s is in %s and in %s: %s uses it without requiring %s', [UnitName,
+          Owners.ValueFromIndex[Index], Package, Package, Owners.ValueFromIndex[Index]]));
+        Result := False;
+      end;
+    end;
+  end;
+end;
+
 { the platform's packages stamped with their binary interface (LumiAbi): each one's from its units' ppus, then
   each one's with the ones of the packages it requires }
 function StampPlatformPackages(const APackages: array of string): Boolean;
@@ -1801,6 +1828,8 @@ begin
   for P in All do
     if not CheckPackageImports(RedistDir + FplName(P), RedistDir) then
       Result := False;
+  if not CheckDuplicateUnits(All) then
+    Result := False;
   { bin is what programs run on while they are developed (lumi, lumiStudio and lumidbg put it first on the
     path of what they start): the packages with their debug information, and the native libraries }
   ForceDirectories(RuntimeDir);

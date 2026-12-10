@@ -81,7 +81,6 @@ contains
   Vcl.MarkdownTypes,
   Vcl.Mask,
   Vcl.Memo,
-  Vcl.MemTable,
   Vcl.MessageDialog,
   Vcl.MiniChart,
   Vcl.MonthCalendar,

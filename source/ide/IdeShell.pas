@@ -10718,6 +10718,48 @@ begin
   end;
 end;
 
+const
+  {$I IdeCorePackages.inc}
+
+var
+  { the units of the core packages the IDE loaded (upper case, as packages export them) and the package of each }
+  CoreUnits: TDictionary<string, string>;
+
+{ the units of AFileName that a core package (IdeCorePackages.inc) has too - two copies of a unit in one process
+  (the package uses it without requiring its package, so the compiler put a copy in): 'UNIT (package)', ', '
+  between them, '' when none }
+function CorePackageConflicts(const AFileName: string): string;
+begin
+  Result := '';
+  if not Assigned(CoreUnits) then
+  begin
+    CoreUnits := TDictionary<string, string>.Create;
+    for var Package in IdeCorePackages do
+    begin
+      var Module := GetModuleHandle(PChar(Package + '.fpl'));
+      if Module = 0 then
+        Continue;
+      var Units := autofree PackageUnitNames(GetModuleName(Module));
+      for var UnitName in Units do
+        CoreUnits.AddOrSetValue(UnitName, Package);
+    end;
+  end;
+
+  var Count := 0;
+  var Units := autofree PackageUnitNames(AFileName);
+  for var UnitName in Units do
+  begin
+    var Package: string;
+    if not CoreUnits.TryGetValue(UnitName, Package) then
+      Continue;
+    Inc(Count);
+    if Count <= 5 then
+      Result := Result + (if Result <> '' then ', ' else '') + UnitName + ' (' + Package + ')';
+  end;
+  if Count > 5 then
+    Result := Result + Format(' +%d', [Count - 5]);
+end;
+
 function TIdeShell.InstallDesignPackage(const AFileName: string): string;
 begin
   Result := '';
@@ -10728,6 +10770,10 @@ begin
   var Mismatch := MismatchedPackages(AFileName, [ExtractFilePath(AFileName), ExtractFilePath(ParamStr(0))]);
   if Mismatch <> '' then
     Exit(Format(SRes(@SPackageAbiMismatch), [ChangeFileExt(ExtractFileName(AFileName), ''), Mismatch]));
+  { the IDE's core packages are protected: no second copy of one of their units }
+  var Conflict := CorePackageConflicts(AFileName);
+  if Conflict <> '' then
+    Exit(Format(SRes(@SPackageCoreConflict), [ChangeFileExt(ExtractFileName(AFileName), ''), Conflict]));
   var Package := Default(TInstalledPackage);
   Package.FileName := AFileName;
   StartupStep(Format(SRes(@SSplashPackage), [ExtractFileName(AFileName)]));
@@ -15261,5 +15307,6 @@ initialization
 
 finalization
   FreeAndNil(GCommandWhen);
+  FreeAndNil(CoreUnits);
 
 end.

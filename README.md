@@ -208,6 +208,9 @@ Application.RunElevated('install-service', [Path]);       // UAC, then the task 
 `lumi lib` and `lumi build` check that every package and executable finds
 what it imports from the packages (`LUMI0011`); Windows would otherwise
 refuse to start it (0xC0000139).
+`lumi lib` also checks that no unit is in two of the platform's packages
+(`LUMI0021`): a package that uses a unit of a package it does not require gets
+a copy of it, and a process loading both would have two.
 
 ## Uses clauses
 

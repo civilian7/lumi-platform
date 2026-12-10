@@ -56,13 +56,14 @@ PACKAGES = [
                    ('Vcl.Bar', 'TToolBar', 'ToolBar')]),
         ('Windows 10', [('Vcl.WinXCtrls', 'TSwitch', 'Switch'), ('Vcl.WinXCtrls', 'TSearchBox', 'SearchBox')]),
         ('Dialogs', [('Vcl.PrintDialog', 'TPrintDialog', 'PrintDialog'), ('Vcl.TaskDialog', 'TTaskDialog', 'TaskDialog')]),
-        ('Data Access', [('Vcl.MemTable', 'TMemTable', 'MemDataSet')]),
     ]),
     ('vclgrid', 'source/vcl/vclgrid.fpk', 'Vcl.GridReg', [
         # Delphi's StringGrid place
         ('Additional', [('Vcl.Grid', 'TGrid', 'Grid')]),
     ]),
     ('vcldb', 'source/vcl/vcldb.fpk', 'Vcl.DBReg', [
+        # a dataset (Data.DB): with the data controls, not in vclctrls
+        ('Data Access', [('Vcl.MemTable', 'TMemTable', 'MemDataSet')]),
         # Delphi's order (DBGrid, DBNavigator, DBText, DBEdit, DBMemo, DBImage, DBListBox, DBComboBox, DBCheckBox,
         # DBRadioGroup, DBLookupComboBox), then the platform's own
         ('Data Controls', [('Vcl.DBGrids', 'TDbGrid', 'Grid'), ('Vcl.DbNavigator', 'TDbNavigator', 'DbNavigator'),

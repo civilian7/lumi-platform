@@ -21,6 +21,11 @@ function ReadExports(const AFileName: string): TStringList;
 { Imports of AFileName from packages (*.fpl) that the package in APackageDir
   does not export: "module: name". }
 function MissingPackageImports(const AFileName, APackageDir: string): TStringArray;
+{ The units compiled into a package (.fpl), upper case, read from the names it exports (a package exports all its
+  symbols: UNIT_$$_NAME, RTTI_$UNIT_$$_NAME, INIT$_$UNIT ...) - the ones it contains and the ones the compiler put in
+  without being told (note 13005: used, not in a required package). A unit that exports nothing (types and
+  constants only) is not seen. }
+function PackageUnitNames(const AFileName: string): TStringList;
 
 implementation
 
@@ -130,6 +135,64 @@ begin
   var Names := Image.Offset(Image.U32(Directory + 32));
   for var Index := 0 to Integer(NameCount) - 1 do
     Result.Add(Image.Text(Image.Offset(Image.U32(Names + 4 * Index))));
+end;
+
+{ a unit's name as the compiler mangles it: dotted, each part a letter or _ then letters, digits, _ }
+function IsMangledUnitName(const AName: string): Boolean;
+begin
+  Result := False;
+  if AName = '' then
+    Exit;
+  var PartStart := True;
+  for var Character in AName do
+  begin
+    if Character = '.' then
+    begin
+      if PartStart then
+        Exit;
+      PartStart := True;
+      Continue;
+    end;
+    if not (CharInSet(Character, ['A'..'Z', '_']) or (not PartStart and CharInSet(Character, ['0'..'9']))) then
+      Exit;
+    PartStart := False;
+  end;
+  Result := not PartStart;
+end;
+
+function PackageUnitNames(const AFileName: string): TStringList;
+const
+  UnitTables: array[0..3] of string = ('INIT$_$', 'FINALIZE$_$', 'THREADVARLIST$_$', 'RESSTRLIST$_$');
+begin
+  Result := TStringList.Create;
+  Result.Sorted := True;
+  Result.Duplicates := dupIgnore;
+  var Exported := autofree ReadExports(AFileName);
+  for var Name in Exported do
+  begin
+    { a specialization's symbols (their unit part is not a unit's name) }
+    if Pos('$MGS', Name) > 0 then
+      Continue;
+
+    var UnitName := '';
+    for var Table in UnitTables do
+      if Name.StartsWith(Table) then
+        UnitName := Copy(Name, Length(Table) + 1, MaxInt);
+    if UnitName = '' then
+    begin
+      var Separator := Pos('_$$_', Name);
+      if Separator = 0 then
+        Continue;
+      UnitName := Copy(Name, 1, Separator - 1);
+      { a kind before the unit: RTTI_$, VMT_$, RESSTR_$, U_$ ... }
+      var KindEnd := Pos('_$', UnitName);
+      if (KindEnd > 1) and IsMangledUnitName(Copy(UnitName, 1, KindEnd - 1)) and
+        (Pos('.', Copy(UnitName, 1, KindEnd - 1)) = 0) then
+        UnitName := Copy(UnitName, KindEnd + 2, MaxInt);
+    end;
+    if IsMangledUnitName(UnitName) then
+      Result.Add(UnitName);
+  end;
 end;
 
 function MissingPackageImports(const AFileName, APackageDir: string): TStringArray;

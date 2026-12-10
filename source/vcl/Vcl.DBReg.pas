@@ -17,6 +17,7 @@ uses
   System.Lang,
   Vcl.FormFile,
   Vcl.FormFile.Design,
+  Vcl.MemTable,
   Vcl.DBGrids,
   Vcl.DbNavigator,
   Vcl.DataControls,
@@ -25,6 +26,7 @@ uses
 {$ENDREGION}
 
 resourcestring
+  SMemTableDescription = '메모리 안의 표입니다. 필드 정의와 행을 폼 파일에 글자로 담습니다.';
   SDbGridDescription = '데이터셋의 행을 표로 보여 주고 편집합니다.';
   SDbNavigatorDescription = '데이터셋을 옮겨 다니고 편집하는 단추 줄입니다.';
   SDbTextDescription = '필드 값을 글자로 보여 줍니다.';
@@ -49,8 +51,9 @@ resourcestring
   SDataWindowDescription = 'REST 자원의 행을 가져와 편집하고, 바뀐 행만 저장합니다.';
 
 var
-  Descriptions: array[0..21] of TResStringItem;
+  Descriptions: array[0..22] of TResStringItem;
 
+{$embedstr MemDataSetIcon 'icons\MemDataSet.svg'}
 {$embedstr GridIcon 'icons\Grid.svg'}
 {$embedstr DbNavigatorIcon 'icons\DbNavigator.svg'}
 {$embedstr LabelIcon 'icons\Label.svg'}
@@ -72,8 +75,10 @@ var
 
 procedure Register;
 begin
+  RegisterComponents('Data Access', [Vcl.MemTable.TMemTable]);
   RegisterComponents('Data Controls', [Vcl.DBGrids.TDbGrid, Vcl.DbNavigator.TDbNavigator, Vcl.DataControls.TDbText, Vcl.DataControls.TDbEdit, Vcl.DataControls.TDbMemo, Vcl.DataControls.TDbImage, Vcl.DataControls.TDbListBox, Vcl.DataControls.TDbComboBox, Vcl.DataControls.TDbCheckBox, Vcl.DataControls.TDbRadioGroup, Vcl.DbLookupCombo.TDbLookupCombo, Vcl.DataControls.TDbMaskEdit, Vcl.DataControls.TDbButtonEdit, Vcl.DataControls.TDbComboEdit, Vcl.DataControls.TDbSpinEdit, Vcl.DataControls.TDbDateTimePicker, Vcl.DataControls.TDbMonthCalendar, Vcl.DataControls.TDbSwitch, Vcl.DataControls.TDbSlider, Vcl.DataControls.TDbRating, Vcl.DataControls.TDbColorButton, Vcl.DataWindow.TDataWindow]);
 
+  RegisterFormClassIcon(Vcl.MemTable.TMemTable, DecodeEmbedded(MemDataSetIcon));
   RegisterFormClassIcon(Vcl.DBGrids.TDbGrid, DecodeEmbedded(GridIcon));
   RegisterFormClassIcon(Vcl.DbNavigator.TDbNavigator, DecodeEmbedded(DbNavigatorIcon));
   RegisterFormClassIcon(Vcl.DataControls.TDbText, DecodeEmbedded(LabelIcon));
@@ -97,6 +102,7 @@ begin
   RegisterFormClassIcon(Vcl.DataControls.TDbColorButton, DecodeEmbedded(ButtonIcon));
   RegisterFormClassIcon(Vcl.DataWindow.TDataWindow, DecodeEmbedded(GridIcon));
 
+  RegisterComponentDescription(Vcl.MemTable.TMemTable, @SMemTableDescription);
   RegisterComponentDescription(Vcl.DBGrids.TDbGrid, @SDbGridDescription);
   RegisterComponentDescription(Vcl.DbNavigator.TDbNavigator, @SDbNavigatorDescription);
   RegisterComponentDescription(Vcl.DataControls.TDbText, @SDbTextDescription);
@@ -122,32 +128,34 @@ begin
 end;
 
 initialization
-  Descriptions[0].Res := @SDbGridDescription; Descriptions[0].Name := 'SDbGridDescription';
-  Descriptions[1].Res := @SDbNavigatorDescription; Descriptions[1].Name := 'SDbNavigatorDescription';
-  Descriptions[2].Res := @SDbTextDescription; Descriptions[2].Name := 'SDbTextDescription';
-  Descriptions[3].Res := @SDbEditDescription; Descriptions[3].Name := 'SDbEditDescription';
-  Descriptions[4].Res := @SDbMemoDescription; Descriptions[4].Name := 'SDbMemoDescription';
-  Descriptions[5].Res := @SDbImageDescription; Descriptions[5].Name := 'SDbImageDescription';
-  Descriptions[6].Res := @SDbListBoxDescription; Descriptions[6].Name := 'SDbListBoxDescription';
-  Descriptions[7].Res := @SDbComboBoxDescription; Descriptions[7].Name := 'SDbComboBoxDescription';
-  Descriptions[8].Res := @SDbCheckBoxDescription; Descriptions[8].Name := 'SDbCheckBoxDescription';
-  Descriptions[9].Res := @SDbRadioGroupDescription; Descriptions[9].Name := 'SDbRadioGroupDescription';
-  Descriptions[10].Res := @SDbLookupComboDescription; Descriptions[10].Name := 'SDbLookupComboDescription';
-  Descriptions[11].Res := @SDbMaskEditDescription; Descriptions[11].Name := 'SDbMaskEditDescription';
-  Descriptions[12].Res := @SDbButtonEditDescription; Descriptions[12].Name := 'SDbButtonEditDescription';
-  Descriptions[13].Res := @SDbComboEditDescription; Descriptions[13].Name := 'SDbComboEditDescription';
-  Descriptions[14].Res := @SDbSpinEditDescription; Descriptions[14].Name := 'SDbSpinEditDescription';
-  Descriptions[15].Res := @SDbDateTimePickerDescription; Descriptions[15].Name := 'SDbDateTimePickerDescription';
-  Descriptions[16].Res := @SDbMonthCalendarDescription; Descriptions[16].Name := 'SDbMonthCalendarDescription';
-  Descriptions[17].Res := @SDbSwitchDescription; Descriptions[17].Name := 'SDbSwitchDescription';
-  Descriptions[18].Res := @SDbSliderDescription; Descriptions[18].Name := 'SDbSliderDescription';
-  Descriptions[19].Res := @SDbRatingDescription; Descriptions[19].Name := 'SDbRatingDescription';
-  Descriptions[20].Res := @SDbColorButtonDescription; Descriptions[20].Name := 'SDbColorButtonDescription';
-  Descriptions[21].Res := @SDataWindowDescription; Descriptions[21].Name := 'SDataWindowDescription';
+  Descriptions[0].Res := @SMemTableDescription; Descriptions[0].Name := 'SMemTableDescription';
+  Descriptions[1].Res := @SDbGridDescription; Descriptions[1].Name := 'SDbGridDescription';
+  Descriptions[2].Res := @SDbNavigatorDescription; Descriptions[2].Name := 'SDbNavigatorDescription';
+  Descriptions[3].Res := @SDbTextDescription; Descriptions[3].Name := 'SDbTextDescription';
+  Descriptions[4].Res := @SDbEditDescription; Descriptions[4].Name := 'SDbEditDescription';
+  Descriptions[5].Res := @SDbMemoDescription; Descriptions[5].Name := 'SDbMemoDescription';
+  Descriptions[6].Res := @SDbImageDescription; Descriptions[6].Name := 'SDbImageDescription';
+  Descriptions[7].Res := @SDbListBoxDescription; Descriptions[7].Name := 'SDbListBoxDescription';
+  Descriptions[8].Res := @SDbComboBoxDescription; Descriptions[8].Name := 'SDbComboBoxDescription';
+  Descriptions[9].Res := @SDbCheckBoxDescription; Descriptions[9].Name := 'SDbCheckBoxDescription';
+  Descriptions[10].Res := @SDbRadioGroupDescription; Descriptions[10].Name := 'SDbRadioGroupDescription';
+  Descriptions[11].Res := @SDbLookupComboDescription; Descriptions[11].Name := 'SDbLookupComboDescription';
+  Descriptions[12].Res := @SDbMaskEditDescription; Descriptions[12].Name := 'SDbMaskEditDescription';
+  Descriptions[13].Res := @SDbButtonEditDescription; Descriptions[13].Name := 'SDbButtonEditDescription';
+  Descriptions[14].Res := @SDbComboEditDescription; Descriptions[14].Name := 'SDbComboEditDescription';
+  Descriptions[15].Res := @SDbSpinEditDescription; Descriptions[15].Name := 'SDbSpinEditDescription';
+  Descriptions[16].Res := @SDbDateTimePickerDescription; Descriptions[16].Name := 'SDbDateTimePickerDescription';
+  Descriptions[17].Res := @SDbMonthCalendarDescription; Descriptions[17].Name := 'SDbMonthCalendarDescription';
+  Descriptions[18].Res := @SDbSwitchDescription; Descriptions[18].Name := 'SDbSwitchDescription';
+  Descriptions[19].Res := @SDbSliderDescription; Descriptions[19].Name := 'SDbSliderDescription';
+  Descriptions[20].Res := @SDbRatingDescription; Descriptions[20].Name := 'SDbRatingDescription';
+  Descriptions[21].Res := @SDbColorButtonDescription; Descriptions[21].Name := 'SDbColorButtonDescription';
+  Descriptions[22].Res := @SDataWindowDescription; Descriptions[22].Name := 'SDataWindowDescription';
   SCRegisterResStrings('Vcl.DBReg', Descriptions);
 
 finalization
   { the strings live in this package: off the registries before it is unloaded }
+  UnregisterComponentDescription(Vcl.MemTable.TMemTable);
   UnregisterComponentDescription(Vcl.DBGrids.TDbGrid);
   UnregisterComponentDescription(Vcl.DbNavigator.TDbNavigator);
   UnregisterComponentDescription(Vcl.DataControls.TDbText);

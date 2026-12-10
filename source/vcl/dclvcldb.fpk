@@ -10,6 +10,7 @@ package dclvcldb;
 requires
   rtlwin,
   rtl,
+  dbrtl,
   vcl,
   vclctrls,
   vclgrid,

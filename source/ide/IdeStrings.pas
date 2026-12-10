@@ -573,6 +573,7 @@ resourcestring
   SProjectStripSymbols = '기호 제거';
   SProjectRuntimePackages = '런타임 패키지로 링크';
   SPackageAbiMismatch = '%s 패키지는 지금과 다른 %s 패키지에 맞춰 빌드되었습니다. 다시 빌드하세요.';
+  SPackageCoreConflict = '%s 패키지에 IDE 핵심 패키지의 유닛이 들어 있습니다: %s. 그 패키지를 requires 에 넣어 다시 빌드하세요.';
   SProjectStackSize = '스택 크기(KB)';
   SProjectConfiguration = '빌드 구성';
   SProjectConfigurationBase = '기본(모든 구성)';
@@ -835,7 +836,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..799] of TResStringItem = (
+  IdeStringItems: array[0..800] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1410,6 +1411,7 @@ const
     (Res: @SProjectStripSymbols; Name: 'SProjectStripSymbols'),
     (Res: @SProjectRuntimePackages; Name: 'SProjectRuntimePackages'),
     (Res: @SPackageAbiMismatch; Name: 'SPackageAbiMismatch'),
+    (Res: @SPackageCoreConflict; Name: 'SPackageCoreConflict'),
     (Res: @SProjectStackSize; Name: 'SProjectStackSize'),
     (Res: @SProjectConfiguration; Name: 'SProjectConfiguration'),
     (Res: @SProjectConfigurationBase; Name: 'SProjectConfigurationBase'),

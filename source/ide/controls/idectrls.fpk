@@ -10,6 +10,7 @@ requires
   rtl,
   rtlwin,
   vcl,
+  vclctrls,
   designide;
 
 contains

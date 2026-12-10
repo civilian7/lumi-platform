@@ -1,6 +1,6 @@
 # Oracle Instant Client SDK (빌드용 부분)
 
-`sc_oracle.dll` 이 컴파일·링크에 쓰는 OCI SDK. **git 에 넣는다** — 각 폴더의 `SDK_LICENSE` 가
+`lumioracle.dll` 이 컴파일·링크에 쓰는 OCI SDK. **git 에 넣는다** — 각 폴더의 `SDK_LICENSE` 가
 수정하지 않은 재배포를 허용한다(라이선스 사본을 함께 둘 것). 실행에 필요한 `oci.dll` 은 넣지 않는다 —
 `/DELAYLOAD` 라 쓰는 기계의 Instant Client(Basic)를 쓴다.
 

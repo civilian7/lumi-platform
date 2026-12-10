@@ -137,7 +137,7 @@ type
     /// <summary>크기·형식·채널 수 등을 한 번에 담은 정보 레코드.</summary>
     property Info: TImageDataInfo read GetInfo;
     /// <summary>
-    ///   네이티브 이미지 핸들. 픽셀은 이 객체가 들고 있으므로 늘 <c>nil</c> 입니다(<c>sc_image.dll</c>
+    ///   네이티브 이미지 핸들. 픽셀은 이 객체가 들고 있으므로 늘 <c>nil</c> 입니다(<c>lumiimage.dll</c>
     ///   을 쓰던 때의 것).
     /// </summary>
     property Handle: TImageHandle read GetHandle;

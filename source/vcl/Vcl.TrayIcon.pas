@@ -580,7 +580,7 @@ end;
 
 var
   { 주의: <b>지연 조회다</b>(<c>external</c> 가 아니라). 없는 판에서 <b>프로세스가 아예 뜨지
-    못하는</b> 일을 막는다 — 이 저장소가 <c>sc_uia</c> 에서 겪은 그 함정이다. }
+    못하는</b> 일을 막는다 — 이 저장소가 <c>lumiuia</c> 에서 겪은 그 함정이다. }
   Shell_NotifyIconGetRect: function(const AIdentifier: TNotifyIconIdentifier;
     out AIconLocation: TRect): HRESULT; stdcall = nil;
 

@@ -1,10 +1,10 @@
 ﻿/// <summary>
 ///   통일 압축·아카이브 facade.
-///     [압축] zlib/gzip/deflate = sc_compress.dll(zlib-ng, SIMD 고속) 우선, DLL 없으면 RTL(System.ZLib) 폴백 — 표준 포맷이라 상호 해제 가능,
-///             zstd/brotli/lz4/lzma = sc_compress.dll 동적 바인딩(없으면 graceful 실패).
+///     [압축] zlib/gzip/deflate = lumicompress.dll(zlib-ng, SIMD 고속) 우선, DLL 없으면 RTL(System.ZLib) 폴백 — 표준 포맷이라 상호 해제 가능,
+///             zstd/brotli/lz4/lzma = lumicompress.dll 동적 바인딩(없으면 graceful 실패).
 ///             멀티코어(AThreads)는 zstd/lzma 만 지원(zlib-ng/lz4/brotli/RTL 은 단일스레드, zlib-ng 은 SIMD 가속).
 ///             Compress 는 자기기술 헤더(magic+algo+원본길이)를 붙여 Decompress 가 알고리즘/크기를 자동 인식.
-///     [아카이브] libarchive(sc_compress.dll, 무-의존, 평문 7z/zip/tar) — Writer/Reader 는 단일 스레드 전용.
+///     [아카이브] libarchive(lumicompress.dll, 무-의존, 평문 7z/zip/tar) — Writer/Reader 는 단일 스레드 전용.
 /// </summary>
 unit System.Compress;
 
@@ -18,17 +18,17 @@ uses
 {$ENDREGION}
 
 resourcestring
-  SCodecNotAvailable = '%s 미탑재 — sc_compress.dll 필요';
+  SCodecNotAvailable = '%s 미탑재 — lumicompress.dll 필요';
   SCodecNotBuiltIn = '코덱 미포함(빌드): algo=%d';
   SCompressBoundFailed = 'ScCompressBound 실패';
   SCompressFailed = 'ScCompress 실패(algo=%d)';
-  SDllNotAvailableForDecompress = 'sc_compress.dll 미탑재 — 해제 불가';
+  SDllNotAvailableForDecompress = 'lumicompress.dll 미탑재 — 해제 불가';
   SDecompressOutputLimitExceeded = '해제 출력 상한 초과(%d > %d)';
   SCompressedDataCorruptEmptyPayload = '압축 데이터 손상: 원본 길이가 %d 인데 payload 가 비어 있음';
   SDecompressFailed = 'ScDecompress 실패(algo=%d)';
   SInvalidHeaderNotSCZ1 = '잘못된 헤더(SCZ1 아님)';
   SDecompressRawOutputLimitExceeded = 'DecompressRaw 출력 상한 초과(>%d)';
-  SDllNotAvailable = 'sc_compress.dll 미탑재';
+  SDllNotAvailable = 'lumicompress.dll 미탑재';
   SDecompressRawOutputLimitExceededRange = 'DecompressRaw 출력 상한 초과(%d > %d)';
   SDecompressRawFailed = 'DecompressRaw 실패(algo=%d)';
   SDecompressRawOutputLimitExceededStore = 'DecompressRaw 출력 상한 초과(store)';
@@ -47,7 +47,7 @@ type
   ///   지원 알고리즘.
   ///   Store=무압축,
   ///   Zlib/Gzip/Deflate=zlib-ng(DLL) 우선·RTL 폴백,
-  ///   나머지=sc_compress.dll.
+  ///   나머지=lumicompress.dll.
   /// </summary>
   TCompressAlgo = (
     caStore,    // 무압축(헤더만)
@@ -222,7 +222,7 @@ type
   TArchive = class
   public
     /// <summary>
-    ///   libarchive(sc_compress.dll) 사용 가능 여부.
+    ///   libarchive(lumicompress.dll) 사용 가능 여부.
     /// </summary>
     class function  Available: Boolean; static;
     /// <summary>
@@ -242,9 +242,9 @@ uses
   System.Lang;
 {$ENDREGION}
 
-{$REGION 'sc_compress.dll 동적 바인딩'}
+{$REGION 'lumicompress.dll 동적 바인딩'}
 const
-  SCCompressDll = 'sc_compress.dll';   // 32/64 동일명(32비트는 dll\win32 배포)
+  SCCompressDll = 'lumicompress.dll';   // 32/64 동일명(32비트는 dll\win32 배포)
 
   { libarchive 포맷 }
   SC_FMT_7Z  = 1;
@@ -299,7 +299,7 @@ var
 
 procedure LoadNative;
 begin
-  // 압축·아카이브 모두 같은 sc_compress.dll — LoadLibrary 1회
+  // 압축·아카이브 모두 같은 lumicompress.dll — LoadLibrary 1회
   var LDll := TDllLoader.Load(SCCompressDll);
   if LDll = 0 then
     Exit;

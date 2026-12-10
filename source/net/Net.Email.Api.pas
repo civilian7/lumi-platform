@@ -2,7 +2,7 @@
 unit Net.Email.Api;
 
 {******************************************************************************
-  sc_email.dll import unit
+  lumiemail.dll import unit
   - SMTP 발송 (PLAIN/LOGIN/XOAUTH2, STARTTLS/Implicit TLS)
   - IMAP 수신 (폴더/검색/읽기/첨부/플래그/이동/삭제)
   - POP3 수신 (목록/읽기/삭제)
@@ -36,7 +36,7 @@ type
   HSCPop3  = Pointer;
 
 const
-  DLL_NAME = 'sc_email.dll';
+  DLL_NAME = 'lumiemail.dll';
 
 { ==== Email Builder ==== }
 /// <summary>메일 빌더 핸들을 만들어 AEmail 로 돌려준다. 해제는 sc_email_free 로 한다.</summary>

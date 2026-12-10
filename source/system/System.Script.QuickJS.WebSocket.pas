@@ -4,14 +4,14 @@
 ///   SCHttp WebSocket(IHttpWebSocket)을 JS 의 표준 <c>WebSocket</c> 으로 노출한다.
 /// </summary>
 /// <remarks>
-///   두 겹이다. 아래는 sc_http.dll 의 WebSocket 을 Bridge(RTTI 클래스 노출) + Events(JS
+///   두 겹이다. 아래는 lumihttp.dll 의 WebSocket 을 Bridge(RTTI 클래스 노출) + Events(JS
 ///   함수 ↔ Delphi 이벤트)로 감싼 <c>TJSWebSocket</c>(JS 전역 이름도 같다). 그 위에
 ///   JS 폴리필이 표준 <c>WebSocket</c> 클래스를 얹는다 — readyState 상수,
 ///   addEventListener/onopen/onmessage/onclose/onerror, 이벤트 객체(<c>{data}</c>·
 ///   CloseEvent.code/reason), <c>close(code, reason)</c>, binaryType, protocol.
-///   sc_quickjs.dll(C)은 변경하지 않는다.
+///   lumiquickjs.dll(C)은 변경하지 않는다.
 ///
-///   주의: <b>open 은 진짜 핸드셰이크 완료다</b>. sc_http 가
+///   주의: <b>open 은 진짜 핸드셰이크 완료다</b>. lumihttp 가
 ///   <c>SCHTTP_WSEVT_OPEN</c> 으로 알려 주므로 <c>onopen</c> 안에서 곧바로 <c>send</c> 해도
 ///   첫 메시지가 사라지지 않는다(연결 식별자만 보고 open 을 쏘면 그 뒤 약 46ms 동안
 ///   전송이 <b>조용히 거부</b>된다).
@@ -143,7 +143,7 @@ type
 /// </summary>
 /// <remarks>
 ///   주의: 호출 순서는 <c>InstallStandardRuntime</c> → <c>InstallWebSocket</c> 이다.
-///   sc_http.dll 이 필요합니다.
+///   lumihttp.dll 이 필요합니다.
 /// </remarks>
 /// <param name="ACtx">대상 QuickJS 컨텍스트</param>
 procedure InstallWebSocket(ACtx: PJSContext);

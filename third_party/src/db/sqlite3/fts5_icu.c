@@ -10,7 +10,7 @@
 **        CREATE VIRTUAL TABLE t USING fts5(x, tokenize = 'icu ko');   -- 로케일 지정
 **
 ** Windows SDK ICU(icu.dll, U_DISABLE_RENAMING)에 링크한다(icu.lib).
-** DllMain 에서 sqlite3_auto_extension 으로 모든 연결에 자동 등록(sc_sqlite3.cpp).
+** DllMain 에서 sqlite3_auto_extension 으로 모든 연결에 자동 등록(lumisqlite.cpp).
 */
 
 #include "sqlite3.h"   /* fts5_api / fts5_tokenizer / Fts5Tokenizer 정의 포함(sqlite3mc) */

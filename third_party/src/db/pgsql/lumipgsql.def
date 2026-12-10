@@ -1,0 +1,69 @@
+LIBRARY lumipgsql
+EXPORTS
+    ; Lifecycle
+    SCPG_Open
+    SCPG_Close
+    SCPG_GetErrorMessage
+    SCPG_GetErrorCode
+    SCPG_GetSqlState
+    SCPG_Ping
+    SCPG_ServerVersion
+
+    ; Query Execution
+    SCPG_Execute
+    SCPG_AffectedRows
+    SCPG_LastInsertId
+
+    ; Prepared Statement
+    SCPG_Prepare
+    SCPG_Step
+    SCPG_Finalize
+    SCPG_Reset
+
+    ; Column Info
+    SCPG_ColumnCount
+    SCPG_ColumnName
+    SCPG_ColumnType
+    SCPG_ColumnDeclType
+    SCPG_ColumnInt64
+    SCPG_ColumnDouble
+    SCPG_ColumnText
+    SCPG_ColumnBlob
+    SCPG_ColumnBytes
+    SCPG_ColumnIsNull
+
+    ; Parameter Binding
+    SCPG_BindParamCount
+    SCPG_BindInt64
+    SCPG_BindDouble
+    SCPG_BindText
+    SCPG_BindBlob
+    SCPG_BindNull
+
+    ; Transaction
+    SCPG_Begin
+    SCPG_Commit
+    SCPG_Rollback
+    SCPG_IsAutoCommit
+
+    ; Interrupt
+    SCPG_Cancel
+
+    ; Metadata (JSON)
+    SCPG_GetTables
+    SCPG_GetColumns
+    SCPG_GetIndexes
+    SCPG_GetForeignKeys
+    SCPG_GetTriggers
+    SCPG_GetDBInfo
+    SCPG_GetTableSQL
+    SCPG_GetTableInfo
+
+    ; COPY / 알림 — 여기 빠져 있어 x86 에서만 _SCPG_Xxx@N 으로 데코레이트 export 되고 있었다
+    ; (declspec 로는 나가지만 .def 를 거치지 않아 이름이 어긋난다). Delphi 는 언데코레이트
+    ; 이름을 찾으므로 32비트에서 이 다섯만 GetProcAddress 실패 → $C06D007F.
+    SCPG_CopyBegin
+    SCPG_CopyData
+    SCPG_CopyEnd
+    SCPG_DrainNotices
+    SCPG_GetNoticeCount

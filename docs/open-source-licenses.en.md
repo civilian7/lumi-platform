@@ -8,29 +8,29 @@ The open-source software in lumiStudio and its licenses. The full texts are besi
 | [Free Pascal Run-Time Library (LGPL text)](https://www.freepascal.org) |  | LGPL-2.1 | lumiStudio.exe, *.fpl | fpc-rtl-lgpl.txt |
 | [JsonDataObjects](https://github.com/ahausladen/JsonDataObjects) | System.JsonDataObjects | MIT | rtl.fpl | jsondataobjects.txt |
 | [TTextEditor](https://github.com/TextEditorPro/TTextEditor) | fork (Vcl.TextEditor.*) | MIT | vcleditor*.fpl | texteditor.txt |
-| [CivetWeb](https://github.com/civetweb/civetweb) | 1.16 | MIT | sc_httpserver.dll | civetweb.txt |
-| [zlib](https://zlib.net) | 1.3.1 | Zlib | sc_httpserver.dll | zlib.txt |
-| [brotli](https://github.com/google/brotli) | 1.1.0 | MIT | sc_http.dll, sc_httpserver.dll | brotli.txt |
-| [simdutf](https://github.com/simdutf/simdutf) | 9.0.0 | MIT OR Apache-2.0 (MIT) | sc_http.dll | simdutf.txt |
-| [mimalloc](https://github.com/microsoft/mimalloc) | 3.3.2 | MIT | sc_http.dll | mimalloc.txt |
-| [zstd](https://github.com/facebook/zstd) | 1.5.6 | BSD-3-Clause OR GPL-2.0 (BSD-3-Clause) | sc_http.dll | zstd.txt |
-| [zlib-ng](https://github.com/zlib-ng/zlib-ng) | 2.2.2 | Zlib | sc_http.dll | zlib-ng.txt |
-| [ThorVG](https://www.thorvg.org) | 1.0.7 | MIT | sc_thorvg.dll | thorvg.txt |
-| [RapidJSON (in ThorVG's Lottie loader)](https://rapidjson.org) | ThorVG 1.0.7 | MIT | sc_thorvg.dll | rapidjson.txt |
-| [ELK Layered port (merman-elk-layered)](https://github.com/Latias94/merman) | 0.8.0 | EPL-2.0 | sc_mermaid.dll | elk-EPL-2.0.txt |
-| [KaTeX fonts (ratex-katex-fonts)](https://github.com/KaTeX/katex-fonts) | 0.1.14 | OFL-1.1 | sc_mermaid.dll | katex-fonts-OFL.txt |
-| [RataShell (rata_shell)](https://github.com/civilian7/SCShell) | 0.1.0 | MIT | sc_shell.dll | rata-shell.txt |
-| [SQLite](https://sqlite.org) | 3.53.4 | Public domain | sc_sqlite3.dll | sqlite.txt |
-| [SQLite3 Multiple Ciphers](https://github.com/utelle/SQLite3MultipleCiphers) | 2.5.1 | MIT | sc_sqlite3.dll | sqlite3mc.txt |
-| [sqlite-vec](https://github.com/asg017/sqlite-vec) | 0.1.9 | MIT OR Apache-2.0 (MIT) | sc_sqlite3.dll | sqlite-vec.txt |
-| [MeCab (mecab-ko-msvc)](https://github.com/Pusnow/mecab-ko-msvc) | mecab-ko-msvc | GPL OR LGPL-2.1 OR BSD-3-Clause (BSD-3-Clause) | sc_sqlite3.dll | mecab.txt |
+| [CivetWeb](https://github.com/civetweb/civetweb) | 1.16 | MIT | lumihttpserver.dll | civetweb.txt |
+| [zlib](https://zlib.net) | 1.3.1 | Zlib | lumihttpserver.dll | zlib.txt |
+| [brotli](https://github.com/google/brotli) | 1.1.0 | MIT | lumihttp.dll, lumihttpserver.dll | brotli.txt |
+| [simdutf](https://github.com/simdutf/simdutf) | 9.0.0 | MIT OR Apache-2.0 (MIT) | lumihttp.dll | simdutf.txt |
+| [mimalloc](https://github.com/microsoft/mimalloc) | 3.3.2 | MIT | lumihttp.dll | mimalloc.txt |
+| [zstd](https://github.com/facebook/zstd) | 1.5.6 | BSD-3-Clause OR GPL-2.0 (BSD-3-Clause) | lumihttp.dll | zstd.txt |
+| [zlib-ng](https://github.com/zlib-ng/zlib-ng) | 2.2.2 | Zlib | lumihttp.dll | zlib-ng.txt |
+| [ThorVG](https://www.thorvg.org) | 1.0.7 | MIT | lumithorvg.dll | thorvg.txt |
+| [RapidJSON (in ThorVG's Lottie loader)](https://rapidjson.org) | ThorVG 1.0.7 | MIT | lumithorvg.dll | rapidjson.txt |
+| [ELK Layered port (merman-elk-layered)](https://github.com/Latias94/merman) | 0.8.0 | EPL-2.0 | lumimermaid.dll | elk-EPL-2.0.txt |
+| [KaTeX fonts (ratex-katex-fonts)](https://github.com/KaTeX/katex-fonts) | 0.1.14 | OFL-1.1 | lumimermaid.dll | katex-fonts-OFL.txt |
+| [RataShell (rata_shell)](https://github.com/civilian7/SCShell) | 0.1.0 | MIT | lumishell.dll | rata-shell.txt |
+| [SQLite](https://sqlite.org) | 3.53.4 | Public domain | lumisqlite.dll | sqlite.txt |
+| [SQLite3 Multiple Ciphers](https://github.com/utelle/SQLite3MultipleCiphers) | 2.5.1 | MIT | lumisqlite.dll | sqlite3mc.txt |
+| [sqlite-vec](https://github.com/asg017/sqlite-vec) | 0.1.9 | MIT OR Apache-2.0 (MIT) | lumisqlite.dll | sqlite-vec.txt |
+| [MeCab (mecab-ko-msvc)](https://github.com/Pusnow/mecab-ko-msvc) | mecab-ko-msvc | GPL OR LGPL-2.1 OR BSD-3-Clause (BSD-3-Clause) | lumisqlite.dll | mecab.txt |
 | [libpq (PostgreSQL)](https://www.postgresql.org) | 18.4 | PostgreSQL | libpq.dll | libpq.txt |
 | [OpenSSL](https://www.openssl.org) | 3.6.5 | Apache-2.0 | libssl-3-x64.dll, libcrypto-3-x64.dll | openssl.txt |
 | [MariaDB Connector/C](https://github.com/mariadb-corporation/mariadb-connector-c) | 3.4.11 | LGPL-2.1 | libmariadb.dll, caching_sha2_password.dll, sha256_password.dll, client_ed25519.dll, parsec.dll | mariadb-connector-c.txt |
 
 ## Rust crates
 
-The crates in the DLLs made in Rust (sc_mermaid.dll, sc_shell.dll). Their texts are in rust-crates.txt, crate by crate.
+The crates in the DLLs made in Rust (lumimermaid.dll, lumishell.dll). Their texts are in rust-crates.txt, crate by crate.
 
 | Crate | Version | License | Where |
 |---|---|---|---|

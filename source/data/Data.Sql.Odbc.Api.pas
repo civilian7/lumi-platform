@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   sc_odbc.dll import 선언. ODBC 범용 래퍼 DLL.
+///   lumiodbc.dll import 선언. ODBC 범용 래퍼 DLL.
 /// </summary>
 unit Data.Sql.Odbc.Api;
 
@@ -8,7 +8,7 @@ unit Data.Sql.Odbc.Api;
 interface
 
 const
-  OdbcDll = 'sc_odbc.dll';
+  OdbcDll = 'lumiodbc.dll';
 
   { Result codes }
   SCODBC_OK      = 0;
@@ -136,7 +136,7 @@ function SCODBC_IsAutoCommit(ADB: HOdbcDB): Integer; stdcall; external OdbcDll d
 function SCODBC_Cancel(ADB: HOdbcDB): Integer; stdcall; external OdbcDll delayed;
 
 { ---- Server-side info messages (PRINT / RAISERROR severity ≤ 10) ----
-  sc_odbc.dll 빌드 후 활성. 미빌드 DLL 호출 시 EExternalException — 호출자 try/except. }
+  lumiodbc.dll 빌드 후 활성. 미빌드 DLL 호출 시 EExternalException — 호출자 try/except. }
 /// <summary>연결에 쌓여 아직 수거하지 않은 서버 정보 및 경고 메시지 수를 반환한다.</summary>
 function SCODBC_GetInfoMessageCount(ADB: HOdbcDB): Integer; stdcall; external OdbcDll delayed;
 /// <summary>쌓인 정보 메시지를 줄바꿈으로 연결해 ABuf에 복사하고 연결에서 제거한다.</summary>

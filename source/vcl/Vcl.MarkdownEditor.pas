@@ -733,7 +733,7 @@ type
     ///   아주 오래된 WebView2 런타임에는 인쇄 미리보기 자체가 없어 <c>window.print()</c>
     ///   가 <b>예외도 오류도 없이 조용히 무시</b>되는데, 그때도 이 메서드는 True 입니다.
     ///   그런 환경까지 받쳐야 한다면 네이티브에 <c>ICoreWebView2_16.ShowPrintUI</c> 를
-    ///   내는 길이 따로 있습니다(지금 <c>sc_webview.dll</c> 에는 없습니다).</para>
+    ///   내는 길이 따로 있습니다(지금 <c>lumiwebview.dll</c> 에는 없습니다).</para>
     ///   <para>주의: <see cref="ReadOnly"/> 중에도 됩니다 — 인쇄는 문서를 바꾸지 않습니다
     ///   (<see cref="SelectAll"/> 과 같은 취급).</para>
     ///   <para>주의: <b>거두기(<see cref="FlushPendingChanges"/>)가 필요 없습니다</b> — 인쇄는
@@ -1610,7 +1610,7 @@ begin
 
   FInitialized := True;
 
-  // IsRuntimeInstalled(class function) 는 sc_webview.dll 이 없어도 예외 없이 False 를
+  // IsRuntimeInstalled(class function) 는 lumiwebview.dll 이 없어도 예외 없이 False 를
   // 돌려준다(Vcl.Edge.pas 의 같은 이유 참조) — 여기서 따로 try..except 로 감쌀 필요가 없다.
   if not IsRuntimeInstalled then
   begin

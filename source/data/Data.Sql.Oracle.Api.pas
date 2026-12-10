@@ -1,12 +1,12 @@
 ﻿/// <summary>
-///   sc_oracle.dll import 선언. Oracle OCI 래퍼 DLL.
+///   lumioracle.dll import 선언. Oracle OCI 래퍼 DLL.
 /// </summary>
 unit Data.Sql.Oracle.Api;
 
 interface
 
 const
-  OracleDll = 'sc_oracle.dll';
+  OracleDll = 'lumioracle.dll';
 
   { Result codes }
   SCORA_OK      = 0;

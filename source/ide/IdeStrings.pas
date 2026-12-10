@@ -778,7 +778,7 @@ resourcestring
   SMenuLanguage = '언어';
   SMenuKorean = '한국어';
   SMenuEnglish = 'English';
-  SLogTerminalMissing = '터미널을 열 수 없습니다: sc_shell.dll 이 없습니다';
+  SLogTerminalMissing = '터미널을 열 수 없습니다: lumishell.dll 이 없습니다';
   SElevateDebug = '%s 은(는) 관리자 권한이 필요합니다. 관리자 권한으로 디버그할까요?';
   SElevateAttach = '%s 은(는) 관리자 권한으로 실행 중입니다. 관리자 권한으로 붙일까요?';
   SElevateRun = '%s 은(는) 관리자 권한이 필요합니다. 관리자 권한으로 실행할까요? 프로그램 로그는 받지 못합니다.';

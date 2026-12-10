@@ -1,0 +1,204 @@
+/**
+ * lumioracle_internal.h - Internal structures and helpers
+ *
+ * OCI UTF-16 mode: OCIEnvNlsCreate with OCI_UTF16ID.
+ * All OCI string operations use wchar_t* with byte lengths.
+ */
+#ifndef SC_ORACLE_INTERNAL_H
+#define SC_ORACLE_INTERNAL_H
+
+/* Windows headers must come before OCI to avoid BOOLEAN redefinition */
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+
+#include <oci.h>
+#include <string>
+#include <map>
+#include <vector>
+
+/* ---- OCI UTF-16 charset ID ---- */
+#ifndef OCI_UTF16ID
+  #define OCI_UTF16ID 1000
+#endif
+
+/* ---- Column buffer size ---- */
+static const int ORA_COL_BUF_SIZE = 32768;    /* wchar_t units per column */
+static const int ORA_LOB_PREFETCH = 1048576;   /* 1MB LOB prefetch bytes */
+static const int ORA_DBMS_OUTPUT_SIZE = 100000; /* DBMS_OUTPUT buffer lines */
+/* SCORA_ColumnBlob eager cache cap: LOBs up to this size are read whole into
+   lobCache (matches the Delphi BLOB_EAGER_LIMIT = 5MB). Larger LOBs are left
+   uncached and served lazily via ReadBlobChunk (DBMS_LOB.SUBSTR). */
+static const int ORA_LOB_EAGER_CAP = 5 * 1024 * 1024;
+
+/* ---- Internal structures ---- */
+
+struct OracleDB {
+    /* OCI environment (shared, UTF-16) */
+    OCIEnv*     env = nullptr;
+
+    /* Primary connection (UI thread: metadata) */
+    OCIError*   errPrimary = nullptr;
+    OCIServer*  srvPrimary = nullptr;
+    OCISvcCtx*  svcPrimary = nullptr;
+    OCISession* sesPrimary = nullptr;
+
+    /* Worker connection (background: user queries) */
+    OCIError*   errWorker = nullptr;
+    OCIServer*  srvWorker = nullptr;
+    OCISvcCtx*  svcWorker = nullptr;
+    OCISession* sesWorker = nullptr;
+
+    /* Dedicated error handle for SCORA_Cancel (OCIBreak/OCIReset from UI
+       thread must NOT share errWorker, which the worker uses concurrently). */
+    OCIError*   errCancel = nullptr;
+
+    /* Connection info */
+    std::wstring connectString;  /* host:port/service_name */
+    std::wstring user;
+    std::wstring database;       /* service_name */
+
+    /* Shared-state lock: serializes access to lastError/lastErrorCode/
+       lastAffectedRows/dbmsOutputBuf across the primary + worker connections. */
+    SRWLOCK      stateLock = SRWLOCK_INIT;
+
+    /* Error state (guarded by stateLock) */
+    std::wstring lastError;
+    int          lastErrorCode = 0;
+    /* Stable return buffer for SCORA_GetErrorMessage (filled under lock so the
+       returned pointer is not invalidated by a concurrent SetError). */
+    wchar_t      lastErrorBuf[2048] = {};
+
+    /* Server info */
+    std::wstring serverVersion;
+    int          majorVersion = 0;
+
+    /* Query state (guarded by stateLock) */
+    int64_t      lastAffectedRows = 0;
+    bool         autoCommit = true;
+
+    /* DBMS_OUTPUT capture buffer (guarded by stateLock) */
+    std::wstring dbmsOutputBuf;
+};
+
+/* Column define info for a single column.
+   NOTE: contains std::vector, so arrays MUST be value-initialized
+   (new OraColDef[n]()) — never memset. */
+struct OraColDef {
+    ub2          ociType = 0;     /* OCI data type (SQLT_*) */
+    wchar_t*     buffer = nullptr; /* fetch buffer (wchar_t for text) */
+    int          bufSize = 0;     /* buffer size in bytes */
+    OCIDefine*   define = nullptr; /* OCIDefine handle */
+    sb2          indicator = 0;   /* null indicator */
+    ub2          retLen = 0;      /* returned length in bytes */
+    ub2          retCode = 0;     /* return code */
+    bool         isLob = false;   /* true if CLOB/BLOB/NCLOB */
+    bool         isBinary = false; /* true if RAW/LONG RAW (SQLT_BIN/SQLT_LBI) — fetched as raw bytes */
+    OCILobLocator* lobLocator = nullptr; /* LOB locator (if isLob) */
+    ub1          csForm = SQLCS_IMPLICIT; /* SQLCS_NCHAR for NCLOB, else IMPLICIT */
+
+    /* LOB cache: SCORA_ColumnBlob reads the whole LOB into this buffer so it can
+       return a real data pointer (not the locator) and ColumnBytes the length. */
+    std::vector<char> lobCache;
+    int          lobCacheLen = 0; /* valid byte length in lobCache */
+    int          lobTotalBytes = 0; /* true LOB byte length (may exceed cached bytes) */
+    bool         lobRead = false; /* true once lobCache is resolved for this row */
+};
+
+struct OracleStmt {
+    OCIStmt*     stmt = nullptr;  /* OCI statement handle */
+    OracleDB*    db = nullptr;
+
+    /* Column metadata */
+    int          colCount = 0;
+    ub2          stmtType = 0;    /* OCI_STMT_SELECT, OCI_STMT_INSERT, etc. */
+    std::wstring* colNames = nullptr;
+    std::wstring* colDeclTypes = nullptr;
+
+    /* Column defines */
+    OraColDef*   defines = nullptr;
+
+    /* Current row text cache (for ColumnText etc.) */
+    std::wstring* rowTexts = nullptr;
+    bool         rowFetched = false;
+    bool         executed = false; /* true once the deferred OCIStmtExecute was attempted */
+    bool         execError = false; /* true if the deferred execute failed (cached result) */
+
+    /* Bind parameters */
+    int          bindCount = 0;
+    struct BindParam {
+        int      type = 0;        /* 0=null, 1=int64, 2=double, 3=text, 4=blob */
+        int64_t  intVal = 0;
+        double   dblVal = 0.0;
+        std::wstring textVal;
+        std::vector<char> blobVal;
+        /* Null indicator storage — MUST live here (not on the stack) because
+           OCIBindByPos retains the pointer until OCIStmtExecute. */
+        sb2      indicator = 0;
+    };
+    std::vector<BindParam> binds;
+
+    /* OUT 파라미터 슬롯 — INSERT...RETURNING / PL/SQL OUT 회수용.
+       IN 바인드(binds)와 분리: OUT 은 execute 후 읽으며 버퍼를 사전 확보해야 한다. */
+    struct OutParam {
+        int   pos = 0;                 /* 1-based 바인드 위치 */
+        int   type = 0;                /* 1=int64 2=double 3=text */
+        std::vector<wchar_t> textBuf;  /* SQLT_STR 지속 버퍼(사전 확보). OCIBindByPos 가 execute 까지 포인터 보유 */
+        sb2   indicator = 0;           /* execute 까지 struct 상주 필수(-1=NULL) */
+        ub2   retLen = 0;
+    };
+    std::vector<OutParam> outs;
+};
+
+/* ---- Utility functions (lumioracle_util.cpp) ---- */
+
+std::wstring Utf8ToWide(const char* AStr);
+std::wstring Utf8ToWide(const char* AStr, int ALen);
+std::string  WideToUtf8(const wchar_t* AStr);
+std::wstring JsonEscape(const std::wstring& AStr);
+
+void SetError(OracleDB* ADB, int ACode, const wchar_t* AMsg);
+void SetErrorFromOCI(OracleDB* ADB, OCIError* AErr);
+
+int CopyToBuffer(const std::wstring& ASrc, wchar_t* ABuf, int ABufLen);
+
+/* ---- URI parsing (lumioracle_util.cpp) ---- */
+
+struct URIParams {
+    std::string scheme;
+    std::string user;
+    std::string password;
+    std::string host;
+    int port;
+    std::string database;    /* service_name */
+    std::map<std::string, std::string> options;
+};
+
+bool ParseURI(const wchar_t* AURI, URIParams& AOut);
+
+/* ---- Metadata functions (lumioracle_meta.cpp) ---- */
+
+std::wstring MetaGetTables(OracleDB* ADB);
+std::wstring MetaGetViews(OracleDB* ADB);
+std::wstring MetaGetColumns(OracleDB* ADB, const wchar_t* ATable);
+std::wstring MetaGetIndexes(OracleDB* ADB, const wchar_t* ATable);
+std::wstring MetaGetForeignKeys(OracleDB* ADB, const wchar_t* ATable);
+std::wstring MetaGetTriggers(OracleDB* ADB, const wchar_t* ATable);
+std::wstring MetaGetSequences(OracleDB* ADB);
+std::wstring MetaGetProcedures(OracleDB* ADB);
+std::wstring MetaGetFunctions(OracleDB* ADB);
+std::wstring MetaGetPackages(OracleDB* ADB);
+std::wstring MetaGetMaterializedViews(OracleDB* ADB);
+std::wstring MetaGetDBLinks(OracleDB* ADB);
+std::wstring MetaGetDBInfo(OracleDB* ADB);
+std::wstring MetaGetTableSQL(OracleDB* ADB, const wchar_t* ATable);
+std::wstring MetaGetTableInfo(OracleDB* ADB, const wchar_t* ATable);
+
+/* ---- LOB / DBMS_OUTPUT functions (lumioracle_lob.cpp) ---- */
+
+int LobRead(OracleStmt* AStmt, int ACol, void* ABuf, int ABufSize, int* AOutLen);
+int ExecBlock(OracleDB* ADB, const wchar_t* ASQL);
+int ReadDbmsOutput(OracleDB* ADB, wchar_t* ABuf, int ABufLen);
+
+#endif /* SC_ORACLE_INTERNAL_H */

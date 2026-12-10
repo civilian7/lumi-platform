@@ -1,7 +1,7 @@
 ﻿/// <summary>MCP(Model Context Protocol) 표준 서버 — HTTP 전송(Net.HttpServer)에 프로토콜 코어
 /// (SCMcpProtocol)와 도구 레지스트리(SCMcpToolRegistry)를 조립해 단일 클래스로 제공한다.</summary>
 /// <remarks>
-///   Transport: Streamable HTTP (POST /mcp → JSON-RPC 2.0), sc_httpserver.dll 기반.
+///   Transport: Streamable HTTP (POST /mcp → JSON-RPC 2.0), lumihttpserver.dll 기반.
 ///   바인딩: <c>Start</c> 에서 <c>THttpServer.SetBindAddress(BindAddress)</c> 를 명시 호출해
 ///   '127.0.0.1'(기본값, <c>BindAddress</c> 프로퍼티)로 고정 바인딩한다(DLL 기본값에 암묵 의존하지 않음).
 ///   보안: Origin 헤더가 localhost 계열(IPv6 루프백 [::1] 포함)이 아니면 403,

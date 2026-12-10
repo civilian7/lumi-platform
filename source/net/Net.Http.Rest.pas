@@ -765,7 +765,7 @@ begin
 end;
 
 // 다운로드 — base URL + 인증 헤더 자동 적용. NewRequest 로 빌더 만들면 그것의
-// URL/Headers 를 그대로 raw download API 에 전달 (sc_http.dll 의 DownloadSync/Download).
+// URL/Headers 를 그대로 raw download API 에 전달 (lumihttp.dll 의 DownloadSync/Download).
 function TRestClient.Download(const APath, ADestPath: string): Boolean;
 begin
   var LReq := NewRequest(APath);  // url + default headers + auth 적용된 빌더

@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   sc_pgsql.dll import 선언. PostgreSQL 래퍼 DLL.
+///   lumipgsql.dll import 선언. PostgreSQL 래퍼 DLL.
 /// </summary>
 unit Data.Sql.PostgreSQL.Api;
 
@@ -8,7 +8,7 @@ unit Data.Sql.PostgreSQL.Api;
 interface
 
 const
-  PgSQLDll = 'sc_pgsql.dll';
+  PgSQLDll = 'lumipgsql.dll';
 
   { Result codes }
   SCPG_OK      = 0;

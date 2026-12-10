@@ -1,5 +1,5 @@
 ﻿{ ============================================================================
-  Vcl.Terminal — sc_shell.dll(ConPTY + alacritty) 을 호스팅하는 터미널 VCL 컨트롤.
+  Vcl.Terminal — lumishell.dll(ConPTY + alacritty) 을 호스팅하는 터미널 VCL 컨트롤.
   ============================================================================ }
 unit Vcl.Terminal;
 
@@ -27,7 +27,7 @@ uses
 {$ENDREGION}
 
 resourcestring
-  STerminalShellDllLoadFailed = 'sc_shell.dll 을 로드하지 못했습니다.';
+  STerminalShellDllLoadFailed = 'lumishell.dll 을 로드하지 못했습니다.';
   STerminalSessionCreateFailed = '터미널 세션 생성 실패: ';
   STerminalSessionStartFailed = '터미널 세션 시작 실패: ';
 
@@ -68,11 +68,11 @@ type
   TRataTitleEvent = procedure(Sender: TObject; const ATitle: string) of object;
 
   /// <summary>
-  ///   네이티브(sc_shell.dll) 터미널 에뮬레이터 컨트롤.
+  ///   네이티브(lumishell.dll) 터미널 에뮬레이터 컨트롤.
   /// </summary>
   /// <remarks>
   ///   UI Automation 은 항상 노출된다(역할 <c>urDocument</c> + 이름). 다만 Value 패턴은 제공하지
-  ///   못한다 — rata(sc_shell.dll)에 화면 텍스트를 읽는 API 가 없다. 따라서 접근성 트리에는
+  ///   못한다 — rata(lumishell.dll)에 화면 텍스트를 읽는 API 가 없다. 따라서 접근성 트리에는
   ///   나타나지만 자동화로 터미널 <b>출력을 검증할 수는 없다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
@@ -2265,7 +2265,7 @@ begin
   if Assigned(rata_session_set_clipboard_callback) then
     rata_session_set_clipboard_callback(FSession, @RataClipboardProc, Self);
 
-  // 주의: sc_shell.dll 은 셸을 띄울 때 표준 핸들을 지정하지 않는다. 이 프로그램을 콘솔(Git Bash 등)에서
+  // 주의: lumishell.dll 은 셸을 띄울 때 표준 핸들을 지정하지 않는다. 이 프로그램을 콘솔(Git Bash 등)에서
   //   띄웠으면 셸이 그 표준 입출력을 물려받아, 출력이 띄운 콘솔로 가고 입력은 터미널에 오지 않는다.
   //   셸을 띄우는 동안만 표준 핸들을 비워 둔다(GUI 프로그램이라 그사이 표준 출력을 쓰는 곳이 없다).
   var LStdIn := GetStdHandle(STD_INPUT_HANDLE);
@@ -3399,7 +3399,7 @@ begin
 end;
 
 { ---- IAccessibleControl — 터미널 화면(urDocument).
-  Value 패턴은 노출하지 못한다: rata(sc_shell.dll)에 화면 텍스트를 읽는 API 가 없다.
+  Value 패턴은 노출하지 못한다: rata(lumishell.dll)에 화면 텍스트를 읽는 API 가 없다.
   있는 것은 selection_get_text 뿐인데 그것을 쓰려면 사용자의 실제 선택을 파괴해야 한다.
   따라서 역할 + 이름만 노출된다 — 자동화로 터미널 출력을 검증할 수는 없다. }
 
@@ -3578,7 +3578,7 @@ end;
 {$ENDREGION}
 
 initialization
-  { 주의: sc_shell.dll 의 콜백(RataRenderProc·RataExitProc·RataBellProc·RataTitleProc·
+  { 주의: lumishell.dll 의 콜백(RataRenderProc·RataExitProc·RataBellProc·RataTitleProc·
     RataClipboardProc)은 <b>러스트 리더 워커 스레드</b>에서 온다(RataClipboardProc 의
     주석 참조). 그 스레드는 BeginThread/TThread 를 거치지 않으므로 RTL 이 IsMultiThread 를
     세워 주지 않는다 — 그런데 Title·Clipboard 콜백은 SetLength(TBytes) + UTF8.GetString 으로

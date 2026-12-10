@@ -5,7 +5,7 @@ program PilotDemo7;
 {$APPTYPE GUI}
 
 { Port pilot P7: the IDE's terminal. A TTerminal starts cmd.exe through
-  sc_shell.dll (ConPTY + alacritty, beside the program), the command prints
+  lumishell.dll (ConPTY + alacritty, beside the program), the command prints
   and exits with a code of its own; the terminal reports the start, the exit
   and the code.
 

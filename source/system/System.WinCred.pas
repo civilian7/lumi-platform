@@ -117,7 +117,7 @@ begin
 
   { 주의: <b>늦게 올린다</b> — 없는 판에서 프로세스가 아예 안 뜨는 것을 막는다.
     <c>delayed</c> 임포트로 두지 않은 이유는 그쪽 실패가 SEH 라 <c>try..except</c>
-    로 안 잡히기 때문이다(LumiVoice 의 <c>sc_uia</c> 실측). }
+    로 안 잡히기 때문이다(LumiVoice 의 <c>lumiuia</c> 실측). }
   var LLib := LoadLibrary(CREDUI_DLL);
   if LLib = 0 then
   begin

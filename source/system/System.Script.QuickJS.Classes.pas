@@ -470,7 +470,7 @@ type
 
     /// <summary>
     ///   범용 런타임(console, setTimeout, fetch, fs, path, crypto, process, os 등)을
-    ///   이 컨텍스트에 설치합니다. sc_quickjs.dll 의 QJS_InstallRuntime 을 호출합니다.
+    ///   이 컨텍스트에 설치합니다. lumiquickjs.dll 의 QJS_InstallRuntime 을 호출합니다.
     /// </summary>
     procedure InstallStandardRuntime;
 

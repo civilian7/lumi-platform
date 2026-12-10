@@ -60,7 +60,7 @@ type
 
     /// <summary>
     ///   메타 핸들 접근 직렬화 — 메타데이터 조회(GetTables/GetColumns 등)가
-    ///   여러 스레드에서 동시에 호출될 때 sc_sqlite3.dll 내부 stmt 공유 상태 corruption
+    ///   여러 스레드에서 동시에 호출될 때 lumisqlite.dll 내부 stmt 공유 상태 corruption
     ///   방지. Database 인스턴스당 하나의 CS.
     /// </summary>
     procedure LockMeta;
@@ -1275,7 +1275,7 @@ begin
     Exit('');
 
   { 메타 핸들 접근은 메타데이터 조회와 동일하게 FMetaCS 로 직렬화해야
-    sc_sqlite3.dll 내부 stmt 공유 상태 corruption 을 막는다 (클래스 주석 참조). }
+    lumisqlite.dll 내부 stmt 공유 상태 corruption 을 막는다 (클래스 주석 참조). }
   FMetaCS.Enter;
   try
     { 락 안에서 핸들 재검사 — Close 가 락 안에서 worker 를 파괴/nil 화하므로,

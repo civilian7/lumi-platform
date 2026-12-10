@@ -1,5 +1,5 @@
 /// <summary>
-///   sc_httpserver.dll import — civetweb 기반 HTTP/SSE/WebSocket 서버
+///   lumihttpserver.dll import — civetweb 기반 HTTP/SSE/WebSocket 서버
 /// </summary>
 { 로드 지연(delayed): 디자인타임 패키지가 이 유닛을 참조할 때, DLL 이 없으면 로드타임
   링크는 BPL 자체를 못 올리게 만든다(빌드로는 드러나지 않는 실패). delayed 로 두면
@@ -14,7 +14,7 @@ unit Net.HttpServer.Api;
 interface
 
 const
-  SCHttpServerDll = 'sc_httpserver.dll';
+  SCHttpServerDll = 'lumihttpserver.dll';
 
 { ---------- Callback Types ---------- }
 

@@ -552,7 +552,7 @@ type
     /// <exception cref="EJsonRpcProtocolError">응답이 규격에 맞지 않을 때.</exception>
     /// <remarks>
     ///   주의: <b>왕복은 워커 스레드가 하고 이쪽은 <see cref="TimeoutMs"/> 만큼만 기다린다.</b>
-    ///   전송 계층의 제한 시간을 믿지 않으려는 것이다 — <c>sc_http.dll</c> 은
+    ///   전송 계층의 제한 시간을 믿지 않으려는 것이다 — <c>lumihttp.dll</c> 은
     ///   recv 제한 시간을 400ms 로 줘도 2.5초 걸리는 응답을 <b>그대로 돌려준다</b>.
     ///   전송에만 맡기면 「제한 시간이 있는데 안 걸리는」 가짜 안전장치가 된다.
     ///   <para>주의: 마감시한이 지나도 <b>워커는 계속 돈다</b> — 이미 나간 요청을 되돌릴 수는
@@ -1893,7 +1893,7 @@ begin
   //   도중에 클라이언트를 해제해도 워커가 죽은 객체를 읽지 않는다.
   LTransport := FTransport;
 
-  // 주의: sc_http 계열 콜백은 BeginThread 를 거치지 않는 스레드에서 오므로 RTL 이 이 플래그를
+  // 주의: lumihttp 계열 콜백은 BeginThread 를 거치지 않는 스레드에서 오므로 RTL 이 이 플래그를
   //   세워 주지 않는다. 꺼져 있으면 FastMM 이 잠금을 건너뛰어 힙이 깨진다.
   System.IsMultiThread := True;
 

@@ -1,7 +1,7 @@
 unit Insight.Diagram;
 
 { The project as diagrams, in Mermaid's words (View > Model View draws them with the Mermaid engine,
-  sc_mermaid.dll): its classes, records and interfaces with their members and who inherits from whom
+  lumimermaid.dll): its classes, records and interfaces with their members and who inherits from whom
   (classDiagram), and its units with the ones each uses (flowchart). Text first - the IDE draws it, a
   test or a tool reads it. }
 

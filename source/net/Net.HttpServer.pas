@@ -106,7 +106,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: <b>핸들러 안에서만 뜻이 있다</b> — 응답을 보내면 그 요청은 사라진다.
-    ///   <para>주의: 낡은 <c>sc_httpserver.dll</c> 에는 이 통로가 없다.
+    ///   <para>주의: 낡은 <c>lumihttpserver.dll</c> 에는 이 통로가 없다.
     ///   그때는 빈 배열이 온다 — 예외를 던지지 않는다.</para>
     /// </remarks>
     function BodyBytes: TBytes;
@@ -516,7 +516,7 @@ end;
   주의: <b>있는지 <u>먼저</u> 확인해야 한다.</b> <c>delayed</c> 임포트가 실패하면 델파이가
     <b>SEH</b>(<c>0xC06D007F</c>)를 던지는데, 그것은 <c>Exception</c> 후손이 아니라
     <c>except on Exception do</c> 를 <b>그냥 통과해 프로세스를 죽인다</b>.
-    잡으려 하지 말고 부르기 전에 본다(<c>sc_uia</c> 로 이미 겪은 함정이다).
+    잡으려 하지 말고 부르기 전에 본다(<c>lumiuia</c> 로 이미 겪은 함정이다).
   주의: <b>낡은 DLL 에는 이 함수가 없다</b> — 그런 DLL 을 쓰는 컴퓨터가 있다. }
 var
   { 0 = 아직 안 봤다 · 1 = 있다 · 2 = 없다.
@@ -1579,8 +1579,8 @@ end;
 {$ENDREGION}
 
 initialization
-  { 주의: sc_httpserver.dll 의 콜백(StdcallHTTPCallback·StdcallSSE*·StdcallWSCallback)은
-    <b>civetweb 이 만든 연결 워커 스레드</b>에서 온다 — sc_httpserver.cpp 가
+  { 주의: lumihttpserver.dll 의 콜백(StdcallHTTPCallback·StdcallSSE*·StdcallWSCallback)은
+    <b>civetweb 이 만든 연결 워커 스레드</b>에서 온다 — lumihttpserver.cpp 가
     mg_set_request_handler 로 핸들러를 걸고, civetweb 이 제 스레드 풀에서 부른다.
     그 스레드는 BeginThread/TThread 를 거치지 않으므로 RTL 이 IsMultiThread 를 세워 주지
     않는다 — 그런데 콜백 본문은 PWideChar 인자 일곱 개를 전부 <b>델파이 문자열로 만들고</b>

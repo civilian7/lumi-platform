@@ -874,7 +874,7 @@ begin
     Exit;
   end;
 
-  { sc_pgsql.dll 가 SCPG_DrainNotices export 시 활성화. 미빌드 DLL 인 경우
+  { lumipgsql.dll 가 SCPG_DrainNotices export 시 활성화. 미빌드 DLL 인 경우
     delayed external 호출 실패를 try/except 로 보호. }
   try
     { 반환된 글자 수만큼만 정확히 변환 — 널 종료/잔여 쓰레기 문자에 의존하지 않는다.

@@ -7,13 +7,13 @@ uses
 
 const
   { 주의: 32/64 <b>동일명</b>이고 배포 <b>폴더</b>로 구분한다(전역 규약) —
-    64비트 lib\dll\sc_image.dll, 32비트 lib\dll\win32\sc_image.dll.
-    비트별로 다른 이름(sc_image32.dll 등)을 쓰면 그런 파일은 배포되지 않으므로
+    64비트 lib\dll\lumiimage.dll, 32비트 lib\dll\win32\lumiimage.dll.
+    비트별로 다른 이름(lumiimage32.dll 등)을 쓰면 그런 파일은 배포되지 않으므로
     <b>32비트 IDE 가 FBGraphics.bpl 을 로드하지 못한다</b>(로드타임 import 실패). }
-  SCImageLib = 'sc_image.dll';
+  SCImageLib = 'lumiimage.dll';
 
 type
-  /// <summary>네이티브 픽셀 포맷 코드. 주의: 값은 sc_image DLL 과 맞아야 하며 Ord 값이 그대로 전달된다.</summary>
+  /// <summary>네이티브 픽셀 포맷 코드. 주의: 값은 lumiimage DLL 과 맞아야 하며 Ord 값이 그대로 전달된다.</summary>
   TNativePixelFormat = (
     SCI_FMT_UNKNOWN = 0,
     SCI_FMT_GRAY8   = 1,

@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   sc_sqlite3.dll DLL import declarations (low-level stdcall)
+///   lumisqlite.dll DLL import declarations (low-level stdcall)
 /// </summary>
 unit Data.Sql.SQLite.Api;
 
@@ -16,7 +16,7 @@ uses
 {$ENDREGION}
 
 const
-  SQLiteDll = 'sc_sqlite3.dll';
+  SQLiteDll = 'lumisqlite.dll';
 
   { Result codes }
   SCSQL_OK         = 0;
@@ -486,7 +486,7 @@ function SCSQL_CommentList(ADB: HSQLiteDB; AType, AName: PWideChar; ABuf: PWideC
   몫). 이 2개 함수만 예외적으로 'delayed' 로 선언해, 재빌드 전 구 DLL 로도 프로세스가 정상
   로드되게 한다(이 유닛의 다른 모든 import 는 non-delayed — DLL 자체는 항상 존재하므로 그대로
   두되, 신규 심볼만 아직 부재할 수 있어 delayed 예외 적용). 호출 전 반드시
-  GetProcAddress(GetModuleHandle('sc_sqlite3.dll'), 'SCSQL_RegisterVTab') 등으로 존재를 확인할 것
+  GetProcAddress(GetModuleHandle('lumisqlite.dll'), 'SCSQL_RegisterVTab') 등으로 존재를 확인할 것
   (TSCVirtualQuery.RunQuery 가 이 가드를 수행한다 — SCVirtualQueryExportsAvailable). }
 
 /// <summary>

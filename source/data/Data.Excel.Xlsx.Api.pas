@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   sc_xlsx.dll Delphi import unit. OpenXLSX 기반 XLSX 엔진.
+///   lumixlsx.dll Delphi import unit. OpenXLSX 기반 XLSX 엔진.
 /// </summary>
 /// <remarks>
 ///   Opaque handle + stdcall + PWideChar. 셀 좌표는 1-based (Excel 관행).
@@ -22,7 +22,7 @@ type
   HXlsxSheet = type Pointer;
 
 const
-  XlsxDll = 'sc_xlsx.dll';
+  XlsxDll = 'lumixlsx.dll';
 
   { 결과 코드 }
   SCXLSX_OK               =  0;

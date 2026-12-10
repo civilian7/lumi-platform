@@ -237,7 +237,7 @@ begin
   try
     if SameText(TPath.GetExtension(AFileName), '.png') then
     begin
-      { PNG 은 WIC 로 쓴다 — OS 코덱이라 sc_image.dll 이 없어도 동작하고,
+      { PNG 은 WIC 로 쓴다 — OS 코덱이라 lumiimage.dll 이 없어도 동작하고,
         TPngImage(순수 파스칼 zlib)보다 몇 배 빠르다(graphics\test\WicBench). }
       TWic.SaveToFile(LBmp, AFileName, wfPng);
     end

@@ -2,7 +2,7 @@
 
 {******************************************************************************
   TEmail / TSmtpClient / TImapClient / TPop3Client
-  sc_email.dll 고수준 Delphi 래퍼.
+  lumiemail.dll 고수준 Delphi 래퍼.
 
   사용 예 (SMTP 발송):
     var LMail := TEmail.Create;

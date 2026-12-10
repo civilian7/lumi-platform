@@ -2,7 +2,7 @@
 ///   배포 서버(sc-deploy) HTTP 클라이언트 — 서명 매니페스트 조회(ETag·304)와 blob 공급원(<c>IBlobSource</c>).
 /// </summary>
 /// <remarks>
-///   <c>FBUpdate</c>(엔진)는 HTTP 를 모르게 두고, 이 유닛이 sc_http.dll(<c>IRestClient</c>)로 잇는다.
+///   <c>FBUpdate</c>(엔진)는 HTTP 를 모르게 두고, 이 유닛이 lumihttp.dll(<c>IRestClient</c>)로 잇는다.
 ///   <list type="bullet">
 ///     <item><c>FetchManifest</c> — <c>GET /v1/manifest?channel=&amp;site=</c>. 앞서 받은 ETag 를 주면 바뀐 것이 없을 때 304 로
 ///       본문 없이 끝난다(아침 로그인 집중 때 대부분이 이 경로).</item>

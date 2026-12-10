@@ -642,7 +642,7 @@ begin
 
   { 메타데이터성 DISTINCT 는 메타 핸들 사용 — Primary 를 UI 쿼리용으로 보호.
     메타 핸들 접근은 메타데이터 조회(GetTables/GetColumns 등)와 동일하게
-    FMetaCS 로 직렬화해야 sc_sqlite3.dll 내부 stmt 공유 상태 corruption 을 막는다.
+    FMetaCS 로 직렬화해야 lumisqlite.dll 내부 stmt 공유 상태 corruption 을 막는다.
     :memory: 등에서 메타 핸들이 Primary 로 폴백할 때 UI 쿼리와의 경합도 같은 락으로 보호.
     핸들 스냅샷도 반드시 락 안에서 떠야 Close 가 락 안에서 worker 를 파괴/nil 화하는
     것과 경합하지 않는다 (TOCTOU 차단). MetaHandle 은 Worker 없으면 Primary 로 폴백. }

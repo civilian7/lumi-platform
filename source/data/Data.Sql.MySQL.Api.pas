@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   sc_mysql.dll import 선언. MySQL/MariaDB 래퍼 DLL.
+///   lumimysql.dll import 선언. MySQL/MariaDB 래퍼 DLL.
 /// </summary>
 unit Data.Sql.MySQL.Api;
 
@@ -8,7 +8,7 @@ unit Data.Sql.MySQL.Api;
 interface
 
 const
-  MySQLDll = 'sc_mysql.dll';
+  MySQLDll = 'lumimysql.dll';
 
   { Result codes }
   SCMY_OK      = 0;

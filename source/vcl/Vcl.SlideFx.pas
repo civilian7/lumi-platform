@@ -1,6 +1,6 @@
 ﻿unit Vcl.SlideFx;
 
-// sc_slidefx.dll 래퍼 — recorder slide_effects.c 재사용 전환 효과.
+// lumislidefx.dll 래퍼 — recorder slide_effects.c 재사용 전환 효과.
 // 모든 효과는 32-bit BGRA(top-down, stride=w*4) 버퍼에 in-place 동작. progress 0..100.
 
 interface
@@ -17,7 +17,7 @@ uses
 {$ENDREGION}
 
 const
-  SC_SLIDEFX_DLL = 'sc_slidefx.dll';
+  SC_SLIDEFX_DLL = 'lumislidefx.dll';
 
 /// <summary>전환 효과 개수(현재 30).</summary>
 function sc_slidefx_count: Integer; stdcall; external SC_SLIDEFX_DLL name 'sc_slidefx_count' delayed;

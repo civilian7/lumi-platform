@@ -3228,12 +3228,12 @@ type
     /// <param name="AApplyStyles">True이면 조건부 서식 색상·스타일을 인라인 style 속성으로 적용합니다.</param>
     procedure ExportToHtml(const AFileName: string; AApplyStyles: Boolean = True);
     /// <summary>
-    ///   보이는 컬럼만 XLSX 형식으로 파일에 내보냅니다. sc_xlsx.dll (delayed) 필요.
+    ///   보이는 컬럼만 XLSX 형식으로 파일에 내보냅니다. lumixlsx.dll (delayed) 필요.
     ///   숫자로 변환 가능한 셀은 숫자 셀로, 그 외는 문자열 셀로 기록합니다.
     /// </summary>
     /// <param name="AFileName">저장할 파일 경로</param>
     /// <param name="ASheetName">시트 이름 (기본값: Sheet1)</param>
-    /// <exception cref="Exception">sc_xlsx.dll 로드 실패 또는 워크북 생성 실패 시 발생</exception>
+    /// <exception cref="Exception">lumixlsx.dll 로드 실패 또는 워크북 생성 실패 시 발생</exception>
     procedure ExportToXlsx(const AFileName: string; const ASheetName: string = 'Sheet1');
     /// <summary>이 형식으로 내보낼 수 있는가(IExportTarget).</summary>
     function  CanExport(AFormat: TExportFormat): Boolean;

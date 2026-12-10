@@ -338,7 +338,7 @@ extern "C" {
 #ifdef _WIN32
 #include <windows.h>
 // MECAB_STATIC: 정적 라이브러리(libmecab_static.a)에 링크할 때 dllimport 대신 일반 extern 사용
-//   (sc_sqlite3.dll 통합 빌드용 — fts5_mecab.cpp 에서 정의)
+//   (lumisqlite.dll 통합 빌드용 — fts5_mecab.cpp 에서 정의)
 #  ifdef MECAB_STATIC
 #    define MECAB_DLL_EXTERN  extern
 #  elif defined(DLL_EXPORT)

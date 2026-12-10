@@ -9,7 +9,7 @@ uses
 
 type
   /// <summary>
-  ///   sc_xlreport.dll 반환 에러 코드
+  ///   lumixlreport.dll 반환 에러 코드
   /// </summary>
   TXLReportError = (
     xreSuccess            =  0,

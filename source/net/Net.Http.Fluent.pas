@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   sc_http.dll OO 래퍼. fluent 빌더 + 동기/비동기/스트림/WebSocket + 다운로드(진행률).
+///   lumihttp.dll OO 래퍼. fluent 빌더 + 동기/비동기/스트림/WebSocket + 다운로드(진행률).
 /// </summary>
 /// <remarks>
 ///   <c>[[Net.Http.Api]]</c> 의 opaque stdcall API 를 델파이 친화적 인터페이스로 감쌈.
@@ -11,11 +11,11 @@
 ///     <item><c>IHttpWebSocket</c> — WebSocket 연결</item>
 ///     <item><c>THttpHeaders</c> — 대소문자 무시 헤더 컨테이너</item>
 ///   </list>
-///   <para>인스턴스 격리: sc_http.dll 의 글로벌 옵션(UserAgent/Proxy/Timeout/Cookie/Options)을
+///   <para>인스턴스 격리: lumihttp.dll 의 글로벌 옵션(UserAgent/Proxy/Timeout/Cookie/Options)을
 ///   매 요청 직전 클라이언트별 값으로 재적용. 동일 프로세스에서 서로 다른 옵션의 클라이언트
 ///   동시 사용 가능(직렬화는 글로벌 lock 으로 보장).</para>
 ///   <para>비동기 콜백/스트림 콜백/WebSocket 콜백은 메인 VCL 스레드로 <c>TThread.Queue</c> 마샬링.</para>
-///   <para>주의: <b>이 유닛은 로드되는 순간 <c>System.IsMultiThread</c> 를 켠다.</b> sc_http.dll 의
+///   <para>주의: <b>이 유닛은 로드되는 순간 <c>System.IsMultiThread</c> 를 켠다.</b> lumihttp.dll 의
 ///   콜백은 <b>그 DLL 이 만든 워커 스레드</b>에서 오는데, 그 스레드는 <c>BeginThread</c> 를
 ///   거치지 않아 RTL 이 그 플래그를 세워 주지 않는다. 그런데 콜백 본문은 문자열·<c>TBytes</c>·
 ///   익명 메서드 캡처 레코드를 <b>델파이 힙에서</b> 할당하므로, 플래그가 꺼져 있으면 FastMM 이
@@ -107,7 +107,7 @@ type
   /// <remarks>
   ///   주의: <c>wsmBinary</c> 의 <c>ABytes</c> 는 <b>받은 바이트 그대로</b>다.
   ///   이진 페이로드를 UTF-8 로 디코드하면 0x80~0xFF 가 U+FFFD 로 무너진다
-  ///   (낡은 sc_http.dll 은 그렇게 올려 보낸다).
+  ///   (낡은 lumihttp.dll 은 그렇게 올려 보낸다).
   /// </remarks>
   THttpWSProc = reference to procedure(AMsgType: THttpWSMsgType; const AText: string; const ABytes: TBytes; const AError: string);
 
@@ -823,7 +823,7 @@ end;
 ///     직전 동일 옵션이면 set 함수 호출 생략(불필요한 syscall 회피).
 /// </summary>
 const
-  { sc_http.dll 의 타임아웃 기본값(sc_http.cpp: g_connectTimeout/g_sendTimeout/g_receiveTimeout).
+  { lumihttp.dll 의 타임아웃 기본값(lumihttp.cpp: g_connectTimeout/g_sendTimeout/g_receiveTimeout).
     DLL 타임아웃은 전역이라, 옵션값 0(미지정)일 때 SetTimeout 을 생략하면 직전 클라이언트의 값이
     남아 per-instance 격리가 깨진다. 0 을 이 기본값으로 매핑해 항상 적용한다.
     (주의: SCHTTP_SetTimeout(_, 0) 은 WinHTTP 에서 '무한 대기'이므로 0 을 그대로 넘기면 안 된다.) }
@@ -2383,7 +2383,7 @@ begin
     if (ALen > 0) and (AData <> nil) and (AUserData <> nil) then
       TStream(AUserData).WriteBuffer(AData^, ALen);
   except
-    // 스트림 쓰기 실패(디스크풀·EWriteError 등). Delphi 예외가 sc_http.dll C 스택을 관통하면 UB 이므로
+    // 스트림 쓰기 실패(디스크풀·EWriteError 등). Delphi 예외가 lumihttp.dll C 스택을 관통하면 UB 이므로
     // 경계에서 삼키고, non-zero 반환으로 DLL 에 전송 중단을 알린다.
     Result := 1;
   end;
@@ -2511,7 +2511,7 @@ begin
 
     { 주의: <b>전역 잠금은 전송 내내 쥐지 않는다</b>. 잠금이 지키는 것은 「이 클라이언트의
       옵션을 DLL 전역에 얹고 → DLL 이 그것을 스냅샷하기」까지다 — <c>SCHTTP_RequestSyncStream</c> 은 들어가자마자
-      제 뮤텍스 아래에서 옵션을 스냅샷하고(sc_http.cpp F2) 그 뒤로는 전역을 읽지 않는다. 그런데 이 함수는 큰
+      제 뮤텍스 아래에서 옵션을 스냅샷하고(lumihttp.cpp F2) 그 뒤로는 전역을 읽지 않는다. 그런데 이 함수는 큰
       내려받기(플러그인 40MB)에 쓰여, 끝날 때까지 잠금을 쥐면 그동안 <b>다른 모든 HTTP</b>(「URL 에서 열기」 등)가
       몇 분씩 멈춘다. 첫 청크가 오면(= 스냅샷이 끝났다) 콜백이 잠금을 놓는다. 청크가 하나도 오지 않은
       실패·빈 응답은 여기 finally 가 놓는다. }
@@ -3276,7 +3276,7 @@ end;
 {$ENDREGION}
 
 initialization
-  { 주의: sc_http.dll 의 콜백(WSCbEx·StreamCb·비동기·다운로드)은 <b>그 DLL 이 만든 워커
+  { 주의: lumihttp.dll 의 콜백(WSCbEx·StreamCb·비동기·다운로드)은 <b>그 DLL 이 만든 워커
     스레드</b>에서 온다. 그 스레드는 BeginThread/TThread 를 거치지 않으므로 RTL 이
     IsMultiThread 를 세워 주지 않는다 — 그런데 콜백 본문은 문자열·TBytes·익명 메서드
     캡처 레코드·TExternalThread(TThread.Queue 가 만든다)를 <b>델파이 힙에서</b> 할당한다.

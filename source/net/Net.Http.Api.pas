@@ -1,5 +1,5 @@
 /// <summary>
-///   sc_http.dll import — WinHTTP 기반 HTTP/SSE/WebSocket 클라이언트.
+///   lumihttp.dll import — WinHTTP 기반 HTTP/SSE/WebSocket 클라이언트.
 ///     raw stdcall API. OO 래퍼는 <c>[[Net.Http.Fluent]]</c>, REST 추상화는 <c>[[Net.Http.Rest]]</c>.
 /// </summary>
 unit Net.Http.Api;
@@ -13,10 +13,10 @@ interface
 
 
 const
-  { 주의: 모든 import 를 delayed 로 둔다 — 32비트 sc_http.dll 이 배포돼 있지 않아
+  { 주의: 모든 import 를 delayed 로 둔다 — 32비트 lumihttp.dll 이 배포돼 있지 않아
     로드타임 의존이면 FBNet.Client.bpl 이 32비트 IDE 에서 로드되지 않고,
     이것을 requires 하는 FBControls → FBControls.Design 까지 연쇄로 막힌다. }
-  SCHttpDll = 'sc_http.dll';
+  SCHttpDll = 'lumihttp.dll';
 
 {$REGION 'General HTTP'}
 

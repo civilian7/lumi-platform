@@ -17,7 +17,7 @@ uses
 {$ENDREGION}
 
 resourcestring
-  SScriptRuntimeCreateFailed = '자바스크립트 런타임을 만들지 못했습니다 (sc_quickjs.dll 확인)';
+  SScriptRuntimeCreateFailed = '자바스크립트 런타임을 만들지 못했습니다 (lumiquickjs.dll 확인)';
   SScriptContextCreateFailed = '자바스크립트 컨텍스트를 만들지 못했습니다';
   SScriptUnknownError = '스크립트 실행 중 알 수 없는 오류';
   SScriptNoShapeArray = '스크립트가 도형 배열을 돌려주지 않았습니다';
@@ -46,7 +46,7 @@ type
   ///     호스트에서 미리 해 두고 값만 넘기십시오.
   ///   </para>
   ///   <para>
-  ///     실행에는 <c>sc_quickjs.dll</c> 이 필요합니다.
+  ///     실행에는 <c>lumiquickjs.dll</c> 이 필요합니다.
   ///   </para>
   /// </remarks>
   TScriptPaintBox = class(TPaintBox)

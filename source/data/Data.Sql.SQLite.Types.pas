@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   sc_sqlite3 common types and records for Delphi wrapper
+///   lumisqlite common types and records for Delphi wrapper
 /// </summary>
 unit Data.Sql.SQLite.Types;
 

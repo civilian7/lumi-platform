@@ -174,7 +174,7 @@ var
   ///   여기서 반대로 물면 <b>순환</b>이다. 그래서 계약만 이쪽에 두고
   ///   <c>Vcl.ExceptionDialog.Html</c>(FBHtml)이 등록한다.
   ///   주의: <b>없어도 동작해야 한다.</b> 이건 <b>오류를 보여 주는 창</b>이라, 그리기 위해
-  ///   네이티브 DLL(<c>sc_html.dll</c>)이 반드시 있어야 한다면 정작 필요한 순간에 실패할
+  ///   네이티브 DLL(<c>lumihtml.dll</c>)이 반드시 있어야 한다면 정작 필요한 순간에 실패할
   ///   수 있다. 그래서 HTML 은 <b>더 나은 표시</b>일 뿐 필수가 아니다.
   /// </remarks>
   SCExceptionViewFactory: TExceptionViewFactory = nil;

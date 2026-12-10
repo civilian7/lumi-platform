@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   XLSX 파일 읽기 — <c>sc_xlsx.dll</c> 을 감싼 시트 단위 리더.
+///   XLSX 파일 읽기 — <c>lumixlsx.dll</c> 을 감싼 시트 단위 리더.
 /// </summary>
 /// <remarks>
 ///   내보내기(<c>Data.Export.Xlsx</c>)와 짝이다. 원시 stdcall 을 소비자가 직접 부르면
@@ -12,7 +12,7 @@
 ///   패키지에 새 의존을 물려야 한다. 두 소비자의 공통 조상이 FBCore 라 여기가 맞는 자리다.
 ///   <c>Data.Excel.Xlsx.Api</c>(외부 선언만)도 같은 이유로 FBCore 에 있다.</para>
 ///
-///   <para>주의: <b>이것을 쓰면 <c>sc_xlsx.dll</c> 이 배포에 필요하다.</b> 순수 델파이
+///   <para>주의: <b>이것을 쓰면 <c>lumixlsx.dll</c> 이 배포에 필요하다.</b> 순수 델파이
 ///   리더(<c>System.Zip</c>)로는 네이티브 의존이 없는 대신 <c>sheet1.xml</c> 만 읽게 되고
 ///   (파일 이름이라 <b>탭 순서와 다를 수 있다</b>) 병합을 모른다.</para>
 /// </remarks>
@@ -27,7 +27,7 @@ uses
 {$ENDREGION}
 
 resourcestring
-  SXlsxReadEngineLoadFailed = 'xlsx 엔진(sc_xlsx.dll) 로드 실패 — 배포 폴더를 확인하십시오';
+  SXlsxReadEngineLoadFailed = 'xlsx 엔진(lumixlsx.dll) 로드 실패 — 배포 폴더를 확인하십시오';
   SXlsxOpenFailed = 'xlsx 파일을 열지 못했습니다: %s';
   SXlsxOpenFailedReason = 'xlsx 파일을 열지 못했습니다: %s (%s)';
   SXlsxFileNotFound = 'xlsx 파일이 없습니다: %s';

@@ -5,7 +5,7 @@
 interface
 
 const
-  SCXLReportDll = 'sc_xlreport.dll';
+  SCXLReportDll = 'lumixlreport.dll';
 
 /// <summary>
 ///   JSON 문자열로 리포트 생성

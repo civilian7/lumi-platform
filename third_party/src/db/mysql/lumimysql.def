@@ -1,0 +1,60 @@
+LIBRARY lumimysql
+EXPORTS
+    ; Lifecycle
+    SCMY_Open
+    SCMY_Close
+    SCMY_GetErrorMessage
+    SCMY_GetErrorCode
+    SCMY_GetSqlState
+    SCMY_Ping
+    SCMY_ServerVersion
+
+    ; Query Execution
+    SCMY_Execute
+    SCMY_AffectedRows
+    SCMY_LastInsertId
+
+    ; Prepared Statement
+    SCMY_Prepare
+    SCMY_Step
+    SCMY_Finalize
+    SCMY_Reset
+
+    ; Column Info
+    SCMY_ColumnCount
+    SCMY_ColumnName
+    SCMY_ColumnType
+    SCMY_ColumnDeclType
+    SCMY_ColumnInt64
+    SCMY_ColumnDouble
+    SCMY_ColumnText
+    SCMY_ColumnBlob
+    SCMY_ColumnBytes
+    SCMY_ColumnIsNull
+
+    ; Parameter Binding
+    SCMY_BindParamCount
+    SCMY_BindInt64
+    SCMY_BindDouble
+    SCMY_BindText
+    SCMY_BindBlob
+    SCMY_BindNull
+
+    ; Transaction
+    SCMY_Begin
+    SCMY_Commit
+    SCMY_Rollback
+    SCMY_IsAutoCommit
+
+    ; Interrupt
+    SCMY_Kill
+
+    ; Metadata (JSON)
+    SCMY_GetTables
+    SCMY_GetColumns
+    SCMY_GetIndexes
+    SCMY_GetForeignKeys
+    SCMY_GetTriggers
+    SCMY_GetDBInfo
+    SCMY_GetTableSQL
+    SCMY_GetTableInfo

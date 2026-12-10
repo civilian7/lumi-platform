@@ -1,5 +1,5 @@
-# Builds the native database drivers (sc_sqlite3, sc_pgsql, sc_mysql, sc_oracle, sc_odbc) from the sources beside
-# this script, x64 Release, into out\dbdrivers\<name>, and copies each sc_<name>.dll and the client DLLs it needs at
+# Builds the native database drivers (lumisqlite, lumipgsql, lumimysql, lumioracle, lumiodbc) from the sources beside
+# this script, x64 Release, into out\dbdrivers\<name>, and copies each driver's DLL (lumi<name>.dll, SQLite's lumisqlite.dll) and the client DLLs it needs at
 # run time into third_party\win64 (build-studio.ps1 copies those into bin).
 #
 #   powershell -File third_party\src\db\build.ps1                    all five
@@ -114,10 +114,12 @@ foreach ($name in $Drivers) {
     if ($LASTEXITCODE -ne 0) { throw "${name}: cmake configure failed (exit $LASTEXITCODE)" }
 
     Write-Host "=== ${name}: build ===" -ForegroundColor Cyan
-    & $vs.CMake --build $out --config Release --target "sc_$name" -- /nologo /verbosity:minimal
+    # the folder is the library's (sqlite3), the target the platform's DLL name (lumisqlite)
+    $target = if ($name -eq 'sqlite3') { 'lumisqlite' } else { "lumi$name" }
+    & $vs.CMake --build $out --config Release --target $target -- /nologo /verbosity:minimal
     if ($LASTEXITCODE -ne 0) { throw "${name}: build failed (exit $LASTEXITCODE)" }
 
-    $dll = Join-Path $out "Release\sc_$name.dll"
+    $dll = Join-Path $out "Release\$target.dll"
     if (-not (Test-Path $dll)) { throw "${name}: the build reported success but $dll is missing" }
 
     $copies = @($dll) + @(Get-RuntimeDlls $name $libpqRoot)

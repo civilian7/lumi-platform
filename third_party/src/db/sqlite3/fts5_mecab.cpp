@@ -9,7 +9,7 @@
 **        CREATE VIRTUAL TABLE t USING fts5(x, tokenize = 'mecab dicdir=C:\path\mecab-ko-dic');
 **
 ** 사전(mecab-ko-dic)은 용량(약 330MB)이 커 DLL 에 포함하지 않고 외부 폴더로 배포한다.
-** dicdir 인자를 생략하면 sc_sqlite3.dll 과 같은 폴더의 'mecab-ko-dic' 하위 폴더를 찾는다.
+** dicdir 인자를 생략하면 lumisqlite.dll 과 같은 폴더의 'mecab-ko-dic' 하위 폴더를 찾는다.
 **
 ** ── 우아한 성능 저하(graceful degradation) ──
 ** 사전이 없으면 CREATE VIRTUAL TABLE 은 성공하되(런타임 오류 없음), 형태소 분석 대신
@@ -17,7 +17,7 @@
 ** 크래시하지 않는다. (사전 미배포 시 한국어 형태소 검색 품질만 저하)
 **
 ** mecab-ko 정적 라이브러리(libmecab.a, /MD)에 링크한다. DllMain 에서
-** sqlite3_auto_extension 으로 모든 연결에 자동 등록(sc_sqlite3.cpp).
+** sqlite3_auto_extension 으로 모든 연결에 자동 등록(lumisqlite.cpp).
 */
 
 #ifdef _WIN32
@@ -127,7 +127,7 @@ static void mecabEnsure(MecabTokenizer *p){
   }
 
   char *argv[5];
-  argv[0] = (char*)"sc_sqlite3";
+  argv[0] = (char*)"lumisqlite";
   argv[1] = (char*)"-d";
   argv[2] = zDic;
   argv[3] = (char*)"-r";

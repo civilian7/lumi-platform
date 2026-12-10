@@ -1936,7 +1936,7 @@ begin
         Result := Result + [FileName];
       end;
     { the modules it imports from bin, theirs after them; a native library a module names in its code
-      (loaded when needed, sc_http.dll) }
+      (loaded when needed, lumihttp.dll) }
     var Natives := TDirectory.GetFiles(Bin, '*.dll');
     { the program and the modules beside it (a package of its own folder imports from bin too), and the ones it
       loads while it runs }

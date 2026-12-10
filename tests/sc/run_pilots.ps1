@@ -4,7 +4,7 @@ param([string[]]$Only, [switch]$KeepOutput)
 # (one color) also fails - a pilot can pass its own checks while nothing is drawn. One line per
 # program and a summary; exit code 1 when any fails.
 $Root = Split-Path (Split-Path $PSScriptRoot)
-$shellDll = 'E:\SmartWorks\LIB\dll\sc_shell.dll'
+$shellDll = 'E:\SmartWorks\LIB\dll\lumishell.dll'
 Add-Type -AssemblyName System.Drawing
 Add-Type -Namespace PilotImports -Name Native -MemberDefinition @"
 [DllImport("kernel32", CharSet=CharSet.Unicode)] public static extern IntPtr LoadLibraryExW(string name, IntPtr file, uint flags);
@@ -62,7 +62,7 @@ foreach ($pilot in $pilots) {
     continue
   }
   # SC's shell library (not in third_party): into bin with the others, once
-  if ((Test-Path $shellDll) -and -not (Test-Path (Join-Path $Root 'bin\sc_shell.dll'))) { Copy-Item $shellDll (Join-Path $Root 'bin') }
+  if ((Test-Path $shellDll) -and -not (Test-Path (Join-Path $Root 'bin\lumishell.dll'))) { Copy-Item $shellDll (Join-Path $Root 'bin') }
   $bitmap = Join-Path $out 'screen.bmp'
   $gui = (Get-Content $pilot.FullName -Raw) -match '\{\$APPTYPE GUI\}'
   if ($gui) {

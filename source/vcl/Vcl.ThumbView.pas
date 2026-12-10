@@ -371,7 +371,7 @@ type
     /// <summary>모든 항목과 캐시를 비웁니다.</summary>
     procedure Clear;
     /// <summary>
-    ///   디렉토리를 스캔해 sc_image 지원 확장자(<see cref="SC_THUMB_EXTENSIONS"/>) 파일을
+    ///   디렉토리를 스캔해 lumiimage 지원 확장자(<see cref="SC_THUMB_EXTENSIONS"/>) 파일을
     ///   tsFile 항목으로 채웁니다. 경로가 없거나 접근 불가여도 예외 없이 빈 그리드로 둡니다.
     /// </summary>
     /// <param name="APath">스캔할 폴더 경로.</param>
@@ -556,7 +556,7 @@ type
   end;
 
 const
-  /// <summary>디렉토리 스캔·판별에 사용하는 sc_image 디코딩 확장자(소문자, 세미콜론 구분).</summary>
+  /// <summary>디렉토리 스캔·판별에 사용하는 lumiimage 디코딩 확장자(소문자, 세미콜론 구분).</summary>
   SC_THUMB_EXTENSIONS = 'jpg;jpeg;png;bmp;tga;gif;webp;tiff;tif;avif;svg';
 
   /// <summary>
@@ -734,7 +734,7 @@ begin
 end;
 
 { 디코드 요청을 처리해 결과 레코드를 만든다. 워커 스레드/메인 스레드 양쪽에서 안전
-  (sc_image 는 스레드-로컬 안전, D2D 를 건드리지 않는 순수 CPU 경로). }
+  (lumiimage 는 스레드-로컬 안전, D2D 를 건드리지 않는 순수 CPU 경로). }
 function SCExtractJpegThumbnail(const AJpeg: TBytes; out AThumb: TBytes): Boolean;
 
   { TIFF 는 바이트 순서가 파일마다 다르다(II=리틀, MM=빅). 한 곳에서 흡수한다. }

@@ -838,7 +838,7 @@ begin
 
   FInitialized := True;
 
-  { 주의: IsRuntimeInstalled 는 sc_webview.dll 이 없어도 예외 없이 False 를 돌려준다 —
+  { 주의: IsRuntimeInstalled 는 lumiwebview.dll 이 없어도 예외 없이 False 를 돌려준다 —
     따로 try..except 로 감쌀 필요가 없다. }
   if not TWebView.IsRuntimeInstalled then
   begin

@@ -1,0 +1,1440 @@
+/**
+ * lumioracle.cpp - Core implementation: lifecycle, query, bind, transaction, cancel
+ *
+ * OCI UTF-16 mode: all string I/O uses wchar_t* with OCI_UTF16ID.
+ * Dual connection: primary (metadata) + worker (user queries).
+ */
+#include "lumioracle.h"
+#include "lumioracle_internal.h"
+#include <cstdlib>
+#include <cstring>
+#include <cwchar>
+
+/* ---- Helper: create OCI handles for one connection ---- */
+static bool ConnectOne(OracleDB* ADB, const wchar_t* AConnStr,
+    const wchar_t* AUser, const wchar_t* APass, int AFlags,
+    OCIError** AOutErr, OCIServer** AOutSrv,
+    OCISvcCtx** AOutSvc, OCISession** AOutSes)
+{
+    sword LRC;
+
+    /* Allocate error handle */
+    LRC = OCIHandleAlloc(ADB->env, (void**)AOutErr, OCI_HTYPE_ERROR, 0, nullptr);
+    if (LRC != OCI_SUCCESS)
+    {
+        SetError(ADB, SCORA_NOMEM, L"OCIHandleAlloc(error) failed");
+        return false;
+    }
+
+    /* Allocate server handle */
+    LRC = OCIHandleAlloc(ADB->env, (void**)AOutSrv, OCI_HTYPE_SERVER, 0, nullptr);
+    if (LRC != OCI_SUCCESS)
+    {
+        SetError(ADB, SCORA_NOMEM, L"OCIHandleAlloc(server) failed");
+        return false;
+    }
+
+    /* Attach to server using Easy Connect string (UTF-16) */
+    ub4 LConnLen = (ub4)wcslen(AConnStr);
+    LRC = OCIServerAttach(*AOutSrv, *AOutErr,
+        (const OraText*)AConnStr, LConnLen * sizeof(wchar_t), OCI_DEFAULT);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        SetErrorFromOCI(ADB, *AOutErr);
+        return false;
+    }
+
+    /* Allocate service context */
+    LRC = OCIHandleAlloc(ADB->env, (void**)AOutSvc, OCI_HTYPE_SVCCTX, 0, nullptr);
+    if (LRC != OCI_SUCCESS)
+    {
+        SetError(ADB, SCORA_NOMEM, L"OCIHandleAlloc(svcctx) failed");
+        return false;
+    }
+
+    /* Set server on service context */
+    OCIAttrSet(*AOutSvc, OCI_HTYPE_SVCCTX, *AOutSrv, 0, OCI_ATTR_SERVER, *AOutErr);
+
+    /* Allocate session handle */
+    LRC = OCIHandleAlloc(ADB->env, (void**)AOutSes, OCI_HTYPE_SESSION, 0, nullptr);
+    if (LRC != OCI_SUCCESS)
+    {
+        SetError(ADB, SCORA_NOMEM, L"OCIHandleAlloc(session) failed");
+        return false;
+    }
+
+    /* Set username (UTF-16, byte length) */
+    ub4 LUserLen = (ub4)(wcslen(AUser) * sizeof(wchar_t));
+    OCIAttrSet(*AOutSes, OCI_HTYPE_SESSION, (void*)AUser, LUserLen,
+        OCI_ATTR_USERNAME, *AOutErr);
+
+    /* Set password (UTF-16, byte length) */
+    ub4 LPassLen = (ub4)(wcslen(APass) * sizeof(wchar_t));
+    OCIAttrSet(*AOutSes, OCI_HTYPE_SESSION, (void*)APass, LPassLen,
+        OCI_ATTR_PASSWORD, *AOutErr);
+
+    /* Begin session */
+    ub4 LCredt = OCI_CRED_RDBMS;
+    ub4 LMode = OCI_DEFAULT;
+    if (AFlags & SCORA_FLAG_SYSDBA)
+        LMode = OCI_SYSDBA;
+
+    LRC = OCISessionBegin(*AOutSvc, *AOutErr, *AOutSes, LCredt, LMode);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        SetErrorFromOCI(ADB, *AOutErr);
+        return false;
+    }
+
+    /* Set session on service context */
+    OCIAttrSet(*AOutSvc, OCI_HTYPE_SVCCTX, *AOutSes, 0, OCI_ATTR_SESSION, *AOutErr);
+
+    return true;
+}
+
+/* ---- Helper: disconnect one connection ---- */
+static void DisconnectOne(OracleDB* ADB,
+    OCIError* AErr, OCIServer* ASrv, OCISvcCtx* ASvc, OCISession* ASes)
+{
+    if (ASes && ASvc && AErr)
+        OCISessionEnd(ASvc, AErr, ASes, OCI_DEFAULT);
+    if (ASrv && AErr)
+        OCIServerDetach(ASrv, AErr, OCI_DEFAULT);
+    if (ASes) OCIHandleFree(ASes, OCI_HTYPE_SESSION);
+    if (ASvc) OCIHandleFree(ASvc, OCI_HTYPE_SVCCTX);
+    if (ASrv) OCIHandleFree(ASrv, OCI_HTYPE_SERVER);
+    if (AErr) OCIHandleFree(AErr, OCI_HTYPE_ERROR);
+}
+
+/* ---- Helper: get server version string ---- */
+static std::wstring GetServerVersion(OracleDB* ADB)
+{
+    wchar_t LBuf[512];
+    memset(LBuf, 0, sizeof(LBuf));
+    ub4 LVer = 0;
+    sword LRC = OCIServerVersion(ADB->svcPrimary, ADB->errPrimary,
+        (OraText*)LBuf, (ub4)sizeof(LBuf), OCI_HTYPE_SVCCTX);
+    if (LRC == OCI_SUCCESS || LRC == OCI_SUCCESS_WITH_INFO)
+        return std::wstring(LBuf);
+    return L"";
+}
+
+/* ---- Helper: extract major version ---- */
+static int ExtractMajorVersion(const std::wstring& AVersion)
+{
+    /* "Oracle Database 23c ... Version 23.0.0.0.0" — find first digit */
+    for (size_t i = 0; i < AVersion.size(); i++)
+    {
+        if (AVersion[i] >= L'0' && AVersion[i] <= L'9')
+        {
+            int LVal = 0;
+            while (i < AVersion.size() && AVersion[i] >= L'0' && AVersion[i] <= L'9')
+            {
+                LVal = LVal * 10 + (AVersion[i] - L'0');
+                i++;
+            }
+            return LVal;
+        }
+    }
+    return 0;
+}
+
+/* ---- Helper: simple query on a connection, returns text result ---- */
+static bool SimpleExec(OracleDB* ADB, OCISvcCtx* ASvc, OCIError* AErr,
+    const wchar_t* ASQL)
+{
+    OCIStmt* LStmt = nullptr;
+    sword LRC = OCIHandleAlloc(ADB->env, (void**)&LStmt, OCI_HTYPE_STMT, 0, nullptr);
+    if (LRC != OCI_SUCCESS) return false;
+
+    ub4 LSQLLen = (ub4)wcslen(ASQL);
+    LRC = OCIStmtPrepare(LStmt, AErr, (const OraText*)ASQL,
+        LSQLLen * sizeof(wchar_t), OCI_NTV_SYNTAX, OCI_DEFAULT);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        OCIHandleFree(LStmt, OCI_HTYPE_STMT);
+        return false;
+    }
+
+    LRC = OCIStmtExecute(ASvc, LStmt, AErr, 1, 0, nullptr, nullptr, OCI_DEFAULT);
+    bool LOk = (LRC == OCI_SUCCESS || LRC == OCI_SUCCESS_WITH_INFO);
+
+    OCIHandleFree(LStmt, OCI_HTYPE_STMT);
+    return LOk;
+}
+
+/* ================================================================ */
+/*                         Lifecycle                                 */
+/* ================================================================ */
+
+int __stdcall SCORA_Open(const wchar_t* AURI, HOracleDB* AOutDB)
+{
+    if (!AOutDB) return SCORA_MISUSE;
+    *AOutDB = nullptr;
+
+    if (!AURI || !*AURI) return SCORA_MISUSE;
+
+    /* Parse URI: oracle://user:password@host:port/service_name?sysdba=1 */
+    URIParams LP;
+    LP.port = 0;
+    if (!ParseURI(AURI, LP))
+        return SCORA_MISUSE;
+
+    if (LP.port <= 0) LP.port = 1521;
+
+    int LFlags = 0;
+    if (LP.options.count("sysdba") && LP.options["sysdba"] == "1")
+        LFlags |= SCORA_FLAG_SYSDBA;
+
+    /* Build Easy Connect string: host:port/service_name */
+    auto LConnUtf8 = LP.host + ":" + std::to_string(LP.port) + "/" + LP.database;
+    auto LConnW = Utf8ToWide(LConnUtf8.c_str());
+    auto LUserW = Utf8ToWide(LP.user.c_str());
+    auto LPassW = Utf8ToWide(LP.password.c_str());
+
+    /* NOTE: never memset — OracleDB contains std::wstring/SRWLOCK members that are
+       already value-initialized by NSDMI via `new OracleDB()`. A memset would
+       corrupt those non-trivial members (UB). */
+    auto* LDB = new OracleDB();
+    LDB->connectString = LConnW;
+    LDB->user = LUserW;
+    LDB->database = Utf8ToWide(LP.database.c_str());
+
+    /* Create OCI environment with UTF-16 */
+    sword LRC = OCIEnvNlsCreate(&LDB->env, OCI_THREADED | OCI_OBJECT,
+        nullptr, nullptr, nullptr, nullptr, 0, nullptr,
+        OCI_UTF16ID, OCI_UTF16ID);
+    if (LRC != OCI_SUCCESS || !LDB->env)
+    {
+        SetError(LDB, SCORA_ERROR, L"OCIEnvNlsCreate failed");
+        delete LDB;
+        return SCORA_ERROR;
+    }
+
+    /* Primary connection (metadata, UI thread) */
+    if (!ConnectOne(LDB, LConnW.c_str(), LUserW.c_str(), LPassW.c_str(), LFlags,
+        &LDB->errPrimary, &LDB->srvPrimary, &LDB->svcPrimary, &LDB->sesPrimary))
+    {
+        int LCode = LDB->lastErrorCode;
+        /* 부분 할당된 primary 핸들 역순 정리 (DisconnectOne 이 nil 을 허용). */
+        DisconnectOne(LDB, LDB->errPrimary, LDB->srvPrimary,
+            LDB->svcPrimary, LDB->sesPrimary);
+        OCIHandleFree(LDB->env, OCI_HTYPE_ENV);
+        delete LDB;
+        return LCode ? LCode : SCORA_ERROR;
+    }
+
+    /* Worker connection (queries, background thread).
+       주의: 기본은 primary 를 함께 쓴다(서버 세션 1개). 연결 풀은 항목마다 이 핸들을 하나씩 들고 있어,
+       둘씩 열면 풀 최대치의 두 배가 서버 세션 한도를 먼저 다 쓴다(부하 시험).
+       URI 의 dual=1 이면 따로 연다 — 긴 쿼리를 도는 동안 같은 핸들로 메타데이터를 조회하는 도구용. */
+    if (LP.options.count("dual") && LP.options["dual"] == "1")
+    {
+        if (!ConnectOne(LDB, LConnW.c_str(), LUserW.c_str(), LPassW.c_str(), LFlags,
+            &LDB->errWorker, &LDB->srvWorker, &LDB->svcWorker, &LDB->sesWorker))
+        {
+            int LCode = LDB->lastErrorCode;
+            /* worker 부분 할당분 + 정상 primary 를 역순 정리. */
+            DisconnectOne(LDB, LDB->errWorker, LDB->srvWorker,
+                LDB->svcWorker, LDB->sesWorker);
+            DisconnectOne(LDB, LDB->errPrimary, LDB->srvPrimary,
+                LDB->svcPrimary, LDB->sesPrimary);
+            OCIHandleFree(LDB->env, OCI_HTYPE_ENV);
+            delete LDB;
+            return LCode ? LCode : SCORA_ERROR;
+        }
+    }
+    else
+    {
+        LDB->errWorker = LDB->errPrimary;
+        LDB->srvWorker = LDB->srvPrimary;
+        LDB->svcWorker = LDB->svcPrimary;
+        LDB->sesWorker = LDB->sesPrimary;
+    }
+
+    /* Dedicated error handle for SCORA_Cancel (OCIBreak/OCIReset from the UI
+       thread must NOT share errWorker, which the worker uses concurrently). */
+    OCIHandleAlloc(LDB->env, (void**)&LDB->errCancel, OCI_HTYPE_ERROR, 0, nullptr);
+
+    /* Cache server version */
+    LDB->serverVersion = GetServerVersion(LDB);
+    LDB->majorVersion = ExtractMajorVersion(LDB->serverVersion);
+
+    /* Set DATE format for consistent output */
+    SimpleExec(LDB, LDB->svcPrimary, LDB->errPrimary,
+        L"ALTER SESSION SET NLS_DATE_FORMAT = 'YYYY-MM-DD HH24:MI:SS'");
+    SimpleExec(LDB, LDB->svcPrimary, LDB->errPrimary,
+        L"ALTER SESSION SET NLS_TIMESTAMP_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF'");
+    if (LDB->svcWorker != LDB->svcPrimary)
+    {
+        SimpleExec(LDB, LDB->svcWorker, LDB->errWorker,
+            L"ALTER SESSION SET NLS_DATE_FORMAT = 'YYYY-MM-DD HH24:MI:SS'");
+        SimpleExec(LDB, LDB->svcWorker, LDB->errWorker,
+            L"ALTER SESSION SET NLS_TIMESTAMP_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF'");
+    }
+
+    *AOutDB = static_cast<HOracleDB>(LDB);
+    return SCORA_OK;
+}
+
+int __stdcall SCORA_Close(HOracleDB ADB)
+{
+    if (!ADB) return SCORA_MISUSE;
+    auto* LDB = static_cast<OracleDB*>(ADB);
+
+    /* 주의: 기본(단일 연결)은 worker 핸들이 primary 와 같다 — 두 번 끊지 않는다. */
+    if (LDB->svcWorker != LDB->svcPrimary)
+        DisconnectOne(LDB, LDB->errWorker, LDB->srvWorker,
+            LDB->svcWorker, LDB->sesWorker);
+    DisconnectOne(LDB, LDB->errPrimary, LDB->srvPrimary,
+        LDB->svcPrimary, LDB->sesPrimary);
+
+    if (LDB->errCancel) OCIHandleFree(LDB->errCancel, OCI_HTYPE_ERROR);
+    if (LDB->env) OCIHandleFree(LDB->env, OCI_HTYPE_ENV);
+    delete LDB;
+    return SCORA_OK;
+}
+
+const wchar_t* __stdcall SCORA_GetErrorMessage(HOracleDB ADB)
+{
+    if (!ADB) return L"";
+    auto* LDB = static_cast<OracleDB*>(ADB);
+    /* 락 하에서 lastError 를 고정 버퍼로 복사해 반환한다. 이렇게 하면 이후
+       동시 SetError 가 lastError(std::wstring) 를 재할당해도 반환 포인터가
+       무효화되지 않는다. */
+    AcquireSRWLockExclusive(&LDB->stateLock);
+    size_t LLen = LDB->lastError.size();
+    const size_t LMax = (sizeof(LDB->lastErrorBuf) / sizeof(wchar_t)) - 1;
+    if (LLen > LMax)
+        LLen = LMax;
+    if (LLen > 0)
+        memcpy(LDB->lastErrorBuf, LDB->lastError.c_str(), LLen * sizeof(wchar_t));
+    LDB->lastErrorBuf[LLen] = 0;
+    ReleaseSRWLockExclusive(&LDB->stateLock);
+    return LDB->lastErrorBuf;
+}
+
+int __stdcall SCORA_GetErrorCode(HOracleDB ADB)
+{
+    if (!ADB) return 0;
+    return static_cast<OracleDB*>(ADB)->lastErrorCode;
+}
+
+int __stdcall SCORA_Ping(HOracleDB ADB)
+{
+    if (!ADB) return SCORA_MISUSE;
+    auto* LDB = static_cast<OracleDB*>(ADB);
+    sword LRC = OCIPing(LDB->svcPrimary, LDB->errPrimary, OCI_DEFAULT);
+    if (LRC != OCI_SUCCESS)
+    {
+        SetErrorFromOCI(LDB, LDB->errPrimary);
+        return SCORA_ERROR;
+    }
+    return SCORA_OK;
+}
+
+const wchar_t* __stdcall SCORA_ServerVersion(HOracleDB ADB)
+{
+    if (!ADB) return L"";
+    return static_cast<OracleDB*>(ADB)->serverVersion.c_str();
+}
+
+/* ================================================================ */
+/*                     Query Execution (simple)                      */
+/* ================================================================ */
+
+int __stdcall SCORA_Execute(HOracleDB ADB, const wchar_t* ASQL)
+{
+    if (!ADB || !ASQL) return SCORA_MISUSE;
+    auto* LDB = static_cast<OracleDB*>(ADB);
+
+    OCIStmt* LStmt = nullptr;
+    sword LRC = OCIHandleAlloc(LDB->env, (void**)&LStmt, OCI_HTYPE_STMT, 0, nullptr);
+    if (LRC != OCI_SUCCESS)
+    {
+        SetError(LDB, SCORA_NOMEM, L"OCIHandleAlloc(stmt) failed");
+        return SCORA_NOMEM;
+    }
+
+    ub4 LSQLLen = (ub4)wcslen(ASQL);
+    LRC = OCIStmtPrepare(LStmt, LDB->errWorker, (const OraText*)ASQL,
+        LSQLLen * sizeof(wchar_t), OCI_NTV_SYNTAX, OCI_DEFAULT);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        SetErrorFromOCI(LDB, LDB->errWorker);
+        OCIHandleFree(LStmt, OCI_HTYPE_STMT);
+        return SCORA_ERROR;
+    }
+
+    /* Determine statement type */
+    ub2 LStmtType = 0;
+    OCIAttrGet(LStmt, OCI_HTYPE_STMT, &LStmtType, nullptr,
+        OCI_ATTR_STMT_TYPE, LDB->errWorker);
+
+    /* Execute: iters=1 for non-SELECT, 0 for SELECT */
+    ub4 LIters = (LStmtType == OCI_STMT_SELECT) ? 0 : 1;
+    ub4 LExecMode = LDB->autoCommit ? OCI_COMMIT_ON_SUCCESS : OCI_DEFAULT;
+    if (LStmtType == OCI_STMT_SELECT)
+        LExecMode = OCI_DEFAULT;
+
+    LRC = OCIStmtExecute(LDB->svcWorker, LStmt, LDB->errWorker,
+        LIters, 0, nullptr, nullptr, LExecMode);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        SetErrorFromOCI(LDB, LDB->errWorker);
+        OCIHandleFree(LStmt, OCI_HTYPE_STMT);
+        return SCORA_ERROR;
+    }
+
+    /* Get affected rows */
+    ub4 LRowCount = 0;
+    OCIAttrGet(LStmt, OCI_HTYPE_STMT, &LRowCount, nullptr,
+        OCI_ATTR_ROW_COUNT, LDB->errWorker);
+
+    AcquireSRWLockExclusive(&LDB->stateLock);
+    LDB->lastAffectedRows = (int64_t)LRowCount;
+    LDB->lastErrorCode = 0;
+    LDB->lastError.clear();
+    ReleaseSRWLockExclusive(&LDB->stateLock);
+
+    OCIHandleFree(LStmt, OCI_HTYPE_STMT);
+    return SCORA_OK;
+}
+
+int64_t __stdcall SCORA_AffectedRows(HOracleDB ADB)
+{
+    if (!ADB) return 0;
+    auto* LDB = static_cast<OracleDB*>(ADB);
+    AcquireSRWLockShared(&LDB->stateLock);
+    int64_t LRows = LDB->lastAffectedRows;
+    ReleaseSRWLockShared(&LDB->stateLock);
+    return LRows;
+}
+
+/* ================================================================ */
+/*                      Prepared Statement                           */
+/* ================================================================ */
+
+static void FreeStmtBuffers(OracleStmt* AStmt)
+{
+    if (AStmt->defines)
+    {
+        for (int i = 0; i < AStmt->colCount; i++)
+        {
+            if (AStmt->defines[i].isLob && AStmt->defines[i].lobLocator)
+                OCIDescriptorFree(AStmt->defines[i].lobLocator, OCI_DTYPE_LOB);
+            else
+                delete[] AStmt->defines[i].buffer;
+        }
+        delete[] AStmt->defines;
+        AStmt->defines = nullptr;
+    }
+    delete[] AStmt->colNames;    AStmt->colNames = nullptr;
+    delete[] AStmt->colDeclTypes; AStmt->colDeclTypes = nullptr;
+    delete[] AStmt->rowTexts;    AStmt->rowTexts = nullptr;
+}
+
+/* Map OCI data type to SCORA column type constant */
+static int MapOCIType(ub2 AOCIType)
+{
+    switch (AOCIType)
+    {
+    case SQLT_INT:
+    case SQLT_NUM:
+        return SCORA_INTEGER;
+    case SQLT_FLT:
+    case SQLT_BFLOAT:
+    case SQLT_BDOUBLE:
+    case SQLT_IBFLOAT:
+    case SQLT_IBDOUBLE:
+        return SCORA_FLOAT;
+    case SQLT_DAT:
+    case SQLT_DATE:
+        return SCORA_DATE;
+    case SQLT_TIMESTAMP:
+    case SQLT_TIMESTAMP_TZ:
+    case SQLT_TIMESTAMP_LTZ:
+        return SCORA_DATETIME;
+    case SQLT_BLOB:
+    case SQLT_BIN:
+    case SQLT_LBI:
+        return SCORA_BLOB;
+    case SQLT_CLOB:
+        return SCORA_CLOB;
+    default:
+        return SCORA_TEXT;
+    }
+}
+
+/* Map OCI type to declaration type string */
+static std::wstring MapDeclType(ub2 AOCIType, ub2 AScale, ub2 APrecision)
+{
+    switch (AOCIType)
+    {
+    case SQLT_NUM:
+        if (AScale == 0 && APrecision > 0)
+            return L"NUMBER(" + std::to_wstring(APrecision) + L")";
+        if (AScale > 0)
+            return L"NUMBER(" + std::to_wstring(APrecision) + L"," + std::to_wstring(AScale) + L")";
+        return L"NUMBER";
+    case SQLT_INT: return L"INTEGER";
+    case SQLT_FLT:
+    case SQLT_BFLOAT:
+    case SQLT_IBFLOAT: return L"BINARY_FLOAT";
+    case SQLT_BDOUBLE:
+    case SQLT_IBDOUBLE: return L"BINARY_DOUBLE";
+    case SQLT_CHR: return L"VARCHAR2";
+    case SQLT_AFC: return L"CHAR";
+    case SQLT_DAT:
+    case SQLT_DATE: return L"DATE";
+    case SQLT_TIMESTAMP: return L"TIMESTAMP";
+    case SQLT_TIMESTAMP_TZ: return L"TIMESTAMP WITH TIME ZONE";
+    case SQLT_TIMESTAMP_LTZ: return L"TIMESTAMP WITH LOCAL TIME ZONE";
+    case SQLT_BLOB: return L"BLOB";
+    case SQLT_CLOB: return L"CLOB";
+    case SQLT_BIN:
+    case SQLT_LBI: return L"RAW";
+    case SQLT_LNG: return L"LONG";
+    case SQLT_RDD: return L"ROWID";
+    default: return L"VARCHAR2";
+    }
+}
+
+/* Describe the SELECT column list and set up defines. Called once, from
+   EnsureExecuted, AFTER the deferred OCIStmtExecute(iters=0) so the row
+   description is available. */
+static int SetupSelectDefines(OracleStmt* ASt)
+{
+    auto* LDB = ASt->db;
+    OCIStmt* LStmt = ASt->stmt;
+
+    /* Get column count */
+    ub4 LColCount = 0;
+    OCIAttrGet(LStmt, OCI_HTYPE_STMT, &LColCount, nullptr,
+        OCI_ATTR_PARAM_COUNT, LDB->errWorker);
+    ASt->colCount = (int)LColCount;
+
+    if (ASt->colCount <= 0)
+        return SCORA_OK;
+
+    ASt->colNames = new std::wstring[ASt->colCount];
+    ASt->colDeclTypes = new std::wstring[ASt->colCount];
+    ASt->rowTexts = new std::wstring[ASt->colCount];
+    /* NOTE: new OraColDef[n] value-initializes each element via NSDMI — never
+       memset (the struct contains std::vector). */
+    ASt->defines = new OraColDef[ASt->colCount];
+
+    for (int i = 0; i < ASt->colCount; i++)
+    {
+        /* Get column parameter descriptor */
+        OCIParam* LParam = nullptr;
+        OCIParamGet(LStmt, OCI_HTYPE_STMT, LDB->errWorker,
+            (void**)&LParam, (ub4)(i + 1));
+
+        /* Column name (UTF-16) */
+        wchar_t* LNamePtr = nullptr;
+        ub4 LNameLen = 0;
+        OCIAttrGet(LParam, OCI_DTYPE_PARAM, &LNamePtr, &LNameLen,
+            OCI_ATTR_NAME, LDB->errWorker);
+        /* LNameLen is in bytes for UTF-16 env */
+        if (LNamePtr && LNameLen > 0)
+            ASt->colNames[i].assign(LNamePtr, LNameLen / sizeof(wchar_t));
+
+        /* Data type */
+        ub2 LOCIType = 0;
+        OCIAttrGet(LParam, OCI_DTYPE_PARAM, &LOCIType, nullptr,
+            OCI_ATTR_DATA_TYPE, LDB->errWorker);
+
+        /* Precision and scale */
+        ub2 LPrecision = 0;
+        sb1 LScale = 0;
+        OCIAttrGet(LParam, OCI_DTYPE_PARAM, &LPrecision, nullptr,
+            OCI_ATTR_PRECISION, LDB->errWorker);
+        OCIAttrGet(LParam, OCI_DTYPE_PARAM, &LScale, nullptr,
+            OCI_ATTR_SCALE, LDB->errWorker);
+
+        /* Charset form — distinguishes NCLOB (SQLCS_NCHAR) from CLOB. */
+        ub1 LCsForm = SQLCS_IMPLICIT;
+        OCIAttrGet(LParam, OCI_DTYPE_PARAM, &LCsForm, nullptr,
+            OCI_ATTR_CHARSET_FORM, LDB->errWorker);
+
+        ASt->defines[i].ociType = LOCIType;
+        ASt->defines[i].csForm = LCsForm;
+        ASt->colDeclTypes[i] = MapDeclType(LOCIType, (ub2)LScale, LPrecision);
+        if (LOCIType == SQLT_CLOB && LCsForm == SQLCS_NCHAR)
+            ASt->colDeclTypes[i] = L"NCLOB";
+
+        if (LOCIType == SQLT_BLOB || LOCIType == SQLT_CLOB)
+        {
+            /* LOB: define via a locator. Actual bytes are read on demand
+               (SCORA_ColumnBlob → lobCache, or SCORA_ReadLob). */
+            ASt->defines[i].isLob = true;
+            OCIDescriptorAlloc(LDB->env,
+                (void**)&ASt->defines[i].lobLocator, OCI_DTYPE_LOB, 0, nullptr);
+
+            OCIDefineByPos(LStmt, &ASt->defines[i].define,
+                LDB->errWorker, (ub4)(i + 1),
+                &ASt->defines[i].lobLocator, (sb4)sizeof(OCILobLocator*),
+                (LOCIType == SQLT_BLOB) ? SQLT_BLOB : SQLT_CLOB,
+                &ASt->defines[i].indicator, nullptr, nullptr, OCI_DEFAULT);
+        }
+        else if (LOCIType == SQLT_BIN || LOCIType == SQLT_LBI)
+        {
+            /* RAW / LONG RAW: fetch as raw bytes (NOT text). This is also the
+               shape DBMS_LOB.SUBSTR(blob,...) returns, so SCORA_ColumnBlob can
+               hand the bytes straight to the caller. */
+            ASt->defines[i].isBinary = true;
+            int LBufChars = ORA_COL_BUF_SIZE;
+            ASt->defines[i].buffer = new wchar_t[LBufChars];
+            ASt->defines[i].bufSize = LBufChars * (int)sizeof(wchar_t);
+
+            OCIDefineByPos(LStmt, &ASt->defines[i].define,
+                LDB->errWorker, (ub4)(i + 1),
+                ASt->defines[i].buffer, (sb4)ASt->defines[i].bufSize,
+                SQLT_BIN, &ASt->defines[i].indicator,
+                &ASt->defines[i].retLen, &ASt->defines[i].retCode,
+                OCI_DEFAULT);
+        }
+        else
+        {
+            /* Non-LOB scalar: fetch as string (UTF-16) */
+            int LBufChars = ORA_COL_BUF_SIZE;
+            ASt->defines[i].buffer = new wchar_t[LBufChars];
+            ASt->defines[i].bufSize = LBufChars * (int)sizeof(wchar_t);
+
+            OCIDefineByPos(LStmt, &ASt->defines[i].define,
+                LDB->errWorker, (ub4)(i + 1),
+                ASt->defines[i].buffer, (sb4)ASt->defines[i].bufSize,
+                SQLT_STR, &ASt->defines[i].indicator,
+                &ASt->defines[i].retLen, &ASt->defines[i].retCode,
+                OCI_DEFAULT);
+        }
+
+        OCIDescriptorFree(LParam, OCI_DTYPE_PARAM);
+    }
+
+    return SCORA_OK;
+}
+
+/* Deferred execute: run the real OCIStmtExecute exactly once, AFTER all binds
+   are registered. This is the fix for parameterized SQL (ORA-01008): the old
+   code executed at Prepare time, before Bind*, so bind buffers were absent.
+   For SELECT: iters=0 (describe) then set up defines. For DML: iters=1, capture
+   affected rows, commit if autocommit. Idempotent — the cached result is reused
+   on later calls. */
+static int EnsureExecuted(OracleStmt* ASt)
+{
+    if (ASt->executed)
+        return ASt->execError ? SCORA_ERROR : SCORA_OK;
+
+    ASt->executed = true;  /* 한 번만 시도 — 실패해도 재실행하지 않는다. */
+
+    auto* LDB = ASt->db;
+    OCIStmt* LStmt = ASt->stmt;
+
+    ub4 LIters = (ASt->stmtType == OCI_STMT_SELECT) ? 0 : 1;
+    ub4 LExecMode = OCI_DEFAULT;
+    if (ASt->stmtType != OCI_STMT_SELECT && LDB->autoCommit)
+        LExecMode = OCI_COMMIT_ON_SUCCESS;
+
+    sword LRC = OCIStmtExecute(LDB->svcWorker, LStmt, LDB->errWorker,
+        LIters, 0, nullptr, nullptr, LExecMode);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        SetErrorFromOCI(LDB, LDB->errWorker);
+        ASt->execError = true;
+        return SCORA_ERROR;
+    }
+
+    if (ASt->stmtType != OCI_STMT_SELECT)
+    {
+        ub4 LRowCount = 0;
+        OCIAttrGet(LStmt, OCI_HTYPE_STMT, &LRowCount, nullptr,
+            OCI_ATTR_ROW_COUNT, LDB->errWorker);
+        AcquireSRWLockExclusive(&LDB->stateLock);
+        LDB->lastAffectedRows = (int64_t)LRowCount;
+        ReleaseSRWLockExclusive(&LDB->stateLock);
+        return SCORA_OK;
+    }
+
+    int LSetup = SetupSelectDefines(ASt);
+    if (LSetup != SCORA_OK)
+        ASt->execError = true;
+    return LSetup;
+}
+
+int __stdcall SCORA_Prepare(HOracleDB ADB, const wchar_t* ASQL, HOracleStmt* AOutStmt)
+{
+    if (!ADB || !ASQL || !AOutStmt) return SCORA_MISUSE;
+    *AOutStmt = nullptr;
+
+    auto* LDB = static_cast<OracleDB*>(ADB);
+
+    /* Allocate statement handle */
+    OCIStmt* LStmt = nullptr;
+    sword LRC = OCIHandleAlloc(LDB->env, (void**)&LStmt, OCI_HTYPE_STMT, 0, nullptr);
+    if (LRC != OCI_SUCCESS)
+    {
+        SetError(LDB, SCORA_NOMEM, L"OCIHandleAlloc(stmt) failed");
+        return SCORA_NOMEM;
+    }
+
+    /* Prepare (UTF-16: length in bytes) */
+    ub4 LSQLLen = (ub4)wcslen(ASQL);
+    LRC = OCIStmtPrepare(LStmt, LDB->errWorker, (const OraText*)ASQL,
+        LSQLLen * sizeof(wchar_t), OCI_NTV_SYNTAX, OCI_DEFAULT);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        SetErrorFromOCI(LDB, LDB->errWorker);
+        OCIHandleFree(LStmt, OCI_HTYPE_STMT);
+        return SCORA_ERROR;
+    }
+
+    /* NOTE: never memset — OracleStmt contains std::wstring pointers and a
+       std::vector, already value-initialized by NSDMI via `new OracleStmt()`. */
+    auto* LSt = new OracleStmt();
+    LSt->stmt = LStmt;
+    LSt->db = LDB;
+
+    /* Get statement type */
+    OCIAttrGet(LStmt, OCI_HTYPE_STMT, &LSt->stmtType, nullptr,
+        OCI_ATTR_STMT_TYPE, LDB->errWorker);
+
+    /* Get bind parameter count */
+    ub4 LBindCount = 0;
+    OCIAttrGet(LStmt, OCI_HTYPE_STMT, &LBindCount, nullptr,
+        OCI_ATTR_BIND_COUNT, LDB->errWorker);
+    LSt->bindCount = (int)LBindCount;
+
+    if (LSt->bindCount > 0)
+    {
+        /* Parameterized: defer the execute until Bind* has registered its
+           buffers (first ColumnCount/Step via EnsureExecuted). Executing now —
+           as the old code did — bound nothing, so parameter markers raised
+           ORA-01008. Pre-size the bind vector to the exact count so later Bind*
+           calls do NOT reallocate it; a reallocation would move each BindParam
+           and invalidate the textVal.c_str()/blobVal.data()/&indicator pointers
+           already handed to OCIBindByPos (which OCI reads only at execute). */
+        LSt->binds.resize(LSt->bindCount);
+
+        /* OUT 슬롯도 동일한 상한(bindCount = 전체 placeholder 수)으로 미리 예약.
+           OUT 슬롯 수는 IN+OUT 합계인 bindCount 를 절대 넘지 않으므로, 이후
+           RegisterOutBind 의 emplace_back 이 이 용량을 넘어 재할당되는 일은
+           없다 — 재할당이 일어나면 각 OutParam 의 인라인 스칼라 멤버
+           (indicator/retLen) 주소가 이동해, 이미 OCIBindByPos 에 넘긴 포인터가
+           dangling 되어 실행 시 힙 손상을 일으킨다. */
+        LSt->outs.reserve(LSt->bindCount);
+    }
+    else
+    {
+        /* No binds: execute immediately so column metadata is available right
+           after Prepare AND so a failing statement is reported by SCORA_Prepare
+           itself — the Delphi ROWID-injection fallback keys off that. */
+        int LEx = EnsureExecuted(LSt);
+        if (LEx != SCORA_OK)
+        {
+            /* EnsureExecuted already set the error. Nothing was allocated on the
+               failure path (defines/colNames stay null), so a plain delete is
+               safe. */
+            OCIHandleFree(LStmt, OCI_HTYPE_STMT);
+            delete LSt;
+            return SCORA_ERROR;
+        }
+    }
+
+    *AOutStmt = static_cast<HOracleStmt>(LSt);
+    return SCORA_OK;
+}
+
+int __stdcall SCORA_Step(HOracleStmt AStmt)
+{
+    if (!AStmt) return SCORA_MISUSE;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+    LSt->rowFetched = false;
+
+    /* Run the deferred execute (after any Bind*) on first Step. */
+    int LEx = EnsureExecuted(LSt);
+    if (LEx != SCORA_OK)
+        return LEx;
+
+    if (LSt->stmtType != OCI_STMT_SELECT || LSt->colCount == 0)
+        return SCORA_DONE;
+
+    sword LRC = OCIStmtFetch2(LSt->stmt, LSt->db->errWorker,
+        1, OCI_FETCH_NEXT, 0, OCI_DEFAULT);
+
+    if (LRC == OCI_SUCCESS || LRC == OCI_SUCCESS_WITH_INFO)
+    {
+        /* Convert fetched data to wstring cache */
+        for (int i = 0; i < LSt->colCount; i++)
+        {
+            /* Reset this row's LOB cache resolution — SCORA_ColumnBlob re-reads. */
+            LSt->defines[i].lobRead = false;
+            LSt->defines[i].lobCacheLen = 0;
+            LSt->defines[i].lobTotalBytes = 0;
+
+            if (LSt->defines[i].indicator == -1)
+            {
+                /* NULL */
+                LSt->rowTexts[i].clear();
+            }
+            else if (LSt->defines[i].isLob)
+            {
+                /* LOB: placeholder text; bytes read via SCORA_ColumnBlob/ReadLob */
+                if (LSt->defines[i].ociType == SQLT_BLOB)
+                    LSt->rowTexts[i] = L"(BLOB)";
+                else
+                    LSt->rowTexts[i] = L"(CLOB)";
+            }
+            else if (LSt->defines[i].isBinary)
+            {
+                /* RAW bytes: placeholder text; bytes via SCORA_ColumnBlob. */
+                LSt->rowTexts[i] = L"(RAW)";
+            }
+            else
+            {
+                /* String buffer (UTF-16, null-terminated by SQLT_STR) */
+                LSt->rowTexts[i] = LSt->defines[i].buffer;
+            }
+        }
+        LSt->rowFetched = true;
+        return SCORA_ROW;
+    }
+
+    if (LRC == OCI_NO_DATA)
+        return SCORA_DONE;
+
+    SetErrorFromOCI(LSt->db, LSt->db->errWorker);
+    return SCORA_ERROR;
+}
+
+int __stdcall SCORA_Finalize(HOracleStmt AStmt)
+{
+    if (!AStmt) return SCORA_MISUSE;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+
+    if (LSt->stmt)
+        OCIHandleFree(LSt->stmt, OCI_HTYPE_STMT);
+
+    FreeStmtBuffers(LSt);
+    delete LSt;
+    return SCORA_OK;
+}
+
+int __stdcall SCORA_Reset(HOracleStmt AStmt)
+{
+    if (!AStmt) return SCORA_MISUSE;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+    LSt->rowFetched = false;
+    LSt->binds.clear();
+    LSt->outs.clear();   /* OUT 슬롯도 초기화 */
+    /* OCI does not have a direct "reset" — finalize + re-prepare is standard.
+       For simplicity, we just clear local state. */
+    return SCORA_OK;
+}
+
+/* ================================================================ */
+/*                         Column Info                               */
+/* ================================================================ */
+
+int __stdcall SCORA_ColumnCount(HOracleStmt AStmt)
+{
+    if (!AStmt) return 0;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+    /* Consumers read ColumnCount right after Prepare (before Step). Trigger the
+       deferred execute/describe here — binds, if any, were already registered. */
+    EnsureExecuted(LSt);
+    return LSt->colCount;
+}
+
+const wchar_t* __stdcall SCORA_ColumnName(HOracleStmt AStmt, int ACol)
+{
+    if (!AStmt) return L"";
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+    EnsureExecuted(LSt);
+    if (ACol < 0 || ACol >= LSt->colCount) return L"";
+    return LSt->colNames[ACol].c_str();
+}
+
+int __stdcall SCORA_ColumnType(HOracleStmt AStmt, int ACol)
+{
+    if (!AStmt) return SCORA_NULL;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return SCORA_NULL;
+    if (LSt->defines[ACol].indicator == -1) return SCORA_NULL;
+    return MapOCIType(LSt->defines[ACol].ociType);
+}
+
+const wchar_t* __stdcall SCORA_ColumnDeclType(HOracleStmt AStmt, int ACol)
+{
+    if (!AStmt) return L"";
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+    EnsureExecuted(LSt);
+    if (ACol < 0 || ACol >= LSt->colCount) return L"";
+    return LSt->colDeclTypes[ACol].c_str();
+}
+
+int64_t __stdcall SCORA_ColumnInt64(HOracleStmt AStmt, int ACol)
+{
+    if (!AStmt) return 0;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return 0;
+    if (LSt->defines[ACol].indicator == -1) return 0;
+    return _wtoi64(LSt->rowTexts[ACol].c_str());
+}
+
+double __stdcall SCORA_ColumnDouble(HOracleStmt AStmt, int ACol)
+{
+    if (!AStmt) return 0.0;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return 0.0;
+    if (LSt->defines[ACol].indicator == -1) return 0.0;
+    return _wtof(LSt->rowTexts[ACol].c_str());
+}
+
+const wchar_t* __stdcall SCORA_ColumnText(HOracleStmt AStmt, int ACol)
+{
+    if (!AStmt) return nullptr;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return nullptr;
+    if (LSt->defines[ACol].indicator == -1) return nullptr;
+    return LSt->rowTexts[ACol].c_str();
+}
+
+/* Resolve a LOB column's true byte length and, for LOBs up to ORA_LOB_EAGER_CAP,
+   read the whole content into lobCache. Idempotent per fetched row (guarded by
+   lobRead, which SCORA_Step clears on each row). */
+static void EnsureLobCached(OraColDef& ADef, OracleDB* ADB)
+{
+    if (!ADef.isLob || ADef.lobRead)
+        return;
+    ADef.lobRead = true;
+    ADef.lobCacheLen = 0;
+    ADef.lobTotalBytes = 0;
+    if (ADef.indicator == -1 || !ADef.lobLocator)
+        return;
+
+    /* BLOB length is in bytes; CLOB length is in characters. */
+    oraub8 LLobLen = 0;
+    sword LRC = OCILobGetLength2(ADB->svcWorker, ADB->errWorker,
+        ADef.lobLocator, &LLobLen);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        SetErrorFromOCI(ADB, ADB->errWorker);
+        return;
+    }
+    if (LLobLen == 0)
+        return;
+
+    bool LIsChar = (ADef.ociType == SQLT_CLOB);
+    int64_t LTotalBytes = LIsChar
+        ? (int64_t)LLobLen * (int64_t)sizeof(wchar_t)  /* CLOB chars → UTF-16 bytes */
+        : (int64_t)LLobLen;
+    ADef.lobTotalBytes = (LTotalBytes > 0x7FFFFFFF) ? 0x7FFFFFFF : (int)LTotalBytes;
+
+    /* Only eagerly cache LOBs within the cap. Larger LOBs are served lazily by
+       the Delphi ReadBlobChunk (DBMS_LOB.SUBSTR) path; we still hand back a valid
+       non-null pointer (via a 1-byte cache) so the caller registers metadata. */
+    if (LTotalBytes > ORA_LOB_EAGER_CAP)
+    {
+        ADef.lobCache.resize(1);
+        ADef.lobCacheLen = 0;
+        return;
+    }
+
+    ADef.lobCache.resize((size_t)LTotalBytes);
+    ub1 LCsForm = LIsChar ? ADef.csForm : (ub1)SQLCS_IMPLICIT;
+    ub2 LCsId = LIsChar ? (ub2)OCI_UTF16ID : (ub2)0;
+    oraub8 LByteAmt = LIsChar ? 0 : (oraub8)LLobLen;
+    oraub8 LCharAmt = LIsChar ? (oraub8)LLobLen : 0;
+
+    LRC = OCILobRead2(ADB->svcWorker, ADB->errWorker, ADef.lobLocator,
+        &LByteAmt, &LCharAmt, 1,
+        ADef.lobCache.data(), (oraub8)LTotalBytes,
+        OCI_ONE_PIECE, nullptr, nullptr, LCsId, LCsForm);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        SetErrorFromOCI(ADB, ADB->errWorker);
+        ADef.lobCacheLen = 0;
+        return;
+    }
+
+    ADef.lobCacheLen = LIsChar ? (int)(LCharAmt * sizeof(wchar_t)) : (int)LByteAmt;
+}
+
+const void* __stdcall SCORA_ColumnBlob(HOracleStmt AStmt, int ACol)
+{
+    if (!AStmt) return nullptr;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return nullptr;
+    auto& LDef = LSt->defines[ACol];
+    if (LDef.indicator == -1) return nullptr;
+
+    /* RAW / LONG RAW: bytes were fetched inline. */
+    if (LDef.isBinary)
+        return LDef.buffer;
+
+    /* LOB: read into the stmt-owned cache and return a real data pointer (the
+       locator itself is never handed to the caller). */
+    if (LDef.isLob)
+    {
+        EnsureLobCached(LDef, LSt->db);
+        if (LDef.lobTotalBytes <= 0)
+            return nullptr;
+        return LDef.lobCache.empty() ? nullptr : LDef.lobCache.data();
+    }
+    return nullptr;
+}
+
+int __stdcall SCORA_ColumnBytes(HOracleStmt AStmt, int ACol)
+{
+    if (!AStmt) return 0;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return 0;
+    auto& LDef = LSt->defines[ACol];
+    if (LDef.indicator == -1) return 0;
+
+    /* RAW / LONG RAW: actual bytes fetched. */
+    if (LDef.isBinary)
+        return (int)LDef.retLen;
+
+    /* LOB: true byte length (may exceed the eagerly cached bytes). */
+    if (LDef.isLob)
+    {
+        EnsureLobCached(LDef, LSt->db);
+        return LDef.lobTotalBytes;
+    }
+    return (int)LDef.retLen;
+}
+
+int __stdcall SCORA_ColumnIsNull(HOracleStmt AStmt, int ACol)
+{
+    if (!AStmt) return 1;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+    if (!LSt->rowFetched || ACol < 0 || ACol >= LSt->colCount) return 1;
+    return (LSt->defines[ACol].indicator == -1) ? 1 : 0;
+}
+
+/* ================================================================ */
+/*                      Parameter Binding                            */
+/* ================================================================ */
+
+int __stdcall SCORA_BindParamCount(HOracleStmt AStmt)
+{
+    if (!AStmt) return 0;
+    return static_cast<OracleStmt*>(AStmt)->bindCount;
+}
+
+static int DoBindByPos(OracleStmt* LSt, int AIdx, ub2 AType,
+    void* AData, sb4 ASize, sb2* AIndicator)
+{
+    OCIBind* LBind = nullptr;
+    sword LRC = OCIBindByPos(LSt->stmt, &LBind, LSt->db->errWorker,
+        (ub4)AIdx, AData, ASize, AType, AIndicator,
+        nullptr, nullptr, 0, nullptr, OCI_DEFAULT);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        SetErrorFromOCI(LSt->db, LSt->db->errWorker);
+        return SCORA_ERROR;
+    }
+    return SCORA_OK;
+}
+
+int __stdcall SCORA_BindInt64(HOracleStmt AStmt, int AIdx, int64_t AValue)
+{
+    if (!AStmt || AIdx < 1) return SCORA_MISUSE;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+
+    /* Ensure binds vector is large enough */
+    if ((int)LSt->binds.size() < AIdx)
+        LSt->binds.resize(AIdx);
+
+    auto& LBind = LSt->binds[AIdx - 1];
+    LBind.type = 1;
+    LBind.intVal = AValue;
+
+    /* Bind as text for simplicity (OCI converts automatically) */
+    wchar_t LBuf[32];
+    swprintf_s(LBuf, L"%lld", AValue);
+    LBind.textVal = LBuf;
+
+    /* indicator MUST live in LBind (survives to the deferred execute), not the stack. */
+    LBind.indicator = 0;
+    return DoBindByPos(LSt, AIdx, SQLT_STR,
+        (void*)LBind.textVal.c_str(),
+        (sb4)((LBind.textVal.size() + 1) * sizeof(wchar_t)), &LBind.indicator);
+}
+
+int __stdcall SCORA_BindDouble(HOracleStmt AStmt, int AIdx, double AValue)
+{
+    if (!AStmt || AIdx < 1) return SCORA_MISUSE;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+
+    if ((int)LSt->binds.size() < AIdx)
+        LSt->binds.resize(AIdx);
+
+    auto& LBind = LSt->binds[AIdx - 1];
+    LBind.type = 2;
+    LBind.dblVal = AValue;
+
+    wchar_t LBuf[64];
+    swprintf_s(LBuf, L"%.17g", AValue);
+    LBind.textVal = LBuf;
+
+    LBind.indicator = 0;
+    return DoBindByPos(LSt, AIdx, SQLT_STR,
+        (void*)LBind.textVal.c_str(),
+        (sb4)((LBind.textVal.size() + 1) * sizeof(wchar_t)), &LBind.indicator);
+}
+
+int __stdcall SCORA_BindText(HOracleStmt AStmt, int AIdx, const wchar_t* AValue)
+{
+    if (!AStmt || AIdx < 1) return SCORA_MISUSE;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+
+    if ((int)LSt->binds.size() < AIdx)
+        LSt->binds.resize(AIdx);
+
+    auto& LBind = LSt->binds[AIdx - 1];
+    LBind.type = 3;
+    LBind.textVal = AValue ? AValue : L"";
+
+    LBind.indicator = (AValue == nullptr) ? -1 : 0;
+    return DoBindByPos(LSt, AIdx, SQLT_STR,
+        (void*)LBind.textVal.c_str(),
+        (sb4)((LBind.textVal.size() + 1) * sizeof(wchar_t)), &LBind.indicator);
+}
+
+int __stdcall SCORA_BindBlob(HOracleStmt AStmt, int AIdx,
+    const void* AData, int ASize)
+{
+    if (!AStmt || AIdx < 1) return SCORA_MISUSE;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+
+    if ((int)LSt->binds.size() < AIdx)
+        LSt->binds.resize(AIdx);
+
+    auto& LBind = LSt->binds[AIdx - 1];
+    LBind.type = 4;
+    if (AData && ASize > 0)
+    {
+        LBind.blobVal.resize(ASize);
+        memcpy(LBind.blobVal.data(), AData, ASize);
+    }
+    else
+    {
+        LBind.blobVal.clear();
+    }
+
+    LBind.indicator = (!AData || ASize <= 0) ? -1 : 0;
+    return DoBindByPos(LSt, AIdx, SQLT_BIN,
+        (void*)LBind.blobVal.data(), (sb4)(ASize > 0 ? ASize : 0), &LBind.indicator);
+}
+
+int __stdcall SCORA_BindNull(HOracleStmt AStmt, int AIdx)
+{
+    if (!AStmt || AIdx < 1) return SCORA_MISUSE;
+    auto* LSt = static_cast<OracleStmt*>(AStmt);
+
+    if ((int)LSt->binds.size() < AIdx)
+        LSt->binds.resize(AIdx);
+
+    auto& LBind = LSt->binds[AIdx - 1];
+    LBind.type = 0;
+    LBind.textVal = L"";
+
+    LBind.indicator = -1;
+    return DoBindByPos(LSt, AIdx, SQLT_STR,
+        (void*)LBind.textVal.c_str(), sizeof(wchar_t), &LBind.indicator);
+}
+
+/* ================================================================ */
+/*         OUT Parameter Binding (RETURNING / PL-SQL OUT)            */
+/* ================================================================ */
+
+/* OUT 슬롯을 등록하고 지속 버퍼를 OCIBindByPos 로 바인드한다.
+   AType: 1=int64 2=double 3=text. AWChars: 버퍼 wchar 수(int/double 은 64 고정). */
+static int RegisterOutBind(OracleStmt* AStmt, int AIdx, int AType, int AWChars)
+{
+    if (!AStmt || !AStmt->stmt || AIdx < 1)
+        return SCORA_MISUSE;
+
+    AStmt->outs.emplace_back();
+    auto& LOut = AStmt->outs.back();
+    LOut.pos = AIdx;
+    LOut.type = AType;
+    LOut.textBuf.assign((size_t)AWChars, L'\0');
+
+    OCIBind* LBind = nullptr;
+    sword LRC = OCIBindByPos(AStmt->stmt, &LBind, AStmt->db->errWorker, (ub4)AIdx,
+        LOut.textBuf.data(), (sb4)(AWChars * (int)sizeof(wchar_t)),
+        SQLT_STR, &LOut.indicator, &LOut.retLen, nullptr, 0, nullptr, OCI_DEFAULT);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        SetErrorFromOCI(AStmt->db, AStmt->db->errWorker);
+        return SCORA_ERROR;
+    }
+    return SCORA_OK;
+}
+
+int __stdcall SCORA_BindOutInt64(HOracleStmt AStmt, int AIdx)
+{
+    if (!AStmt) return SCORA_MISUSE;
+    return RegisterOutBind(static_cast<OracleStmt*>(AStmt), AIdx, 1, 64);
+}
+
+int __stdcall SCORA_BindOutDouble(HOracleStmt AStmt, int AIdx)
+{
+    if (!AStmt) return SCORA_MISUSE;
+    return RegisterOutBind(static_cast<OracleStmt*>(AStmt), AIdx, 2, 64);
+}
+
+int __stdcall SCORA_BindOutText(HOracleStmt AStmt, int AIdx, int ABufChars)
+{
+    if (!AStmt || ABufChars < 1) return SCORA_MISUSE;
+    return RegisterOutBind(static_cast<OracleStmt*>(AStmt), AIdx, 3, ABufChars);
+}
+
+/* AIdx(1-based)에 해당하는 OUT 슬롯을 찾는다. */
+static OracleStmt::OutParam* FindOut(OracleStmt* AStmt, int AIdx)
+{
+    if (!AStmt)
+        return nullptr;
+    for (auto& LOut : AStmt->outs)
+    {
+        if (LOut.pos == AIdx)
+            return &LOut;
+    }
+    return nullptr;
+}
+
+int __stdcall SCORA_GetOutIsNull(HOracleStmt AStmt, int AIdx)
+{
+    if (!AStmt) return 1;
+    auto* LOut = FindOut(static_cast<OracleStmt*>(AStmt), AIdx);
+    if (!LOut)
+        return 1;
+    return (LOut->indicator == -1) ? 1 : 0;
+}
+
+int64_t __stdcall SCORA_GetOutInt64(HOracleStmt AStmt, int AIdx)
+{
+    if (!AStmt) return 0;
+    auto* LOut = FindOut(static_cast<OracleStmt*>(AStmt), AIdx);
+    if (!LOut || LOut->indicator == -1)
+        return 0;
+    return _wtoi64(LOut->textBuf.data());
+}
+
+double __stdcall SCORA_GetOutDouble(HOracleStmt AStmt, int AIdx)
+{
+    if (!AStmt) return 0.0;
+    auto* LOut = FindOut(static_cast<OracleStmt*>(AStmt), AIdx);
+    if (!LOut || LOut->indicator == -1)
+        return 0.0;
+    return _wtof(LOut->textBuf.data());
+}
+
+const wchar_t* __stdcall SCORA_GetOutText(HOracleStmt AStmt, int AIdx)
+{
+    if (!AStmt) return L"";
+    auto* LOut = FindOut(static_cast<OracleStmt*>(AStmt), AIdx);
+    if (!LOut || LOut->indicator == -1)
+        return L"";
+    return LOut->textBuf.data();
+}
+
+/* ================================================================ */
+/*                         Transaction                               */
+/* ================================================================ */
+
+int __stdcall SCORA_Begin(HOracleDB ADB)
+{
+    if (!ADB) return SCORA_MISUSE;
+    auto* LDB = static_cast<OracleDB*>(ADB);
+    /* Oracle transactions are implicit; turning off autocommit is enough */
+    LDB->autoCommit = false;
+    return SCORA_OK;
+}
+
+int __stdcall SCORA_Commit(HOracleDB ADB)
+{
+    if (!ADB) return SCORA_MISUSE;
+    auto* LDB = static_cast<OracleDB*>(ADB);
+    sword LRC = OCITransCommit(LDB->svcWorker, LDB->errWorker, OCI_DEFAULT);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        SetErrorFromOCI(LDB, LDB->errWorker);
+        return SCORA_ERROR;
+    }
+    LDB->autoCommit = true;
+    return SCORA_OK;
+}
+
+int __stdcall SCORA_Rollback(HOracleDB ADB)
+{
+    if (!ADB) return SCORA_MISUSE;
+    auto* LDB = static_cast<OracleDB*>(ADB);
+    sword LRC = OCITransRollback(LDB->svcWorker, LDB->errWorker, OCI_DEFAULT);
+    if (LRC != OCI_SUCCESS && LRC != OCI_SUCCESS_WITH_INFO)
+    {
+        SetErrorFromOCI(LDB, LDB->errWorker);
+        return SCORA_ERROR;
+    }
+    LDB->autoCommit = true;
+    return SCORA_OK;
+}
+
+int __stdcall SCORA_IsAutoCommit(HOracleDB ADB)
+{
+    if (!ADB) return 1;
+    return static_cast<OracleDB*>(ADB)->autoCommit ? 1 : 0;
+}
+
+/* ================================================================ */
+/*                          Interrupt                                */
+/* ================================================================ */
+
+int __stdcall SCORA_Cancel(HOracleDB ADB)
+{
+    if (!ADB) return SCORA_MISUSE;
+    auto* LDB = static_cast<OracleDB*>(ADB);
+
+    /* Use the dedicated errCancel handle: OCIBreak/OCIReset run on the UI thread
+       and must NOT share errWorker, which the worker thread is using concurrently
+       for the in-flight statement. Fall back to errWorker only if errCancel could
+       not be allocated. */
+    OCIError* LErr = LDB->errCancel ? LDB->errCancel : LDB->errWorker;
+
+    /* OCIBreak is thread-safe: can be called from UI thread to cancel worker */
+    sword LRC = OCIBreak(LDB->svcWorker, LErr);
+    if (LRC != OCI_SUCCESS)
+    {
+        SetErrorFromOCI(LDB, LErr);
+        return SCORA_ERROR;
+    }
+
+    /* Reset the interrupted connection to clear the broken protocol state. */
+    OCIReset(LDB->svcWorker, LErr);
+    return SCORA_OK;
+}
+
+/* ================================================================ */
+/*              LOB / PL-SQL / DBMS_OUTPUT (delegate)                */
+/* ================================================================ */
+
+int __stdcall SCORA_ReadLob(HOracleStmt AStmt, int ACol,
+    void* ABuf, int ABufSize, int* AOutLen)
+{
+    return LobRead(static_cast<OracleStmt*>(AStmt), ACol, ABuf, ABufSize, AOutLen);
+}
+
+int __stdcall SCORA_ExecuteBlock(HOracleDB ADB, const wchar_t* ASQL)
+{
+    return ExecBlock(static_cast<OracleDB*>(ADB), ASQL);
+}
+
+int __stdcall SCORA_ReadDbmsOutput(HOracleDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    return ReadDbmsOutput(static_cast<OracleDB*>(ADB), ABuf, ABufLen);
+}
+
+/* ================================================================ */
+/*                  Metadata (JSON) — delegate                       */
+/* ================================================================ */
+
+int __stdcall SCORA_GetTables(HOracleDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetTables(static_cast<OracleDB*>(ADB)), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetViews(HOracleDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetViews(static_cast<OracleDB*>(ADB)), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetColumns(HOracleDB ADB, const wchar_t* ATable,
+    wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetColumns(static_cast<OracleDB*>(ADB), ATable), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetIndexes(HOracleDB ADB, const wchar_t* ATable,
+    wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetIndexes(static_cast<OracleDB*>(ADB), ATable), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetForeignKeys(HOracleDB ADB, const wchar_t* ATable,
+    wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetForeignKeys(static_cast<OracleDB*>(ADB), ATable), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetTriggers(HOracleDB ADB, const wchar_t* ATable,
+    wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetTriggers(static_cast<OracleDB*>(ADB), ATable), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetSequences(HOracleDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetSequences(static_cast<OracleDB*>(ADB)), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetProcedures(HOracleDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetProcedures(static_cast<OracleDB*>(ADB)), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetFunctions(HOracleDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetFunctions(static_cast<OracleDB*>(ADB)), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetPackages(HOracleDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetPackages(static_cast<OracleDB*>(ADB)), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetMaterializedViews(HOracleDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetMaterializedViews(static_cast<OracleDB*>(ADB)), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetDBLinks(HOracleDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetDBLinks(static_cast<OracleDB*>(ADB)), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetDBInfo(HOracleDB ADB, wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetDBInfo(static_cast<OracleDB*>(ADB)), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetTableSQL(HOracleDB ADB, const wchar_t* ATable,
+    wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetTableSQL(static_cast<OracleDB*>(ADB), ATable), ABuf, ABufLen);
+}
+
+int __stdcall SCORA_GetTableInfo(HOracleDB ADB, const wchar_t* ATable,
+    wchar_t* ABuf, int ABufLen)
+{
+    if (!ADB) return 0;
+    return CopyToBuffer(MetaGetTableInfo(static_cast<OracleDB*>(ADB), ATable), ABuf, ABufLen);
+}

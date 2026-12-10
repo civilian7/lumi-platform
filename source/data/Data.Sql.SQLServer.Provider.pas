@@ -322,7 +322,7 @@ begin
   SetLength(Result, 4);
   Result[0].Name := 'version';
 
-  // SCODBC_ServerVersion 은 delayed external 호출. 구버전/축소 sc_odbc.dll 에서
+  // SCODBC_ServerVersion 은 delayed external 호출. 구버전/축소 lumiodbc.dll 에서
   // export 가 없으면 EExternalException 으로 GetProperties 전체가 실패할 수 있어
   // try/except 로 보호하고, 실패 시 @@VERSION 일반 쿼리로 폴백한다.
   try

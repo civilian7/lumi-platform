@@ -8,7 +8,7 @@
 ///   <c>500</c> + JSON-RPC <c>error</c> 객체로 답하는 서버가 흔한데, 상태 코드만 보고
 ///   전송 실패로 접으면 <c>error.code</c> 가 통째로 사라진다 — 호출자는 「왜 실패했는지」를
 ///   영영 알 수 없게 된다.</para>
-///   <para>주의: <b>동기 전송은 <c>sc_http.dll</c> 의 전역 잠금으로 직렬화된다</b>
+///   <para>주의: <b>동기 전송은 <c>lumihttp.dll</c> 의 전역 잠금으로 직렬화된다</b>
 ///   (<c>[[Net.Http.Fluent]]</c> 의 <c>EnterDllScope</c>). 그래서 비동기 호출을 여럿 띄워도
 ///   실제로 겹쳐 나가지는 않는다 — 겹치기를 기대하고 설계하지 말 것.</para>
 ///   <para>주의: <b>비동기 콜백 경로(<c>SendAsync</c>·<c>SendConcurrent</c>)를 쓰지 않는다.</b>
@@ -195,7 +195,7 @@ begin
   end;
 
   // 주의: 잠금은 이 전송의 헤더·제한 시간이 한 요청 안에서 흔들리지 않게 한다. 어차피
-  //   sc_http.dll 의 동기 전송이 전역 잠금으로 직렬화되므로 여기서 잃는 병렬성은 없다.
+  //   lumihttp.dll 의 동기 전송이 전역 잠금으로 직렬화되므로 여기서 잃는 병렬성은 없다.
   FLock.Enter;
   try
     FClient.SetTimeouts(FConnectTimeoutMs, FSendTimeoutMs, LRecv);
@@ -235,7 +235,7 @@ end;
 
 procedure TJsonRpcHttpTransport.RaiseTransportFailure(const AErrorText: string);
 begin
-  // 주의: sc_http.dll 은 상태 0 + 오류 글로 실패를 알린다 — 「끊긴 것」과 「시간이 다한 것」을
+  // 주의: lumihttp.dll 은 상태 0 + 오류 글로 실패를 알린다 — 「끊긴 것」과 「시간이 다한 것」을
   //   코드로 가르지 않는다. 그래서 글에서 알아본다. 못 알아보면 전송 실패로 둔다
   //   (시간 초과를 전송 실패로 부르는 쪽이 그 반대보다 덜 위험하다 — 재시도 판단이
   //   보수적으로 간다).

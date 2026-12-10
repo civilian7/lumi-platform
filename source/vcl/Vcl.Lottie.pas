@@ -1,6 +1,6 @@
 ﻿unit Vcl.Lottie;
 
-// Lottie 애니메이션 재생 엔진 (ThorVG / sc_thorvg.dll).
+// Lottie 애니메이션 재생 엔진 (ThorVG / lumithorvg.dll).
 // .json(Lottie) 직접 로드, .lottie(dotLottie zip)는 내부 animations/*.json 추출하여 로드.
 // 프레임 단위로 지정 크기에 렌더하여 ARGB8888(=LE 메모리 BGRA premul, D2D 소스) 버퍼를 얻는다.
 //
@@ -523,7 +523,7 @@ begin
   // 재호출 시 기존 캔버스/애니메이션 핸들·엔진 참조 누수 방지
   ClearHandles;
 
-  // sc_thorvg.dll 부재 시 delay-load 예외 없이 조용히 실패
+  // lumithorvg.dll 부재 시 delay-load 예외 없이 조용히 실패
   if not ThorVGAvailable then
   begin
     Exit;

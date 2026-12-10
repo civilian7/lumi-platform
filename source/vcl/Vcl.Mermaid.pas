@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   <c>sc_mermaid.dll</c>(merman — 헤드리스 Rust mermaid) 바인딩. mermaid 원문을 브라우저 없이 그림(32bpp PBGRA)으로 굽는다.
+///   <c>lumimermaid.dll</c>(merman — 헤드리스 Rust mermaid) 바인딩. mermaid 원문을 브라우저 없이 그림(32bpp PBGRA)으로 굽는다.
 /// </summary>
 /// <remarks>
 ///   주의: DLL 은 <b>지연 로드</b>한다 — mermaid 를 안 쓰는 앱이 DLL 이 없다고 죽으면 안 된다. 정적 <c>external</c> 이면
@@ -21,7 +21,7 @@ uses
 
 const
   /// <summary>네이티브 엔진 DLL 이름. 64비트 전용.</summary>
-  SC_MERMAID_DLL = 'sc_mermaid.dll';
+  SC_MERMAID_DLL = 'lumimermaid.dll';
 
 type
   /// <summary>굽기 결과.</summary>
@@ -91,7 +91,7 @@ type
     /// <param name="AOptions">굽기 옵션.</param>
     /// <returns>결과. 예외를 던지지 않는다 — 실패는 <c>Status</c>·<c>Message</c> 로 돌려준다.</returns>
     class function Render(const ASource: string; const AOptions: TMermaidOptions): TMermaidImage; static;
-    /// <summary>DLL 이 감싼 엔진의 판 글(예: <c>sc_mermaid 0.1.0 (merman 0.8.0)</c>). 쓸 수 없으면 빈 글.</summary>
+    /// <summary>DLL 이 감싼 엔진의 판 글(예: <c>lumimermaid 0.1.0 (merman 0.8.0)</c>). 쓸 수 없으면 빈 글.</summary>
     class function Version: string; static;
   end;
 

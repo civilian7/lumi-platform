@@ -29,7 +29,7 @@ uses
 // ---------------------------------------------------------------------------
 
 const
-  QJS_LIB = 'sc_quickjs.dll';
+  QJS_LIB = 'lumiquickjs.dll';
 
 // ---------------------------------------------------------------------------
 //  Tag 상수
@@ -877,11 +877,11 @@ const
   QJS_CAP_FETCH_REDIRECT_MANUAL = $00000001;
 
 /// <summary>
-///   이 <c>sc_quickjs.dll</c> 이 지원하는 것의 비트 모음(<c>QJS_CAP_*</c>).
+///   이 <c>lumiquickjs.dll</c> 이 지원하는 것의 비트 모음(<c>QJS_CAP_*</c>).
 /// </summary>
 /// <returns>지원 비트의 OR.</returns>
 /// <remarks>
-///   주의: <b>옛 sc_quickjs.dll 은 fetch 의 <c>redirect: 'manual'</c> 을 조용히 무시한다</b> — 오류도 경고도 없이
+///   주의: <b>옛 lumiquickjs.dll 은 fetch 의 <c>redirect: 'manual'</c> 을 조용히 무시한다</b> — 오류도 경고도 없이
 ///   WinHTTP 가 리디렉션을 따라가, 붙인 <c>Authorization</c> 이 허용하지 않은 호스트로 샌다. 이 옵션에 보안을
 ///   기대는 쪽(FBPlugin.Js)은 싣기 전에 <c>QJS_CAP_FETCH_REDIRECT_MANUAL</c> 비트를 확인해야 한다.
 ///   <para>주의: 옛 DLL 에는 이 함수 자체가 없다 — <c>delayed</c> 라 <b>부르는 순간</b> 예외가 난다. 반드시

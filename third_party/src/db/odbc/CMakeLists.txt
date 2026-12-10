@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
-project(sc_odbc VERSION 1.0.0 LANGUAGES C CXX)
+project(lumiodbc VERSION 1.0.0 LANGUAGES C CXX)
 
-# sc_odbc.dll: the ODBC driver (any ODBC data source, SQL Server among them) over the Windows ODBC driver manager.
+# lumiodbc.dll: the ODBC driver (any ODBC data source, SQL Server among them) over the Windows ODBC driver manager.
 # win64 only. Built by ..\build.ps1.
 
 # the sources are UTF-8 without BOM (Korean comments); MSVC would read them as the ANSI code page (C4819)
@@ -12,15 +12,15 @@ endif()
 set(CMAKE_CXX_STANDARD 17)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
-    message(FATAL_ERROR "sc_odbc: x64 only (configure with -A x64)")
+    message(FATAL_ERROR "lumiodbc: x64 only (configure with -A x64)")
 endif()
 
-add_library(sc_odbc SHARED
-    sc_odbc.cpp
-    sc_odbc_meta.cpp
-    sc_odbc_util.cpp
-    sc_odbc.def
+add_library(lumiodbc SHARED
+    lumiodbc.cpp
+    lumiodbc_meta.cpp
+    lumiodbc_util.cpp
+    lumiodbc.def
 )
 
-target_link_libraries(sc_odbc PRIVATE odbc32 odbccp32)
-target_compile_definitions(sc_odbc PRIVATE SC_ODBC_EXPORTS)
+target_link_libraries(lumiodbc PRIVATE odbc32 odbccp32)
+target_compile_definitions(lumiodbc PRIVATE SC_ODBC_EXPORTS)

@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   <c>sc_ratex.dll</c>(RaTeX — KaTeX 호환 Rust 수식 조판) 바인딩. LaTeX 수식을 브라우저 없이 그림(32bpp PBGRA)으로 굽는다.
+///   <c>lumiratex.dll</c>(RaTeX — KaTeX 호환 Rust 수식 조판) 바인딩. LaTeX 수식을 브라우저 없이 그림(32bpp PBGRA)으로 굽는다.
 /// </summary>
 /// <remarks>
 ///   주의: DLL 은 <b>지연 로드</b>한다 — 수식을 안 쓰는 앱이 DLL 이 없다고 죽으면 안 된다(<c>Vcl.Mermaid</c> 와 같은 규약).
@@ -21,7 +21,7 @@ uses
 
 const
   /// <summary>네이티브 엔진 DLL 이름. 64비트 전용.</summary>
-  SC_RATEX_DLL = 'sc_ratex.dll';
+  SC_RATEX_DLL = 'lumiratex.dll';
 
 type
   /// <summary>굽기 결과.</summary>
@@ -87,7 +87,7 @@ type
     /// <param name="AOptions">굽기 옵션.</param>
     /// <returns>결과. 예외를 던지지 않는다 — 실패는 <c>Status</c>·<c>Message</c> 로 돌려준다.</returns>
     class function Render(const ALatex: string; const AOptions: TRaTeXOptions): TRaTeXImage; static;
-    /// <summary>DLL 이 감싼 엔진의 판 글(예: <c>sc_ratex 0.1.0 (ratex 0.1.14)</c>). 쓸 수 없으면 빈 글.</summary>
+    /// <summary>DLL 이 감싼 엔진의 판 글(예: <c>lumiratex 0.1.0 (ratex 0.1.14)</c>). 쓸 수 없으면 빈 글.</summary>
     class function Version: string; static;
   end;
 

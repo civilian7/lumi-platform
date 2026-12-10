@@ -26,7 +26,7 @@
 ///   </list>
 ///
 ///   <para>주의: <c>TBitmap32</c>(<c>Vcl.Image.Bitmap32</c>)와 헷갈리지 말 것 — 그쪽은
-///   <b><c>sc_image.dll</c> 을 문다</b>. 이 버퍼는 <b>의존이 없다</b>(FBCore = rtl 뿐).</para>
+///   <b><c>lumiimage.dll</c> 을 문다</b>. 이 버퍼는 <b>의존이 없다</b>(FBCore = rtl 뿐).</para>
 /// </remarks>
 unit Vcl.PixelBuffer;
 

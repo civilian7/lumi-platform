@@ -198,7 +198,7 @@ end;
 
 function TOdbcConnection.SafeGetSqlState: string;
 begin
-  { SCODBC_GetSqlState 는 delayed import — 구버전/축소 sc_odbc.dll 에 export 가
+  { SCODBC_GetSqlState 는 delayed import — 구버전/축소 lumiodbc.dll 에 export 가
     없으면 EExternalException 을 던져 (1) 원래의 prepare/step 에러를 가리고,
     (2) 함수 결과로 만들던 TQueryResult 를 미대입 상태로 누수시킨다.
     try/except 로 감싸 항상 안전한 문자열(또는 '')을 반환한다. }
@@ -871,7 +871,7 @@ begin
     Exit;
   end;
 
-  { sc_odbc.dll 가 SCODBC_DrainInfoMessages export 시 활성화. 미빌드 DLL 인 경우
+  { lumiodbc.dll 가 SCODBC_DrainInfoMessages export 시 활성화. 미빌드 DLL 인 경우
     delayed external 호출 실패를 try/except 로 보호. }
   try
     { 반환 길이(WideChar 수)를 받아 clamp 후 SetString — DLL 이 버퍼를 가득 채우고 종단

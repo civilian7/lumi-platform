@@ -1,4 +1,4 @@
-﻿{ 마크다운 린터 — <c>sc_mdlint.dll</c>(rumdl, MIT) 래퍼이자 <see cref="ILinter"/> 구현.
+﻿{ 마크다운 린터 — <c>lumimdlint.dll</c>(rumdl, MIT) 래퍼이자 <see cref="ILinter"/> 구현.
 
   주의: <b>규칙을 우리가 쓰지 않는다.</b> markdownlint 호환 규칙 85개를 그대로 쓴다. 규칙은 한 번
   쓰고 끝나는 물건이 아니라 상류가 계속 고치는 물건이고, 이름(MD009·MD012 …)이 널리 알려져
@@ -70,14 +70,14 @@ type
     /// <returns>버전 문자열을 받아 오면 True.</returns>
     /// <remarks>주의: DLL 은 지연 로드라 <b>없어도 앱은 뜬다</b> — 없으면 린트만 조용히 쉰다.</remarks>
     class function Available: Boolean; static;
-    /// <summary>엔진 버전(<c>sc_mdlint.dll</c>). 없으면 빈 문자열.</summary>
+    /// <summary>엔진 버전(<c>lumimdlint.dll</c>). 없으면 빈 문자열.</summary>
     class function Version: string; static;
 
     function Name: string;
     function Run(const ALines: TArray<string>; const ACancelled: TFunc<Boolean>): TArray<TLintIssue>;
   end;
 
-  /// <summary>마크다운의 구조(mdast)를 읽는다 — <c>sc_mdlint.dll</c> 의 markdown-rs 파서.</summary>
+  /// <summary>마크다운의 구조(mdast)를 읽는다 — <c>lumimdlint.dll</c> 의 markdown-rs 파서.</summary>
   /// <remarks>
   ///   주의: <b>읽기 전용 색인이다.</b> 나무를 고쳐 다시 마크다운으로 쓰지 않는다 — 그러면 사용자의
   ///   서식(목록 기호·표 줄맞춤·빈 줄)이 전부 바뀐다. 나무로 <b>자리</b>를 찾고 편집은 원문을 잘라 한다.
@@ -149,7 +149,7 @@ uses
 {$ENDREGION}
 
 const
-  SC_MDLINT_DLL = 'sc_mdlint.dll';
+  SC_MDLINT_DLL = 'lumimdlint.dll';
 
 type
   { 규칙 하나를 사람 말로 옮긴 것. }

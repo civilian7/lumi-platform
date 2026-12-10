@@ -4,7 +4,7 @@
 ///   호스트(Delphi 앱) 통합 API 를 JS 전역 <c>host</c> 객체로 설치한다.
 /// </summary>
 /// <remarks>
-///   sc_quickjs.dll(C)은 변경하지 않는다. 순수 RTL/Winapi/System.Log 만 사용하여
+///   lumiquickjs.dll(C)은 변경하지 않는다. 순수 RTL/Winapi/System.Log 만 사용하여
 ///   VCL 의존 없이 동작한다(FBScript 패키지는 rtl + FBCore 만 require).
 ///   제공:
 ///   <code>

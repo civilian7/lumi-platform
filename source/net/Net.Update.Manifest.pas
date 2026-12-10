@@ -9,7 +9,7 @@
 ///       업무 BPL 이면 빌드 기준 코어 버전(<c>requiresCore</c>)과 interface 해시.</item>
 ///     <item>주의: 서명은 <b>원문 바이트</b>에 한다 — 봉투 <c>{"payload": base64(매니페스트 UTF-8), "sig": base64, "keyId"}</c>.
 ///       JSON 정규화(키 순서·공백)에 기대지 않으므로 서버·클라이언트 구현이 달라도 검증이 깨지지 않는다.</item>
-///     <item>서명은 Ed25519(<c>TCrypt.Sign/Verify</c>, sc_crypt.dll). 클라이언트는 공개키를 <b>고정</b>해 둔다(키 ID → 공개키).</item>
+///     <item>서명은 Ed25519(<c>TCrypt.Sign/Verify</c>, lumicrypt.dll). 클라이언트는 공개키를 <b>고정</b>해 둔다(키 ID → 공개키).</item>
 ///     <item>업무 화면 패키지 칸(<c>screens</c>·<c>api</c>·<c>requires</c>·<c>mandatory</c>·<c>minVersion</c>)은 고르는 칸이다. 비어 있으면
 ///       쓰지 않는다 — 그래서 칸이 없던 매니페스트는 읽고 다시 써도 바이트가 같고 ETag 가 그대로다.</item>
 ///   </list>

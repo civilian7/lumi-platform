@@ -4,7 +4,7 @@
   네이티브 sc_*.dll 을 <b>비트수에 맞는 폴더</b>에서 절대경로로 확보한다.
 
   이 저장소의 전역 규약은 "32/64 동일 파일명 + 폴더로 구분" 이다 —
-  64비트는 <c>lib\dll\sc_xxx.dll</c>, 32비트는 <c>lib\dll\win32\sc_xxx.dll</c>.
+  64비트는 <c>lib\dll\lumixxx.dll</c>, 32비트는 <c>lib\dll\win32\lumixxx.dll</c>.
   그런데 시스템 PATH 에는 64비트 폴더만 올라와 있어서, 32비트 프로세스가
   이름으로 DLL 을 찾으면 <b>64비트 파일을 찾아내고</b> 거기서 끝난다
   (오류 193 = %1 is not a valid Win32 application). 파일을 찾았으므로
@@ -47,7 +47,7 @@ type
     ///   먼저 절대경로로 로드해 두면 그 뒤의 <b>이름</b> 조회가 같은 모듈을 돌려준다 —
     ///   Windows 는 로드된 모듈을 base name 으로 매칭한다. 호출은 몇 번이든 안전하다.
     /// </remarks>
-    /// <param name="ADllName">DLL 파일명 (예: <c>sc_image.dll</c>).</param>
+    /// <param name="ADllName">DLL 파일명 (예: <c>lumiimage.dll</c>).</param>
     /// <param name="AError">실패 사유(out). 성공이면 빈 문자열.</param>
     /// <returns>확보했으면 True.</returns>
     class function  Ensure(const ADllName: string; out AError: string): Boolean; static;
@@ -66,7 +66,7 @@ type
     ///   참조수를 올린 핸들이므로 <c>LoadLibrary</c> 처럼 <c>FreeLibrary</c> 로 반납할 수 있다.
     ///   주의: 실패하면 0 이고 <c>GetLastError</c> 는 마지막 시도의 오류다(절대경로를 못 찾았으면 이름 조회의 오류).
     /// </remarks>
-    /// <param name="ADllName">DLL 파일명 (예: <c>sc_math.dll</c>).</param>
+    /// <param name="ADllName">DLL 파일명 (예: <c>lumimath.dll</c>).</param>
     /// <returns>모듈 핸들. 못 읽으면 0.</returns>
     class function  Load(const ADllName: string): HMODULE; static;
     /// <summary>지정한 DLL 의 비트수에 맞는 절대경로를 찾는다.</summary>

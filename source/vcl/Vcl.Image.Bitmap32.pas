@@ -10,7 +10,7 @@
    - inline pixel 접근 (Pixel/SetPixel/PixelAddr)
    - VCL TBitmap 호환 (Assign/AssignTo)
    - IImage 호환 (FromImage/ToImage)
-   - sc_image64.dll의 BGRA8 fast-path 함수 위임
+   - lumiimage64.dll의 BGRA8 fast-path 함수 위임
 
   메모리 레이아웃: contiguous, stride = Width * 4
   Pixel index = (Y * Width + X) * 4
@@ -134,7 +134,7 @@ type
     /// <summary>확장자(.png, .jpg, .bmp, .tga, .webp, .tif)로 형식을 정해 저장한다. 목록에 없으면 PNG로 저장한다</summary>
     procedure SaveToFile(const AFileName: string; AQuality: Integer = 90);
 
-    // BGRA8 fast-path 연산 (sc_image64.dll의 _bgra8 함수 위임)
+    // BGRA8 fast-path 연산 (lumiimage64.dll의 _bgra8 함수 위임)
     /// <summary>그레이스케일로 바꾼다 (네이티브 BGRA8 함수 위임)</summary>
     procedure ToGrayscale;
     /// <summary>색을 반전한다 (네이티브 BGRA8 함수 위임)</summary>
@@ -310,7 +310,7 @@ uses
 {$ENDREGION}
 
 { 추가 export 함수.
-  주의: DLL 이름은 반드시 SCImageLib 상수를 쓴다 — 'sc_image64.dll' 처럼 <b>하드코딩</b>하면
+  주의: DLL 이름은 반드시 SCImageLib 상수를 쓴다 — 'lumiimage64.dll' 처럼 <b>하드코딩</b>하면
   32비트에는 없는 이름이라 FBGraphics.bpl 로드가 막힌다. }
 function sci_image_to_grayscale_bgra8(h: TImageHandle): Integer; cdecl;
 { 주의: delayed 는 플랫폼 전용 지시어라 컴파일러가 W1002 를 낸다 — 이 유닛은 Windows

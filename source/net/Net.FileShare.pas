@@ -139,7 +139,7 @@ type
     ///   한 번에 받을 수 있는 최대 크기(MB).
     /// </summary>
     /// <remarks>
-    ///   주의: <b>네이티브가 본문을 64MB 로 잘라 버린다</b>(sc_httpserver 의 MAX_BODY_SIZE) —
+    ///   주의: <b>네이티브가 본문을 64MB 로 잘라 버린다</b>(lumihttpserver 의 MAX_BODY_SIZE) —
     ///   그보다 크게 잡아도 그 위는 받지 못한다. 기본 50.
     /// </remarks>
     property MaxUploadMB: Integer read FMaxUploadMB write FMaxUploadMB default 50;

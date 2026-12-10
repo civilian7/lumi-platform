@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   슬라이드쇼 컨트롤. .slide(zip) 덱을 자체적으로 로드해 페이지를 탐색하고
-///   sc_slidefx.dll 기반 전환 효과로 페이지 전환 애니메이션을 재생합니다.
+///   lumislidefx.dll 기반 전환 효과로 페이지 전환 애니메이션을 재생합니다.
 ///   TCustomControl 을 상속하며 SC 컨트롤 라이브러리의 D2D 레이어로 렌더링합니다.
 /// </summary>
 unit Vcl.SlideShow;
@@ -180,7 +180,7 @@ type
     ///   전환 애니메이션과 함께 이동합니다. 기본값 0.
     /// </summary>
     property ActiveIndex: Integer read FActiveIndex write SetActiveIndex default 0;
-    /// <summary>sc_slidefx 전환 효과 인덱스(0..sc_slidefx_count-1). 기본값 0(fade).</summary>
+    /// <summary>lumislidefx 전환 효과 인덱스(0..sc_slidefx_count-1). 기본값 0(fade).</summary>
     property Effect: Integer read FEffect write SetEffect default 0;
     /// <summary>전환 애니메이션 이징 함수. 기본값 seInOutCubic.</summary>
     property Easing: TSlideEasing read FEasing write SetEasing default seInOutCubic;

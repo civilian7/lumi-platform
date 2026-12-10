@@ -418,7 +418,7 @@ uses
 {$ENDREGION}
 
 resourcestring
-  SBarcodeEngineMissing = '바코드 엔진(sc_barcode.dll)을 불러오지 못했습니다: %s';
+  SBarcodeEngineMissing = '바코드 엔진(lumibarcode.dll)을 불러오지 못했습니다: %s';
   SBarcodeNoData = '(바코드 데이터 없음)';
   SBarcodeTooSmall = '바코드를 그릴 수 없습니다 — 모듈 폭이 1px 미만입니다 (폭 %dpx, 필요 모듈 %.0f 개, %s).';
 

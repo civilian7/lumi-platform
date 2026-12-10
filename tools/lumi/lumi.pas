@@ -57,7 +57,7 @@ const
   { the platform's run-time packages, in dependency order }
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
   { vcl, vclctrls: the components an application's forms are made of; vcleditor* the text editor by what it does
-    (an application's too); vcllottie Lottie (sc_thorvg.dll); vclx docking, the inspector, viewers (an
+    (an application's too); vcllottie Lottie (lumithorvg.dll); vclx docking, the inspector, viewers (an
     application's too); designide the form designer (a design host's, an application's with a designer);
     dbsql the database components (TDatabase, TQuery, TTable over the drivers' native libraries) }
   PlatformPackages: array[0..18] of string = ('rtlwin', 'rtl', 'dbrtl', 'dbsql', 'net', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
@@ -1192,7 +1192,7 @@ end;
 
 { A package's file name: its name, with source\package.inc's LIBSUFFIX if that has one (none since 2026-12-06:
   rtl.fpl); the symbol files (.fcp) never carry it. }
-{ the native libraries the platform's packages load (Net.Http.*: sc_http.dll, sc_httpserver.dll)
+{ the native libraries the platform's packages load (Net.Http.*: lumihttp.dll, lumihttpserver.dll)
   (third_party\win64) into bin, where programs run from while they are developed }
 procedure CopyNativeLibraries(const ADir: string);
 begin
@@ -1590,7 +1590,7 @@ begin
     if Result then
       Result := Compile(PlatformDir + 'source\vcl\' + Editor.Name + '.fpk', ['-WB' + Editor.Base] + Profile, LibDir,
         LibDir, Paths, False);
-  { Lottie on its own (a native library of its own, sc_thorvg.dll): only an application that uses it requires it }
+  { Lottie on its own (a native library of its own, lumithorvg.dll): only an application that uses it requires it }
   if Result then
     Result := Compile(PlatformDir + 'source\vcl\vcllottie.fpk', ['-WB14C000000'] + Profile, LibDir, LibDir, Paths,
       False);
@@ -1694,7 +1694,7 @@ begin
       Result := Compile(DataDir + '\dbsql.fpk', ['-WB13C000000', '-Xg', '@' + NetDir + '\net.cfg'], LibDir, LibDir,
         [LibDir, DataDir], False);
   end;
-  { HTTP (source\net: Net.Http.*, Net.HttpServer* over sc_http.dll / sc_httpserver.dll), out of the rtl: its units
+  { HTTP (source\net: Net.Http.*, Net.HttpServer* over lumihttp.dll / lumihttpserver.dll), out of the rtl: its units
     with net.cfg, then the package }
   for U in PackageUnits(NetDir + '\net.fpk') do
     if Result then

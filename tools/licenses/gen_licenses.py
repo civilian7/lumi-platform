@@ -8,8 +8,8 @@ What it reads
   * FIXED below: the native libraries in third_party\win64 (C/C++) and the code built into the IDE from source -
     each row points at the original license (a file, or the license block of a source file's header).
   * The Rust crates in a Rust DLL: `cargo metadata --format-version 1 --filter-platform x86_64-pc-windows-msvc`
-    of its crate (run it in a copy of the crate), given as --crates <dll>=<json>: sc_mermaid.dll
-    (E:\SmartWorks\Component-port\dll\mermaid), sc_shell.dll (E:\Works\PROJECTS\SHELL\rata_shell). Only the
+    of its crate (run it in a copy of the crate), given as --crates <dll>=<json>: lumimermaid.dll
+    (E:\SmartWorks\Component-port\dll\mermaid), lumishell.dll (E:\Works\PROJECTS\SHELL\rata_shell). Only the
     normal dependencies reachable from it, no build or dev ones, no proc-macros (they do not reach the DLL).
     Without --crates the crates' part of the last run (licenses\rust-crates.json) is kept.
   * tools\licenses\upstream: texts fetched from a project's repository where its crate carries none (named in
@@ -42,41 +42,41 @@ FIXED = [
      'https://github.com/ahausladen/JsonDataObjects', LUMIMD / 'jsondataobjects.txt'),
     ('TTextEditor', 'fork (Vcl.TextEditor.*)', 'MIT', 'vcleditor*.fpl', 'texteditor.txt',
      'https://github.com/TextEditorPro/TTextEditor', LUMIMD / 'texteditor.txt'),
-    # --- sc_httpserver.dll ---
-    ('CivetWeb', '1.16', 'MIT', 'sc_httpserver.dll', 'civetweb.txt', 'https://github.com/civetweb/civetweb',
+    # --- lumihttpserver.dll ---
+    ('CivetWeb', '1.16', 'MIT', 'lumihttpserver.dll', 'civetweb.txt', 'https://github.com/civetweb/civetweb',
      (PORT / 'httpserver' / 'civetweb.c', r'^/\* Copyright \(c\) 2013', r'^ \*/$')),
-    ('zlib', '1.3.1', 'Zlib', 'sc_httpserver.dll', 'zlib.txt', 'https://zlib.net', LUMIMD / 'zlib.txt'),
-    ('brotli', '1.1.0', 'MIT', 'sc_http.dll, sc_httpserver.dll', 'brotli.txt', 'https://github.com/google/brotli',
+    ('zlib', '1.3.1', 'Zlib', 'lumihttpserver.dll', 'zlib.txt', 'https://zlib.net', LUMIMD / 'zlib.txt'),
+    ('brotli', '1.1.0', 'MIT', 'lumihttp.dll, lumihttpserver.dll', 'brotli.txt', 'https://github.com/google/brotli',
      LUMIMD / 'brotli.txt'),
-    # --- sc_http.dll ---
-    ('simdutf', '9.0.0', 'MIT OR Apache-2.0 (MIT)', 'sc_http.dll', 'simdutf.txt', 'https://github.com/simdutf/simdutf',
+    # --- lumihttp.dll ---
+    ('simdutf', '9.0.0', 'MIT OR Apache-2.0 (MIT)', 'lumihttp.dll', 'simdutf.txt', 'https://github.com/simdutf/simdutf',
      LUMIMD / 'simdutf.txt'),
-    ('mimalloc', '3.3.2', 'MIT', 'sc_http.dll', 'mimalloc.txt', 'https://github.com/microsoft/mimalloc',
+    ('mimalloc', '3.3.2', 'MIT', 'lumihttp.dll', 'mimalloc.txt', 'https://github.com/microsoft/mimalloc',
      LUMIMD / 'mimalloc.txt'),
-    ('zstd', '1.5.6', 'BSD-3-Clause OR GPL-2.0 (BSD-3-Clause)', 'sc_http.dll', 'zstd.txt',
+    ('zstd', '1.5.6', 'BSD-3-Clause OR GPL-2.0 (BSD-3-Clause)', 'lumihttp.dll', 'zstd.txt',
      'https://github.com/facebook/zstd', LUMIMD / 'zstd.txt'),
-    ('zlib-ng', '2.2.2', 'Zlib', 'sc_http.dll', 'zlib-ng.txt', 'https://github.com/zlib-ng/zlib-ng',
+    ('zlib-ng', '2.2.2', 'Zlib', 'lumihttp.dll', 'zlib-ng.txt', 'https://github.com/zlib-ng/zlib-ng',
      LUMIMD / 'zlib-ng.txt'),
-    # --- sc_thorvg.dll ---
-    ('ThorVG', '1.0.7', 'MIT', 'sc_thorvg.dll', 'thorvg.txt', 'https://www.thorvg.org', LUMIMD / 'thorvg.txt'),
-    ('RapidJSON (in ThorVG\'s Lottie loader)', 'ThorVG 1.0.7', 'MIT', 'sc_thorvg.dll', 'rapidjson.txt',
+    # --- lumithorvg.dll ---
+    ('ThorVG', '1.0.7', 'MIT', 'lumithorvg.dll', 'thorvg.txt', 'https://www.thorvg.org', LUMIMD / 'thorvg.txt'),
+    ('RapidJSON (in ThorVG\'s Lottie loader)', 'ThorVG 1.0.7', 'MIT', 'lumithorvg.dll', 'rapidjson.txt',
      'https://rapidjson.org', LUMIMD / 'rapidjson.txt'),
-    # --- sc_mermaid.dll: the two its crates carry no text of (the crates themselves: --crates) ---
-    ('ELK Layered port (merman-elk-layered)', '0.8.0', 'EPL-2.0', 'sc_mermaid.dll', 'elk-EPL-2.0.txt',
+    # --- lumimermaid.dll: the two its crates carry no text of (the crates themselves: --crates) ---
+    ('ELK Layered port (merman-elk-layered)', '0.8.0', 'EPL-2.0', 'lumimermaid.dll', 'elk-EPL-2.0.txt',
      'https://github.com/Latias94/merman', PORT / 'mermaid' / 'licenses' / 'EPL-2.0.txt'),
-    ('KaTeX fonts (ratex-katex-fonts)', '0.1.14', 'OFL-1.1', 'sc_mermaid.dll', 'katex-fonts-OFL.txt',
+    ('KaTeX fonts (ratex-katex-fonts)', '0.1.14', 'OFL-1.1', 'lumimermaid.dll', 'katex-fonts-OFL.txt',
      'https://github.com/KaTeX/katex-fonts', LUMIMD / 'katex-fonts-OFL.txt'),
-    # --- sc_shell.dll: the terminal panel (the owner's RataShell; its crates: --crates) ---
-    ('RataShell (rata_shell)', '0.1.0', 'MIT', 'sc_shell.dll', 'rata-shell.txt', 'https://github.com/civilian7/SCShell',
+    # --- lumishell.dll: the terminal panel (the owner's RataShell; its crates: --crates) ---
+    ('RataShell (rata_shell)', '0.1.0', 'MIT', 'lumishell.dll', 'rata-shell.txt', 'https://github.com/civilian7/SCShell',
      Path(r'E:\Works\PROJECTS\SHELL\LICENSE')),
     # --- the database drivers (third_party\src\db, built by its build.ps1) and the client libraries beside them ---
-    ('SQLite', '3.53.4', 'Public domain', 'sc_sqlite3.dll', 'sqlite.txt', 'https://sqlite.org',
+    ('SQLite', '3.53.4', 'Public domain', 'lumisqlite.dll', 'sqlite.txt', 'https://sqlite.org',
      (DB / 'sqlite3' / 'sqlite3.h', r'^\*\* 2001-09-15$', r'^\*{20,}$')),
-    ('SQLite3 Multiple Ciphers', '2.5.1', 'MIT', 'sc_sqlite3.dll', 'sqlite3mc.txt',
+    ('SQLite3 Multiple Ciphers', '2.5.1', 'MIT', 'lumisqlite.dll', 'sqlite3mc.txt',
      'https://github.com/utelle/SQLite3MultipleCiphers', DB / 'sqlite3' / 'LICENSE-sqlite3mc.txt'),
-    ('sqlite-vec', '0.1.9', 'MIT OR Apache-2.0 (MIT)', 'sc_sqlite3.dll', 'sqlite-vec.txt',
+    ('sqlite-vec', '0.1.9', 'MIT OR Apache-2.0 (MIT)', 'lumisqlite.dll', 'sqlite-vec.txt',
      'https://github.com/asg017/sqlite-vec', DB / 'sqlite3' / 'LICENSE-sqlite-vec-MIT.txt'),
-    ('MeCab (mecab-ko-msvc)', 'mecab-ko-msvc', 'GPL OR LGPL-2.1 OR BSD-3-Clause (BSD-3-Clause)', 'sc_sqlite3.dll',
+    ('MeCab (mecab-ko-msvc)', 'mecab-ko-msvc', 'GPL OR LGPL-2.1 OR BSD-3-Clause (BSD-3-Clause)', 'lumisqlite.dll',
      'mecab.txt', 'https://github.com/Pusnow/mecab-ko-msvc', DB / 'sqlite3' / 'mecab' / 'BSD'),
     ('libpq (PostgreSQL)', '18.4', 'PostgreSQL', 'libpq.dll', 'libpq.txt', 'https://www.postgresql.org',
      DB / 'pgsql' / 'LICENSE-libpq.txt'),
@@ -102,11 +102,11 @@ UNKNOWN = []
 HEADINGS = {
     'ko': ('# 오픈소스 라이선스', 'lumiStudio 에 들어 있는 오픈소스와 그 라이선스입니다. 라이선스 전문은 이 문서와 같은 licenses 폴더에 있습니다.',
            '| 이름 | 판 | 라이선스 | 들어 있는 곳 | 전문 |', '## Rust 크레이트',
-           'Rust 로 만든 DLL(sc_mermaid.dll, sc_shell.dll)에 들어간 크레이트입니다. 전문은 rust-crates.txt 에 크레이트별로 모았습니다.',
+           'Rust 로 만든 DLL(lumimermaid.dll, lumishell.dll)에 들어간 크레이트입니다. 전문은 rust-crates.txt 에 크레이트별로 모았습니다.',
            '| 크레이트 | 판 | 라이선스 | 들어 있는 곳 |', '## 확인 필요', '출처나 라이선스 전문을 아직 찾지 못한 것입니다.'),
     'en': ('# Open Source Licenses', 'The open-source software in lumiStudio and its licenses. The full texts are beside this document, in the licenses folder.',
            '| Name | Version | License | Where | Text |', '## Rust crates',
-           'The crates in the DLLs made in Rust (sc_mermaid.dll, sc_shell.dll). Their texts are in rust-crates.txt, crate by crate.',
+           'The crates in the DLLs made in Rust (lumimermaid.dll, lumishell.dll). Their texts are in rust-crates.txt, crate by crate.',
            '| Crate | Version | License | Where |', '## To check', 'Not yet found: the origin or the license text.'),
 }
 
@@ -122,7 +122,7 @@ def read_original(original):
 
 
 def crates(metadata):
-    """the crates sc_mermaid.dll links: normal dependencies reachable from the root, no proc-macros"""
+    """the crates lumimermaid.dll links: normal dependencies reachable from the root, no proc-macros"""
     packages = {p['id']: p for p in metadata['packages']}
     nodes = {n['id']: n for n in metadata['resolve']['nodes']}
     root = metadata['resolve']['root']

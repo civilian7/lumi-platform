@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
-project(sc_sqlite3 VERSION 1.0.0 LANGUAGES C CXX)
+project(lumisqlite VERSION 1.0.0 LANGUAGES C CXX)
 
-# sc_sqlite3.dll: SQLite3 Multiple Ciphers (SQLite with encryption) + sqlite-vec + FTS5 tokenizers (icu, mecab-ko),
-# behind the sc_sqlite3 C API (sc_sqlite3.h / .def). win64 only. Built by ..\build.ps1.
+# lumisqlite.dll: SQLite3 Multiple Ciphers (SQLite with encryption) + sqlite-vec + FTS5 tokenizers (icu, mecab-ko),
+# behind the lumisqlite C API (lumisqlite.h / .def). win64 only. Built by ..\build.ps1.
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,7 +13,7 @@ if(MSVC)
 endif()
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
-    message(FATAL_ERROR "sc_sqlite3: x64 only (configure with -A x64)")
+    message(FATAL_ERROR "lumisqlite: x64 only (configure with -A x64)")
 endif()
 
 # ---------- SQLite3 Multiple Ciphers amalgamation (C) ----------
@@ -49,24 +49,24 @@ target_compile_options(sqlite3_obj PRIVATE /W0)
 # fts5_mecab.cpp: mecab-ko Korean morphological FTS5 tokenizer, linked with mecab/libmecab_static.a (prebuilt from
 #   mecab-ko-msvc, see mecab/README.md). The dictionary (mecab-ko-dic, ~330 MB) is not in the DLL; without it the
 #   tokenizer falls back.
-add_library(sc_sqlite3 SHARED
-    sc_sqlite3.cpp
-    sc_sqlite3_meta.cpp
-    sc_sqlite3_util.cpp
-    sc_sqlite3_vtab.cpp
+add_library(lumisqlite SHARED
+    lumisqlite.cpp
+    lumisqlite_meta.cpp
+    lumisqlite_util.cpp
+    lumisqlite_vtab.cpp
     fts5_mecab.cpp
-    sc_sqlite3.h
-    sc_sqlite3_internal.h
-    sc_sqlite3.def
+    lumisqlite.h
+    lumisqlite_internal.h
+    lumisqlite.def
     $<TARGET_OBJECTS:sqlite3_obj>
 )
 
-target_include_directories(sc_sqlite3 PRIVATE
+target_include_directories(lumisqlite PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/mecab
 )
 
-target_compile_definitions(sc_sqlite3 PRIVATE
+target_compile_definitions(lumisqlite PRIVATE
     SC_SQLITE3_EXPORTS
     UNICODE
     _UNICODE
@@ -74,7 +74,7 @@ target_compile_definitions(sc_sqlite3 PRIVATE
 )
 
 # icu.lib: the Windows SDK's system ICU (icu.dll, Windows 10 1903+) for the FTS5 icu tokenizer
-target_link_libraries(sc_sqlite3 PRIVATE
+target_link_libraries(lumisqlite PRIVATE
     shlwapi
     icu
     ${CMAKE_CURRENT_SOURCE_DIR}/mecab/libmecab_static.a

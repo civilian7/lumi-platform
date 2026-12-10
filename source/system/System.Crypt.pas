@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   암호 facade (1단계: Windows CNG + RTL + DPAPI, 무-의존).
 ///     해시/HMAC/Base64/Hex = RTL, AES-256-GCM(비번)·PBKDF2·보안RNG = CNG(bcrypt.dll, 시스템),
-///     DPAPI = crypt32.dll. 모던 알고리즘(Argon2/Ed25519/XChaCha20)은 2단계 sc_crypt.dll(libsodium).
+///     DPAPI = crypt32.dll. 모던 알고리즘(Argon2/Ed25519/XChaCha20)은 2단계 lumicrypt.dll(libsodium).
 ///     모든 메서드 thread-safe(공유 가변상태 없음, 호출별 핸들).
 /// </summary>
 unit System.Crypt;
@@ -16,7 +16,7 @@ uses
 
 resourcestring
   SNtStatusFailed = '%s 실패 (NTSTATUS=0x%.8x)';
-  SLibsodiumNotAvailable = 'sc_crypt.dll(libsodium) 미탑재 — 모던 암호 불가';
+  SLibsodiumNotAvailable = 'lumicrypt.dll(libsodium) 미탑재 — 모던 암호 불가';
   SAes256KeyMustBe32Bytes = 'AES-256 키는 32바이트';
   SAesGcmNonceMustBe12Bytes = 'AES-GCM nonce 는 12바이트';
   SDecryptFailedWrongPasswordOrTampered = '복호 실패(비번 오류 또는 변조)';
@@ -151,9 +151,9 @@ type
     /// <exception cref="ECryptError">엔트로피가 다르거나, 다른 사용자·PC 의 블롭이거나, 깨진 경우</exception>
     class function  UnprotectDataWithEntropy(const AData, AEntropy: TBytes): TBytes; static;
 
-    { ── 모던(libsodium, sc_crypt.dll — 없으면 미가용) ── }
+    { ── 모던(libsodium, lumicrypt.dll — 없으면 미가용) ── }
     /// <summary>
-    ///   sc_crypt.dll(libsodium) 사용 가능 여부.
+    ///   lumicrypt.dll(libsodium) 사용 가능 여부.
     /// </summary>
     class function  ModernAvailable: Boolean; static;
     /// <summary>
@@ -277,9 +277,9 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'libsodium (sc_crypt.dll) 동적 바인딩'}
+{$REGION 'libsodium (lumicrypt.dll) 동적 바인딩'}
 const
-  SC7CryptDll = 'sc_crypt.dll';
+  SC7CryptDll = 'lumicrypt.dll';
 type
   TSodInit       = function: Integer; stdcall;
   TSodPwHashStr  = function(APassword, AOut: PAnsiChar; AOutCap: Integer): Integer; stdcall;

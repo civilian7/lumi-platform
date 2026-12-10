@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   PostgreSQL 메타데이터 SQL 모음 (sc_pgsql_meta.cpp 에서 이관).
+///   PostgreSQL 메타데이터 SQL 모음 (lumipgsql_meta.cpp 에서 이관).
 ///   메타 SQL 을 native 경계 밖에 두어 PG/Supabase 버전 차이 대응을 dcc64 만으로
 ///   가능하게 한다. 모든 SQL 은 `$1` 위치 파라미터를 SCPG_BindText 로 바인딩.
 /// </summary>
@@ -76,7 +76,7 @@ uses
   System.Utils;
 {$ENDREGION}
 
-{ ---- 메타 SQL — sc_pgsql_meta.cpp 의 SQL 을 그대로 이관 ----
+{ ---- 메타 SQL — lumipgsql_meta.cpp 의 SQL 을 그대로 이관 ----
   current_schema() 기준 (search_path 따름). Supabase 다중 스키마 지원은
   Phase 2 에서 SET search_path / 동적 스키마로 확장 예정. }
 
@@ -329,7 +329,7 @@ begin
   end;
 end;
 
-{ ---- Fetch 함수들 — sc_pgsql_meta.cpp 의 MetaGetXxx 결과 매핑을 그대로 이관 ---- }
+{ ---- Fetch 함수들 — lumipgsql_meta.cpp 의 MetaGetXxx 결과 매핑을 그대로 이관 ---- }
 
 function FetchTables(AHandle: HPgDB): TArray<TNavTableInfo>;
 var

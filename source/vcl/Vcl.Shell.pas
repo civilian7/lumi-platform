@@ -1,5 +1,5 @@
 ﻿{ ============================================================================
-  Vcl.Shell.pas — FFI bindings for sc_shell.dll (Win64)
+  Vcl.Shell.pas — FFI bindings for lumishell.dll (Win64)
   ============================================================================ }
 unit Vcl.Shell;
 
@@ -73,7 +73,7 @@ const
   RATA_VIM_PARAGRAPH_UP      = 19;
   RATA_VIM_PARAGRAPH_DOWN    = 20;
 
-  RATA_DLL = 'sc_shell.dll';
+  RATA_DLL = 'lumishell.dll';
 
 type
   TRataResult = Integer;
@@ -196,10 +196,10 @@ var
     out ACol, ARow, ALen: UInt16): TRataResult; cdecl;
 
 /// <summary>
-///   sc_shell.dll 을 로드하고 export 를 바인딩한다.
+///   lumishell.dll 을 로드하고 export 를 바인딩한다.
 /// </summary>
 /// <returns>성공하면 True. 로드·바인딩·init 중 하나라도 실패하면 False(포인터는 모두 nil 로 복구).</returns>
-/// <param name="ADllPath">DLL 경로. 빈 문자열이면 표준 검색 순서로 'sc_shell.dll' 을 찾는다.</param>
+/// <param name="ADllPath">DLL 경로. 빈 문자열이면 표준 검색 순서로 'lumishell.dll' 을 찾는다.</param>
 /// <param name="AInitFlags">
 ///   rata_init 플래그(RATA_INIT_LOG_FILE / RATA_INIT_LOG_DEBUG). <b>기본 0 — 로깅 없음.</b>
 ///   주의: 종전에는 LOG_FILE|LOG_DEBUG 를 무조건 켰다. Rust 쪽은 DLL/EXE 옆에 rata_shell.log 를
@@ -242,7 +242,7 @@ function GetProcRequired(const AName: AnsiString): Pointer;
 begin
   Result := GetProcAddress(GModule, PAnsiChar(AName));
   if Result = nil then
-    raise Exception.CreateFmt('sc_shell: missing export %s', [string(AName)]);
+    raise Exception.CreateFmt('lumishell: missing export %s', [string(AName)]);
 end;
 
 /// <summary>
@@ -442,7 +442,7 @@ end;
 //   가장 나중에 finalize 되고, 폼(과 그 위의 TTerminal)은 그 시점에야 소멸한다. 즉 여기서
 //   FreeLibrary 를 부르면 순서가 이렇게 된다:
 //
-//     Vcl.Shell finalization → FreeLibrary(sc_shell.dll)
+//     Vcl.Shell finalization → FreeLibrary(lumishell.dll)
 //       → Vcl.WinForms → DoneApplication → TTerminal.Destroy → Stop → rata_session_*()
 //
 //   ① 아직 DLL 안에서 돌고 있는 pump/reader/watcher 스레드의 코드 페이지가 발밑에서 사라지고,

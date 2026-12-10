@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   sc_thorvg.dll Delphi 바인딩 + 고수준 렌더 헬퍼. ThorVG(SVG/Lottie/.lottie 벡터 렌더 엔진).
+///   lumithorvg.dll Delphi 바인딩 + 고수준 렌더 헬퍼. ThorVG(SVG/Lottie/.lottie 벡터 렌더 엔진).
 /// </summary>
 /// <remarks>
 ///   capi 바인딩(tvg_*)과 RenderSvgToBuffer 를 한 유닛에 둔다(.Api 분리 이득 없음).
@@ -28,7 +28,7 @@ type
   Tvg_Animation = Pointer;
 
 const
-  SCThorVGDll = 'sc_thorvg.dll';
+  SCThorVGDll = 'lumithorvg.dll';
 
   { Tvg_Result }
   TVG_RESULT_SUCCESS = 0;
@@ -109,14 +109,14 @@ function tvg_picture_load_data(picture: Tvg_Paint; const data: PAnsiChar; size: 
 function tvg_paint_del(paint: Tvg_Paint): Integer;
 {$ENDREGION}
 
-/// <summary>sc_thorvg.dll 로드 가능 여부를 반환한다. 최초 호출 시 LoadLibrary 프로브 후 결과를
+/// <summary>lumithorvg.dll 로드 가능 여부를 반환한다. 최초 호출 시 LoadLibrary 프로브 후 결과를
 ///   캐시한다(성공 시 핸들을 유지해 delay-load 가 동일 모듈을 재사용). DLL 부재 시 delay-load
 ///   예외(EExternalException)가 CreateWnd/폼 생성으로 전파되는 것을 막기 위한 사전 가드.</summary>
 function ThorVGAvailable: Boolean;
 
 /// <summary>SVG 문자열(UTF-8)을 AWidth×AHeight ARGB8888 버퍼로 렌더한다.</summary>
 /// <returns>성공 시 True. ABuffer 는 호출자 소유(Length = AWidth*AHeight).
-///   sc_thorvg.dll 부재 시 tvg_* 호출 없이 False.</returns>
+///   lumithorvg.dll 부재 시 tvg_* 호출 없이 False.</returns>
 function RenderSvgToBuffer(const ASvgUtf8: AnsiString; AWidth, AHeight: Integer; var ABuffer: TArray<Cardinal>): Boolean;
 
 /// <summary>ThorVG 엔진 참조를 획득한다(참조 카운트, 스레드 안전). 렌더 전에 호출하고

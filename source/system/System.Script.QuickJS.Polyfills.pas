@@ -4,7 +4,7 @@
 ///   범용 스크립트 엔진 표준 글로벌을 JS 폴리필로 보강한다.
 /// </summary>
 /// <remarks>
-///   QuickJS 코어(ES2023)와 sc_quickjs.dll 런타임(QJS_InstallRuntime) 위에서
+///   QuickJS 코어(ES2023)와 lumiquickjs.dll 런타임(QJS_InstallRuntime) 위에서
 ///   부족한 웹/Node 표준 API 를 순수 JS 로 채운다. C 재빌드가 필요 없다.
 ///   포함: self/global 별칭, TextEncoder/TextDecoder, queueMicrotask,
 ///   setImmediate/clearImmediate, performance(timeOrigin·mark/measure),

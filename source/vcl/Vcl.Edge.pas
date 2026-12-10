@@ -2,7 +2,7 @@
 unit Vcl.Edge;
 
 {******************************************************************************
-  TWebView — sc_webview.dll(WebView2) 기반 VCL 호스팅 컨트롤.
+  TWebView — lumiwebview.dll(WebView2) 기반 VCL 호스팅 컨트롤.
   런타임에서는 네이티브 자식 HWND 가 표면을 덮고,
   디자인타임 / WebView2 미설치 시 D2D 플레이스홀더를 표시합니다.
   DLL 임포트 선언은 implementation 섹션에 인라인(별도 Api 유닛 불필요).
@@ -316,7 +316,7 @@ type
     wvrFailed,
     /// <summary>웹뷰가 아직 준비되지 않았다.</summary>
     wvrNotReady,
-    /// <summary>설치된 WebView2 런타임이나 <c>sc_webview.dll</c> 이 그 기능을 모른다.</summary>
+    /// <summary>설치된 WebView2 런타임이나 <c>lumiwebview.dll</c> 이 그 기능을 모른다.</summary>
     wvrNotSupported,
     /// <summary>인자가 틀렸다.</summary>
     wvrInvalidArg
@@ -468,7 +468,7 @@ type
   TWebViewCookiesProc = reference to procedure(ACount: Integer; const ACookies: string);
 
   /// <summary>
-  ///   sc_webview.dll(WebView2 기반) 을 자식 HWND 로 호스팅하는 VCL 컨트롤.
+  ///   lumiwebview.dll(WebView2 기반) 을 자식 HWND 로 호스팅하는 VCL 컨트롤.
   ///   디자인타임 또는 WebView2 런타임 미설치 환경에서는 D2D 플레이스홀더를 표시합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
@@ -947,15 +947,15 @@ type
     ///   <c>class function</c> 이라 인스턴스 없이 <c>TWebView.IsRuntimeInstalled</c> 로
     ///   바로 물을 수 있다 — 웹뷰를 만들기 전에(폼 생성 전이라도) 설치 여부부터 판단할
     ///   때 쓴다.
-    ///   <para>주의: <c>sc_webview.dll</c> 을 delayed 로 처음 건드리는 호출이라, DLL 자체가
+    ///   <para>주의: <c>lumiwebview.dll</c> 을 delayed 로 처음 건드리는 호출이라, DLL 자체가
     ///   배포돼 있지 않으면 예외가 날 수 있다 — 이 메서드는 그 예외를 삼키고 False 를
     ///   돌려준다. <see cref="TWebView.CreateWnd"/> 도 웹뷰 생성 전에 이 메서드를 그대로
     ///   불러 판단한다. "미설치"를 묻는 창구가 미설치 그 자체 때문에 예외로 죽으면 앱이
     ///   이 값으로 아무 결정도 내릴 수 없다.</para>
-    ///   <para>주의: <c>sc_webview.dll</c> 의 ABI 판 번호가 이 바인딩(200)과 다르면 역시 False 다 —
+    ///   <para>주의: <c>lumiwebview.dll</c> 의 ABI 판 번호가 이 바인딩(200)과 다르면 역시 False 다 —
     ///   이름이 같고 인자가 다른 DLL 로 웹뷰를 만들면 스택이 조용히 틀어진다. 그때는 판 번호를
     ///   로그(<c>TLog</c>, 태그 <c>WebView</c>)에 한 번 남긴다.</para>
-    ///   <para>주의: 즉 False 는 <b>런타임 미설치 또는 sc_webview.dll 판 불일치</b>(또는 DLL 미배포)다 —
+    ///   <para>주의: 즉 False 는 <b>런타임 미설치 또는 lumiwebview.dll 판 불일치</b>(또는 DLL 미배포)다 —
     ///   앱이 이 값만 보고 「WebView2 런타임을 설치하라」고 안내하지 말 것. 판이 어긋난 PC 에서 런타임을
     ///   다시 깔아도 고쳐지지 않는다.</para>
     /// </remarks>
@@ -1007,7 +1007,7 @@ type
     ///   아무도 의심하지 않는다. 그래서 빈 값이면 <b>컨트롤의 기본</b>을 채워 넘긴다.</para>
     ///   <para>주의: 두 번째 호출부터는 아무 일도 하지 않는다(네이티브의 <c>g_envRequested</c>
     ///   가 한 번만 통과시킨다) — 여러 번 불러도 안전하다.</para>
-    ///   <para>주의: <c>sc_webview.dll</c> 을 delayed 로 처음 건드리는 호출일 수 있다.
+    ///   <para>주의: <c>lumiwebview.dll</c> 을 delayed 로 처음 건드리는 호출일 수 있다.
     ///   DLL 이 없으면 예외가 나므로 <see cref="IsRuntimeInstalled"/> 와 같은 방식으로
     ///   삼킨다 — <b>사전 초기화가 실패해도 앱은 떠야 한다</b>(못 만들었으면
     ///   첫 웹뷰가 만들 뿐이다).</para>
@@ -1039,7 +1039,7 @@ type
     /// </remarks>
     procedure SetArchiveMemory(const AData: TBytes; const APassword: string = '');
     /// <summary>교차 출처 제한(CORS·동일 출처 정책)을 켜거나 끕니다. 프로세스 전체에 한 번 정해집니다.</summary>
-    /// <param name="AEnabled">켜면 True. <b>기본은 꺼짐</b>(sc_webview.dll 의 옛 동작 그대로).</param>
+    /// <param name="AEnabled">켜면 True. <b>기본은 꺼짐</b>(lumiwebview.dll 의 옛 동작 그대로).</param>
     /// <returns>반영됐으면 True. 이미 웹뷰 환경이 만들어졌으면 False(늦었다).</returns>
     /// <remarks>
     ///   주의: <b>첫 웹뷰보다 먼저</b> — <c>.fpr</c> 에서 <see cref="PreInitialize"/> 앞에 부른다.
@@ -1095,7 +1095,7 @@ type
 
     /// <summary>이 웹뷰만의 초기 배경색. <c>clNone</c> 이면 테마의 <c>bg</c> 를 씁니다.</summary>
     /// <remarks>
-    ///   주의: <b>생성 인자로 네이티브에 넘어간다</b>(sc_webview.dll 판 200) — 컨트롤러는 보관 창에서
+    ///   주의: <b>생성 인자로 네이티브에 넘어간다</b>(lumiwebview.dll 판 200) — 컨트롤러는 보관 창에서
     ///   이 색을 입은 뒤에 이 컨트롤의 창으로 옮겨지므로, 첫 프레임부터 이 색이다.
     ///   <para>주의: 준비된 뒤에 바꾸면 이 웹뷰에 곧바로 다시 입힌다.</para>
     /// </remarks>
@@ -1347,7 +1347,7 @@ function SCWebViewPageThemeScript(const AExtraCss: string; AScheme: TWebViewColo
 function SCWebViewPreferredColorScheme: Integer;
 
 resourcestring
-  SWebViewAbiMismatchFormat = 'sc_webview.dll 판 번호가 맞지 않아 웹뷰를 만들지 않았습니다(DLL %d, 필요 %d) — 같은 판으로 다시 배포하십시오';
+  SWebViewAbiMismatchFormat = 'lumiwebview.dll 판 번호가 맞지 않아 웹뷰를 만들지 않았습니다(DLL %d, 필요 %d) — 같은 판으로 다시 배포하십시오';
   SWebViewRevealTimedOut = '첫 문서 신호가 상한 안에 오지 않아 웹뷰를 그냥 드러냈습니다';
   SWebViewCleanupFailedFormat = '웹뷰 곁방을 치우지 못했다: %s (%s)';
   SWebViewProcessDiedFormat = '웹뷰 프로세스가 죽었다 (kind=%d)';
@@ -1386,10 +1386,10 @@ const
   /// <summary>첫 문서 신호가 끝내 안 와도 웹뷰를 드러내는 상한(밀리초).</summary>
   WV_REVEAL_TIMEOUT_MS = 8000;
 
-{ ---- sc_webview.dll 임포트 (implementation-level, 패키지 유닛 충돌 방지) ---- }
+{ ---- lumiwebview.dll 임포트 (implementation-level, 패키지 유닛 충돌 방지) ---- }
 
 const
-  SC_WEBVIEW_DLL = 'sc_webview.dll';   // 32/64 동일명(32비트는 dll\win32 배포)
+  SC_WEBVIEW_DLL = 'lumiwebview.dll';   // 32/64 동일명(32비트는 dll\win32 배포)
 
 type
   { 콜백 타입 — 모두 stdcall }
@@ -1409,7 +1409,7 @@ type
     AIsCtrl, AIsShift, AIsAlt: Integer; AUserData: Pointer): Integer; stdcall;
 
 const
-  /// <summary>이 바인딩이 맞춰 쓴 sc_webview.dll 의 ABI 판 번호(WebViewLib.cpp 의 WEBVIEWLIB_VERSION).</summary>
+  /// <summary>이 바인딩이 맞춰 쓴 lumiwebview.dll 의 ABI 판 번호(WebViewLib.cpp 의 WEBVIEWLIB_VERSION).</summary>
   WV_ABI_VERSION = 200;
   /// <summary>숨겨서 낳기(WebViewLib.h 의 WEBVIEW_CREATE_START_HIDDEN).</summary>
   WV_CREATE_START_HIDDEN = $1;
@@ -1713,7 +1713,7 @@ var
   { -1 = 아직 모름, 0 = 맞지 않음, 1 = 맞음 }
   GWVAbiOk: Integer = -1;
 
-/// <summary>불러온 sc_webview.dll 의 ABI 판 번호가 이 바인딩과 같은가.</summary>
+/// <summary>불러온 lumiwebview.dll 의 ABI 판 번호가 이 바인딩과 같은가.</summary>
 /// <remarks>주의: 이름이 같고 인자가 다른 DLL 이 섞이면 컴파일도 실행도 조용히 통과하고 스택만 틀어진다.
 ///   다르면 웹뷰를 만들지 않는다.
 ///   주의: 이 확인이 통과하면 이 유닛이 임포트한 export 는 전부 있다 — 그래서 export 마다 「옛 DLL 인가」를
@@ -2630,7 +2630,7 @@ begin
     (WV_ReadyCB 관례와 동일). WMWebViewMessage 가 꺼내 해제하고 OnWebMessage 를 낸다.
 
     주의: <b>까닭은 스레드가 아니라 재진입이다.</b> 콜백은 다른 스레드에서
-    오지 <b>않는다</b> — sc_webview.dll 은 스레드를 하나도 만들지
+    오지 <b>않는다</b> — lumiwebview.dll 은 스레드를 하나도 만들지
     않고(dll/webview/src 전체에 std::thread·CreateThread 가 없다), 콜백은 WebView2 의
     COM 이벤트 핸들러 안에서 <b>그대로</b> 불린다. WebView2 는 STA라 환경·컨트롤러를 만든
     스레드에서만 이벤트를 낸다 = 우리가 WebView_CreateAsync 를 부른 메인 스레드다.
@@ -3554,7 +3554,7 @@ begin
     Exit;
   end;
 
-  { sc_webview.dll 의 첫 호출 — delayed 로드. DLL 미배포/로드 실패 시 예외가 폼 생성까지
+  { lumiwebview.dll 의 첫 호출 — delayed 로드. DLL 미배포/로드 실패 시 예외가 폼 생성까지
     전파되지 않도록 IsRuntimeInstalled 안에서 가드한다(그 안에서 False 로 돌아온다 —
     이 경우 webview 없이 D2D 플레이스홀더만 표시). }
   if not IsRuntimeInstalled then
@@ -4634,7 +4634,7 @@ begin
     // 주의: 판 번호가 다른 DLL 은 「없는 것」과 같이 다룬다 — 인자가 바뀐 생성 함수를 부르면 스택이 틀어진다.
     Result := (WV_IsRuntimeInstalled <> 0) and WV_CheckAbi;
   except
-    // sc_webview.dll 미배포 시 delayed 로드가 예외를 던진다 — "설치 여부를 묻는"
+    // lumiwebview.dll 미배포 시 delayed 로드가 예외를 던진다 — "설치 여부를 묻는"
     // 메서드이므로 그 예외 자체가 곧 "미설치"라는 답이다. 삼키지 않으면 정상적인
     // 미설치 상황에서 이 조회를 부른 앱이 죽는다(CreateWnd 의 같은 가드와 이유가 같다).
     Result := False;
@@ -4655,7 +4655,7 @@ begin
   try
     WV_PreInitialize(PWideChar(LFolder));
   except
-    // sc_webview.dll 미배포 시 delayed 로드가 예외를 던진다. 사전 초기화는 <b>속도</b>를
+    // lumiwebview.dll 미배포 시 delayed 로드가 예외를 던진다. 사전 초기화는 <b>속도</b>를
     // 위한 것일 뿐이므로 실패해도 앱은 그대로 떠야 한다 — 못 만들었으면
     // 첫 웹뷰가 만들 뿐이다(IsRuntimeInstalled 와 같은 이유).
     Exit;

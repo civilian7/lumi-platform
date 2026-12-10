@@ -1370,9 +1370,9 @@ begin
         BoolToStr(BarAdded, True), BarFavorites, BarAfterFavorite, BoolToStr(BarHidden, True)]));
     end;
 
-    { the terminal panel: a shell in the project folder (when sc_shell.dll is found: beside the IDE or on
+    { the terminal panel: a shell in the project folder (when lumishell.dll is found: beside the IDE or on
       the path - bin, for a test build in out) }
-    if FileSearch('sc_shell.dll', ExtractFilePath(ParamStr(0)) + ';' + GetEnvironmentVariable('PATH')) <> '' then
+    if FileSearch('lumishell.dll', ExtractFilePath(ParamStr(0)) + ';' + GetEnvironmentVariable('PATH')) <> '' then
     begin
       Shell.ShowTerminal;
       var Ready := GetTickCount64 + 3000;
@@ -3420,7 +3420,7 @@ begin
     end
     else
       Check('install packages', False, 'no out\designpkg\checkpkg.fpl above ' + ParamStr(0));
-    { the image data (Vcl.Image, on WIC since sc_image.dll went): a 4x3 picture through PNG (exact) and JPEG (its
+    { the image data (Vcl.Image, on WIC since lumiimage.dll went): a 4x3 picture through PNG (exact) and JPEG (its
       size), then resized, turned and cut }
     begin
       var ImageFailure := '';
@@ -3988,7 +3988,7 @@ begin
         IdeNeeds := E.ClassName + ': ' + E.Message;
     end;
     Check('deployment', IdeNeeds.Contains('rtl.fpl') and IdeNeeds.Contains('vcl.fpl') and IdeNeeds.Contains('vclx.fpl') and
-      IdeNeeds.Contains('sc_http.dll') and not IdeNeeds.Contains('kernel32'), IdeNeeds);
+      IdeNeeds.Contains('lumihttp.dll') and not IdeNeeds.Contains('kernel32'), IdeNeeds);
     { View > Data Explorer: a data window put into a form file of the project - its resource and columns in the tree }
     var DataForm := TPath.Combine(Shell.FFolder, 'DataCheck.form');
     TFile.WriteAllText(DataForm, 'format 1' + sLineBreak + sLineBreak + 'form DataCheck: TForm {' + sLineBreak +
@@ -4008,7 +4008,7 @@ begin
     Check('data explorer', DataNodes.Contains('DataCheck.Customers[http://127.0.0.1:1/customers]') and DataNodes.Contains('id  번호') and
       DataNodes.Contains('name  이름'), DataNodes);
     { View > Model View: the project's classes (Shapes' TShape and its heirs) and units in Mermaid's words,
-      drawn by the engine when it is there (third_party\win64\sc_mermaid.dll) }
+      drawn by the engine when it is there (third_party\win64\lumimermaid.dll) }
     var ClassText := Shell.ModelSource(False);
     var UnitText_ := Shell.ModelSource(True);
     var Drawn := 'no engine';

@@ -185,7 +185,7 @@ begin
     Exit(TDialectVersion.Make(11, 0, 0));
 
   // 11g R2 — 레거시 운영 환경이 많아 지원 종료 판까지 받는다(Oracle 만 예외).
-  //   12c 이상 전용 문법은 방언·메타 SQL 이 서버 주 버전으로 갈라 쓴다(Data.Sql.Oracle.Dialect·sc_oracle_meta).
+  //   12c 이상 전용 문법은 방언·메타 SQL 이 서버 주 버전으로 갈라 쓴다(Data.Sql.Oracle.Dialect·lumioracle_meta).
   if LD = 'oracle' then
     Exit(TDialectVersion.Make(11, 2, 0));
 

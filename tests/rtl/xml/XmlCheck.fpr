@@ -148,7 +148,7 @@ begin
   finally
     SCXML_Destroy(Handle);
   end;
-  Check('engine: no sc_xml.dll loaded', GetModuleHandle('sc_xml.dll') = 0);
+  Check('engine: no lumixml.dll loaded', GetModuleHandle('lumixml.dll') = 0);
 
   var Path := TPath.Combine(TPath.GetTempPath, 'XmlCheck.euckr.xml');
   var Encoding := TEncoding.GetEncoding(949);

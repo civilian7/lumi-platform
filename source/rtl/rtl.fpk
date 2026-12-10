@@ -18,7 +18,7 @@ package rtl;
                too, not only a form's.
 
   HTTP (Net.Http.*, Net.HttpServer*) is the net package above this one: it loads
-  sc_http.dll and sc_httpserver.dll (user 2026-12-07: what loads a DLL is not
+  lumihttp.dll and lumihttpserver.dll (user 2026-12-07: what loads a DLL is not
   the RTL's).
 
   mORMot is not part of the client platform: it stays for Linux servers.

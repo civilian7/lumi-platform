@@ -1,0 +1,921 @@
+program XlReportCheck;
+
+{ The xlsx template report (Data.Excel.XLReport over Data.Excel.XLReport.Engine, SC's SCXLReport of 2026-12-09):
+  placeholders filled by type, bands (nested too) grown with the rows, formulas, merges, conditional formats, names,
+  tables, charts, pictures and comments below them moved along, datasets read live. SC's TestCore.XlReport, case for
+  case (FireDAC's TFDMemTable there is the platform's TMemoryDataSet here), and SC's sample template
+  (sales-report.xlsx, made by Excel) filled from its JSON. Templates are built on the spot with System.Zip, in out\tmp;
+  results are read back as part XML and with Data.Excel.Xlsx.Book. Prints one "ok ..." or "FAIL ..." line per check;
+  the exit code is the number of failures. }
+
+{$APPTYPE CONSOLE}
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.IOUtils,
+  System.DateUtils,
+  System.Variants,
+  System.Zip,
+  System.NetEncoding,
+  Data.DB,
+  System.JsonDataObjects,
+  Data.Sql.MemoryDataSet,
+  Data.Excel.Xlsx.Book,
+  Data.Excel.XLReport.Types,
+  Data.Excel.XLReport;
+{$ENDREGION}
+
+const
+  NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  NS_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  NS_DOCREL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  ITEMS4 = '{"title":"제목","items":[{"name":"가","qty":1},{"name":"나","qty":2},{"name":"다","qty":3},' +
+    '{"name":"라","qty":4}]}';
+  PNG_1X1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+type
+  TPartSpec = record
+    Name: string;
+    Text: string;
+  end;
+
+var
+  Failures: Integer = 0;
+  TempFolder: string;
+  Temps: TStringList;
+
+procedure Check(ACondition: Boolean; const AName: string; const ADetail: string = '');
+begin
+  if ACondition then
+    WriteLn('ok ', AName)
+  else
+  begin
+    if ADetail = '' then
+      WriteLn('FAIL ', AName)
+    else
+      WriteLn('FAIL ', AName, ': ', ADetail);
+
+    Inc(Failures);
+  end;
+end;
+
+procedure Same(const AName, AExpected, AActual: string);
+begin
+  Check(AExpected = AActual, AName, 'expected "' + AExpected + '", got "' + AActual + '"');
+end;
+
+procedure SameInt(const AName: string; AExpected, AActual: Int64);
+begin
+  Check(AExpected = AActual, AName, 'expected ' + IntToStr(AExpected) + ', got ' + IntToStr(AActual));
+end;
+
+procedure SameNum(const AName: string; AExpected, AActual: Double);
+begin
+  Check(AExpected = AActual, AName, 'expected ' + FloatToStr(AExpected) + ', got ' + FloatToStr(AActual));
+end;
+
+procedure Has(const AName, AText, APart: string);
+begin
+  Check(AText.Contains(APart), AName, 'missing ' + APart);
+end;
+
+procedure HasNot(const AName, AText, APart: string);
+begin
+  Check(not AText.Contains(APart), AName, 'still has ' + APart);
+end;
+
+function Occurrences(const AText, APart: string): Integer;
+begin
+  Result := Length(AText.Split([APart])) - 1;
+end;
+
+procedure Run(const AName: string; const AProc: TProc);
+begin
+  try
+    AProc();
+  except
+    on E: Exception do
+      Check(False, AName, 'raised ' + E.ClassName + ': ' + E.Message);
+  end;
+end;
+
+function TempXlsx(const ATag: string): string;
+begin
+  Result := TPath.Combine(TempFolder, 'xlreport-' + ATag + '-' + IntToStr(Random(MaxInt)) + '.xlsx');
+  Temps.Add(Result);
+end;
+
+function Part(const AName, AText: string): TPartSpec;
+begin
+  Result.Name := AName;
+  Result.Text := AText;
+end;
+
+function T(const ARef, AText: string; AStyle: Integer = 0): string;
+begin
+  Result := '<c r="' + ARef + '"';
+  if AStyle > 0 then
+  begin
+    Result := Result + ' s="' + IntToStr(AStyle) + '"';
+  end;
+
+  Result := Result + ' t="inlineStr"><is><t>' + AText + '</t></is></c>';
+end;
+
+function N(const ARef, AValue: string): string;
+begin
+  Result := '<c r="' + ARef + '"><v>' + AValue + '</v></c>';
+end;
+
+function F(const ARef, AFormula: string): string;
+begin
+  Result := '<c r="' + ARef + '"><f>' + AFormula + '</f><v>0</v></c>';
+end;
+
+function Row(ARow: Integer; const ACells: string): string;
+begin
+  Result := '<row r="' + IntToStr(ARow) + '">' + ACells + '</row>';
+end;
+
+function Sheet(const ARows: string; const ATail: string = ''; const AHead: string = ''): string;
+begin
+  Result := XML_HEAD + '<worksheet xmlns="' + NS_MAIN + '" xmlns:r="' + NS_DOCREL + '">' + AHead + '<sheetData>' + ARows +
+    '</sheetData>' + ATail + '</worksheet>';
+end;
+
+/// 시트 이름(탭 순서)·부품 파일·XML 을 받아 서식 파일을 짓는다. 셀 서식 1 = #,##0.00, 2 = 날짜(14).
+function BuildBook(const ANames, AFiles, AXmls: array of string; const AExtra: array of TPartSpec;
+  const AWorkbookTail: string = ''; const ASst: string = ''): string;
+begin
+  Result := TempXlsx('tpl');
+  var LZip := TZipFile.Create;
+  try
+    LZip.Open(Result, zmWrite);
+    var LTypes := XML_HEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/calcChain.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml"/>';
+    var LSheets := '';
+    var LRels := XML_HEAD + '<Relationships xmlns="' + NS_REL + '">';
+    for var I := 0 to High(ANames) do
+    begin
+      LTypes := LTypes + '<Override PartName="/xl/worksheets/' + AFiles[I] +
+        '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+      LSheets := LSheets + '<sheet name="' + ANames[I] + '" sheetId="' + IntToStr(I + 1) + '" r:id="rId' +
+        IntToStr(I + 1) + '"/>';
+      LRels := LRels + '<Relationship Id="rId' + IntToStr(I + 1) + '" Type="' + NS_DOCREL +
+        '/worksheet" Target="worksheets/' + AFiles[I] + '"/>';
+    end;
+
+    LRels := LRels + '<Relationship Id="rId90" Type="' + NS_DOCREL + '/styles" Target="styles.xml"/>' +
+      '<Relationship Id="rId91" Type="' + NS_DOCREL + '/sharedStrings" Target="sharedStrings.xml"/>' +
+      '<Relationship Id="rId92" Type="' + NS_DOCREL + '/calcChain" Target="calcChain.xml"/></Relationships>';
+    LZip.Add(TEncoding.UTF8.GetBytes(LTypes + '</Types>'), '[Content_Types].xml');
+    LZip.Add(TEncoding.UTF8.GetBytes(XML_HEAD + '<Relationships xmlns="' + NS_REL + '">' +
+      '<Relationship Id="rId1" Type="' + NS_DOCREL + '/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+      '_rels/.rels');
+    LZip.Add(TEncoding.UTF8.GetBytes(XML_HEAD + '<workbook xmlns="' + NS_MAIN + '" xmlns:r="' + NS_DOCREL + '">' +
+      '<sheets>' + LSheets + '</sheets>' + AWorkbookTail + '</workbook>'), 'xl/workbook.xml');
+    LZip.Add(TEncoding.UTF8.GetBytes(LRels), 'xl/_rels/workbook.xml.rels');
+    LZip.Add(TEncoding.UTF8.GetBytes(XML_HEAD + '<styleSheet xmlns="' + NS_MAIN + '">' +
+      '<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>' +
+      '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+      '<xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'),
+      'xl/styles.xml');
+    LZip.Add(TEncoding.UTF8.GetBytes(XML_HEAD + '<sst xmlns="' + NS_MAIN + '">' + ASst + '</sst>'),
+      'xl/sharedStrings.xml');
+    LZip.Add(TEncoding.UTF8.GetBytes(XML_HEAD + '<calcChain xmlns="' + NS_MAIN + '"><c r="A1" i="1"/></calcChain>'),
+      'xl/calcChain.xml');
+    for var I := 0 to High(ANames) do
+    begin
+      LZip.Add(TEncoding.UTF8.GetBytes(AXmls[I]), 'xl/worksheets/' + AFiles[I]);
+    end;
+
+    for var LPart in AExtra do
+    begin
+      LZip.Add(TEncoding.UTF8.GetBytes(LPart.Text), LPart.Name);
+    end;
+
+    LZip.Close;
+  finally
+    LZip.Free;
+  end;
+end;
+
+function OneSheet(const AXml: string; const AExtra: array of TPartSpec; const AWorkbookTail: string = '';
+  const ASst: string = ''): string;
+begin
+  Result := BuildBook(['보고서'], ['sheet1.xml'], [AXml], AExtra, AWorkbookTail, ASst);
+end;
+
+function ReadPart(const AFile, AName: string): string;
+begin
+  Result := '';
+  var LZip := TZipFile.Create;
+  try
+    LZip.Open(AFile, zmRead);
+    if LZip.IndexOf(AName) < 0 then
+    begin
+      Exit;
+    end;
+
+    var LBytes: TBytes;
+    LZip.Read(AName, LBytes);
+    Result := TEncoding.UTF8.GetString(LBytes);
+  finally
+    LZip.Free;
+  end;
+end;
+
+function HasPart(const AFile, AName: string): Boolean;
+begin
+  var LZip := TZipFile.Create;
+  try
+    LZip.Open(AFile, zmRead);
+    Result := LZip.IndexOf(AName) >= 0;
+  finally
+    LZip.Free;
+  end;
+end;
+
+procedure Generate(const ATemplate, AJson, AOutput: string);
+begin
+  TXLReport.Generate(ATemplate, AJson, AOutput);
+end;
+
+/// 결과의 셀 하나(첫 시트부터 AIndex 번째). 없으면 xckEmpty 인 빈 셀.
+function CellOf(const AFile: string; ASheet, ARow, ACol: Integer): TXlsxCell;
+begin
+  var LBook := TXlsxBook.Open(AFile);
+  try
+    var LSheet := LBook.Sheet(ASheet);
+    LSheet.Load;
+    var LCell := LSheet.FindCell(ARow, ACol);
+    if LCell = nil then
+    begin
+      Result := Default(TXlsxCell);
+    end
+    else
+    begin
+      Result := LCell^;
+      if Result.Kind = xckShared then
+      begin
+        Result.Str := LBook.SharedString(Result.Int);
+        Result.Kind := xckStr;
+      end;
+    end;
+  finally
+    LBook.Free;
+  end;
+end;
+
+function NumOf(const ACell: TXlsxCell): Double;
+begin
+  if ACell.Kind = xckInt then
+  begin
+    Result := ACell.Int;
+  end
+  else
+  begin
+    Result := ACell.Num;
+  end;
+end;
+
+/// 4행 밴드 서식: 머리글(1) · {{#items}}(2) · 항목(3) · {{/items}}(4) · 합계(5) · 빈 행(6) · 끝(7).
+function BandSheetXml: string;
+begin
+  Result := Sheet(
+    Row(1, T('A1', '{{title}}') + T('B1', '수량')) +
+    Row(2, T('A2', '{{#items}}')) +
+    Row(3, T('A3', '{{name}}') + T('B3', '{{qty}}') + F('C3', 'B3*2') + T('D3', '{{_no}}')) +
+    Row(4, T('A4', '{{/items}}')) +
+    Row(5, T('A5', '합계') + F('B5', 'SUM(B3:B3)') + F('C5', 'B3') + F('D5', '$B$3')) +
+    Row(7, T('A7', '끝')),
+    '<mergeCells count="2"><mergeCell ref="A3:B3"/><mergeCell ref="A7:B7"/></mergeCells>' +
+    '<conditionalFormatting sqref="B3:C3"><cfRule type="expression" dxfId="0" priority="1"><formula>B3&gt;1</formula>' +
+    '</cfRule></conditionalFormatting><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" ' +
+    'footer="0.3"/>',
+    '<dimension ref="A1:D7"/>');
+end;
+
+/// 1x1 PNG 의 머리(IHDR)만 고쳐 크기를 바꾼다 — 엔진은 머리에서 크기를 읽는다.
+function PngOfSize(AWidth, AHeight: Integer): TBytes;
+begin
+  Result := TNetEncoding.Base64.DecodeStringToBytes(PNG_1X1);
+  Result[19] := AWidth;
+  Result[23] := AHeight;
+end;
+
+procedure ValuesWholeCellKeepsType;
+begin
+  var LTpl := OneSheet(Sheet(Row(1, T('A1', '{{i}}') + T('B1', '{{f}}') + T('C1', '{{b}}') + T('D1', '{{s}}') +
+    T('E1', '{{nothing}}', 1) + T('F1', '합계: {{i}}개') + T('G1', '{{o.deep}}') + T('H1', '  {{i}} '))), []);
+  var LOut := TempXlsx('out');
+  Generate(LTpl, '{"i":42,"f":1234567.891,"b":true,"s":"글자","o":{"deep":"안쪽"}}', LOut);
+
+  var LCell := CellOf(LOut, 0, 1, 1);
+  Check(LCell.Kind = xckInt, 'values: an integer is a number cell');
+  SameInt('values: the integer', 42, LCell.Int);
+  LCell := CellOf(LOut, 0, 1, 2);
+  Check(LCell.Kind = xckFloat, 'values: a real is a number cell');
+  SameNum('values: a real keeps its digits', 1234567.891, LCell.Num);
+  Check(CellOf(LOut, 0, 1, 3).Kind = xckBool, 'values: a boolean is a boolean cell');
+  Same('values: text', '글자', CellOf(LOut, 0, 1, 4).Str);
+  LCell := CellOf(LOut, 0, 1, 5);
+  Check(LCell.Kind = xckEmpty, 'values: a missing name is an empty cell');
+  SameInt('values: an empty cell keeps its style', 1, LCell.Style);
+  Same('values: mixed with text is text', '합계: 42개', CellOf(LOut, 0, 1, 6).Str);
+  Same('values: a dotted path', '안쪽', CellOf(LOut, 0, 1, 7).Str);
+  Check(CellOf(LOut, 0, 1, 8).Kind = xckInt, 'values: only spaces around is still the whole cell');
+end;
+
+procedure ValuesDatesBecomeDateCells;
+begin
+  var LTpl := OneSheet(Sheet(Row(1, T('A1', '{{d}}', 2) + T('B1', '{{d}}') + T('C1', '{{dt}}', 2) +
+    T('D1', '{{bad}}', 2))), []);
+  var LOut := TempXlsx('out');
+  Generate(LTpl, '{"d":"2025-01-20","dt":"2025-01-20T12:00:00","bad":"2025-13-40"}', LOut);
+  var LCell := CellOf(LOut, 0, 1, 1);
+  Check(LCell.Kind = xckInt, 'dates: ISO text in a date cell is a date serial');
+  SameInt('dates: the serial', 45677, LCell.Int);
+  Check(CellOf(LOut, 0, 1, 2).Kind = xckStr, 'dates: ISO text in a general cell stays text');
+  SameNum('dates: date and time', 45677.5, NumOf(CellOf(LOut, 0, 1, 3)));
+  Same('dates: not a date is text', '2025-13-40', CellOf(LOut, 0, 1, 4).Str);
+
+  // 형 있는 날짜(AddDate)는 일반 셀에도 날짜로 들어가고, 날짜 서식을 하나 덧붙인다.
+  var LData := TXLReportData.Create;
+  try
+    LData.AddDate('d', EncodeDateTime(2025, 1, 20, 0, 0, 0, 0));
+    LOut := TempXlsx('out');
+    TXLReport.Generate(LTpl, LData, LOut);
+  finally
+    LData.Free;
+  end;
+
+  LCell := CellOf(LOut, 0, 1, 2);
+  SameInt('dates: AddDate in a general cell', 45677, LCell.Int);
+  SameInt('dates: the added style is at the end of cellXfs', 3, LCell.Style);
+  var LStyles := ReadPart(LOut, 'xl/styles.xml');
+  Has('dates: cellXfs count', LStyles, '<cellXfs count="4">');
+  Has('dates: the added date style', LStyles,
+    '<xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>');
+end;
+
+procedure BandRepeatsRowsAndMovesWhatIsBelow;
+begin
+  var LOut := TempXlsx('out');
+  Generate(OneSheet(BandSheetXml, []), ITEMS4, LOut);
+  var LXml := ReadPart(LOut, 'xl/worksheets/sheet1.xml');
+
+  Same('band: the header', '제목', CellOf(LOut, 0, 1, 1).Str);
+  Same('band: the marker row goes, the first item takes its place', '가', CellOf(LOut, 0, 2, 1).Str);
+  Same('band: the last item', '라', CellOf(LOut, 0, 5, 1).Str);
+  SameInt('band: {{_no}} counts', 4, CellOf(LOut, 0, 5, 4).Int);
+  Has('band: a formula in the band looks at its own row', LXml, '<c r="C3"><f>B3*2</f></c>');
+  Has('band: the last item''s formula', LXml, '<c r="C5"><f>B5*2</f></c>');
+  Has('band: a range over the band spans first to last item', LXml, '<c r="B6"><f>SUM(B2:B5)</f></c>');
+  Has('band: one band row means the first item', LXml, '<c r="C6"><f>B2</f></c>');
+  Has('band: an absolute reference into the band', LXml, '<c r="D6"><f>$B$2</f></c>');
+  Same('band: the rows below move down', '끝', CellOf(LOut, 0, 8, 1).Str);
+  Has('band: the dimension', LXml, '<dimension ref="A1:D8"/>');
+  Has('band: a merge in the band per item', LXml, '<mergeCells count="5"><mergeCell ref="A2:B2"/>' +
+    '<mergeCell ref="A3:B3"/><mergeCell ref="A4:B4"/><mergeCell ref="A5:B5"/><mergeCell ref="A8:B8"/></mergeCells>');
+  Has('band: a conditional format range grows', LXml, 'sqref="B2:C5"');
+  Has('band: the conditional format formula', LXml, '<formula>B2&gt;1</formula>');
+  HasNot('band: old formula values are dropped', LXml, '<v>0</v>');
+  HasNot('band: no placeholder is left', LXml, '{{');
+end;
+
+procedure BandEmptyLeavesHiddenRow;
+begin
+  var LOut := TempXlsx('out');
+  Generate(OneSheet(BandSheetXml, []), '{"title":"x","items":[]}', LOut);
+  var LXml := ReadPart(LOut, 'xl/worksheets/sheet1.xml');
+  Has('empty band: a hidden row is left', LXml, '<row r="2" hidden="1"/>');
+  Has('empty band: a range over it is not #REF!', LXml, '<c r="B3"><f>SUM(B2:B2)</f></c>');
+  Same('empty band: the rows below move up', '끝', CellOf(LOut, 0, 5, 1).Str);
+
+  // 데이터에 이름이 아예 없어도 빈 밴드다.
+  LOut := TempXlsx('out');
+  Generate(OneSheet(BandSheetXml, []), '{}', LOut);
+  Has('empty band: a missing name is an empty band', ReadPart(LOut, 'xl/worksheets/sheet1.xml'),
+    '<row r="2" hidden="1"/>');
+end;
+
+procedure BandNestedWithSubtotals;
+begin
+  var LTpl := OneSheet(Sheet(
+    Row(1, T('A1', '{{#orders}}')) +
+    Row(2, T('A2', '주문 {{id}}')) +
+    Row(3, T('A3', '{{#items}}')) +
+    Row(4, T('A4', '{{_no}}') + T('B4', '{{amt}}') + F('C4', 'SUM($B$4:B4)') + T('D4', '{{id}}')) +
+    Row(5, T('A5', '{{/items}}')) +
+    Row(6, T('A6', '소계') + F('B6', 'SUM(B4:B4)')) +
+    Row(7, T('A7', '{{/orders}}')) +
+    Row(8, T('A8', '총계') + F('B8', 'SUM(B4:B4)'))), []);
+  var LOut := TempXlsx('out');
+  Generate(LTpl, '{"orders":[{"id":"A","items":[{"amt":10},{"amt":20}]},{"id":"B","items":[{"amt":5}]},' +
+    '{"id":"C","items":[]}]}', LOut);
+  var LXml := ReadPart(LOut, 'xl/worksheets/sheet1.xml');
+
+  Same('nested: first order', '주문 A', CellOf(LOut, 0, 1, 1).Str);
+  SameInt('nested: the inner band counts', 2, CellOf(LOut, 0, 3, 1).Int);
+  Same('nested: second order', '주문 B', CellOf(LOut, 0, 5, 1).Str);
+  SameInt('nested: the count restarts per outer item', 1, CellOf(LOut, 0, 6, 1).Int);
+  Same('nested: a name missing inside comes from outside', 'B', CellOf(LOut, 0, 6, 4).Str);
+  Has('nested: a running total starts at its outer item', LXml, '<c r="C3"><f>SUM($B$2:B3)</f></c>');
+  Has('nested: the running total of the second order', LXml, '<c r="C6"><f>SUM($B$6:B6)</f></c>');
+  Has('nested: a subtotal covers its own order', LXml, '<c r="B4"><f>SUM(B2:B3)</f></c>');
+  Has('nested: the second subtotal', LXml, '<c r="B7"><f>SUM(B6:B6)</f></c>');
+  Has('nested: an order without items', LXml, '<row r="9" hidden="1"/>');
+  Has('nested: its subtotal', LXml, '<c r="B10"><f>SUM(B9:B9)</f></c>');
+  Has('nested: the grand total spans everything', LXml, '<c r="B11"><f>SUM(B2:B9)</f></c>');
+end;
+
+procedure FormulaRefsFollowFillRules;
+begin
+  var LTpl := BuildBook(['보고서', '시트 2'], ['sheet1.xml', 'sheet2.xml'], [
+    Sheet(
+      Row(1, T('A1', '이월') + N('E1', '100')) +
+      Row(2, T('A2', '{{#rows}}')) +
+      Row(3, T('A3', '{{v}}') + F('E3', 'E1+A3') + F('F3', 'LOG10(A3)') +
+        F('G3', 'IF(A3&gt;0,"A3",''시트 2''!B2)') + F('H3', '$A$1*A3') + F('I3', 'SUM(Tbl1[금액])+A3')) +
+      Row(4, T('A4', '{{/rows}}')) +
+      Row(5, F('A5', 'SUM(A3:A3)+ROWS(3:3)+ROWS($3:$4)'))),
+    Sheet(Row(1, F('A1', 'SUM(보고서!A3:A3)') + F('B1', 'SUM(''보고서''!$A$5)') + F('C1', 'B2')))], []);
+  var LOut := TempXlsx('out');
+  Generate(LTpl, '{"rows":[{"v":1},{"v":2},{"v":3},{"v":4}]}', LOut);
+  var LXml := ReadPart(LOut, 'xl/worksheets/sheet1.xml');
+  Has('formula: a relative reference above the band fills down', LXml, '<c r="E2"><f>E1+A2</f></c>');
+  Has('formula: second item', LXml, '<c r="E3"><f>E2+A3</f></c>');
+  Has('formula: third item', LXml, '<c r="E4"><f>E3+A4</f></c>');
+  Has('formula: a function name (LOG10 looks like a cell) is not a reference', LXml, '<f>LOG10(A3)</f>');
+  Has('formula: text constants stay', LXml, '<f>IF(A3&gt;0,"A3",''시트 2''!B2)</f>');
+  Has('formula: an absolute reference outside the band stays', LXml, '<f>$A$1*A4</f>');
+  Has('formula: structured references stay', LXml, '<f>SUM(Tbl1[금액])+A2</f>');
+  Has('formula: row ranges grow too', LXml, '<c r="A6"><f>SUM(A2:A5)+ROWS(2:5)+ROWS($2:$5)</f></c>');
+  var LXml2 := ReadPart(LOut, 'xl/worksheets/sheet2.xml');
+  Has('formula: a reference from another sheet grows', LXml2, '<f>SUM(보고서!A2:A5)</f>');
+  Has('formula: a quoted sheet name', LXml2, '<f>SUM(''보고서''!$A$6)</f>');
+  Has('formula: its own sheet (no band) stays', LXml2, '<f>B2</f>');
+end;
+
+procedure SheetsAllProcessedInTabOrder;
+begin
+  // 첫 탭이 sheet2.xml — 옛 엔진은 sheet1.xml 만 처리했다.
+  var LTpl := BuildBook(['요약', '자료'], ['sheet2.xml', 'sheet1.xml'], [
+    Sheet(Row(1, T('A1', '{{title}}') + F('B1', 'COUNTA(자료!A2:A2)'))),
+    Sheet(Row(1, T('A1', '{{#items}}')) + Row(2, T('A2', '{{name}}')) + Row(3, T('A3', '{{/items}}')))], []);
+  var LOut := TempXlsx('out');
+  Generate(LTpl, ITEMS4, LOut);
+  Same('sheets: the first tab', '제목', CellOf(LOut, 0, 1, 1).Str);
+  Same('sheets: the second tab', '라', CellOf(LOut, 1, 4, 1).Str);
+  Has('sheets: a reference to the other sheet grows', ReadPart(LOut, 'xl/worksheets/sheet2.xml'),
+    '<f>COUNTA(자료!A1:A4)</f>');
+end;
+
+procedure RichTextKeepsRuns;
+begin
+  var LSst := '<si><r><rPr><b/></rPr><t xml:space="preserve">이름: </t></r><r><t>{{name}}</t></r></si>' +
+    '<si><r><t>{{na</t></r><r><rPr><i/></rPr><t>me}}</t></r></si>' +
+    '<si><t>변하지 않는 글</t></si>';
+  var LTpl := OneSheet(Sheet(Row(1, '<c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c>' +
+    '<c r="C1" t="s"><v>2</v></c>')), [], '', LSst);
+  var LOut := TempXlsx('out');
+  Generate(LTpl, '{"name":"홍길동"}', LOut);
+  var LXml := ReadPart(LOut, 'xl/worksheets/sheet1.xml');
+  Has('rich text: the runs are kept', LXml,
+    '<r><rPr><b/></rPr><t xml:space="preserve">이름: </t></r><r><t xml:space="preserve">홍길동</t></r>');
+  Same('rich text: a placeholder across runs is filled as text', '홍길동', CellOf(LOut, 0, 1, 2).Str);
+  Has('rich text: a cell without placeholders stays', LXml, '<c r="C1" t="s"><v>2</v></c>');
+  Same('rich text: shared strings are not rewritten', ReadPart(LTpl, 'xl/sharedStrings.xml'),
+    ReadPart(LOut, 'xl/sharedStrings.xml'));
+end;
+
+procedure SharedFormulaBecomesPlain;
+begin
+  var LTpl := OneSheet(Sheet(
+    Row(1, T('A1', '{{#items}}')) +
+    Row(2, T('A2', '{{qty}}') + '<c r="B2"><f t="shared" ref="B2:B3" si="0">A2*2</f><v>0</v></c>') +
+    Row(3, N('A3', '7') + '<c r="B3"><f t="shared" si="0"/><v>0</v></c>') +
+    Row(4, T('A4', '{{/items}}'))), []);
+  var LOut := TempXlsx('out');
+  Generate(LTpl, '{"items":[{"qty":1},{"qty":2}]}', LOut);
+  var LXml := ReadPart(LOut, 'xl/worksheets/sheet1.xml');
+  Has('shared formula: the master', LXml, '<c r="B1"><f>A1*2</f></c>');
+  Has('shared formula: a child becomes its own text', LXml, '<c r="B2"><f>A2*2</f></c>');
+  Has('shared formula: the child after the band', LXml, '<c r="B4"><f>A4*2</f></c>');
+  HasNot('shared formula: nothing shared is left', LXml, 'shared');
+end;
+
+procedure DataSetMasterDetailIsReadLive;
+begin
+  var LMaster := TMemoryDataSet.Create(nil);
+  var LDetail := TMemoryDataSet.Create(nil);
+  var LSource := TDataSource.Create(nil);
+  var LData := TXLReportData.Create;
+  try
+    LMaster.AddField('id', ftInteger);
+    LMaster.AddField('name', ftWideString, 20);
+    LMaster.AddField('day', ftDate);
+    LMaster.Open;
+    LMaster.AppendRecord([1, '첫째', EncodeDate(2025, 1, 20)]);
+    LMaster.AppendRecord([2, '둘째', EncodeDate(2025, 2, 3)]);
+    LMaster.AppendRecord([3, '셋째', Null]);
+    // TMemoryDataSet 의 MasterFields 는 마스터와 디테일에 같은 이름으로 있는 필드다(FireDAC 의 oid=id 대신).
+    LDetail.AddField('id', ftInteger);
+    LDetail.AddField('amt', ftCurrency);
+    LDetail.Open;
+    LDetail.AppendRecord([1, 10.5]);
+    LDetail.AppendRecord([2, 7]);
+    LDetail.AppendRecord([1, 4.25]);
+    LSource.DataSet := LMaster;
+    LDetail.IndexFieldNames := 'id';
+    LDetail.MasterSource := LSource;
+    LDetail.MasterFields := 'id';
+    LMaster.RecNo := 2;
+
+    var LTpl := OneSheet(Sheet(
+      Row(1, T('A1', '{{#orders}}')) +
+      Row(2, T('A2', '{{name}}') + T('B2', '{{day}}')) +
+      Row(3, T('A3', '{{#items}}')) +
+      Row(4, T('B4', '{{amt}}')) +
+      Row(5, T('A5', '{{/items}}')) +
+      Row(6, T('A6', '{{/orders}}'))), []);
+    LData.AddDataSet('orders', LMaster).AddDataSet('items', LDetail);
+    var LOut := TempXlsx('out');
+    TXLReport.Generate(LTpl, LData, LOut);
+
+    Same('dataset: first master row', '첫째', CellOf(LOut, 0, 1, 1).Str);
+    SameInt('dataset: a date field is a date cell', 45677, CellOf(LOut, 0, 1, 2).Int);
+    SameNum('dataset: first detail row', 10.5, NumOf(CellOf(LOut, 0, 2, 2)));
+    SameNum('dataset: only that master''s details', 4.25, NumOf(CellOf(LOut, 0, 3, 2)));
+    Same('dataset: second master row', '둘째', CellOf(LOut, 0, 4, 1).Str);
+    SameNum('dataset: second master''s detail', 7, NumOf(CellOf(LOut, 0, 5, 2)));
+    Same('dataset: third master row', '셋째', CellOf(LOut, 0, 6, 1).Str);
+    Check(CellOf(LOut, 0, 6, 2).Kind = xckEmpty, 'dataset: null is an empty cell');
+    SameInt('dataset: the position is restored', 2, LMaster.RecNo);
+    Check(not LMaster.ControlsDisabled, 'dataset: controls are enabled again');
+
+    // 데이터셋을 JSON 으로 떠도 같은 값이 나온다.
+    Has('dataset: as JSON', LData.ToJsonString, '"id":2');
+  finally
+    LData.Free;
+    LDetail.Free;
+    LSource.Free;
+    LMaster.Free;
+  end;
+end;
+
+procedure WorkbookNamesTablesChartsDrawings;
+begin
+  var LXml := BandSheetXml.Replace('</worksheet>', '<drawing r:id="rId1"/><tableParts count="1">' +
+    '<tablePart r:id="rId2"/></tableParts></worksheet>');
+  var LTpl := OneSheet(LXml, [
+    Part('xl/worksheets/_rels/sheet1.xml.rels', XML_HEAD + '<Relationships xmlns="' + NS_REL + '">' +
+      '<Relationship Id="rId1" Type="' + NS_DOCREL + '/drawing" Target="../drawings/drawing1.xml"/>' +
+      '<Relationship Id="rId2" Type="' + NS_DOCREL + '/table" Target="../tables/table1.xml"/></Relationships>'),
+    Part('xl/drawings/drawing1.xml', XML_HEAD + '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/' +
+      'drawingml/2006/spreadsheetDrawing"><xdr:twoCellAnchor><xdr:from><xdr:col>5</xdr:col><xdr:row>6</xdr:row>' +
+      '</xdr:from><xdr:to><xdr:col>8</xdr:col><xdr:row>9</xdr:row></xdr:to></xdr:twoCellAnchor></xdr:wsDr>'),
+    Part('xl/tables/table1.xml', XML_HEAD + '<table xmlns="' + NS_MAIN + '" id="1" name="Tbl1" ref="A1:B3">' +
+      '<autoFilter ref="A1:B3"/></table>'),
+    Part('xl/charts/chart1.xml', XML_HEAD + '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/' +
+      'drawingml/2006/chart"><c:ser><c:tx><c:strRef><c:f>보고서!$A$3</c:f></c:strRef></c:tx><c:cat><c:strRef>' +
+      '<c:f>보고서!$A$3</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>보고서!$B$3:$B$3</c:f></c:numRef></c:val>' +
+      '</c:ser><c:ser><c:val><c:numRef><c:f>보고서!$B$1</c:f></c:numRef></c:val></c:ser></c:chartSpace>')],
+    '<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">보고서!$A$1:$D$7</definedName>' +
+    '</definedNames><calcPr calcId="191029"/>');
+  var LOut := TempXlsx('out');
+  Generate(LTpl, ITEMS4, LOut);
+  var LWb := ReadPart(LOut, 'xl/workbook.xml');
+  Has('workbook: the print area grows', LWb, '>보고서!$A$1:$D$8</definedName>');
+  Has('workbook: recalculated on open', LWb, '<calcPr calcId="191029" fullCalcOnLoad="1"/>');
+  Has('workbook: the table grows', ReadPart(LOut, 'xl/tables/table1.xml'), 'ref="A1:B5"><autoFilter ref="A1:B5"/>');
+  var LChart := ReadPart(LOut, 'xl/charts/chart1.xml');
+  Has('workbook: a chart series grows', LChart, '<c:val><c:numRef><c:f>보고서!$B$2:$B$5</c:f>');
+  Has('workbook: one cell in the band means every item', LChart, '<c:cat><c:strRef><c:f>보고서!$A$2:$A$5</c:f>');
+  Has('workbook: a series name stays one cell', LChart, '<c:tx><c:strRef><c:f>보고서!$A$2</c:f>');
+  Has('workbook: one cell outside the band stays', LChart, '<c:f>보고서!$B$1</c:f>');
+  var LDrawing := ReadPart(LOut, 'xl/drawings/drawing1.xml');
+  Has('workbook: a drawing below moves down', LDrawing, '<xdr:row>7</xdr:row></xdr:from>');
+  Has('workbook: its end moves too', LDrawing, '<xdr:row>10</xdr:row></xdr:to>');
+  Check(not HasPart(LOut, 'xl/calcChain.xml'), 'workbook: the calculation chain is dropped');
+  HasNot('workbook: no calcChain content type', ReadPart(LOut, '[Content_Types].xml'), 'calcChain');
+  HasNot('workbook: no calcChain relationship', ReadPart(LOut, 'xl/_rels/workbook.xml.rels'), 'calcChain');
+
+  // calcPr 가 없으면 넣는다.
+  LTpl := OneSheet(BandSheetXml, []);
+  LOut := TempXlsx('out');
+  Generate(LTpl, ITEMS4, LOut);
+  Has('workbook: calcPr is added', ReadPart(LOut, 'xl/workbook.xml'),
+    '</sheets><calcPr fullCalcOnLoad="1"/></workbook>');
+end;
+
+procedure CommentsFollowCells;
+const
+  VML_SHAPE = '<v:shape id="_x0000_s%d" type="#_x0000_t202"><x:ClientData ObjectType="Note">' +
+    '<x:Anchor>%s</x:Anchor><x:Row>%d</x:Row><x:Column>1</x:Column></x:ClientData></v:shape>';
+begin
+  var LXml := BandSheetXml.Replace('</worksheet>', '<legacyDrawing r:id="rId3"/></worksheet>');
+  var LTpl := OneSheet(LXml, [
+    Part('xl/worksheets/_rels/sheet1.xml.rels', XML_HEAD + '<Relationships xmlns="' + NS_REL + '">' +
+      '<Relationship Id="rId1" Type="' + NS_DOCREL + '/comments" Target="../comments1.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.microsoft.com/office/2017/10/relationships/threadedComment" ' +
+      'Target="../threadedComments/threadedComment1.xml"/>' +
+      '<Relationship Id="rId3" Type="' + NS_DOCREL + '/vmlDrawing" Target="../drawings/vmlDrawing1.vml"/>' +
+      '</Relationships>'),
+    Part('xl/comments1.xml', XML_HEAD + '<comments xmlns="' + NS_MAIN + '"><authors><author>가</author>' +
+      '<author>tc={2}</author></authors>' +
+      '<commentList><comment ref="B5" authorId="0"><text><t>합계 메모</t></text></comment>' +
+      '<comment ref="B3" authorId="0"><text><t>항목 메모</t></text></comment>' +
+      '<comment ref="C3" authorId="1"><text><t>[Threaded comment]</t></text></comment>' +
+      '<comment ref="A1" authorId="0"><text><t>머리 메모</t></text></comment></commentList></comments>'),
+    Part('xl/threadedComments/threadedComment1.xml', XML_HEAD + '<ThreadedComments xmlns="http://schemas.' +
+      'microsoft.com/office/spreadsheetml/2018/threadedcomments"><threadedComment ref="B5" id="{1}">' +
+      '<text>스레드</text></threadedComment><threadedComment ref="C3" id="{2}"><text>밴드 스레드</text>' +
+      '</threadedComment></ThreadedComments>'),
+    Part('xl/drawings/vmlDrawing1.vml', '<xml xmlns:v="urn:schemas-microsoft-com:vml" ' +
+      'xmlns:x="urn:schemas-microsoft-com:office:excel"><v:shapetype id="_x0000_t202"><br></v:shapetype>' +
+      Format(VML_SHAPE, [1025, '2, 15, 3, 10, 4, 15, 7, 4', 4]) +
+      Format(VML_SHAPE, [1026, '2, 15, 1, 10, 4, 15, 5, 4', 2]) +
+      Format(VML_SHAPE, [1027, '2, 15, 0, 10, 4, 15, 4, 4', 0]) +
+      '<v:shape id="_x0000_s1040" type="#_x0000_t202"><x:ClientData ObjectType="Note"><x:Row>2</x:Row>' +
+      '<x:Column>2</x:Column></x:ClientData></v:shape></xml>')]);
+  var LOut := TempXlsx('out');
+  Generate(LTpl, ITEMS4, LOut);
+  var LComments := ReadPart(LOut, 'xl/comments1.xml');
+  Has('comments: a comment follows its cell down', LComments, '<comment ref="B6" authorId="0"><text><t>합계 메모</t>');
+  for var R := 2 to 5 do
+  begin
+    Has('comments: a comment in the band per item (row ' + IntToStr(R) + ')', LComments,
+      '<comment ref="B' + IntToStr(R) + '" authorId="0"><text><t>항목 메모</t>');
+  end;
+
+  Has('comments: a threaded comment on the first item only', LComments, '<comment ref="C2" authorId="1">');
+  HasNot('comments: not on the second', LComments, '<comment ref="C3"');
+  Has('comments: a comment above stays', LComments, '<comment ref="A1" authorId="0">');
+  var LThreaded := ReadPart(LOut, 'xl/threadedComments/threadedComment1.xml');
+  Has('comments: the thread follows down', LThreaded, '<threadedComment ref="B6"');
+  Has('comments: the band thread on the first item', LThreaded, '<threadedComment ref="C2" id="{2}">');
+  HasNot('comments: no band thread on the second', LThreaded, 'ref="C3"');
+  var LVml := ReadPart(LOut, 'xl/drawings/vmlDrawing1.vml');
+  Has('comments: the box moves as much', LVml, '<x:Anchor>2, 15, 4, 10, 4, 15, 8, 4</x:Anchor><x:Row>5</x:Row>');
+  Has('comments: the band box on the first item', LVml, '<v:shape id="_x0000_s1026" type="#_x0000_t202">' +
+    '<x:ClientData ObjectType="Note"><x:Anchor>2, 15, 0, 10, 4, 15, 4, 4</x:Anchor><x:Row>1</x:Row>');
+  for var K := 1 to 3 do
+  begin
+    Has('comments: a copied box gets a new id per item (' + IntToStr(K) + ')', LVml, '<v:shape id="_x0000_s' +
+      IntToStr(1040 + K) + '" type="#_x0000_t202"><x:ClientData ObjectType="Note"><x:Anchor>2, 15, ' + IntToStr(K) +
+      ', 10, 4, 15, ' + IntToStr(4 + K) + ', 4</x:Anchor><x:Row>' + IntToStr(1 + K) + '</x:Row>');
+  end;
+
+  Has('comments: one box for the threaded comment', LVml, '<v:shape id="_x0000_s1040" type="#_x0000_t202">' +
+    '<x:ClientData ObjectType="Note"><x:Row>1</x:Row>');
+  SameInt('comments: the threaded comment box is not copied', 1, Occurrences(LVml, '<x:Column>2</x:Column>'));
+  Has('comments: a box above stays', LVml, '<x:Anchor>2, 15, 0, 10, 4, 15, 4, 4</x:Anchor><x:Row>0</x:Row>');
+  Has('comments: an unpaired tag stays', LVml, '<v:shapetype id="_x0000_t202"><br></v:shapetype>');
+end;
+
+procedure SectionConditionalAndInverted;
+begin
+  var LTpl := OneSheet(Sheet(
+    Row(1, T('A1', '{{#vip}}')) + Row(2, T('A2', 'VIP {{name}}')) + Row(3, T('A3', '{{/vip}}')) +
+    Row(4, T('A4', '{{^vip}}')) + Row(5, T('A5', '일반 {{name}}')) + Row(6, T('A6', '{{/vip}}')) +
+    Row(7, T('A7', '{{#addr}}')) + Row(8, T('A8', '{{city}} {{zip}}')) + Row(9, T('A9', '{{/addr}}')) +
+    Row(10, T('A10', '{{#memo}}')) + Row(11, T('A11', '메모: {{.}}')) + Row(12, T('A12', '{{/memo}}')) +
+    Row(13, T('A13', '{{^items}}')) + Row(14, T('A14', '항목 없음')) + Row(15, T('A15', '{{/items}}')) +
+    Row(16, T('A16', '끝') + F('B16', 'COUNTA(A2:A14)'))), []);
+  var LOut := TempXlsx('out');
+  Generate(LTpl, '{"vip":true,"name":"가","addr":{"city":"서울","zip":"01234"},"memo":"","items":[]}', LOut);
+  var LXml := ReadPart(LOut, 'xl/worksheets/sheet1.xml');
+  Same('section: true means once', 'VIP 가', CellOf(LOut, 0, 1, 1).Str);
+  Has('section: {{^vip}} on true is a hidden row', LXml, '<row r="2" hidden="1"/>');
+  Same('section: an object by its names', '서울 01234', CellOf(LOut, 0, 3, 1).Str);
+  Has('section: empty text is false', LXml, '<row r="4" hidden="1"/>');
+  Same('section: {{^items}} on an empty list', '항목 없음', CellOf(LOut, 0, 5, 1).Str);
+  Same('section: the end', '끝', CellOf(LOut, 0, 6, 1).Str);
+  Has('section: a range over the sections follows', LXml, '<f>COUNTA(A1:A5)</f>');
+
+  LOut := TempXlsx('out');
+  Generate(LTpl, '{"vip":0,"name":"나","memo":"급함","items":[1]}', LOut);
+  LXml := ReadPart(LOut, 'xl/worksheets/sheet1.xml');
+  Has('section: 0 is false', LXml, '<row r="1" hidden="1"/>');
+  Same('section: {{^vip}} on false', '일반 나', CellOf(LOut, 0, 2, 1).Str);
+  Has('section: a missing name is false', LXml, '<row r="3" hidden="1"/>');
+  Same('section: a plain value as {{.}}', '메모: 급함', CellOf(LOut, 0, 4, 1).Str);
+  Has('section: {{^items}} on a list with items', LXml, '<row r="5" hidden="1"/>');
+end;
+
+procedure ImagePlacedInCell;
+begin
+  var LTpl := OneSheet(Sheet(
+    Row(1, T('A1', '{{img:logo}}', 1) + T('D1', '{{title}}')) +
+    Row(3, T('A3', '{{#items}}')) +
+    '<row r="4" ht="30" customHeight="1">' + T('A4', '{{name}}') + T('B4', '{{img:photo}}') + '</row>' +
+    Row(5, T('A5', '{{/items}}')),
+    '<mergeCells count="1"><mergeCell ref="A1:C2"/></mergeCells>'), []);
+  var LMem := TMemoryDataSet.Create(nil);
+  var LData := TXLReportData.Create;
+  try
+    LMem.AddField('name', ftWideString, 10);
+    LMem.AddField('photo', ftBlob);
+    LMem.Open;
+    var LPhoto := PngOfSize(1, 1);
+    for var LName in ['가', '나', '다'] do
+    begin
+      LMem.Append;
+      LMem.FieldByName('name').AsString := LName;
+      if LName <> '다' then
+      begin
+        TBlobField(LMem.FieldByName('photo')).AsBytes := LPhoto;
+      end;
+
+      LMem.Post;
+    end;
+
+    LData.Add('title', '제목').AddImage('logo', PngOfSize(4, 1)).AddDataSet('items', LMem);
+    var LOut := TempXlsx('out');
+    TXLReport.Generate(LTpl, LData, LOut);
+
+    var LSheetXml := ReadPart(LOut, 'xl/worksheets/sheet1.xml');
+    Has('image: the picture cell is emptied, its style kept', LSheetXml, '<c r="A1" s="1"/>');
+    Has('image: the drawing is tied to the sheet', LSheetXml, '<drawing xmlns:r="' + NS_DOCREL + '" r:id="rIdXlr1"/>' +
+      '</worksheet>');
+    Has('image: the sheet relationship', ReadPart(LOut, 'xl/worksheets/_rels/sheet1.xml.rels'),
+      'Id="rIdXlr1" Type="' + NS_DOCREL + '/drawing" Target="../drawings/drawing1.xml"');
+    var LTypes := ReadPart(LOut, '[Content_Types].xml');
+    Has('image: png content type', LTypes, '<Default Extension="png" ContentType="image/png"/>');
+    Has('image: drawing content type', LTypes, '<Override PartName="/xl/drawings/drawing1.xml"');
+
+    var LDrawing := ReadPart(LOut, 'xl/drawings/drawing1.xml');
+    SameInt('image: the logo and the two items with a photo', 3, Occurrences(LDrawing, '<xdr:pic>'));
+    // 로고: 상자 A1:C2 = 192x40px, 여백 2px → 4x1 그림을 36배 = 144x36px, 가운데(왼쪽 24px, 위 2px)
+    Has('image: centred, aspect kept', LDrawing, '<xdr:from><xdr:col>0</xdr:col><xdr:colOff>228600</xdr:colOff>' +
+      '<xdr:row>0</xdr:row><xdr:rowOff>19050</xdr:rowOff></xdr:from><xdr:to><xdr:col>2</xdr:col>' +
+      '<xdr:colOff>381000</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>171450</xdr:rowOff></xdr:to>');
+    Has('image: the logo''s extent', LDrawing, '<a:ext cx="1371600" cy="342900"/>');
+    // 사진: 행 높이 30pt(40px) 셀 64x40px → 36x36px
+    Has('image: the first item''s photo', LDrawing,
+      '<xdr:from><xdr:col>1</xdr:col><xdr:colOff>133350</xdr:colOff><xdr:row>2</xdr:row>');
+    Has('image: each item in its own row', LDrawing,
+      '<xdr:from><xdr:col>1</xdr:col><xdr:colOff>133350</xdr:colOff><xdr:row>3</xdr:row>');
+    HasNot('image: an item without a picture is left empty', LDrawing, '<xdr:row>4</xdr:row><xdr:rowOff>19050');
+    Check(HasPart(LOut, 'xl/media/xlreport1.png'), 'image: the first media part');
+    Check(HasPart(LOut, 'xl/media/xlreport2.png'), 'image: the second media part');
+    Check(not HasPart(LOut, 'xl/media/xlreport3.png'), 'image: the same picture is one part');
+    SameInt('image: two image relationships', 2,
+      Occurrences(ReadPart(LOut, 'xl/drawings/_rels/drawing1.xml.rels'), '/image"'));
+  finally
+    LData.Free;
+    LMem.Free;
+  end;
+
+  // JSON 의 data: URI, 없는 파일 경로
+  var LOut := TempXlsx('out');
+  Generate(LTpl, '{"logo":"data:image/png;base64,' + PNG_1X1 + '","items":[{"photo":"C:\\없는\\그림.png"}]}', LOut);
+  SameInt('image: a data: URI is placed, a missing file is not', 1,
+    Occurrences(ReadPart(LOut, 'xl/drawings/drawing1.xml'), '<xdr:pic>'));
+end;
+
+procedure ImageAddedToExistingDrawing;
+begin
+  var LXml := BandSheetXml.Replace('{{title}}', '{{img:logo}}').Replace('</worksheet>', '<drawing r:id="rId1"/>' +
+    '</worksheet>');
+  var LTpl := OneSheet(LXml, [
+    Part('xl/worksheets/_rels/sheet1.xml.rels', XML_HEAD + '<Relationships xmlns="' + NS_REL + '">' +
+      '<Relationship Id="rId1" Type="' + NS_DOCREL + '/drawing" Target="../drawings/drawing1.xml"/></Relationships>'),
+    Part('xl/drawings/drawing1.xml', XML_HEAD + '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/' +
+      'drawingml/2006/spreadsheetDrawing"><xdr:twoCellAnchor><xdr:from><xdr:col>5</xdr:col><xdr:row>6</xdr:row>' +
+      '</xdr:from><xdr:to><xdr:col>8</xdr:col><xdr:row>9</xdr:row></xdr:to><xdr:sp><xdr:nvSpPr><xdr:cNvPr id="7" ' +
+      'name="도형"/></xdr:nvSpPr></xdr:sp></xdr:twoCellAnchor></xdr:wsDr>')]);
+  var LOut := TempXlsx('out');
+  Generate(LTpl, '{"logo":"data:image/png;base64,' + PNG_1X1 + '","items":[{"name":"가"},{"name":"나"}]}', LOut);
+  var LDrawing := ReadPart(LOut, 'xl/drawings/drawing1.xml');
+  Has('existing drawing: a shape moves up as the band shrinks', LDrawing, '<xdr:row>5</xdr:row></xdr:from>');
+  Has('existing drawing: the picture id follows the existing ones', LDrawing,
+    '<xdr:cNvPr id="8" name="Picture 8"/>');
+  Has('existing drawing: well-formed end', LDrawing, '</xdr:twoCellAnchor></xdr:wsDr>');
+  Check(not HasPart(LOut, 'xl/drawings/drawing2.xml'), 'existing drawing: no new drawing');
+  Has('existing drawing: the drawing relationships part is made', ReadPart(LOut,
+    'xl/drawings/_rels/drawing1.xml.rels'), 'Target="../media/xlreport1.png"');
+  HasNot('existing drawing: no new sheet relationship', ReadPart(LOut, 'xl/worksheets/sheet1.xml'), 'rIdXlr');
+end;
+
+function ErrorKind(const ATemplate, AJson: string): TXLReportError;
+begin
+  Result := xreSuccess;
+  try
+    Generate(ATemplate, AJson, TempXlsx('out'));
+  except
+    on E: EXLReportException do
+      Result := E.ErrorCode;
+  end;
+end;
+
+procedure ErrorsHaveKinds;
+begin
+  Check(ErrorKind(OneSheet(Sheet(Row(1, T('A1', '{{#a}}'))), []), '{}') = xreTemplateSyntax,
+    'errors: an unclosed band');
+  Check(ErrorKind(OneSheet(Sheet(Row(1, T('A1', '{{#a}}')) + Row(2, T('A2', '{{/b}}'))), []), '{}') =
+    xreTemplateSyntax, 'errors: mismatched band markers');
+  Check(ErrorKind(OneSheet(BandSheetXml, []), '{깨진') = xreJsonParseFailed, 'errors: broken JSON');
+  Check(ErrorKind(TPath.Combine(TempFolder, 'xlreport-없는-파일.xlsx'), '{}') = xreTemplateOpenFailed,
+    'errors: a missing template');
+  Check(ErrorKind(OneSheet(BandSheetXml, []), ITEMS4) = xreSuccess, 'errors: none on good input');
+end;
+
+procedure ScanListsFieldsAndBands;
+begin
+  var LFields: TArray<string>;
+  var LBands: TJsonObject;
+  TXLReport.ScanTemplate(OneSheet(BandSheetXml, []), LFields, LBands);
+  try
+    SameInt('scan: one field outside bands', 1, Length(LFields));
+    if Length(LFields) > 0 then
+      Same('scan: the field', 'title', LFields[0]);
+
+    SameInt('scan: one band', 1, LBands.Count);
+    Same('scan: the band and its fields', '{"items":["name","qty"]}', LBands.ToJSON);
+  finally
+    LBands.Free;
+  end;
+end;
+
+// SC 의 샘플 서식(엑셀이 만든 xlsx — 셀 서식·조건부 서식·데이터 유효성·틀 고정·인쇄 설정)을 그 JSON 으로 채운다.
+procedure SampleSalesReport;
+begin
+  var LFolder := ExtractFilePath(ParamStr(0));
+  var LTemplate := TPath.Combine(LFolder, '..\sales-report.xlsx');
+  var LJson := TPath.Combine(LFolder, '..\sales-report.json');
+  var LOut := TempXlsx('sample');
+  TXLReport.GenerateFromFile(LTemplate, LJson, LOut);
+  var LBook := TXlsxBook.Open(LOut);
+  try
+    SameInt('sample: two sheets', 2, LBook.SheetCount);
+  finally
+    LBook.Free;
+  end;
+
+  var LXml := ReadPart(LOut, 'xl/worksheets/sheet1.xml');
+  HasNot('sample: no placeholder is left', LXml, '{{');
+  Has('sample: the grand total spans every region', LXml, '<f>SUBTOTAL(9,C5:C17)</f>');
+  Has('sample: a share of the grand total', LXml, '<f>E5/$E$20</f>');
+  Has('sample: a running total starts at its region', LXml, '<f>SUM($E$5:E6)</f>');
+  Has('sample: a region without items is a hidden row', LXml, 'hidden="1"');
+  Same('sample: the first region', '서울 지역', CellOf(LOut, 0, 4, 1).Str);
+end;
+
+begin
+  Randomize;
+  TempFolder := TPath.Combine(ExtractFilePath(ParamStr(0)), 'tmp');
+  ForceDirectories(TempFolder);
+  Temps := TStringList.Create;
+  try
+    Run('values: types', ValuesWholeCellKeepsType);
+    Run('dates', ValuesDatesBecomeDateCells);
+    Run('band', BandRepeatsRowsAndMovesWhatIsBelow);
+    Run('empty band', BandEmptyLeavesHiddenRow);
+    Run('nested', BandNestedWithSubtotals);
+    Run('formula', FormulaRefsFollowFillRules);
+    Run('sheets', SheetsAllProcessedInTabOrder);
+    Run('rich text', RichTextKeepsRuns);
+    Run('shared formula', SharedFormulaBecomesPlain);
+    Run('dataset', DataSetMasterDetailIsReadLive);
+    Run('workbook', WorkbookNamesTablesChartsDrawings);
+    Run('comments', CommentsFollowCells);
+    Run('section', SectionConditionalAndInverted);
+    Run('image', ImagePlacedInCell);
+    Run('existing drawing', ImageAddedToExistingDrawing);
+    Run('errors', ErrorsHaveKinds);
+    Run('scan', ScanListsFieldsAndBands);
+    Run('sample', SampleSalesReport);
+  finally
+    for var LFile in Temps do
+    begin
+      if TFile.Exists(LFile) then
+      begin
+        TFile.Delete(LFile);
+      end;
+    end;
+
+    Temps.Free;
+  end;
+
+  WriteLn;
+  if Failures = 0 then
+    WriteLn('XLREPORT OK')
+  else
+    WriteLn(Failures, ' FAILED');
+
+  ExitCode := Failures;
+end.

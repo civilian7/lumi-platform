@@ -1,0 +1,33 @@
+﻿program HashCheck;
+
+{ System.Hash.* (SC's FBHash, HEAD of 2026-12-10) against SC's hash/test fixtures, test for test: NIST/RFC vectors,
+  chunked Update against one shot, the RTL's System.Hash and zlib, every CPU path (scalar, SSE2/SSSE3/AVX2, SHA-NI,
+  PCLMUL) against the others. One line a test, "ok <name>" or "FAIL <name>: <why>"; the exit code is 1 when one failed.
+
+  Built from the library (lib\win64): run "lumi build" in this folder after the library has the System.Hash units. }
+
+{$APPTYPE CONSOLE}
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  HashTestKit,
+  TestHash.MD5,
+  TestHash.SHA,
+  TestHash.SHA3,
+  TestHash.BLAKE,
+  TestHash.CRC,
+  TestHash.NonCrypto,
+  TestHash.Crypto;
+{$ENDREGION}
+
+begin
+  TestHash.MD5.RunTests;
+  TestHash.SHA.RunTests;
+  TestHash.SHA3.RunTests;
+  TestHash.BLAKE.RunTests;
+  TestHash.CRC.RunTests;
+  TestHash.NonCrypto.RunTests;
+  TestHash.Crypto.RunTests;
+  FinishTests;
+end.

@@ -12,6 +12,9 @@ uses
   Data.Excel.XLReport.Types;
 {$ENDREGION}
 
+resourcestring
+  SXLRJsonParse = 'JSON 을 읽을 수 없습니다';
+
 type
   TXLReportData = class;
 
@@ -59,8 +62,12 @@ type
   TXLReportData = class
   private
     FJson: TJsonObject;
+    FDataSets: TList<TPair<string, TDataSet>>;
+    FDates: TDictionary<string, TDateTime>;
+    FImages: TDictionary<string, TBytes>;
     class procedure FieldToJson(AField: TField; const AObj: TJsonObject;
       const AKey: string); static;
+    procedure MaterializeDataSets;
   public
     constructor Create;
     destructor Destroy; override;
@@ -110,6 +117,36 @@ type
     function Add(const AKey: string; AValue: Boolean): TXLReportData; overload;
 
     /// <summary>
+    ///   날짜·시각 값 추가 — 날짜 셀로 들어간다(셀 서식이 날짜가 아니면 날짜 서식을 붙인다)
+    /// </summary>
+    /// <param name="AKey">
+    ///   JSON 키
+    /// </param>
+    /// <param name="AValue">
+    ///   날짜·시각
+    /// </param>
+    /// <remarks>
+    ///   JSON 으로 꺼내면(ToJSON) ISO 글자(yyyy-mm-ddThh:nn:ss)로 보인다.
+    /// </remarks>
+    function AddDate(const AKey: string; AValue: TDateTime): TXLReportData;
+
+    /// <summary>
+    ///   그림 추가 — 서식의 <c>{{img:이름}}</c> 셀에 들어간다
+    /// </summary>
+    /// <param name="AKey">
+    ///   자리표시자 이름
+    /// </param>
+    /// <param name="AImage">
+    ///   그림 파일 내용(PNG·JPEG·GIF·BMP)
+    /// </param>
+    /// <remarks>
+    ///   그림은 셀(병합이면 병합 영역) 안에 비율을 지켜 가운데 맞춘다. 파일 경로나 data: URI 글자를
+    ///   <c>Add</c> 로 넣어도 되고, 데이터셋의 BLOB 필드도 그대로 그림이 된다.
+    ///   JSON 으로 꺼내면(ToJSON) data: URI 글자로 보인다.
+    /// </remarks>
+    function AddImage(const AKey: string; const AImage: TBytes): TXLReportData;
+
+    /// <summary>
     ///   JSON 객체 직접 추가 (소유권 이전됨)
     /// </summary>
     /// <param name="AKey">
@@ -123,14 +160,20 @@ type
     function Add(const AKey: string; AValue: TJsonArray): TXLReportData; overload;
 
     /// <summary>
-    ///   TDataSet을 JSON 배열로 추가
+    ///   TDataSet을 밴드 데이터로 추가 — 생성할 때 처음부터 끝까지 바로 읽는다(JSON 으로 옮기지 않는다)
     /// </summary>
     /// <param name="AKey">
-    ///   JSON 키 (템플릿의 밴드 이름)
+    ///   템플릿의 밴드 이름
     /// </param>
     /// <param name="ADataSet">
-    ///   데이터셋 (현재 위치부터 끝까지 순회)
+    ///   데이터셋. 생성이 끝나면 원래 위치로 돌아간다
     /// </param>
+    /// <remarks>
+    ///   주의: 데이터셋을 이 자리에서 복사하지 않는다 — Generate 를 부를 때까지 열어 두어야 한다.
+    ///   지금 내용을 떠 두려면 <c>TXLReport.DataSetToJsonArray</c> 로 배열을 만들어 Add 한다.
+    ///   마스터-상세로 묶은 상세 데이터셋을 이름으로 추가하고 마스터 밴드 안에 그 이름의 밴드를 두면,
+    ///   마스터 행마다 그 행의 상세가 나온다.
+    /// </remarks>
     function AddDataSet(const AKey: string; ADataSet: TDataSet): TXLReportData;
 
     /// <summary>
@@ -147,6 +190,9 @@ type
     /// <summary>
     ///   내부 JSON 객체 반환 (소유권 유지)
     /// </summary>
+    /// <remarks>
+    ///   주의: AddDataSet 으로 넣은 데이터셋은 이때 배열로 떠서 JSON 에 넣는다 — 그 뒤로는 데이터셋을 다시 읽지 않는다.
+    /// </remarks>
     function ToJSON: TJsonObject;
 
     /// <summary>
@@ -162,7 +208,7 @@ type
   private
     FTemplatePath: string;
     FOutputPath: string;
-    class procedure CheckResult(AResult: Integer); static;
+    class function ParseJson(const AJsonData: string): TJsonObject; static;
   public
     constructor Create;
 
@@ -293,7 +339,61 @@ implementation
 uses
   System.Variants,
   System.DateUtils,
-  Data.Excel.XLReport.Api;
+  System.IOUtils,
+  System.NetEncoding,
+  Data.Excel.XLReport.Engine;
+
+type
+  /// <summary>TXLReportData 를 엔진의 값 자리로 — 날짜·그림, 데이터셋, JSON 순으로 찾는다.</summary>
+  TReportDataScope = class(TInterfacedObject, IXLScope)
+  strict private
+    FData: TXLReportData;
+    FJson: IXLScope;
+  public
+    constructor Create(AData: TXLReportData);
+    function TryGetValue(const APath: string; out AValue: TXLValue): Boolean;
+    function TryGetList(const APath: string; out AList: IXLList): Boolean;
+  end;
+
+constructor TReportDataScope.Create(AData: TXLReportData);
+begin
+  inherited Create;
+  FData := AData;
+  FJson := XLJsonScope(AData.FJson);
+end;
+
+function TReportDataScope.TryGetValue(const APath: string; out AValue: TXLValue): Boolean;
+begin
+  var LDate: TDateTime;
+  if FData.FDates.TryGetValue(APath, LDate) then
+  begin
+    AValue := TXLValue.FromDate(LDate);
+    Exit(True);
+  end;
+
+  var LImage: TBytes;
+  if FData.FImages.TryGetValue(APath, LImage) then
+  begin
+    AValue := TXLValue.FromBytes(LImage);
+    Exit(True);
+  end;
+
+  Result := FJson.TryGetValue(APath, AValue);
+end;
+
+function TReportDataScope.TryGetList(const APath: string; out AList: IXLList): Boolean;
+begin
+  for var LPair in FData.FDataSets do
+  begin
+    if LPair.Key = APath then
+    begin
+      AList := XLDataSetList(LPair.Value);
+      Exit(True);
+    end;
+  end;
+
+  Result := FJson.TryGetList(APath, AList);
+end;
 {$ENDREGION}
 
 {$REGION 'TXLReportData'}
@@ -301,12 +401,29 @@ constructor TXLReportData.Create;
 begin
   inherited;
   FJson := TJsonObject.Create;
+  FDataSets := TList<TPair<string, TDataSet>>.Create;
+  FDates := TDictionary<string, TDateTime>.Create;
+  FImages := TDictionary<string, TBytes>.Create;
 end;
 
 destructor TXLReportData.Destroy;
 begin
+  FImages.Free;
+  FDates.Free;
+  FDataSets.Free;
   FJson.Free;
   inherited;
+end;
+
+procedure TXLReportData.MaterializeDataSets;
+begin
+  for var LPair in FDataSets do
+  begin
+    FJson.Remove(LPair.Key);
+    TXLReport.DataSetToJsonArray(LPair.Value, FJson.A[LPair.Key]);
+  end;
+
+  FDataSets.Clear;
 end;
 
 { 주의: 값을 만들어 돌려주지 않고 받는 객체에 쓴다 — System.JsonDataObjects 은 홑값을 객체로 들고 있지 않다.
@@ -367,6 +484,26 @@ begin
   Result := Self;
 end;
 
+function TXLReportData.AddDate(const AKey: string; AValue: TDateTime): TXLReportData;
+begin
+  FDates.AddOrSetValue(AKey, AValue);
+  FJson.S[AKey] := FormatDateTime('yyyy"-"mm"-"dd"T"hh":"nn":"ss', AValue, TFormatSettings.Invariant);
+  Result := Self;
+end;
+
+function TXLReportData.AddImage(const AKey: string; const AImage: TBytes): TXLReportData;
+begin
+  FImages.AddOrSetValue(AKey, AImage);
+  var LEncoding := TBase64Encoding.Create(0);
+  try
+    FJson.S[AKey] := 'data:image;base64,' + LEncoding.EncodeBytesToString(AImage);
+  finally
+    LEncoding.Free;
+  end;
+
+  Result := Self;
+end;
+
 function TXLReportData.Add(const AKey: string; AValue: TJsonObject): TXLReportData;
 begin
   FJson.O[AKey] := AValue;   { 소유가 넘어간다 }
@@ -381,7 +518,15 @@ end;
 
 function TXLReportData.AddDataSet(const AKey: string; ADataSet: TDataSet): TXLReportData;
 begin
-  TXLReport.DataSetToJsonArray(ADataSet, FJson.A[AKey]);
+  for var I := FDataSets.Count - 1 downto 0 do
+  begin
+    if FDataSets[I].Key = AKey then
+    begin
+      FDataSets.Delete(I);
+    end;
+  end;
+
+  FDataSets.Add(TPair<string, TDataSet>.Create(AKey, ADataSet));
   Result := Self;
 end;
 
@@ -393,12 +538,13 @@ end;
 
 function TXLReportData.ToJSON: TJsonObject;
 begin
+  MaterializeDataSets;
   Result := FJson;
 end;
 
 function TXLReportData.ToJsonString: string;
 begin
-  Result := FJson.ToJSON;
+  Result := ToJSON.ToJSON;
 end;
 
 // ============================================================================
@@ -413,16 +559,13 @@ begin
   inherited;
 end;
 
-class procedure TXLReport.CheckResult(AResult: Integer);
+class function TXLReport.ParseJson(const AJsonData: string): TJsonObject;
 begin
-  if AResult = 0 then
-    Exit;
-
-  var LMessage := string(SCXR_LastError);
-  if LMessage.IsEmpty then
-    LMessage := 'Unknown error (code: ' + IntToStr(AResult) + ')';
-
-  raise EXLReportException.Create(TXLReportError(AResult), LMessage);
+  Result := TJsonHelper.TryParseObj(AJsonData);
+  if Result = nil then
+  begin
+    raise EXLReportException.Create(xreJsonParseFailed, SXLRJsonParse);
+  end;
 end;
 
 // --- DataSet 변환 유틸리티 ---
@@ -455,95 +598,75 @@ end;
 
 procedure TXLReport.Generate(const AJsonData: string);
 begin
-  CheckResult(SCXR_Generate(
-    PWideChar(FTemplatePath),
-    PWideChar(AJsonData),
-    PWideChar(FOutputPath)
-  ));
+  Generate(FTemplatePath, AJsonData, FOutputPath);
 end;
 
 procedure TXLReport.Generate(AJsonObject: TJsonObject);
 begin
-  Generate(AJsonObject.ToJSON);
+  Generate(FTemplatePath, AJsonObject, FOutputPath);
 end;
 
 procedure TXLReport.Generate(AData: TXLReportData);
 begin
-  Generate(AData.ToJsonString);
+  Generate(FTemplatePath, AData, FOutputPath);
 end;
 
 procedure TXLReport.GenerateFromFile(const AJsonFilePath: string);
 begin
-  CheckResult(SCXR_GenerateFromFile(
-    PWideChar(FTemplatePath),
-    PWideChar(AJsonFilePath),
-    PWideChar(FOutputPath)
-  ));
+  GenerateFromFile(FTemplatePath, AJsonFilePath, FOutputPath);
 end;
 
 // --- class 메서드 (인스턴스 불필요) ---
 
 class procedure TXLReport.Generate(const ATemplatePath, AJsonData, AOutputPath: string);
 begin
-  CheckResult(SCXR_Generate(
-    PWideChar(ATemplatePath),
-    PWideChar(AJsonData),
-    PWideChar(AOutputPath)
-  ));
+  var LJson := ParseJson(AJsonData);
+  try
+    Generate(ATemplatePath, LJson, AOutputPath);
+  finally
+    LJson.Free;
+  end;
 end;
 
 class procedure TXLReport.Generate(const ATemplatePath: string; AJsonObject: TJsonObject; const AOutputPath: string);
 begin
-  Generate(ATemplatePath, AJsonObject.ToJSON, AOutputPath);
+  TXLReportEngine.Generate(ATemplatePath, AOutputPath, XLJsonScope(AJsonObject));
 end;
 
 class procedure TXLReport.Generate(const ATemplatePath: string; AData: TXLReportData; const AOutputPath: string);
 begin
-  Generate(ATemplatePath, AData.ToJsonString, AOutputPath);
+  TXLReportEngine.Generate(ATemplatePath, AOutputPath, TReportDataScope.Create(AData));
 end;
 
 class procedure TXLReport.GenerateFromFile(const ATemplatePath, AJsonFilePath, AOutputPath: string);
 begin
-  CheckResult(SCXR_GenerateFromFile(
-    PWideChar(ATemplatePath),
-    PWideChar(AJsonFilePath),
-    PWideChar(AOutputPath)
-  ));
+  var LText: string;
+  try
+    LText := TFile.ReadAllText(AJsonFilePath, TEncoding.UTF8);
+  except
+    on E: Exception do
+    begin
+      raise EXLReportException.Create(xreJsonParseFailed, E.Message);
+    end;
+  end;
+
+  Generate(ATemplatePath, LText, AOutputPath);
 end;
 
 class procedure TXLReport.ScanTemplate(const ATemplatePath: string;
   out AFields: TArray<string>;
   out ABands: TJsonObject);
 begin
-  { DLL 계약: SCXR_ScanTemplate/SCXR_LastError은 내부 thread-local 정적 버퍼 반환.
-    `string(...)` 캐스팅이 즉시 Delphi string으로 복사하므로 호출자가 해제할 필요 없음.
-    다음 SCXR_* 호출 시 버퍼가 덮어써지므로 반환 직후 사용해야 함. }
-  var LResult := string(SCXR_ScanTemplate(PWideChar(ATemplatePath)));
-  if LResult.IsEmpty then
-    raise EXLReportException.Create(xreInternal, string(SCXR_LastError));
-
-  var LJson := TJsonHelper.TryParseObj(LResult);
-  if LJson = nil then
-    raise EXLReportException.Create(xreInternal, 'ScanTemplate: invalid JSON');
-
-  try
-    // 루트 필드
-    var LFieldsArr := LJson.PathArr('fields');
-    if Assigned(LFieldsArr) then
+  var LBands: TArray<TXLBandFields>;
+  TXLReportEngine.Scan(ATemplatePath, AFields, LBands);
+  ABands := TJsonObject.Create;
+  for var LBand in LBands do
+  begin
+    var LArr := ABands.A[LBand.Key];
+    for var LField in LBand.Value do
     begin
-      SetLength(AFields, LFieldsArr.Count);
-      for var I := 0 to LFieldsArr.Count - 1 do
-        AFields[I] := LFieldsArr.S[I];
+      LArr.Add(LField);
     end;
-
-    // 밴드 (소유권 이전)
-    var LBandsObj := LJson.PathObj('bands');
-    if Assigned(LBandsObj) then
-      ABands := LBandsObj.Clone
-    else
-      ABands := TJsonObject.Create;
-  finally
-    LJson.Free;
   end;
 end;
 
@@ -575,6 +698,8 @@ begin
                 LData.Add(LField, Double(LValue));
               varBoolean:
                 LData.Add(LField, Boolean(LValue));
+              varDate:
+                LData.AddDate(LField, VarToDateTime(LValue));
             else
               LData.Add(LField, VarToStr(LValue));
             end;
@@ -627,7 +752,7 @@ end;
 
 class function TXLReport.Version: string;
 begin
-  Result := string(SCXR_Version);
+  Result := '2.0';
 end;
 
 {$ENDREGION}

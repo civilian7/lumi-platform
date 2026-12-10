@@ -1,0 +1,24 @@
+﻿program CryptCheck;
+
+{ System.Crypt's modern half (Argon2id, Ed25519, secretbox - pure Delphi, no lumicrypt.dll/libsodium since SC's
+  0b26c656e) against SC's TestCore.CryptModern and TestCore.PasswordHash: RFC 9106/8032 vectors, hashes, signatures
+  and boxes libsodium made, PBKDF2-SHA256 PHC hashes. One line a test, "ok <name>" or "FAIL <name>: <why>"; the exit
+  code is 1 when one failed.
+
+  Built from the library (lib\win64): run "lumi build" in this folder after the library has System.Crypt.* units. }
+
+{$APPTYPE CONSOLE}
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  HashTestKit,
+  TestCrypt.Modern,
+  TestCrypt.PasswordHash;
+{$ENDREGION}
+
+begin
+  TestCrypt.Modern.RunTests;
+  TestCrypt.PasswordHash.RunTests;
+  FinishTests;
+end.

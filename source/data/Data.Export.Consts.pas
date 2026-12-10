@@ -23,16 +23,15 @@ uses
   address a typed constant cannot hold }
 var
   CSCExportManagerItems: array[0..0] of TResStringItem;
-  CSCExportXlsxItems: array[0..4] of TResStringItem;
+  CSCExportXlsxItems: array[0..3] of TResStringItem;
 
 procedure FillTables;
 begin
   CSCExportManagerItems[0].Res := @SExportUnsupportedFormat; CSCExportManagerItems[0].Name := 'SExportUnsupportedFormat';
-  CSCExportXlsxItems[0].Res := @SXlsxEngineLoadFailed; CSCExportXlsxItems[0].Name := 'SXlsxEngineLoadFailed';
-  CSCExportXlsxItems[1].Res := @SXlsxWorkbookCreateFailed; CSCExportXlsxItems[1].Name := 'SXlsxWorkbookCreateFailed';
-  CSCExportXlsxItems[2].Res := @SXlsxSheetOpenFailed; CSCExportXlsxItems[2].Name := 'SXlsxSheetOpenFailed';
-  CSCExportXlsxItems[3].Res := @SXlsxSaveFailed; CSCExportXlsxItems[3].Name := 'SXlsxSaveFailed';
-  CSCExportXlsxItems[4].Res := @SXlsxCellWriteFailed; CSCExportXlsxItems[4].Name := 'SXlsxCellWriteFailed';
+  CSCExportXlsxItems[0].Res := @SXlsxWorkbookCreateFailed; CSCExportXlsxItems[0].Name := 'SXlsxWorkbookCreateFailed';
+  CSCExportXlsxItems[1].Res := @SXlsxSheetOpenFailed; CSCExportXlsxItems[1].Name := 'SXlsxSheetOpenFailed';
+  CSCExportXlsxItems[2].Res := @SXlsxSaveFailed; CSCExportXlsxItems[2].Name := 'SXlsxSaveFailed';
+  CSCExportXlsxItems[3].Res := @SXlsxCellWriteFailed; CSCExportXlsxItems[3].Name := 'SXlsxCellWriteFailed';
 end;
 
 procedure Register;

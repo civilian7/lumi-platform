@@ -11,7 +11,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
-  SCDatabaseProvider,
+  Data.Sql.Provider,
   Data.Excel.ImportManifest,
   Data.Excel.Xlsx.Api;
 {$ENDREGION}
@@ -54,7 +54,7 @@ implementation
 uses
   System.IOUtils,
   System.StrUtils,
-  SCQueryResult;
+  Data.Sql.QueryResult;
 {$ENDREGION}
 
 {$REGION 'TExcelSyncRunner'}

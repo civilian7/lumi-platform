@@ -1,20 +1,13 @@
 ﻿/// <summary>
-///   XLSX 파일 읽기 — <c>lumixlsx.dll</c> 을 감싼 시트 단위 리더.
+///   XLSX 파일 읽기 — <c>Data.Excel.Xlsx.Api</c> 를 감싼 시트 단위 리더.
 /// </summary>
 /// <remarks>
-///   내보내기(<c>Data.Export.Xlsx</c>)와 짝이다. 원시 stdcall 을 소비자가 직접 부르면
-///   1-based 좌표·버퍼 크기 협상·핸들 수명·delay-load 실패 처리를 저마다 다시 짜게 되므로
-///   여기 한 벌만 둔다.
+///   내보내기(<c>Data.Export.Xlsx</c>)와 짝이다. 핸들 API 를 소비자가 직접 부르면
+///   1-based 좌표·버퍼 크기 협상·핸들 수명을 저마다 다시 짜게 되므로 여기 한 벌만 둔다.
 ///
-///   <para>주의: <b>FBExport 가 아니라 FBCore 에 있는 이유</b>: 그리드
-///   (FBControls)와 DB 적재(FBDatabase)가 <b>둘 다</b> 이것을 쓰는데, FBDatabase 는
-///   <c>rtl · dbrtl · FBCore</c> 만 requires 하는 얇은 패키지다. FBExport 에 두면 그 얇은
-///   패키지에 새 의존을 물려야 한다. 두 소비자의 공통 조상이 FBCore 라 여기가 맞는 자리다.
-///   <c>Data.Excel.Xlsx.Api</c>(외부 선언만)도 같은 이유로 FBCore 에 있다.</para>
-///
-///   <para>주의: <b>이것을 쓰면 <c>lumixlsx.dll</c> 이 배포에 필요하다.</b> 순수 델파이
-///   리더(<c>System.Zip</c>)로는 네이티브 의존이 없는 대신 <c>sheet1.xml</c> 만 읽게 되고
-///   (파일 이름이라 <b>탭 순서와 다를 수 있다</b>) 병합을 모른다.</para>
+///   <para>주의: <b>FBExport 가 아니라 FBXlsx 에 있는 이유</b>: 그리드
+///   (FBControls)와 DB 적재(FBDatabase)가 <b>둘 다</b> 이것을 쓰는데, FBDatabase 는 얇은
+///   패키지다. FBExport 에 두면 그 얇은 패키지에 내보내기 전체를 물려야 한다.</para>
 /// </remarks>
 unit Data.Excel.Import.Xlsx;
 
@@ -27,7 +20,6 @@ uses
 {$ENDREGION}
 
 resourcestring
-  SXlsxReadEngineLoadFailed = 'xlsx 엔진(lumixlsx.dll) 로드 실패 — 배포 폴더를 확인하십시오';
   SXlsxOpenFailed = 'xlsx 파일을 열지 못했습니다: %s';
   SXlsxOpenFailedReason = 'xlsx 파일을 열지 못했습니다: %s (%s)';
   SXlsxFileNotFound = 'xlsx 파일이 없습니다: %s';
@@ -186,15 +178,7 @@ begin
     raise EXlsxImportError.CreateFmt(SRes(@SXlsxFileNotFound), [AFileName]);
   end;
 
-  try
-    Result := SCXLSX_Open(PWideChar(AFileName));
-  except
-    { delay-load 실패는 raw EExternalException 으로 올라온다 — 도메인 예외로 바꾼다. }
-    on E: EExternalException do
-    begin
-      raise EXlsxImportError.Create(SRes(@SXlsxReadEngineLoadFailed));
-    end;
-  end;
+  Result := SCXLSX_Open(PWideChar(AFileName));
 
   if Result = nil then
   begin

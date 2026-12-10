@@ -58,6 +58,7 @@ System.TimeSpan
 System.UIConsts
 System.UITypes
 System.ZLib
+System.Zip
 System.SysUtils
 System.Types
 System.TypInfo

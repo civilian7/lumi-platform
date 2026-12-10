@@ -12,7 +12,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
-  SCDatabaseProvider,
+  Data.Sql.Provider,
   Data.Excel.ImportManifest,
   Data.Excel.Xlsx.Api;
 {$ENDREGION}
@@ -72,7 +72,7 @@ uses
   System.IOUtils,
   System.StrUtils,
   System.Math,
-  SCQueryResult;
+  Data.Sql.QueryResult;
 {$ENDREGION}
 
 {$REGION 'TWorkbookDiff'}

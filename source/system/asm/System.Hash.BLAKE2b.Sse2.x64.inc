@@ -1,0 +1,2040 @@
+﻿// HashLib4Pascal(465c0c7c2c9a) Include/Simd/Common/HlpSimdProc4Begin_x86_64.inc + Include/Simd/Blake2B/Blake2BCompressSse2_x86_64.inc 를 펼친 것 — MIT, source/system/LICENSE-HashLib4Pascal.txt.
+// 델파이 Win64(MS x64 ABI) 전용 — FPC·SysV·i386 분기는 없다.
+// 머리: MS x64 ABI 인자 레지스터(rcx·rdx·r8·r9)에 다섯째 이후 인자를 스택에서 r10·r11·rax 로 올린다.
+asm
+  .noframe
+// SSE2 implementation of BLAKE2b compress (fully unrolled 12 rounds).
+// ABI (after HlpSimdProc4Begin_x86_64.inc): rcx = state ptr, rdx = msg ptr,
+//   r8 = counter+flags ptr, r9 = IV ptr.
+// Register map: xmm0-1 = row1 (v0-3), xmm2-3 = row2 (v4-7),
+//   xmm4-5 = row3 (v8-11), xmm6-7 = row4 (v12-15), xmm8-9 = temps.
+// Saves: xmm6-xmm9 (MS x64 non-volatile); uses xmm0-xmm9.
+// Reference: BLAKE2/BLAKE2 sse/ by Samuel Neves.
+
+// Shared nonvolatile-XMM save (x86-64). Opt-in by inclusion: a kernel that uses
+// any of xmm6..xmm15 includes this at its save point (before it first writes
+// those registers), and the matching HlpSimdNonVolatileRestore_x86_64.inc at its restore
+// point (after the last use, before returning). Light kernels that touch only
+// xmm0..xmm5 do NOT include it.
+//
+// The Microsoft x64 ABI makes xmm6..xmm15 callee-saved (nonvolatile); a kernel
+// that clobbers them must preserve them for the caller. All ten are saved with
+// one fixed 160-byte frame (a multiple of 16, so it does not disturb a kernel's
+// own stack usage). AVX2 kernels only need the low 128 bits preserved (the upper
+// halves of ymm are always volatile on Win64), so this 128-bit save covers them
+// too. Save with legacy movups is safe: it runs before the first VEX instruction,
+// and the matching restore runs after vzeroupper (see the restore include).
+//
+// On SysV x86-64 (Linux/macOS) xmm6..xmm15 are volatile, so nothing is emitted.
+// Save and restore MUST be paired within the same procedure.
+  sub       rsp, 160
+  movups    [rsp], xmm6
+  movups    [rsp + 16], xmm7
+  movups    [rsp + 32], xmm8
+  movups    [rsp + 48], xmm9
+  movups    [rsp + 64], xmm10
+  movups    [rsp + 80], xmm11
+  movups    [rsp + 96], xmm12
+  movups    [rsp + 112], xmm13
+  movups    [rsp + 128], xmm14
+  movups    [rsp + 144], xmm15
+
+  // Initialize working vector
+  movdqu xmm0, oword [rcx]
+  movdqu xmm1, oword [rcx + $10]
+  movdqu xmm2, oword [rcx + $20]
+  movdqu xmm3, oword [rcx + $30]
+  movdqu xmm4, oword [r9]
+  movdqu xmm5, oword [r9 + $10]
+  movdqu xmm6, oword [r9 + $20]
+  movdqu xmm7, oword [r9 + $30]
+
+  // XOR row4 with counter and flags
+  movdqu xmm8, oword [r8]
+  movdqu xmm9, oword [r8 + $10]
+  pxor xmm6, xmm8
+  pxor xmm7, xmm9
+
+  // ===== Round 0 =====
+
+  // G1 columns (msg: m0,m2 / m4,m6)
+  movq xmm8, qword [rdx]
+  movhpd xmm8, qword [rdx + $10]
+  movq xmm9, qword [rdx + $20]
+  movhpd xmm9, qword [rdx + $30]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 columns (msg: m1,m3 / m5,m7)
+  movq xmm8, qword [rdx + $08]
+  movhpd xmm8, qword [rdx + $18]
+  movq xmm9, qword [rdx + $28]
+  movhpd xmm9, qword [rdx + $38]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Diagonalize
+  movdqa xmm8, xmm6
+  movdqa xmm9, xmm2
+
+  movdqa xmm6, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm6
+
+  movdqa xmm6, xmm7
+  shufpd xmm7, xmm8, $01
+  shufpd xmm8, xmm6, $01
+  movdqa xmm6, xmm7
+  movdqa xmm7, xmm8
+
+  shufpd xmm2, xmm3, $01
+  shufpd xmm3, xmm9, $01
+
+  // G1 diagonals (msg: m8,m10 / m12,m14)
+  movq xmm8, qword [rdx + $40]
+  movhpd xmm8, qword [rdx + $50]
+  movq xmm9, qword [rdx + $60]
+  movhpd xmm9, qword [rdx + $70]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 diagonals (msg: m9,m11 / m13,m15)
+  movq xmm8, qword [rdx + $48]
+  movhpd xmm8, qword [rdx + $58]
+  movq xmm9, qword [rdx + $68]
+  movhpd xmm9, qword [rdx + $78]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Undiagonalize
+  movdqa xmm8, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm8
+
+  movdqa xmm8, xmm6
+  shufpd xmm6, xmm7, $01
+  shufpd xmm7, xmm8, $01
+
+  movdqa xmm8, xmm2
+  movdqa xmm2, xmm3
+  shufpd xmm2, xmm8, $01
+  shufpd xmm8, xmm3, $01
+  movdqa xmm3, xmm8
+
+  // ===== Round 1 =====
+
+  // G1 columns (msg: m14,m4 / m9,m13)
+  movq xmm8, qword [rdx + $70]
+  movhpd xmm8, qword [rdx + $20]
+  movq xmm9, qword [rdx + $48]
+  movhpd xmm9, qword [rdx + $68]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 columns (msg: m10,m8 / m15,m6)
+  movq xmm8, qword [rdx + $50]
+  movhpd xmm8, qword [rdx + $40]
+  movq xmm9, qword [rdx + $78]
+  movhpd xmm9, qword [rdx + $30]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Diagonalize
+  movdqa xmm8, xmm6
+  movdqa xmm9, xmm2
+
+  movdqa xmm6, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm6
+
+  movdqa xmm6, xmm7
+  shufpd xmm7, xmm8, $01
+  shufpd xmm8, xmm6, $01
+  movdqa xmm6, xmm7
+  movdqa xmm7, xmm8
+
+  shufpd xmm2, xmm3, $01
+  shufpd xmm3, xmm9, $01
+
+  // G1 diagonals (msg: m1,m0 / m11,m5)
+  movq xmm8, qword [rdx + $08]
+  movhpd xmm8, qword [rdx]
+  movq xmm9, qword [rdx + $58]
+  movhpd xmm9, qword [rdx + $28]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 diagonals (msg: m12,m2 / m7,m3)
+  movq xmm8, qword [rdx + $60]
+  movhpd xmm8, qword [rdx + $10]
+  movq xmm9, qword [rdx + $38]
+  movhpd xmm9, qword [rdx + $18]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Undiagonalize
+  movdqa xmm8, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm8
+
+  movdqa xmm8, xmm6
+  shufpd xmm6, xmm7, $01
+  shufpd xmm7, xmm8, $01
+
+  movdqa xmm8, xmm2
+  movdqa xmm2, xmm3
+  shufpd xmm2, xmm8, $01
+  shufpd xmm8, xmm3, $01
+  movdqa xmm3, xmm8
+
+  // ===== Round 2 =====
+
+  // G1 columns (msg: m11,m12 / m5,m15)
+  movq xmm8, qword [rdx + $58]
+  movhpd xmm8, qword [rdx + $60]
+  movq xmm9, qword [rdx + $28]
+  movhpd xmm9, qword [rdx + $78]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 columns (msg: m8,m0 / m2,m13)
+  movq xmm8, qword [rdx + $40]
+  movhpd xmm8, qword [rdx]
+  movq xmm9, qword [rdx + $10]
+  movhpd xmm9, qword [rdx + $68]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Diagonalize
+  movdqa xmm8, xmm6
+  movdqa xmm9, xmm2
+
+  movdqa xmm6, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm6
+
+  movdqa xmm6, xmm7
+  shufpd xmm7, xmm8, $01
+  shufpd xmm8, xmm6, $01
+  movdqa xmm6, xmm7
+  movdqa xmm7, xmm8
+
+  shufpd xmm2, xmm3, $01
+  shufpd xmm3, xmm9, $01
+
+  // G1 diagonals (msg: m10,m3 / m7,m9)
+  movq xmm8, qword [rdx + $50]
+  movhpd xmm8, qword [rdx + $18]
+  movq xmm9, qword [rdx + $38]
+  movhpd xmm9, qword [rdx + $48]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 diagonals (msg: m14,m6 / m1,m4)
+  movq xmm8, qword [rdx + $70]
+  movhpd xmm8, qword [rdx + $30]
+  movq xmm9, qword [rdx + $08]
+  movhpd xmm9, qword [rdx + $20]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Undiagonalize
+  movdqa xmm8, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm8
+
+  movdqa xmm8, xmm6
+  shufpd xmm6, xmm7, $01
+  shufpd xmm7, xmm8, $01
+
+  movdqa xmm8, xmm2
+  movdqa xmm2, xmm3
+  shufpd xmm2, xmm8, $01
+  shufpd xmm8, xmm3, $01
+  movdqa xmm3, xmm8
+
+  // ===== Round 3 =====
+
+  // G1 columns (msg: m7,m3 / m13,m11)
+  movq xmm8, qword [rdx + $38]
+  movhpd xmm8, qword [rdx + $18]
+  movq xmm9, qword [rdx + $68]
+  movhpd xmm9, qword [rdx + $58]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 columns (msg: m9,m1 / m12,m14)
+  movq xmm8, qword [rdx + $48]
+  movhpd xmm8, qword [rdx + $08]
+  movq xmm9, qword [rdx + $60]
+  movhpd xmm9, qword [rdx + $70]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Diagonalize
+  movdqa xmm8, xmm6
+  movdqa xmm9, xmm2
+
+  movdqa xmm6, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm6
+
+  movdqa xmm6, xmm7
+  shufpd xmm7, xmm8, $01
+  shufpd xmm8, xmm6, $01
+  movdqa xmm6, xmm7
+  movdqa xmm7, xmm8
+
+  shufpd xmm2, xmm3, $01
+  shufpd xmm3, xmm9, $01
+
+  // G1 diagonals (msg: m2,m5 / m4,m15)
+  movq xmm8, qword [rdx + $10]
+  movhpd xmm8, qword [rdx + $28]
+  movq xmm9, qword [rdx + $20]
+  movhpd xmm9, qword [rdx + $78]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 diagonals (msg: m6,m10 / m0,m8)
+  movq xmm8, qword [rdx + $30]
+  movhpd xmm8, qword [rdx + $50]
+  movq xmm9, qword [rdx]
+  movhpd xmm9, qword [rdx + $40]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Undiagonalize
+  movdqa xmm8, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm8
+
+  movdqa xmm8, xmm6
+  shufpd xmm6, xmm7, $01
+  shufpd xmm7, xmm8, $01
+
+  movdqa xmm8, xmm2
+  movdqa xmm2, xmm3
+  shufpd xmm2, xmm8, $01
+  shufpd xmm8, xmm3, $01
+  movdqa xmm3, xmm8
+
+  // ===== Round 4 =====
+
+  // G1 columns (msg: m9,m5 / m2,m10)
+  movq xmm8, qword [rdx + $48]
+  movhpd xmm8, qword [rdx + $28]
+  movq xmm9, qword [rdx + $10]
+  movhpd xmm9, qword [rdx + $50]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 columns (msg: m0,m7 / m4,m15)
+  movq xmm8, qword [rdx]
+  movhpd xmm8, qword [rdx + $38]
+  movq xmm9, qword [rdx + $20]
+  movhpd xmm9, qword [rdx + $78]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Diagonalize
+  movdqa xmm8, xmm6
+  movdqa xmm9, xmm2
+
+  movdqa xmm6, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm6
+
+  movdqa xmm6, xmm7
+  shufpd xmm7, xmm8, $01
+  shufpd xmm8, xmm6, $01
+  movdqa xmm6, xmm7
+  movdqa xmm7, xmm8
+
+  shufpd xmm2, xmm3, $01
+  shufpd xmm3, xmm9, $01
+
+  // G1 diagonals (msg: m14,m11 / m6,m3)
+  movq xmm8, qword [rdx + $70]
+  movhpd xmm8, qword [rdx + $58]
+  movq xmm9, qword [rdx + $30]
+  movhpd xmm9, qword [rdx + $18]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 diagonals (msg: m1,m12 / m8,m13)
+  movq xmm8, qword [rdx + $08]
+  movhpd xmm8, qword [rdx + $60]
+  movq xmm9, qword [rdx + $40]
+  movhpd xmm9, qword [rdx + $68]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Undiagonalize
+  movdqa xmm8, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm8
+
+  movdqa xmm8, xmm6
+  shufpd xmm6, xmm7, $01
+  shufpd xmm7, xmm8, $01
+
+  movdqa xmm8, xmm2
+  movdqa xmm2, xmm3
+  shufpd xmm2, xmm8, $01
+  shufpd xmm8, xmm3, $01
+  movdqa xmm3, xmm8
+
+  // ===== Round 5 =====
+
+  // G1 columns (msg: m2,m6 / m0,m8)
+  movq xmm8, qword [rdx + $10]
+  movhpd xmm8, qword [rdx + $30]
+  movq xmm9, qword [rdx]
+  movhpd xmm9, qword [rdx + $40]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 columns (msg: m12,m10 / m11,m3)
+  movq xmm8, qword [rdx + $60]
+  movhpd xmm8, qword [rdx + $50]
+  movq xmm9, qword [rdx + $58]
+  movhpd xmm9, qword [rdx + $18]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Diagonalize
+  movdqa xmm8, xmm6
+  movdqa xmm9, xmm2
+
+  movdqa xmm6, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm6
+
+  movdqa xmm6, xmm7
+  shufpd xmm7, xmm8, $01
+  shufpd xmm8, xmm6, $01
+  movdqa xmm6, xmm7
+  movdqa xmm7, xmm8
+
+  shufpd xmm2, xmm3, $01
+  shufpd xmm3, xmm9, $01
+
+  // G1 diagonals (msg: m4,m7 / m15,m1)
+  movq xmm8, qword [rdx + $20]
+  movhpd xmm8, qword [rdx + $38]
+  movq xmm9, qword [rdx + $78]
+  movhpd xmm9, qword [rdx + $08]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 diagonals (msg: m13,m5 / m14,m9)
+  movq xmm8, qword [rdx + $68]
+  movhpd xmm8, qword [rdx + $28]
+  movq xmm9, qword [rdx + $70]
+  movhpd xmm9, qword [rdx + $48]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Undiagonalize
+  movdqa xmm8, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm8
+
+  movdqa xmm8, xmm6
+  shufpd xmm6, xmm7, $01
+  shufpd xmm7, xmm8, $01
+
+  movdqa xmm8, xmm2
+  movdqa xmm2, xmm3
+  shufpd xmm2, xmm8, $01
+  shufpd xmm8, xmm3, $01
+  movdqa xmm3, xmm8
+
+  // ===== Round 6 =====
+
+  // G1 columns (msg: m12,m1 / m14,m4)
+  movq xmm8, qword [rdx + $60]
+  movhpd xmm8, qword [rdx + $08]
+  movq xmm9, qword [rdx + $70]
+  movhpd xmm9, qword [rdx + $20]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 columns (msg: m5,m15 / m13,m10)
+  movq xmm8, qword [rdx + $28]
+  movhpd xmm8, qword [rdx + $78]
+  movq xmm9, qword [rdx + $68]
+  movhpd xmm9, qword [rdx + $50]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Diagonalize
+  movdqa xmm8, xmm6
+  movdqa xmm9, xmm2
+
+  movdqa xmm6, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm6
+
+  movdqa xmm6, xmm7
+  shufpd xmm7, xmm8, $01
+  shufpd xmm8, xmm6, $01
+  movdqa xmm6, xmm7
+  movdqa xmm7, xmm8
+
+  shufpd xmm2, xmm3, $01
+  shufpd xmm3, xmm9, $01
+
+  // G1 diagonals (msg: m0,m6 / m9,m8)
+  movq xmm8, qword [rdx]
+  movhpd xmm8, qword [rdx + $30]
+  movq xmm9, qword [rdx + $48]
+  movhpd xmm9, qword [rdx + $40]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 diagonals (msg: m7,m3 / m2,m11)
+  movq xmm8, qword [rdx + $38]
+  movhpd xmm8, qword [rdx + $18]
+  movq xmm9, qword [rdx + $10]
+  movhpd xmm9, qword [rdx + $58]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Undiagonalize
+  movdqa xmm8, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm8
+
+  movdqa xmm8, xmm6
+  shufpd xmm6, xmm7, $01
+  shufpd xmm7, xmm8, $01
+
+  movdqa xmm8, xmm2
+  movdqa xmm2, xmm3
+  shufpd xmm2, xmm8, $01
+  shufpd xmm8, xmm3, $01
+  movdqa xmm3, xmm8
+
+  // ===== Round 7 =====
+
+  // G1 columns (msg: m13,m7 / m12,m3)
+  movq xmm8, qword [rdx + $68]
+  movhpd xmm8, qword [rdx + $38]
+  movq xmm9, qword [rdx + $60]
+  movhpd xmm9, qword [rdx + $18]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 columns (msg: m11,m14 / m1,m9)
+  movq xmm8, qword [rdx + $58]
+  movhpd xmm8, qword [rdx + $70]
+  movq xmm9, qword [rdx + $08]
+  movhpd xmm9, qword [rdx + $48]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Diagonalize
+  movdqa xmm8, xmm6
+  movdqa xmm9, xmm2
+
+  movdqa xmm6, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm6
+
+  movdqa xmm6, xmm7
+  shufpd xmm7, xmm8, $01
+  shufpd xmm8, xmm6, $01
+  movdqa xmm6, xmm7
+  movdqa xmm7, xmm8
+
+  shufpd xmm2, xmm3, $01
+  shufpd xmm3, xmm9, $01
+
+  // G1 diagonals (msg: m5,m15 / m8,m2)
+  movq xmm8, qword [rdx + $28]
+  movhpd xmm8, qword [rdx + $78]
+  movq xmm9, qword [rdx + $40]
+  movhpd xmm9, qword [rdx + $10]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 diagonals (msg: m0,m4 / m6,m10)
+  movq xmm8, qword [rdx]
+  movhpd xmm8, qword [rdx + $20]
+  movq xmm9, qword [rdx + $30]
+  movhpd xmm9, qword [rdx + $50]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Undiagonalize
+  movdqa xmm8, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm8
+
+  movdqa xmm8, xmm6
+  shufpd xmm6, xmm7, $01
+  shufpd xmm7, xmm8, $01
+
+  movdqa xmm8, xmm2
+  movdqa xmm2, xmm3
+  shufpd xmm2, xmm8, $01
+  shufpd xmm8, xmm3, $01
+  movdqa xmm3, xmm8
+
+  // ===== Round 8 =====
+
+  // G1 columns (msg: m6,m14 / m11,m0)
+  movq xmm8, qword [rdx + $30]
+  movhpd xmm8, qword [rdx + $70]
+  movq xmm9, qword [rdx + $58]
+  movhpd xmm9, qword [rdx]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 columns (msg: m15,m9 / m3,m8)
+  movq xmm8, qword [rdx + $78]
+  movhpd xmm8, qword [rdx + $48]
+  movq xmm9, qword [rdx + $18]
+  movhpd xmm9, qword [rdx + $40]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Diagonalize
+  movdqa xmm8, xmm6
+  movdqa xmm9, xmm2
+
+  movdqa xmm6, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm6
+
+  movdqa xmm6, xmm7
+  shufpd xmm7, xmm8, $01
+  shufpd xmm8, xmm6, $01
+  movdqa xmm6, xmm7
+  movdqa xmm7, xmm8
+
+  shufpd xmm2, xmm3, $01
+  shufpd xmm3, xmm9, $01
+
+  // G1 diagonals (msg: m12,m13 / m1,m10)
+  movq xmm8, qword [rdx + $60]
+  movhpd xmm8, qword [rdx + $68]
+  movq xmm9, qword [rdx + $08]
+  movhpd xmm9, qword [rdx + $50]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 diagonals (msg: m2,m7 / m4,m5)
+  movq xmm8, qword [rdx + $10]
+  movhpd xmm8, qword [rdx + $38]
+  movq xmm9, qword [rdx + $20]
+  movhpd xmm9, qword [rdx + $28]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Undiagonalize
+  movdqa xmm8, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm8
+
+  movdqa xmm8, xmm6
+  shufpd xmm6, xmm7, $01
+  shufpd xmm7, xmm8, $01
+
+  movdqa xmm8, xmm2
+  movdqa xmm2, xmm3
+  shufpd xmm2, xmm8, $01
+  shufpd xmm8, xmm3, $01
+  movdqa xmm3, xmm8
+
+  // ===== Round 9 =====
+
+  // G1 columns (msg: m10,m8 / m7,m1)
+  movq xmm8, qword [rdx + $50]
+  movhpd xmm8, qword [rdx + $40]
+  movq xmm9, qword [rdx + $38]
+  movhpd xmm9, qword [rdx + $08]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 columns (msg: m2,m4 / m6,m5)
+  movq xmm8, qword [rdx + $10]
+  movhpd xmm8, qword [rdx + $20]
+  movq xmm9, qword [rdx + $30]
+  movhpd xmm9, qword [rdx + $28]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Diagonalize
+  movdqa xmm8, xmm6
+  movdqa xmm9, xmm2
+
+  movdqa xmm6, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm6
+
+  movdqa xmm6, xmm7
+  shufpd xmm7, xmm8, $01
+  shufpd xmm8, xmm6, $01
+  movdqa xmm6, xmm7
+  movdqa xmm7, xmm8
+
+  shufpd xmm2, xmm3, $01
+  shufpd xmm3, xmm9, $01
+
+  // G1 diagonals (msg: m15,m9 / m3,m13)
+  movq xmm8, qword [rdx + $78]
+  movhpd xmm8, qword [rdx + $48]
+  movq xmm9, qword [rdx + $18]
+  movhpd xmm9, qword [rdx + $68]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 diagonals (msg: m11,m14 / m12,m0)
+  movq xmm8, qword [rdx + $58]
+  movhpd xmm8, qword [rdx + $70]
+  movq xmm9, qword [rdx + $60]
+  movhpd xmm9, qword [rdx]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Undiagonalize
+  movdqa xmm8, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm8
+
+  movdqa xmm8, xmm6
+  shufpd xmm6, xmm7, $01
+  shufpd xmm7, xmm8, $01
+
+  movdqa xmm8, xmm2
+  movdqa xmm2, xmm3
+  shufpd xmm2, xmm8, $01
+  shufpd xmm8, xmm3, $01
+  movdqa xmm3, xmm8
+
+  // ===== Round 10 =====
+
+  // G1 columns (msg: m0,m2 / m4,m6)
+  movq xmm8, qword [rdx]
+  movhpd xmm8, qword [rdx + $10]
+  movq xmm9, qword [rdx + $20]
+  movhpd xmm9, qword [rdx + $30]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 columns (msg: m1,m3 / m5,m7)
+  movq xmm8, qword [rdx + $08]
+  movhpd xmm8, qword [rdx + $18]
+  movq xmm9, qword [rdx + $28]
+  movhpd xmm9, qword [rdx + $38]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Diagonalize
+  movdqa xmm8, xmm6
+  movdqa xmm9, xmm2
+
+  movdqa xmm6, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm6
+
+  movdqa xmm6, xmm7
+  shufpd xmm7, xmm8, $01
+  shufpd xmm8, xmm6, $01
+  movdqa xmm6, xmm7
+  movdqa xmm7, xmm8
+
+  shufpd xmm2, xmm3, $01
+  shufpd xmm3, xmm9, $01
+
+  // G1 diagonals (msg: m8,m10 / m12,m14)
+  movq xmm8, qword [rdx + $40]
+  movhpd xmm8, qword [rdx + $50]
+  movq xmm9, qword [rdx + $60]
+  movhpd xmm9, qword [rdx + $70]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 diagonals (msg: m9,m11 / m13,m15)
+  movq xmm8, qword [rdx + $48]
+  movhpd xmm8, qword [rdx + $58]
+  movq xmm9, qword [rdx + $68]
+  movhpd xmm9, qword [rdx + $78]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Undiagonalize
+  movdqa xmm8, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm8
+
+  movdqa xmm8, xmm6
+  shufpd xmm6, xmm7, $01
+  shufpd xmm7, xmm8, $01
+
+  movdqa xmm8, xmm2
+  movdqa xmm2, xmm3
+  shufpd xmm2, xmm8, $01
+  shufpd xmm8, xmm3, $01
+  movdqa xmm3, xmm8
+
+  // ===== Round 11 =====
+
+  // G1 columns (msg: m14,m4 / m9,m13)
+  movq xmm8, qword [rdx + $70]
+  movhpd xmm8, qword [rdx + $20]
+  movq xmm9, qword [rdx + $48]
+  movhpd xmm9, qword [rdx + $68]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 columns (msg: m10,m8 / m15,m6)
+  movq xmm8, qword [rdx + $50]
+  movhpd xmm8, qword [rdx + $40]
+  movq xmm9, qword [rdx + $78]
+  movhpd xmm9, qword [rdx + $30]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Diagonalize
+  movdqa xmm8, xmm6
+  movdqa xmm9, xmm2
+
+  movdqa xmm6, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm6
+
+  movdqa xmm6, xmm7
+  shufpd xmm7, xmm8, $01
+  shufpd xmm8, xmm6, $01
+  movdqa xmm6, xmm7
+  movdqa xmm7, xmm8
+
+  shufpd xmm2, xmm3, $01
+  shufpd xmm3, xmm9, $01
+
+  // G1 diagonals (msg: m1,m0 / m11,m5)
+  movq xmm8, qword [rdx + $08]
+  movhpd xmm8, qword [rdx]
+  movq xmm9, qword [rdx + $58]
+  movhpd xmm9, qword [rdx + $28]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  pshufd xmm6, xmm6, $B1
+  pshufd xmm7, xmm7, $B1
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 24
+  psllq xmm2, 40
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 24
+  psllq xmm3, 40
+  por xmm3, xmm9
+
+  // G2 diagonals (msg: m12,m2 / m7,m3)
+  movq xmm8, qword [rdx + $60]
+  movhpd xmm8, qword [rdx + $10]
+  movq xmm9, qword [rdx + $38]
+  movhpd xmm9, qword [rdx + $18]
+  paddq xmm0, xmm8
+  paddq xmm0, xmm2
+  paddq xmm1, xmm9
+  paddq xmm1, xmm3
+
+  pxor xmm6, xmm0
+  pxor xmm7, xmm1
+  movdqa xmm8, xmm6
+  psrlq xmm8, 16
+  psllq xmm6, 48
+  por xmm6, xmm8
+  movdqa xmm9, xmm7
+  psrlq xmm9, 16
+  psllq xmm7, 48
+  por xmm7, xmm9
+
+  paddq xmm4, xmm6
+  paddq xmm5, xmm7
+  pxor xmm2, xmm4
+  pxor xmm3, xmm5
+
+  movdqa xmm8, xmm2
+  psrlq xmm8, 63
+  paddq xmm2, xmm2
+  por xmm2, xmm8
+  movdqa xmm9, xmm3
+  psrlq xmm9, 63
+  paddq xmm3, xmm3
+  por xmm3, xmm9
+
+  // Undiagonalize
+  movdqa xmm8, xmm4
+  movdqa xmm4, xmm5
+  movdqa xmm5, xmm8
+
+  movdqa xmm8, xmm6
+  shufpd xmm6, xmm7, $01
+  shufpd xmm7, xmm8, $01
+
+  movdqa xmm8, xmm2
+  movdqa xmm2, xmm3
+  shufpd xmm2, xmm8, $01
+  shufpd xmm8, xmm3, $01
+  movdqa xmm3, xmm8
+
+  // Finalization
+  pxor xmm0, xmm4
+  pxor xmm1, xmm5
+  pxor xmm2, xmm6
+  pxor xmm3, xmm7
+
+  // XOR with original state (re-read from memory via movdqu for safe unaligned access)
+  movdqu xmm8, oword [rcx]
+  pxor xmm0, xmm8
+  movdqu xmm9, oword [rcx + $10]
+  pxor xmm1, xmm9
+  movdqu xmm8, oword [rcx + $20]
+  pxor xmm2, xmm8
+  movdqu xmm9, oword [rcx + $30]
+  pxor xmm3, xmm9
+
+  // Store result
+  movdqu oword [rcx], xmm0
+  movdqu oword [rcx + $10], xmm1
+  movdqu oword [rcx + $20], xmm2
+  movdqu oword [rcx + $30], xmm3
+
+// Shared nonvolatile-XMM restore (x86-64). Mirror of HlpSimdNonVolatileSave_x86_64.inc:
+// restores xmm6..xmm15 and frees the 160-byte save frame. Include it at the
+// kernel's restore point (after the last use of xmm6..15, and after any vzeroupper,
+// before returning), in any procedure that included HlpSimdNonVolatileSave_x86_64.inc.
+// Legacy movups here is safe because a ymm kernel has already issued vzeroupper,
+// and a VEX-128-only kernel leaves the upper halves clean. No-op on SysV x86-64.
+  movups    xmm6, [rsp]
+  movups    xmm7, [rsp + 16]
+  movups    xmm8, [rsp + 32]
+  movups    xmm9, [rsp + 48]
+  movups    xmm10, [rsp + 64]
+  movups    xmm11, [rsp + 80]
+  movups    xmm12, [rsp + 96]
+  movups    xmm13, [rsp + 112]
+  movups    xmm14, [rsp + 128]
+  movups    xmm15, [rsp + 144]
+  add       rsp, 160

@@ -1,7 +1,8 @@
 ﻿/// <summary>
-///   암호 facade (1단계: Windows CNG + RTL + DPAPI, 무-의존).
-///     해시/HMAC/Base64/Hex = RTL, AES-256-GCM(비번)·PBKDF2·보안RNG = CNG(bcrypt.dll, 시스템),
-///     DPAPI = crypt32.dll. 모던 알고리즘(Argon2/Ed25519/XChaCha20)은 2단계 lumicrypt.dll(libsodium).
+///   암호 facade (1단계: Windows CNG + System.Hash.* + DPAPI, 무-의존).
+///     해시/HMAC/PBKDF2 = System.Hash.Crypto, Base64/Hex = RTL, AES-256-GCM(비번)·보안RNG = CNG(bcrypt.dll, 시스템),
+///     DPAPI = crypt32.dll. Argon2id·Ed25519·secretbox(XSalsa20-Poly1305)는 델파이 구현(System.Crypt.Argon2·Ed25519·SecretBox)
+///     — libsodium 과 같은 형식이라 그것이 만든 해시·서명·봉인을 그대로 읽는다. 외부 DLL 이 없다.
 ///     모든 메서드 thread-safe(공유 가변상태 없음, 호출별 핸들).
 /// </summary>
 unit System.Crypt;
@@ -16,7 +17,6 @@ uses
 
 resourcestring
   SNtStatusFailed = '%s 실패 (NTSTATUS=0x%.8x)';
-  SLibsodiumNotAvailable = 'lumicrypt.dll(libsodium) 미탑재 — 모던 암호 불가';
   SAes256KeyMustBe32Bytes = 'AES-256 키는 32바이트';
   SAesGcmNonceMustBe12Bytes = 'AES-GCM nonce 는 12바이트';
   SDecryptFailedWrongPasswordOrTampered = '복호 실패(비번 오류 또는 변조)';
@@ -26,12 +26,8 @@ resourcestring
   SHexDecodeInvalidChar = 'HexDecode: 유효하지 않은 hex 문자(위치 %d)';
   SDpapiProtectFailed = 'DPAPI Protect 실패';
   SDpapiUnprotectFailed = 'DPAPI Unprotect 실패';
-  SArgon2idHashFailed = 'Argon2id 해시 실패';
-  SEd25519KeyPairGenFailed = 'Ed25519 키쌍 생성 실패';
   SEd25519PrivateKeyMustBe64Bytes = 'Ed25519 개인키는 64바이트';
-  SSignFailed = '서명 실패';
   SSecretboxKeyNonceSizeRequired = 'key=32B, nonce=24B 필요';
-  SSecretboxFailed = 'secretbox 실패';
   SArgumentError = '인자 오류';
   SSecretboxDecryptFailedAuthFailed = 'secretbox 복호 실패(인증 실패)';
 
@@ -54,7 +50,7 @@ type
   /// </summary>
   TCrypt = class
   public
-    { ── 해시/HMAC (RTL) ── }
+    { ── 해시/HMAC (System.Hash.*) ── }
     /// <summary>
     ///   해시 바이트.
     /// </summary>
@@ -72,13 +68,13 @@ type
     /// </summary>
     class function  HMAC(const AData, AKey: TBytes; AAlgo: THashAlgo = haSHA256): TBytes; static;
 
-    { ── 난수/KDF (CNG) ── }
+    { ── 난수(CNG)/KDF(System.Hash.*) ── }
     /// <summary>
     ///   보안 난수 바이트(BCryptGenRandom).
     /// </summary>
     class function  RandomBytes(ALen: Integer): TBytes; static;
     /// <summary>
-    ///   PBKDF2 키 유도(CNG).
+    ///   PBKDF2-HMAC 키 유도(RFC 8018). AAlgo 의 해시를 그대로 쓴다.
     /// </summary>
     class function  PBKDF2(const APassword, ASalt: TBytes; AIterations, ADkLen: Integer; AAlgo: THashAlgo = haSHA256): TBytes; static;
 
@@ -151,38 +147,42 @@ type
     /// <exception cref="ECryptError">엔트로피가 다르거나, 다른 사용자·PC 의 블롭이거나, 깨진 경우</exception>
     class function  UnprotectDataWithEntropy(const AData, AEntropy: TBytes): TBytes; static;
 
-    { ── 모던(libsodium, lumicrypt.dll — 없으면 미가용) ── }
+    { ── 모던(Argon2id·Ed25519·secretbox — libsodium 과 같은 형식) ── }
     /// <summary>
-    ///   lumicrypt.dll(libsodium) 사용 가능 여부.
+    ///   모던 암호를 쓸 수 있는가 — 델파이 구현이라 늘 True 다. 이 값으로 갈라 두었던 호출부가 그대로 컴파일되게 둔다.
     /// </summary>
     class function  ModernAvailable: Boolean; static;
     /// <summary>
-    ///   Argon2id 비밀번호 해시(저장용 self-contained 문자열). 비번 저장에 PBKDF2 보다 강함.
+    ///   비밀번호 해시(저장용 self-contained 문자열). Argon2id(<c>$argon2id$v=19$m=65536,t=2,p=1$…</c>) —
+    ///   libsodium <c>crypto_pwhash_str</c> 의 기본값(INTERACTIVE)과 같다.
     /// </summary>
     class function  PasswordHash(const APassword: string): string; static;
     /// <summary>
-    ///   Argon2id 해시 검증.
+    ///   <see cref="PasswordHash"/> 로 만든 해시 검증. 형식은 접두어로 가린다 — Argon2id·Argon2i(libsodium 이 만든 것 포함),
+    ///   PBKDF2-SHA256(<c>$pbkdf2-sha256$</c>). 모르는 형식이나 깨진 문자열은 False.
     /// </summary>
     class function  PasswordVerify(const AHash, APassword: string): Boolean; static;
     /// <summary>
-    ///   Ed25519 키쌍 생성(APublicKey 32B, APrivateKey 64B).
+    ///   Ed25519 키쌍 생성(APublicKey 32B, APrivateKey 64B = 시드 32B + 공개키 32B, libsodium 과 같다).
     /// </summary>
     class procedure SignKeypair(out APublicKey, APrivateKey: TBytes); static;
     /// <summary>
-    ///   Ed25519 서명(64B).
+    ///   Ed25519 서명(64B). 결정적이다 — 같은 키·메시지면 같은 서명.
     /// </summary>
+    /// <exception cref="ECryptError">개인키가 64바이트가 아닌 경우</exception>
     class function  Sign(const AMsg, APrivateKey: TBytes): TBytes; static;
     /// <summary>
-    ///   Ed25519 검증.
+    ///   Ed25519 검증. 길이가 틀리거나 작은 위수 점·비정규 S 면 False(libsodium 규칙).
     /// </summary>
     class function  Verify(const AMsg, ASignature, APublicKey: TBytes): Boolean; static;
     /// <summary>
-    ///   secretbox(XSalsa20-Poly1305) 암호화. AKey32(32B)+ANonce24(24B). 출력=cipher+MAC.
+    ///   secretbox(XSalsa20-Poly1305) 암호화. AKey32(32B)+ANonce24(24B). 출력=MAC(16B)+암호문.
     /// </summary>
     class function  SecretBox(const APlain, AKey32, ANonce24: TBytes): TBytes; static;
     /// <summary>
     ///   secretbox 복호. 인증 실패 시 예외.
     /// </summary>
+    /// <exception cref="ECryptError">키·nonce 길이가 틀리거나 인증에 실패한 경우</exception>
     class function  SecretBoxOpen(const ABox, AKey32, ANonce24: TBytes): TBytes; static;
 
     { ── API 키 보호 (DPAPI 래퍼) ── }
@@ -208,11 +208,14 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.Windows,
-  System.Hash,
+  System.NetEncoding,
   System.Base64,
   System.CrashReport,
-  System.DllLoader,
-  System.HashExt,
+  System.Crypt.Argon2,
+  System.Crypt.Ed25519,
+  System.Crypt.SecretBox,
+  System.Hash.Base,
+  System.Hash.Crypto,
   System.Lang,
   System.Utils;
 {$ENDREGION}
@@ -221,9 +224,6 @@ uses
 const
   bcrypt = 'bcrypt.dll';
   BCRYPT_AES_ALGORITHM    = 'AES';
-  BCRYPT_SHA256_ALGORITHM = 'SHA256';
-  BCRYPT_SHA1_ALGORITHM   = 'SHA1';
-  BCRYPT_SHA512_ALGORITHM = 'SHA512';
   BCRYPT_CHAINING_MODE    = 'ChainingMode';
   BCRYPT_CHAIN_MODE_GCM   = 'ChainingModeGCM';
   BCRYPT_OBJECT_LENGTH    = 'ObjectLength';
@@ -253,7 +253,6 @@ function BCryptGenerateSymmetricKey(hAlgorithm: THandle; out phKey: THandle; pbK
 function BCryptDestroyKey(hKey: THandle): Integer; stdcall; external bcrypt;
 function BCryptEncrypt(hKey: THandle; pbInput: PByte; cbInput: ULONG; pPaddingInfo: Pointer; pbIV: PByte; cbIV: ULONG; pbOutput: PByte; cbOutput: ULONG; out pcbResult: ULONG; dwFlags: ULONG): Integer; stdcall; external bcrypt;
 function BCryptDecrypt(hKey: THandle; pbInput: PByte; cbInput: ULONG; pPaddingInfo: Pointer; pbIV: PByte; cbIV: ULONG; pbOutput: PByte; cbOutput: ULONG; out pcbResult: ULONG; dwFlags: ULONG): Integer; stdcall; external bcrypt;
-function BCryptDeriveKeyPBKDF2(hPrf: THandle; pbPassword: PByte; cbPassword: ULONG; pbSalt: PByte; cbSalt: ULONG; cIterations: UInt64; pbDerivedKey: PByte; cbDerivedKey, dwFlags: ULONG): Integer; stdcall; external bcrypt;
 
 { crypt32 DPAPI }
 type
@@ -274,53 +273,6 @@ procedure CheckNT(AStatus: Integer; const AWhat: string);
 begin
   if AStatus <> 0 then
     raise ECryptError.Create(SRes(@SNtStatusFailed, [AWhat, AStatus]));
-end;
-{$ENDREGION}
-
-{$REGION 'libsodium (lumicrypt.dll) 동적 바인딩'}
-const
-  SC7CryptDll = 'lumicrypt.dll';
-type
-  TSodInit       = function: Integer; stdcall;
-  TSodPwHashStr  = function(APassword, AOut: PAnsiChar; AOutCap: Integer): Integer; stdcall;
-  TSodPwVerify   = function(AHash, APassword: PAnsiChar): Integer; stdcall;
-  TSodSignKeypair= function(APk, ASk: PByte): Integer; stdcall;
-  TSodSign       = function(AMsg: Pointer; AMsgLen: Int64; ASk, ASig: PByte): Integer; stdcall;
-  TSodVerify     = function(AMsg: Pointer; AMsgLen: Int64; ASig, APk: PByte): Integer; stdcall;
-  TSodSecretBox  = function(AMsg: Pointer; AMsgLen: Int64; ANonce, AKey, AOut: PByte): Integer; stdcall;
-  TSodBoxOpen    = function(ABox: Pointer; ABoxLen: Int64; ANonce, AKey, AOut: PByte): Int64; stdcall;
-var
-  GSodInit: TSodInit = nil;
-  GSodPwHashStr: TSodPwHashStr = nil;
-  GSodPwVerify: TSodPwVerify = nil;
-  GSodSignKeypair: TSodSignKeypair = nil;
-  GSodSign: TSodSign = nil;
-  GSodVerify: TSodVerify = nil;
-  GSodSecretBox: TSodSecretBox = nil;
-  GSodBoxOpen: TSodBoxOpen = nil;
-
-procedure LoadSodium;
-begin
-  var LDll := TDllLoader.Load(SC7CryptDll);
-  if LDll = 0 then
-    Exit;
-
-  @GSodInit        := GetProcAddress(LDll, 'Sod_Init');
-  @GSodPwHashStr   := GetProcAddress(LDll, 'Sod_PwHashStr');
-  @GSodPwVerify    := GetProcAddress(LDll, 'Sod_PwVerify');
-  @GSodSignKeypair := GetProcAddress(LDll, 'Sod_SignKeypair');
-  @GSodSign        := GetProcAddress(LDll, 'Sod_Sign');
-  @GSodVerify      := GetProcAddress(LDll, 'Sod_Verify');
-  @GSodSecretBox   := GetProcAddress(LDll, 'Sod_SecretBox');
-  @GSodBoxOpen     := GetProcAddress(LDll, 'Sod_SecretBoxOpen');
-  if Assigned(GSodInit) then
-    GSodInit;
-end;
-
-procedure NeedSodium;
-begin
-  if not Assigned(GSodInit) then
-    raise ECryptError.Create(SRes(@SLibsodiumNotAvailable));
 end;
 {$ENDREGION}
 
@@ -400,28 +352,12 @@ end;
 const
   CMagic: array[0..3] of Byte = (Ord('S'), Ord('C'), Ord('C'), Ord('1'));
 
+const
+  DIGEST_OF: array[THashAlgo] of TDigestAlgo = (daMD5, daSHA1, daSHA256, daSHA384, daSHA512);
+
 class function TCrypt.Hash(const AData: TBytes; AAlgo: THashAlgo): TBytes;
-var
-  LH2: THashSHA2;
-  LH1: THashSHA1;
 begin
-  case AAlgo of
-    haMD5:
-      begin
-        { MD5 구현은 System.HashExt 로 단일화 — System.Crypt 는 이를 참조한다. }
-        var LDigest := TMD5.HashBytes(AData);
-        SetLength(Result, SizeOf(LDigest));
-        Move(LDigest[0], Result[0], SizeOf(LDigest));
-      end;
-    haSHA1:
-      begin LH1 := THashSHA1.Create; LH1.Update(AData); Result := LH1.HashAsBytes; end;
-    haSHA384:
-      begin LH2 := THashSHA2.Create(THashSHA2.TSHA2Version.SHA384); LH2.Update(AData); Result := LH2.HashAsBytes; end;
-    haSHA512:
-      begin LH2 := THashSHA2.Create(THashSHA2.TSHA2Version.SHA512); LH2.Update(AData); Result := LH2.HashAsBytes; end;
-  else
-    LH2 := THashSHA2.Create(THashSHA2.TSHA2Version.SHA256); LH2.Update(AData); Result := LH2.HashAsBytes;
-  end;
+  Result := TDigest.HashBytes(DIGEST_OF[AAlgo], AData);
 end;
 
 class function TCrypt.HashHex(const AData: TBytes; AAlgo: THashAlgo): string;
@@ -436,14 +372,7 @@ end;
 
 class function TCrypt.HMAC(const AData, AKey: TBytes; AAlgo: THashAlgo): TBytes;
 begin
-  case AAlgo of
-    haMD5:    Result := THashMD5.GetHMACAsBytes(AData, AKey);
-    haSHA1:   Result := THashSHA1.GetHMACAsBytes(AData, AKey);
-    haSHA384: Result := THashSHA2.GetHMACAsBytes(AData, AKey, THashSHA2.TSHA2Version.SHA384);
-    haSHA512: Result := THashSHA2.GetHMACAsBytes(AData, AKey, THashSHA2.TSHA2Version.SHA512);
-  else
-    Result := THashSHA2.GetHMACAsBytes(AData, AKey, THashSHA2.TSHA2Version.SHA256);
-  end;
+  Result := THmac.MacBytes(DIGEST_OF[AAlgo], AKey, AData);
 end;
 
 class function TCrypt.RandomBytes(ALen: Integer): TBytes;
@@ -454,24 +383,11 @@ begin
 end;
 
 class function TCrypt.PBKDF2(const APassword, ASalt: TBytes; AIterations, ADkLen: Integer; AAlgo: THashAlgo): TBytes;
-var
-  hAlg: THandle;
-  LAlgId: PWideChar;
 begin
-  case AAlgo of
-    haSHA1:   LAlgId := BCRYPT_SHA1_ALGORITHM;
-    haSHA512: LAlgId := BCRYPT_SHA512_ALGORITHM;
-  else
-    LAlgId := BCRYPT_SHA256_ALGORITHM;
-  end;
+  if (AIterations < 1) or (ADkLen < 0) then
+    raise ECryptError.Create(SRes(@SArgumentError));
 
-  CheckNT(BCryptOpenAlgorithmProvider(hAlg, LAlgId, nil, $00000008 { BCRYPT_ALG_HANDLE_HMAC_FLAG }), 'OpenPRF');
-  try
-    SetLength(Result, ADkLen);
-    CheckNT(BCryptDeriveKeyPBKDF2(hAlg, PtrOf(APassword), Length(APassword), PtrOf(ASalt), Length(ASalt), AIterations, PtrOf(Result), ADkLen, 0), 'PBKDF2');
-  finally
-    BCryptCloseAlgorithmProvider(hAlg, 0);
-  end;
+  Result := Pbkdf2Hmac(DIGEST_OF[AAlgo], APassword, ASalt, Cardinal(AIterations), ADkLen);
 end;
 
 class function TCrypt.Encrypt(const APlain: TBytes; const APassword: string; AIterations: Integer): TBytes;
@@ -568,7 +484,7 @@ end;
 
 class function TCrypt.HexEncode(const AData: TBytes): string;
 begin
-  Result := LowerCase(THash.DigestAsString(AData));
+  Result := HashToHex(AData);
 end;
 
 class function TCrypt.HexDecode(const AText: string): TBytes;
@@ -761,89 +677,157 @@ end;
 
 class function TCrypt.ModernAvailable: Boolean;
 begin
-  Result := Assigned(GSodInit) and Assigned(GSodPwHashStr) and Assigned(GSodSign);
+  Result := True;
 end;
 
-class function TCrypt.PasswordHash(const APassword: string): string;
-var
-  LBuf: TBytes;
-begin
-  NeedSodium;
-  var LP := UTF8Encode(APassword);   // UTF-8, null-종단
-  SetLength(LBuf, 256);
-  try
-    if GSodPwHashStr(PAnsiChar(LP), PAnsiChar(@LBuf[0]), Length(LBuf)) <> 0 then
-      raise ECryptError.Create(SRes(@SArgon2idHashFailed));
+const
+  PBKDF2_PREFIX = '$pbkdf2-sha256$';
 
-    Result := string(PAnsiChar(@LBuf[0]));
+function PhcB64Decode(const AText: string): TBytes;
+begin
+  var LText := AText;
+  while Length(LText) mod 4 <> 0 do
+  begin
+    LText := LText + '=';
+  end;
+
+  Result := TNetEncoding.Base64String.DecodeStringToBytes(LText);
+end;
+
+{ 길이가 같으면 내용과 무관하게 같은 시간이 걸린다 — 비교 시간으로 해시를 한 바이트씩 맞혀 가지 못하게. }
+function ConstantTimeEquals(const A, B: TBytes): Boolean;
+begin
+  if Length(A) <> Length(B) then
+  begin
+    Exit(False);
+  end;
+
+  var LDiff: Byte := 0;
+  for var I := 0 to High(A) do
+  begin
+    LDiff := LDiff or (A[I] xor B[I]);
+  end;
+
+  Result := LDiff = 0;
+end;
+
+function Pbkdf2PasswordVerify(const AHash, APassword: string): Boolean;
+begin
+  Result := False;
+  // i=<반복>$<솔트>$<해시>
+  var LParts := Copy(AHash, Length(PBKDF2_PREFIX) + 1, MaxInt).Split(['$']);
+  if (Length(LParts) <> 3) or not LParts[0].StartsWith('i=') then
+  begin
+    Exit;
+  end;
+
+  var LIterations: Integer;
+  if not TryStrToInt(Copy(LParts[0], 3, MaxInt), LIterations) or (LIterations <= 0) then
+  begin
+    Exit;
+  end;
+
+  var LSalt := PhcB64Decode(LParts[1]);
+  var LExpected := PhcB64Decode(LParts[2]);
+  if (Length(LSalt) = 0) or (Length(LExpected) = 0) then
+  begin
+    Exit;
+  end;
+
+  var LActual := TCrypt.PBKDF2(TEncoding.UTF8.GetBytes(APassword), LSalt, LIterations, Length(LExpected), haSHA256);
+  Result := ConstantTimeEquals(LActual, LExpected);
+end;
+
+const
+  // libsodium crypto_pwhash_str 의 INTERACTIVE 기본값
+  ARGON2_ITERATIONS = 2;
+  ARGON2_MEM_KIB = 65536;
+  ARGON2_SALT_LEN = 16;
+
+class function TCrypt.PasswordHash(const APassword: string): string;
+begin
+  var LPassword := TEncoding.UTF8.GetBytes(APassword);
+  try
+    Result := Argon2HashString(atArgon2id, ARGON2_ITERATIONS, ARGON2_MEM_KIB, 1, LPassword, RandomBytes(ARGON2_SALT_LEN));
   finally
-    // 해시 출력 버퍼는 비밀에 준함 — 스코프 이탈 전 0으로 소거
-    if Length(LBuf) > 0 then
-      FillChar(LBuf[0], Length(LBuf), 0);
+    if Length(LPassword) > 0 then
+    begin
+      FillChar(LPassword[0], Length(LPassword), 0);
+    end;
   end;
 end;
 
 class function TCrypt.PasswordVerify(const AHash, APassword: string): Boolean;
 begin
-  NeedSodium;
-  Result := GSodPwVerify(PAnsiChar(UTF8Encode(AHash)), PAnsiChar(UTF8Encode(APassword))) = 1;
+  if AHash.StartsWith(PBKDF2_PREFIX) then
+  begin
+    Exit(Pbkdf2PasswordVerify(AHash, APassword));
+  end;
+
+  if not AHash.StartsWith('$argon2') then
+  begin
+    Exit(False);
+  end;
+
+  var LPassword := TEncoding.UTF8.GetBytes(APassword);
+  try
+    Result := Argon2VerifyString(AHash, LPassword);
+  finally
+    if Length(LPassword) > 0 then
+    begin
+      FillChar(LPassword[0], Length(LPassword), 0);
+    end;
+  end;
 end;
 
 class procedure TCrypt.SignKeypair(out APublicKey, APrivateKey: TBytes);
 begin
-  NeedSodium;
-  SetLength(APublicKey, 32);
-  SetLength(APrivateKey, 64);
-  if GSodSignKeypair(@APublicKey[0], @APrivateKey[0]) <> 0 then
-    raise ECryptError.Create(SRes(@SEd25519KeyPairGenFailed));
+  var LSeed := RandomBytes(32);
+  try
+    APublicKey := Ed25519PublicKey(LSeed);
+    APrivateKey := LSeed + APublicKey;
+  finally
+    FillChar(LSeed[0], Length(LSeed), 0);
+  end;
 end;
 
 class function TCrypt.Sign(const AMsg, APrivateKey: TBytes): TBytes;
 begin
-  NeedSodium;
   if Length(APrivateKey) <> 64 then
+  begin
     raise ECryptError.Create(SRes(@SEd25519PrivateKeyMustBe64Bytes));
+  end;
 
-  SetLength(Result, 64);
-  if GSodSign(PtrOf(AMsg), Length(AMsg), @APrivateKey[0], @Result[0]) <> 0 then
-    raise ECryptError.Create(SRes(@SSignFailed));
+  Result := Ed25519Sign(AMsg, APrivateKey);
 end;
 
 class function TCrypt.Verify(const AMsg, ASignature, APublicKey: TBytes): Boolean;
 begin
-  NeedSodium;
-  if (Length(ASignature) <> 64) or (Length(APublicKey) <> 32) then
-    Exit(False);
-  Result := GSodVerify(PtrOf(AMsg), Length(AMsg), @ASignature[0], @APublicKey[0]) = 1;
+  Result := Ed25519Verify(AMsg, ASignature, APublicKey);
 end;
 
 class function TCrypt.SecretBox(const APlain, AKey32, ANonce24: TBytes): TBytes;
 begin
-  NeedSodium;
   if (Length(AKey32) <> 32) or (Length(ANonce24) <> 24) then
+  begin
     raise ECryptError.Create(SRes(@SSecretboxKeyNonceSizeRequired));
+  end;
 
-  SetLength(Result, Length(APlain) + 16);
-  if GSodSecretBox(PtrOf(APlain), Length(APlain), @ANonce24[0], @AKey32[0], @Result[0]) <> 0 then
-    raise ECryptError.Create(SRes(@SSecretboxFailed));
+  Result := SecretBoxSeal(APlain, AKey32, ANonce24);
 end;
 
 class function TCrypt.SecretBoxOpen(const ABox, AKey32, ANonce24: TBytes): TBytes;
 begin
-  NeedSodium;
   if (Length(AKey32) <> 32) or (Length(ANonce24) <> 24) or (Length(ABox) < 16) then
+  begin
     raise ECryptError.Create(SRes(@SArgumentError));
+  end;
 
-  SetLength(Result, Length(ABox) - 16);
-  var LN := GSodBoxOpen(PtrOf(ABox), Length(ABox), @ANonce24[0], @AKey32[0], PtrOf(Result));
-  if LN < 0 then
+  if not System.Crypt.SecretBox.SecretBoxOpen(ABox, AKey32, ANonce24, Result) then
+  begin
     raise ECryptError.Create(SRes(@SSecretboxDecryptFailedAuthFailed));
-
-  SetLength(Result, LN);
+  end;
 end;
 {$ENDREGION}
-
-initialization
-  LoadSodium;
 
 end.

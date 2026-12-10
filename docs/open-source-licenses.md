@@ -8,6 +8,7 @@ lumiStudio 에 들어 있는 오픈소스와 그 라이선스입니다. 라이�
 | [Free Pascal Run-Time Library (LGPL text)](https://www.freepascal.org) |  | LGPL-2.1 | lumiStudio.exe, *.fpl | fpc-rtl-lgpl.txt |
 | [JsonDataObjects](https://github.com/ahausladen/JsonDataObjects) | System.JsonDataObjects | MIT | rtl.fpl | jsondataobjects.txt |
 | [TTextEditor](https://github.com/TextEditorPro/TTextEditor) | fork (Vcl.TextEditor.*) | MIT | vcleditor*.fpl | texteditor.txt |
+| [HashLib4Pascal](https://github.com/Xor-el/HashLib4Pascal) | 465c0c7 (System.Hash.*) | MIT | rtl.fpl | hashlib4pascal.txt |
 | [CivetWeb](https://github.com/civetweb/civetweb) | 1.16 | MIT | lumihttpserver.dll | civetweb.txt |
 | [zlib](https://zlib.net) | 1.3.1 | Zlib | lumihttpserver.dll | zlib.txt |
 | [brotli](https://github.com/google/brotli) | 1.1.0 | MIT | lumihttp.dll, lumihttpserver.dll | brotli.txt |

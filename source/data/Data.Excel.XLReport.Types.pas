@@ -9,7 +9,7 @@ uses
 
 type
   /// <summary>
-  ///   lumixlreport.dll 반환 에러 코드
+  ///   리포트 생성 오류 종류
   /// </summary>
   TXLReportError = (
     xreSuccess            =  0,
@@ -30,7 +30,7 @@ type
   public
     constructor Create(AErrorCode: TXLReportError; const AMessage: string);
     /// <summary>
-    ///   DLL에서 반환한 에러 코드
+    ///   오류 종류
     /// </summary>
     property ErrorCode: TXLReportError read FErrorCode;
   end;

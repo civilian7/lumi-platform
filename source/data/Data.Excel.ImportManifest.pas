@@ -97,7 +97,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Hash,
+  System.Hash.Crypto,
+  System.Hash.IO,
   System.IOUtils,
   System.DateUtils,
   System.Global;
@@ -278,7 +279,7 @@ begin
   { 파일 해시 — SHA256 (변경 감지) }
   try
     LBytes := TFile.ReadAllBytes(APlan.SourceWorkbook.FilePath);
-    Result.FileHash := THashSHA2.GetHashString(TEncoding.UTF8.GetString(LBytes));
+    Result.FileHash := THashIO.DigestStringHex(daSHA256, TEncoding.UTF8.GetString(LBytes));
   except
     Result.FileHash := '';
   end;

@@ -17,8 +17,8 @@ uses
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
-  SCDatabaseProvider,
-  SCQueryResult,
+  Data.Sql.Provider,
+  Data.Sql.QueryResult,
   Data.Excel.LinkRegistry,
   Data.Excel.Merge;
 {$ENDREGION}
@@ -86,7 +86,7 @@ uses
   Data.Excel.LinkRunner,
   Data.Excel.Snapshot,
   System.Log,
-  SCXLSX.Api;
+  Data.Excel.Xlsx.Api;
 {$ENDREGION}
 
 {$REGION 'TExcelTwoWayAnalysis'}
@@ -503,7 +503,7 @@ begin
       LPKExcelCol := -1;
       for I := 1 to LColCount do
       begin
-        if SCXLSX_GetCellAsString(LXSheet, LHr, I, @LBuf[0], Length(LBuf)) > 0 then
+        if SCXLSX_GetCellAsString(LXSheet, LHr, I, @LBuf[0], Length(LBuf)) = SCXLSX_OK then
         begin
           var LHdr := LBuf;
           LHeaderToCol.AddOrSetValue(LHdr, I);
@@ -523,7 +523,7 @@ begin
       for I := LDataStart to LRowCount do
       begin
         if SCXLSX_GetCellAsString(LXSheet, I, LPKExcelCol,
-          @LBuf[0], Length(LBuf)) > 0 then
+          @LBuf[0], Length(LBuf)) = SCXLSX_OK then
         begin
           LPKValue := LBuf;
           if LPKValue <> '' then
@@ -577,8 +577,7 @@ begin
                 Inc(AWritten);
               end;
             end;
-          { mrkDbDeleted — Excel 에서 행 삭제는 OpenXLSX 에서 row shift 가
-            복잡하므로 현재 skip. 후속에서 빈 행 마킹 또는 재생성 패턴. }
+          { mrkDbDeleted — 엑셀 행을 지우려면 아래 행을 당기고 수식·병합 참조를 고쳐야 해 하지 않는다. }
         end;
       end;
 

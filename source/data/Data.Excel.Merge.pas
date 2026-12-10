@@ -15,7 +15,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
-  SCDatabaseProvider;
+  Data.Sql.Provider;
 {$ENDREGION}
 
 type

@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   Excel Smart Import — 검토된 Plan 을 실제 DB 에 적용.
-///   CREATE TABLE + INSERT (lumixlsx.dll 로 데이터 읽기) + FK 제약 추가.
+///   CREATE TABLE + INSERT (Data.Excel.Xlsx.Api 로 데이터 읽기) + FK 제약 추가.
 ///   진행률 콜백, 트랜잭션, 오류 시 부분 롤백 지원.
 /// </summary>
 unit Data.Excel.ImportRunner;
@@ -11,7 +11,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
-  SCDatabaseProvider,
+  Data.Sql.Provider,
   Data.Excel.Analyzer,
   Data.Excel.SchemaInferrer,
   Data.Excel.Xlsx.Api;

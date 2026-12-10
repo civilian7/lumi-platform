@@ -15,33 +15,49 @@ implementation
 {$REGION 'uses'}
 uses
   System.Lang,
-  Data.Excel.Import.Xlsx;
+  Data.Excel.Import.Xlsx,
+  Data.Excel.Xlsx.Book,
+  Data.Excel.Xlsx.Xml;
 {$ENDREGION}
 
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
   address a typed constant cannot hold }
 var
-  CSCImportXlsxItems: array[0..5] of TResStringItem;
+  CSCImportXlsxItems: array[0..4] of TResStringItem;
+  CSCXlsxBookItems: array[0..7] of TResStringItem;
+  CSCXlsxXmlItems: array[0..0] of TResStringItem;
 
 procedure FillTables;
 begin
-  CSCImportXlsxItems[0].Res := @SXlsxReadEngineLoadFailed; CSCImportXlsxItems[0].Name := 'SXlsxReadEngineLoadFailed';
-  CSCImportXlsxItems[1].Res := @SXlsxOpenFailed; CSCImportXlsxItems[1].Name := 'SXlsxOpenFailed';
-  CSCImportXlsxItems[2].Res := @SXlsxOpenFailedReason; CSCImportXlsxItems[2].Name := 'SXlsxOpenFailedReason';
-  CSCImportXlsxItems[3].Res := @SXlsxFileNotFound; CSCImportXlsxItems[3].Name := 'SXlsxFileNotFound';
-  CSCImportXlsxItems[4].Res := @SXlsxSheetNotFound; CSCImportXlsxItems[4].Name := 'SXlsxSheetNotFound';
-  CSCImportXlsxItems[5].Res := @SXlsxTooManyCells; CSCImportXlsxItems[5].Name := 'SXlsxTooManyCells';
+  CSCImportXlsxItems[0].Res := @SXlsxOpenFailed; CSCImportXlsxItems[0].Name := 'SXlsxOpenFailed';
+  CSCImportXlsxItems[1].Res := @SXlsxOpenFailedReason; CSCImportXlsxItems[1].Name := 'SXlsxOpenFailedReason';
+  CSCImportXlsxItems[2].Res := @SXlsxFileNotFound; CSCImportXlsxItems[2].Name := 'SXlsxFileNotFound';
+  CSCImportXlsxItems[3].Res := @SXlsxSheetNotFound; CSCImportXlsxItems[3].Name := 'SXlsxSheetNotFound';
+  CSCImportXlsxItems[4].Res := @SXlsxTooManyCells; CSCImportXlsxItems[4].Name := 'SXlsxTooManyCells';
+  CSCXlsxBookItems[0].Res := @SXlsxPartMissing; CSCXlsxBookItems[0].Name := 'SXlsxPartMissing';
+  CSCXlsxBookItems[1].Res := @SXlsxNotWorksheet; CSCXlsxBookItems[1].Name := 'SXlsxNotWorksheet';
+  CSCXlsxBookItems[2].Res := @SXlsxSheetNameInvalid; CSCXlsxBookItems[2].Name := 'SXlsxSheetNameInvalid';
+  CSCXlsxBookItems[3].Res := @SXlsxSheetNameTaken; CSCXlsxBookItems[3].Name := 'SXlsxSheetNameTaken';
+  CSCXlsxBookItems[4].Res := @SXlsxSheetMissing; CSCXlsxBookItems[4].Name := 'SXlsxSheetMissing';
+  CSCXlsxBookItems[5].Res := @SXlsxLastSheet; CSCXlsxBookItems[5].Name := 'SXlsxLastSheet';
+  CSCXlsxBookItems[6].Res := @SXlsxStructureReadOnly; CSCXlsxBookItems[6].Name := 'SXlsxStructureReadOnly';
+  CSCXlsxBookItems[7].Res := @SXlsxBadCellRef; CSCXlsxBookItems[7].Name := 'SXlsxBadCellRef';
+  CSCXlsxXmlItems[0].Res := @SXmlBroken; CSCXlsxXmlItems[0].Name := 'SXmlBroken';
 end;
 
 procedure Register;
 begin
   FillTables;
   SCRegisterResStrings('Data.Excel.Import.Xlsx', CSCImportXlsxItems);
+  SCRegisterResStrings('Data.Excel.Xlsx.Book', CSCXlsxBookItems);
+  SCRegisterResStrings('Data.Excel.Xlsx.Xml', CSCXlsxXmlItems);
 end;
 
 procedure Unregister;
 begin
   SCUnregisterResStrings(CSCImportXlsxItems);
+  SCUnregisterResStrings(CSCXlsxBookItems);
+  SCUnregisterResStrings(CSCXlsxXmlItems);
 end;
 
 initialization

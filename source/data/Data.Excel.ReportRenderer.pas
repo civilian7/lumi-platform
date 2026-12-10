@@ -11,8 +11,8 @@ uses
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
-  SCDatabaseProvider,
-  SCQueryResult,
+  Data.Sql.Provider,
+  Data.Sql.QueryResult,
   Data.Excel.ReportTemplate;
 {$ENDREGION}
 

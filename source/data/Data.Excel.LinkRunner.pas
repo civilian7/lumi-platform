@@ -14,7 +14,7 @@ uses
   System.Classes,
   System.IOUtils,
   System.Generics.Collections,
-  SCDatabaseProvider,
+  Data.Sql.Provider,
   Data.Excel.LinkRegistry;
 {$ENDREGION}
 
@@ -76,7 +76,7 @@ uses
   System.DateUtils,
   System.Math,
   System.Log,
-  SCXLSX.Api,
+  Data.Excel.Xlsx.Api,
   Data.Excel.Analyzer,
   Data.Excel.Validator,
   Data.Excel.Transform;

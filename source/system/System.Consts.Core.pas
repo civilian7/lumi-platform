@@ -27,7 +27,7 @@ uses
 var
   CSCAnimEngineItems: array[0..3] of TResStringItem;
   CSCCompressItems: array[0..22] of TResStringItem;
-  CSCCryptItems: array[0..18] of TResStringItem;
+  CSCCryptItems: array[0..13] of TResStringItem;
   CSCCsvItems: array[0..0] of TResStringItem;
 
 procedure FillTables;
@@ -60,24 +60,19 @@ begin
   CSCCompressItems[21].Res := @SArchiveEntryReadError; CSCCompressItems[21].Name := 'SArchiveEntryReadError';
   CSCCompressItems[22].Res := @SArchiveDataReadError; CSCCompressItems[22].Name := 'SArchiveDataReadError';
   CSCCryptItems[0].Res := @SNtStatusFailed; CSCCryptItems[0].Name := 'SNtStatusFailed';
-  CSCCryptItems[1].Res := @SLibsodiumNotAvailable; CSCCryptItems[1].Name := 'SLibsodiumNotAvailable';
-  CSCCryptItems[2].Res := @SAes256KeyMustBe32Bytes; CSCCryptItems[2].Name := 'SAes256KeyMustBe32Bytes';
-  CSCCryptItems[3].Res := @SAesGcmNonceMustBe12Bytes; CSCCryptItems[3].Name := 'SAesGcmNonceMustBe12Bytes';
-  CSCCryptItems[4].Res := @SDecryptFailedWrongPasswordOrTampered; CSCCryptItems[4].Name := 'SDecryptFailedWrongPasswordOrTampered';
-  CSCCryptItems[5].Res := @SInvalidCiphertextHeaderNotSCC1; CSCCryptItems[5].Name := 'SInvalidCiphertextHeaderNotSCC1';
-  CSCCryptItems[6].Res := @SAesGcmTagMustBe16Bytes; CSCCryptItems[6].Name := 'SAesGcmTagMustBe16Bytes';
-  CSCCryptItems[7].Res := @SHexDecodeOddLength; CSCCryptItems[7].Name := 'SHexDecodeOddLength';
-  CSCCryptItems[8].Res := @SHexDecodeInvalidChar; CSCCryptItems[8].Name := 'SHexDecodeInvalidChar';
-  CSCCryptItems[9].Res := @SDpapiProtectFailed; CSCCryptItems[9].Name := 'SDpapiProtectFailed';
-  CSCCryptItems[10].Res := @SDpapiUnprotectFailed; CSCCryptItems[10].Name := 'SDpapiUnprotectFailed';
-  CSCCryptItems[11].Res := @SArgon2idHashFailed; CSCCryptItems[11].Name := 'SArgon2idHashFailed';
-  CSCCryptItems[12].Res := @SEd25519KeyPairGenFailed; CSCCryptItems[12].Name := 'SEd25519KeyPairGenFailed';
-  CSCCryptItems[13].Res := @SEd25519PrivateKeyMustBe64Bytes; CSCCryptItems[13].Name := 'SEd25519PrivateKeyMustBe64Bytes';
-  CSCCryptItems[14].Res := @SSignFailed; CSCCryptItems[14].Name := 'SSignFailed';
-  CSCCryptItems[15].Res := @SSecretboxKeyNonceSizeRequired; CSCCryptItems[15].Name := 'SSecretboxKeyNonceSizeRequired';
-  CSCCryptItems[16].Res := @SSecretboxFailed; CSCCryptItems[16].Name := 'SSecretboxFailed';
-  CSCCryptItems[17].Res := @SArgumentError; CSCCryptItems[17].Name := 'SArgumentError';
-  CSCCryptItems[18].Res := @SSecretboxDecryptFailedAuthFailed; CSCCryptItems[18].Name := 'SSecretboxDecryptFailedAuthFailed';
+  CSCCryptItems[1].Res := @SAes256KeyMustBe32Bytes; CSCCryptItems[1].Name := 'SAes256KeyMustBe32Bytes';
+  CSCCryptItems[2].Res := @SAesGcmNonceMustBe12Bytes; CSCCryptItems[2].Name := 'SAesGcmNonceMustBe12Bytes';
+  CSCCryptItems[3].Res := @SDecryptFailedWrongPasswordOrTampered; CSCCryptItems[3].Name := 'SDecryptFailedWrongPasswordOrTampered';
+  CSCCryptItems[4].Res := @SInvalidCiphertextHeaderNotSCC1; CSCCryptItems[4].Name := 'SInvalidCiphertextHeaderNotSCC1';
+  CSCCryptItems[5].Res := @SAesGcmTagMustBe16Bytes; CSCCryptItems[5].Name := 'SAesGcmTagMustBe16Bytes';
+  CSCCryptItems[6].Res := @SHexDecodeOddLength; CSCCryptItems[6].Name := 'SHexDecodeOddLength';
+  CSCCryptItems[7].Res := @SHexDecodeInvalidChar; CSCCryptItems[7].Name := 'SHexDecodeInvalidChar';
+  CSCCryptItems[8].Res := @SDpapiProtectFailed; CSCCryptItems[8].Name := 'SDpapiProtectFailed';
+  CSCCryptItems[9].Res := @SDpapiUnprotectFailed; CSCCryptItems[9].Name := 'SDpapiUnprotectFailed';
+  CSCCryptItems[10].Res := @SEd25519PrivateKeyMustBe64Bytes; CSCCryptItems[10].Name := 'SEd25519PrivateKeyMustBe64Bytes';
+  CSCCryptItems[11].Res := @SSecretboxKeyNonceSizeRequired; CSCCryptItems[11].Name := 'SSecretboxKeyNonceSizeRequired';
+  CSCCryptItems[12].Res := @SArgumentError; CSCCryptItems[12].Name := 'SArgumentError';
+  CSCCryptItems[13].Res := @SSecretboxDecryptFailedAuthFailed; CSCCryptItems[13].Name := 'SSecretboxDecryptFailedAuthFailed';
   CSCCsvItems[0].Res := @SCsvColumnNotFound; CSCCsvItems[0].Name := 'SCsvColumnNotFound';
 end;
 

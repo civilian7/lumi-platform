@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   Excel Smart Import — XLSX 워크북 구조 분석.
-///   lumixlsx.dll (OpenXLSX) 활용. 시트별 메타데이터(데이터 영역, 헤더, 컬럼 통계, PK/FK 후보)
+///   Data.Excel.Xlsx.Api 로 읽는다. 시트별 메타데이터(데이터 영역, 헤더, 컬럼 통계, PK/FK 후보)
 ///   추출. TSchemaInferrer 가 이 결과로 DDL 후보 설계.
 /// </summary>
 unit Data.Excel.Analyzer;
@@ -193,7 +193,7 @@ begin
       if Length(LValue) > ACol.TypeStats.MaxLen then
         ACol.TypeStats.MaxLen := Length(LValue);
 
-      { 타입 분류 — OpenXLSX 의 셀 타입 우선, 텍스트는 패턴 검사 }
+      { 타입 분류 — 엔진의 셀 타입 우선, 텍스트는 패턴 검사 }
       case LCellType of
         SCXLSX_CELL_INTEGER:
           Inc(ACol.TypeStats.IntCount);

@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   xlsx 내보내기 라이터 — FBXlsx(Data.Excel.Xlsx.Api, lumixlsx.dll)를 래핑한다.
+///   xlsx 내보내기 라이터 — FBXlsx(Data.Excel.Xlsx.Api)를 래핑한다.
 ///   ColumnType 힌트로 문자열 값을 타입 셀(Int/Float/Date/Bool)로 기록하며,
 ///   파싱 실패 시 항상 문자열 셀로 폴백해 데이터 손실을 막는다.
 ///   파일-네이티브(WriteFile 구현) — 스트림은 base 브리지(임시파일→복사)가 처리한다.
@@ -9,7 +9,6 @@ unit Data.Export.Xlsx;
 interface
 
 resourcestring
-  SXlsxEngineLoadFailed = 'xlsx 엔진(lumixlsx.dll) 로드 실패 — 배포 폴더를 확인하십시오';
   SXlsxWorkbookCreateFailed = 'xlsx 워크북 생성 실패';
   SXlsxSheetOpenFailed = 'xlsx 시트 열기 실패';
   SXlsxSaveFailed = 'xlsx 저장 실패';
@@ -177,17 +176,7 @@ end;
 procedure TXlsxExportFormat.WriteFile(const ASource: IExportSource; const AFileName: string;
   const AOptions: TExportOptions);
 begin
-  var LBook: HXlsxBook;
-  try
-    LBook := SCXLSX_Create(PWideChar(AFileName));
-  except
-    { lumixlsx.dll delay-load 실패 시 raw EExternalException 이 노출됨 — 도메인 예외로 변환 }
-    on E: EExternalException do
-    begin
-      raise EExportError.Create(SRes(@SXlsxEngineLoadFailed));
-    end;
-  end;
-
+  var LBook := SCXLSX_Create(PWideChar(AFileName));
   if LBook = nil then
   begin
     raise EExportError.Create(SRes(@SXlsxWorkbookCreateFailed));

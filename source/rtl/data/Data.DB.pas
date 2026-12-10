@@ -22,7 +22,7 @@ unit Data.DB;
 
 interface
 
-uses Classes,SysUtils,Variants,FmtBCD,MaskUtils;
+uses Classes,SysUtils,Variants,FmtBCD,MaskUtils,System.Generics.Collections;
 
 const
 
@@ -1936,6 +1936,7 @@ type
     procedure FreeBookmark(ABookmark: TBookmark); virtual;
     function GetBookmark: TBookmark; virtual;
     function GetCurrentRecord(Buffer: TRecordBuffer): Boolean; virtual;
+    procedure GetDetailDataSets(List: specialize TList<TDataSet>); virtual;
     procedure GetFieldList(List: TList; const FieldNames: string);
     procedure GetFieldNames(List: TStrings);
     procedure GotoBookmark(const ABookmark: TBookmark);
@@ -4836,6 +4837,27 @@ function TDataSet.GetCurrentRecord(Buffer: TRecordBuffer): Boolean;
 
 begin
   Result:=False;
+end;
+
+{ Delphi: the datasets linked to this one as details (master-detail through a TDetailDataLink). }
+procedure TDataSet.GetDetailDataSets(List: specialize TList<TDataSet>);
+var
+  SourceIndex, LinkIndex: Integer;
+  Source: TDataSource;
+  Link: TDataLink;
+begin
+  List.Clear;
+  for SourceIndex := 0 to MyDataSourceCount - 1 do
+  begin
+    Source := MyDataSources[SourceIndex];
+
+    for LinkIndex := 0 to Source.DataLinkCount - 1 do
+    begin
+      Link := Source.DataLink[LinkIndex];
+      if (Link is TDetailDataLink) and (TDetailDataLink(Link).DetailDataSet <> nil) then
+        List.Add(TDetailDataLink(Link).DetailDataSet);
+    end;
+  end;
 end;
 
 procedure TDataSet.GetFieldList(List: TList; const FieldNames: string);

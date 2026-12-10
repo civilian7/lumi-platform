@@ -13,7 +13,12 @@ requires
 
 contains
   Data.Excel.Import.Xlsx,
+  Data.Excel.Xlsx.Xml,
+  Data.Excel.Xlsx.Book,
   Data.Excel.Xlsx.Api,
+  Data.Excel.XLReport.Types,
+  Data.Excel.XLReport.Engine,
+  Data.Excel.XLReport,
   Data.Export.Base,
   Data.Export.Csv,
   Data.Export.Manager,

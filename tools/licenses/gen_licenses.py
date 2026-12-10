@@ -42,6 +42,8 @@ FIXED = [
      'https://github.com/ahausladen/JsonDataObjects', LUMIMD / 'jsondataobjects.txt'),
     ('TTextEditor', 'fork (Vcl.TextEditor.*)', 'MIT', 'vcleditor*.fpl', 'texteditor.txt',
      'https://github.com/TextEditorPro/TTextEditor', LUMIMD / 'texteditor.txt'),
+    ('HashLib4Pascal', '465c0c7 (System.Hash.*)', 'MIT', 'rtl.fpl', 'hashlib4pascal.txt',
+     'https://github.com/Xor-el/HashLib4Pascal', ROOT / 'source' / 'system' / 'LICENSE-HashLib4Pascal.txt'),
     # --- lumihttpserver.dll ---
     ('CivetWeb', '1.16', 'MIT', 'lumihttpserver.dll', 'civetweb.txt', 'https://github.com/civetweb/civetweb',
      (PORT / 'httpserver' / 'civetweb.c', r'^/\* Copyright \(c\) 2013', r'^ \*/$')),

@@ -90,7 +90,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.DateUtils,
-  SCXLSX.Api,
+  Data.Excel.Xlsx.Api,
   System.Lang;
 {$ENDREGION}
 

@@ -86,8 +86,8 @@ type
   end;
 
   /// <summary>xlsx 포맷 옵션.</summary>
-  /// <remarks>주의: 셀 서식(굵은 헤더·날짜/숫자 서식)은 두지 않는다 — lumixlsx.dll 에 서식 API 가 없다.
-  ///   날짜 셀은 엔진의 기본 날짜 서식으로 나간다.</remarks>
+  /// <remarks>주의: 셀 서식(굵은 헤더·숫자 서식)은 두지 않는다 — xlsx 엔진에 서식 API 가 없다.
+  ///   날짜 셀은 엔진의 기본 날짜 서식(시각이 있으면 날짜·시각)으로 나간다.</remarks>
   TXlsxExportOptions = record
     SheetName: string;
   end;

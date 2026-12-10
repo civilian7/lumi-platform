@@ -12,8 +12,8 @@ uses
   System.Classes,
   System.IOUtils,
   System.Generics.Collections,
-  SCSQLite3.Api,
-  SCSQLite3.Database;
+  Data.Sql.SQLite.Api,
+  Data.Sql.SQLite.Database;
 {$ENDREGION}
 
 type
@@ -166,8 +166,8 @@ uses
   System.DateUtils,
   System.Global,
   System.Log,
-  SCSQLite3.Query,
-  SCQueryResult,
+  Data.Sql.SQLite.Query,
+  Data.Sql.QueryResult,
   System.JsonDataObjects;
 {$ENDREGION}
 

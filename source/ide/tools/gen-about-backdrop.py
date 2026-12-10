@@ -1,0 +1,108 @@
+r'''gen-about-backdrop: About's picture behind its information (Help > About) - Namsan, N Seoul Tower and the city
+in one grey on a transparent field, the far ridges palest and the city darkest -> res\about-backdrop.png (linked
+as the ABOUTBACKDROP resource; IdeSplash.TIdeSeoulBackdrop draws it, its opacity there).
+  python -I gen-about-backdrop.py
+Drawn at four times the size and scaled down (smooth edges); the size is twice About's information area (518 x 536).
+'''
+import math
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+WIDTH, HEIGHT = 1036, 1072
+SUPER = 4
+GREY = (110, 110, 110)
+# each layer's opacity (0..1): the far ridges, Namsan, the tower, the city
+FAR, HILL, TOWER, CITY = 0.35, 0.6, 0.92, 0.78
+
+
+def hill(width, height, left, right, crest, base, rise):
+    """a smooth hill from left to right (of the width), its top rise over base (of the height) at crest, closed
+    along the bottom"""
+    points = [(left * width, height)]
+    for step in range(121):
+        x = left + (right - left) * step / 120
+        span = crest - left if x < crest else right - crest
+        along = min(1.0, abs(x - crest) / span)
+        points.append((x * width, (base - rise * (0.5 + 0.5 * math.cos(math.pi * along))) * height))
+    points.append((right * width, height))
+    return points
+
+
+def main():
+    size = (WIDTH * SUPER, HEIGHT * SUPER)
+    width, height = size
+
+    def far(draw):
+        draw.polygon(hill(width, height, -0.1, 0.55, 0.2, 0.86, 0.12), fill=255)
+        draw.polygon(hill(width, height, 0.3, 1.1, 0.95, 0.86, 0.1), fill=255)
+
+    def namsan(draw):
+        draw.polygon(hill(width, height, 0.38, 1.12, 0.74, 0.9, 0.28), fill=255)
+
+    tower_x = 0.74 * width
+    foot = 0.62 * height + 2 * SUPER
+    step = height * 0.56 / 100
+
+    def at(x, y):
+        """the tower's own frame: x across from its axis, y down from the antenna's tip (0) to its foot (100)"""
+        return (tower_x + x * step, foot - (100 - y) * step)
+
+    def tower(draw):
+        def taper(top_half, bottom_half, top, bottom):
+            draw.polygon([at(-bottom_half, bottom), at(bottom_half, bottom), at(top_half, top), at(-top_half, top)], fill=255)
+
+        def band(half, top, bottom, value=255, round_by=0):
+            box = [at(-half, top), at(half, bottom)]
+            if round_by:
+                draw.rounded_rectangle(box, radius=round_by * step, fill=value)
+            else:
+                draw.rectangle(box, fill=value)
+
+        # the building at its foot, a step over it
+        taper(5.2, 6.4, 95, 100)
+        band(3.4, 92, 95)
+        # the shaft, narrowing up to the observatory
+        taper(1.5, 2.3, 50, 92)
+        # the observatory: a drum, its windows' bands lighter between solid rims; the deck over it narrower
+        band(5.2, 41, 50, 140, 0.6)
+        band(5.3, 41, 42.6, 255, 0.4)
+        band(5.3, 45, 46.2)
+        band(5.6, 48.6, 50, 255, 0.4)
+        taper(3.6, 4.4, 37.6, 41)
+        band(4.2, 39, 39.8)
+        # the neck to the antenna
+        taper(1.6, 2.6, 34.5, 37.6)
+        # the antenna: its lower mast, a platform, the upper mast thinning to the tip, a ring on it
+        band(0.9, 19, 34.5)
+        band(1.7, 18, 19.2)
+        taper(0.25, 0.55, 1, 18)
+        band(1.1, 9, 9.8)
+
+    blocks = [(0.00, 0.05, 0.07), (0.05, 0.04, 0.11), (0.09, 0.06, 0.08), (0.15, 0.03, 0.14), (0.18, 0.05, 0.09),
+              (0.23, 0.04, 0.12), (0.27, 0.06, 0.06), (0.33, 0.04, 0.10), (0.37, 0.05, 0.15), (0.42, 0.04, 0.08),
+              (0.46, 0.06, 0.11), (0.52, 0.03, 0.07), (0.55, 0.05, 0.13), (0.60, 0.04, 0.09), (0.64, 0.06, 0.06),
+              (0.70, 0.04, 0.10), (0.74, 0.05, 0.08), (0.79, 0.03, 0.12), (0.82, 0.06, 0.07), (0.88, 0.04, 0.10),
+              (0.92, 0.05, 0.13), (0.97, 0.03, 0.08)]
+
+    def city(draw):
+        for left, wide, tall in blocks:
+            draw.rectangle([left * width, height * (1 - tall), (left + wide) * width - 2 * SUPER, height], fill=255)
+
+    # each layer covers what is behind it (a nearer hill hides the far ridge, not shows it through): the opacity
+    # of a point is its front layer's
+    opacity_map = Image.new('L', size, 0)
+    for draw_on, opacity in ((far, FAR), (namsan, HILL), (tower, TOWER), (city, CITY)):
+        mask = Image.new('L', size, 0)
+        draw_on(ImageDraw.Draw(mask))
+        opacity_map.paste(int(255 * opacity), mask=mask)
+    picture = Image.new('RGBA', size, GREY + (0,))
+    picture.putalpha(opacity_map)
+    picture = picture.resize((WIDTH, HEIGHT), Image.LANCZOS)
+    out = Path(__file__).resolve().parent.parent / 'res' / 'about-backdrop.png'
+    out.parent.mkdir(exist_ok=True)
+    picture.save(out, optimize=True)
+    print(out, picture.size)
+
+
+if __name__ == '__main__':
+    main()

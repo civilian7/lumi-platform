@@ -117,7 +117,7 @@ type
 const
   { the IDE's version (SemVer, from 0.1.0 - the user's decision 2026-12-02): About shows it, Check for Updates
     compares it with the latest GitHub release's tag (vX.Y.Z) }
-  IdeVersion = '0.1.0';
+  IdeVersion = '0.2.0';
   { where its releases are }
   IdeReleasesUrl = 'https://api.github.com/repos/civilian7/lumi-platform/releases/latest';
   { Help > What's New: the releases' notes }
@@ -11000,7 +11000,7 @@ end;
   rest through the commands and call tools }
 procedure RegisterIdeMcpTools;
 begin
-  SetMcpServerInfo('lumiStudio', '0.1.0');
+  SetMcpServerInfo('lumiStudio', IdeVersion);
   for var Id in ['ide.state', 'editor.text', 'designer.state', 'designer.formText', 'debug.state', 'git.status',
     'messages.list', 'ide.openFolder', 'ide.openFile', 'editor.setText', 'file.save', 'file.saveAll', 'ide.build',
     'project.compile', 'project.build', 'run.run', 'run.runTests', 'run.reset', 'run.pause', 'run.stepOver',

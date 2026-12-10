@@ -3142,7 +3142,10 @@ begin
     5개를 여기서 미리 풀어 두고 루프 안에서는 색만 참조한다. }
   var LStyle := ResolvedStyle(ssNormal);
   var LBgCol: TColor;
-  if SCResolveColor(LStyle.Bg, SC_STYLE_TRANSPARENT, LBgCol) then
+  { background-color: transparent (said, not left unset): nothing painted - what is under the list shows (About's
+    picture behind its packages) }
+  if LStyle.Bg = SC_STYLE_TRANSPARENT then
+  else if SCResolveColor(LStyle.Bg, SC_STYLE_TRANSPARENT, LBgCol) then
   begin
     D2D.FillRect(ClientRect, LBgCol);
   end

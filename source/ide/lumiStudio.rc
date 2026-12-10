@@ -1,1 +1,2 @@
 MAINICON ICON "lumiStudio.ico"
+ABOUTBACKDROP RCDATA "res/about-backdrop.png"

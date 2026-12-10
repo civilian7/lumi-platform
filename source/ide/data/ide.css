@@ -27,3 +27,7 @@ TitleBarButton.title-search {
   border-width: 1px;
   border-color: var(--border);
 }
+/* About's packages: over its picture, no background of their own */
+ListBox.about-packages {
+  background-color: transparent;
+}

@@ -9,7 +9,7 @@ interface
 
 uses
   System.UITypes, System.SysUtils, System.Classes, System.Types, System.Math, Winapi.Windows, Winapi.Messages,
-  Vcl.WinControls, Vcl.Controls, Vcl.Direct2D;
+  Winapi.D2D1, Vcl.WinControls, Vcl.Controls, Vcl.Direct2D;
 
 type
   TIdeSplash = class(TCustomControl)
@@ -177,73 +177,19 @@ end;
 
 procedure TIdeSeoulBackdrop.DoPaintD2D(ACanvas: TD2DCanvas);
 const
-  { one grey, in layers: the far ridge palest, Namsan, the tower, the city in front darkest }
-  Grey = TColor($6E6E6E);
+  { the picture's opacity over the dialog (its layers' own are in the picture) }
   Fade = 0.2;
-  { the city's blocks over the width (0..1): left, width, height (of the control's height) }
-  Blocks: array[0..21, 0..2] of Single = ((0.00, 0.05, 0.07), (0.05, 0.04, 0.11), (0.09, 0.06, 0.08), (0.15, 0.03, 0.14),
-    (0.18, 0.05, 0.09), (0.23, 0.04, 0.12), (0.27, 0.06, 0.06), (0.33, 0.04, 0.10), (0.37, 0.05, 0.15), (0.42, 0.04, 0.08),
-    (0.46, 0.06, 0.11), (0.52, 0.03, 0.07), (0.55, 0.05, 0.13), (0.60, 0.04, 0.09), (0.64, 0.06, 0.06), (0.70, 0.04, 0.10),
-    (0.74, 0.05, 0.08), (0.79, 0.03, 0.12), (0.82, 0.06, 0.07), (0.88, 0.04, 0.10), (0.92, 0.05, 0.13), (0.97, 0.03, 0.08));
-var
-  Wide, Tall, TowerX, Peak, Scale, Top: Single;
-
-  { a point of the splash's tower drawing (x 439..461, y 58..201): its foot (450, 201) on Namsan's top }
-  function At(AX, AY: Single): TPoint;
-  begin
-    Result := Point(Round(TowerX + (AX - 450) * Scale), Round(Top + AY * Scale));
-  end;
-
-  function Box(ALeft, ATop, ARight, ABottom: Single): TRect;
-  begin
-    var TopLeft := At(ALeft, ATop);
-    var BottomRight := At(ARight, ABottom);
-    Result := Rect(TopLeft.X, TopLeft.Y, BottomRight.X, BottomRight.Y);
-  end;
-
-  { a smooth hill from ALeft to ARight (of the width), its top AHeight over ABase (of the height), at ACrest; closed
-    along the bottom }
-  function Hill(ALeft, ARight, ACrest, ABase, AHeight: Single): TArray<TPoint>;
-  begin
-    Result := [Point(Round(ALeft * Wide), Round(Tall))];
-    for var Step := 0 to 40 do
-    begin
-      var X := ALeft + (ARight - ALeft) * Step / 40;
-      { the side toward each end its own width: the crest need not be in the middle }
-      var Span := if X < ACrest then ACrest - ALeft else ARight - ACrest;
-      var Along := Min(1, Abs(X - ACrest) / Span);
-      Result := Result + [Point(Round(X * Wide), Round((ABase - AHeight * (0.5 + 0.5 * Cos(Pi * Along))) * Tall))];
-    end;
-    Result := Result + [Point(Round(ARight * Wide), Round(Tall))];
-  end;
-
 begin
-  Wide := ClientWidth;
-  Tall := ClientHeight;
-
-  { the far ridges, palest }
-  ACanvas.FillPolygon(Hill(-0.1, 0.55, 0.2, 0.86, 0.12), Grey, Fade * 0.35);
-  ACanvas.FillPolygon(Hill(0.3, 1.1, 0.95, 0.86, 0.1), Grey, Fade * 0.35);
-
-  { Namsan: its long ridge to the right of the text's column, the crest under the tower }
-  TowerX := 0.74 * Wide;
-  Peak := 0.62;
-  ACanvas.FillPolygon(Hill(0.38, 1.12, 0.74, 0.9, 0.9 - Peak), Grey, Fade * 0.6);
-
-  { the tower, half the height: a base, the tapering shaft, the two decks, the mast }
-  Scale := Tall * 0.5 / 143;
-  Top := Peak * Tall - 201 * Scale + 2;
-  ACanvas.FillPolygon([At(442, 201), At(458, 201), At(454.5, 186), At(445.5, 186)], Grey, Fade * 0.9);
-  ACanvas.FillPolygon([At(447, 186), At(453, 186), At(451.4, 124), At(448.6, 124)], Grey, Fade * 0.9);
-  ACanvas.FillRoundRect(Box(439, 114, 461, 124), Max(1, Round(3 * Scale)), Grey, Fade * 0.95);
-  ACanvas.FillRoundRect(Box(442.5, 105, 457.5, 114), Max(1, Round(3 * Scale)), Grey, Fade * 0.95);
-  ACanvas.FillRect(Box(447.5, 92, 452.5, 105), Grey, Fade * 0.9);
-  ACanvas.FillRect(Box(449.4, 58, 450.6, 92), Grey, Fade * 0.9);
-
-  { the city in front, darkest, along the bottom }
-  for var Index := 0 to High(Blocks) do
-    ACanvas.FillRect(Rect(Round(Blocks[Index, 0] * Wide), Round(Tall * (1 - Blocks[Index, 2])),
-      Round((Blocks[Index, 0] + Blocks[Index, 1]) * Wide) - 2, Round(Tall)), Grey, Fade * 0.75);
+  { res\about-backdrop.png (tools\gen-about-backdrop.py): its height the control's, at the bottom right }
+  var Picture := ACanvas.CreateBitmapFromResource('ABOUTBACKDROP');
+  if Picture = nil then
+    Exit;
+  var Size: TD2D1SizeU;
+  Picture.GetPixelSize(Size);
+  if Size.height = 0 then
+    Exit;
+  var Wide := Round(ClientHeight * Size.width / Size.height);
+  ACanvas.DrawBitmap(Picture, Rect(ClientWidth - Wide, 0, ClientWidth, ClientHeight), Fade, bqHighCubic);
 end;
 
 end.

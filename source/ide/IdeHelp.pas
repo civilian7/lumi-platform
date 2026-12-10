@@ -73,7 +73,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils, System.UITypes, System.Math, Win32.UI.Shell, Vcl.Clipbrd, Vcl.IdeServices, Vcl.Memo, Vcl.Buttons, System.Lang, IdeShell,
-  System.Win.Registry, Vcl.Bevel, Vcl.Labels, IdeSplash, IdeStrings, IdeMenus;
+  System.Win.Registry, Vcl.Bevel, Vcl.Labels, Vcl.ListBox, IdeSplash, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type
@@ -288,7 +288,7 @@ begin
     Built.Caption := Format(SRes(@SSplashBuild), [FormatDateTime('yyyy-mm-dd hh:nn', TFile.GetLastWriteTime(ParamStr(0)))]);
     Built.SetBounds(24, 56, Wide, 20);
 
-    { the packages loaded, under their heading and a line beside it, in two columns }
+    { the packages loaded, under their heading and a line beside it }
     var Heading := TLabel.Create(Dialog);
     Heading.Parent := Work;
     Heading.Font.Size := 11;
@@ -298,18 +298,15 @@ begin
     HeadingLine.Parent := Work;
     HeadingLine.Shape := bkTopLine;
     HeadingLine.SetBounds(24 + 148, 116, Wide - 148, 2);
-    var Packages := LoadedPackages;
-    var Column := (Wide - 16) div 2;
     var WindowsTop := BodyHeight - 24 - 2 * 20;
-    { the rows that fit above Windows' lines (Version Info lists them all) }
-    var Rows := Max(1, Min((Length(Packages) + 1) div 2, (WindowsTop - 16 - 136) div 22));
-    for var Index := 0 to Min(High(Packages), 2 * Rows - 1) do
-    begin
-      var Name := TLabel.Create(Dialog);
-      Name.Parent := Work;
-      Name.Caption := Packages[Index];
-      Name.SetBounds(40 + (Index div Rows) * (Column + 8), 136 + (Index mod Rows) * 22, Column - 16, 20);
-    end;
+    { a list that scrolls (more packages to come), over the picture: no background of its own }
+    var Packages := TListBox.Create(Dialog);
+    Packages.Parent := Work;
+    Packages.StyleClass := 'about-packages';
+    Packages.Border.Visible := False;
+    Packages.SetBounds(32, 132, Wide - 8, WindowsTop - 16 - 132);
+    for var Name in LoadedPackages do
+      Packages.Add(Name);
 
     { Windows' version and its memory at the foot }
     var Lines := WindowsLines;

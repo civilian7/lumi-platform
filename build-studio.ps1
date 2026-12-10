@@ -12,7 +12,7 @@
   # every unit compiled again: the output folder emptied first (otherwise only what changed, and what depends on it)
   [switch]$Clean
 )
-# Build lumiStudio (codename seoul) - or another program on the SC components - statically:
+# Build lumiStudio (codename hanyang) - or another program on the SC components - statically:
 # the compiler profile source\vcl\vcl.cfg (the Vcl.* aliases), the platform's sources
 # (source\vcl, data, rtl, ToolsAPI), the compatibility layer and the SC packages (source\vcl).
 # A program built into bin gets its run-time data next to it: data\lang (SC's text merged from
@@ -166,7 +166,9 @@ function Install-RuntimeData([string]$Dir) {
   Copy-Item (Join-Path $Root 'source\ide\data\welcome.json') (Join-Path $Dir 'data\welcome.json') -Force
   Copy-Item (Join-Path $Root 'source\ide\data\templates.json') (Join-Path $Dir 'data\templates.json') -Force
   Copy-Item (Join-Path $Root 'source\ide\data\ide.css') (Join-Path $Dir 'data\ide.css') -Force
-  Copy-Item (Join-Path $Root 'source\ide\data\acknowledgements.md') (Join-Path $Dir 'data\acknowledgements.md') -Force
+  # About's Acknowledgements: kept in docs (a document to read), copied where the IDE reads it
+  Copy-Item (Join-Path $Root 'docs\acknowledgements.md') (Join-Path $Dir 'data\acknowledgements.md') -Force
+  Copy-Item (Join-Path $Root 'docs\acknowledgements.en.md') (Join-Path $langOut 'en\acknowledgements.md') -Force
   Copy-Item (Join-Path $Root 'source\ide\data\contributors.json') (Join-Path $Dir 'data\contributors.json') -Force
   # F1 on a Windows API name: its page (tools\win32gen writes the table)
   Copy-Item (Join-Path $Root 'source\rtl\win32\win32-docs.txt') (Join-Path $Dir 'data\win32-docs.txt') -Force

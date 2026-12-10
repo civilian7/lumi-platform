@@ -11,7 +11,7 @@ interface
 const
   { the product and its codename (not translated) }
   ProductName = 'lumiStudio';
-  ProductCodename = 'seoul';
+  ProductCodename = 'hanyang';
 
 resourcestring
   SShellCaption = 'lumiStudio';

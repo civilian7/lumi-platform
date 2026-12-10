@@ -39,7 +39,7 @@ type
     procedure AboutDialog;
     { About's Version Info: AboutText with Windows' lines, to read or copy }
     procedure VersionInfoDialog;
-    { About's Acknowledgements: the work the IDE is built on (data acknowledgements.md, the language's own first) }
+    { About's Acknowledgements: the work the IDE is built on (docs\acknowledgements.md, copied to data; the language's own first) }
     procedure AcknowledgementsDialog;
     { the packages About lists: the design-time packages and the IDE's own loaded from beside the IDE or the PATH, the
       installed ones, the plugins }

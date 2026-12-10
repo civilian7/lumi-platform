@@ -1,6 +1,6 @@
 ﻿program lumiStudio;
 
-{ lumiStudio (codename seoul): the IDE of the platform, laid out as Delphi's. A GUI program: a
+{ lumiStudio (codename hanyang): the IDE of the platform, laid out as Delphi's. A GUI program: a
   console one hands its console to the terminal's shell.
   lumiStudio [folder]       the IDE on the folder (else the last session's)
   lumiStudio <bitmap>.bmp   its self-check (IdeSelfTest): unattended, each check written to <bitmap>.txt, the

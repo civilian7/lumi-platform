@@ -2,13 +2,13 @@
 
 ## The story of the name
 
-In Joseon Korea, news from the frontier reached the capital by fire. A beacon on a hilltop sent smoke by day and
+In Joseon Korea, news from the frontier reached the capital, Hanyang, by fire. A beacon on a hilltop sent smoke by day and
 flame by night; the next hill saw it and lit its own. Five routes of beacons crossed the country, and all of them
-ended at one place: the beacon on Namsan (Mongmyeoksan) in Seoul. Namsan's tower stands beside it today.
+ended at one place: the beacon on Namsan (Mongmyeoksan) in Hanyang, today's Seoul. Namsan's tower stands beside it today.
 
 **lumi** comes from the Latin *lumen*, light: the light that carried word from hill to hill, as I hope this tool
 carries intent from code to screen, from the one who writes a program to the one who uses it. The first release's
-codename, **seoul**, is where those lights met.
+codename, **hanyang** (Seoul's name in Joseon), is where those lights met.
 
 Delphi was named for the temple at Delphi, where people went to ask the oracle. Delphi is where you go for an
 answer; Namsan is where the news comes in, carried by light.
@@ -48,14 +48,14 @@ systems built in Delphi and running today easy to keep improving.
 
 시골프로그래머
 
-## The work it stands on
+## Thanks to these projects
 
-lumiStudio is built on this work.
+lumiStudio could not have been made without these projects.
 
-| Name | Used for |
+| Project | Used for |
 |---|---|
-| [Free Pascal](https://www.freepascal.org) | The compiler's base, the original of the run-time library |
-| [Unleashed Pascal](https://github.com/unleashedpascal/compiler), [MoonCompiler](https://github.com/Moonbot-Tech/MoonCompiler) | The paths opened first on Free Pascal |
+| [Free Pascal](https://www.freepascal.org) | The compiler and the run-time library |
+| [Unleashed Pascal](https://github.com/unleashedpascal/compiler), [MoonCompiler](https://github.com/Moonbot-Tech/MoonCompiler) | Free Pascal with modern syntax and Delphi compatibility: the compiler |
 | [CivetWeb](https://github.com/civetweb/civetweb) | HTTP and WebSocket server (sc_httpserver.dll) |
 | [ThorVG](https://www.thorvg.org) | Lottie animations (sc_thorvg.dll) |
-| merman | Diagram drawing (sc_mermaid.dll) |
+| merman | Diagrams (sc_mermaid.dll) |

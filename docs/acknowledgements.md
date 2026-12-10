@@ -2,13 +2,13 @@
 
 ## 이름 이야기
 
-조선은 나라 끝에서 일어난 일을 불빛으로 서울에 알렸습니다. 산꼭대기 봉수대에서 낮에는 연기를, 밤에는 횃불을
-올리면 다음 산이 받아 다시 올렸습니다. 다섯 갈래 길을 달려온 신호는 모두 서울 남산, 옛 이름 목멱산의 봉수대에
+조선은 나라 끝에서 일어난 일을 불빛으로 도읍 한양에 알렸습니다. 산꼭대기 봉수대에서 낮에는 연기를, 밤에는 횃불을
+올리면 다음 산이 받아 다시 올렸습니다. 다섯 갈래 길을 달려온 신호는 모두 한양 남산, 옛 이름 목멱산의 봉수대에
 닿았고 지금 그 자리 곁에 남산타워가 서 있습니다.
 
 **lumi** 는 라틴어 lumen, 빛에서 왔습니다. 봉우리에서 봉우리로 소식을 나르던 그 불빛처럼 코드에서 화면까지,
-개발자에서 사용자까지 뜻을 이어 나르는 도구가 되었으면 합니다. 첫 판의 코드명 **seoul** 은 그 불빛들이 모이던
-곳입니다.
+개발자에서 사용자까지 뜻을 이어 나르는 도구가 되었으면 합니다. 첫 판의 코드명 **hanyang** 은 그 불빛들이 모이던
+곳, 지금의 서울입니다.
 
 델파이라는 이름은 신탁을 묻던 델포이 신전에서 왔습니다. 델포이가 답을 구하러 찾아가는 곳이라면 남산은 소식이
 불빛을 타고 모여드는 곳입니다.
@@ -55,14 +55,14 @@ lumiStudio 의 아이콘은 블레즈 파스칼(1623~1662)의 초상입니다. �
 
 시골프로그래머
 
-## 바탕이 된 작업
+## 고마운 프로젝트
 
-lumiStudio 는 다음 작업 위에 서 있습니다.
+lumiStudio 는 아래 프로젝트들 덕분에 만들 수 있었습니다.
 
-| 이름 | 쓰는 곳 |
+| 프로젝트 | 어디에 쓰나 |
 |---|---|
-| [Free Pascal](https://www.freepascal.org) | 컴파일러의 바탕, 런타임 라이브러리의 원본 |
-| [Unleashed Pascal](https://github.com/unleashedpascal/compiler), [MoonCompiler](https://github.com/Moonbot-Tech/MoonCompiler) | Free Pascal 위에 먼저 낸 길 |
+| [Free Pascal](https://www.freepascal.org) | 컴파일러와 런타임 라이브러리 |
+| [Unleashed Pascal](https://github.com/unleashedpascal/compiler), [MoonCompiler](https://github.com/Moonbot-Tech/MoonCompiler) | Free Pascal 에 최신 문법과 델파이 호환을 더한 컴파일러 |
 | [CivetWeb](https://github.com/civetweb/civetweb) | HTTP·WebSocket 서버 (sc_httpserver.dll) |
 | [ThorVG](https://www.thorvg.org) | Lottie 애니메이션 (sc_thorvg.dll) |
-| merman | 다이어그램 그리기 (sc_mermaid.dll) |
+| merman | 다이어그램 (sc_mermaid.dll) |

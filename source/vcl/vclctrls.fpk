@@ -58,6 +58,7 @@ contains
   Vcl.FontStyleGroup,
   Vcl.FontTypes,
   Vcl.Forms,
+  Vcl.InputDialog,
   Vcl.GhostWindow,
   Vcl.GridPanel,
   Vcl.GroupTitleRenderer,

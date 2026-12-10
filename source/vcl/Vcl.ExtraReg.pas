@@ -23,7 +23,6 @@ uses
   Vcl.Inspector,
   Vcl.NavView,
   Vcl.Terminal,
-  Vcl.Edge,
   Vcl.Dock.Host,
   Vcl.Dock.Panel,
   Vcl.BarContainer,
@@ -38,7 +37,6 @@ resourcestring
   SObjectInspectorDescription = '객체의 속성을 보여 주고 고칩니다.';
   SNavViewDescription = '섹션 접기, 배지, 검색을 갖춘 옆 탐색 메뉴입니다.';
   STerminalDescription = '명령줄 터미널입니다.';
-  SWebViewDescription = '웹 페이지를 보여 줍니다(Edge WebView2).';
   SDockHostDescription = '도킹 패널이 붙는 자리입니다.';
   SDockPanelDescription = '붙였다 뗐다 할 수 있는 도킹 패널입니다.';
   SBarContainerDescription = '여러 도구 모음을 행으로 배치하고 넘치면 다음 행으로 넘깁니다.';
@@ -48,7 +46,7 @@ resourcestring
   SShellTreeComboBoxDescription = '폴더를 고르는 펼침 상자입니다.';
 
 var
-  Descriptions: array[0..13] of TResStringItem;
+  Descriptions: array[0..12] of TResStringItem;
 
 {$embedstr TabControlIcon 'icons\TabControl.svg'}
 {$embedstr PaintBoxIcon 'icons\PaintBox.svg'}
@@ -65,7 +63,6 @@ begin
   RegisterComponents('Additional', [Vcl.Tabs.TTabSet, Vcl.PaintBox.Script.TScriptPaintBox, Vcl.TableSizePicker.TTableSizePicker, Vcl.Inspector.TObjectInspector]);
   RegisterComponents('Windows 10', [Vcl.NavView.TNavView]);
   RegisterComponents('System', [Vcl.Terminal.TTerminal]);
-  RegisterComponents('Internet', [Vcl.Edge.TWebView]);
   RegisterComponents('Docking', [Vcl.Dock.Host.TDockHost, Vcl.Dock.Panel.TDockPanel, Vcl.BarContainer.TBarContainer, Vcl.Workbench.TWorkbench]);
   RegisterComponents('Samples', [Vcl.Shell.ShellCtrls.TShellTreeView, Vcl.Shell.ShellCtrls.TShellListView, Vcl.Shell.ShellCtrls.TShellTreeComboBox]);
 
@@ -88,7 +85,6 @@ begin
   RegisterComponentDescription(Vcl.Inspector.TObjectInspector, @SObjectInspectorDescription);
   RegisterComponentDescription(Vcl.NavView.TNavView, @SNavViewDescription);
   RegisterComponentDescription(Vcl.Terminal.TTerminal, @STerminalDescription);
-  RegisterComponentDescription(Vcl.Edge.TWebView, @SWebViewDescription);
   RegisterComponentDescription(Vcl.Dock.Host.TDockHost, @SDockHostDescription);
   RegisterComponentDescription(Vcl.Dock.Panel.TDockPanel, @SDockPanelDescription);
   RegisterComponentDescription(Vcl.BarContainer.TBarContainer, @SBarContainerDescription);
@@ -105,14 +101,13 @@ initialization
   Descriptions[3].Res := @SObjectInspectorDescription; Descriptions[3].Name := 'SObjectInspectorDescription';
   Descriptions[4].Res := @SNavViewDescription; Descriptions[4].Name := 'SNavViewDescription';
   Descriptions[5].Res := @STerminalDescription; Descriptions[5].Name := 'STerminalDescription';
-  Descriptions[6].Res := @SWebViewDescription; Descriptions[6].Name := 'SWebViewDescription';
-  Descriptions[7].Res := @SDockHostDescription; Descriptions[7].Name := 'SDockHostDescription';
-  Descriptions[8].Res := @SDockPanelDescription; Descriptions[8].Name := 'SDockPanelDescription';
-  Descriptions[9].Res := @SBarContainerDescription; Descriptions[9].Name := 'SBarContainerDescription';
-  Descriptions[10].Res := @SWorkbenchDescription; Descriptions[10].Name := 'SWorkbenchDescription';
-  Descriptions[11].Res := @SShellTreeViewDescription; Descriptions[11].Name := 'SShellTreeViewDescription';
-  Descriptions[12].Res := @SShellListViewDescription; Descriptions[12].Name := 'SShellListViewDescription';
-  Descriptions[13].Res := @SShellTreeComboBoxDescription; Descriptions[13].Name := 'SShellTreeComboBoxDescription';
+  Descriptions[6].Res := @SDockHostDescription; Descriptions[6].Name := 'SDockHostDescription';
+  Descriptions[7].Res := @SDockPanelDescription; Descriptions[7].Name := 'SDockPanelDescription';
+  Descriptions[8].Res := @SBarContainerDescription; Descriptions[8].Name := 'SBarContainerDescription';
+  Descriptions[9].Res := @SWorkbenchDescription; Descriptions[9].Name := 'SWorkbenchDescription';
+  Descriptions[10].Res := @SShellTreeViewDescription; Descriptions[10].Name := 'SShellTreeViewDescription';
+  Descriptions[11].Res := @SShellListViewDescription; Descriptions[11].Name := 'SShellListViewDescription';
+  Descriptions[12].Res := @SShellTreeComboBoxDescription; Descriptions[12].Name := 'SShellTreeComboBoxDescription';
   SCRegisterResStrings('Vcl.ExtraReg', Descriptions);
 
 finalization
@@ -123,7 +118,6 @@ finalization
   UnregisterComponentDescription(Vcl.Inspector.TObjectInspector);
   UnregisterComponentDescription(Vcl.NavView.TNavView);
   UnregisterComponentDescription(Vcl.Terminal.TTerminal);
-  UnregisterComponentDescription(Vcl.Edge.TWebView);
   UnregisterComponentDescription(Vcl.Dock.Host.TDockHost);
   UnregisterComponentDescription(Vcl.Dock.Panel.TDockPanel);
   UnregisterComponentDescription(Vcl.BarContainer.TBarContainer);

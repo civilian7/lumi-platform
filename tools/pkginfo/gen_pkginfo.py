@@ -26,6 +26,7 @@ DESCRIPTIONS = {
     'vcleditormd': ('마크다운 편집기', 'The Markdown editor'),
     'vcleditordb': ('데이터 필드에 묶인 텍스트 편집기', 'The text editor bound to a data field'),
     'vcllottie': ('Lottie 애니메이션', 'Lottie animations'),
+    'vclwebview': ('웹 페이지 보기(Edge WebView2)', 'Web pages (Edge WebView2)'),
     'vclx': ('도킹, 인스펙터, 보기, 대화상자 등 나머지 컴포넌트', 'Docking, the inspector, viewers, dialogs and the other components'),
     'designide': ('폼 디자이너', 'The form designer'),
     'idectrls': ('IDE 전용 컨트롤: 도구 팔레트, 폼 디자인 영역', 'The IDE\'s own controls: the tool palette, the form design area'),

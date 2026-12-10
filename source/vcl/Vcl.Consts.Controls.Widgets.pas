@@ -31,7 +31,6 @@ uses
   Vcl.Shell.ShellCtrls,
   Vcl.ThumbView,
   Vcl.TreeView,
-  Vcl.Edge,
   Vcl.Workbench;
 {$ENDREGION}
 
@@ -54,7 +53,6 @@ var
   CSCShellCoreItems: array[0..0] of TResStringItem;
   CSCThumbViewItems: array[0..1] of TResStringItem;
   CSCTreeViewItems: array[0..4] of TResStringItem;
-  CSCWebViewItems: array[0..13] of TResStringItem;
   CSCWorkbenchItems: array[0..8] of TResStringItem;
 
 procedure FillTables;
@@ -118,20 +116,6 @@ begin
   CSCTreeViewItems[2].Res := @STreeViewJsonParseFailedGeneric; CSCTreeViewItems[2].Name := 'STreeViewJsonParseFailedGeneric';
   CSCTreeViewItems[3].Res := @STreeViewJsonRootNotArray; CSCTreeViewItems[3].Name := 'STreeViewJsonRootNotArray';
   CSCTreeViewItems[4].Res := @STreeViewJsonFileNotFound; CSCTreeViewItems[4].Name := 'STreeViewJsonFileNotFound';
-  CSCWebViewItems[0].Res := @SWebViewAbiMismatchFormat; CSCWebViewItems[0].Name := 'SWebViewAbiMismatchFormat';
-  CSCWebViewItems[1].Res := @SWebViewRevealTimedOut; CSCWebViewItems[1].Name := 'SWebViewRevealTimedOut';
-  CSCWebViewItems[2].Res := @SWebViewCleanupFailedFormat; CSCWebViewItems[2].Name := 'SWebViewCleanupFailedFormat';
-  CSCWebViewItems[3].Res := @SWebViewProcessDiedFormat; CSCWebViewItems[3].Name := 'SWebViewProcessDiedFormat';
-  CSCWebViewItems[4].Res := @SWebViewReadyNotificationDiscardedDuringDispose; CSCWebViewItems[4].Name := 'SWebViewReadyNotificationDiscardedDuringDispose';
-  CSCWebViewItems[5].Res := @SWebViewCrossOriginSettingFailedFormat; CSCWebViewItems[5].Name := 'SWebViewCrossOriginSettingFailedFormat';
-  CSCWebViewItems[6].Res := @SWebViewMenuUndo; CSCWebViewItems[6].Name := 'SWebViewMenuUndo';
-  CSCWebViewItems[7].Res := @SWebViewMenuRedo; CSCWebViewItems[7].Name := 'SWebViewMenuRedo';
-  CSCWebViewItems[8].Res := @SWebViewMenuCut; CSCWebViewItems[8].Name := 'SWebViewMenuCut';
-  CSCWebViewItems[9].Res := @SWebViewMenuCopy; CSCWebViewItems[9].Name := 'SWebViewMenuCopy';
-  CSCWebViewItems[10].Res := @SWebViewMenuPaste; CSCWebViewItems[10].Name := 'SWebViewMenuPaste';
-  CSCWebViewItems[11].Res := @SWebViewMenuSelectAll; CSCWebViewItems[11].Name := 'SWebViewMenuSelectAll';
-  CSCWebViewItems[12].Res := @SWebViewMenuCopyLink; CSCWebViewItems[12].Name := 'SWebViewMenuCopyLink';
-  CSCWebViewItems[13].Res := @SWebViewMenuCopyImage; CSCWebViewItems[13].Name := 'SWebViewMenuCopyImage';
   CSCWorkbenchItems[0].Res := @SWorkbenchCmdHideAll; CSCWorkbenchItems[0].Name := 'SWorkbenchCmdHideAll';
   CSCWorkbenchItems[1].Res := @SWorkbenchCmdLayoutLock; CSCWorkbenchItems[1].Name := 'SWorkbenchCmdLayoutLock';
   CSCWorkbenchItems[2].Res := @SWorkbenchCmdLayoutReset; CSCWorkbenchItems[2].Name := 'SWorkbenchCmdLayoutReset';
@@ -162,7 +146,6 @@ begin
   SCRegisterResStrings('Vcl.Shell.ShellCtrls', CSCShellCoreItems);
   SCRegisterResStrings('Vcl.ThumbView', CSCThumbViewItems);
   SCRegisterResStrings('Vcl.TreeView', CSCTreeViewItems);
-  SCRegisterResStrings('Vcl.Edge', CSCWebViewItems);
   SCRegisterResStrings('Vcl.Workbench', CSCWorkbenchItems);
 end;
 
@@ -184,7 +167,6 @@ begin
   SCUnregisterResStrings(CSCShellCoreItems);
   SCUnregisterResStrings(CSCThumbViewItems);
   SCUnregisterResStrings(CSCTreeViewItems);
-  SCUnregisterResStrings(CSCWebViewItems);
   SCUnregisterResStrings(CSCWorkbenchItems);
 end;
 

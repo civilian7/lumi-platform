@@ -98,7 +98,7 @@ if ($Packages) {
   # the program: DWARF line information in lumiStudio.dbg (linked by .gnu_debuglink) and the line-info reader (-gl),
   # so the error window's call stack is file, line and routine. Not the SC packages: with -gw they do not link
   # (FPC_THREADVAR_RELOCATE undefined - docs\compiler-backlog.md)
-  $steps += @{ What = 'program'; Args = @(if ($Hints) { '-vh' }) + @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPdbrtl', '-FPnet', '-FPvcl', '-FPvclctrls', '-FPvclgrid', '-FPvcldb', '-FPvcleditor', '-FPvcleditorcode', '-FPvcleditordiff', '-FPvcleditorsql', '-FPvcleditormd', '-FPvcleditordb', '-FPdesignide') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
+  $steps += @{ What = 'program'; Args = @(if ($Hints) { '-vh' }) + @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPdbrtl', '-FPnet', '-FPvcl', '-FPvclctrls', '-FPvclgrid', '-FPvcldb', '-FPvcleditor', '-FPvcleditorcode', '-FPvcleditordiff', '-FPvcleditorsql', '-FPvcleditormd', '-FPvcleditordb', '-FPvclwebview', '-FPdesignide') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
   $log = @()
   foreach ($step in $steps) {
     $stepStarted = Get-Date

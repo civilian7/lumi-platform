@@ -5189,13 +5189,42 @@ begin
 end;
 {$ENDREGION}
 
+{$REGION 'resource strings'}
+
+{ in vclwebview, a package of its own: it registers its strings itself (Vcl.Consts.Controls.Widgets is vclx's) }
+var
+  GResStrings: array[0..13] of TResStringItem;
+
+procedure RegisterResStrings;
+begin
+  GResStrings[0].Res := @SWebViewAbiMismatchFormat; GResStrings[0].Name := 'SWebViewAbiMismatchFormat';
+  GResStrings[1].Res := @SWebViewRevealTimedOut; GResStrings[1].Name := 'SWebViewRevealTimedOut';
+  GResStrings[2].Res := @SWebViewCleanupFailedFormat; GResStrings[2].Name := 'SWebViewCleanupFailedFormat';
+  GResStrings[3].Res := @SWebViewProcessDiedFormat; GResStrings[3].Name := 'SWebViewProcessDiedFormat';
+  GResStrings[4].Res := @SWebViewReadyNotificationDiscardedDuringDispose; GResStrings[4].Name := 'SWebViewReadyNotificationDiscardedDuringDispose';
+  GResStrings[5].Res := @SWebViewCrossOriginSettingFailedFormat; GResStrings[5].Name := 'SWebViewCrossOriginSettingFailedFormat';
+  GResStrings[6].Res := @SWebViewMenuUndo; GResStrings[6].Name := 'SWebViewMenuUndo';
+  GResStrings[7].Res := @SWebViewMenuRedo; GResStrings[7].Name := 'SWebViewMenuRedo';
+  GResStrings[8].Res := @SWebViewMenuCut; GResStrings[8].Name := 'SWebViewMenuCut';
+  GResStrings[9].Res := @SWebViewMenuCopy; GResStrings[9].Name := 'SWebViewMenuCopy';
+  GResStrings[10].Res := @SWebViewMenuPaste; GResStrings[10].Name := 'SWebViewMenuPaste';
+  GResStrings[11].Res := @SWebViewMenuSelectAll; GResStrings[11].Name := 'SWebViewMenuSelectAll';
+  GResStrings[12].Res := @SWebViewMenuCopyLink; GResStrings[12].Name := 'SWebViewMenuCopyLink';
+  GResStrings[13].Res := @SWebViewMenuCopyImage; GResStrings[13].Name := 'SWebViewMenuCopyImage';
+  SCRegisterResStrings('Vcl.Edge', GResStrings);
+end;
+
+{$ENDREGION}
+
 initialization
   // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(System.DllLoader.InstallFallbackAt).
   TDllLoader.InstallFallbackAt(pfnDliFailureHook);
   GLiveLock := TObject.Create;
   GLiveViews := TList<Pointer>.Create;
+  RegisterResStrings;
 
 finalization
+  SCUnregisterResStrings(GResStrings);
   TDllLoader.UninstallFallbackAt(pfnDliFailureHook);
   // 주의: 명부를 먼저 비운다 — 이 뒤에 오는 콜백은 「살아 있지 않다」로 판별돼 나간다.
   FreeAndNil(GLiveViews);

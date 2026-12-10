@@ -12,6 +12,6 @@ const
     'TDbCheckBox', 'TDbRadioGroup', 'TDbLookupCombo', 'TDbMaskEdit', 'TDbButtonEdit', 'TDbComboEdit', 'TDbSpinEdit',
     'TDbDateTimePicker', 'TDbMonthCalendar', 'TDbSwitch', 'TDbSlider', 'TDbRating', 'TDbColorButton', 'TDataWindow',
     'TTextEditor', 'TTextEditorMacroRecorder', 'TCodeEditor', 'TEditorStatusBar', 'THighlighterLibrary',
-    'TDiffViewer', 'TDBTextEditor', 'TLottieViewer', 'TLottieButton', 'TTabSet', 'TScriptPaintBox',
-    'TTableSizePicker', 'TObjectInspector', 'TNavView', 'TTerminal', 'TWebView', 'TDockHost', 'TDockPanel',
-    'TBarContainer', 'TWorkbench', 'TShellTreeView', 'TShellListView', 'TShellTreeComboBox');
+    'TDiffViewer', 'TDBTextEditor', 'TLottieViewer', 'TLottieButton', 'TWebView', 'TTabSet', 'TScriptPaintBox',
+    'TTableSizePicker', 'TObjectInspector', 'TNavView', 'TTerminal', 'TDockHost', 'TDockPanel', 'TBarContainer',
+    'TWorkbench', 'TShellTreeView', 'TShellListView', 'TShellTreeComboBox');

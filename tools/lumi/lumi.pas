@@ -57,11 +57,11 @@ const
   { the platform's run-time packages, in dependency order }
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
   { vcl, vclctrls: the components an application's forms are made of; vcleditor* the text editor by what it does
-    (an application's too); vcllottie Lottie (lumithorvg.dll); vclx docking, the inspector, viewers (an
+    (an application's too); vcllottie Lottie (lumithorvg.dll); vclwebview web pages (lumiwebview.dll); vclx docking, the inspector, viewers (an
     application's too); designide the form designer (a design host's, an application's with a designer);
     dbsql the database components (TDatabase, TQuery, TTable over the drivers' native libraries) }
-  PlatformPackages: array[0..18] of string = ('rtlwin', 'rtl', 'dbrtl', 'dbsql', 'net', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
-    'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'vclx', 'designide', 'testing');
+  PlatformPackages: array[0..19] of string = ('rtlwin', 'rtl', 'dbrtl', 'dbsql', 'net', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
+    'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'vclwebview', 'vclx', 'designide', 'testing');
 
 var
   PackageSuffix: string;
@@ -1579,7 +1579,7 @@ begin
   var Contained: TStringArray := PackageUnits(PlatformDir + 'source\vcl\vcl.fpk') +
     PackageUnits(PlatformDir + 'source\vcl\vclctrls.fpk') + PackageUnits(PlatformDir + 'source\vcl\vclgrid.fpk') +
     PackageUnits(PlatformDir + 'source\vcl\vcldb.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.fpk') +
-    PackageUnits(PlatformDir + 'source\vcl\vclx.fpk') + PackageUnits(PlatformDir + 'source\vcl\designide.fpk') + EditorUnits;
+    PackageUnits(PlatformDir + 'source\vcl\vclwebview.fpk') + PackageUnits(PlatformDir + 'source\vcl\vclx.fpk') + PackageUnits(PlatformDir + 'source\vcl\designide.fpk') + EditorUnits;
   var Driver := LibDir + 'controls_all.pas';
   with TStringList.Create do
   try
@@ -1621,6 +1621,10 @@ begin
   if Result then
     Result := Compile(PlatformDir + 'source\vcl\vcllottie.fpk', ['-WB14C000000'] + Profile, LibDir, LibDir, Paths,
       False);
+  { web pages on their own (Edge WebView2 through lumiwebview.dll): only an application that uses them requires it }
+  if Result then
+    Result := Compile(PlatformDir + 'source\vcl\vclwebview.fpk', ['-WB14E000000'] + Profile, LibDir, LibDir, Paths,
+      False);
   { the rest of the components (docking, the inspector, viewers, dialogs ...): the IDE's and an application's }
   if Result then
     Result := Compile(PlatformDir + 'source\vcl\vclx.fpk', ['-WB150000000'] + Profile, LibDir, LibDir, Paths, False);
@@ -1657,7 +1661,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, dbsql, net, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclx, designide, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, dbsql, net, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclwebview, vclx, designide, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then
@@ -1787,6 +1791,7 @@ begin
     for var ScUnit in PackageUnits(PlatformDir + 'source\vcl\vcl.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcldb.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vclgrid.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vclctrls.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.fpk') +
+      PackageUnits(PlatformDir + 'source\vcl\vclwebview.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditor.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorcode.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditordiff.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorsql.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditormd.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditordb.fpk') +

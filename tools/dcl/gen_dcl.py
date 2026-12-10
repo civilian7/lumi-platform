@@ -98,12 +98,14 @@ PACKAGES = [
     ('vcllottie', 'source/vcl/vcllottie.fpk', 'Vcl.LottieReg', [
         ('Lottie', [('Vcl.Lottie', 'TLottieViewer', None), ('Vcl.Lottie', 'TLottieButton', 'Button')]),
     ]),
+    ('vclwebview', 'source/vcl/vclwebview.fpk', 'Vcl.WebViewReg', [
+        ('Internet', [('Vcl.Edge', 'TWebView', None)]),
+    ]),
     ('vclx', 'source/vcl/vclx.fpk', 'Vcl.ExtraReg', [
         ('Additional', [('Vcl.Tabs', 'TTabSet', 'TabControl'), ('Vcl.PaintBox.Script', 'TScriptPaintBox', 'PaintBox'),
                         ('Vcl.TableSizePicker', 'TTableSizePicker', 'Grid'), ('Vcl.Inspector', 'TObjectInspector', 'ValueListEditor')]),
         ('Windows 10', [('Vcl.NavView', 'TNavView', 'TreeView')]),
         ('System', [('Vcl.Terminal', 'TTerminal', None)]),
-        ('Internet', [('Vcl.Edge', 'TWebView', None)]),
         ('Docking', [('Vcl.Dock.Host', 'TDockHost', 'Panel'), ('Vcl.Dock.Panel', 'TDockPanel', 'Panel'),
                      ('Vcl.BarContainer', 'TBarContainer', 'ToolBar'), ('Vcl.Workbench', 'TWorkbench', 'Panel')]),
         ('Samples', [('Vcl.Shell.ShellCtrls', 'TShellTreeView', 'TreeView'), ('Vcl.Shell.ShellCtrls', 'TShellListView', 'ListView'),
@@ -224,6 +226,8 @@ DESCRIPTIONS = {
     # vcllottie
     'TLottieViewer': ('로티 애니메이션을 재생합니다.', 'Plays a Lottie animation.'),
     'TLottieButton': ('로티 애니메이션이 든 단추입니다.', 'A button with a Lottie animation.'),
+    # vclwebview
+    'TWebView': ('웹 페이지를 보여 줍니다(Edge WebView2).', 'Shows web pages (Edge WebView2).'),
     # vclx
     'TTabSet': ('탭 줄입니다. 도구 모음이나 상태 표시줄에도 넣을 수 있습니다.', 'A row of tabs; fits in a tool bar or a status bar too.'),
     'TScriptPaintBox': ('자바스크립트가 만든 도형 목록을 그립니다.', 'Draws the shapes a JavaScript script returns.'),
@@ -231,7 +235,6 @@ DESCRIPTIONS = {
     'TObjectInspector': ('객체의 속성을 보여 주고 고칩니다.', "Shows and edits an object's properties."),
     'TNavView': ('섹션 접기, 배지, 검색을 갖춘 옆 탐색 메뉴입니다.', 'A side navigation menu: folding sections, badges, search.'),
     'TTerminal': ('명령줄 터미널입니다.', 'A command-line terminal.'),
-    'TWebView': ('웹 페이지를 보여 줍니다(Edge WebView2).', 'Shows web pages (Edge WebView2).'),
     'TDockHost': ('도킹 패널이 붙는 자리입니다.', 'Where docking panels dock.'),
     'TDockPanel': ('붙였다 뗐다 할 수 있는 도킹 패널입니다.', 'A panel that docks and floats.'),
     'TBarContainer': ('여러 도구 모음을 행으로 배치하고 넘치면 다음 행으로 넘깁니다.',

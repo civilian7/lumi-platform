@@ -35,7 +35,7 @@ about operating systems other than Windows.
 For now it does not aim to be a general-purpose tool for everything. Its first goal is to make the business
 systems built in Delphi and running today easy to keep improving.
 
-Country Programmer (시골프로그래머)
+시골프로그래머
 
 ## The work it stands on
 

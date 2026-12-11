@@ -425,6 +425,7 @@ resourcestring
   SLogOpen = '열기: %s';
   SLogSave = '저장: %s';
   SLogFormReloaded = '다시 읽음: %s (밖에서 바뀜)';
+  SFormOpenedAsText = '%s 에 오류가 있어 텍스트로 열었습니다. 고친 뒤 Alt+F12 로 디자인으로 돌아갑니다.';
   SLogFormChangedOutside = '밖에서 바뀌었으나 고친 내용이 있어 다시 읽지 않음: %s';
   SLogBuild = '빌드: %s';
   SLogBuildOk = '빌드 성공';
@@ -856,7 +857,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..820] of TResStringItem = (
+  IdeStringItems: array[0..821] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1268,6 +1269,7 @@ const
     (Res: @SLogOpen; Name: 'SLogOpen'),
     (Res: @SLogSave; Name: 'SLogSave'),
     (Res: @SLogFormReloaded; Name: 'SLogFormReloaded'),
+    (Res: @SFormOpenedAsText; Name: 'SFormOpenedAsText'),
     (Res: @SLogFormChangedOutside; Name: 'SLogFormChangedOutside'),
     (Res: @SLogBuild; Name: 'SLogBuild'),
     (Res: @SLogBuildOk; Name: 'SLogBuildOk'),

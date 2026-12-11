@@ -2942,7 +2942,7 @@ begin
       var Design := if Assigned(FormDesigner.ActiveDesign) then FormDesigner.ActiveDesign else FormDesigner.LastDesign;
       if Design = nil then
         raise Exception.Create('no form is open in the designer');
-      ACall.Result := Design.Designer.Save;
+      ACall.Result := FormDesigner.FormText(Design);
     end, 'designer', '', '', '', Self);
   RegisterCommand('window.nextTab', function: string begin Result := 'Next Tab'; end,
     procedure(ACall: TCommandCall) begin Tabs.SelectNextPage(True); end, 'window', 'Ctrl+Tab', '', '', Self);
@@ -8619,7 +8619,7 @@ begin
     end;
     for var Open in FormDesigner.Designs do
       if Open.Modified then
-        List.Add(JsonObjectOf(['file', Open.FileName, 'text', Open.Designer.Save]));
+        List.Add(JsonObjectOf(['file', Open.FileName, 'text', FormDesigner.FormText(Open)]));
     Result := if List.Count = 0 then '' else Root.ToJSON(False);
   finally
     Root.Free;

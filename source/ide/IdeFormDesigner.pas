@@ -89,6 +89,11 @@ type
     { Delphi's Quick Edit window, made when first asked for }
     QuickEdit: TQuickEditWindow;
     constructor Create(AShell: Vcl.WinForms.TWinForm);
+    { the design's form as text: the text view's while it is shown as text (a form with errors only has that: its
+      design holds what could be read), else the design's }
+    function FormText(ADesign: TDesign): string;
+    { the form as text over its tab, the design behind it }
+    procedure ShowAsText(ADesign: TDesign; const AText: string);
     { the quick edit window beside ADesigner's selected component }
     procedure ShowQuickEdit(ADesigner: TFormDesigner);
     procedure DesignQuickEdit(Sender: TObject);
@@ -340,9 +345,17 @@ begin
   for var Open in Designs do
     if SameText(Open.FileName, AFileName) then
     begin
-      Open.Showing := True;
       Shell.Tabs.ActivePage := Open.Page;
-      Open.Surface.Visible := True;
+      if Assigned(Open.TextEditor) then
+      begin
+        Open.TextEditor.Visible := True;
+        Open.TextEditor.BringToFront;
+      end
+      else
+      begin
+        Open.Showing := True;
+        Open.Surface.Visible := True;
+      end;
       LastDesign := Open;
       PlaceDesigns;
       Shell.RefreshStructure;
@@ -359,21 +372,8 @@ begin
   if Design.TextEditor = nil then
   begin
     { the form as text: an editor over the tab, the design hidden }
-    if not Design.Showing then
-      Exit;
-    Design.TextEditor := TCodeEditor.Create(Shell);
-    Design.TextEditor.Parent := Design.Page;
-    Design.TextEditor.Align := alClient;
-    { coloured as a .form file opened as text is (Highlighters\Lumi Form.json) }
-    var FormLanguage := HighlighterFor(Design.FileName);
-    if FormLanguage <> '' then
-      Design.TextEditor.SetLanguage(FormLanguage);
-    Design.TextEditor.Text := Design.Designer.Save;
-    Design.TextEditor.OnChange := FormTextChanged;
-    Design.TextEditor.BringToFront;
-    Design.Showing := False;
-    PlaceDesigns;
-    Design.TextEditor.SetFocus;
+    if Design.Showing then
+      ShowAsText(Design, Design.Designer.Save);
     Exit;
   end;
   { back to the form: made again from the text (it is not saved - the design is modified); the step can
@@ -388,11 +388,34 @@ begin
   RemakeDesign(Design, Text).Modified := WasModified;
 end;
 
+function TIdeFormDesigner.FormText(ADesign: TDesign): string;
+begin
+  Result := if Assigned(ADesign.TextEditor) then ADesign.TextEditor.Text else ADesign.Designer.Save;
+end;
+
+procedure TIdeFormDesigner.ShowAsText(ADesign: TDesign; const AText: string);
+begin
+  ADesign.TextEditor := TCodeEditor.Create(Shell);
+  ADesign.TextEditor.Parent := ADesign.Page;
+  ADesign.TextEditor.Align := alClient;
+  { coloured as a .form file opened as text is (Highlighters\Lumi Form.json) }
+  var FormLanguage := HighlighterFor(ADesign.FileName);
+  if FormLanguage <> '' then
+    ADesign.TextEditor.SetLanguage(FormLanguage);
+  ADesign.TextEditor.Text := AText;
+  ADesign.TextEditor.OnChange := FormTextChanged;
+  ADesign.TextEditor.BringToFront;
+  ADesign.Showing := False;
+  PlaceDesigns;
+  if ADesign.TextEditor.CanFocus then
+    ADesign.TextEditor.SetFocus;
+end;
+
 function TIdeFormDesigner.TakeOutDesign(ADesign: TDesign): TTakenDesign;
 begin
   Result := Default(TTakenDesign);
   Result.FileName := ADesign.FileName;
-  Result.Text := ADesign.Designer.Save;
+  Result.Text := FormText(ADesign);
   Result.Page := ADesign.Page;
   Result.Modified := ADesign.Modified;
   Result.Showing := ADesign.Showing;
@@ -1310,6 +1333,17 @@ begin
   Shell.Inspector.Component := if Assigned(Inspected) then Inspected else Result.Surface;
   Shell.FillInstances;
   Shell.Log(SRes(@SLogOpen, [ExtractFileName(AFileName)]));
+  { errors in the form: what could not be read is not in the design, and saving the design would drop it from the
+    file (a line, a component, the whole form). Shown as text instead (Delphi's), the file as it is; Alt+F12 makes
+    the design once it reads }
+  if Length(Result.Designed.Diagnostics) > 0 then
+  begin
+    Result.SavedText := AText;
+    Shell.Inspector.Component := nil;
+    ShowAsText(Result, AText);
+    Shell.Log(SRes(@SFormOpenedAsText, [ExtractFileName(AFileName)]));
+    Shell.ShowBottomPanel('output');
+  end;
 end;
 
 function TIdeFormDesigner.DesignOnPage(APage: TPageTabSheet): TDesign;
@@ -1546,7 +1580,8 @@ begin
       var Showing := Design.Showing;
       var Remade := RemakeDesign(Design, Text);
       Remade.Modified := False;
-      Remade.Showing := Showing;
+      if Remade.TextEditor = nil then
+        Remade.Showing := Showing;
       Shell.Tabs.ActivePage := ActivePage;
       PlaceDesigns;
     end;

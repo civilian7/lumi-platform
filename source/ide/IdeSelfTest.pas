@@ -5589,6 +5589,49 @@ begin
       on E: Exception do
         Check('quick edit', False, QuickStage + ': ' + E.ClassName + ': ' + E.Message);
     end;
+    { a form with errors is opened as text, the file kept as it is (its design, which lacks what could not be
+      read, was shown and saving it dropped that - the whole form for a missing format line) }
+    var BrokenStage := 'write';
+    try
+      var BrokenFile := ExtractFilePath(NewDesign.FileName) + 'Broken.form';
+      var BrokenText := 'form Broken: TBroken {' + sLineBreak + '  Button1: TButton {' + sLineBreak +
+        '    Caption = "Keep me"' + sLineBreak + '  }' + sLineBreak + '}' + sLineBreak;
+      TFile.WriteAllText(BrokenFile, BrokenText, TEncoding.UTF8);
+      BrokenStage := 'open';
+      var Broken := Shell.FormDesigner.OpenDesign(BrokenFile);
+      Pump;
+      var AsText := Assigned(Broken.TextEditor) and not Broken.Showing and (Shell.FormDesigner.FormText(Broken).Trim = BrokenText.Trim) and
+        not Broken.Modified;
+      BrokenStage := 'save';
+      Shell.FormDesigner.SaveDesign(Broken);
+      var FileKept := TFile.ReadAllText(BrokenFile, TEncoding.UTF8).Trim = BrokenText.Trim;
+      { still broken: back to text; mended: the design, with the button }
+      BrokenStage := 'toggle';
+      Shell.FormDesigner.ToggleFormText;
+      Pump;
+      Broken := Shell.FormDesigner.DesignOnPage(Shell.Tabs.ActivePage);
+      var StillText := Assigned(Broken.TextEditor) and (Broken.TextEditor.Text.Trim = BrokenText.Trim);
+      BrokenStage := 'mend';
+      Broken.TextEditor.Text := 'format 1' + sLineBreak + sLineBreak + BrokenText;
+      Shell.FormDesigner.ToggleFormText;
+      Pump;
+      Broken := Shell.FormDesigner.DesignOnPage(Shell.Tabs.ActivePage);
+      var Mended := (Broken.TextEditor = nil) and (Broken.Designed.Root.FindComponent('Button1') <> nil);
+      Check('form with errors: opened as text, kept', AsText and FileKept and StillText and Mended,
+        Format('text %s kept %s still text %s mended %s', [BoolToStr(AsText, True), BoolToStr(FileKept, True),
+        BoolToStr(StillText, True), BoolToStr(Mended, True)]));
+      BrokenStage := 'close';
+      Broken.Modified := False;
+      ExecuteCommand('file.close');
+      Pump;
+      System.SysUtils.DeleteFile(BrokenFile);
+      { the form the checks after this work on in front again }
+      Shell.FormDesigner.OpenDesign(NewDesign.FileName);
+      Pump;
+    except
+      on E: Exception do
+        Check('form with errors: opened as text, kept', False, BrokenStage + ': ' + E.ClassName + ': ' + E.Message);
+    end;
     { an action list: its editor's verb, its actions inside it in the form file (no tile of their own), an
       action's OnExecute written as Delphi names it }
     ExecuteCommand('designer.add', '{"class":"TActionList","x":340,"y":16}');

@@ -410,6 +410,7 @@ IdeStrings.SLogFolder=Folder: %s
 IdeStrings.SLogOpen=Open: %s
 IdeStrings.SLogSave=Save: %s
 IdeStrings.SLogFormReloaded=Reloaded: %s (changed outside)
+IdeStrings.SFormOpenedAsText=%s has errors, so it is open as text. Fix them, then Alt+F12 goes back to the design.
 IdeStrings.SLogFormChangedOutside=Changed outside, not reloaded (it has changes): %s
 IdeStrings.SLogBuild=Build: %s
 IdeStrings.SLogBuildOk=Build succeeded

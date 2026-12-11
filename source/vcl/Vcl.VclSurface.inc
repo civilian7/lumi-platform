@@ -864,24 +864,26 @@ begin
   Rect.Inflate(-FBorderWidth, -FBorderWidth);
 end;
 
+{ a form's: its own (in a designer's area the typed place, not where it is drawn) }
 function SC_SURFACE_CLASS.GetLeftI: Integer;
 begin
-  Result := Vcl.Base.Controls.TControl(Self).Left;
+  Result := Round({$IFDEF SC_SURFACE_FORM}Vcl.Base.Forms.TForm{$ELSE}Vcl.Base.Controls.TControl{$ENDIF}(Self).Left);
 end;
 
 procedure SC_SURFACE_CLASS.SetLeftI(AValue: Integer);
 begin
-  Vcl.Base.Controls.TControl(Self).Left := AValue;
+  {$IFDEF SC_SURFACE_FORM}Vcl.Base.Forms.TForm{$ELSE}Vcl.Base.Controls.TControl{$ENDIF}(Self).Left := AValue;
 end;
 
+{ a form's: its own (in a designer's area the typed place, not where it is drawn) }
 function SC_SURFACE_CLASS.GetTopI: Integer;
 begin
-  Result := Vcl.Base.Controls.TControl(Self).Top;
+  Result := Round({$IFDEF SC_SURFACE_FORM}Vcl.Base.Forms.TForm{$ELSE}Vcl.Base.Controls.TControl{$ENDIF}(Self).Top);
 end;
 
 procedure SC_SURFACE_CLASS.SetTopI(AValue: Integer);
 begin
-  Vcl.Base.Controls.TControl(Self).Top := AValue;
+  {$IFDEF SC_SURFACE_FORM}Vcl.Base.Forms.TForm{$ELSE}Vcl.Base.Controls.TControl{$ENDIF}(Self).Top := AValue;
 end;
 
 function SC_SURFACE_CLASS.GetWidthI: Integer;

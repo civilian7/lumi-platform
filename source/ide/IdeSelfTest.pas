@@ -1170,6 +1170,39 @@ begin
       Design.Surface.Zoom := 1;
       Shell.FormDesigner.PlaceDesigns;
       Pump;
+      { the area scrolled (the form larger than it): the form's Left and Top as they were - where it is drawn is not
+        them; a Left typed (a negative one: off the screen) kept and written, the form drawn where it was }
+      try
+      Design.Surface.Zoom := 4;
+      Shell.FormDesigner.PlaceDesigns;
+      { the published ones (the inspector's, the form file's): TControlHelper's Left in code is where it is drawn }
+      var LeftBefore := GetFloatProp(Design.Surface, 'Left');
+      var TopBefore := GetFloatProp(Design.Surface, 'Top');
+      Design.Backdrop.ScrollBy(300, 300);
+      var Scrolled := (Design.Backdrop.ScrollX > 0) and (Design.Backdrop.ScrollY > 0);
+      var KeptOnScroll := (GetFloatProp(Design.Surface, 'Left') = LeftBefore) and
+        (GetFloatProp(Design.Surface, 'Top') = TopBefore);
+      Design.Backdrop.ScrollBy(-10000, -10000);
+      Design.Surface.Zoom := 1;
+      Shell.FormDesigner.PlaceDesigns;
+      ExecuteCommand('designer.setProperty', '{"component":"' + Design.Surface.Name +
+        '","property":"Left","value":"-2000"}');
+      var TypedText := ExecuteCommand('designer.formText');
+      var DrawnAt := Vcl.Base.Controls.TControl(Design.Surface).Left;
+      ExecuteCommand('designer.setProperty', '{"component":"' + Design.Surface.Name +
+        '","property":"Left","value":"' + FloatToStr(LeftBefore) + '"}');
+      Check('designer: the form''s Left and Top not the scroll', Scrolled and KeptOnScroll and
+        TypedText.Contains('Left = -2000') and (DrawnAt = Design.Backdrop.FrameLeft + 1) and
+        (GetFloatProp(Design.Surface, 'Left') = LeftBefore) and (LeftBefore = 0),
+        Format('scrolled %s kept %s drawn at %d (frame %d) left %d before %d', [BoolToStr(Scrolled, True),
+        BoolToStr(KeptOnScroll, True), Round(DrawnAt), Round(Design.Backdrop.FrameLeft + 1),
+        Round(GetFloatProp(Design.Surface, 'Left')),
+        Round(LeftBefore)]));
+      except
+        on E: Exception do
+          Check('designer: the form''s Left and Top not the scroll', False, E.ClassName + ': ' + E.Message);
+      end;
+      Pump;
     end;
     { the form has no window of its own: the IDE's window draws it (Handle here is the helper's: the window
       that draws it) }

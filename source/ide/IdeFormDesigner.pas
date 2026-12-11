@@ -1180,6 +1180,9 @@ begin
     takes one, before the component's constructor body) - SC's controls keep their design-time values then
     (TEdit's font is not resized by the density) and a timer does not fire }
   TDesigningComponent(Result.Surface).SetDesigning(True);
+  { in the design area from the start: the Left and Top its form file gives are kept as typed, wherever it is
+    drawn (scrolled) }
+  Result.Surface.PlaceInDesign(0, 0);
   { Delphi's embedded designer: the form in its editor tab - a window over the
     tab's area (it clips the form) holds the form as a child window }
   { the unit's tab (opened when it is not); a form without a unit gets a tab of its own }

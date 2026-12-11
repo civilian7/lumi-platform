@@ -2922,8 +2922,9 @@ begin
       var Design := if Assigned(FormDesigner.ActiveDesign) then FormDesigner.ActiveDesign else FormDesigner.LastDesign;
       if Design = nil then
         raise Exception.Create('no form is open in the designer');
+      { none or the form's own name: the form }
       var Target: TComponent := Design.Surface;
-      if ACall.ArgText('component') <> '' then
+      if (ACall.ArgText('component') <> '') and not SameText(ACall.ArgText('component'), Design.Surface.Name) then
         Target := Design.Surface.FindComponent(ACall.ArgText('component'));
       if Target = nil then
         raise Exception.CreateFmt('no component %s', [ACall.ArgText('component')]);

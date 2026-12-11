@@ -69,7 +69,14 @@ type
     FModalInside: TModalInside;
     FStartPosition: TFormStartPosition;
     FDesignedLeft, FDesignedTop: Integer;
+    { in a designer's area (PlaceInDesign): the Left and Top typed for the form, apart from where it is drawn }
+    FInDesign: Boolean;
+    FDesignLeft, FDesignTop: Single;
     FRememberState, FStateTried, FRestoreMaximized: Boolean;
+    function GetFormLeft: Single;
+    function GetFormTop: Single;
+    procedure SetFormLeft(AValue: Single);
+    procedure SetFormTop(AValue: Single);
     procedure SetOnDropFiles(AValue: TDropFilesEvent);
     procedure AcceptDroppedFiles;
     function ShowModalInside(AHost: TWinControl): Integer;
@@ -156,7 +163,13 @@ type
     procedure SaveState;
     function RestoreState: Boolean;
     property Closed: Boolean read FClosed;
+    { a designer's area (the IDE's form designer) draws the form at ALeft, ATop of it: its Left and Top (the
+      published ones: the inspector's, the form file's) stay what they were - a scrolled area changes nothing }
+    procedure PlaceInDesign(ALeft, ATop: Single);
   published
+    { the window's place (screen pixels, 0, 0 Windows'); in a designer's area the typed one, not where it is drawn }
+    property Left: Single read GetFormLeft write SetFormLeft;
+    property Top: Single read GetFormTop write SetFormTop;
     property Caption: string read GetCaption write SetCaption;
     property RememberState: Boolean read FRememberState write FRememberState default False;
     property BorderStyle: TFormBorderStyle read FBorderStyle write SetBorderStyle default bsSizeable;
@@ -1153,6 +1166,56 @@ begin
   if (FBorderStyle in [bsNone, bsDialog, bsToolWindow, bsSizeToolWin]) and Assigned(Application) and
     Assigned(Application.MainForm) and (Application.MainForm <> Self) then
     AParams.Owner := Application.MainForm.Handle;
+end;
+
+function TForm.GetFormLeft: Single;
+begin
+  if FInDesign then
+    Result := FDesignLeft
+  else
+    Result := inherited Left;
+end;
+
+function TForm.GetFormTop: Single;
+begin
+  if FInDesign then
+    Result := FDesignTop
+  else
+    Result := inherited Top;
+end;
+
+procedure TForm.SetFormLeft(AValue: Single);
+begin
+  if FInDesign then
+  begin
+    FDesignLeft := AValue;
+    Changed;
+  end
+  else
+    inherited Left := AValue;
+end;
+
+procedure TForm.SetFormTop(AValue: Single);
+begin
+  if FInDesign then
+  begin
+    FDesignTop := AValue;
+    Changed;
+  end
+  else
+    inherited Top := AValue;
+end;
+
+procedure TForm.PlaceInDesign(ALeft, ATop: Single);
+begin
+  { the first time: what it had (from its form file) becomes the typed place }
+  if not FInDesign then
+  begin
+    FDesignLeft := inherited Left;
+    FDesignTop := inherited Top;
+    FInDesign := True;
+  end;
+  SetBounds(ALeft, ATop, Width, Height);
 end;
 
 procedure TForm.SetBorderStyle(AValue: TFormBorderStyle);

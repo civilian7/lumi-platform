@@ -236,7 +236,8 @@ procedure TDesignBackdrop.PlaceSurface;
 begin
   if Surface = nil then
     Exit;
-  Surface.SetBounds(FrameLeft + 1, FrameTop + DesignCaption + 1, Surface.Width, Surface.Height);
+  { where it is drawn; its Left and Top stay the typed ones }
+  Surface.PlaceInDesign(FrameLeft + 1, FrameTop + DesignCaption + 1);
   PlaceScrollBars;
 end;
 
@@ -380,7 +381,8 @@ begin
     NewHeight := 60;
   if (NewWidth <> Surface.Width) or (NewHeight <> Surface.Height) then
   begin
-    Surface.SetBounds(Surface.Left, Surface.Top, NewWidth, NewHeight);
+    Surface.Width := NewWidth;
+    Surface.Height := NewHeight;
     PlaceScrollBars;
     Changed;
   end;

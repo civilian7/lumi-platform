@@ -43,6 +43,7 @@ type
     function ShownHeight: Single;
   protected
     procedure Paint(ACanvas: Vcl.Base.Graphics.TCanvas); override;
+    procedure PaintOver(ACanvas: Vcl.Base.Graphics.TCanvas); override;
     procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
     procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
     procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
@@ -196,7 +197,6 @@ const
   TitleBar: TStyleColor = (Rgb: $F3F3F3; A: 1);
   TitleText: TStyleColor = (Rgb: $202020; A: 1);
   GripColor: TStyleColor = (Rgb: $000000; A: 1);
-  ScrollColor: TStyleColor = (Rgb: $000000; A: 0.25);
 begin
   ACanvas.FillRect(0, 0, Width, Height, Workspace);
   if Surface = nil then
@@ -235,9 +235,18 @@ begin
     ACanvas.FillRect(MiddleX - 3, Bottom - 3, FormGripSize, FormGripSize, GripColor);
     ACanvas.FillRect(Right - 3, Bottom - 3, FormGripSize, FormGripSize, GripColor);
   end;
-  { a larger form than the area: thin bars that show where the view is }
-  var ContentWidth := 2 * DesignMargin + FormWidth + 2;
-  var ContentHeight := 2 * DesignMargin + DesignCaption + FormHeight + 2;
+end;
+
+{ a larger form than the area: thin bars that show where the view is - over the form (drawn after it), which
+  covers the area's edges then }
+procedure TDesignBackdrop.PaintOver(ACanvas: Vcl.Base.Graphics.TCanvas);
+const
+  ScrollColor: TStyleColor = (Rgb: $000000; A: 0.25);
+begin
+  if Surface = nil then
+    Exit;
+  var ContentWidth := 2 * DesignMargin + ShownWidth + 2;
+  var ContentHeight := 2 * DesignMargin + DesignCaption + ShownHeight + 2;
   if ContentHeight > Height then
     ACanvas.FillRect(Width - 5, Height * ScrollY / ContentHeight, 3, Height * Height / ContentHeight, ScrollColor, 1.5);
   if ContentWidth > Width then

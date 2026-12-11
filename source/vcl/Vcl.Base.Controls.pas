@@ -151,6 +151,8 @@ type
     { Call after changing anything that affects the picture. Any thread. }
     procedure Changed;
     procedure Paint(ACanvas: TCanvas); virtual;
+    { after its children: what lies over them (a scroll indicator over the content it scrolls) }
+    procedure PaintOver(ACanvas: TCanvas); virtual;
     procedure MouseDown(X, Y: Single; AShift: TShiftState); virtual;
     procedure MouseUp(X, Y: Single; AShift: TShiftState); virtual;
     procedure MouseMove(X, Y: Single; AShift: TShiftState); virtual;
@@ -1086,6 +1088,10 @@ procedure TControl.Paint(ACanvas: TCanvas);
 begin
 end;
 
+procedure TControl.PaintOver(ACanvas: TCanvas);
+begin
+end;
+
 procedure TControl.MouseDown(X, Y: Single; AShift: TShiftState); begin end;
 { a left click let go inside it: OnClick (a control with its own MouseUp clicks its own way) }
 procedure TControl.MouseUp(X, Y: Single; AShift: TShiftState);
@@ -1673,6 +1679,11 @@ procedure TWinControl.Render;
         K := TControl(C.FChildren[I]);
         if K.FVisible then
           PaintTree(K, X + K.FLeft, Y + K.FTop, ADesigner);
+      end;
+      if C.FChildren.Count > 0 then
+      begin
+        FCanvas.SetOrigin(X, Y);
+        C.PaintOver(FCanvas);
       end;
       { its selection, handles and guides over it }
       if Surface then

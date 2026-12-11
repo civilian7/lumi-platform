@@ -1,28 +1,35 @@
 format 1
 
 form MainForm: TMainForm {
-  Caption = "쇼핑몰 관리"
   Width = 1100
   Height = 720
+  Caption = "쇼핑몰 관리"
   Pages: TPageControl {
     Align = alClient
+    ActivePage = CustomerPage
+    ActiveTabIndex = 0
     CustomerPage: TPageTabSheet {
+      Visible = true
+      Align = alClient
       Caption = "고객"
       CustomerBar: TPanel {
-        Align = alTop
         Height = 44
+        Align = alTop
         CustomerSearchLabel: TLabel {
-          Bounds = (12, 13, 60, 20)
+          Bounds = (12, 13, 34, 15)
           Caption = "검색"
         }
         CustomerSearch: TEdit {
-          Bounds = (80, 9, 240, 26)
+          Bounds = (80, 9, 240, 24)
+          Font = {
+            Size = 9
+          }
           OnChange = CustomerSearchChange
         }
       }
       CustomerOrderGrid: TDbGrid {
-        Align = alBottom
         Height = 220
+        Align = alBottom
         DataSource = ShopModule.CustomerOrderSource
       }
       CustomerSplitter: TSplitter {
@@ -34,16 +41,20 @@ form MainForm: TMainForm {
       }
     }
     OrderPage: TPageTabSheet {
+      Align = alClient
       Caption = "주문"
       OrderBar: TPanel {
-        Align = alTop
         Height = 44
+        Align = alTop
         OrderStatusLabel: TLabel {
-          Bounds = (12, 13, 60, 20)
+          Bounds = (12, 13, 34, 15)
           Caption = "상태"
         }
         OrderStatus: TComboBox {
-          Bounds = (80, 9, 200, 26)
+          Bounds = (80, 9, 200, 24)
+          Font = {
+            Size = 9
+          }
           Items = """
             (전체)
             pending
@@ -60,8 +71,8 @@ form MainForm: TMainForm {
         }
       }
       OrderItemGrid: TDbGrid {
-        Align = alBottom
         Height = 220
+        Align = alBottom
         DataSource = ShopModule.OrderItemSource
       }
       OrderSplitter: TSplitter {
@@ -73,22 +84,26 @@ form MainForm: TMainForm {
       }
     }
     ProductPage: TPageTabSheet {
+      Align = alClient
       Caption = "상품"
       ProductBar: TPanel {
-        Align = alTop
         Height = 44
+        Align = alTop
         ProductSearchLabel: TLabel {
-          Bounds = (12, 13, 60, 20)
+          Bounds = (12, 13, 34, 15)
           Caption = "검색"
         }
         ProductSearch: TEdit {
-          Bounds = (80, 9, 240, 26)
+          Bounds = (80, 9, 240, 24)
+          Font = {
+            Size = 9
+          }
           OnChange = ProductSearchChange
         }
       }
       ReviewGrid: TDbGrid {
-        Align = alBottom
         Height = 220
+        Align = alBottom
         DataSource = ShopModule.ReviewSource
       }
       ProductSplitter: TSplitter {
@@ -100,10 +115,11 @@ form MainForm: TMainForm {
       }
     }
     SalesPage: TPageTabSheet {
+      Align = alClient
       Caption = "매출"
       SalesChart: TChart {
-        Align = alTop
         Height = 360
+        Align = alTop
       }
       SalesSplitter: TSplitter {
         Align = alTop

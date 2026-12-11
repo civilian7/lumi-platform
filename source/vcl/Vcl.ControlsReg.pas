@@ -181,6 +181,8 @@ begin
   RegisterFormClassIcon(Vcl.PrintDialog.TPrintDialog, DecodeEmbedded(PrintDialogIcon));
   RegisterFormClassIcon(Vcl.TaskDialog.TTaskDialog, DecodeEmbedded(TaskDialogIcon));
 
+  RegisterClasses([Vcl.PageControl.TPageTabSheet]);
+
   RegisterComponentEditor(Vcl.PageControl.TPageControl, Vcl.Std.Design.TPageControlEditor);
   RegisterComponentEditor(Vcl.PageControl.TPageTabSheet, Vcl.Std.Design.TPageControlEditor);
   RegisterComponentEditor(Vcl.Bar.TToolBar, Vcl.Std.Design.TToolBarEditor);

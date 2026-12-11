@@ -304,6 +304,9 @@ EDITORS = {
     'vclchart': [('Vcl.Chart.Design', 'TChartComponentEditor', 'Vcl.Chart', 'TChart')],
 }
 
+# classes a form file names that are not on the palette (Delphi's RegisterClasses): made by another component's editor
+CLASSES = {'vclctrls': [('Vcl.PageControl', 'TPageTabSheet')]}
+
 order = []
 lang = {'ko': [], 'en': []}
 for package, dpk, unit, pages in PACKAGES:
@@ -355,6 +358,9 @@ for package, dpk, unit, pages in PACKAGES:
             for u, cls, icon in items:
                 if icon:
                     lines.append(f'  RegisterFormClassIcon({u}.{cls}, DecodeEmbedded({icon}Icon));')
+    if CLASSES.get(package):
+        names = ', '.join(f'{u}.{cls}' for u, cls in CLASSES[package])
+        lines += ['', f'  RegisterClasses([{names}]);']
     if editors:
         lines.append('')
         lines += [f'  RegisterComponentEditor({u}.{cls}, {du}.{ed});' for du, ed, u, cls in editors]

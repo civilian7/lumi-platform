@@ -1421,6 +1421,15 @@ begin
       Design.Designer.DeleteSelected;
       Design.Designer.Select(NameEdit);
       Pump;
+      { a page control's pages are not on the palette: a form file with them is designed all the same }
+      var Paged := TDesignedForm.Create(Vcl.Base.Forms.TForm.Create(Shell), 'format 1'#10#10'form Paged: TPaged {'#10 +
+        '  Pages: TPageControl {'#10'    FirstPage: TPageTabSheet {'#10'      Caption = "one"'#10'    }'#10'  }'#10'}'#10,
+        Design.FileName, []);
+      Check('designer: tab pages are read from the form file', (Length(Paged.Diagnostics) = 0) and
+        Paged.Save.Contains('FirstPage: TPageTabSheet'),
+        if Length(Paged.Diagnostics) > 0 then Paged.Diagnostics[0].ToText else 'ok');
+      Paged.Root.Free;
+      Paged.Free;
       { a tree view's nodes have their own editor: the tree as it is, a child added under the chosen node, moved and
         deleted - and the form file keeps the levels }
       ExecuteCommand('designer.add', '{"class":"TTreeView","x":40,"y":60}');

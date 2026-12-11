@@ -403,6 +403,7 @@ const
   TileBorder: TStyleColor = (Rgb: $8A8A8A; A: 1);
   TileText: TStyleColor = (Rgb: $404040; A: 1);
   TileDimmed: TStyleColor = (Rgb: $D0D0D0; A: 1);
+  LinkColor: TStyleColor = (Rgb: $5B8DEF; A: 1);
 
 constructor TComponentTile.CreateFor(AComponent: TComponent);
 begin
@@ -2033,6 +2034,49 @@ begin
       Control.FormOrigin(Left, Top);
       ACanvas.FrameRect(Left - 1, Top - 1, Control.Width + 2, Control.Height + 2, InheritedColor);
     end;
+  { the links: a data source to the dataset it feeds (its DataSet, or a dataset's DataSource), an arrow at the dataset }
+  for var Index := 0 to FTiles.Count - 1 do
+  begin
+    var Tile := TComponentTile(FTiles[Index]);
+    if not Tile.Visible or (Tile.Component = nil) then
+      Continue;
+    for var Link in ['DataSet', 'DataSource'] do
+    begin
+      var Target := ObjectPropOf(Tile.Component, Link);
+      var Other := if Target is TComponent then TileOf(TComponent(Target)) else nil;
+      if (Other = nil) or not Other.Visible then
+        Continue;
+      { DataSet: this tile is the source and feeds Other; DataSource: Other is the source and feeds this tile }
+      var FromTile := if Link = 'DataSet' then Tile else Other;
+      var ToTile := if Link = 'DataSet' then Other else Tile;
+      var FromX := FromTile.Left + FromTile.Width / 2;
+      var FromY := FromTile.Top + FromTile.Height / 2;
+      var ToX := ToTile.Left + ToTile.Width / 2;
+      var ToY := ToTile.Top + ToTile.Height / 2;
+      var Dx := ToX - FromX;
+      var Dy := ToY - FromY;
+      var Distance := Sqrt(Dx * Dx + Dy * Dy);
+      if Distance < TileSize then
+        Continue;
+      var Ux := Dx / Distance;
+      var Uy := Dy / Distance;
+      { from the tile's edge to the other's edge: the square's half side over the direction's larger part }
+      var Edge := TileSize / 2 / Max(Abs(Ux), Abs(Uy));
+      var StartX := FromX + Ux * Edge;
+      var StartY := FromY + Uy * Edge;
+      var EndX := ToX - Ux * Edge;
+      var EndY := ToY - Uy * Edge;
+      ACanvas.DrawLine(StartX, StartY, EndX, EndY, LinkColor, 1.5);
+      { the arrow head: two strokes back from the end, 25 degrees each side }
+      for var Side in [-1, 1] do
+      begin
+        var Angle := Side * 0.44;
+        var Hx := -(Ux * Cos(Angle) - Uy * Sin(Angle)) * 8;
+        var Hy := -(Ux * Sin(Angle) + Uy * Cos(Angle)) * 8;
+        ACanvas.DrawLine(EndX, EndY, EndX + Hx, EndY + Hy, LinkColor, 1.5);
+      end;
+    end;
+  end;
   { the non-visual components' names under their tiles (Delphi's captions) }
   for var Index := 0 to FTiles.Count - 1 do
   begin

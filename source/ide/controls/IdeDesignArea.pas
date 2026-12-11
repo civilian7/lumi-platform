@@ -52,9 +52,12 @@ type
     Designer: TFormDesigner;
     { the form's size handle being dragged: 0 none, 1 right edge, 2 bottom edge, 3 the corner }
     Sizing: Integer;
+    { a data module has no window: its frame is drawn without a title bar }
+    NoCaption: Boolean;
     { how far the design area is scrolled (a form larger than the tab) }
     ScrollX, ScrollY: Single;
     { the handle at X, Y (0: none) }
+    function CaptionHeight: Single;
     function GripAt(X, Y: Single): Integer;
     { the frame's corner in the backdrop (scrolled) }
     function FrameLeft: Single;
@@ -242,7 +245,7 @@ begin
   if Surface = nil then
     Exit;
   var Left := FrameLeft + 1 + X * Surface.Zoom;
-  var Top := FrameTop + DesignCaption + 1 + Y * Surface.Zoom;
+  var Top := FrameTop + CaptionHeight + 1 + Y * Surface.Zoom;
   var Right := Left + AWidth * Surface.Zoom;
   var Bottom := Top + AHeight * Surface.Zoom;
   var DeltaX: Single := 0;
@@ -264,7 +267,7 @@ begin
   if Surface = nil then
     Exit;
   { where it is drawn; its Left and Top stay the typed ones }
-  Surface.PlaceInDesign(FrameLeft + 1, FrameTop + DesignCaption + 1);
+  Surface.PlaceInDesign(FrameLeft + 1, FrameTop + CaptionHeight + 1);
   PlaceScrollBars;
 end;
 
@@ -276,7 +279,7 @@ end;
 
 function TDesignBackdrop.ContentHeight: Single;
 begin
-  Result := 2 * DesignMargin + DesignCaption + ShownHeight + 2;
+  Result := 2 * DesignMargin + CaptionHeight + ShownHeight + 2;
 end;
 
 function TDesignBackdrop.MaxScrollX: Single;
@@ -353,6 +356,11 @@ begin
   DesignerWheel(ADelta, GetKeyState(VK_SHIFT) < 0);
 end;
 
+function TDesignBackdrop.CaptionHeight: Single;
+begin
+  Result := if NoCaption then 0 else DesignCaption;
+end;
+
 function TDesignBackdrop.GripAt(X, Y: Single): Integer;
 begin
   Result := 0;
@@ -360,7 +368,7 @@ begin
     Exit;
   { the form's right edge, bottom edge and corner, as Delphi's handles on a designed form }
   var Right := FrameLeft + 1 + ShownWidth;
-  var Bottom := FrameTop + DesignCaption + 1 + ShownHeight;
+  var Bottom := FrameTop + CaptionHeight + 1 + ShownHeight;
   var NearRight := Abs(X - Right) <= FormGripSize;
   var NearBottom := Abs(Y - Bottom) <= FormGripSize;
   if NearRight and NearBottom then
@@ -395,7 +403,7 @@ begin
   if Sizing in [1, 3] then
     NewWidth := Round((X - FrameLeft - 1) / Surface.Zoom);
   if Sizing in [2, 3] then
-    NewHeight := Round((Y - FrameTop - DesignCaption - 1) / Surface.Zoom);
+    NewHeight := Round((Y - FrameTop - CaptionHeight - 1) / Surface.Zoom);
   { on the designer's grid, never smaller than a little form }
   if Assigned(Designer) and (Designer.Grid > 0) then
   begin
@@ -442,30 +450,34 @@ begin
   var Left := FrameLeft;
   var Top := FrameTop;
   { the frame, the title bar with the form's caption and its buttons }
-  ACanvas.FrameRect(Left, Top, FormWidth + 2, FormHeight + DesignCaption + 2, Frame);
-  ACanvas.FillRect(Left + 1, Top + 1, FormWidth, DesignCaption, TitleBar);
+  ACanvas.FrameRect(Left, Top, FormWidth + 2, FormHeight + CaptionHeight + 2, Frame);
+  if not NoCaption then
+    ACanvas.FillRect(Left + 1, Top + 1, FormWidth, CaptionHeight, TitleBar);
   var Style := ComputedStyle;
   Style.TextAlign := txStart;
   Style.Color := TitleText;
   Style.FontFamily := 'Segoe UI';
   Style.FontSize := 12;
-  ACanvas.DrawText(Surface.Caption, Left + 12, Top + 1, FormWidth - 150, DesignCaption, Style);
-  var Icons := Style;
-  Icons.FontFamily := 'Segoe Fluent Icons, Segoe MDL2 Assets';
-  Icons.FontSize := 10;
-  Icons.TextAlign := txCenter;
-  var ButtonLeft := Left + 1 + FormWidth - 3 * 46;
-  for var Glyph in [#$E921, #$E922, #$E8BB] do
+  if not NoCaption then
   begin
-    ACanvas.DrawText(Glyph, ButtonLeft, Top + 1, 46, DesignCaption, Icons);
-    ButtonLeft := ButtonLeft + 46;
+    ACanvas.DrawText(Surface.Caption, Left + 12, Top + 1, FormWidth - 150, CaptionHeight, Style);
+    var Icons := Style;
+    Icons.FontFamily := 'Segoe Fluent Icons, Segoe MDL2 Assets';
+    Icons.FontSize := 10;
+    Icons.TextAlign := txCenter;
+    var ButtonLeft := Left + 1 + FormWidth - 3 * 46;
+    for var Glyph in [#$E921, #$E922, #$E8BB] do
+    begin
+      ACanvas.DrawText(Glyph, ButtonLeft, Top + 1, 46, CaptionHeight, Icons);
+      ButtonLeft := ButtonLeft + 46;
+    end;
   end;
   { the form selected: its size handles on the right edge, the bottom edge and the corner }
   if Assigned(Designer) and ((Designer.Selected = nil) or (Designer.Selected = Surface)) then
   begin
     var Right := Left + 1 + FormWidth;
-    var Bottom := Top + DesignCaption + 1 + FormHeight;
-    var MiddleY := Top + (DesignCaption + 2 + FormHeight) / 2;
+    var Bottom := Top + CaptionHeight + 1 + FormHeight;
+    var MiddleY := Top + (CaptionHeight + 2 + FormHeight) / 2;
     var MiddleX := Left + 1 + FormWidth / 2;
     ACanvas.FillRect(Right - 3, MiddleY - 3, FormGripSize, FormGripSize, GripColor);
     ACanvas.FillRect(MiddleX - 3, Bottom - 3, FormGripSize, FormGripSize, GripColor);

@@ -350,6 +350,8 @@ type
     property MainFormOnTaskBar: Boolean read GetMainFormOnTaskBar write SetMainFormOnTaskBar;
     { show the hint of the control under ACursorPos now / hide the hint showing }
     procedure ActivateHint(const ACursorPos: TPoint);
+    { the text a hover at a screen point would show ('' none) }
+    function HintAt(const ACursorPos: TPoint): string;
     procedure HideHint;
     procedure Minimize;
     procedure Restore;
@@ -1321,9 +1323,10 @@ begin
 end;
 
 { the deepest control at a screen point on the active form, or nil }
-function ControlAtScreen(const APoint: TPoint): Vcl.Base.Controls.TControl;
+function ControlAtScreen(const APoint: TPoint; out ALocal: TPoint): Vcl.Base.Controls.TControl; overload;
 begin
   Result := nil;
+  ALocal := Point(0, 0);
   var Form := Screen.ActiveForm;
   if not Assigned(Form) then
     Exit;
@@ -1345,25 +1348,64 @@ begin
       Control := Found;
   until not Assigned(Found);
   if Control <> Form then
+  begin
     Result := Control;
+    ALocal := Local;
+  end;
+end;
+
+function ControlAtScreen(const APoint: TPoint): Vcl.Base.Controls.TControl; overload;
+begin
+  var Local: TPoint;
+  Result := ControlAtScreen(APoint, Local);
+end;
+
+{ the hint of what is at a screen point: a control that answers CM_HINTSHOW (a bar's item, a tree's node) gives its
+  own, else the Hint of the control or the nearest parent that has one, when it has ShowHint }
+function HintAtScreen(const APoint: TPoint): string;
+begin
+  Result := '';
+  var Local: TPoint;
+  var Control := ControlAtScreen(APoint, Local);
+  while Assigned(Control) do
+  begin
+    if Control is TCustomWinControl then
+    begin
+      var Info := Default(THintInfo);
+      Info.HintControl := Control;
+      Info.CursorPos := Local;
+      var Answer := TCustomWinControl(Control).Perform(CM_HINTSHOW, 0, LPARAM(@Info));
+      if Info.HintStr <> '' then
+        Exit(Info.HintStr);
+      { it answered and has none here: no hint }
+      if Answer <> 0 then
+        Exit;
+    end;
+    if (Control.Hint <> '') and Control.ShowHint then
+      Exit(GetShortHint(Control.Hint));
+    Local := Point(Local.X + Control.Left, Local.Y + Control.Top);
+    Control := Control.Parent;
+  end;
 end;
 
 procedure TApplicationHelper.ActivateHint(const ACursorPos: TPoint);
 begin
-  var Control := ControlAtScreen(ACursorPos);
-  while Assigned(Control) and (Control.Hint = '') do
-    Control := Control.Parent;
-  if not Assigned(Control) then
+  var Text := HintAtScreen(ACursorPos);
+  if Text = '' then
   begin
     HideHint;
     Exit;
   end;
-  var Text := GetShortHint(Control.Hint);
   if not Assigned(AppHintWindow) then
     AppHintWindow := HintWindowClass.Create(nil);
   var Area := AppHintWindow.CalcHintRect(Screen.Width div 3, Text, nil);
   Area.Offset(ACursorPos.X, ACursorPos.Y + 20);
   AppHintWindow.ActivateHint(Area, Text);
+end;
+
+function TApplicationHelper.HintAt(const ACursorPos: TPoint): string;
+begin
+  Result := HintAtScreen(ACursorPos);
 end;
 
 procedure TApplicationHelper.HideHint;
@@ -1517,11 +1559,80 @@ begin
   Result := (AControl is TCustomWinForm) and TCustomWinForm(AControl).DoKeyPress(Message);
 end;
 
+{ the hover tip: the pointer still for HintPause shows the hint of what is under it; a move, a button or the wheel
+  takes it away (a thread's mouse hook, a timer of the thread: the main one) }
+var
+  HoverHook: HHOOK = 0;
+  HoverTimer: UINT_PTR = 0;
+  HoverShowing: Boolean = False;
+  HoverPoint: TPoint;
+
+procedure HoverTimerProc(AWindow: HWND; AMsg: UINT; AId: UINT_PTR; ATime: DWORD); stdcall;
+begin
+  KillTimer(0, HoverTimer);
+  HoverTimer := 0;
+  if HoverShowing then
+  begin
+    { shown long enough }
+    Application.HideHint;
+    HoverShowing := False;
+    Exit;
+  end;
+  var Cursor: TPoint;
+  if not GetCursorPos(Cursor) or (Cursor <> HoverPoint) then
+    Exit;
+  { over a window of this thread (the IDE's), not another program's }
+  var Under := WindowFromPoint(Cursor);
+  if (Under = 0) or (GetWindowThreadProcessId(Under, nil) <> GetCurrentThreadId) then
+    Exit;
+  Application.ActivateHint(Cursor);
+  HoverShowing := True;
+  HoverTimer := SetTimer(0, 0, AppHintHidePause, @HoverTimerProc);
+end;
+
+function HoverHookProc(ACode: Integer; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
+begin
+  if ACode >= 0 then
+    case AWParam of
+      WM_MOUSEMOVE, WM_NCMOUSEMOVE:
+        begin
+          var Moved := PMouseHookStruct(ALParam)^.pt;
+          if Moved <> HoverPoint then
+          begin
+            HoverPoint := Moved;
+            if HoverTimer <> 0 then
+              KillTimer(0, HoverTimer);
+            if HoverShowing then
+            begin
+              Application.HideHint;
+              HoverShowing := False;
+            end;
+            HoverTimer := SetTimer(0, 0, AppHintPause, @HoverTimerProc);
+          end;
+        end;
+      WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN, WM_NCLBUTTONDOWN, WM_NCRBUTTONDOWN, WM_MOUSEWHEEL:
+        begin
+          if HoverTimer <> 0 then
+            KillTimer(0, HoverTimer);
+          HoverTimer := 0;
+          if HoverShowing then
+            Application.HideHint;
+          HoverShowing := False;
+        end;
+    end;
+  Result := CallNextHookEx(HoverHook, ACode, AWParam, ALParam);
+end;
+
 initialization
+  HoverHook := SetWindowsHookEx(WH_MOUSE, @HoverHookProc, 0, GetCurrentThreadId);
   Screen := TScreen.Create;
   SurfaceKeyPressHook := FormKeyPress;
 
 finalization
+  if HoverTimer <> 0 then
+    KillTimer(0, HoverTimer);
+  if HoverHook <> 0 then
+    UnhookWindowsHookEx(HoverHook);
   FreeAndNil(AppHintWindow);
   FreeAndNil(AppIcon);
   FreeAndNil(ShortCutBridge);

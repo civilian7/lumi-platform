@@ -1782,6 +1782,16 @@ begin
           TipsMissing := TipsMissing + Button.Hint + ' ';
       end;
       Check('designer action bar tooltips', (Design.Actions.Items.Count > 0) and (TipsMissing = ''), TipsMissing);
+      { the hover's way to it: the control and the hint at a screen point over the first button }
+      var HoverTip := '';
+      for var I := 0 to Design.Actions.Items.Count - 1 do
+        if Design.Actions.Items[I].ItemType = tisButton then
+        begin
+          var Spot := Design.Actions.ClientToScreen(Point(Design.Actions.Items[I].Bounds.Left + 4, Design.Actions.Items[I].Bounds.Top + 4));
+          HoverTip := Application.HintAt(Spot);
+          Break;
+        end;
+      Check('hover tooltip reaches a bar button', HoverTip <> '', 'screen hint "' + HoverTip + '"');
     end;
 
     { the terminal panel: a shell in the project folder (when lumishell.dll is found: beside the IDE or on

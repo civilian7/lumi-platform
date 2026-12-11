@@ -1367,6 +1367,8 @@ begin
   ApplyDesignStyles(Result);
   Result.Designed := TDesignedForm.Create(Result.Surface, Text, ExtractFileName(AFileName), BaseTexts);
   Result.IsDataModule := IsDataModuleUnit(UnitFile);
+  { it is no window: no title bar, no caption buttons }
+  Result.Backdrop.NoCaption := Result.IsDataModule;
   CreateActionBar(Result);
   { in from the tab's corner, under the title bar the backdrop draws (pixels of the host window) }
   Result.Backdrop.PlaceSurface;

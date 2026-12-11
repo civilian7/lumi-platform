@@ -73,6 +73,8 @@ type
     procedure PaintBox(X, Y, W, H: Single; const S: TStyle);
     procedure FillRect(X, Y, W, H: Single; const C: TStyleColor; ARadius: Single = 0);
     procedure FrameRect(X, Y, W, H: Single; const C: TStyleColor; AWidth: Single = 1; ARadius: Single = 0);
+    { a straight line between two points }
+    procedure DrawLine(X1, Y1, X2, Y2: Single; const C: TStyleColor; AWidth: Single = 1);
     { a one-unit dot every AStep units across the rectangle (a designer's grid): one tiled fill, not a
       rectangle per dot; the dots fall on multiples of AStep from (X, Y), (X, Y) itself left out }
     procedure FillDots(X, Y, W, H: Single; AStep: Integer; const C: TStyleColor);
@@ -421,6 +423,20 @@ begin
   end
   else
     FTarget.DrawRectangle(R.rect, FBrush, AWidth, nil);
+end;
+
+procedure TCanvas.DrawLine(X1, Y1, X2, Y2: Single; const C: TStyleColor; AWidth: Single);
+var
+  P1, P2: D2D_POINT_2F;
+begin
+  if (C.A <= 0) or (AWidth <= 0) then
+    Exit;
+  UseColor(C);
+  P1.x := FOriginX + X1;
+  P1.y := FOriginY + Y1;
+  P2.x := FOriginX + X2;
+  P2.y := FOriginY + Y2;
+  FTarget.DrawLine(P1, P2, FBrush, AWidth, nil);
 end;
 
 procedure TCanvas.FillDots(X, Y, W, H: Single; AStep: Integer; const C: TStyleColor);

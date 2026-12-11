@@ -39,6 +39,13 @@ def run_all(check, exe: Path):
         return json.loads(user_file.read_text(encoding='utf-8')) if user_file.exists() else None
 
     try:
+        # what the application owns is destroyed before the units end (a data module's database needs its unit)
+        code, _, text = run('exitorder')
+        report = Path(str(result_file) + '.exit')
+        state = report.read_text(encoding='utf-8-sig').strip() if report.exists() else '(not written)'
+        check(code == 0 and state == 'state=alive', 'app services: components are destroyed before the units end',
+              f'{code} {state} {text}')
+
         # folders
         code, v, _ = run('paths')
         check(code == 0 and v.get('config') == str(root / 'config') and v.get('data') == str(root / 'data')

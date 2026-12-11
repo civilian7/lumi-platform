@@ -12,7 +12,9 @@ program AppTest;
 
 uses
   SysUtils, Classes, Types, TypInfo, Win32.UI.WindowsAndMessaging,
-  Vcl.Settings, Vcl.CommandLine, Vcl.Base.Forms;
+  Vcl.Settings, Vcl.CommandLine, Vcl.Base.Forms,
+  { after Vcl.Base.Forms: its finalization comes first }
+  ExitOrderProbe;
 
 type
   TTestMode = (tmFast, tmThorough);
@@ -323,6 +325,8 @@ begin
       TestParse
     else if Command = 'state' then
       TestState
+    else if Command = 'exitorder' then
+      TExitProbe.Create(Application).ReportFile := Options.Output + '.exit'
     else
     begin
       Put('error', $'unknown command {Command}');

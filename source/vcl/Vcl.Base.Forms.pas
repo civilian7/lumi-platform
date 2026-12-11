@@ -3560,6 +3560,16 @@ end;
 
 var
   GComApartment: Boolean;
+  GPriorExitProc: CodePointer;
+
+{ Delphi's DoneApplication: the forms and data modules go while every unit is still there. Left to this unit's
+  finalization they went after the units that came later had ended (a database closing into its freed pool). }
+procedure DoneApplication;
+begin
+  ExitProc := GPriorExitProc;
+  if Assigned(Application) then
+    Application.DestroyComponents;
+end;
 
 initialization
   RegisterFormClasses([TTitleBar, TTitleBarButton], 'Win32');
@@ -3573,6 +3583,8 @@ initialization
   WakeMainThread := Application.WakeMain;
   { an exception nothing caught: the error window (SetUnattended puts its own back) }
   ExceptProc := FriendlyUnhandled;
+  GPriorExitProc := ExitProc;
+  ExitProc := @DoneApplication;
 
 finalization
   WakeMainThread := nil;

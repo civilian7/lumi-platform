@@ -2786,12 +2786,14 @@ end;
 
 function FileAssociations: TArray<TFileAssocSpec>;
 begin
-  Result := [TFileAssocSpec.Make(ProjectFileExtension, 'LumiStudio.Project.1', SRes(@SFileTypeProject)),
-    TFileAssocSpec.Make('.lumigroup', 'LumiStudio.ProjectGroup.1', SRes(@SFileTypeGroup)),
-    TFileAssocSpec.Make(ProgramFileExtension, 'LumiStudio.Program.1', SRes(@SFileTypeProgram)),
-    TFileAssocSpec.Make('.fpk', 'LumiStudio.Package.1', SRes(@SFileTypePackage)),
-    TFileAssocSpec.Make('.pas', 'LumiStudio.Unit.1', SRes(@SFileTypeUnit)),
-    TFileAssocSpec.Make('.form', 'LumiStudio.Form.1', SRes(@SFileTypeForm))];
+  { each type's own icon: lumiStudio.rc's ICON 101.. (tools\icons\make_file_type_icons.py), named by its resource
+    id - a negative index ("lumiStudio.exe",-101) }
+  Result := [TFileAssocSpec.Make(ProjectFileExtension, 'LumiStudio.Project.1', SRes(@SFileTypeProject), -101),
+    TFileAssocSpec.Make('.lumigroup', 'LumiStudio.ProjectGroup.1', SRes(@SFileTypeGroup), -102),
+    TFileAssocSpec.Make(ProgramFileExtension, 'LumiStudio.Program.1', SRes(@SFileTypeProgram), -103),
+    TFileAssocSpec.Make('.fpk', 'LumiStudio.Package.1', SRes(@SFileTypePackage), -104),
+    TFileAssocSpec.Make('.pas', 'LumiStudio.Unit.1', SRes(@SFileTypeUnit), -105),
+    TFileAssocSpec.Make('.form', 'LumiStudio.Form.1', SRes(@SFileTypeForm), -106)];
 end;
 
 end.

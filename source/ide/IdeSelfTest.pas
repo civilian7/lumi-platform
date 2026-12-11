@@ -3963,6 +3963,12 @@ begin
       BoolToStr(TrialRemoved, True)]));
     { the same through the open API: the types listed with their state; a type not among them refused (the
       registry not touched) }
+    { each type's icon in lumiStudio.exe: the resource its negative index names }
+    var IconsMissing := '';
+    for var Spec in AssociationSpecs do
+      if (Spec.IconIndex >= 0) or (FindResource(HInstance, PChar(NativeUInt(-Spec.IconIndex)), RT_GROUP_ICON) = 0) then
+        IconsMissing := IconsMissing + ' ' + Spec.Extension;
+    Check('options: file type icons', IconsMissing = '', 'missing:' + IconsMissing);
     var AssociationsAnswer := ExecuteCommand('options.fileAssociations');
     var UnknownTypeRefused := False;
     try

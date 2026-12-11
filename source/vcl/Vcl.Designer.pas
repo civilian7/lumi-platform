@@ -40,6 +40,8 @@ type
   TDesignSize = (dsWidthSmallest, dsWidthLargest, dsHeightSmallest, dsHeightLargest);
 
   TFormDesigner = class;
+  { the data links between non-visual components: none, always, or the ones of the query or table selected }
+  TLinkMode = (lmNone, lmAlways, lmSelected);
 
   { the first rows a data component returns, for a look at design time }
   TDataPreview = record
@@ -147,7 +149,7 @@ type
     FHandle: Integer;
     FGridVisible: Boolean;
     FMarkText: string;
-    FShowLinks: Boolean;
+    FLinkMode: TLinkMode;
     FBaseFolder: string;
     FSnapLines: Boolean;
     FLocked: Boolean;
@@ -174,7 +176,7 @@ type
     FExtra: TList;
     FExtraStarts: TArray<Single>;
     procedure SetMarkText(const AValue: string);
-    procedure SetShowLinks(AValue: Boolean);
+    procedure SetLinkMode(AValue: TLinkMode);
     procedure PaintLinks(ACanvas: TCanvas);
     procedure PaintLink(ACanvas: TCanvas; AFrom, ATo: TComponentTile; ADashed: Boolean);
     procedure SetShowNonVisual(AValue: Boolean);
@@ -295,7 +297,7 @@ type
     property MarkText: string read FMarkText write SetMarkText;
     { the data links between the non-visual components: database -> query -> data source, and a master's data source
       -> its detail query (dashed) }
-    property ShowLinks: Boolean read FShowLinks write SetShowLinks;
+    property LinkMode: TLinkMode read FLinkMode write SetLinkMode;
     property OnWheel: TDesignWheelEvent read FOnWheel write FOnWheel;
     { Delphi's designer menu: the right button picks what is under it (keeping a selection it is in) }
     property OnContextMenu: TDesignContextEvent read FOnContextMenu write FOnContextMenu;
@@ -367,7 +369,7 @@ begin
     FInherited.Add(Name);
   FTiles := TList.Create;
   FShowNonVisual := True;
-  FShowLinks := True;
+  FLinkMode := lmAlways;
   RefreshTiles;
 end;
 
@@ -387,7 +389,7 @@ begin
     FInherited.Add(Name);
   FTiles := TList.Create;
   FShowNonVisual := True;
-  FShowLinks := True;
+  FLinkMode := lmAlways;
   RefreshTiles;
 end;
 
@@ -454,15 +456,16 @@ end;
 
 function ObjectPropOf(AComponent: TComponent; const AName: string): TObject; forward;
 
-procedure TFormDesigner.SetShowLinks(AValue: Boolean);
+procedure TFormDesigner.SetLinkMode(AValue: TLinkMode);
 begin
-  if FShowLinks = AValue then
+  if FLinkMode = AValue then
     Exit;
-  FShowLinks := AValue;
+  FLinkMode := AValue;
   FForm.RequestPaint;
 end;
 
-{ one link, with the data's direction: from AFrom's edge to ATo's, an arrow head at ATo }
+{ one link, with the data's direction, an arrow head at ATo: a straight line when the two are in line, else a Bezier
+  curve leaving and entering sideways (the way the tiles are laid out: across, then down) }
 procedure TFormDesigner.PaintLink(ACanvas: TCanvas; AFrom, ATo: TComponentTile; ADashed: Boolean);
 begin
   var FromX := AFrom.Left + AFrom.Width / 2;
@@ -471,36 +474,83 @@ begin
   var ToY := ATo.Top + ATo.Height / 2;
   var Dx := ToX - FromX;
   var Dy := ToY - FromY;
-  var Distance := Sqrt(Dx * Dx + Dy * Dy);
-  if Distance < TileSize then
+  if Sqrt(Dx * Dx + Dy * Dy) < TileSize then
     Exit;
-  var Ux := Dx / Distance;
-  var Uy := Dy / Distance;
-  { from the tile's edge to the other's edge: the square's half side over the direction's larger part }
-  var Edge := TileSize / 2 / Max(Abs(Ux), Abs(Uy));
-  var StartX := FromX + Ux * Edge;
-  var StartY := FromY + Uy * Edge;
-  var EndX := ToX - Ux * Edge;
-  var EndY := ToY - Uy * Edge;
-  if ADashed then
+  var Half := TileSize / 2;
+  { the curve's four points: start and end on the tiles' edges, the controls out along the leaving direction }
+  var P0X, P0Y, P1X, P1Y, P2X, P2Y, P3X, P3Y: Single;
+  var Curved := (Abs(Dx) >= 2) and (Abs(Dy) >= 2);
+  if not Curved then
   begin
-    var Run := Sqrt(Sqr(EndX - StartX) + Sqr(EndY - StartY));
-    var At := 0.0;
-    while At < Run do
-    begin
-      var Stop := Min(At + 5, Run);
-      ACanvas.DrawLine(StartX + Ux * At, StartY + Uy * At, StartX + Ux * Stop, StartY + Uy * Stop, LinkColor, 1.5);
-      At := At + 9;
-    end;
+    var Dist := Sqrt(Dx * Dx + Dy * Dy);
+    var Ux := Dx / Dist;
+    var Uy := Dy / Dist;
+    P0X := FromX + Ux * Half;
+    P0Y := FromY + Uy * Half;
+    P3X := ToX - Ux * Half;
+    P3Y := ToY - Uy * Half;
+    P1X := P0X;
+    P1Y := P0Y;
+    P2X := P3X;
+    P2Y := P3Y;
+  end
+  else if Abs(Dx) >= Abs(Dy) then
+  begin
+    { across: out of the near side, into the near side }
+    var Sign := if Dx > 0 then 1 else -1;
+    P0X := FromX + Sign * Half;
+    P0Y := FromY;
+    P3X := ToX - Sign * Half;
+    P3Y := ToY;
+    P1X := P0X + (P3X - P0X) / 2;
+    P1Y := P0Y;
+    P2X := P3X - (P3X - P0X) / 2;
+    P2Y := P3Y;
   end
   else
-    ACanvas.DrawLine(StartX, StartY, EndX, EndY, LinkColor, 1.5);
+  begin
+    var Sign := if Dy > 0 then 1 else -1;
+    P0X := FromX;
+    P0Y := FromY + Sign * Half;
+    P3X := ToX;
+    P3Y := ToY - Sign * Half;
+    P1X := P0X;
+    P1Y := P0Y + (P3Y - P0Y) / 2;
+    P2X := P3X;
+    P2Y := P3Y - (P3Y - P0Y) / 2;
+  end;
+  { the curve as short strokes (every other one when dashed) }
+  const Steps = 28;
+  var PrevX := P0X;
+  var PrevY := P0Y;
+  for var Step := 1 to Steps do
+  begin
+    var T := Step / Steps;
+    var U := 1 - T;
+    var X := U * U * U * P0X + 3 * U * U * T * P1X + 3 * U * T * T * P2X + T * T * T * P3X;
+    var Y := U * U * U * P0Y + 3 * U * U * T * P1Y + 3 * U * T * T * P2Y + T * T * T * P3Y;
+    if not ADashed or (Step mod 2 = 1) then
+      ACanvas.DrawLine(PrevX, PrevY, X, Y, LinkColor, 1.5);
+    PrevX := X;
+    PrevY := Y;
+  end;
+  { the arrow head along the curve's last direction }
+  var Tx := P3X - P2X;
+  var Ty := P3Y - P2Y;
+  if (Tx = 0) and (Ty = 0) then
+  begin
+    Tx := P3X - P0X;
+    Ty := P3Y - P0Y;
+  end;
+  var TLen := Sqrt(Tx * Tx + Ty * Ty);
+  Tx := Tx / TLen;
+  Ty := Ty / TLen;
   for var Side in [-1, 1] do
   begin
     var Angle := Side * 0.44;
-    var Hx := -(Ux * Cos(Angle) - Uy * Sin(Angle)) * 8;
-    var Hy := -(Ux * Sin(Angle) + Uy * Cos(Angle)) * 8;
-    ACanvas.DrawLine(EndX, EndY, EndX + Hx, EndY + Hy, LinkColor, 1.5);
+    var Hx := -(Tx * Cos(Angle) - Ty * Sin(Angle)) * 8;
+    var Hy := -(Tx * Sin(Angle) + Ty * Cos(Angle)) * 8;
+    ACanvas.DrawLine(P3X, P3Y, P3X + Hx, P3Y + Hy, LinkColor, 1.5);
   end;
 end;
 
@@ -508,6 +558,16 @@ end;
   master's data source to its detail dataset (DataSource, dashed) }
 procedure TFormDesigner.PaintLinks(ACanvas: TCanvas);
 begin
+  { only the links of the query or table selected }
+  var Chosen: TComponent := nil;
+  if FLinkMode = lmSelected then
+  begin
+    if not (FSelected is TComponentTile) then
+      Exit;
+    Chosen := TComponentTile(FSelected).Component;
+    if (Chosen = nil) or (ObjectPropOf(Chosen, 'Database') = nil) and (GetPropInfo(Chosen, 'Database') = nil) then
+      Exit;
+  end;
   for var Index := 0 to FTiles.Count - 1 do
   begin
     var Tile := TComponentTile(FTiles[Index]);
@@ -516,15 +576,18 @@ begin
     var Base := ObjectPropOf(Tile.Component, 'Database');
     var BaseTile := if Base is TComponent then TileOf(TComponent(Base)) else nil;
     if Assigned(BaseTile) and BaseTile.Visible then
-      PaintLink(ACanvas, BaseTile, Tile, False);
+      if (Chosen = nil) or (Tile.Component = Chosen) or (BaseTile.Component = Chosen) then
+        PaintLink(ACanvas, BaseTile, Tile, False);
     var Fed := ObjectPropOf(Tile.Component, 'DataSet');
     var FedTile := if Fed is TComponent then TileOf(TComponent(Fed)) else nil;
     if Assigned(FedTile) and FedTile.Visible then
-      PaintLink(ACanvas, FedTile, Tile, False);
+      if (Chosen = nil) or (Tile.Component = Chosen) or (FedTile.Component = Chosen) then
+        PaintLink(ACanvas, FedTile, Tile, False);
     var Master := ObjectPropOf(Tile.Component, 'DataSource');
     var MasterTile := if Master is TComponent then TileOf(TComponent(Master)) else nil;
     if Assigned(MasterTile) and MasterTile.Visible then
-      PaintLink(ACanvas, MasterTile, Tile, True);
+      if (Chosen = nil) or (Tile.Component = Chosen) or (MasterTile.Component = Chosen) then
+        PaintLink(ACanvas, MasterTile, Tile, True);
   end;
 end;
 
@@ -2119,7 +2182,7 @@ begin
       Control.FormOrigin(Left, Top);
       ACanvas.FrameRect(Left - 1, Top - 1, Control.Width + 2, Control.Height + 2, InheritedColor);
     end;
-  if FShowLinks then
+  if FLinkMode <> lmNone then
     PaintLinks(ACanvas);
   { the non-visual components' names under their tiles (Delphi's captions) }
   for var Index := 0 to FTiles.Count - 1 do

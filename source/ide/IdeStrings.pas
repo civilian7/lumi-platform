@@ -177,7 +177,10 @@ resourcestring
   SGitMessage = '커밋 메시지';
   SGitCommitted = '커밋함: %s';
   SOptionsShowNonVisual = '비시각 컴포넌트 표시(&N)';
-  SOptionsShowLinks = '데이터 연결선 표시(&L)';
+  SOptionsLinkMode = '데이터 연결선(&L)';
+  SLinkModeNone = '안 그림';
+  SLinkModeAlways = '항상';
+  SLinkModeSelected = '쿼리/테이블 선택 시';
   SOptionsDesignStyleSheet = '디자인 스타일 시트(&D)';
   SOptionsEditor = '편집기';
   SOptionsEditorFont = '편집기 글꼴(&F)';
@@ -858,7 +861,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..822] of TResStringItem = (
+  IdeStringItems: array[0..825] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
     (Res: @SArrangeComponents; Name: 'SArrangeComponents'),
@@ -1022,7 +1025,10 @@ const
     (Res: @SGitMessage; Name: 'SGitMessage'),
     (Res: @SGitCommitted; Name: 'SGitCommitted'),
     (Res: @SOptionsShowNonVisual; Name: 'SOptionsShowNonVisual'),
-    (Res: @SOptionsShowLinks; Name: 'SOptionsShowLinks'),
+    (Res: @SOptionsLinkMode; Name: 'SOptionsLinkMode'),
+    (Res: @SLinkModeNone; Name: 'SLinkModeNone'),
+    (Res: @SLinkModeAlways; Name: 'SLinkModeAlways'),
+    (Res: @SLinkModeSelected; Name: 'SLinkModeSelected'),
     (Res: @SOptionsDesignStyleSheet; Name: 'SOptionsDesignStyleSheet'),
     (Res: @SOptionsEditor; Name: 'SOptionsEditor'),
     (Res: @SOptionsEditorFont; Name: 'SOptionsEditorFont'),

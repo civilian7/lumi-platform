@@ -3661,6 +3661,14 @@ begin
         (DatabaseAt.Y < QueryAt.Y) and (TableAt.Y > QueryAt.Y) and Assigned(Tiled) and (Round(Tiled.Left) = SourceAt.X) and
         (Round(Tiled.Top) = SourceAt.Y), Format('%s db %d,%d query %d,%d source %d,%d table %d,%d', [Arranged, DatabaseAt.X,
         DatabaseAt.Y, QueryAt.X, QueryAt.Y, SourceAt.X, SourceAt.Y, TableAt.X, TableAt.Y]));
+      { the links of the selected query only, the source off the line: a curve (out: links-curved.bmp) }
+      if Assigned(Tiled) then
+        Tiled.SetBounds(Tiled.Left + 40, Tiled.Top + 60, Tiled.Width, Tiled.Height);
+      ModuleDesign.Designer.LinkMode := lmSelected;
+      ModuleDesign.Designer.SelectComponent(ModuleDesign.Surface.FindComponent(QueryName));
+      Pump;
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'links-curved.bmp');
+      ModuleDesign.Designer.LinkMode := lmAlways;
       ModuleDesign.Designer.SelectComponent(ModuleDesign.Surface.FindComponent(SourceName));
       ModuleDesign.Designer.DeleteSelected;
       ModuleDesign.Designer.SelectComponent(ModuleDesign.Surface.FindComponent(BaseName));

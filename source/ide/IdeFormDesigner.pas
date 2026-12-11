@@ -159,6 +159,8 @@ type
     procedure ScheduleActions;
     procedure BuildActions(ADesign: TDesign);
     procedure AddCommandButton(ADesign: TDesign; const ACommandId, AIcon: string);
+    { the data link mode chosen from the bar: the option, kept, applied to the open designs }
+    function LinkModeAction(AMode: Integer): TProc;
     procedure AddVerbButtons(ADesign: TDesign; AComponent: TComponent);
     procedure FindInDesign(ADesign: TDesign; AStep: Integer);
     function DesignOfFind(AEdit: TObject): TDesign;
@@ -1394,7 +1396,7 @@ begin
   Result.Designer.GridVisible := Shell.Options.ShowGrid;
   Result.Designer.SnapLines := Shell.Options.SnapLines;
   Result.Designer.ShowNonVisual := Shell.Options.ShowNonVisual;
-  Result.Designer.ShowLinks := Shell.Options.ShowLinks;
+  Result.Designer.LinkMode := TLinkMode(Shell.Options.LinkMode);
   Result.Surface.Designer := Result.Designer;
   Result.Surface.Visible := True;
   Shell.Tabs.ActivePage := Page;
@@ -1578,6 +1580,16 @@ begin
   Button.Enabled := Command.IsAvailable;
 end;
 
+function TIdeFormDesigner.LinkModeAction(AMode: Integer): TProc;
+begin
+  Result := procedure
+    begin
+      Shell.Options.LinkMode := AMode;
+      Shell.Settings.SaveOptions;
+      Shell.Settings.ApplyOptions;
+    end;
+end;
+
 { the component editor's verbs and the plugins' for it, as its context menu has them }
 procedure TIdeFormDesigner.AddVerbButtons(ADesign: TDesign; AComponent: TComponent);
 begin
@@ -1687,7 +1699,20 @@ begin
   begin
     { a data module's components in order: each dataset with its data source }
     if ADesign.IsDataModule then
-      AddCommandButton(ADesign, 'designer.arrangeModule', 'grid')
+    begin
+      AddCommandButton(ADesign, 'designer.arrangeModule', 'grid');
+      { the data links: none, always, the selected query's or table's - the option, kept }
+      var LinksDrop := ADesign.Actions.AddDropdown('');
+      LinksDrop.IconName := 'link';
+      LinksDrop.Hint := PlainCaption(SRes(@SOptionsLinkMode)).TrimRight(['.']);
+      LinksDrop.ShowSubItemMarks := True;
+      var LinkNames := [SRes(@SLinkModeNone), SRes(@SLinkModeAlways), SRes(@SLinkModeSelected)];
+      for var Mode := 0 to 2 do
+      begin
+        var Sub := LinksDrop.SubItems.Add(LinkNames[Mode], LinkModeAction(Mode));
+        Sub.Checked := Shell.Options.LinkMode = Mode;
+      end;
+    end
     else
       AddCommandButton(ADesign, 'edit.tabOrder', 'list-ordered');
     AddCommandButton(ADesign, 'edit.creationOrder', 'sequence');

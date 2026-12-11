@@ -92,7 +92,7 @@ uses
   Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Manual, Vcl.Inspector.Rtti, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Insight.Syntax, Insight.Inspections,
   System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
   Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeToolPalette, IdeMenus, IdeTypes, IdeRun,
-  IdeOptions, LumiProjectFile;
+  IdeOptions, LumiProjectFile, Vcl.Designer;
 {$ENDREGION}
 
 function TabSideOf(const AName: string): TTabPosition;
@@ -1120,7 +1120,7 @@ begin
     Open.Designer.GridVisible := Shell.Options.ShowGrid;
     Open.Designer.SnapLines := Shell.Options.SnapLines;
     Open.Designer.ShowNonVisual := Shell.Options.ShowNonVisual;
-    Open.Designer.ShowLinks := Shell.Options.ShowLinks;
+    Open.Designer.LinkMode := TLinkMode(Shell.Options.LinkMode);
     Shell.FormDesigner.ApplyDesignStyles(Open);
     Open.Surface.Invalidate;
   end;
@@ -1238,11 +1238,17 @@ begin
     NonVisualBox.Caption := SRes(@SOptionsShowNonVisual);
     NonVisualBox.Checked := Shell.Options.ShowNonVisual;
     NonVisualBox.SetBounds(16, 134, 300, 24);
-    var LinksBox := TCheckBox.Create(Dialog);
+    var LinksLabel := TLabel.Create(Dialog);
+    LinksLabel.Parent := Holder.Pages[0];
+    LinksLabel.Caption := SRes(@SOptionsLinkMode);
+    LinksLabel.SetBounds(330, 138, 100, 20);
+    var LinksBox := TComboBox.Create(Dialog);
     LinksBox.Parent := Holder.Pages[0];
-    LinksBox.Caption := SRes(@SOptionsShowLinks);
-    LinksBox.Checked := Shell.Options.ShowLinks;
-    LinksBox.SetBounds(330, 134, 240, 24);
+    LinksBox.Items.Add(SRes(@SLinkModeNone));
+    LinksBox.Items.Add(SRes(@SLinkModeAlways));
+    LinksBox.Items.Add(SRes(@SLinkModeSelected));
+    LinksBox.ItemIndex := Shell.Options.LinkMode;
+    LinksBox.SetBounds(434, 134, 190, 28);
     var DesignFirstBox := TCheckBox.Create(Dialog);
     DesignFirstBox.Parent := Holder.Pages[0];
     DesignFirstBox.Caption := SRes(@SOptionsDesignTabFirst);
@@ -1940,7 +1946,7 @@ begin
     Shell.Options.ShowGrid := ShowGrid.Checked;
     Shell.Options.SnapLines := Snap.Checked;
     Shell.Options.ShowNonVisual := NonVisualBox.Checked;
-    Shell.Options.ShowLinks := LinksBox.Checked;
+    Shell.Options.LinkMode := Max(LinksBox.ItemIndex, 0);
     if Shell.Options.DesignTabFirst <> DesignFirstBox.Checked then
     begin
       Shell.Options.DesignTabFirst := DesignFirstBox.Checked;

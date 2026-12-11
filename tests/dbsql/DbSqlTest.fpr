@@ -147,6 +147,67 @@ begin
   end;
 end;
 
+{ the data flow of a data module: Database -> Query -> DataSource -> detail Query -> its DataSource; moving the
+  master's row makes the detail again with that row's field in its parameter }
+procedure CheckFlow(const AFile: string);
+begin
+  var LDatabase := TDatabase.Create(nil);
+  var LMaster := TQuery.Create(nil);
+  var LSource := TDataSource.Create(nil);
+  var LDetail := TQuery.Create(nil);
+  var LDetailSource := TDataSource.Create(nil);
+  try
+    LDatabase.Driver := dbSQLite;
+    LDatabase.DatabaseName := AFile;
+    LDatabase.Connected := True;
+    var LExec := TQuery.Create(nil);
+    try
+      LExec.Database := LDatabase;
+      LExec.SQL.Text := 'CREATE TABLE Dept (Id INTEGER PRIMARY KEY, Name TEXT)';
+      LExec.ExecSQL;
+      LExec.SQL.Text := 'CREATE TABLE Emp (Id INTEGER PRIMARY KEY, DeptId INTEGER, Name TEXT)';
+      LExec.ExecSQL;
+      LExec.SQL.Text := 'INSERT INTO Dept VALUES (1, ''Sales''), (2, ''Dev''), (3, ''Empty'')';
+      LExec.ExecSQL;
+      LExec.SQL.Text := 'INSERT INTO Emp VALUES (1, 1, ''A''), (2, 1, ''B''), (3, 2, ''C'')';
+      LExec.ExecSQL;
+    finally
+      LExec.Free;
+    end;
+
+    LMaster.Database := LDatabase;
+    LMaster.SQL.Text := 'SELECT Id, Name FROM Dept ORDER BY Id';
+    LSource.DataSet := LMaster;
+    LDetail.Database := LDatabase;
+    LDetail.SQL.Text := 'SELECT Name FROM Emp WHERE DeptId = :Id ORDER BY Id';
+    LDetail.DataSource := LSource;
+    LDetailSource.DataSet := LDetail;
+
+    LMaster.Open;
+    LDetail.Open;
+    Check(LSource.DataSet = LMaster, 'flow: the data source gives its query');
+    Check(LDetail.Active and (LDetail.RecordCount = 2) and (LDetail.FieldByName('Name').AsString = 'A'),
+      'flow: the detail follows the first master row');
+    LMaster.Next;
+    Check(LDetail.Active and (LDetail.RecordCount = 1) and (LDetail.FieldByName('Name').AsString = 'C'),
+      'flow: the master moved, the detail is made again for that row');
+    LMaster.Next;
+    Check(LDetail.Active and (LDetail.RecordCount = 0), 'flow: a master row without details gives an empty detail');
+    LMaster.First;
+    Check(LDetail.RecordCount = 2, 'flow: back to the first row, the detail again');
+    Check(LDetailSource.DataSet.Active, 'flow: the detail query''s own data source is active');
+    LDetail.Close;
+    LMaster.Close;
+    LDatabase.Connected := False;
+  finally
+    LDetailSource.Free;
+    LDetail.Free;
+    LSource.Free;
+    LMaster.Free;
+    LDatabase.Free;
+  end;
+end;
+
 begin
   try
     CheckUri;
@@ -156,6 +217,11 @@ begin
       TFile.Delete(LFile);
 
     CheckSQLite(LFile);
+
+    var LFlowFile := TPath.Combine(TPath.GetDirectoryName(ParamStr(0)), 'dbsqlflow.db');
+    if TFile.Exists(LFlowFile) then
+      TFile.Delete(LFlowFile);
+    CheckFlow(LFlowFile);
   except
     on E: Exception do
     begin

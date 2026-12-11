@@ -35,4 +35,25 @@ form SampleForm: TSampleForm {
     ]
     Data = file("Sample.Grid.Data.bin")
   }
+  MainMenu1: TMenuBar {
+    Align = alTop
+    Items = [
+      {
+        Caption = "&File"
+        Name = "FileItem"
+        Items = [
+          {
+            Caption = "&Open"
+            Shortcut = "Ctrl+O"
+            OnClick = OpenClick
+            Name = "OpenItem"
+          }
+          {
+            Caption = "-"
+            Name = "LineItem"
+          }
+        ]
+      }
+    ]
+  }
 }

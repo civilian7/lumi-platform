@@ -54,4 +54,20 @@ object SampleForm: TSampleForm
     Data = {
       0A0B0C}
   end
+  object MainMenu1: TMainMenu
+    Left = 32
+    Top = 8
+    object FileItem: TMenuItem
+      Caption = '&File'
+      object OpenItem: TMenuItem
+        Caption = '&Open'
+        ShortCut = 16463
+        ImageIndex = 2
+        OnClick = OpenClick
+      end
+      object LineItem: TMenuItem
+        Caption = '-'
+      end
+    end
+  end
 end

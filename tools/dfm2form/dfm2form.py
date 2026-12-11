@@ -15,6 +15,9 @@ One direction only (dfm -> form). What it does to each file:
     referenced as file("..."), events and references as names
   - object -> Name: Type { }, inherited -> inherited Name { }, inline -> Name: Type { }
   - Font.* is kept and reported: a candidate for the form's style sheet
+  - menus take the platform's shape: a TMenuItem tree becomes Items = [ { .. } ] of its TPopupMenu, or of a
+    TMenuBar in place of a TMainMenu; an item's component name stays as its Name (the unit's fields for the
+    items go: reported)
 
 The report (--report) lists per file what was dropped, extracted and what a
 person should look at. Exit code 1 when a file could not be read.
@@ -132,6 +135,30 @@ class Lexer:
             else:
                 break
         return ''.join(parts)
+
+
+# Delphi's TShortCut: a virtual key in the low byte, Shift $2000, Ctrl $4000, Alt $8000
+KEY_NAMES = {8: 'BkSp', 9: 'Tab', 13: 'Enter', 27: 'Esc', 32: 'Space', 33: 'PgUp', 34: 'PgDn', 35: 'End', 36: 'Home',
+             37: 'Left', 38: 'Up', 39: 'Right', 40: 'Down', 45: 'Ins', 46: 'Del', 106: 'Num *', 107: 'Num +',
+             109: 'Num -', 111: 'Num /', 187: '+', 188: ',', 189: '-', 190: '.', 191: '/'}
+# a TMenuItem's properties the platform's menu item has by the same name
+ITEM_PROPS = {'Action', 'Caption', 'Checked', 'Default', 'Enabled', 'GroupIndex', 'Hint', 'RadioItem', 'Tag',
+              'Visible', 'OnClick'}
+
+
+def shortcut_text(code):
+    key = code & 0xFF
+    name = KEY_NAMES.get(key, '')
+    if 48 <= key <= 57 or 65 <= key <= 90:
+        name = chr(key)
+    elif 112 <= key <= 135:
+        name = f'F{key - 111}'
+    elif 96 <= key <= 105:
+        name = f'Num {key - 96}'
+    if not name:
+        return ''
+    return ('Shift+' if code & 0x2000 else '') + ('Ctrl+' if code & 0x4000 else '') + \
+        ('Alt+' if code & 0x8000 else '') + name
 
 
 SIGNATURES = [(b'\x89PNG\r\n\x1a\n', 'png'), (b'BM', 'bmp'), (b'\xff\xd8\xff', 'jpg'), (b'GIF8', 'gif'),
@@ -336,6 +363,54 @@ class Converter:
             return f'file("{name}")'
         return str(data)
 
+    # ---- menus ----
+
+    def menu_item(self, item):
+        """A TMenuItem and what is under it as the platform's item: its properties and Items."""
+        props = []
+        for prop, value in item.props:
+            if prop in ITEM_PROPS:
+                props.append((prop, value))
+            elif prop == 'ShortCut' and value[0] == 'number':
+                text = shortcut_text(int(value[1]))
+                if text:
+                    props.append(('Shortcut', ('text', text)))
+                elif int(value[1]):
+                    self.notes['review'].append(f'{item.name}.ShortCut = {value[1]}: a key with no name, dropped')
+            else:
+                self.notes['review'].append(f'{item.name}.{prop}: the menu item has no such property, dropped')
+        if item.name:
+            props.append(('Name', ('text', item.name)))
+            self.notes['review'].append(f'{item.name}: now an item of its menu - remove its field from the unit')
+        children = [self.menu_item(child) for child in item.children if child.type_name == 'TMenuItem']
+        if children:
+            props.append(('Items', ('collection', children)))
+        return props
+
+    def convert_menus(self, node, is_root=False):
+        """TPopupMenu and TMainMenu with their TMenuItem components as the platform's menus."""
+        if node.type_name in ('TPopupMenu', 'TMainMenu') and not is_root:
+            items = [self.menu_item(child) for child in node.children if child.type_name == 'TMenuItem']
+            node.children = [child for child in node.children if child.type_name != 'TMenuItem']
+            kept = []
+            for prop, value in node.props:
+                if prop == 'OnPopup' or (node.type_name == 'TPopupMenu' and prop in ('Left', 'Top')):
+                    kept.append((prop, value))
+                elif prop in ('Left', 'Top'):
+                    self.notes['dropped'] += 1
+                else:
+                    self.notes['review'].append(f'{node.name}.{prop}: the menu has no such property, dropped')
+            if items:
+                kept.append(('Items', ('collection', items)))
+            if node.type_name == 'TMainMenu':
+                # a menu bar is a control on the form, not a component the form names in Menu
+                node.type_name = 'TMenuBar'
+                kept.insert(0, ('Align', ('name', 'alTop')))
+                self.notes['review'].append(f'{node.name}: a TMenuBar now - the unit\'s field is a TMenuBar')
+            node.props = kept
+        for child in node.children:
+            self.convert_menus(child)
+
     def form_props(self, node_props):
         """The root's size and place as the platform's forms name them: Width and Height are the client area
         (Delphi's ClientWidth, ClientHeight - they win over Delphi's outer Width, Height), StartPosition is
@@ -377,6 +452,9 @@ class Converter:
             props = dict(source)
         for prop, value in source:
             if prop in DROPPED or prop.startswith('Explicit'):
+                self.notes['dropped'] += 1
+                continue
+            if is_root and prop == 'Menu':
                 self.notes['dropped'] += 1
                 continue
             if prop.startswith('Font.'):
@@ -429,6 +507,7 @@ class Converter:
 
     def convert(self, text):
         root = self.parse(text)
+        self.convert_menus(root, is_root=True)
         out = ['format 1', '']
         if root.kind == 'inherited':
             self.notes['review'].append('an inherited form: name its base with "extends"')

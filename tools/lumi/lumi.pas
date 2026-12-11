@@ -81,6 +81,8 @@ var
   { --progress: the program's compile tells each unit and its result as it goes ("progress: " lines on
     stdout, before the report) - an IDE's Compiling window reads them }
   ProgressMode: Boolean;
+  { lumi lib is compiling the platform's own units (Compile adds their line tables) }
+  BuildingLib: Boolean;
   { --debug: line information for this build whatever .lumiproj says (the IDE's debugger needs it) }
   DebugBuild: Boolean;
   { set while the program itself compiles (not the library) }
@@ -760,6 +762,13 @@ begin
     begin
       Args.Add('-Fu' + P);
       Args.Add('-Fi' + P);
+    end;
+    { every unit of the platform with its line table: a stack through it has file, line and routine, not an address.
+      Line tables only - full DWARF does not link a package holding a threadvar (docs\compiler-backlog.md) }
+    if BuildingLib then
+    begin
+      Args.Add('-gw3');
+      Args.Add('-goDWARFLINETABLESONLY');
     end;
     if AUsePackages then
     begin
@@ -1709,6 +1718,7 @@ var
   Index: TStringList;
   Win32Units: TStringList;
 begin
+  BuildingLib := True;
   { Delphi's layout: source\rtl (the Windows bindings in rtl\win32), vcl, system, net, data, ToolsAPI }
   UIDir := PlatformDir + 'source\vcl';
   Win32Dir := PlatformDir + 'source\rtl\win32';
@@ -2772,7 +2782,6 @@ function PrepareResourcesScript(AGenerated: TStringList): Boolean; forward;
 function PrepareResources(const APaths: array of string; AProgram: Boolean): Boolean;
 begin
   Result := True;
-  DeleteFile(DcuDir + 'LumiResources.pas');
   var Generated := TStringList.Create;
   try
     if AProgram then
@@ -2868,7 +2877,11 @@ begin
     end;
     if (Project.Types['resources'] <> jdtArray) or (Project.A['resources'].Count = 0) then
       if Generated.Count = 0 then
+      begin
+        { none any more: an earlier build's unit goes }
+        DeleteFile(DcuDir + 'LumiResources.pas');
         Exit;
+      end;
     Result := PrepareResourcesScript(Generated);
   finally
     Generated.Free;
@@ -2925,7 +2938,16 @@ begin
       'interface' + LineEnding + LineEnding + 'implementation' + LineEnding + LineEnding + '{$R resources.res}' + LineEnding + LineEnding +
       'end.' + LineEnding;
     UnitText.WriteBOM := False;
-    UnitText.SaveToFile(DcuDir + 'LumiResources.pas', TEncoding.UTF8);
+    { unchanged: not written, the unit not compiled again (the linker reads resources.res itself) }
+    var Existing := '';
+    if FileExists(DcuDir + 'LumiResources.pas') then
+    begin
+      var Before := autofree TStringList.Create;
+      Before.LoadFromFile(DcuDir + 'LumiResources.pas', TEncoding.UTF8);
+      Existing := Before.Text;
+    end;
+    if Existing <> UnitText.Text then
+      UnitText.SaveToFile(DcuDir + 'LumiResources.pas', TEncoding.UTF8);
   finally
     UnitText.Free;
   end;

@@ -124,6 +124,7 @@ contains
   System.Crypt.SecretBox,
   System.Crypt,
   System.JsonHelpers,
+  System.GeoJson,
   System.IOUtilsExt,
   System.Random,
   System.RegExExt,

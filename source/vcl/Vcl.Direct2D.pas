@@ -8438,6 +8438,68 @@ begin
   DrawSvg(TEncoding.UTF8.GetString(LBytes), AX, AY, ASize, AAlpha);
 end;
 
+{ An SVG without its <!DOCTYPE>: Direct2D's XML reader refuses a document type declaration (Illustrator's files
+  carry one, with <!ENTITY> declarations their namespaces use) and the whole document with it. The internal
+  subset's general entities (<!ENTITY name "value">) are put in place of their references (&name;).
+  And its links (<a>) and <switch> as groups, without the <foreignObject>s: Direct2D draws none of these nor
+  anything inside one (Illustrator puts every shape in a <switch> after a <foreignObject>, some in <a>). }
+function SvgWithoutDoctype(const AXml: string): string;
+begin
+  Result := AXml.Replace('<a ', '<g ').Replace('<a>', '<g>').Replace('</a>', '</g>')
+    .Replace('<switch ', '<g ').Replace('<switch>', '<g>').Replace('</switch>', '</g>');
+  var ForeignAt := Result.IndexOf('<foreignObject');
+  while ForeignAt >= 0 do
+  begin
+    var ForeignEnd := Result.IndexOf('</foreignObject>', ForeignAt);
+    if ForeignEnd < 0 then
+      Break;
+    Result := Result.Remove(ForeignAt, ForeignEnd + Length('</foreignObject>') - ForeignAt);
+    ForeignAt := Result.IndexOf('<foreignObject', ForeignAt);
+  end;
+  var DoctypeAt := Result.IndexOf('<!DOCTYPE');
+  if DoctypeAt < 0 then
+    Exit;
+
+  var SubsetAt := Result.IndexOf('[', DoctypeAt);
+  var CloseAt := Result.IndexOf('>', DoctypeAt);
+  var Entities := TStringList.Create;
+  try
+    if (SubsetAt >= 0) and (SubsetAt < CloseAt) then
+    begin
+      var SubsetEnd := Result.IndexOf(']', SubsetAt);
+      if SubsetEnd < 0 then
+        Exit;
+      var Subset := Result.Substring(SubsetAt + 1, SubsetEnd - SubsetAt - 1);
+      CloseAt := Result.IndexOf('>', SubsetEnd);
+
+      var EntityAt := Subset.IndexOf('<!ENTITY');
+      while EntityAt >= 0 do
+      begin
+        var EntityEnd := Subset.IndexOf('>', EntityAt);
+        if EntityEnd < 0 then
+          Break;
+        var Parts := Subset.Substring(EntityAt + Length('<!ENTITY'), EntityEnd - EntityAt - Length('<!ENTITY')).Trim;
+        var Space := Parts.IndexOfAny([' ', #9, #13, #10]);
+        if Space > 0 then
+        begin
+          var Value := Parts.Substring(Space).Trim;
+          if (Value.Length >= 2) and CharInSet(Value[1], ['"', '''']) then
+            Entities.Values[Parts.Substring(0, Space)] := Value.Substring(1, Value.Length - 2);
+        end;
+        EntityAt := Subset.IndexOf('<!ENTITY', EntityEnd);
+      end;
+    end;
+    if CloseAt < 0 then
+      Exit;
+
+    Result := Result.Remove(DoctypeAt, CloseAt - DoctypeAt + 1);
+    for var I := 0 to Entities.Count - 1 do
+      Result := Result.Replace('&' + Entities.Names[I] + ';', Entities.ValueFromIndex[I]);
+  finally
+    Entities.Free;
+  end;
+end;
+
 function TD2DCanvas.CreateSvgDocumentFromXml(const ASvgXml: string;
   AWidth, AHeight: Single): IUnknown;
 var
@@ -8454,7 +8516,7 @@ begin
   if not Supports(FTarget, ID2D1DeviceContext5, LDC5) then
     Exit;
 
-  LBytes := TEncoding.UTF8.GetBytes(ASvgXml);
+  LBytes := TEncoding.UTF8.GetBytes(SvgWithoutDoctype(ASvgXml));
   LMem := TMemoryStream.Create;
   try
     LMem.WriteBuffer(LBytes[0], Length(LBytes));

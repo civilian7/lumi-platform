@@ -29,6 +29,7 @@ DESCRIPTIONS = {
     'vclwebview': ('웹 페이지 보기(Edge WebView2)', 'Web pages (Edge WebView2)'),
     'vclterminal': ('명령줄 터미널', 'The command-line terminal'),
     'vclscript': ('자바스크립트 실행(QuickJS)과 스크립트로 그리는 페인트 박스', 'JavaScript (QuickJS) and the paint box a script draws'),
+    'vclchart': ('차트와 벡터 지도', 'Charts and the vector map'),
     'vclx': ('도킹, 인스펙터, 보기, 대화상자 등 나머지 컴포넌트', 'Docking, the inspector, viewers, dialogs and the other components'),
     'designide': ('폼 디자이너', 'The form designer'),
     'idectrls': ('IDE 전용 컨트롤: 도구 팔레트, 폼 디자인 영역', 'The IDE\'s own controls: the tool palette, the form design area'),

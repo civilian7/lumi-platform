@@ -144,9 +144,12 @@ Const
 {$push}
 {$R-}
 {$Q-}
-       NaN = 0.0/0.0;
-       Infinity = 1.0/0.0;
-       NegInfinity = -1.0/0.0;
+       { Double, as Delphi's (Extended there, Double on Win64): this unit is built without platform.cfg's -CF64,
+         and 1.0/0.0 alone is the smallest real that holds it, Single - "var Min := Infinity" was a Single, and the
+         largest value compared against it was rounded (the chart's bubble sizes) }
+       NaN = Double(0.0/0.0);
+       Infinity = Double(1.0/0.0);
+       NegInfinity = Double(-1.0/0.0);
 {$pop}
 
 

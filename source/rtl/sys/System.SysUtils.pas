@@ -10504,7 +10504,11 @@ begin
     begin
       Result.Exponent := 0;
       Result.Negative := False;
-    end;
+    end
+  else if Result.Digits[0] = #0 then
+    { a value the decimals round away (1E-17 to 6 places): no digits, its exponent is a zero's - left at -16,
+      FormatFloat('0.######') wrote the optional places as zeros (0.000000 for 0, as Delphi writes) }
+    Result.Exponent := 0;
 end;
 
 

@@ -58,12 +58,14 @@ const
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
   { vcl, vclctrls: the components an application's forms are made of; vcleditor* the text editor by what it does
     (an application's too); vcllottie Lottie (lumithorvg.dll); vclwebview web pages (lumiwebview.dll); vclterminal the terminal (lumishell.dll); vclmermaid
-    diagrams (lumimermaid.dll); vclscript JavaScript (lumiquickjs.dll); vclx docking, the inspector, viewers (an
+    diagrams (lumimermaid.dll); vclscript JavaScript (lumiquickjs.dll); vclchart charts (no JavaScript: ECharts'
+    custom series and functionPlot are not drawn); vclx docking, the inspector, viewers (an
     application's too); designide the form designer (a design host's, an application's with a designer);
     dbsql the database components (TDatabase, TQuery, TTable over the drivers' native libraries); compress the codecs
     and archives (lumicompress.dll) }
-  PlatformPackages: array[0..23] of string = ('rtlwin', 'rtl', 'dbrtl', 'dbsql', 'compress', 'net', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
-    'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'vclwebview', 'vclterminal', 'vclmermaid', 'vclscript', 'vclx', 'designide', 'testing');
+  PlatformPackages: array[0..24] of string = ('rtlwin', 'rtl', 'dbrtl', 'dbsql', 'compress', 'net', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
+    'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'vclwebview', 'vclterminal', 'vclmermaid', 'vclscript', 'vclchart', 'vclx', 'designide',
+    'testing');
 
 var
   PackageSuffix: string;
@@ -423,6 +425,32 @@ begin
   end;
 end;
 
+{ The memory manager base.cfg pins (--pinned-unit), compiled once into lib\win64\base: the compiler takes a pinned
+  unit's ppu from the unit paths when its .pin says it was made from the pinned source - without it every program's
+  unit folder got its own mormot.core.fpcx64mm.ppu/.o/.pin and libimp...a. An empty program compiles it there. }
+function BuildMemoryManager(const ABaseDir: string): Boolean;
+begin
+  var WorkDir := LibDir + 'mm\';
+  ForceDirectories(WorkDir);
+  var Source := TStringList.Create;
+  try
+    Source.Add('program lumimm;');
+    Source.Add('begin');
+    Source.Add('end.');
+    Source.SaveToFile(WorkDir + 'lumimm.pas');
+  finally
+    Source.Free;
+  end;
+
+  var Output: string;
+  Result := RunTool(Compiler, ['-n', '@' + BaseCfg, '-FU' + ABaseDir, '-FE' + WorkDir, '-vq', WorkDir + 'lumimm.pas'],
+    WorkDir, Output) = 0;
+  if not Result then
+    for var Line in Output.Split([#10]) do
+      if (Pos('Error:', Line) > 0) or (Pos('Fatal:', Line) > 0) then
+        AddDiag(WorkDir + 'lumimm.pas', 0, 0, 'error', 'LUMI0002', Trim(Line));
+end;
+
 { System-level units from the toolchain into lib\win64\base, then the platform's RTL units (source\rtl\units.txt,
   in the folders of paths.txt) in one compiler run, with the options their sources were written for (rtl.cfg) }
 function BuildRtl: Boolean;
@@ -510,6 +538,9 @@ begin
       for var Line in Output.Split([#10]) do
         if (Pos('Error:', Line) > 0) or (Pos('Fatal:', Line) > 0) then
           AddDiag(LibDir + 'rtl\rtl_all.pas', 0, 0, 'error', 'LUMI0002', Trim(Line));
+    { after the RTL: base.cfg's programs use units of it (fpwinmonitor) }
+    if Result then
+      Result := BuildMemoryManager(BaseDir);
   finally
     Units.Free;
     Paths.Free;
@@ -1583,6 +1614,7 @@ begin
     PackageUnits(PlatformDir + 'source\vcl\vcldb.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.fpk') +
     PackageUnits(PlatformDir + 'source\vcl\vclwebview.fpk') + PackageUnits(PlatformDir + 'source\vcl\vclterminal.fpk') +
     PackageUnits(PlatformDir + 'source\vcl\vclmermaid.fpk') + PackageUnits(PlatformDir + 'source\vcl\vclscript.fpk') +
+    PackageUnits(PlatformDir + 'source\vcl\vclchart.fpk') +
     PackageUnits(PlatformDir + 'source\vcl\vclx.fpk') + PackageUnits(PlatformDir + 'source\vcl\designide.fpk') + EditorUnits;
   var Driver := LibDir + 'controls_all.pas';
   with TStringList.Create do
@@ -1640,6 +1672,11 @@ begin
   if Result then
     Result := Compile(PlatformDir + 'source\vcl\vclscript.fpk', ['-WB156000000'] + Profile, LibDir, LibDir, Paths,
       False);
+  { the chart (no native library), and its JavaScript series on vclscript: only an application that draws charts
+    requires them }
+  if Result then
+    Result := Compile(PlatformDir + 'source\vcl\vclchart.fpk', ['-WB160000000'] + Profile, LibDir, LibDir, Paths,
+      False);
   { the rest of the components (docking, the inspector, viewers, dialogs ...): the IDE's and an application's }
   if Result then
     Result := Compile(PlatformDir + 'source\vcl\vclx.fpk', ['-WB150000000'] + Profile, LibDir, LibDir, Paths, False);
@@ -1676,7 +1713,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, dbsql, compress, net, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclwebview, vclterminal, vclmermaid, vclscript, vclx, designide, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, dbsql, compress, net, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclwebview, vclterminal, vclmermaid, vclscript, vclchart, vclx, designide, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then
@@ -1835,6 +1872,7 @@ begin
       PackageUnits(PlatformDir + 'source\vcl\vclctrls.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vclwebview.fpk') + PackageUnits(PlatformDir + 'source\vcl\vclterminal.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vclmermaid.fpk') + PackageUnits(PlatformDir + 'source\vcl\vclscript.fpk') +
+      PackageUnits(PlatformDir + 'source\vcl\vclchart.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditor.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorcode.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditordiff.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorsql.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditormd.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditordb.fpk') +

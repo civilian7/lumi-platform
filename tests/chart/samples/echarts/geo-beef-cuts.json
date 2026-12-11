@@ -1,0 +1,12 @@
+{
+  "title": {
+    "text": "Geo Beef Cuts",
+    "left": "center"
+  },
+  "geosvg": "beef",
+  "series": [
+    {
+      "type": "map"
+    }
+  ]
+}

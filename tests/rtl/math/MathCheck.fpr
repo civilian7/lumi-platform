@@ -141,6 +141,17 @@ begin
     '1.4142135623730951 5.046075693818766 +Inf 0 +Inf');
   Check('bit tests', BoolToStr(IsNan(NaN), True) + BoolToStr(IsInfinite(NegInfinity), True) + BoolToStr(IsNan(Infinity), True) +
     BoolToStr(SameValue(0.1 + 0.2, 0.3), True) + BoolToStr(SameValue(1.0, 1.0001), True) + BoolToStr(IsZero(1E-13), True), 'TrueTrueFalseTrueFalseTrue');
+  { Delphi's Double (Extended there): a Single kept "var Max := NegInfinity" from holding 1154605773 (the chart's
+    bubble sizes, 2026-12-11) }
+  var LInfinity := Infinity;
+  var LLargest := NegInfinity;
+  LLargest := Max(LLargest, 1154605773.0);
+  Check('infinity is a Double', IntToStr(SizeOf(LInfinity)) + ' ' + IntToStr(SizeOf(NaN)) + ' ' + FloatToStr(LLargest),
+    '8 8 1154605773');
+  { a value its decimals round away is a zero: the optional places go (was 0.000000) }
+  Check('FormatFloat rounds to zero', FormatFloat('0.######', 1E-17, TFormatSettings.Invariant) + ' ' +
+    FormatFloat('0.##', 0.004, TFormatSettings.Invariant) + ' ' + FormatFloat('0.00', 1E-9, TFormatSettings.Invariant) + ' ' +
+    FormatFloat('0.######', 0.0000004, TFormatSettings.Invariant), '0 0 0.00 0');
 
   { finance: Excel's documented examples }
   Check('SLN SYD', Money(SLNDepreciation(30000, 7500, 10)) + ' ' + Money(SYDDepreciation(30000, 7500, 10, 1)) + ' ' + Money(SYDDepreciation(30000, 7500, 10, 10)), '2250.00 4090.91 409.09');

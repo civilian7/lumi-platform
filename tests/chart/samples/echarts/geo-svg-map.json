@@ -1,0 +1,12 @@
+{
+  "title": {
+    "text": "Geo Svg Map",
+    "left": "center"
+  },
+  "geosvg": "sicily",
+  "series": [
+    {
+      "type": "map"
+    }
+  ]
+}

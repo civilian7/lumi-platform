@@ -1,0 +1,426 @@
+format 1
+
+form CPChartEditorForm: TChartEditorForm {
+  Caption = "Chart Editor"
+  ClientHeight = 470
+  ClientWidth = 540
+  Position = poScreenCenter
+  OnCreate = FormCreate
+  pgcMain: TPageControl {
+    Align = alClient
+    tsChart: TPageTabSheet {
+      Caption = "tsChart"
+      gbBg: TGroupBox {
+        Bounds = (12, 12, 508, 96)
+        Caption = "gbBg"
+        lblPaper: TLabel {
+          Bounds = (20, 30, 30, 15)
+          Caption = "lblPaper"
+        }
+        lblPlot: TLabel {
+          Bounds = (20, 62, 24, 15)
+          Caption = "lblPlot"
+        }
+        pnlPaper: TColorButton {
+          Bounds = (130, 24, 70, 24)
+        }
+        pnlPlot: TColorButton {
+          Bounds = (130, 56, 70, 24)
+        }
+      }
+      chkShowAxes: TCheckBox {
+        Bounds = (16, 122, 200, 17)
+        Caption = "chkShowAxes"
+      }
+      chkShowLegend: TCheckBox {
+        Bounds = (16, 146, 200, 17)
+        Caption = "chkShowLegend"
+      }
+      gbMargin: TGroupBox {
+        Bounds = (12, 176, 508, 110)
+        Caption = "gbMargin"
+        lblML: TLabel {
+          Bounds = (20, 60, 12, 15)
+          Caption = "L"
+        }
+        lblMT: TLabel {
+          Bounds = (130, 60, 12, 15)
+          Caption = "T"
+        }
+        lblMR: TLabel {
+          Bounds = (240, 60, 12, 15)
+          Caption = "R"
+        }
+        lblMB: TLabel {
+          Bounds = (350, 60, 12, 15)
+          Caption = "B"
+        }
+        chkAutoMargin: TCheckBox {
+          Bounds = (16, 26, 200, 17)
+          Caption = "chkAutoMargin"
+          OnClick = chkAutoMarginClick
+        }
+        edtMLeft: TEdit {
+          Bounds = (44, 56, 60, 23)
+          Text = "0"
+        }
+        edtMTop: TEdit {
+          Bounds = (154, 56, 60, 23)
+          Text = "0"
+        }
+        edtMRight: TEdit {
+          Bounds = (264, 56, 60, 23)
+          Text = "0"
+        }
+        edtMBottom: TEdit {
+          Bounds = (374, 56, 60, 23)
+          Text = "0"
+        }
+      }
+    }
+    tsAxes: TPageTabSheet {
+      Caption = "tsAxes"
+      ImageIndex = 1
+      lblAxisSel: TLabel {
+        Bounds = (14, 14, 40, 15)
+        Caption = "lblAxisSel"
+      }
+      cbxAxisSel: TComboBox {
+        Bounds = (90, 10, 140, 23)
+        Style = cbsDropDownList
+        OnChange = cbxAxisSelChange
+      }
+      gbRange: TGroupBox {
+        Bounds = (12, 42, 250, 108)
+        Caption = "gbRange"
+        lblAxType: TLabel {
+          Bounds = (16, 30, 28, 15)
+          Caption = "lblAxType"
+        }
+        lblAxMin: TLabel {
+          Bounds = (16, 84, 30, 15)
+          Caption = "lblAxMin"
+        }
+        lblAxMax: TLabel {
+          Bounds = (130, 84, 32, 15)
+          Caption = "lblAxMax"
+        }
+        cbxAxType: TComboBox {
+          Bounds = (70, 26, 160, 23)
+          Style = cbsDropDownList
+        }
+        chkAxAuto: TCheckBox {
+          Bounds = (16, 56, 150, 17)
+          Caption = "chkAxAuto"
+          OnClick = chkAxAutoClick
+        }
+        edtAxMin: TEdit {
+          Bounds = (50, 80, 64, 23)
+          Text = "0"
+        }
+        edtAxMax: TEdit {
+          Bounds = (170, 80, 64, 23)
+          Text = "1"
+        }
+      }
+      gbAxTicks: TGroupBox {
+        Bounds = (12, 158, 250, 118)
+        Caption = "gbAxTicks"
+        lblAxTickLen: TLabel {
+          Bounds = (16, 92, 40, 15)
+          Caption = "lblAxTickLen"
+        }
+        chkAxShowTicks: TCheckBox {
+          Bounds = (16, 24, 150, 17)
+          Caption = "chkAxShowTicks"
+        }
+        chkAxTicksInner: TCheckBox {
+          Bounds = (16, 46, 180, 17)
+          Caption = "chkAxTicksInner"
+        }
+        chkAxMinorTicks: TCheckBox {
+          Bounds = (16, 68, 180, 17)
+          Caption = "chkAxMinorTicks"
+        }
+        edtAxTickLen: TEdit {
+          Bounds = (90, 88, 60, 23)
+          Text = "4"
+        }
+      }
+      gbAxTitle: TGroupBox {
+        Bounds = (12, 284, 250, 92)
+        Caption = "gbAxTitle"
+        lblAxTitle: TLabel {
+          Bounds = (16, 28, 28, 15)
+          Caption = "lblAxTitle"
+        }
+        edtAxTitle: TEdit {
+          Bounds = (60, 24, 170, 23)
+        }
+        chkAxTitleBold: TCheckBox {
+          Bounds = (16, 58, 150, 17)
+          Caption = "chkAxTitleBold"
+        }
+      }
+      gbAxLine: TGroupBox {
+        Bounds = (274, 42, 246, 80)
+        Caption = "gbAxLine"
+        lblAxLineColor: TLabel {
+          Bounds = (16, 50, 24, 15)
+          Caption = "lblALC"
+        }
+        lblAxLineWidth: TLabel {
+          Bounds = (140, 50, 28, 15)
+          Caption = "lblALW"
+        }
+        chkAxShowLine: TCheckBox {
+          Bounds = (16, 22, 120, 17)
+          Caption = "chkAxShowLine"
+        }
+        pnlAxLineColor: TColorButton {
+          Bounds = (60, 46, 50, 22)
+        }
+        edtAxLineWidth: TEdit {
+          Bounds = (196, 46, 40, 23)
+          Text = "1"
+        }
+      }
+      gbAxGrid: TGroupBox {
+        Bounds = (274, 130, 246, 112)
+        Caption = "gbAxGrid"
+        lblAxGridColor: TLabel {
+          Bounds = (16, 50, 24, 15)
+          Caption = "lblAGC"
+        }
+        lblAxGridStyle: TLabel {
+          Bounds = (16, 82, 28, 15)
+          Caption = "lblAGS"
+        }
+        chkAxShowGrid: TCheckBox {
+          Bounds = (16, 22, 90, 17)
+          Caption = "chkAxShowGrid"
+        }
+        chkAxMinorGrid: TCheckBox {
+          Bounds = (120, 22, 110, 17)
+          Caption = "chkAxMinorGrid"
+        }
+        pnlAxGridColor: TColorButton {
+          Bounds = (70, 46, 50, 22)
+        }
+        cbxAxGridStyle: TComboBox {
+          Bounds = (70, 78, 120, 23)
+          Style = cbsDropDownList
+        }
+      }
+      gbAxLabels: TGroupBox {
+        Bounds = (274, 250, 246, 126)
+        Caption = "gbAxLabels"
+        lblAxLabelColor: TLabel {
+          Bounds = (16, 48, 24, 15)
+          Caption = "lblALblC"
+        }
+        lblAxLabelSize: TLabel {
+          Bounds = (16, 78, 24, 15)
+          Caption = "lblALblS"
+        }
+        lblAxLabelAngle: TLabel {
+          Bounds = (16, 102, 28, 15)
+          Caption = "lblALblA"
+        }
+        chkAxShowLabels: TCheckBox {
+          Bounds = (16, 22, 120, 17)
+          Caption = "chkAxShowLabels"
+        }
+        pnlAxLabelColor: TColorButton {
+          Bounds = (80, 44, 50, 22)
+        }
+        edtAxLabelSize: TEdit {
+          Bounds = (80, 74, 50, 23)
+          Text = "11"
+        }
+        chkAxLabelBold: TCheckBox {
+          Bounds = (150, 76, 80, 17)
+          Caption = "chkAxLabelBold"
+        }
+        edtAxLabelAngle: TEdit {
+          Bounds = (80, 98, 50, 23)
+          Text = "0"
+        }
+      }
+    }
+    tsSeries: TPageTabSheet {
+      Caption = "tsSeries"
+      ImageIndex = 2
+      lstSeries: TListBox {
+        Bounds = (12, 12, 160, 380)
+        Anchors = [akLeft, akTop, akBottom]
+        OnClick = lstSeriesClick
+      }
+      pnlSeries: TPanel {
+        Bounds = (184, 12, 336, 380)
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        lblName: TLabel {
+          Bounds = (12, 16, 28, 15)
+          Caption = "lblName"
+        }
+        lblOrient: TLabel {
+          Bounds = (12, 80, 30, 15)
+          Caption = "lblOrient"
+        }
+        edtName: TEdit {
+          Bounds = (70, 12, 250, 23)
+        }
+        chkVisible: TCheckBox {
+          Bounds = (70, 46, 200, 17)
+          Caption = "chkVisible"
+        }
+        cbxOrient: TComboBox {
+          Bounds = (70, 76, 180, 23)
+          Style = cbsDropDownList
+        }
+        lblHAxis: TLabel {
+          Bounds = (12, 108, 40, 15)
+          Caption = "lblHAxis"
+        }
+        cbxHAxis: TComboBox {
+          Bounds = (70, 104, 110, 23)
+          Style = cbsDropDownList
+        }
+        lblVAxis: TLabel {
+          Bounds = (196, 108, 40, 15)
+          Caption = "lblVAxis"
+        }
+        cbxVAxis: TComboBox {
+          Bounds = (244, 104, 80, 23)
+          Style = cbsDropDownList
+        }
+        gbLine: TGroupBox {
+          Bounds = (12, 144, 312, 70)
+          Caption = "gbLine"
+          lblLineColor: TLabel {
+            Bounds = (16, 30, 24, 15)
+            Caption = "lblLC"
+          }
+          lblLineWidth: TLabel {
+            Bounds = (150, 30, 28, 15)
+            Caption = "lblLW"
+          }
+          pnlLineColor: TColorButton {
+            Bounds = (60, 26, 60, 24)
+          }
+          edtLineWidth: TEdit {
+            Bounds = (210, 26, 70, 23)
+            Text = "2"
+          }
+        }
+        gbMarker: TGroupBox {
+          Bounds = (12, 222, 312, 70)
+          Caption = "gbMarker"
+          lblMarkerColor: TLabel {
+            Bounds = (16, 30, 24, 15)
+            Caption = "lblMC"
+          }
+          lblMarkerSize: TLabel {
+            Bounds = (150, 30, 24, 15)
+            Caption = "lblMS"
+          }
+          pnlMarkerColor: TColorButton {
+            Bounds = (60, 26, 60, 24)
+          }
+          edtMarkerSize: TEdit {
+            Bounds = (210, 26, 70, 23)
+            Text = "6"
+          }
+        }
+        gbFill: TGroupBox {
+          Bounds = (12, 300, 312, 60)
+          Caption = "gbFill"
+          lblFillColor: TLabel {
+            Bounds = (16, 26, 20, 15)
+            Caption = "lblFC"
+          }
+          pnlFillColor: TColorButton {
+            Bounds = (60, 22, 60, 24)
+          }
+        }
+      }
+    }
+    ts3D: TPageTabSheet {
+      Caption = "ts3D"
+      ImageIndex = 3
+      lblAz: TLabel {
+        Bounds = (24, 24, 20, 15)
+        Caption = "lblAz"
+      }
+      lblEl: TLabel {
+        Bounds = (24, 60, 18, 15)
+        Caption = "lblEl"
+      }
+      lblDist: TLabel {
+        Bounds = (24, 96, 28, 15)
+        Caption = "lblDist"
+      }
+      lblAspX: TLabel {
+        Bounds = (264, 24, 22, 15)
+        Caption = "lblAspX"
+      }
+      lblAspY: TLabel {
+        Bounds = (264, 60, 22, 15)
+        Caption = "lblAspY"
+      }
+      lblAspZ: TLabel {
+        Bounds = (264, 96, 22, 15)
+        Caption = "lblAspZ"
+      }
+      lblCue: TLabel {
+        Bounds = (24, 156, 30, 15)
+        Caption = "lblCue"
+      }
+      edtAz: TEdit {
+        Bounds = (130, 20, 80, 23)
+        Text = "45"
+      }
+      edtEl: TEdit {
+        Bounds = (130, 56, 80, 23)
+        Text = "28"
+      }
+      edtDist: TEdit {
+        Bounds = (130, 92, 80, 23)
+        Text = "3.2"
+      }
+      edtAspX: TEdit {
+        Bounds = (350, 20, 80, 23)
+        Text = "2"
+      }
+      edtAspY: TEdit {
+        Bounds = (350, 56, 80, 23)
+        Text = "2"
+      }
+      edtAspZ: TEdit {
+        Bounds = (350, 92, 80, 23)
+        Text = "1"
+      }
+      trkCue: TSlider {
+        Bounds = (120, 150, 300, 34)
+        Max = 100
+        Position = 35
+      }
+    }
+  }
+  pnlButtons: TPanel {
+    Height = 44
+    Align = alBottom
+    btnApply: TButton {
+      Bounds = (356, 9, 80, 28)
+      Anchors = [akTop, akRight]
+      Caption = "btnApply"
+      OnClick = btnApplyClick
+    }
+    btnClose: TButton {
+      Bounds = (444, 9, 80, 28)
+      Anchors = [akTop, akRight]
+      Caption = "btnClose"
+      OnClick = btnCloseClick
+    }
+  }
+}

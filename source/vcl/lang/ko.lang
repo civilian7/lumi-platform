@@ -4027,6 +4027,8 @@ Vcl.TextEditor.SymbolDialog.STextEditorSymbolDialogRecentTab=최근 쓴 것
 Vcl.TextEditor.SQL.Editor.STextEditorSQLEditorInsertCountMismatch=⚠ 값 %d개 · 열 %d개
 Vcl.TextEditor.SQL.Editor.STextEditorSQLEditorUnavailable=(이 서버 버전에서 사용 불가) 
 Vcl.TextEditor.SQL.Editor.STextEditorSQLEditorUsageLoadFailed=자동완성 사용 기록을 읽지 못했습니다: %s (%s: %s)
+Vcl.Chart.Design.SEditChartVerb=차트 편집(&C)...
+Vcl.Chart.Design.SEditChartTitle=차트 JSON 편집
 
 # ---- the design packages' component descriptions (tools\dcl\gen_dcl.py writes this block) ----
 Vcl.Reg.SLabelDescription=글자를 보여 줍니다. 입력은 받지 않습니다.
@@ -4114,6 +4116,8 @@ Vcl.LottieReg.SLottieButtonDescription=로티 애니메이션이 든 단추입�
 Vcl.WebViewReg.SWebViewDescription=웹 페이지를 보여 줍니다(Edge WebView2).
 Vcl.TerminalReg.STerminalDescription=명령줄 터미널입니다.
 Vcl.ScriptReg.SScriptPaintBoxDescription=자바스크립트가 만든 도형 목록을 그립니다.
+Vcl.ChartReg.SChartDescription=차트입니다. 선, 막대, 원, 분포, 계층, 지도, 금융, 3D 등을 Plotly JSON 이나 코드로 그립니다.
+Vcl.ChartReg.SMapViewDescription=GeoJSON 벡터 지도입니다. 지역 색칠과 표식을 그립니다.
 Vcl.ExtraReg.STabSetDescription=탭 줄입니다. 도구 모음이나 상태 표시줄에도 넣을 수 있습니다.
 Vcl.ExtraReg.STableSizePickerDescription=격자 위를 지나가며 표의 행과 열 수를 고릅니다.
 Vcl.ExtraReg.SObjectInspectorDescription=객체의 속성을 보여 주고 고칩니다.

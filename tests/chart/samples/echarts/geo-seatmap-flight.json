@@ -1,0 +1,12 @@
+{
+  "title": {
+    "text": "Geo Seatmap Flight",
+    "left": "center"
+  },
+  "geosvg": "flightseats",
+  "series": [
+    {
+      "type": "map"
+    }
+  ]
+}

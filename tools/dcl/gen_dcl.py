@@ -108,6 +108,9 @@ PACKAGES = [
         ('Additional', [('Vcl.PaintBox.Script', 'TScriptPaintBox', 'PaintBox')]),
     ]),
     # vclmermaid (TMermaid) has no component: the package is for programs that draw diagrams
+    ('vclchart', 'source/vcl/vclchart.fpk', 'Vcl.ChartReg', [
+        ('Chart', [('Vcl.Chart', 'TChart', None), ('Vcl.MapView', 'TMapView', None)]),
+    ]),
     ('vclx', 'source/vcl/vclx.fpk', 'Vcl.ExtraReg', [
         ('Additional', [('Vcl.Tabs', 'TTabSet', 'TabControl'), ('Vcl.TableSizePicker', 'TTableSizePicker', 'Grid'), ('Vcl.Inspector', 'TObjectInspector', 'ValueListEditor')]),
         ('Windows 10', [('Vcl.NavView', 'TNavView', 'TreeView')]),
@@ -235,6 +238,10 @@ DESCRIPTIONS = {
     'TWebView': ('웹 페이지를 보여 줍니다(Edge WebView2).', 'Shows web pages (Edge WebView2).'),
     # vclscript
     'TScriptPaintBox': ('자바스크립트가 만든 도형 목록을 그립니다.', 'Draws the shapes a JavaScript script returns.'),
+    # vclchart
+    'TChart': ('차트입니다. 선, 막대, 원, 분포, 계층, 지도, 금융, 3D 등을 Plotly JSON 이나 코드로 그립니다.',
+               'A chart: lines, bars, pies, distributions, hierarchies, maps, finance, 3D and more, from Plotly JSON or code.'),
+    'TMapView': ('GeoJSON 벡터 지도입니다. 지역 색칠과 표식을 그립니다.', 'A vector map from GeoJSON: shaded regions and markers.'),
     # vclterminal
     'TTerminal': ('명령줄 터미널입니다.', 'A command-line terminal.'),
     # vclx
@@ -280,6 +287,12 @@ def write(path, text):
         print('wrote', path.relative_to(ROOT))
 
 
+# a package's component editors (Delphi's RegisterComponentEditor): {package: [(design unit, editor class, unit, class)]}.
+# The design unit is the design package's, beside the registration unit - never in the run-time package.
+EDITORS = {
+    'vclchart': [('Vcl.Chart.Design', 'TChartComponentEditor', 'Vcl.Chart', 'TChart')],
+}
+
 order = []
 lang = {'ko': [], 'en': []}
 for package, dpk, unit, pages in PACKAGES:
@@ -309,6 +322,9 @@ for package, dpk, unit, pages in PACKAGES:
              '  package and calls Register through its REGPROCS table. }', '',
              'interface', '', 'procedure Register;', '', 'implementation', '',
              "{$REGION 'uses'}", 'uses', '  System.Classes,', '  System.Lang,', '  Vcl.FormFile,', '  Vcl.FormFile.Design,']
+    editors = EDITORS.get(package, [])
+    if editors:
+        units = ['Vcl.Designer'] + units + [e[0] for e in editors if e[0] not in units]
     lines += [f'  {u}' + (';' if i == len(units) - 1 else ',') for i, u in enumerate(units)]
     lines += ['{$ENDREGION}', '']
     # the descriptions: Korean compiled in, the language files (data\lang) by key Unit.Name
@@ -328,6 +344,9 @@ for package, dpk, unit, pages in PACKAGES:
             for u, cls, icon in items:
                 if icon:
                     lines.append(f'  RegisterFormClassIcon({u}.{cls}, DecodeEmbedded({icon}Icon));')
+    if editors:
+        lines.append('')
+        lines += [f'  RegisterComponentEditor({u}.{cls}, {du}.{ed});' for du, ed, u, cls in editors]
     lines.append('')
     lines += [f'  RegisterComponentDescription({u}.{cls}, @{description_name(cls)});' for u, cls in classes]
     lines += ['end;', '', 'initialization']
@@ -350,7 +369,9 @@ for package, dpk, unit, pages in PACKAGES:
                  '  palette). Never linked into an application. }', '{$DESIGNONLY}', '{$I package.inc}',
                  f'{{$R dcl{package}.rc}}', '', 'requires']
     dpk_lines += [f'  {r}' + (';' if i == len(requires) - 1 else ',') for i, r in enumerate(requires)]
-    dpk_lines += ['', 'contains', f'  {unit};', '', 'end.', '']
+    contained = list(dict.fromkeys([e[0] for e in editors])) + [unit]
+    dpk_lines += ['', 'contains'] + [f'  {u}' + (';' if i == len(contained) - 1 else ',') for i, u in enumerate(contained)]
+    dpk_lines += ['', 'end.', '']
     write(VCL / f'dcl{package}.fpk', '\n'.join(dpk_lines))
 
 assert len(order) == len(set(order)), 'a class twice'

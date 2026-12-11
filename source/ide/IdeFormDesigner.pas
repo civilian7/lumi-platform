@@ -89,6 +89,7 @@ type
     { Delphi's Quick Edit window, made when first asked for }
     QuickEdit: TQuickEditWindow;
     constructor Create(AShell: Vcl.WinForms.TWinForm);
+    destructor Destroy; override;
     { the design's form as text: the text view's while it is shown as text (a form with errors only has that: its
       design holds what could be read), else the design's }
     function FormText(ADesign: TDesign): string;
@@ -105,6 +106,9 @@ type
     { a .form file in the designer (its base forms' files from the same folder) }
     function OpenDesign(const AFileName: string): TDesign;
     function ActiveDesign: TDesign;
+    { the components of the data modules beside AEdited's form (an open one as its design is now): what its
+      properties may name as DataModule1.DataSource1 }
+    function ModuleMembers(AEdited: TComponent): TArray<TFormModuleMember>;
     { a form file's design from its text (OpenDesign: the file's) }
     function OpenDesignText(const AFileName, AText: string): TDesign;
     { Alt+F12: the design as its form file text and back (Delphi's View as Text / View as Form) }
@@ -321,10 +325,69 @@ begin
   inherited Destroy;
 end;
 
+var
+  { the designer the object inspector asks for other modules' components (Vcl.FormFile's FormModuleMembers) }
+  ModulesDesigner: TIdeFormDesigner;
+
+function DesignModuleMembers(AEdited: TComponent): TArray<TFormModuleMember>;
+begin
+  Result := if Assigned(ModulesDesigner) then ModulesDesigner.ModuleMembers(AEdited) else nil;
+end;
+
+{ AUnitFile declares a data module }
+function IsDataModuleUnit(const AUnitFile: string): Boolean;
+begin
+  Result := FileExists(AUnitFile) and
+    LowerCase(TFile.ReadAllText(AUnitFile, TEncoding.UTF8)).Replace(' ', '').Contains('=class(tdatamodule)');
+end;
+
+destructor TIdeFormDesigner.Destroy;
+begin
+  if ModulesDesigner = Self then
+    ModulesDesigner := nil;
+  inherited Destroy;
+end;
+
+function TIdeFormDesigner.ModuleMembers(AEdited: TComponent): TArray<TFormModuleMember>;
+begin
+  Result := nil;
+  var Design := ActiveDesign;
+  if (Design = nil) or ((AEdited <> Design.Surface) and (AEdited.Owner <> Design.Surface)) then
+    Exit;
+  for var FileName in TDirectory.GetFiles(ExtractFilePath(Design.FileName), '*.form') do
+  begin
+    if SameText(FileName, Design.FileName) or not IsDataModuleUnit(ChangeFileExt(FileName, '.pas')) then
+      Continue;
+    var Text := '';
+    for var Open in Designs do
+      if SameText(Open.FileName, FileName) then
+        Text := FormText(Open);
+    if Text = '' then
+      Text := TFile.ReadAllText(FileName, TEncoding.UTF8);
+    var Members := TStringList.Create;
+    try
+      var ModuleName := '';
+      ParseFormMembers(Text, ModuleName, Members);
+      for var I := 0 to Members.Count - 1 do
+      begin
+        var Member: TFormModuleMember;
+        Member.Reference := ModuleName + '.' + Members.Names[I];
+        Member.ComponentClass := GetClass(Members.ValueFromIndex[I]);
+        if Assigned(Member.ComponentClass) then
+          Result := Result + [Member];
+      end;
+    finally
+      Members.Free;
+    end;
+  end;
+end;
+
 constructor TIdeFormDesigner.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;
+  ModulesDesigner := Self;
+  FormModuleMembers := DesignModuleMembers;
 end;
 
 procedure TIdeFormDesigner.KeepPaletteUsage;
@@ -1297,8 +1360,7 @@ begin
   { the sheet before the form's controls are made: they are drawn with it from the start }
   ApplyDesignStyles(Result);
   Result.Designed := TDesignedForm.Create(Result.Surface, Text, ExtractFileName(AFileName), BaseTexts);
-  Result.IsDataModule := FileExists(UnitFile) and
-    LowerCase(TFile.ReadAllText(UnitFile, TEncoding.UTF8)).Replace(' ', '').Contains('=class(tdatamodule)');
+  Result.IsDataModule := IsDataModuleUnit(UnitFile);
   { in from the tab's corner, under the title bar the backdrop draws (pixels of the host window) }
   Result.Backdrop.PlaceSurface;
   for var Diag in Result.Designed.Diagnostics do

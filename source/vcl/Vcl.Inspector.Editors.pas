@@ -212,16 +212,22 @@ type
   TComponentRefInspectorEditor = class(TInspectorEditor)
   private
     function  EditedComponent: TComponent;
+    function  ExternalValue: string;
     function  IsPart: Boolean;
+    function  PropertyName: string;
   protected
     /// <summary>선언 타입에 맞는 컴포넌트 가운데 목록에 낼 것인지. 타입이 넓은 프로퍼티는 파생이 좁힌다.</summary>
     function  Accepts(AComponent: TComponent): Boolean; virtual;
+    /// <summary>다른 모듈의 컴포넌트는 객체가 없으므로 클래스로 가린다.</summary>
+    function  AcceptsClass(AClass: TClass): Boolean; virtual;
   public
     /// <summary>고를 수 있는 컴포넌트 — 편집 중인 컴포넌트의 주인(폼)이 가진 것, 이름순.</summary>
     function  Candidates: TArray<TComponent>;
     function  GetAttributes: TInspectorEditorAttributes; override;
     function  GetEditKind: TInspectorEditKind; override;
     procedure GetValues(AList: TStrings); override;
+    /// <summary>다른 모듈을 가리키면 「모듈.이름」.</summary>
+    function  GetValueText: string; override;
     /// <summary>이름으로 연결하고, (없음)이면 끊는다.</summary>
     function  SetValueText(const AText: string): Boolean; override;
   end;
@@ -229,19 +235,20 @@ type
   /// <summary>PopupMenu — 컨트롤이 띄울 수 있는 메뉴만.</summary>
   TPopupMenuRefEditor = class(TComponentRefInspectorEditor)
   protected
-    function  Accepts(AComponent: TComponent): Boolean; override;
+    function  AcceptsClass(AClass: TClass): Boolean; override;
   end;
 
   /// <summary>Images — 이미지 목록만(TActionList 의 것은 TComponent 로 선언돼 있다).</summary>
   TImagesRefEditor = class(TComponentRefInspectorEditor)
   protected
-    function  Accepts(AComponent: TComponent): Boolean; override;
+    function  AcceptsClass(AClass: TClass): Boolean; override;
   end;
 
   /// <summary>TPageControl.ActivePage — 그 페이지 컨트롤의 페이지만.</summary>
   TActivePageRefEditor = class(TComponentRefInspectorEditor)
   protected
     function  Accepts(AComponent: TComponent): Boolean; override;
+    function  AcceptsClass(AClass: TClass): Boolean; override;
   end;
 
   /// <summary>
@@ -1355,7 +1362,36 @@ end;
 
 function TComponentRefInspectorEditor.Accepts(AComponent: TComponent): Boolean;
 begin
+  Result := AcceptsClass(AComponent.ClassType);
+end;
+
+function TComponentRefInspectorEditor.AcceptsClass(AClass: TClass): Boolean;
+begin
   Result := True;
+end;
+
+function TComponentRefInspectorEditor.PropertyName: string;
+begin
+  Result := if Assigned(Item.RttiProp) then Item.RttiProp.Name else Item.Name;
+end;
+
+function TComponentRefInspectorEditor.ExternalValue: string;
+begin
+  var LValue := GetValue;
+  Result := '';
+  if (LValue.TypeInfo <> nil) and (LValue.AsObject = nil) then
+  begin
+    Result := FormExternalRefs.Value(Item.Instance, PropertyName);
+  end;
+end;
+
+function TComponentRefInspectorEditor.GetValueText: string;
+begin
+  Result := ExternalValue;
+  if Result = '' then
+  begin
+    Result := inherited GetValueText;
+  end;
 end;
 
 function TComponentRefInspectorEditor.Candidates: TArray<TComponent>;
@@ -1412,13 +1448,49 @@ begin
   begin
     AList.AddObject(LComponent.Name, LComponent);
   end;
+
+  var LEdited := EditedComponent;
+  if Assigned(FormModuleMembers) and Assigned(LEdited) and (Item.PropTypeInfo <> nil) then
+  begin
+    var LWanted := GetTypeData(Item.PropTypeInfo)^.ClassType;
+    for var LMember in FormModuleMembers(LEdited) do
+    begin
+      if LMember.ComponentClass.InheritsFrom(LWanted) and AcceptsClass(LMember.ComponentClass) then
+      begin
+        AList.Add(LMember.Reference);
+      end;
+    end;
+  end;
 end;
 
 function TComponentRefInspectorEditor.SetValueText(const AText: string): Boolean;
 begin
   Result := False;
   var LChosen: TComponent := nil;
-  if not SameText(AText, SRes(@SInspectorValueNone)) and (AText <> '') then
+  var LEdited := EditedComponent;
+  var LRoot: TComponent := nil;
+  if Assigned(LEdited) then
+  begin
+    LRoot := if Assigned(LEdited.Owner) then LEdited.Owner else LEdited;
+  end;
+
+  var LExternal := '';
+  if (Pos('.', AText) > 0) and Assigned(FormModuleMembers) and Assigned(LEdited) then
+  begin
+    for var LMember in FormModuleMembers(LEdited) do
+    begin
+      if SameText(LMember.Reference, AText) then
+      begin
+        LExternal := LMember.Reference;
+      end;
+    end;
+
+    if LExternal = '' then
+    begin
+      Exit;
+    end;
+  end
+  else if not SameText(AText, SRes(@SInspectorValueNone)) and (AText <> '') then
   begin
     for var LComponent in Candidates do
     begin
@@ -1434,24 +1506,36 @@ begin
     end;
   end;
 
+  { 이름을 먼저 두고 값을 쓴다 — 값을 쓰면 디자이너가 곧바로 폼 파일 글을 만든다 }
+  var LBefore := FormExternalRefs.Value(Item.Instance, PropertyName);
+  FormExternalRefs.Put(Item.Instance, LRoot, PropertyName, LExternal);
   var LValue: TValue;
   TValue.Make(@LChosen, Item.PropTypeInfo, LValue);
   Result := SetValueRaw(LValue);
+  if not Result then
+  begin
+    FormExternalRefs.Put(Item.Instance, LRoot, PropertyName, LBefore);
+  end;
 end;
 
-function TPopupMenuRefEditor.Accepts(AComponent: TComponent): Boolean;
+function TPopupMenuRefEditor.AcceptsClass(AClass: TClass): Boolean;
 begin
-  Result := Supports(AComponent, IControlContextMenu);
+  Result := AClass.GetInterfaceEntry(IControlContextMenu) <> nil;
 end;
 
-function TImagesRefEditor.Accepts(AComponent: TComponent): Boolean;
+function TImagesRefEditor.AcceptsClass(AClass: TClass): Boolean;
 begin
-  Result := AComponent is TImageList;
+  Result := AClass.InheritsFrom(TImageList);
 end;
 
 function TActivePageRefEditor.Accepts(AComponent: TComponent): Boolean;
 begin
   Result := (AComponent is TPageTabSheet) and (TPageTabSheet(AComponent).PageControl = Item.Instance);
+end;
+
+function TActivePageRefEditor.AcceptsClass(AClass: TClass): Boolean;
+begin
+  Result := False;
 end;
 {$ENDREGION}
 

@@ -103,6 +103,41 @@ type
     Text, FileName: string;
   end;
 
+type
+  { a component a form file declares in another module than the one being edited: "Module.Name", its class }
+  TFormModuleMember = record
+    Reference: string;
+    ComponentClass: TClass;
+  end;
+
+  { a designer's references into other modules (DataSource = DataModule1.DataSource1): kept as the names the file
+    says, nothing linked - the other module need not be open, and closing it loses nothing }
+  TFormExternalRefs = class(TComponent)
+  private
+    FItems: array of record
+      Instance, Root: TObject;
+      PropName, Target: string;
+    end;
+    procedure Remove(AIndex: Integer);
+    function IndexOf(AInstance: TObject; const APropName: string): Integer;
+  protected
+    procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
+  public
+    { '' none }
+    function Value(AInstance: TObject; const APropName: string): string;
+    { ATarget '' removes it. ARoot: the form AInstance is on (what a collection item's entry goes with) }
+    procedure Put(AInstance: TObject; ARoot: TComponent; const APropName, ATarget: string);
+  end;
+
+function FormExternalRefs: TFormExternalRefs;
+
+var
+  { set by a designer: the components of other modules AEdited may refer to }
+  FormModuleMembers: function(AEdited: TComponent): TArray<TFormModuleMember>;
+
+{ the root's name in a form file's text and its components as name=type }
+procedure ParseFormMembers(const AText: string; out ARootName: string; AList: TStringList);
+
 { AClass's form text (its resource is read the first time), nil none }
 function FindFormDef(AClass: TClass): TFormFileDef;
 { every form RegisterForms and RegisterFormText named, their texts read }
@@ -190,6 +225,222 @@ var
   GDefs: TList;
   { the classes RegisterForms registered, in that order }
   GForms: TList;
+
+type
+  { a running program's references into other modules: made when the other module is there (whichever is created
+    first), set to nil when it goes }
+  TFormLinks = class(TComponent)
+  private
+    FRoots: array of TComponent;
+    FPending: array of record
+      Instance: TObject;
+      Root: TComponent;
+      Prop: PPropInfo;
+      ModuleName, TargetName: string;
+    end;
+    FLinked: array of record
+      Instance, Target: TComponent;
+      Prop: PPropInfo;
+    end;
+    procedure RemovePending(AIndex: Integer);
+    procedure RemoveLinked(AIndex: Integer);
+  protected
+    procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
+  public
+    procedure Wait(AInstance: TObject; ARoot: TComponent; AProp: PPropInfo; const AReference: string);
+    { ARoot's form file is applied: it can be referred to, and what waits is linked }
+    procedure Loaded(ARoot: TComponent);
+  end;
+
+var
+  GLinks: TFormLinks;
+  GExternalRefs: TFormExternalRefs;
+
+procedure AddFormComponents(AClass: TClass; AList: TStringList); forward;
+
+function FormExternalRefs: TFormExternalRefs;
+begin
+  if GExternalRefs = nil then
+    GExternalRefs := TFormExternalRefs.Create(nil);
+  Result := GExternalRefs;
+end;
+
+function TFormExternalRefs.IndexOf(AInstance: TObject; const APropName: string): Integer;
+begin
+  for var I := 0 to High(FItems) do
+    if (FItems[I].Instance = AInstance) and SameText(FItems[I].PropName, APropName) then
+      Exit(I);
+  Result := -1;
+end;
+
+procedure TFormExternalRefs.Remove(AIndex: Integer);
+begin
+  FItems[AIndex] := FItems[High(FItems)];
+  SetLength(FItems, Length(FItems) - 1);
+end;
+
+procedure TFormExternalRefs.Notification(AComponent: TComponent; AOperation: TOperation);
+begin
+  inherited Notification(AComponent, AOperation);
+  if AOperation <> opRemove then
+    Exit;
+  for var I := High(FItems) downto 0 do
+    if (FItems[I].Instance = AComponent) or (FItems[I].Root = AComponent) then
+      Remove(I);
+end;
+
+function TFormExternalRefs.Value(AInstance: TObject; const APropName: string): string;
+begin
+  var Found := IndexOf(AInstance, APropName);
+  Result := if Found >= 0 then FItems[Found].Target else '';
+end;
+
+procedure TFormExternalRefs.Put(AInstance: TObject; ARoot: TComponent; const APropName, ATarget: string);
+begin
+  var Found := IndexOf(AInstance, APropName);
+  if ATarget = '' then
+  begin
+    if Found >= 0 then
+      Remove(Found);
+    Exit;
+  end;
+  if Found < 0 then
+  begin
+    Found := Length(FItems);
+    SetLength(FItems, Found + 1);
+    FItems[Found].Instance := AInstance;
+    FItems[Found].Root := ARoot;
+    FItems[Found].PropName := APropName;
+    if AInstance is TComponent then
+      TComponent(AInstance).FreeNotification(Self);
+    if Assigned(ARoot) then
+      ARoot.FreeNotification(Self);
+  end;
+  FItems[Found].Target := ATarget;
+end;
+
+procedure TFormLinks.RemovePending(AIndex: Integer);
+begin
+  FPending[AIndex] := FPending[High(FPending)];
+  SetLength(FPending, Length(FPending) - 1);
+end;
+
+procedure TFormLinks.RemoveLinked(AIndex: Integer);
+begin
+  FLinked[AIndex] := FLinked[High(FLinked)];
+  SetLength(FLinked, Length(FLinked) - 1);
+end;
+
+procedure TFormLinks.Wait(AInstance: TObject; ARoot: TComponent; AProp: PPropInfo; const AReference: string);
+begin
+  var Count := Length(FPending);
+  SetLength(FPending, Count + 1);
+  var Dot := Pos('.', AReference);
+  FPending[Count].Instance := AInstance;
+  FPending[Count].Root := ARoot;
+  FPending[Count].Prop := AProp;
+  FPending[Count].ModuleName := Copy(AReference, 1, Dot - 1);
+  FPending[Count].TargetName := Copy(AReference, Dot + 1, MaxInt);
+  ARoot.FreeNotification(Self);
+  if AInstance is TComponent then
+    TComponent(AInstance).FreeNotification(Self);
+end;
+
+procedure TFormLinks.Loaded(ARoot: TComponent);
+begin
+  var Known := False;
+  for var Root in FRoots do
+    Known := Known or (Root = ARoot);
+  if not Known then
+  begin
+    FRoots := FRoots + [ARoot];
+    ARoot.FreeNotification(Self);
+  end;
+  for var I := High(FPending) downto 0 do
+  begin
+    { a property's setter may make another form: the list is shorter or longer then }
+    if I > High(FPending) then
+      Continue;
+    var Wanted := FPending[I];
+    var Module: TComponent := nil;
+    for var Root in FRoots do
+      if (Module = nil) and SameText(Root.Name, Wanted.ModuleName) then
+        Module := Root;
+    var Target := if Assigned(Module) then Module.FindComponent(Wanted.TargetName) else nil;
+    if (Target = nil) or not Target.InheritsFrom(GetTypeData(Wanted.Prop^.PropType)^.ClassType) then
+      Continue;
+    RemovePending(I);
+    SetObjectProp(Wanted.Instance, Wanted.Prop, Target);
+    if Wanted.Instance is TComponent then
+    begin
+      var Count := Length(FLinked);
+      SetLength(FLinked, Count + 1);
+      FLinked[Count].Instance := TComponent(Wanted.Instance);
+      FLinked[Count].Target := Target;
+      FLinked[Count].Prop := Wanted.Prop;
+      Target.FreeNotification(Self);
+    end;
+  end;
+end;
+
+procedure TFormLinks.Notification(AComponent: TComponent; AOperation: TOperation);
+begin
+  inherited Notification(AComponent, AOperation);
+  if AOperation <> opRemove then
+    Exit;
+  for var I := High(FRoots) downto 0 do
+    if FRoots[I] = AComponent then
+      Delete(FRoots, I, 1);
+  for var I := High(FPending) downto 0 do
+    if (FPending[I].Instance = AComponent) or (FPending[I].Root = AComponent) then
+      RemovePending(I);
+  for var I := High(FLinked) downto 0 do
+  begin
+    if I > High(FLinked) then
+      Continue;
+    var Link := FLinked[I];
+    if Link.Instance = AComponent then
+      RemoveLinked(I)
+    else if Link.Target = AComponent then
+    begin
+      RemoveLinked(I);
+      { the module went before the form that used it }
+      if not (csDestroying in Link.Instance.ComponentState) and (GetObjectProp(Link.Instance, Link.Prop) = AComponent) then
+        SetObjectProp(Link.Instance, Link.Prop, nil);
+    end;
+  end;
+end;
+
+{ the check's: what is wrong with "Module.Name" for a property of AWanted among the program's forms ('' nothing) }
+function ExternalReferenceProblem(const AReference: string; AWanted: TClass): string;
+begin
+  var Dot := Pos('.', AReference);
+  var ModuleName := Copy(AReference, 1, Dot - 1);
+  var TargetName := Copy(AReference, Dot + 1, MaxInt);
+  for var Def in RegisteredFormDefs do
+  begin
+    var Members := TStringList.Create;
+    try
+      Members.CaseSensitive := False;
+      var RootName := '';
+      ParseFormMembers(Def.Text, RootName, Members);
+      if not SameText(RootName, ModuleName) then
+        Continue;
+      { an inherited form's: its ancestors' components too }
+      AddFormComponents(Def.FormClass, Members);
+      var Found := Members.IndexOfName(TargetName);
+      if Found < 0 then
+        Exit(Format('%s has no component named "%s"', [ModuleName, TargetName]));
+      var FoundClass := GetClass(Members.ValueFromIndex[Found]);
+      if Assigned(FoundClass) and not FoundClass.InheritsFrom(AWanted) then
+        Exit(Format('%s is a %s, not a %s', [AReference, string(FoundClass.ClassName), string(AWanted.ClassName)]));
+      Exit('');
+    finally
+      Members.Free;
+    end;
+  end;
+  Result := Format('no form or data module named "%s"', [ModuleName]);
+end;
 
 function FormFileJsonEscape(const AText: string): string;
 var
@@ -1154,7 +1405,31 @@ begin
         var PropClass := GetTypeData(TypeData)^.ClassType;
         case AProp.Kind of
           vkIdent:
-            if Names.IndexOf(AProp.Value) < 0 then
+            if Pos('.', AProp.Value) > 0 then
+            begin
+              { a component of another module (DataModule1.DataSource1) }
+              if FormDesignActive then
+              begin
+                if Assigned(AInstance) then
+                  FormExternalRefs.Put(AInstance, Root, string(Info^.Name), AProp.Value);
+              end
+              else if Apply then
+              begin
+                if Assigned(AInstance) then
+                begin
+                  if GLinks = nil then
+                    GLinks := TFormLinks.Create(nil);
+                  GLinks.Wait(AInstance, Root, Info, AProp.Value);
+                end;
+              end
+              else
+              begin
+                var Problem := ExternalReferenceProblem(AProp.Value, PropClass);
+                if Problem <> '' then
+                  Error(AProp.Line, AProp.Col, 'LUMI1006', Format('%s.%s: %s', [Owner, AName, Problem]));
+              end;
+            end
+            else if Names.IndexOf(AProp.Value) < 0 then
               Error(AProp.Line, AProp.Col, 'LUMI1006', Format('%s.%s: no component named "%s" in this form',
                 [Owner, AName, AProp.Value]))
             else if Apply and Assigned(AInstance) then
@@ -1360,6 +1635,38 @@ begin
       begin
         if Node.BaseTypeName <> '' then
           AddFormComponents(AClass.ClassParent, AList);
+        AddNode(Node);
+      end;
+    finally
+      Node.Free;
+    end;
+  finally
+    Parser.Free;
+  end;
+end;
+
+procedure ParseFormMembers(const AText: string; out ARootName: string; AList: TStringList);
+
+  procedure AddNode(ANode: TObjNode);
+  begin
+    for var I := 0 to ANode.Children.Count - 1 do
+    begin
+      var Child := TObjNode(ANode.Children[I]);
+      if not Child.IsInherited then
+        AList.Values[Child.Name] := Child.TypeName;
+      AddNode(Child);
+    end;
+  end;
+
+begin
+  ARootName := '';
+  var Parser := TParser.Create;
+  try
+    var Node := Parser.Parse(AText);
+    try
+      if Assigned(Node) then
+      begin
+        ARootName := Node.Name;
         AddNode(Node);
       end;
     finally
@@ -1582,6 +1889,13 @@ begin
       raise EFormFileError.Create(Message);
     end;
   end;
+  { a designer links nothing }
+  if not FormDesignActive and (Length(Chain) > 0) then
+  begin
+    if GLinks = nil then
+      GLinks := TFormLinks.Create(nil);
+    GLinks.Loaded(AForm);
+  end;
 end;
 
 function ResolveFormFile(const AFormFileName, APath: string): string;
@@ -1749,6 +2063,8 @@ initialization
   AddModuleUnloadProc(FormFileModuleUnload);
 
 finalization
+  FreeAndNil(GLinks);
+  FreeAndNil(GExternalRefs);
   RemoveModuleUnloadProc(FormFileModuleUnload);
   for I := 0 to GDefs.Count - 1 do
     TFormFileDef(GDefs[I]).Free;

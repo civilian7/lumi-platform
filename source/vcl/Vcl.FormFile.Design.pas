@@ -350,6 +350,17 @@ begin
               ScalarText(AInstance, GetPropInfo(AInstance, 'Width'), 0), ScalarText(AInstance, GetPropInfo(AInstance, 'Height'), 0)]));
           Continue;
         end;
+        { a component of another module: the name the file said, or the one chosen (nothing is linked) }
+        if (Info^.PropType^.Kind = tkClass) and (GetObjectProp(AInstance, Info) = nil) then
+        begin
+          var External := FormExternalRefs.Value(AInstance, Name);
+          if External <> '' then
+          begin
+            if not Assigned(APrototype) or (FormExternalRefs.Value(APrototype, Name) <> External) then
+              Output.Add(Pad(AIndent) + Name + ' = ' + External);
+            Continue;
+          end;
+        end;
         if SameText(Name, 'TabOrder') and (AExpectedTabOrder >= 0) and (Info^.PropType^.Kind in [tkInteger, tkInt64]) and
           (GetOrdProp(AInstance, Info) = AExpectedTabOrder) then
           Continue;

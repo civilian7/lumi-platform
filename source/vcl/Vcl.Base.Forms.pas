@@ -377,7 +377,8 @@ type
     { Before Initialize: Title, Company, AppUserModelID, MaxInstances and the
       elevated tasks. }
     procedure Initialize;
-    procedure CreateForm(AClass: TFormClass; out AReference);
+    { a form, or a data module (Delphi's): the first form made is the main form }
+    procedure CreateForm(AClass: TComponentClass; out AReference);
     procedure Run;
     procedure Terminate;
     { Pump messages until AUntil returns True or ATimeoutMs passes. Returns AUntil's result. }
@@ -2173,15 +2174,13 @@ begin
     Halt(ExitCode);
 end;
 
-procedure TApplication.CreateForm(AClass: TFormClass; out AReference);
-var
-  F: TForm;
+procedure TApplication.CreateForm(AClass: TComponentClass; out AReference);
 begin
   AnswerFormCheck;
-  F := AClass.Create(Self);
-  TForm(AReference) := F;
-  if FMainForm = nil then
-    FMainForm := F;
+  var Made := AClass.Create(Self);
+  TComponent(AReference) := Made;
+  if (FMainForm = nil) and (Made is TForm) then
+    FMainForm := TForm(Made);
 end;
 
 procedure TApplication.SetMainForm(AForm: TForm);

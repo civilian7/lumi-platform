@@ -621,7 +621,8 @@ type
       in the folder names and no unit is called }
     function FreeFormName(const APrefix: string): string;
     { Delphi adds a new form to the project: the program's uses }
-    procedure AddToProgram(const AUnitName: string);
+    { ACreate: "TDataModule1, DataModule1" - made by the program too, before Application.Run }
+    procedure AddToProgram(const AUnitName: string; const ACreate: string = '');
     { the project tree: the group, its projects, the active one's files; without a group the project's files }
     procedure FillProjectTree;
     { the project tree's selected project folder ('' none) }
@@ -11582,7 +11583,7 @@ begin
     Result := Result + sLineBreak + '  ' + AUnits[Index] + (if Index < High(AUnits) then ',' else ';');
 end;
 
-procedure TIdeShell.AddToProgram(const AUnitName: string);
+procedure TIdeShell.AddToProgram(const AUnitName: string; const ACreate: string);
 begin
   var ProjectFile := ProjectFileFor(FFolder);
   if not FileExists(ProjectFile) then
@@ -11638,6 +11639,14 @@ begin
       for var Added := 0 to High(Clause) do
         Lines.Insert(ProgramLine + 2 + Added, Clause[Added]);
     end;
+    if ACreate <> '' then
+      for var I := 0 to Lines.Count - 1 do
+        if SameText(Trim(Lines[I]), 'Application.Run;') then
+        begin
+          var Indent := Copy(Lines[I], 1, Length(Lines[I]) - Length(TrimLeft(Lines[I])));
+          Lines.Insert(I, Indent + 'Application.CreateForm(' + ACreate + ');');
+          Break;
+        end;
     Lines.WriteBOM := False;
     Lines.SaveToFile(MainFile, TEncoding.UTF8);
   finally
@@ -11754,7 +11763,8 @@ begin
   TFile.WriteAllText(Folder + UnitName + '.form',
     'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 +
     '  Width = 320' + #10 + '  Height = 240' + #10 + '}' + #10, TEncoding.UTF8);
-  AddToProgram(UnitName);
+  { made as the program starts, as Delphi's auto-created one: a form's DataModule1.DataSource1 needs it }
+  AddToProgram(UnitName, 'T' + Name + ', ' + Name);
   OpenFolder(FFolder);
   OpenFile(Folder + UnitName + '.pas');
   FormDesigner.OpenDesign(Folder + UnitName + '.form');

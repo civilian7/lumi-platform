@@ -1356,6 +1356,53 @@ begin
       Design.Surface.FindComponent(RefMenu.Name).Free;
       Design.Designer.Select(NameEdit);
       Pump;
+      { and one of a data module beside the form: named "Module.Name" in the file, nothing linked }
+      var ModuleUnit := ExtractFilePath(Design.FileName) + 'SelfModule.pas';
+      TFile.WriteAllText(ModuleUnit, 'unit SelfModule; interface type TSelfModule1 = class(TDataModule) end; implementation end.');
+      TFile.WriteAllText(ChangeFileExt(ModuleUnit, '.form'),
+        'format 1'#10#10'form SelfModule1: TSelfModule1 {'#10'  ModuleMenu1: TPopupMenu {'#10'  }'#10'}'#10);
+      try
+        ExecuteCommand('designer.add', '{"class":"TButton","x":40,"y":60}');
+        Pump;
+        var Linked := TButton(Design.Designer.Selected);
+        var Offered := 'no drop-down';
+        for var Item in ValueInspector.VisibleItems do
+          if SameText(Item.Caption, 'PopupMenu') then
+          begin
+            ValueInspector.BeginEdit(Item);
+            Pump;
+            for var I := 0 to ValueInspector.ControlCount - 1 do
+              if (ValueInspector.Controls[I] is TInspectorComboEdit) and ValueInspector.Controls[I].Visible then
+              begin
+                var Choices := TInspectorComboEdit(ValueInspector.Controls[I]);
+                Offered := Choices.Items.CommaText;
+                Choices.ItemIndex := Choices.Items.IndexOf('SelfModule1.ModuleMenu1');
+                ValueInspector.CommitEdit;
+                Break;
+              end;
+            Pump;
+            Break;
+          end;
+        var Written := Design.Designer.Save;
+        var Shown := '';
+        for var Item in ValueInspector.VisibleItems do
+          if SameText(Item.Caption, 'PopupMenu') then
+            Shown := TInspectorAccess(ValueInspector).EditorFor(Item).GetValueText;
+        var Reopened := TDesignedForm.Create(Vcl.Base.Forms.TForm.Create(Shell), Written, Design.FileName, []);
+        var Kept := Written.Contains('PopupMenu = SelfModule1.ModuleMenu1') and (Length(Reopened.Diagnostics) = 0) and
+          Reopened.Save.Contains('PopupMenu = SelfModule1.ModuleMenu1');
+        Reopened.Root.Free;
+        Reopened.Free;
+        Check('inspector: a data module''s component is offered and kept', Kept and (Shown = 'SelfModule1.ModuleMenu1'),
+          Offered + ' -> ' + Shown);
+        Design.Designer.Select(Linked);
+        Design.Designer.DeleteSelected;
+        Design.Designer.Select(NameEdit);
+        Pump;
+      finally
+        System.SysUtils.DeleteFile(ModuleUnit);
+        System.SysUtils.DeleteFile(ChangeFileExt(ModuleUnit, '.form'));
+      end;
       { a tree view's nodes have their own editor: the tree as it is, a child added under the chosen node, moved and
         deleted - and the form file keeps the levels }
       ExecuteCommand('designer.add', '{"class":"TTreeView","x":40,"y":60}');

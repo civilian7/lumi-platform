@@ -135,6 +135,34 @@ end;
 {$R 'Test.form'}
 {$R 'Derived.form'}
 
+type
+  { a form and a data module it refers into }
+  TLinkModule = class(TComponent)
+  published
+    Source: TTestThing;
+  public
+    procedure AfterConstruction; override;
+  end;
+
+  TLinkUser = class(TComponent)
+  published
+    Reader: TTestThing;
+  public
+    procedure AfterConstruction; override;
+  end;
+
+procedure TLinkModule.AfterConstruction;
+begin
+  inherited AfterConstruction;
+  LoadRegisteredForm(Self);
+end;
+
+procedure TLinkUser.AfterConstruction;
+begin
+  inherited AfterConstruction;
+  LoadRegisteredForm(Self);
+end;
+
 procedure Check(const AName: string; AOk: Boolean; const ADetail: string);
 begin
   WriteLn(if AOk then 'ok   ' else 'FAIL ', AName, ': ', ADetail);
@@ -176,6 +204,12 @@ begin
   RegisterFormClasses([TTestThing]);
   { classes the program declares: no unit for lumi's registration to use }
   RegisterForms([TTestRoot, TTestDerived]);
+  RegisterFormText(TLinkModule, 'format 1' + sLineBreak + 'form LinkModule: TLinkModule {' + sLineBreak +
+    '  Source: TTestThing {' + sLineBreak + '  }' + sLineBreak + '}', 'LinkModule.form');
+  RegisterFormText(TLinkUser, 'format 1' + sLineBreak + 'form LinkUser: TLinkUser {' + sLineBreak +
+    '  Reader: TTestThing {' + sLineBreak + '    Link = LinkModule.Source' + sLineBreak + '  }' + sLineBreak + '}',
+    'LinkUser.form');
+  RegisterForms([TLinkModule, TLinkUser]);
   { lumi build checks the registered forms through this }
   if HandleFormCheck then
     Exit;
@@ -263,6 +297,29 @@ begin
       if Length(HolderDiags) > 0 then HolderDiags[0].ToText else 'the field''s class, not registered');
   finally
     Holder.Free;
+  end;
+  { another module's component: linked when the module comes (here after the form), nil when it goes; a form made
+    after the module is linked at once }
+  begin
+    var User := TLinkUser.Create(nil);
+    var Before := User.Reader.Link = nil;
+    var Module := TLinkModule.Create(nil);
+    var Linked := User.Reader.Link = Module.Source;
+    var Later := TLinkUser.Create(nil);
+    var AtOnce := Later.Reader.Link = Module.Source;
+    Module.Free;
+    Check('module reference', Before and Linked and AtOnce and (User.Reader.Link = nil) and (Later.Reader.Link = nil),
+      Format('before %s linked %s at once %s', [BoolToStr(Before, True), BoolToStr(Linked, True), BoolToStr(AtOnce, True)]));
+    Later.Free;
+    User.Free;
+  end;
+  { the build's check of such a name }
+  begin
+    var Wrong := 'format 1' + sLineBreak + 'form Root: TTestRoot {' + sLineBreak + '  First: TTestThing {' + sLineBreak +
+      '    Link = %s' + sLineBreak + '  }' + sLineBreak + '}';
+    var NoModule := FirstCode(Format(Wrong, ['Nowhere.Source']));
+    var NoMember := FirstCode(Format(Wrong, ['LinkModule.Missing']));
+    Check('module reference checked', (NoModule = 'LUMI1006@4') and (NoMember = 'LUMI1006@4'), NoModule + ' ' + NoMember);
   end;
   { malformed text: the code and the line it points at }
   Check('no format line', FirstCode('form Root: TTestRoot {' + sLineBreak + '}') = 'LUMI1011@1',

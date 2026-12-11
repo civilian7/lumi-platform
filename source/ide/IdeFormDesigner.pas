@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Panel, Vcl.Edit, Vcl.Labels, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer,
   Vcl.PageControl, Vcl.Bar, Vcl.Style, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -59,6 +59,12 @@ type
     PaletteBar: TIdePaletteBar;
     { a data module's design: no controls on it (its unit's class is a TDataModule) }
     IsDataModule: Boolean;
+    { a data module's bar above the design: finding its components by name or description }
+    ModuleBar: Vcl.Panel.TPanel;
+    FindEdit: Vcl.Edit.TEdit;
+    FindStatus: Vcl.Labels.TLabel;
+    { the match selected, of those the text finds }
+    FindAt: Integer;
     { the form file's time when it was read or written: a later one is a change made outside the designer }
     FileTime: LongInt;
     destructor Destroy; override;
@@ -149,6 +155,12 @@ type
     procedure PlaceDesigns;
     { the palette bars' events: the bar's design the one added to }
     function DesignOfBar(ABar: TObject): TDesign;
+    { a data module's find bar and its events }
+    procedure CreateModuleBar(ADesign: TDesign);
+    procedure FindInDesign(ADesign: TDesign; AStep: Integer);
+    function DesignOfFind(AEdit: TObject): TDesign;
+    procedure ModuleFindChange(ASender: TObject);
+    procedure ModuleFindKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
     procedure BarPick(ASender: TObject; AClass: TClass);
     procedure BarPlace(ASender: TObject; AClass: TClass);
     procedure BarPages(ASender: TObject; AX, AY: Integer);
@@ -226,7 +238,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils, System.StrUtils, System.UITypes, System.TypInfo, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, System.Lang,
-  Vcl.ListBox, Vcl.Commands, Vcl.ComboBox, Vcl.Labels, System.RegularExpressions, System.JsonDataObjects, IdeShell, IdeStrings,
+  Vcl.ListBox, Vcl.Commands, Vcl.ComboBox, System.RegularExpressions, System.JsonDataObjects, IdeShell, IdeStrings,
   IdeMenus, IdeDesignApi;
 {$ENDREGION}
 
@@ -319,6 +331,7 @@ begin
   SurfaceOwner.Free;
   Backdrop.Free;
   PaletteBar.Free;
+  ModuleBar.Free;
   TextEditor.Free;
   UndoTexts.Free;
   RedoTexts.Free;
@@ -1361,6 +1374,8 @@ begin
   ApplyDesignStyles(Result);
   Result.Designed := TDesignedForm.Create(Result.Surface, Text, ExtractFileName(AFileName), BaseTexts);
   Result.IsDataModule := IsDataModuleUnit(UnitFile);
+  if Result.IsDataModule then
+    CreateModuleBar(Result);
   { in from the tab's corner, under the title bar the backdrop draws (pixels of the host window) }
   Result.Backdrop.PlaceSurface;
   for var Diag in Result.Designed.Diagnostics do
@@ -1483,6 +1498,81 @@ begin
       ApplyDesignStyles(Open);
 end;
 
+procedure TIdeFormDesigner.CreateModuleBar(ADesign: TDesign);
+begin
+  var Dpi := ADesign.Page.CurrentPPI;
+  ADesign.ModuleBar := Vcl.Panel.TPanel.Create(nil);
+  ADesign.ModuleBar.Visible := False;
+  ADesign.ModuleBar.Caption := '';
+  ADesign.ModuleBar.Parent := ADesign.Page;
+
+  ADesign.FindEdit := Vcl.Edit.TEdit.Create(ADesign.ModuleBar);
+  ADesign.FindEdit.Parent := ADesign.ModuleBar;
+  ADesign.FindEdit.SetBounds(MulDiv(8, Dpi, 96), MulDiv(5, Dpi, 96), MulDiv(260, Dpi, 96), MulDiv(24, Dpi, 96));
+  ADesign.FindEdit.SearchIcon := True;
+  { Enter the next match, Esc empties: the box's, not a dialog's }
+  ADesign.FindEdit.SpecialKeys := [eskReturn, eskEscape];
+  ADesign.FindEdit.OnChange := ModuleFindChange;
+  ADesign.FindEdit.OnKeyDown := ModuleFindKeyDown;
+
+  ADesign.FindStatus := Vcl.Labels.TLabel.Create(ADesign.ModuleBar);
+  ADesign.FindStatus.Parent := ADesign.ModuleBar;
+  ADesign.FindStatus.SetBounds(MulDiv(276, Dpi, 96), MulDiv(9, Dpi, 96), MulDiv(90, Dpi, 96), MulDiv(18, Dpi, 96));
+  ADesign.FindStatus.Caption := '';
+end;
+
+function TIdeFormDesigner.DesignOfFind(AEdit: TObject): TDesign;
+begin
+  for var Open in Designs do
+    if Open.FindEdit = AEdit then
+      Exit(Open);
+  Result := nil;
+end;
+
+procedure TIdeFormDesigner.FindInDesign(ADesign: TDesign; AStep: Integer);
+begin
+  var Found := ADesign.Designer.FindComponents(ADesign.FindEdit.Text);
+  if Length(Found) = 0 then
+  begin
+    ADesign.FindStatus.Caption := if ADesign.FindEdit.Text = '' then '' else SRes(@SModuleFindNone);
+    Exit;
+  end;
+  { AStep 0: the first (the text changed); else the next or the one before, round }
+  ADesign.FindAt := if AStep = 0 then 0 else (ADesign.FindAt + AStep + Length(Found)) mod Length(Found);
+  ADesign.FindStatus.Caption := Format('%d / %d', [ADesign.FindAt + 1, Length(Found)]);
+  var Component := Found[ADesign.FindAt];
+  ADesign.Designer.SelectComponent(Component);
+  var Tile := ADesign.Designer.TileOf(Component);
+  if Assigned(Tile) then
+    { with its name under it }
+    ADesign.Backdrop.ShowSurfacePlace(Tile.Left, Tile.Top, Tile.Width, Tile.Height + 16);
+end;
+
+procedure TIdeFormDesigner.ModuleFindChange(ASender: TObject);
+begin
+  var Design := DesignOfFind(ASender);
+  if Assigned(Design) then
+    FindInDesign(Design, 0);
+end;
+
+procedure TIdeFormDesigner.ModuleFindKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
+begin
+  var Design := DesignOfFind(ASender);
+  if Design = nil then
+    Exit;
+  if AKey = VK_RETURN then
+  begin
+    FindInDesign(Design, if ssShift in AShift then -1 else 1);
+    AKey := 0;
+  end
+  else if AKey = VK_ESCAPE then
+  begin
+    Design.FindEdit.Text := '';
+    Design.FindStatus.Caption := '';
+    AKey := 0;
+  end;
+end;
+
 { each design's window over its tab's area when that tab shows, hidden otherwise }
 procedure TIdeFormDesigner.PlaceDesigns;
 begin
@@ -1496,6 +1586,8 @@ begin
       Open.Backdrop.Visible := False;
       if Assigned(Open.PaletteBar) then
         Open.PaletteBar.Visible := False;
+      if Assigned(Open.ModuleBar) then
+        Open.ModuleBar.Visible := False;
       Continue;
     end;
     { over the whole tab, in front of its code; the palette bar along its top }
@@ -1510,10 +1602,20 @@ begin
         Open.PaletteBar.Refresh;
       end;
     end;
+    { below it, a data module's find bar }
+    if Assigned(Open.ModuleBar) then
+    begin
+      var FindHeight := MulDiv(34, Open.Page.CurrentPPI, 96);
+      Open.ModuleBar.SetBounds(0, BarHeight, Open.Page.Width, FindHeight);
+      Open.ModuleBar.Visible := True;
+      Inc(BarHeight, FindHeight);
+    end;
     Open.Backdrop.SetBounds(0, BarHeight, Open.Page.Width, Open.Page.Height - BarHeight);
     Open.Backdrop.BringToFront;
     if Assigned(Open.PaletteBar) and Open.PaletteBar.Visible then
       Open.PaletteBar.BringToFront;
+    if Assigned(Open.ModuleBar) then
+      Open.ModuleBar.BringToFront;
     Open.Backdrop.Visible := True;
     Open.Backdrop.PlaceSurface;
   end;

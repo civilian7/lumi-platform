@@ -2909,6 +2909,25 @@ begin
         raise Exception.CreateFmt('no component %s', [ACall.ArgText('name')]);
       Design.Designer.SelectComponent(Component);
     end, 'designer', '', '', '', Self);
+  RegisterCommand('designer.find', function: string begin Result := 'Find components by name or description'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := if Assigned(FormDesigner.ActiveDesign) then FormDesigner.ActiveDesign else FormDesigner.LastDesign;
+      if Design = nil then
+        raise Exception.Create('no form is open in the designer');
+      var Found := Design.Designer.FindComponents(ACall.ArgText('text'));
+      var Answer := TJsonObject.Create;
+      var Items := Answer.A['components'];
+      for var Component in Found do
+      begin
+        var Description := if IsPublishedProp(Component, 'Description') then GetStrProp(Component, 'Description') else '';
+        Items.Add(JsonObjectOf(['name', Component.Name, 'class', Component.ClassName, 'description', Description]));
+      end;
+      { the first one selected, as the find bar does }
+      if Length(Found) > 0 then
+        Design.Designer.SelectComponent(Found[0]);
+      ACall.ResultDoc := Answer;
+    end, 'designer', '', '', '', Self);
   RegisterCommand('designer.add', function: string begin Result := 'Add a component'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -11062,7 +11081,7 @@ begin
     'messages.list', 'ide.openFolder', 'ide.openFile', 'editor.setText', 'file.save', 'file.saveAll', 'ide.build',
     'project.compile', 'project.build', 'run.run', 'run.runTests', 'run.reset', 'run.pause', 'run.stepOver',
     'run.traceInto', 'debug.toggleBreakpoint', 'debug.evaluate', 'debug.addWatch', 'debug.setValue', 'designer.select',
-    'designer.add', 'designer.setProperty', 'git.commit', 'edit.quickFix', 'editor.findDeclaration', 'editor.findSymbol',
+    'designer.find', 'designer.add', 'designer.setProperty', 'git.commit', 'edit.quickFix', 'editor.findDeclaration', 'editor.findSymbol',
     'ide.optionsPage', 'project.optionsPage',
     { the open API's (ToolsAPI v2): a place by path, line and column, the debugger without the keyboard }
     'project.info', 'module.save', 'editor.replaceRange', 'insight.check', 'insight.complete', 'insight.definition',

@@ -557,6 +557,7 @@ type
   /// </summary>
   TCustomQuery = class(TCustomMemoryDataSet)
   strict private
+    FDescription: string;
     // ApplyUpdates/후속 태스크(ApplyDelta/RefreshRecord)가 내부에서 엔진을 조작하는 동안
     //   DoImmediateFlush 의 write-through 재진입을 막는 가드.
     FApplying: Boolean;
@@ -741,6 +742,8 @@ type
     procedure LoadFromQueryResult(AQR: TQueryResult);
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
+    /// <summary>이 데이터셋이 무엇인지 적는 말. 데이터에는 영향이 없고, 데이터 모듈 디자이너의 찾기가 이름과 함께 봅니다.</summary>
+    property Description: string read FDescription write FDescription;
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
@@ -1065,6 +1068,7 @@ type
     property CachedUpdates;
     property Database;
     property DataSource;
+    property Description;
     property DetailDelay;
     property FetchAll;
     property FetchRows;
@@ -1119,6 +1123,7 @@ type
     property CachedUpdates;
     property Database;
     property DataSource;
+    property Description;
     property DetailDelay;
     property FetchAll;
     property FetchRows;

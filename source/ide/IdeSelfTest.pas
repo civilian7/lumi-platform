@@ -3430,6 +3430,44 @@ begin
       Shell.FormDesigner.PalettePlace(nil, Vcl.Timers.TTimer);
       ModuleTimer := ModuleDesign.Surface.ComponentCount = AfterButton + 1;
       ModuleComponents := AfterButton - ComponentsBefore;
+      { the find bar: typed text selects by name or Description, Enter the next, Esc clears; designer.find the same }
+      var QueryName := ExecuteCommand('designer.add', '{"class":"TQuery","x":40,"y":40}').Trim(['"']);
+      var TableName := ExecuteCommand('designer.add', '{"class":"TTable","x":120,"y":40}').Trim(['"']);
+      ExecuteCommand('designer.setProperty', '{"component":"' + QueryName + '","property":"Description","value":"월별 매출 집계"}');
+      ExecuteCommand('designer.setProperty', '{"component":"' + TableName + '","property":"Description","value":"고객 원장"}');
+      var SelectedName := function: string
+        begin
+          var Chosen := ModuleDesign.Designer.Selected;
+          Result := if Chosen is TComponentTile then TComponentTile(Chosen).Component.Name else '';
+        end;
+      Pump;
+      ModuleDesign.FindEdit.SetFocus;
+      TypeKeys('원장');
+      Pump;
+      var ByText := SelectedName();
+      var ByTextStatus := ModuleDesign.FindStatus.Caption;
+      SendMessage(Shell.Handle, WM_KEYDOWN, VK_ESCAPE, 1);
+      var FindCleared := (ModuleDesign.FindEdit.Text = '') and (ModuleDesign.FindStatus.Caption = '');
+      TypeKeys('1');
+      Pump;
+      var First := SelectedName();
+      var FirstStatus := ModuleDesign.FindStatus.Caption;
+      SendMessage(Shell.Handle, WM_KEYDOWN, VK_RETURN, 1);
+      Pump;
+      var Second := SelectedName();
+      var SecondStatus := ModuleDesign.FindStatus.Caption;
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'module-find.bmp');
+      var Answered := ExecuteCommand('designer.find', '{"text":"매출"}');
+      Check('data module find', (ByText = TableName) and (ByTextStatus = '1 / 1') and FindCleared and (FirstStatus = '1 / 3') and
+        (SecondStatus = '2 / 3') and (First <> '') and (Second <> '') and (First <> Second) and
+        Answered.Contains('"name":"' + QueryName + '"') and not Answered.Contains(TableName),
+        Format('%s %s, cleared %s, %s %s -> %s %s, %s', [ByText, ByTextStatus, BoolToStr(FindCleared, True), First, FirstStatus,
+        Second, SecondStatus, Answered]));
+      for var Added in [QueryName, TableName] do
+      begin
+        ModuleDesign.Designer.SelectComponent(ModuleDesign.Surface.FindComponent(Added));
+        ModuleDesign.Designer.DeleteSelected;
+      end;
       Shell.FormDesigner.SaveDesign(ModuleDesign);
       { closed again (the tests after count the designs open) }
       Shell.Tabs.ActivePage := ModuleDesign.Page;

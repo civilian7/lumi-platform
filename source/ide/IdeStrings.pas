@@ -14,6 +14,7 @@ const
   ProductCodename = 'hanyang';
 
 resourcestring
+  SModuleFindNone = '없음';
   SShellCaption = 'lumiStudio';
   SPanelProject = '프로젝트';
   SPanelEditors = '편집기';

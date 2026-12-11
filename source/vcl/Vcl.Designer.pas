@@ -206,6 +206,9 @@ type
     { the form's non-visual components in the order they are created (and written), and that order changed
       (Delphi's Creation Order) }
     function NonVisualComponents: TArray<TComponent>;
+    { the form's components whose name, or published Description, holds AText (case ignored), in creation order;
+      none for '' }
+    function FindComponents(const AText: string): TArray<TComponent>;
     procedure SetCreationOrder(const AOrder: TArray<TComponent>);
     { False when nothing is selected or it is inherited }
     function DeleteSelected: Boolean;
@@ -438,6 +441,26 @@ begin
     Tile.Visible := FShowNonVisual;
     Tile.Parent := FForm;
     FTiles.Add(Tile);
+  end;
+end;
+
+function TFormDesigner.FindComponents(const AText: string): TArray<TComponent>;
+begin
+  Result := nil;
+  var Wanted := AnsiLowerCase(AText);
+  if Wanted = '' then
+    Exit;
+  for var I := 0 to FForm.ComponentCount - 1 do
+  begin
+    var Component := FForm.Components[I];
+    if Component.Name = '' then
+      Continue;
+    var Texts := Component.Name;
+    var Info := GetPropInfo(Component, 'Description');
+    if Assigned(Info) and (Info^.PropType^.Kind in [tkSString, tkLString, tkAString, tkWString, tkUString]) then
+      Texts := Texts + #10 + GetStrProp(Component, Info);
+    if Pos(Wanted, AnsiLowerCase(Texts)) > 0 then
+      Result := Result + [Component];
   end;
 end;
 

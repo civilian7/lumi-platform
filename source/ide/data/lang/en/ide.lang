@@ -1,5 +1,6 @@
 @lang=English
 IdeStrings.SShellCaption=lumiStudio
+IdeStrings.SModuleFindNone=No match
 IdeStrings.SPanelProject=Project
 IdeStrings.SPanelEditors=Editors
 IdeStrings.SBuildCurrent=Compiling: %s

@@ -76,6 +76,20 @@
     "designer.revertToInherited": {
       "description": "Revert to Inherited"
     },
+    "designer.find": {
+      "description": "Find components by name or description",
+      "args": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
     "designer.select": {
       "description": "Select a component",
       "args": {

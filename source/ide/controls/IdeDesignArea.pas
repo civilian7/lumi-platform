@@ -62,6 +62,8 @@ type
     { scroll by pixels (kept inside the area), the surface placed to match }
     procedure ScrollBy(ADeltaX, ADeltaY: Single);
     procedure PlaceSurface;
+    { the surface's rectangle at X, Y (form units) brought into view }
+    procedure ShowSurfacePlace(X, Y, AWidth, AHeight: Single);
     { draw again (the form's caption, size or selection changed) }
     procedure Redraw;
     { the area's size with the form in it, and how far it scrolls }
@@ -230,6 +232,31 @@ procedure TDesignBackdrop.Redraw;
 begin
   PlaceScrollBars;
   Changed;
+end;
+
+procedure TDesignBackdrop.ShowSurfacePlace(X, Y, AWidth, AHeight: Single);
+const
+  { room left around it }
+  Gap = 24;
+begin
+  if Surface = nil then
+    Exit;
+  var Left := FrameLeft + 1 + X * Surface.Zoom;
+  var Top := FrameTop + DesignCaption + 1 + Y * Surface.Zoom;
+  var Right := Left + AWidth * Surface.Zoom;
+  var Bottom := Top + AHeight * Surface.Zoom;
+  var DeltaX: Single := 0;
+  var DeltaY: Single := 0;
+  if Left < Gap then
+    DeltaX := Left - Gap
+  else if Right > Width - Gap then
+    DeltaX := Right - Width + Gap;
+  if Top < Gap then
+    DeltaY := Top - Gap
+  else if Bottom > Height - Gap then
+    DeltaY := Bottom - Height + Gap;
+  if (DeltaX <> 0) or (DeltaY <> 0) then
+    ScrollBy(DeltaX, DeltaY);
 end;
 
 procedure TDesignBackdrop.PlaceSurface;

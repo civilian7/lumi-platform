@@ -84,6 +84,7 @@ Arguments: `name: type`, `?` when optional.
 | `designer.align.tops` | Align top edges |  |  |
 | `designer.copyAsCode` | Copy the selected components as the code that makes them at run time (form.toCode) to the clipboard |  |  |
 | `designer.copyNames` | Copy the selected components' names (one a line) to the clipboard; the result the same text |  |  |
+| `designer.find` | Find components by name or description | text: string |  |
 | `designer.findReferences` | Find the selected component's name in the project's code and forms (Search Results); result {name, count} |  |  |
 | `designer.formText` | Form file text |  |  |
 | `designer.hideNonVisual` | Hide Non-Visual Components |  |  |

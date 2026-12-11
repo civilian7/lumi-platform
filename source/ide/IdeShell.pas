@@ -14976,8 +14976,10 @@ begin
   LeakProgram := AProgram;
   LeakReport := ExtractFilePath(AProgram) + 'leaks.json';
   SysUtils.DeleteFile(LeakReport);
-  { the started program inherits it (the IDE's own report started with the IDE) }
+  { the started program inherits it (the IDE's own report started with the IDE); only it reports - not the debugger
+    between (lumidbg inherits the variables too) nor a program it starts: one writer of the file }
   SetEnvironmentVariableW('LUMI_LEAKS', PWideChar(UnicodeString(LeakReport)));
+  SetEnvironmentVariableW('LUMI_LEAKS_PROGRAM', PWideChar(UnicodeString(ExpandFileName(AProgram).Replace('/', ''))));
 end;
 
 { a package's source file as its debug information names it (relative to where it was built): found in the platform's

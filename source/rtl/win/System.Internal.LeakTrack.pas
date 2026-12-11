@@ -17,13 +17,24 @@ unit System.Internal.LeakTrack;
 
    It is the first unit of the rtlwin package: it starts right after System and ends right before it, so what the
    rtl and ui packages free in their finalization is not reported. Without the variable it does nothing. It uses
-   System alone (and kernel32): nothing here allocates from the heap it watches. *)
+   System alone (and kernel32): nothing here allocates from the heap it watches.
+
+   LUMI_LEAKS_PROGRAM, when set, names the one program the report is for (its full path): another that inherits the
+   variables - the debugger between the IDE and the program, a program the program starts - does nothing, so only
+   one process writes the file. *)
 
 { built with FPC's RTL (its own modes there): the platform's dialect }
 {$mode unleashed}
 {$H+}
 
 interface
+
+{ Delphi's RegisterExpectedMemoryLeak (System.SysUtils's calls these): a block meant to outlive the program's end (a
+  library's lasting object kept from threads that may still use it) is not reported - ABlock one already allocated
+  (False: not tracked); between ExpectLeaks(True) and ExpectLeaks(False) (nested), all that this thread allocates.
+  A block reallocated keeps it. Nothing without LUMI_LEAKS. }
+function ExpectLeak(ABlock: Pointer; AExpected: Boolean): Boolean;
+procedure ExpectLeaks(AOn: Boolean);
 
 implementation
 
@@ -70,6 +81,9 @@ function GetModuleHandleW(AName: PWideChar): THandle; stdcall; external Kernel;
 { System's loop over the units' initialization (its return address is in a block made while a unit initialized) }
 procedure InitializeUnits; external name 'FPC_INITIALIZEUNITS';
 function GetModuleFileNameW(AModule: THandle; AName: PWideChar; ASize: DWord): DWord; stdcall; external Kernel;
+{ AIgnoreCase 1 or 0: a LongBool's True (-1) is refused (0, ERROR_INVALID_PARAMETER) }
+function CompareStringOrdinal(A: PWideChar; ALength: LongInt; B: PWideChar; BLength: LongInt;
+  AIgnoreCase: LongInt): LongInt; stdcall; external Kernel;
 
 type
   PEntry = ^TEntry;
@@ -77,7 +91,7 @@ type
     Block: Pointer;
     Size: PtrUInt;
     { made while the units initialized, by none of the program's own code: a library's lasting object (a
-      singleton, a lock) - not reported }
+      singleton, a lock) - not reported; also one expected to stay (ExpectLeak, ExpectLeaks) }
     Library_: Boolean;
     Stack: array[0..StackDepth - 1] of CodePointer;
   end;
@@ -165,7 +179,11 @@ end;
 
 { ---- the wrapped memory manager ---- }
 
-procedure Remember(ABlock: Pointer; ASize: PtrUInt; AFrame: Pointer);
+threadvar
+  { ExpectLeaks' depth on this thread }
+  ExpectDepth: Integer;
+
+procedure Remember(ABlock: Pointer; ASize: PtrUInt; AFrame: Pointer; AExpected: Boolean = False);
 var
   Entry: TEntry;
 begin
@@ -193,7 +211,7 @@ begin
     else
       Frame := Caller;
   end;
-  Entry.Library_ := InInitialization and not InProgram;
+  Entry.Library_ := (InInitialization and not InProgram) or AExpected or (ExpectDepth > 0);
   EnterCriticalSection(TableLock);
   try
     Insert(Entry);
@@ -240,14 +258,67 @@ begin
     Remember(Result, ASize, get_frame);
 end;
 
+{ the entry of ABlock (nil: not tracked); the table's lock held }
+function EntryOf(ABlock: Pointer): PEntry;
+begin
+  Result := nil;
+  if Table = nil then
+    Exit;
+  var Index := Slot(ABlock);
+  while Table^[Index].Block <> nil do
+  begin
+    if Table^[Index].Block = ABlock then
+      Exit(@Table^[Index]);
+    Index := (Index + 1) and (Capacity - 1);
+  end;
+end;
+
 function TrackReAllocMem(var ABlock: Pointer; ASize: PtrUInt): Pointer;
 begin
   var Before := ABlock;
+  { an expected block stays expected as it grows (a lasting list's items) }
+  var Expected := False;
+  if Before <> nil then
+  begin
+    EnterCriticalSection(TableLock);
+    try
+      var Entry := EntryOf(Before);
+      Expected := Assigned(Entry) and Entry^.Library_;
+    finally
+      LeaveCriticalSection(TableLock);
+    end;
+  end;
   Result := Old.ReAllocMem(ABlock, ASize);
   if Before <> nil then
     Forget(Before);
   if ABlock <> nil then
-    Remember(ABlock, ASize, get_frame);
+    Remember(ABlock, ASize, get_frame, Expected);
+end;
+
+function ExpectLeak(ABlock: Pointer; AExpected: Boolean): Boolean;
+begin
+  Result := False;
+  if not Active or (ABlock = nil) then
+    Exit;
+  EnterCriticalSection(TableLock);
+  try
+    var Entry := EntryOf(ABlock);
+    if Assigned(Entry) then
+    begin
+      Entry^.Library_ := AExpected;
+      Result := True;
+    end;
+  finally
+    LeaveCriticalSection(TableLock);
+  end;
+end;
+
+procedure ExpectLeaks(AOn: Boolean);
+begin
+  if AOn then
+    Inc(ExpectDepth)
+  else if ExpectDepth > 0 then
+    Dec(ExpectDepth);
 end;
 
 { ---- the report ---- }
@@ -663,8 +734,22 @@ end;
 var
   Tracking: TMemoryManager;
 
+{ LUMI_LEAKS_PROGRAM names another program (none: any) }
+function ForAnother: Boolean;
+var
+  Wanted, Own: array[0..1100] of WideChar;
+begin
+  Result := False;
+  var WantedLength := GetEnvironmentVariableW('LUMI_LEAKS_PROGRAM', @Wanted[0], High(Wanted));
+  if (WantedLength = 0) or (WantedLength >= High(Wanted)) then
+    Exit;
+  var OwnLength := GetModuleFileNameW(0, @Own[0], High(Own));
+  { CSTR_EQUAL }
+  Result := CompareStringOrdinal(@Wanted[0], WantedLength, @Own[0], OwnLength, 1) <> 2;
+end;
+
 initialization
-  if GetEnvironmentVariableW('LUMI_LEAKS', @ReportName[0], High(ReportName)) > 0 then
+  if (GetEnvironmentVariableW('LUMI_LEAKS', @ReportName[0], High(ReportName)) > 0) and not ForAnother then
   begin
     { the program's own module: its image (the PE header's SizeOfImage) }
     ProgramStart := GetModuleHandleW(nil);

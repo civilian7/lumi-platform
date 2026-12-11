@@ -2246,6 +2246,9 @@ initialization
   InitializeCriticalSection(GLock);
 
 finalization
+  { the forms (and their controls) are freed before (Vcl.Base.Forms ends first); one freed later is not looked
+    for (Assigned) }
+  FreeAndNil(GWinControls);
   DeleteCriticalSection(GLock);
 
 end.

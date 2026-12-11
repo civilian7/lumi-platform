@@ -4160,11 +4160,42 @@ procedure GetLocaleFormatSettings(LCID: Integer; var FormatSettings: TFormatSett
   1.00499.. of its binary form; AMode settles the dropped digits }
 function RoundDecimal(const AValue: Double; ADecimals: Integer; AMode: TDecimalRounding = drHalfUp): Double; overload;
 function RoundDecimal(const AValue: Single; ADecimals: Integer; AMode: TDecimalRounding = drHalfUp): Single; overload;
+
+{ Delphi's: P (a block, an object) meant to outlive the program's end - a library's lasting object kept for threads
+  that may still use it - is not in the leak report of a program run from the IDE (LUMI_LEAKS); False: the report
+  does not track it (none, or allocated before it started) }
+function RegisterExpectedMemoryLeak(P: Pointer): Boolean;
+function UnregisterExpectedMemoryLeak(P: Pointer): Boolean;
+{ the same for all this thread allocates between the two (an object and all it holds); nested }
+procedure BeginExpectedMemoryLeaks;
+procedure EndExpectedMemoryLeaks;
+
 implementation
 
   uses
     sysconst,
-    System.Internal.WinDirs;
+    System.Internal.WinDirs,
+    System.Internal.LeakTrack;
+
+function RegisterExpectedMemoryLeak(P: Pointer): Boolean;
+begin
+  Result := ExpectLeak(P, True);
+end;
+
+function UnregisterExpectedMemoryLeak(P: Pointer): Boolean;
+begin
+  Result := ExpectLeak(P, False);
+end;
+
+procedure BeginExpectedMemoryLeaks;
+begin
+  ExpectLeaks(True);
+end;
+
+procedure EndExpectedMemoryLeaks;
+begin
+  ExpectLeaks(False);
+end;
 
 
 var

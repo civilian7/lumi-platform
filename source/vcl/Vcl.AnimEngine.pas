@@ -518,7 +518,13 @@ class function TAnimEngine.ActiveCount: Integer;
 begin
   Result := 0;
 
-  for var LTrack in Instance.FTracks do
+  { no engine (none made yet, or freed at the end): no animation - asking does not make one }
+  if FInstance = nil then
+  begin
+    Exit;
+  end;
+
+  for var LTrack in FInstance.FTracks do
   begin
     if not LTrack.Cancelled then
     begin
@@ -711,7 +717,14 @@ begin
     Exit;
   end;
 
-  var LSelf := Instance;
+  { no engine: nothing to stop - a control freed after the engine (the program's end) does not make one again
+    that nothing frees }
+  if FInstance = nil then
+  begin
+    Exit;
+  end;
+
+  var LSelf := FInstance;
   for var LTrack in LSelf.FTracks do
   begin
     if LTrack.FHandle = AHandle then
@@ -740,7 +753,14 @@ begin
     Exit;
   end;
 
-  var LSelf := Instance;
+  { no engine: nothing to stop - a control freed after the engine (the program's end) does not make one again
+    that nothing frees }
+  if FInstance = nil then
+  begin
+    Exit;
+  end;
+
+  var LSelf := FInstance;
   for var LTrack in LSelf.FTracks do
   begin
     if LTrack.FTarget = ATarget then
@@ -767,7 +787,14 @@ begin
     Exit;
   end;
 
-  var LSelf := Instance;
+  { no engine: nothing to stop - a control freed after the engine (the program's end) does not make one again
+    that nothing frees }
+  if FInstance = nil then
+  begin
+    Exit;
+  end;
+
+  var LSelf := FInstance;
 
   { 끝 상태를 적용한 뒤 취소한다. 콜백 안에서 또 취소가 들어올 수 있으므로
     목록 사본을 만들어 순회한다. }
@@ -821,7 +848,13 @@ begin
     Exit;
   end;
 
-  for var LTrack in Instance.FTracks do
+  { no engine (none made yet, or freed at the end): no animation - asking does not make one }
+  if FInstance = nil then
+  begin
+    Exit;
+  end;
+
+  for var LTrack in FInstance.FTracks do
   begin
     if LTrack.FHandle = AHandle then
     begin
@@ -838,7 +871,13 @@ begin
     Exit;
   end;
 
-  for var LTrack in Instance.FTracks do
+  { no engine (none made yet, or freed at the end): no animation - asking does not make one }
+  if FInstance = nil then
+  begin
+    Exit;
+  end;
+
+  for var LTrack in FInstance.FTracks do
   begin
     if (LTrack.FTarget = ATarget) and not LTrack.FCancelled then
     begin

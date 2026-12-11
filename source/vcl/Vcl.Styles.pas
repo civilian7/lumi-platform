@@ -2026,6 +2026,7 @@ finalization
   FreeSheets(GApp);
   FreeSheets(GForm);
   GDefault.Free;
+  FreeAndNil(GForeignNames);
   DoneCriticalSection(GLock);
 
 end.

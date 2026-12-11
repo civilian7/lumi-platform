@@ -1729,6 +1729,7 @@ finalization
     TFormFileDef(GDefs[I]).Free;
   GDefs.Free;
   GForms.Free;
-  GFormClassCategories.Free;
+  FreeAndNil(GFormClasses);
+  FreeAndNil(GFormClassCategories);
 
 end.

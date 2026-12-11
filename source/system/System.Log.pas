@@ -716,7 +716,13 @@ end;
 {$REGION 'TLog'}
 class constructor TLog.Create;
 begin
-  FInstance := TLog.Create;
+  { kept to the end on purpose (the class destructor's note): it and all it holds are no leak }
+  BeginExpectedMemoryLeaks;
+  try
+    FInstance := TLog.Create;
+  finally
+    EndExpectedMemoryLeaks;
+  end;
 end;
 
 class destructor TLog.Destroy;

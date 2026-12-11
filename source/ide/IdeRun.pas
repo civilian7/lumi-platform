@@ -529,6 +529,7 @@ procedure TIdeRun.StopLeakReport;
 begin
   { nothing else the IDE starts (the compiler, a terminal) gets it }
   SetEnvironmentVariableW('LUMI_LEAKS', nil);
+  SetEnvironmentVariableW('LUMI_LEAKS_PROGRAM', nil);
   for var Saved in Shell.SavedEnvironment do
   begin
     var At := Pos('=', Saved);

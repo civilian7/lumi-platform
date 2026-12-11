@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..615] of TApiMethod = (
+  Methods: array[0..617] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -599,6 +599,7 @@ const
       '}},"required":["id","fields"]}'),
     (Id: 'options.export'; Schema: '{"type":"object","properties":{"file":{"type":"string","description":"the file to write (none: asked' +
       ' for)"}}}'),
+    (Id: 'options.fileAssociations'; Schema: ''),
     (Id: 'options.get'; Schema: '{"type":"object","properties":{"key":{"type":"string"}},"required":["key"]}'),
     (Id: 'options.import'; Schema: '{"type":"object","properties":{"file":{"type":"string","description":"the file to read (none: asked ' +
       'for)"}}}'),
@@ -607,6 +608,9 @@ const
     (Id: 'options.removePage'; Schema: '{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}'),
     (Id: 'options.set'; Schema: '{"type":"object","properties":{"key":{"type":"string"},"value":{"type":"string","description":"its t' +
       'ext: true/false, a number, text"}},"required":["key","value"]}'),
+    (Id: 'options.setFileAssociation'; Schema: '{"type":"object","properties":{"extension":{"type":"string","description":"one of options.fileAssoci' +
+      'ations'' (.lumiproj, .lumigroup, .fpr, .fpk, .pas, .form)"},"open":{"type":"boolean"}},"required":["e' +
+      'xtension","open"]}'),
     (Id: 'options.setSetting'; Schema: '{"type":"object","properties":{"section":{"type":"string"},"key":{"type":"string"},"value":{"type":"' +
       'string"}},"required":["section","key","value"]}'),
     (Id: 'options.setting'; Schema: '{"type":"object","properties":{"section":{"type":"string"},"key":{"type":"string"}},"required":["sec' +

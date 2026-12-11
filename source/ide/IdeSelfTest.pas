@@ -3961,6 +3961,19 @@ begin
       (AssociationSpecs[4].Extension = '.pas') and (AssociationSpecs[5].Extension = '.form') and TrialRegistered and TrialRemoved,
       Format('%d specs, registered %s, removed %s', [Length(AssociationSpecs), BoolToStr(TrialRegistered, True),
       BoolToStr(TrialRemoved, True)]));
+    { the same through the open API: the types listed with their state; a type not among them refused (the
+      registry not touched) }
+    var AssociationsAnswer := ExecuteCommand('options.fileAssociations');
+    var UnknownTypeRefused := False;
+    try
+      ExecuteCommand('options.setFileAssociation', '{"extension":".lumiselftest","open":true}');
+    except
+      on E: Exception do
+        UnknownTypeRefused := E.Message.Contains('no file type .lumiselftest');
+    end;
+    Check('options: file types through the API', AssociationsAnswer.Contains('"extension":".pas"') and
+      AssociationsAnswer.Contains('"progId":"LumiStudio.Form.1"') and AssociationsAnswer.Contains('"registered":') and
+      UnknownTypeRefused, AssociationsAnswer);
     { F1 on a Windows API name: its own page (win32gen's table), a W function's under its Delphi name too; a name
       not in the table: a search }
     var CreateFileHelp := Win32HelpUrl('CreateFile');

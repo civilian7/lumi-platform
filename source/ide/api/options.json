@@ -195,6 +195,48 @@
           }
         }
       }
+    },
+    "options.fileAssociations": {
+      "description": "Explorer's file types lumiStudio can open (Tools > Options > IDE Environment): each extension, its type name and whether Explorer opens it in this lumiStudio",
+      "result": {
+        "type": "object",
+        "properties": {
+          "associations": {
+            "type": "array",
+            "description": "{extension, typeName, progId, registered}"
+          }
+        }
+      }
+    },
+    "options.setFileAssociation": {
+      "description": "Explorer opens a file type in this lumiStudio (open true) or no longer (false): the current user's registry. Result {extension, registered}",
+      "args": {
+        "type": "object",
+        "properties": {
+          "extension": {
+            "type": "string",
+            "description": "one of options.fileAssociations' (.lumiproj, .lumigroup, .fpr, .fpk, .pas, .form)"
+          },
+          "open": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "extension",
+          "open"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "extension": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "boolean"
+          }
+        }
+      }
     }
   },
   "events": {

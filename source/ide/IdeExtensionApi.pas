@@ -40,7 +40,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.JsonDataObjects, Vcl.Commands, Vcl.Events, Vcl.IdeServices, IdeShell, IdeOptions, IdeSettings, IdeHelp, IdeMenus;
+  System.JsonDataObjects, System.FileAssoc, Vcl.Commands, Vcl.Events, Vcl.IdeServices, IdeShell, IdeOptions, IdeSettings, IdeHelp,
+  IdeMenus;
 {$ENDREGION}
 
 type
@@ -185,6 +186,33 @@ end;
 procedure TIdeExtensionApi.RegisterOptionsCommands;
 begin
   var Shell := Self.Shell;
+
+  { Tools > Options > IDE Environment's file types: Explorer opens them in this lumiStudio or not }
+  RegisterCommand('options.fileAssociations', function: string begin Result := 'Explorer''s file types'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Associations := TJsonArray.Create;
+      for var Spec in FileAssociations do
+        Associations.Add(JsonObjectOf(['extension', Spec.Extension, 'typeName', Spec.TypeName, 'progId', Spec.ProgId,
+          'registered', TFileAssoc.IsRegistered(Spec)]));
+      ACall.ResultDoc := JsonObjectOf(['associations', Associations]);
+    end, 'tools', '', '', '', Shell);
+  RegisterCommand('options.setFileAssociation', function: string begin Result := 'Set an Explorer file type'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Extension := ACall.ArgText('extension');
+      if not Extension.StartsWith('.') then
+        Extension := '.' + Extension;
+      for var Spec in FileAssociations do
+        if SameText(Spec.Extension, Extension) then
+        begin
+          if not TFileAssoc.Apply(Spec, SameText(ACall.ArgText('open'), 'true') or (ACall.ArgText('open') = '1')) then
+            raise Exception.Create('the registry was not changed for ' + Spec.Extension);
+          ACall.ResultDoc := JsonObjectOf(['extension', Spec.Extension, 'registered', TFileAssoc.IsRegistered(Spec)]);
+          Exit;
+        end;
+      raise Exception.Create('no file type ' + Extension + ': one of options.fileAssociations');
+    end, 'tools', '', '', '', Shell);
 
   RegisterCommand('options.list', function: string begin Result := 'The IDE''s options'; end,
     procedure(ACall: TCommandCall)

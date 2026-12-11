@@ -1675,29 +1675,45 @@ begin
       Check('palette', (ButtonIndex >= 0) and (Design.Surface.FindComponent('Button1') <> nil) and
         (TTreeNode(Shell.Structure.RootNodes[0]).Children.Count = 3), 'palette items=' + IntToStr(Length(Shell.Palette.VisibleNames)));
       Design.Designer.DeleteSelected;
-      { the palette bar above the form: the category's components, the backdrop under it, a double click's add; a
-        favourite makes the Favorites category; hidden with the option }
-      var Bar := Design.PaletteBar;
-      var BarShown := Bar.Visible and (Bar.Height = Bar.BarHeight) and (Design.Backdrop.Top = Bar.Height);
-      var BarItems := string.Join(',', Bar.ItemNames);
-      Shell.FormDesigner.BarPlace(Bar, Vcl.Buttons.TButton);
-      var BarAdded := Design.Surface.FindComponent('Button1') <> nil;
-      Design.Designer.DeleteSelected;
-      Shell.Palette.SetFavorite(Vcl.Buttons.TButton, True);
-      Bar.Page := TIdeToolPalette.FavoritesPage;
-      var BarFavorites := string.Join(',', Bar.ItemNames);
-      Shell.Palette.SetFavorite(Vcl.Buttons.TButton, False);
-      Bar.Refresh;
-      var BarAfterFavorite := Bar.Page;
-      Shell.Options.PaletteBar := False;
-      Shell.FormDesigner.PlaceDesigns;
-      var BarHidden := not Bar.Visible and (Design.Backdrop.Top = 0);
-      Shell.Options.PaletteBar := True;
-      Shell.FormDesigner.PlaceDesigns;
-      Check('palette bar', BarShown and BarItems.StartsWith('TMenuBar,TPopupMenu,TLabel,TEdit') and BarAdded and
-        (BarFavorites = 'TButton') and (BarAfterFavorite = 'Standard') and BarHidden,
-        Format('shown %s items %s added %s favorites %s after %s hidden %s', [BoolToStr(BarShown, True), BarItems,
-        BoolToStr(BarAdded, True), BarFavorites, BarAfterFavorite, BoolToStr(BarHidden, True)]));
+      { the bar above the form follows the selection: the form's, a component's own verbs, several's alignment }
+      var Captions := function: string
+        begin
+          Pump;
+          Result := '';
+          for var I := 0 to Design.Actions.Items.Count - 1 do
+          begin
+            var Item := Design.Actions.Items[I];
+            var Text := if Item.Caption <> '' then Item.Caption else Item.Hint;
+            if Text <> '' then
+              Result := Result + '[' + Text + ']';
+          end;
+        end;
+      Design.Designer.Select(nil);
+      var ForForm := Captions();
+      var Under := (Design.ActionBar.Top = 0) and (Design.Backdrop.Top = Design.ActionBar.Height);
+      var PagesName := ExecuteCommand('designer.add', '{"class":"TPageControl","x":40,"y":150}').Trim(['"']);
+      var ForPages := Captions();
+      var PagesVerbs := Shell.FormDesigner.DesignVerbs(Design);
+      Design.Designer.SelectComponent(Design.Surface.FindComponent(PagesName));
+      var VerbsShown := Length(PagesVerbs) > 0;
+      for var VerbText in PagesVerbs do
+        VerbsShown := VerbsShown and ForPages.Contains('[' + PlainCaption(VerbText) + ']');
+      { the bar's own Delete removes the selected component }
+      var DeleteShown := False;
+      for var I := 0 to Design.Actions.Items.Count - 1 do
+        if (Design.Actions.Items[I].Hint = PlainCaption(SRes(@SCmdEditDelete))) and Design.Actions.Items[I].Enabled then
+          DeleteShown := True;
+      ExecuteCommand('edit.delete');
+      DeleteShown := DeleteShown and (Design.Surface.FindComponent(PagesName) = nil);
+      Design.Designer.Select(NameEdit);
+      Design.Designer.ToggleSelection(Design.Surface.FindComponent('OkButton') as Vcl.Base.Controls.TControl);
+      var ForTwo := Captions();
+      Design.Designer.Select(nil);
+      Check('designer action bar', Under and DeleteShown and (Design.FindEdit = nil) and
+        ForForm.Contains('[' + PlainCaption(SRes(@SCmdEditTabOrder)).TrimRight(['.']) + ']') and VerbsShown and
+        ForTwo.Contains('[' + PlainCaption(SRes(@SAlignBarLefts)).TrimRight(['.']) + ']') and
+        not ForTwo.Contains('[' + PlainCaption(SRes(@SCmdEditTabOrder)).TrimRight(['.']) + ']'),
+        Format('form %s / pages %s / two %s', [ForForm, ForPages, ForTwo]));
     end;
 
     { the terminal panel: a shell in the project folder (when lumishell.dll is found: beside the IDE or on

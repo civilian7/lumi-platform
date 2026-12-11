@@ -23,8 +23,6 @@ type
     CloseOnSuccess: Boolean;
     { the designer shows the non-visual components (Delphi's option) }
     ShowNonVisual: Boolean;
-    { d7studio's palette bar above the form in the design view }
-    PaletteBar: Boolean;
     { the file pages' Design tab before Code (d7studio's order; Delphi's is Code first) }
     DesignTabFirst: Boolean;
     { the style sheet the designed forms are drawn with (under the project's app.css): a .css file, '' none }
@@ -180,7 +178,6 @@ begin
   Result.ShowGrid := True;
   Result.SnapLines := True;
   Result.ShowNonVisual := True;
-  Result.PaletteBar := True;
   Result.CloseOnSuccess := True;
   Result.EditorFont := 'Courier New';
   Result.EditorFontSize := 9;
@@ -241,7 +238,7 @@ end;
 function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
-    'showNonVisual', ShowNonVisual, 'paletteBar', PaletteBar, 'designTabFirst', DesignTabFirst, 'designStyleSheet', DesignStyleSheet, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
+    'showNonVisual', ShowNonVisual, 'designTabFirst', DesignTabFirst, 'designStyleSheet', DesignStyleSheet, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'toolCaptions', ToolCaptions, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
     'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'spelling', Spelling, 'spellLanguages', SpellLanguages, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'structPatterns', StructPatterns, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'debugChildren', DebugChildren, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop, 'debugDesktop', DebugDesktop,
     'favoriteProjects', FavoriteProjects, 'showBuildProgress', ShowBuildProgress, 'environmentOverrides',
@@ -284,8 +281,6 @@ begin
       Result.CloseOnSuccess := Doc.B['closeOnSuccess'];
     if Doc.Contains('showNonVisual') then
       Result.ShowNonVisual := Doc.B['showNonVisual'];
-    if Doc.Contains('paletteBar') then
-      Result.PaletteBar := Doc.B['paletteBar'];
     if Doc.Contains('designTabFirst') then
       Result.DesignTabFirst := Doc.B['designTabFirst'];
     if Doc.Contains('designStyleSheet') then

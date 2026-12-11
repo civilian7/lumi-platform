@@ -16,7 +16,6 @@ requires
 contains
   IdeToolPalette,
   IdeDesignArea,
-  IdePaletteBar,
   IdeWelcomePage,
   IdeSplash,
   IdeFormPositioner;

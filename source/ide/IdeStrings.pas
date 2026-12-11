@@ -503,8 +503,6 @@ resourcestring
   SDiagCopy = '복사';
   SDiagExport = 'CSV 내보내기';
   SProjectReportExceptions = '처리하지 않은 예외 보고';
-  SOptionsPaletteBar = '팔레트 막대 보이기(&B)';
-  SMenuHidePaletteBar = '팔레트 막대 숨기기(&H)';
   SSpellUnknown = '사전에 없는 단어: %s';
   SSpellAdd = '사전에 추가';
   SSpellIgnore = '무시';
@@ -858,8 +856,9 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..821] of TResStringItem = (
+  IdeStringItems: array[0..820] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
+    (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SBuildCurrent; Name: 'SBuildCurrent'),
@@ -1347,8 +1346,6 @@ const
     (Res: @SDiagCopy; Name: 'SDiagCopy'),
     (Res: @SDiagExport; Name: 'SDiagExport'),
     (Res: @SProjectReportExceptions; Name: 'SProjectReportExceptions'),
-    (Res: @SOptionsPaletteBar; Name: 'SOptionsPaletteBar'),
-    (Res: @SMenuHidePaletteBar; Name: 'SMenuHidePaletteBar'),
     (Res: @SSpellUnknown; Name: 'SSpellUnknown'),
     (Res: @SSpellAdd; Name: 'SSpellAdd'),
     (Res: @SSpellIgnore; Name: 'SSpellIgnore'),

@@ -1237,11 +1237,6 @@ begin
     NonVisualBox.Caption := SRes(@SOptionsShowNonVisual);
     NonVisualBox.Checked := Shell.Options.ShowNonVisual;
     NonVisualBox.SetBounds(16, 134, 300, 24);
-    var PaletteBarBox := TCheckBox.Create(Dialog);
-    PaletteBarBox.Parent := Holder.Pages[0];
-    PaletteBarBox.Caption := SRes(@SOptionsPaletteBar);
-    PaletteBarBox.Checked := Shell.Options.PaletteBar;
-    PaletteBarBox.SetBounds(330, 134, 240, 24);
     var DesignFirstBox := TCheckBox.Create(Dialog);
     DesignFirstBox.Parent := Holder.Pages[0];
     DesignFirstBox.Caption := SRes(@SOptionsDesignTabFirst);
@@ -1939,7 +1934,6 @@ begin
     Shell.Options.ShowGrid := ShowGrid.Checked;
     Shell.Options.SnapLines := Snap.Checked;
     Shell.Options.ShowNonVisual := NonVisualBox.Checked;
-    Shell.Options.PaletteBar := PaletteBarBox.Checked;
     if Shell.Options.DesignTabFirst <> DesignFirstBox.Checked then
     begin
       Shell.Options.DesignTabFirst := DesignFirstBox.Checked;

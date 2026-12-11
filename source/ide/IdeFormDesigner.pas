@@ -10,7 +10,7 @@ uses
   Vcl.PageControl, Vcl.Bar, Vcl.Style, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, IdeDesignArea, IdeToolPalette, IdePaletteBar, IdeQuickEdit;
+  System.Consts.Core, IdeDesignArea, IdeToolPalette, IdeQuickEdit;
 {$ENDREGION}
 
 type
@@ -55,12 +55,13 @@ type
       around the surface (the form at its own size). A control, not a window: the form is drawn by the IDE's
       window, so menus, lists and hints drop over it (GPUI's way) }
     Backdrop: TDesignBackdrop;
-    { d7studio's palette bar above it (Options.PaletteBar) }
-    PaletteBar: TIdePaletteBar;
     { a data module's design: no controls on it (its unit's class is a TDataModule) }
     IsDataModule: Boolean;
-    { a data module's bar above the design: finding its components by name or description }
-    ModuleBar: Vcl.Panel.TPanel;
+    { the bar above the design: what can be done with what is selected (a data module's with its find box first) }
+    ActionBar: Vcl.Panel.TPanel;
+    Actions: Vcl.Bar.TToolBar;
+    { what the actions were made for: made again only when this changes }
+    ActionsFor: string;
     FindEdit: Vcl.Edit.TEdit;
     FindStatus: Vcl.Labels.TLabel;
     { the match selected, of those the text finds }
@@ -153,18 +154,16 @@ type
     { the design on a tab, in front or not }
     function DesignOnPage(APage: TPageTabSheet): TDesign;
     procedure PlaceDesigns;
-    { the palette bars' events: the bar's design the one added to }
-    function DesignOfBar(ABar: TObject): TDesign;
-    { a data module's find bar and its events }
-    procedure CreateModuleBar(ADesign: TDesign);
+    { the bar over a design: its actions follow the selection, a data module's has a find box }
+    procedure CreateActionBar(ADesign: TDesign);
+    procedure ScheduleActions;
+    procedure BuildActions(ADesign: TDesign);
+    procedure AddCommandButton(ADesign: TDesign; const ACommandId, AIcon: string);
+    procedure AddVerbButtons(ADesign: TDesign; AComponent: TComponent);
     procedure FindInDesign(ADesign: TDesign; AStep: Integer);
     function DesignOfFind(AEdit: TObject): TDesign;
     procedure ModuleFindChange(ASender: TObject);
     procedure ModuleFindKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
-    procedure BarPick(ASender: TObject; AClass: TClass);
-    procedure BarPlace(ASender: TObject; AClass: TClass);
-    procedure BarPages(ASender: TObject; AX, AY: Integer);
-    procedure BarMenu(ASender: TObject; AX, AY: Integer);
     { the design's style sheet: Tools > Options' design style sheet with the project's app.css over it, for the
       SC controls on the form (the IDE's own look stays) }
     procedure ApplyDesignStyles(ADesign: TDesign);
@@ -237,7 +236,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.StrUtils, System.UITypes, System.TypInfo, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, System.Lang,
+  System.IOUtils, System.StrUtils, System.UITypes, System.TypInfo, System.Async, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, System.Lang,
   Vcl.ListBox, Vcl.Commands, Vcl.ComboBox, System.RegularExpressions, System.JsonDataObjects, IdeShell, IdeStrings,
   IdeMenus, IdeDesignApi;
 {$ENDREGION}
@@ -330,8 +329,7 @@ begin
   Surface.Free;
   SurfaceOwner.Free;
   Backdrop.Free;
-  PaletteBar.Free;
-  ModuleBar.Free;
+  ActionBar.Free;
   TextEditor.Free;
   UndoTexts.Free;
   RedoTexts.Free;
@@ -1361,21 +1359,11 @@ begin
   Backdrop.Visible := False;
   Backdrop.Parent := Page;
   Result.Surface.Parent := Backdrop;
-  Result.PaletteBar := TIdePaletteBar.Create(nil);
-  Result.PaletteBar.Visible := False;
-  Result.PaletteBar.Parent := Page;
-  Result.PaletteBar.Palette := Shell.Palette;
-  Result.PaletteBar.OnPick := BarPick;
-  Result.PaletteBar.OnPlace := BarPlace;
-  Result.PaletteBar.OnDrop := PaletteDrop;
-  Result.PaletteBar.OnMenu := BarMenu;
-  Result.PaletteBar.OnPages := BarPages;
   { the sheet before the form's controls are made: they are drawn with it from the start }
   ApplyDesignStyles(Result);
   Result.Designed := TDesignedForm.Create(Result.Surface, Text, ExtractFileName(AFileName), BaseTexts);
   Result.IsDataModule := IsDataModuleUnit(UnitFile);
-  if Result.IsDataModule then
-    CreateModuleBar(Result);
+  CreateActionBar(Result);
   { in from the tab's corner, under the title bar the backdrop draws (pixels of the host window) }
   Result.Backdrop.PlaceSurface;
   for var Diag in Result.Designed.Diagnostics do
@@ -1498,27 +1486,204 @@ begin
       ApplyDesignStyles(Open);
 end;
 
-procedure TIdeFormDesigner.CreateModuleBar(ADesign: TDesign);
+procedure TIdeFormDesigner.CreateActionBar(ADesign: TDesign);
 begin
   var Dpi := ADesign.Page.CurrentPPI;
-  ADesign.ModuleBar := Vcl.Panel.TPanel.Create(nil);
-  ADesign.ModuleBar.Visible := False;
-  ADesign.ModuleBar.Caption := '';
-  ADesign.ModuleBar.Parent := ADesign.Page;
+  ADesign.ActionBar := Vcl.Panel.TPanel.Create(nil);
+  ADesign.ActionBar.Visible := False;
+  ADesign.ActionBar.Caption := '';
+  ADesign.ActionBar.Parent := ADesign.Page;
 
-  ADesign.FindEdit := Vcl.Edit.TEdit.Create(ADesign.ModuleBar);
-  ADesign.FindEdit.Parent := ADesign.ModuleBar;
-  ADesign.FindEdit.SetBounds(MulDiv(8, Dpi, 96), MulDiv(5, Dpi, 96), MulDiv(260, Dpi, 96), MulDiv(24, Dpi, 96));
-  ADesign.FindEdit.SearchIcon := True;
-  { Enter the next match, Esc empties: the box's, not a dialog's }
-  ADesign.FindEdit.SpecialKeys := [eskReturn, eskEscape];
-  ADesign.FindEdit.OnChange := ModuleFindChange;
-  ADesign.FindEdit.OnKeyDown := ModuleFindKeyDown;
+  ADesign.Actions := Vcl.Bar.TToolBar.Create(ADesign.ActionBar);
+  ADesign.Actions.Parent := ADesign.ActionBar;
+  var ActionsLeft := 0;
 
-  ADesign.FindStatus := Vcl.Labels.TLabel.Create(ADesign.ModuleBar);
-  ADesign.FindStatus.Parent := ADesign.ModuleBar;
-  ADesign.FindStatus.SetBounds(MulDiv(276, Dpi, 96), MulDiv(9, Dpi, 96), MulDiv(90, Dpi, 96), MulDiv(18, Dpi, 96));
-  ADesign.FindStatus.Caption := '';
+  if ADesign.IsDataModule then
+  begin
+    ADesign.FindEdit := Vcl.Edit.TEdit.Create(ADesign.ActionBar);
+    ADesign.FindEdit.Parent := ADesign.ActionBar;
+    ADesign.FindEdit.SetBounds(MulDiv(8, Dpi, 96), MulDiv(5, Dpi, 96), MulDiv(220, Dpi, 96), MulDiv(24, Dpi, 96));
+    ADesign.FindEdit.SearchIcon := True;
+    { Enter the next match, Esc empties: the box's, not a dialog's }
+    ADesign.FindEdit.SpecialKeys := [eskReturn, eskEscape];
+    ADesign.FindEdit.OnChange := ModuleFindChange;
+    ADesign.FindEdit.OnKeyDown := ModuleFindKeyDown;
+
+    ADesign.FindStatus := Vcl.Labels.TLabel.Create(ADesign.ActionBar);
+    ADesign.FindStatus.Parent := ADesign.ActionBar;
+    ADesign.FindStatus.SetBounds(MulDiv(234, Dpi, 96), MulDiv(9, Dpi, 96), MulDiv(60, Dpi, 96), MulDiv(18, Dpi, 96));
+    ADesign.FindStatus.Caption := '';
+    ActionsLeft := MulDiv(300, Dpi, 96);
+  end;
+
+  ADesign.Actions.SetBounds(ActionsLeft, 0, MulDiv(2000, Dpi, 96), MulDiv(34, Dpi, 96));
+end;
+
+{ after the click or the selection that asked for it has ended: a button is not freed under its own click }
+procedure TIdeFormDesigner.ScheduleActions;
+begin
+  TAsync.Post(procedure
+    begin
+      for var Open in Designs do
+        if Assigned(Open.ActionBar) and Open.ActionBar.Visible then
+          BuildActions(Open);
+    end);
+end;
+
+{ a button's work, run when its click is over }
+function Later(const AWork: TProc): TProc;
+begin
+  Result := procedure begin TAsync.Post(AWork); end;
+end;
+
+function CommandRun(const AId: string): TProc;
+begin
+  Result := procedure begin ExecuteCommand(AId); end;
+end;
+
+function VerbRun(ADesigner: TFormDesigner; AComponent: TComponent; AIndex: Integer; const APath: TArray<Integer>): TProc;
+begin
+  Result := procedure
+    begin
+      var Holder := TVerbHolder.Create(nil);
+      try
+        Holder.Design := ADesigner;
+        Holder.Index := AIndex;
+        Holder.Path := APath;
+        Holder.Click(nil);
+      finally
+        Holder.Free;
+      end;
+    end;
+end;
+
+function PluginVerbRun(const AVerb: TPluginVerb; const AClassName, AComponentName: string): TProc;
+begin
+  Result := procedure begin RunPluginVerb(AVerb, AClassName, AComponentName); end;
+end;
+
+procedure TIdeFormDesigner.AddCommandButton(ADesign: TDesign; const ACommandId, AIcon: string);
+begin
+  var Command := FindCommand(ACommandId);
+  if Command = nil then
+    Exit;
+  var CommandTitle := Command.Title;
+  var Title := PlainCaption(CommandTitle()).TrimRight(['.']);
+  var Button := ADesign.Actions.AddButton(AIcon, Later(CommandRun(ACommandId)));
+  Button.Hint := Title;
+  Button.Name := '';
+  if AIcon = '' then
+  begin
+    Button.Caption := Title;
+    Button.DisplayStyle := dsTextOnly;
+  end;
+  Button.Enabled := Command.IsAvailable;
+end;
+
+{ the component editor's verbs and the plugins' for it, as its context menu has them }
+procedure TIdeFormDesigner.AddVerbButtons(ADesign: TDesign; AComponent: TComponent);
+begin
+  var Editor := GetComponentEditor(AComponent, ADesign.Designer);
+  if Assigned(Editor) then
+    try
+      for var I := 0 to Editor.GetVerbCount - 1 do
+      begin
+        var Verb := TVerbItem.Create(Editor.GetVerb(I));
+        try
+          Editor.PrepareItem(I, Verb);
+          if Verb.Caption = '-' then
+            ADesign.Actions.AddSeparator
+          else if Verb.Count > 0 then
+          begin
+            var Drop := ADesign.Actions.AddDropdown(PlainCaption(Verb.Caption));
+            for var J := 0 to Verb.Count - 1 do
+              Drop.SubItems.Add(PlainCaption(Verb[J].Caption), Later(VerbRun(ADesign.Designer, AComponent, I, [J])));
+          end
+          else
+          begin
+            var Button := ADesign.Actions.AddButton('', Later(VerbRun(ADesign.Designer, AComponent, I, nil)));
+            Button.Caption := PlainCaption(Verb.Caption);
+            Button.DisplayStyle := dsTextOnly;
+            Button.Enabled := Verb.Enabled;
+          end;
+        finally
+          Verb.Free;
+        end;
+      end;
+    finally
+      Editor.Free;
+    end;
+  for var PluginVerb in PluginVerbs(ClassChainOf(AComponent), AComponent.Name) do
+  begin
+    var Button := ADesign.Actions.AddButton('', Later(PluginVerbRun(PluginVerb, string(AComponent.ClassName),
+      AComponent.Name)));
+    Button.Caption := PluginVerb.Text;
+    Button.DisplayStyle := dsTextOnly;
+  end;
+end;
+
+procedure TIdeFormDesigner.BuildActions(ADesign: TDesign);
+const
+  AlignButtons: array[0..7] of array[0..1] of string = (
+    ('designer.align.lefts', 'align-left'), ('designer.align.centers', 'align-center-h'),
+    ('designer.align.rights', 'align-right'), ('designer.align.tops', 'align-top'),
+    ('designer.align.middles', 'align-center-v'), ('designer.align.bottoms', 'align-bottom'),
+    ('designer.align.spaceAcross', 'align-distribute'), ('designer.align.spaceDown', 'align-distribute'));
+begin
+  if (ADesign.Actions = nil) or (ADesign.Designer = nil) then
+    Exit;
+  var Designer := ADesign.Designer;
+  var Selected := Designer.Selected;
+  var Component: TComponent := nil;
+  if Assigned(Selected) and (Designer.SelectionCount = 1) then
+    Component := Designer.ComponentOf(Selected);
+  var IsControl := Component is Vcl.Base.Controls.TControl;
+
+  { the same selection with the same verbs: the bar as it is }
+  var State := IntToStr(Designer.SelectionCount) + ';';
+  if Assigned(Component) then
+  begin
+    State := State + IntToStr(NativeUInt(Component)) + ';' + Component.Name;
+    for var VerbText in DesignVerbs(ADesign) do
+      State := State + ';' + VerbText;
+  end;
+  if State = ADesign.ActionsFor then
+    Exit;
+  ADesign.ActionsFor := State;
+
+  ADesign.Actions.Items.Clear;
+  if Designer.SelectionCount > 1 then
+  begin
+    for var I := 0 to High(AlignButtons) do
+    begin
+      if I in [3, 6] then
+        ADesign.Actions.AddSeparator;
+      AddCommandButton(ADesign, AlignButtons[I][0], AlignButtons[I][1]);
+    end;
+    ADesign.Actions.AddSeparator;
+    AddCommandButton(ADesign, 'edit.size', '');
+  end
+  else if Assigned(Component) then
+  begin
+    AddVerbButtons(ADesign, Component);
+    if IsControl then
+    begin
+      if ADesign.Actions.Items.Count > 0 then
+        ADesign.Actions.AddSeparator;
+      AddCommandButton(ADesign, 'edit.bringToFront', '');
+      AddCommandButton(ADesign, 'edit.sendToBack', '');
+    end;
+    if ADesign.Actions.Items.Count > 0 then
+      ADesign.Actions.AddSeparator;
+    AddCommandButton(ADesign, 'edit.delete', '');
+  end
+  else
+  begin
+    AddCommandButton(ADesign, 'designer.viewAsText', '');
+    if not ADesign.IsDataModule then
+      AddCommandButton(ADesign, 'edit.tabOrder', '');
+    AddCommandButton(ADesign, 'edit.creationOrder', '');
+  end;
 end;
 
 function TIdeFormDesigner.DesignOfFind(AEdit: TObject): TDesign;
@@ -1584,38 +1749,23 @@ begin
     if (Open.Page <> Shell.Tabs.ActivePage) or not Open.Page.Visible or not Open.Showing then
     begin
       Open.Backdrop.Visible := False;
-      if Assigned(Open.PaletteBar) then
-        Open.PaletteBar.Visible := False;
-      if Assigned(Open.ModuleBar) then
-        Open.ModuleBar.Visible := False;
+      if Assigned(Open.ActionBar) then
+        Open.ActionBar.Visible := False;
       Continue;
     end;
-    { over the whole tab, in front of its code; the palette bar along its top }
+    { over the whole tab, in front of its code; the actions along its top }
     var BarHeight := 0;
-    if Assigned(Open.PaletteBar) then
+    if Assigned(Open.ActionBar) then
     begin
-      Open.PaletteBar.Visible := Shell.Options.PaletteBar;
-      if Shell.Options.PaletteBar then
-      begin
-        BarHeight := Open.PaletteBar.BarHeight;
-        Open.PaletteBar.SetBounds(0, 0, Open.Page.Width, BarHeight);
-        Open.PaletteBar.Refresh;
-      end;
-    end;
-    { below it, a data module's find bar }
-    if Assigned(Open.ModuleBar) then
-    begin
-      var FindHeight := MulDiv(34, Open.Page.CurrentPPI, 96);
-      Open.ModuleBar.SetBounds(0, BarHeight, Open.Page.Width, FindHeight);
-      Open.ModuleBar.Visible := True;
-      Inc(BarHeight, FindHeight);
+      BarHeight := MulDiv(34, Open.Page.CurrentPPI, 96);
+      Open.ActionBar.SetBounds(0, 0, Open.Page.Width, BarHeight);
+      Open.ActionBar.Visible := True;
+      BuildActions(Open);
     end;
     Open.Backdrop.SetBounds(0, BarHeight, Open.Page.Width, Open.Page.Height - BarHeight);
     Open.Backdrop.BringToFront;
-    if Assigned(Open.PaletteBar) and Open.PaletteBar.Visible then
-      Open.PaletteBar.BringToFront;
-    if Assigned(Open.ModuleBar) then
-      Open.ModuleBar.BringToFront;
+    if Assigned(Open.ActionBar) then
+      Open.ActionBar.BringToFront;
     Open.Backdrop.Visible := True;
     Open.Backdrop.PlaceSurface;
   end;
@@ -1808,6 +1958,7 @@ end;
 
 procedure TIdeFormDesigner.DesignSelected(Sender: TObject);
 begin
+  ScheduleActions;
   for var Open in Designs do
     if (Open.Designer = Sender) and (Open <> LastDesign) then
     begin
@@ -2226,98 +2377,6 @@ begin
     Shell.ShowPanelMenu(Panel, Point(AX, AY));
 end;
 
-function TIdeFormDesigner.DesignOfBar(ABar: TObject): TDesign;
-begin
-  Result := nil;
-  for var Open in Designs do
-    if Open.PaletteBar = ABar then
-      Exit(Open);
-end;
-
-procedure TIdeFormDesigner.BarPick(ASender: TObject; AClass: TClass);
-begin
-  var Design := DesignOfBar(ASender);
-  if Assigned(Design) then
-    LastDesign := Design;
-  PalettePick(ASender, AClass);
-end;
-
-procedure TIdeFormDesigner.BarPlace(ASender: TObject; AClass: TClass);
-begin
-  var Design := DesignOfBar(ASender);
-  if Assigned(Design) then
-    LastDesign := Design;
-  PalettePlace(ASender, AClass);
-end;
-
-{ the categories of a palette bar: a menu item that shows one (a function: each item its own name) }
-function BarPageItem(AMenu: TMenuItem; ABar: TIdePaletteBar; const APage: string): TMenuItem;
-begin
-  Result := AMenu.AddItem((if APage = ABar.Page then #$2713 + ' ' else '    ') + APage, procedure(ASender: TObject)
-    begin
-      ABar.Page := APage;
-    end);
-end;
-
-function BarPopupPageItem(APopup: TPopupMenu; ABar: TIdePaletteBar; const APage: string): TMenuItem;
-begin
-  Result := APopup.AddItem((if APage = ABar.Page then #$2713 + ' ' else '    ') + APage, procedure(ASender: TObject)
-    begin
-      ABar.Page := APage;
-    end);
-end;
-
-procedure TIdeFormDesigner.BarPages(ASender: TObject; AX, AY: Integer);
-begin
-  var Bar := TIdePaletteBar(ASender);
-  Bar.Refresh;
-  FreeAndNil(DesignPopup);
-  DesignPopup := TPopupMenu.Create(Shell);
-  for var PageName in Bar.Palette.PageNames do
-    if not MatchText(PageName, Bar.Palette.TemplateOnlyPages) then
-      BarPopupPageItem(DesignPopup, Bar, PageName);
-  DesignPopup.Popup(AX, AY);
-end;
-
-procedure TIdeFormDesigner.BarMenu(ASender: TObject; AX, AY: Integer);
-begin
-  var Bar := TIdePaletteBar(ASender);
-  var Clicked := Bar.ItemAtClient(Bar.ScreenToClient(Point(AX, AY)).X, Bar.ScreenToClient(Point(AX, AY)).Y);
-  FreeAndNil(DesignPopup);
-  DesignPopup := TPopupMenu.Create(Shell);
-  var Popup := DesignPopup;
-  var Shell_ := Shell;
-  if Assigned(Clicked) then
-  begin
-    Popup.AddItem(SRes(@SMenuAddToForm), procedure(AItem: TObject)
-      begin
-        Shell_.Palette.Used(Clicked);
-        BarPlace(Bar, Clicked);
-      end);
-    Popup.AddItem(SRes(if Shell.Palette.IsFavorite(Clicked) then @SMenuRemoveFavorite else @SMenuAddFavorite),
-      procedure(AItem: TObject)
-      begin
-        Shell_.Palette.SetFavorite(Clicked, not Shell_.Palette.IsFavorite(Clicked));
-        PlaceDesigns;
-      end);
-    Popup.AddSeparator;
-  end;
-  var Jump := Popup.AddSubmenu(SRes(@SMenuJumpToCategory));
-  for var PageName in Bar.Palette.PageNames do
-    if not MatchText(PageName, Bar.Palette.TemplateOnlyPages) then
-      BarPageItem(Jump, Bar, PageName);
-  Popup.AddItem(SRes(@SMenuHidePaletteBar), procedure(AItem: TObject)
-    begin
-      Shell_.Options.PaletteBar := False;
-      Shell_.Settings.SaveOptions;
-      PlaceDesigns;
-    end);
-  Popup.AddSeparator;
-  Popup.AddItem(SRes(@SMenuConfigurePalette), procedure(AItem: TObject) begin Shell_.ConfigurePalette; end);
-  Popup.AddItem(PlainCaption(SRes(@SCmdToolsOptions)), procedure(AItem: TObject) begin ExecuteCommand('tools.options'); end);
-  Popup.Popup(AX, AY);
-end;
-
 procedure TIdeFormDesigner.PalettePick(ASender: TObject; AClass: TClass);
 begin
   if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
@@ -2334,9 +2393,7 @@ begin
   for var Open in Designs do
     if Open.Designer = Sender then
     begin
-      { the component the bar picked is on the form now }
-      if Assigned(Open.PaletteBar) and (Open.Designer.PlaceClass = nil) then
-        Open.PaletteBar.ClearPick;
+      ScheduleActions;
       Open.Modified := True;
       LastDesign := Open;
       { the text before this change, to undo (a hundred steps) }

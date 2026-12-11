@@ -16,6 +16,34 @@ const
   DesignCaption = 31;
 
 type
+  TDesignBackdrop = class;
+
+  { a scroll bar of the design area, over the form (a child after it: pressed and drawn before it): its thumb
+    dragged, a press beside the thumb a page }
+  TDesignScrollBar = class(Vcl.Base.Controls.TControl)
+  public
+    Backdrop: TDesignBackdrop;
+    Vertical: Boolean;
+    { the thumb's place and length along the bar }
+    function ThumbStart: Single;
+    function ThumbLength: Single;
+  protected
+    Dragging, Hot: Boolean;
+    DragFrom, DragScroll: Single;
+    function Track: Single;
+    function Viewport: Single;
+    function Content: Single;
+    function Scroll: Single;
+    function MaxScroll: Single;
+    procedure Paint(ACanvas: Vcl.Base.Graphics.TCanvas); override;
+    procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseEnter; override;
+    procedure MouseLeave; override;
+    procedure MouseWheel(ADelta: Integer); override;
+  end;
+
   { Delphi's design area behind the form: the workspace, and the form's frame and title bar drawn
     around it (the form itself is the surface window, at its own size) }
   TDesignBackdrop = class(Vcl.Base.Controls.TControl)
@@ -36,14 +64,22 @@ type
     procedure PlaceSurface;
     { draw again (the form's caption, size or selection changed) }
     procedure Redraw;
+    { the area's size with the form in it, and how far it scrolls }
+    function ContentWidth: Single;
+    function ContentHeight: Single;
+    function MaxScrollX: Single;
+    function MaxScrollY: Single;
+    { the scroll bars shown when the form is larger than the area, placed on its right and bottom edges }
+    procedure PlaceScrollBars;
     { the designer's wheel (on the form): the area scrolls; Shift: across }
     procedure DesignerWheel(ADelta: Integer; AShift: Boolean);
     { the form's size as shown: its size at its zoom (the designer's Ctrl+wheel) }
     function ShownWidth: Single;
     function ShownHeight: Single;
   protected
+    VerticalBar, HorizontalBar: TDesignScrollBar;
     procedure Paint(ACanvas: Vcl.Base.Graphics.TCanvas); override;
-    procedure PaintOver(ACanvas: Vcl.Base.Graphics.TCanvas); override;
+    procedure Resize; override;
     procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
     procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
     procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
@@ -56,6 +92,119 @@ implementation
 
 const
   FormGripSize = 6;
+  ScrollBarThickness = 12;
+  MinThumb = 24;
+
+{$REGION 'TDesignScrollBar'}
+
+function TDesignScrollBar.Track: Single;
+begin
+  Result := if Vertical then Height else Width;
+end;
+
+function TDesignScrollBar.Viewport: Single;
+begin
+  Result := if Vertical then Backdrop.Height else Backdrop.Width;
+end;
+
+function TDesignScrollBar.Content: Single;
+begin
+  Result := if Vertical then Backdrop.ContentHeight else Backdrop.ContentWidth;
+end;
+
+function TDesignScrollBar.Scroll: Single;
+begin
+  Result := if Vertical then Backdrop.ScrollY else Backdrop.ScrollX;
+end;
+
+function TDesignScrollBar.MaxScroll: Single;
+begin
+  Result := if Vertical then Backdrop.MaxScrollY else Backdrop.MaxScrollX;
+end;
+
+function TDesignScrollBar.ThumbLength: Single;
+begin
+  Result := Min(Track, Max(MinThumb, Track * Viewport / Max(1, Content)));
+end;
+
+function TDesignScrollBar.ThumbStart: Single;
+begin
+  Result := if MaxScroll > 0 then (Track - ThumbLength) * Scroll / MaxScroll else 0;
+end;
+
+procedure TDesignScrollBar.Paint(ACanvas: Vcl.Base.Graphics.TCanvas);
+const
+  TrackColor: TStyleColor = (Rgb: $F3F3F3; A: 0.9);
+  ThumbColor: TStyleColor = (Rgb: $000000; A: 0.32);
+  ThumbHotColor: TStyleColor = (Rgb: $000000; A: 0.5);
+begin
+  ACanvas.FillRect(0, 0, Width, Height, TrackColor);
+  var Color := if Hot or Dragging then ThumbHotColor else ThumbColor;
+  if Vertical then
+    ACanvas.FillRect(3, ThumbStart + 2, Width - 6, ThumbLength - 4, Color, 3)
+  else
+    ACanvas.FillRect(ThumbStart + 2, 3, ThumbLength - 4, Height - 6, Color, 3);
+end;
+
+procedure TDesignScrollBar.MouseDown(X, Y: Single; AShift: TShiftState);
+begin
+  var Along := if Vertical then Y else X;
+  if (Along >= ThumbStart) and (Along < ThumbStart + ThumbLength) then
+  begin
+    Dragging := True;
+    DragFrom := Along;
+    DragScroll := Scroll;
+    Changed;
+  end
+  { beside the thumb: a page towards the press }
+  else
+  begin
+    var Page := Viewport * 0.9 * (if Along < ThumbStart then -1 else 1);
+    if Vertical then
+      Backdrop.ScrollBy(0, Page)
+    else
+      Backdrop.ScrollBy(Page, 0);
+  end;
+end;
+
+procedure TDesignScrollBar.MouseMove(X, Y: Single; AShift: TShiftState);
+begin
+  if not Dragging then
+    Exit;
+  var Free := Track - ThumbLength;
+  if Free <= 0 then
+    Exit;
+  var Wanted := DragScroll + ((if Vertical then Y else X) - DragFrom) * MaxScroll / Free;
+  if Vertical then
+    Backdrop.ScrollBy(0, Wanted - Backdrop.ScrollY)
+  else
+    Backdrop.ScrollBy(Wanted - Backdrop.ScrollX, 0);
+end;
+
+procedure TDesignScrollBar.MouseUp(X, Y: Single; AShift: TShiftState);
+begin
+  Dragging := False;
+  Changed;
+end;
+
+procedure TDesignScrollBar.MouseEnter;
+begin
+  Hot := True;
+  Changed;
+end;
+
+procedure TDesignScrollBar.MouseLeave;
+begin
+  Hot := False;
+  Changed;
+end;
+
+procedure TDesignScrollBar.MouseWheel(ADelta: Integer);
+begin
+  Backdrop.DesignerWheel(ADelta, not Vertical);
+end;
+
+{$ENDREGION}
 
 function TDesignBackdrop.FrameLeft: Single;
 begin
@@ -79,24 +228,81 @@ end;
 
 procedure TDesignBackdrop.Redraw;
 begin
+  PlaceScrollBars;
   Changed;
 end;
 
 procedure TDesignBackdrop.PlaceSurface;
 begin
-  if Assigned(Surface) then
-    Surface.SetBounds(FrameLeft + 1, FrameTop + DesignCaption + 1, Surface.Width, Surface.Height);
+  if Surface = nil then
+    Exit;
+  Surface.SetBounds(FrameLeft + 1, FrameTop + DesignCaption + 1, Surface.Width, Surface.Height);
+  PlaceScrollBars;
+end;
+
+{ the area: the frame and a margin on every side }
+function TDesignBackdrop.ContentWidth: Single;
+begin
+  Result := 2 * DesignMargin + ShownWidth + 2;
+end;
+
+function TDesignBackdrop.ContentHeight: Single;
+begin
+  Result := 2 * DesignMargin + DesignCaption + ShownHeight + 2;
+end;
+
+function TDesignBackdrop.MaxScrollX: Single;
+begin
+  Result := if Surface = nil then 0 else Max(0, ContentWidth - Width);
+end;
+
+function TDesignBackdrop.MaxScrollY: Single;
+begin
+  Result := if Surface = nil then 0 else Max(0, ContentHeight - Height);
+end;
+
+procedure TDesignBackdrop.Resize;
+begin
+  inherited;
+  PlaceScrollBars;
+end;
+
+procedure TDesignBackdrop.PlaceScrollBars;
+begin
+  if Surface = nil then
+    Exit;
+  { made once the form is in the area: children after it, over it }
+  if VerticalBar = nil then
+  begin
+    if Surface.Parent <> Self then
+      Exit;
+    VerticalBar := TDesignScrollBar.Create(Self);
+    VerticalBar.Backdrop := Self;
+    VerticalBar.Vertical := True;
+    VerticalBar.Parent := Self;
+    HorizontalBar := TDesignScrollBar.Create(Self);
+    HorizontalBar.Backdrop := Self;
+    HorizontalBar.Parent := Self;
+  end;
+  var ShowVertical := MaxScrollY > 0;
+  var ShowHorizontal := MaxScrollX > 0;
+  var Corner := if ShowVertical and ShowHorizontal then ScrollBarThickness else 0;
+  VerticalBar.Visible := ShowVertical;
+  HorizontalBar.Visible := ShowHorizontal;
+  if ShowVertical then
+    VerticalBar.SetBounds(Width - ScrollBarThickness, 0, ScrollBarThickness, Height - Corner);
+  if ShowHorizontal then
+    HorizontalBar.SetBounds(0, Height - ScrollBarThickness, Width - Corner, ScrollBarThickness);
+  VerticalBar.Changed;
+  HorizontalBar.Changed;
 end;
 
 procedure TDesignBackdrop.ScrollBy(ADeltaX, ADeltaY: Single);
 begin
   if Surface = nil then
     Exit;
-  { the area: the frame and a margin on every side }
-  var MaxX := Max(0, 2 * DesignMargin + ShownWidth + 2 - Width);
-  var MaxY := Max(0, 2 * DesignMargin + DesignCaption + ShownHeight + 2 - Height);
-  var NewX := EnsureRange(ScrollX + ADeltaX, 0, MaxX);
-  var NewY := EnsureRange(ScrollY + ADeltaY, 0, MaxY);
+  var NewX := EnsureRange(ScrollX + ADeltaX, 0, MaxScrollX);
+  var NewY := EnsureRange(ScrollY + ADeltaY, 0, MaxScrollY);
   if (NewX = ScrollX) and (NewY = ScrollY) then
     Exit;
   ScrollX := NewX;
@@ -175,6 +381,7 @@ begin
   if (NewWidth <> Surface.Width) or (NewHeight <> Surface.Height) then
   begin
     Surface.SetBounds(Surface.Left, Surface.Top, NewWidth, NewHeight);
+    PlaceScrollBars;
     Changed;
   end;
 end;
@@ -235,22 +442,6 @@ begin
     ACanvas.FillRect(MiddleX - 3, Bottom - 3, FormGripSize, FormGripSize, GripColor);
     ACanvas.FillRect(Right - 3, Bottom - 3, FormGripSize, FormGripSize, GripColor);
   end;
-end;
-
-{ a larger form than the area: thin bars that show where the view is - over the form (drawn after it), which
-  covers the area's edges then }
-procedure TDesignBackdrop.PaintOver(ACanvas: Vcl.Base.Graphics.TCanvas);
-const
-  ScrollColor: TStyleColor = (Rgb: $000000; A: 0.25);
-begin
-  if Surface = nil then
-    Exit;
-  var ContentWidth := 2 * DesignMargin + ShownWidth + 2;
-  var ContentHeight := 2 * DesignMargin + DesignCaption + ShownHeight + 2;
-  if ContentHeight > Height then
-    ACanvas.FillRect(Width - 5, Height * ScrollY / ContentHeight, 3, Height * Height / ContentHeight, ScrollColor, 1.5);
-  if ContentWidth > Width then
-    ACanvas.FillRect(Width * ScrollX / ContentWidth, Height - 5, Width * Width / ContentWidth, 3, ScrollColor, 1.5);
 end;
 
 end.

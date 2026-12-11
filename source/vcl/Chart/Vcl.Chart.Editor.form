@@ -2,9 +2,9 @@ format 1
 
 form CPChartEditorForm: TChartEditorForm {
   Caption = "Chart Editor"
-  ClientHeight = 470
-  ClientWidth = 540
-  Position = poScreenCenter
+  Width = 540
+  Height = 470
+  StartPosition = spScreenCenter
   OnCreate = FormCreate
   pgcMain: TPageControl {
     Align = alClient

@@ -336,6 +336,34 @@ class Converter:
             return f'file("{name}")'
         return str(data)
 
+    def form_props(self, node_props):
+        """The root's size and place as the platform's forms name them: Width and Height are the client area
+        (Delphi's ClientWidth, ClientHeight - they win over Delphi's outer Width, Height), StartPosition is
+        Delphi's Position."""
+        names = {name for name, _ in node_props}
+        result = []
+        sized = 'ClientWidth' in names or 'ClientHeight' in names
+        for prop, value in node_props:
+            # (0, 0) is the default: not joined with the size into Bounds
+            if sized and prop in ('Left', 'Top') and value == ('number', '0'):
+                self.notes['dropped'] += 1
+            elif (prop == 'Width' and 'ClientWidth' in names) or (prop == 'Height' and 'ClientHeight' in names):
+                self.notes['dropped'] += 1
+            elif prop == 'ClientWidth':
+                result.append(('Width', value))
+            elif prop == 'ClientHeight':
+                result.append(('Height', value))
+            elif prop == 'Position':
+                if value[1] in ('poScreenCenter', 'poDesktopCenter', 'poMainFormCenter', 'poOwnerFormCenter'):
+                    if value[1] != 'poScreenCenter':
+                        self.notes['review'].append(f'Position = {value[1]}: centered on the screen instead')
+                    result.append(('StartPosition', ('name', 'spScreenCenter')))
+                else:
+                    self.notes['dropped'] += 1
+            else:
+                result.append((prop, value))
+        return result
+
     def write_node(self, node, indent, out, is_root=False):
         pad = '  ' * indent
         props = dict(node.props)
@@ -343,7 +371,11 @@ class Converter:
         layout = LAYOUT.get(align, set())
         lines = []
         bounds_written = False
-        for prop, value in node.props:
+        source = node.props
+        if is_root:
+            source = self.form_props(node.props)
+            props = dict(source)
+        for prop, value in source:
             if prop in DROPPED or prop.startswith('Explicit'):
                 self.notes['dropped'] += 1
                 continue

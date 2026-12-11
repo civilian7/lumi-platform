@@ -81,6 +81,20 @@ type
     Third, Extra: TTestThing;
   end;
 
+type
+  { a component class nothing registers: a form file finds it as the type of its form's published field }
+  TTestUnregistered = class(TComponent)
+  private
+    FCount: Integer;
+  published
+    property Count: Integer read FCount write FCount;
+  end;
+
+  TTestHolder = class(TComponent)
+  published
+    Hidden: TTestUnregistered;
+  end;
+
 constructor TTestThing.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
@@ -239,6 +253,16 @@ begin
       SavedDerived.Replace(#10, ' / '));
   finally
     Derived.Free;
+  end;
+  var Holder := TTestHolder.Create(nil);
+  try
+    var HolderDiags := WalkFormText(TTestHolder, Holder, 'format 1' + sLineBreak + 'form Holder: TTestHolder {' +
+      sLineBreak + '  Hidden: TTestUnregistered {' + sLineBreak + '    Count = 7' + sLineBreak + '  }' + sLineBreak + '}',
+      'holder.form');
+    Check('field class', (Length(HolderDiags) = 0) and Assigned(Holder.Hidden) and (Holder.Hidden.Count = 7),
+      if Length(HolderDiags) > 0 then HolderDiags[0].ToText else 'the field''s class, not registered');
+  finally
+    Holder.Free;
   end;
   { malformed text: the code and the line it points at }
   Check('no format line', FirstCode('form Root: TTestRoot {' + sLineBreak + '}') = 'LUMI1011@1',

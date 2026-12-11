@@ -805,6 +805,9 @@ type
       (as Delphi's reader: a data set's Active waits for its field definitions, a timer's Enabled for its interval) }
     Created: array of TComponent;
     procedure Error(ALine, ACol: Integer; const ACode, AMsg: string);
+    { the class a form file names: a registered one, else (Delphi's reader) the type of one of the form class's
+      published fields - a component whose unit registers nothing is placed on a form all the same }
+    function ClassNamed(const AName: string): TClass;
     procedure CollectNames(ANode: TObjNode);
     { the new components of ANode's tree: name=type }
     procedure AddComponents(ANode: TObjNode; AList: TStringList);
@@ -819,6 +822,24 @@ type
 procedure TWalker.Error(ALine, ACol: Integer; const ACode, AMsg: string);
 begin
   Parser.Error(ALine, ACol, ACode, AMsg);
+end;
+
+function TWalker.ClassNamed(const AName: string): TClass;
+begin
+  Result := GetClass(AName);
+  var Current := RootClass;
+  while (Result = nil) and Assigned(Current) and (Current <> TComponent) do
+  begin
+    var Table := PVmtFieldTable(PVmt(Current)^.vFieldTable);
+    if Assigned(Table) and Assigned(Table^.ClassTab) then
+      for var Index := 0 to Table^.ClassTab^.Count - 1 do
+      begin
+        var FieldClass := TClass(Pointer(Table^.ClassTab^.ClassRef[Index])^);
+        if SameText(string(FieldClass.ClassName), AName) then
+          Exit(FieldClass);
+      end;
+    Current := Current.ClassParent;
+  end;
 end;
 
 procedure TWalker.CollectNames(ANode: TObjNode);
@@ -1207,7 +1228,7 @@ begin
         Error(Child.Line, Child.Col, 'LUMI1014', Format('the base form has no component "%s"', [Child.Name]));
         Continue;
       end;
-      var BaseClass := GetClass(BaseComponents.ValueFromIndex[BaseIndex]);
+      var BaseClass := ClassNamed(BaseComponents.ValueFromIndex[BaseIndex]);
       if BaseClass = nil then
       begin
         Error(Child.Line, Child.Col, 'LUMI1001', Format('unknown component class "%s"',
@@ -1221,7 +1242,7 @@ begin
       WalkChildren(BaseComponent, Child);
       Continue;
     end;
-    var ChildClass := GetClass(Child.TypeName);
+    var ChildClass := ClassNamed(Child.TypeName);
     if (ChildClass = nil) or not ChildClass.InheritsFrom(TComponent) then
     begin
       Error(Child.Line, Child.Col, 'LUMI1001', Format('unknown component class "%s"', [Child.TypeName]));
@@ -1454,7 +1475,7 @@ begin
             begin
               var Name := Components.Names[Index];
               var FieldIndex := Fields.IndexOfName(Name);
-              var ComponentClass := GetClass(Components.ValueFromIndex[Index]);
+              var ComponentClass := Walker.ClassNamed(Components.ValueFromIndex[Index]);
               if ComponentClass = nil then
                 { an unknown class is LUMI1001 already }
               else if FieldIndex < 0 then
@@ -1468,8 +1489,8 @@ begin
                 Parser.Diags[Last].FixType := ComponentClass.ClassName;
                 Parser.Diags[Last].FixUnit := ComponentClass.UnitName;
               end
-              else if Assigned(ComponentClass) and Assigned(GetClass(Fields.ValueFromIndex[FieldIndex])) and
-                not ComponentClass.InheritsFrom(GetClass(Fields.ValueFromIndex[FieldIndex])) then
+              else if Assigned(ComponentClass) and Assigned(Walker.ClassNamed(Fields.ValueFromIndex[FieldIndex])) and
+                not ComponentClass.InheritsFrom(Walker.ClassNamed(Fields.ValueFromIndex[FieldIndex])) then
                 Walker.ErrorAt(Node, Name, 'LUMI1012', Format('the field %s.%s is a %s; the form makes a %s',
                   [ARootClass.ClassName, Name, Fields.ValueFromIndex[FieldIndex], Components.ValueFromIndex[Index]]));
             end;

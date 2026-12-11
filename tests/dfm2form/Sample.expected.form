@@ -2,8 +2,8 @@ format 1
 
 form SampleForm: TSampleForm {
   Caption = "주문 입력"
-  ClientHeight = 300
-  ClientWidth = 400
+  Height = 300
+  Width = 400
   Font.Name = "Segoe UI"
   Panel: TPanel {
     Height = 41

@@ -61,7 +61,8 @@ uses
   Vcl.Chart.Adapter.ECharts.Series.Map,
   Vcl.Chart.Adapter.ECharts,
   Vcl.Chart.Core.Json,
-  Vcl.Chart.Golden.Dump;
+  Vcl.Chart.Golden.Dump,
+  Vcl.Chart.Editor;
 
 const
   SAMPLE_DIRS: array[0..0] of string = ('echarts');
@@ -242,6 +243,9 @@ begin
       Writeln('사용: ChartGolden <기준선파일> [--verify]');
       Halt(2);
     end;
+
+    { the chart editor is made from its form file: a property or class the loader does not know raises here }
+    TChartEditorForm.Create(nil).Free;
 
     var LTarget := ParamStr(1);
     var LVerify := HasSwitch('verify');

@@ -23,7 +23,7 @@ uses
   Winapi.Windows, Winapi.ActiveX, Winapi.ShellAPI, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
   Vcl.Commands, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
   System.JsonDataObjects, Net.HttpClient, Vcl.Shell.DragFiles, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
-  Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, System.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
+  Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Editors, Vcl.Inspector.Dialogs, System.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, Vcl.InputDialog, Vcl.Bar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.XmlDoc, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
   Vcl.Image, Vcl.Image.Types, Vcl.Memo,
@@ -3452,6 +3452,42 @@ begin
           LampDesign := Open;
       var LampUsing := if Assigned(LampDesign) and (Length(Shell.InstalledPackages) = 1) then
         Length(Shell.DesignsUsingPackage(Shell.InstalledPackages[0].Handle)) else -1;
+      { the package's editors: a verb with a check and sub items (PrepareItem) in the designer's menu, one for the
+        platform's TTimer and one for its Interval (RegisterPropertyEditor) }
+      var ProbeTimer := Vcl.Timers.TTimer.Create(nil);
+      var IntervalItem := TInspectorItem.Create(nil);
+      IntervalItem.Kind := iikProperty;
+      IntervalItem.Instance := ProbeTimer;
+      IntervalItem.Name := 'Interval';
+      IntervalItem.PropTypeInfo := GetPropInfo(ProbeTimer, 'Interval')^.PropType;
+      var TimerEditor := GetComponentEditor(ProbeTimer, nil);
+      var TimerEditorName := if Assigned(TimerEditor) then TimerEditor.ClassName else 'none';
+      TimerEditor.Free;
+      var IntervalEditorName := FindInspectorEditorClass(IntervalItem).ClassName;
+      var DefaultEditor := TDefaultEditor.Create(ProbeTimer, nil);
+      var TimerEvent := DefaultEditor.DefaultEventName;
+      DefaultEditor.Free;
+      var MenuSeen := '';
+      if Assigned(LampDesign) then
+      begin
+        var Lamp := LampDesign.Designed.Root.FindComponent('Lamp1');
+        LampDesign.Designer.Select(Vcl.Base.Controls.TControl(Lamp));
+        Vcl.Base.Forms.Queue(procedure
+          begin
+            CloseAllBarPopups;
+          end);
+        Shell.FormDesigner.DesignContextMenu(10, 10);
+        Pump;
+        var Verb := Shell.FormDesigner.DesignPopup.Items[0];
+        MenuSeen := Format('%s %s %d', [PlainCaption(Verb.Caption), BoolToStr(Verb.Checked, True), Verb.Items.Count]);
+        if Verb.Items.Count = 2 then
+          Verb.Items[0].DoClick(nil);
+        MenuSeen := MenuSeen + ' lit ' + BoolToStr(GetOrdProp(Lamp, 'Lit') <> 0, True);
+        LampDesign.Designer.Select(LampDesign.Surface);
+      end;
+      Check('component editors of a package', (TimerEditorName = 'TCheckTimerEditor') and
+        (IntervalEditorName = 'TCheckIntervalEditor') and (TimerEvent = 'OnTimer') and (MenuSeen = 'Lamp False 2 lit True'),
+        TimerEditorName + ' ' + IntervalEditorName + ' ' + TimerEvent + ' / ' + MenuSeen);
       var LampBack := '';
       if Assigned(LampDesign) then
       begin
@@ -3475,6 +3511,14 @@ begin
         (Length(Shell.InstalledPackages) = 0) and not string.Join(',', Shell.Palette.VisibleNames).Contains('TCheckLamp') and
         (GetClass('TCheckLamp') = nil), InstallFailure + Format(' palette %s removed %s', [BoolToStr(LampOnPalette, True),
         BoolToStr(Removed, True)]));
+      { removed: nothing of its editors left (they pointed into its image) }
+      var EditorLeft := GetComponentEditor(ProbeTimer, nil);
+      var IntervalAfter := FindInspectorEditorClass(IntervalItem);
+      Check('component editors gone with their package', (EditorLeft = nil) and (IntervalAfter <> nil) and
+        (IntervalAfter = TTextInspectorEditor), Format('component editor left %s, interval editor %s',
+        [BoolToStr(EditorLeft <> nil, True), if IntervalAfter = TTextInspectorEditor then 'TTextInspectorEditor' else 'other']));
+      IntervalItem.Free;
+      ProbeTimer.Free;
       { a package stamped as built against another vcl (LumiAbi): not loaded, the message names vcl; stamped with
         bin's vcl, it would be }
       var Stale := TPath.Combine(TPath.GetTempPath, 'lumi-abi-' + IntToStr(GetCurrentProcessId) + '.fpl');

@@ -41,6 +41,26 @@ type
 
   TFormDesigner = class;
 
+  { a verb's menu item as PrepareItem sets it (Delphi's TMenuItem there): greyed, checked, with items of its own }
+  TVerbItem = class
+  private
+    FItems: array of TVerbItem;
+    function GetCount: Integer;
+    function GetItem(AIndex: Integer): TVerbItem;
+  public
+    Caption: string;
+    Enabled: Boolean;
+    Checked: Boolean;
+    { a sub item's action (the verb's own item runs ExecuteVerb) }
+    OnClick: TProc;
+    constructor Create(const ACaption: string; AOnClick: TProc = nil);
+    destructor Destroy; override;
+    { a sub item, owned by this one }
+    function Add(const ACaption: string; AOnClick: TProc = nil): TVerbItem;
+    property Count: Integer read GetCount;
+    property Items[AIndex: Integer]: TVerbItem read GetItem; default;
+  end;
+
   { Delphi's TComponentEditor: a designed component's verbs (the top of the designer's menu) and what a
     double click does (Edit: the first verb) }
   TComponentEditor = class
@@ -52,11 +72,27 @@ type
     function GetVerbCount: Integer; virtual;
     function GetVerb(AIndex: Integer): string; virtual;
     procedure ExecuteVerb(AIndex: Integer); virtual;
+    { the verb's menu item before the menu shows (Delphi's): AItem.Caption is GetVerb's }
+    procedure PrepareItem(AIndex: Integer; AItem: TVerbItem); virtual;
     procedure Edit; virtual;
     property Component: TComponent read FComponent;
     property Designer: TFormDesigner read FDesigner;
   end;
   TComponentEditorClass = class of TComponentEditor;
+
+  { Delphi's TDefaultEditor: a double click makes the default event's handler (the verbs stay in the menu). An
+    editor with verbs of its own that keeps the double click descends from this one; DefaultEventName picks
+    another event }
+  TDefaultEditor = class(TComponentEditor)
+  public
+    { the first of OnClick, OnChange, OnCreate, OnShow the component has as a TNotifyEvent, else its first
+      published TNotifyEvent (a timer's OnTimer); '' none }
+    function DefaultEventName: string; virtual;
+    procedure Edit; override;
+  end;
+
+  { the host makes (or goes to) a component's event handler }
+  TCreateEventHandlerEvent = procedure(Sender: TObject; AComponent: TComponent; const AEventName: string) of object;
 
   { a non-visual component on the design surface (Delphi's 28 x 28 icon): the designer's own control, never in
     the form file; where it is goes to the component's DesignInfo (low word left, high word top, as Delphi) }
@@ -96,6 +132,7 @@ type
     FDesigned: TDesignedForm;
     FOnSelect: TNotifyEvent;
     FOnDefaultAction: TNotifyEvent;
+    FOnCreateEvent: TCreateEventHandlerEvent;
     FPlaceClass: TComponentClass;
     FTiles: TList;
     FShowNonVisual: Boolean;
@@ -211,6 +248,9 @@ type
     property OnSelect: TNotifyEvent read FOnSelect write FOnSelect;
     { a double click on a component: the host's default action (Delphi: its default event's handler) }
     property OnDefaultAction: TNotifyEvent read FOnDefaultAction write FOnDefaultAction;
+    { TDefaultEditor's (or an editor's own) event handler: the host writes it into the form's unit }
+    procedure CreateEventHandler(AComponent: TComponent; const AEventName: string);
+    property OnCreateEvent: TCreateEventHandlerEvent read FOnCreateEvent write FOnCreateEvent;
     { a class picked in a palette: the next click on the form places one there (and clears it) }
     { the palette's class to place on the next click: a control, or a non-visual component (a tile) }
     property PlaceClass: TComponentClass read FPlaceClass write FPlaceClass;
@@ -1756,10 +1796,93 @@ procedure TComponentEditor.ExecuteVerb(AIndex: Integer);
 begin
 end;
 
+procedure TComponentEditor.PrepareItem(AIndex: Integer; AItem: TVerbItem);
+begin
+end;
+
 procedure TComponentEditor.Edit;
 begin
   if GetVerbCount > 0 then
     ExecuteVerb(0);
+end;
+
+constructor TVerbItem.Create(const ACaption: string; AOnClick: TProc);
+begin
+  inherited Create;
+  Caption := ACaption;
+  Enabled := True;
+  OnClick := AOnClick;
+end;
+
+destructor TVerbItem.Destroy;
+begin
+  for var Item in FItems do
+    Item.Free;
+  inherited;
+end;
+
+function TVerbItem.Add(const ACaption: string; AOnClick: TProc): TVerbItem;
+begin
+  Result := TVerbItem.Create(ACaption, AOnClick);
+  FItems := FItems + [Result];
+end;
+
+function TVerbItem.GetCount: Integer;
+begin
+  Result := Length(FItems);
+end;
+
+function TVerbItem.GetItem(AIndex: Integer): TVerbItem;
+begin
+  Result := FItems[AIndex];
+end;
+
+function TDefaultEditor.DefaultEventName: string;
+begin
+  for var Candidate in ['OnClick', 'OnChange', 'OnCreate', 'OnShow'] do
+  begin
+    var Info := GetPropInfo(Component, Candidate);
+    if Assigned(Info) and (Info^.PropType^.Kind = tkMethod) and SameText(string(Info^.PropType^.Name), 'TNotifyEvent') then
+      Exit(Candidate);
+  end;
+  Result := '';
+  var List: PPropList := nil;
+  var Count := GetPropList(Component.ClassInfo, [tkMethod], nil, False);
+  if Count = 0 then
+    Exit;
+  GetMem(List, Count * SizeOf(PPropInfo));
+  try
+    GetPropList(Component.ClassInfo, [tkMethod], List, False);
+    for var Index := 0 to Count - 1 do
+      if SameText(string(List^[Index]^.PropType^.Name), 'TNotifyEvent') then
+        Exit(string(List^[Index]^.Name));
+  finally
+    FreeMem(List);
+  end;
+end;
+
+procedure TDefaultEditor.Edit;
+begin
+  var EventName := DefaultEventName;
+  if EventName <> '' then
+    Designer.CreateEventHandler(Component, EventName);
+end;
+
+procedure TFormDesigner.CreateEventHandler(AComponent: TComponent; const AEventName: string);
+begin
+  if Assigned(FOnCreateEvent) then
+    FOnCreateEvent(Self, AComponent, AEventName);
+end;
+
+{ a package going: the editors registered for its classes, and its editors, forgotten - they point into its
+  image }
+procedure ComponentEditorsModuleUnload(AModule: HMODULE);
+begin
+  var Kept: array of TEditorEntry := nil;
+  for var Entry in GComponentEditors do
+    if not InModule(Entry.ComponentClass, AModule) and not InModule(Entry.EditorClass, AModule) then
+      Kept := Kept + [Entry];
+  GComponentEditors := Kept;
 end;
 
 procedure RegisterComponentEditor(AClass: TComponentClass; AEditor: TComponentEditorClass);
@@ -1787,5 +1910,11 @@ begin
   if Assigned(Best) then
     Result := Best.Create(AComponent, ADesigner);
 end;
+
+initialization
+  AddModuleUnloadProc(ComponentEditorsModuleUnload);
+
+finalization
+  RemoveModuleUnloadProc(ComponentEditorsModuleUnload);
 
 end.

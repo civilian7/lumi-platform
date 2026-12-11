@@ -353,6 +353,14 @@ procedure RegisterInspectorEditor(ATypeInfo: PTypeInfo; AEditorClass: TInspector
 /// <summary>AClass(또는 그 하위 클래스)의 tkClass 프로퍼티에 사용할 에디터 클래스를 등록한다.</summary>
 procedure RegisterInspectorEditor(AClass: TClass; AEditorClass: TInspectorEditorClass); overload;
 /// <summary>
+///   델파이의 <c>RegisterPropertyEditor</c>: 형이 ATypeInfo(클래스 형이면 그 하위 클래스 포함)인 프로퍼티 가운데,
+///   AComponentClass(nil: 아무 클래스, 하위 클래스 포함)의 APropertyName(빈 문자열: 아무 이름)에 쓸 에디터를 등록한다.
+///   형·클래스 등록보다 우선하며, 이름을 준 것, 더 가까운 컴포넌트 클래스, 나중에 등록한 것 순으로 이긴다.
+///   패키지가 내려가면 그 패키지의 등록은 모두 없어진다.
+/// </summary>
+procedure RegisterPropertyEditor(ATypeInfo: PTypeInfo; AComponentClass: TClass; const APropertyName: string;
+  AEditorClass: TInspectorEditorClass);
+/// <summary>
 ///   PropTypeInfo 가 없는 항목(수동 소스 항목, T11)에 사용할 전역 폴백 에디터를 등록한다.
 ///   등록하지 않으면 TTextInspectorEditor 가 기본 폴백이다.
 /// </summary>
@@ -369,6 +377,7 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.Windows,
+  Vcl.FormFile,
   Vcl.WinControls,
   Vcl.Menus,
   Vcl.Dialogs,
@@ -376,19 +385,125 @@ uses
   Vcl.Inspector.Dialogs;
 {$ENDREGION}
 
+type
+  TPropertyEditorEntry = record
+    TypeInfo: PTypeInfo;
+    ComponentClass: TClass;
+    PropertyName: string;
+    EditorClass: TInspectorEditorClass;
+  end;
+
 var
-  GClassEditors: TDictionary<TClass, TInspectorEditorClass>;
+  { a type's (a class's) registrations, the last one the editor: a package that took over one and goes gives it
+    back }
+  GClassEditors: TDictionary<TClass, TArray<TInspectorEditorClass>>;
   GFallbackEditorClass: TInspectorEditorClass;
-  GTypeEditors: TDictionary<PTypeInfo, TInspectorEditorClass>;
+  GPropertyEditors: TArray<TPropertyEditorEntry>;
+  GTypeEditors: TDictionary<PTypeInfo, TArray<TInspectorEditorClass>>;
 
 procedure RegisterInspectorEditor(ATypeInfo: PTypeInfo; AEditorClass: TInspectorEditorClass);
 begin
-  GTypeEditors.AddOrSetValue(ATypeInfo, AEditorClass);
+  var Editors: TArray<TInspectorEditorClass> := nil;
+  GTypeEditors.TryGetValue(ATypeInfo, Editors);
+  GTypeEditors.AddOrSetValue(ATypeInfo, Editors + [AEditorClass]);
 end;
 
 procedure RegisterInspectorEditor(AClass: TClass; AEditorClass: TInspectorEditorClass);
 begin
-  GClassEditors.AddOrSetValue(AClass, AEditorClass);
+  var Editors: TArray<TInspectorEditorClass> := nil;
+  GClassEditors.TryGetValue(AClass, Editors);
+  GClassEditors.AddOrSetValue(AClass, Editors + [AEditorClass]);
+end;
+
+procedure RegisterPropertyEditor(ATypeInfo: PTypeInfo; AComponentClass: TClass; const APropertyName: string;
+  AEditorClass: TInspectorEditorClass);
+begin
+  var Entry: TPropertyEditorEntry;
+  Entry.TypeInfo := ATypeInfo;
+  Entry.ComponentClass := AComponentClass;
+  Entry.PropertyName := APropertyName;
+  Entry.EditorClass := AEditorClass;
+  GPropertyEditors := GPropertyEditors + [Entry];
+end;
+
+function ClassDepth(AClass: TClass): Integer;
+begin
+  Result := 0;
+  while Assigned(AClass) do
+  begin
+    Inc(Result);
+    AClass := AClass.ClassParent;
+  end;
+end;
+
+{ RegisterPropertyEditor's for the item, nil none }
+function PropertyEditorFor(AItem: TInspectorItem): TInspectorEditorClass;
+begin
+  Result := nil;
+  var Best := -1;
+  for var Entry in GPropertyEditors do
+  begin
+    if Entry.TypeInfo <> AItem.PropTypeInfo then
+      if (Entry.TypeInfo = nil) or (Entry.TypeInfo^.Kind <> tkClass) or (AItem.PropTypeInfo^.Kind <> tkClass) or
+        not GetTypeData(AItem.PropTypeInfo)^.ClassType.InheritsFrom(GetTypeData(Entry.TypeInfo)^.ClassType) then
+        Continue;
+    if Assigned(Entry.ComponentClass) and
+      not (Assigned(AItem.Instance) and AItem.Instance.InheritsFrom(Entry.ComponentClass)) then
+      Continue;
+    if (Entry.PropertyName <> '') and not SameText(Entry.PropertyName, AItem.Name) then
+      Continue;
+    var Score := ClassDepth(Entry.ComponentClass);
+    if Entry.PropertyName <> '' then
+      Inc(Score, 1000);
+    if Score >= Best then
+    begin
+      Best := Score;
+      Result := Entry.EditorClass;
+    end;
+  end;
+end;
+
+{ AEditors without the ones in AModule }
+function EditorsOutside(const AEditors: TArray<TInspectorEditorClass>; AModule: HMODULE): TArray<TInspectorEditorClass>;
+begin
+  Result := nil;
+  for var Editor in AEditors do
+    if not InModule(Editor, AModule) then
+      Result := Result + [Editor];
+end;
+
+{ a package going: its editors and the ones registered for its types forgotten - they point into its image }
+procedure InspectorEditorsModuleUnload(AModule: HMODULE);
+begin
+  for var Info in GTypeEditors.Keys.ToArray do
+  begin
+    var Kept: TArray<TInspectorEditorClass> := nil;
+    if not InModule(Info, AModule) then
+      Kept := EditorsOutside(GTypeEditors[Info], AModule);
+    if Length(Kept) = 0 then
+      GTypeEditors.Remove(Info)
+    else
+      GTypeEditors[Info] := Kept;
+  end;
+  for var Key in GClassEditors.Keys.ToArray do
+  begin
+    var Kept: TArray<TInspectorEditorClass> := nil;
+    if not InModule(Key, AModule) then
+      Kept := EditorsOutside(GClassEditors[Key], AModule);
+    if Length(Kept) = 0 then
+      GClassEditors.Remove(Key)
+    else
+      GClassEditors[Key] := Kept;
+  end;
+  var Entries: TArray<TPropertyEditorEntry> := nil;
+  for var Entry in GPropertyEditors do
+    if not InModule(Entry.EditorClass, AModule) and
+      not (Assigned(Entry.TypeInfo) and InModule(Entry.TypeInfo, AModule)) and
+      not (Assigned(Entry.ComponentClass) and InModule(Entry.ComponentClass, AModule)) then
+      Entries := Entries + [Entry];
+  GPropertyEditors := Entries;
+  if Assigned(GFallbackEditorClass) and InModule(GFallbackEditorClass, AModule) then
+    GFallbackEditorClass := nil;
 end;
 
 procedure RegisterFallbackInspectorEditor(AEditorClass: TInspectorEditorClass);
@@ -431,9 +546,16 @@ begin
     Exit;
   end;
 
-  if GTypeEditors.TryGetValue(AItem.PropTypeInfo, Result) then
+  Result := PropertyEditorFor(AItem);
+  if Assigned(Result) then
   begin
     Exit;
+  end;
+
+  var LEditors: TArray<TInspectorEditorClass>;
+  if GTypeEditors.TryGetValue(AItem.PropTypeInfo, LEditors) then
+  begin
+    Exit(LEditors[High(LEditors)]);
   end;
 
   if AItem.PropTypeInfo.Kind = tkClass then
@@ -441,9 +563,9 @@ begin
     var LClass := GetTypeData(AItem.PropTypeInfo)^.ClassType;
     while Assigned(LClass) do
     begin
-      if GClassEditors.TryGetValue(LClass, Result) then
+      if GClassEditors.TryGetValue(LClass, LEditors) then
       begin
-        Exit;
+        Exit(LEditors[High(LEditors)]);
       end;
 
       LClass := LClass.ClassParent;
@@ -1293,8 +1415,9 @@ end;
 {$ENDREGION}
 
 initialization
-  GClassEditors := TDictionary<TClass, TInspectorEditorClass>.Create;
-  GTypeEditors := TDictionary<PTypeInfo, TInspectorEditorClass>.Create;
+  GClassEditors := TDictionary<TClass, TArray<TInspectorEditorClass>>.Create;
+  GTypeEditors := TDictionary<PTypeInfo, TArray<TInspectorEditorClass>>.Create;
+  AddModuleUnloadProc(InspectorEditorsModuleUnload);
 
   // 주의: TColor/TCursor/TShortCut 은 모두 Integer 별칭이지만 각각 고유한 PTypeInfo 를 가지므로
   //   정확 매칭이 동작한다. 등록하지 않으면 tkInteger → 텍스트 에디터로 떨어진다.
@@ -1310,6 +1433,7 @@ initialization
   RegisterInspectorEditor(TCollection, TCollectionInspectorEditor);
 
 finalization
+  RemoveModuleUnloadProc(InspectorEditorsModuleUnload);
   FreeAndNil(GTypeEditors);
   FreeAndNil(GClassEditors);
 

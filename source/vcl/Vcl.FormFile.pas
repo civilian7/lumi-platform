@@ -127,6 +127,10 @@ threadvar
   { while a prototype is made: LoadRegisteredForm applies nothing (the writer applies the base forms itself) }
   FormMakingPrototype: Boolean;
 
+{ APointer is inside AModule's image (or in memory no longer committed): what a package going takes with it - the
+  registries' module unload procs ask (form classes, component and property editors) }
+function InModule(APointer: Pointer; AModule: HMODULE): Boolean;
+
 implementation
 
 uses

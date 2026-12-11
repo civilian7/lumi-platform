@@ -1,13 +1,16 @@
 package checkpkg;
 
 { The IDE's self-test of Component > Install Packages: a run-time and design-time package with one
-  component (TCheckLamp on the Samples page), installed and then removed again. }
+  component (TCheckLamp on the Samples page), installed and then removed again. It registers component and
+  property editors too - one of them for a class that stays (TTimer), gone with the package. }
 {$I package.inc}
 
 requires
   rtl,
   rtlwin,
-  vcl;
+  vcl,
+  designide,
+  vclx;
 
 contains
   CheckLamp;

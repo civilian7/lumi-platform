@@ -155,6 +155,7 @@ type
     { double click on a component: its default event's handler (Delphi) - declared in the
       form class, an empty body in the unit, the event in the form file, the caret in the body }
     procedure DesignDefaultAction(Sender: TObject);
+    procedure DesignCreateEvent(Sender: TObject; AComponent: TComponent; const AEventName: string);
     function DesignOf(AComponent: TComponent): TDesign;
     { the palette: a class picked, the next click on the form places it (Delphi) }
     procedure PalettePick(ASender: TObject; AClass: TClass);
@@ -221,6 +222,8 @@ type
   public
     Design: TFormDesigner;
     Index: Integer;
+    { the sub item's indexes under the verb's item (PrepareItem); none: the verb itself }
+    Path: TArray<Integer>;
     procedure Click(Sender: TObject);
   end;
 
@@ -254,7 +257,23 @@ begin
   var Editor := GetComponentEditor(Design.Selected, Design);
   if Assigned(Editor) then
     try
-      Editor.ExecuteVerb(Index);
+      if Length(Path) = 0 then
+        Editor.ExecuteVerb(Index)
+      else
+      begin
+        { a sub item: PrepareItem's again (the editor of the menu is gone), down the path to it }
+        var Root := TVerbItem.Create(Editor.GetVerb(Index));
+        try
+          Editor.PrepareItem(Index, Root);
+          var Item := Root;
+          for var Step in Path do
+            Item := Item[Step];
+          if Assigned(Item.OnClick) then
+            Item.OnClick();
+        finally
+          Root.Free;
+        end;
+      end;
     finally
       Editor.Free;
     end;
@@ -1095,6 +1114,22 @@ begin
   end;
 end;
 
+{ a verb's item (PrepareItem's) in the menu, its own items under it - AParent nil: the menu's top }
+procedure AddVerbItem(APopup: TPopupMenu; AParent: TMenuItem; ADesigner: TFormDesigner; AIndex: Integer;
+  const APath: TArray<Integer>; AVerb: TVerbItem);
+begin
+  var Holder := TVerbHolder.Create(APopup);
+  Holder.Design := ADesigner;
+  Holder.Index := AIndex;
+  Holder.Path := APath;
+  var Item := if Assigned(AParent) then AParent.AddItem(AVerb.Caption, Holder.Click)
+    else APopup.AddItem(AVerb.Caption, Holder.Click);
+  Item.Enabled := AVerb.Enabled;
+  Item.Checked := AVerb.Checked;
+  for var Child := 0 to AVerb.Count - 1 do
+    AddVerbItem(APopup, Item, ADesigner, AIndex, APath + [Child], AVerb[Child]);
+end;
+
 procedure TIdeFormDesigner.DesignContextMenu(AScreenX, AScreenY: Integer);
 begin
   FreeAndNil(DesignPopup);
@@ -1105,12 +1140,21 @@ begin
   if Assigned(ActiveDesign) then
   begin
     var Verbs := DesignVerbs(ActiveDesign);
-    for var Index := 0 to High(Verbs) do
-    begin
-      var Holder := TVerbHolder.Create(Popup);
-      Holder.Design := ActiveDesign.Designer;
-      Holder.Index := Index;
-      Popup.AddItem(Verbs[Index], Holder.Click);
+    var Editor := GetComponentEditor(ActiveDesign.Designer.ComponentOf(ActiveDesign.Designer.Selected),
+      ActiveDesign.Designer);
+    try
+      for var Index := 0 to High(Verbs) do
+      begin
+        var Verb := TVerbItem.Create(Verbs[Index]);
+        try
+          Editor.PrepareItem(Index, Verb);
+          AddVerbItem(Popup, nil, ActiveDesign.Designer, Index, nil, Verb);
+        finally
+          Verb.Free;
+        end;
+      end;
+    finally
+      Editor.Free;
     end;
     { a plugin's verbs for it after its own }
     var Plugins: TArray<TPluginVerb> := nil;
@@ -1229,6 +1273,7 @@ begin
   Result.Designer.OnSelect := DesignSelected;
   Result.Designer.OnChange := DesignChanged;
   Result.Designer.OnDefaultAction := DesignDefaultAction;
+  Result.Designer.OnCreateEvent := DesignCreateEvent;
   Result.Backdrop.Designer := Result.Designer;
   Result.UndoTexts := TStringList.Create;
   Result.RedoTexts := TStringList.Create;
@@ -1747,31 +1792,28 @@ begin
   if (Design = nil) or (Design.Designer.Selected = nil) then
     Exit;
   var Component: TComponent := Design.Designer.ComponentOf(Design.Designer.Selected);
-  { a component editor with verbs: its Edit (Delphi) }
+  { the component's editor: its Edit (Delphi) - none, or one without verbs that is not a TDefaultEditor: the
+    default event's handler }
   var Editor := GetComponentEditor(Component, Design.Designer);
-  if Assigned(Editor) then
-    try
-      if Editor.GetVerbCount > 0 then
-      begin
-        Editor.Edit;
-        Exit;
-      end;
-    finally
-      Editor.Free;
-    end;
-  { the default event: the first of these the component has, a TNotifyEvent }
-  var EventName := '';
-  for var Candidate in ['OnClick', 'OnChange', 'OnCreate', 'OnShow'] do
-  begin
-    var Info := GetPropInfo(Component, Candidate);
-    if Assigned(Info) and (Info^.PropType^.Kind = tkMethod) and SameText(string(Info^.PropType^.Name), 'TNotifyEvent') then
-    begin
-      EventName := Candidate;
-      Break;
-    end;
+  if Assigned(Editor) and (Editor.GetVerbCount = 0) and not (Editor is TDefaultEditor) then
+    FreeAndNil(Editor);
+  if Editor = nil then
+    Editor := TDefaultEditor.Create(Component, Design.Designer);
+  try
+    Editor.Edit;
+  finally
+    Editor.Free;
   end;
-  if EventName <> '' then
-    Shell.CreateEventHandler(Design, Component, EventName);
+end;
+
+procedure TIdeFormDesigner.DesignCreateEvent(Sender: TObject; AComponent: TComponent; const AEventName: string);
+begin
+  for var Open in Designs do
+    if Open.Designer = Sender then
+    begin
+      Shell.CreateEventHandler(Open, AComponent, AEventName);
+      Exit;
+    end;
 end;
 
 function TIdeFormDesigner.DesignOf(AComponent: TComponent): TDesign;

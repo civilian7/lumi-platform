@@ -832,9 +832,9 @@ begin
   begin
     var Table := PVmtFieldTable(PVmt(Current)^.vFieldTable);
     if Assigned(Table) and Assigned(Table^.ClassTab) then
-      for var Index := 0 to Table^.ClassTab^.Count - 1 do
+      for var I := 0 to Table^.ClassTab^.Count - 1 do
       begin
-        var FieldClass := TClass(Pointer(Table^.ClassTab^.ClassRef[Index])^);
+        var FieldClass := TClass(Pointer(Table^.ClassTab^.ClassRef[I])^);
         if SameText(string(FieldClass.ClassName), AName) then
           Exit(FieldClass);
       end;

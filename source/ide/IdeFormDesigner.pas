@@ -1158,8 +1158,8 @@ begin
     else APopup.AddItem(AVerb.Caption, Holder.Click);
   Item.Enabled := AVerb.Enabled;
   Item.Checked := AVerb.Checked;
-  for var Child := 0 to AVerb.Count - 1 do
-    AddVerbItem(APopup, Item, ADesigner, AIndex, APath + [Child], AVerb[Child]);
+  for var I := 0 to AVerb.Count - 1 do
+    AddVerbItem(APopup, Item, ADesigner, AIndex, APath + [I], AVerb[I]);
 end;
 
 procedure TIdeFormDesigner.DesignContextMenu(AScreenX, AScreenY: Integer);
@@ -1175,12 +1175,12 @@ begin
     var Editor := GetComponentEditor(ActiveDesign.Designer.ComponentOf(ActiveDesign.Designer.Selected),
       ActiveDesign.Designer);
     try
-      for var Index := 0 to High(Verbs) do
+      for var I := 0 to High(Verbs) do
       begin
-        var Verb := TVerbItem.Create(Verbs[Index]);
+        var Verb := TVerbItem.Create(Verbs[I]);
         try
-          Editor.PrepareItem(Index, Verb);
-          AddVerbItem(Popup, nil, ActiveDesign.Designer, Index, nil, Verb);
+          Editor.PrepareItem(I, Verb);
+          AddVerbItem(Popup, nil, ActiveDesign.Designer, I, nil, Verb);
         finally
           Verb.Free;
         end;

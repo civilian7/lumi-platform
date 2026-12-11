@@ -13751,7 +13751,7 @@ begin
     ShowDesignWindow(AComponent, ADesigner,
       function: TInspectorCollectionDialog
       begin
-        Result := TInspectorCollectionDialog.CreateFor(Collection);
+        Result := TInspectorCollectionDialog.NewFor(Collection);
       end, Collection);
   end
   else if (Value is TStrings) and TInspectorStringsDialog.Execute(TStrings(Value)) then

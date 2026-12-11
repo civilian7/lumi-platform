@@ -1784,11 +1784,11 @@ begin
   if (FDrag = ddNone) and QuickEditRect(ButtonLeft, ButtonTop, ButtonSize) then
   begin
     ACanvas.FillRect(ButtonLeft, ButtonTop, ButtonSize, ButtonSize, HandleColor, 3);
-    for var Line := 0 to 2 do
+    for var I := 0 to 2 do
     begin
-      var LineTop := ButtonTop + 4 + Line * 4;
+      var LineTop := ButtonTop + 4 + I * 4;
       ACanvas.FillRect(ButtonLeft + 3, LineTop, ButtonSize - 6, 1, TipText);
-      ACanvas.FillRect(ButtonLeft + 5 + (Line mod 2) * 4, LineTop - 1, 2, 3, TipText);
+      ACanvas.FillRect(ButtonLeft + 5 + (I mod 2) * 4, LineTop - 1, 2, 3, TipText);
     end;
   end;
   if (FSelected = nil) or (FSelected = FForm) or (FExtra.Count > 0) then
@@ -1890,9 +1890,9 @@ begin
   GetMem(List, Count * SizeOf(PPropInfo));
   try
     GetPropList(Component.ClassInfo, [tkMethod], List, False);
-    for var Index := 0 to Count - 1 do
-      if SameText(string(List^[Index]^.PropType^.Name), 'TNotifyEvent') then
-        Exit(string(List^[Index]^.Name));
+    for var I := 0 to Count - 1 do
+      if SameText(string(List^[I]^.PropType^.Name), 'TNotifyEvent') then
+        Exit(string(List^[I]^.Name));
   finally
     FreeMem(List);
   end;
@@ -1961,8 +1961,8 @@ begin
   var Entry: TQuickEditEntry;
   Entry.ComponentClass := AClass;
   SetLength(Entry.Properties, Length(AProperties));
-  for var Index := 0 to High(AProperties) do
-    Entry.Properties[Index] := AProperties[Index];
+  for var I := 0 to High(AProperties) do
+    Entry.Properties[I] := AProperties[I];
   GQuickEdits := GQuickEdits + [Entry];
 end;
 

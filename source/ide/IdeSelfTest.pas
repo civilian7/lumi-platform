@@ -1267,16 +1267,16 @@ begin
         var ProbeProperty := EditorCase.Split(['|'])[1];
         ExecuteCommand('designer.add', '{"class":"' + ProbeClass + '","x":40,"y":60}');
         Pump;
-        var Index := -1;
-        for var Position := 0 to ValueInspector.VisibleItems.Count - 1 do
-          if SameText(ValueInspector.VisibleItems[Position].Caption, ProbeProperty) then
-            Index := Position;
+        var RowIndex := -1;
+        for var I := 0 to ValueInspector.VisibleItems.Count - 1 do
+          if SameText(ValueInspector.VisibleItems[I].Caption, ProbeProperty) then
+            RowIndex := I;
         var Seen := 'no row';
-        if Index >= 0 then
+        if RowIndex >= 0 then
         begin
-          ValueInspector.SelectedItem := ValueInspector.VisibleItems[Index];
+          ValueInspector.SelectedItem := ValueInspector.VisibleItems[RowIndex];
           Pump;
-          var Button := ValueInspector.DialogButtonRect(Index);
+          var Button := ValueInspector.DialogButtonRect(RowIndex);
           Seen := if Button.IsEmpty then 'no button' else 'nothing opened';
           if not Button.IsEmpty then
           begin
@@ -1287,10 +1287,10 @@ begin
                 while Assigned(Window) and not (Window is TInspectorStringsDialog) and not (Window is TInspectorCollectionDialog) do
                   Window := Window.Parent;
                 if Window = nil then
-                  for var ComponentIndex := 0 to Application.ComponentCount - 1 do
-                    if (Application.Components[ComponentIndex] is TInspectorStringsDialog) or
-                      (Application.Components[ComponentIndex] is TInspectorCollectionDialog) then
-                      Window := Vcl.Base.Controls.TControl(Application.Components[ComponentIndex]);
+                  for var I := 0 to Application.ComponentCount - 1 do
+                    if (Application.Components[I] is TInspectorStringsDialog) or
+                      (Application.Components[I] is TInspectorCollectionDialog) then
+                      Window := Vcl.Base.Controls.TControl(Application.Components[I]);
                 if Window is Vcl.WinForms.TWinForm then
                 begin
                   var Dialog := Vcl.WinForms.TWinForm(Window);
@@ -1315,6 +1315,95 @@ begin
       end;
       Check('inspector: strings and collection editors open', EditorsSeen.Contains('Lines: TInspectorStringsDialog') and
         EditorsSeen.Contains('Columns: TInspectorCollectionDialog'), EditorsSeen);
+      { a tree view's nodes have their own editor: the tree as it is, a child added under the chosen node, moved and
+        deleted - and the form file keeps the levels }
+      ExecuteCommand('designer.add', '{"class":"TTreeView","x":40,"y":60}');
+      Pump;
+      var TreeHost := TTreeView(Design.Designer.Selected);
+      var NodeEditor := TInspectorCollectionDialog.NewFor(TreeHost.RootNodes);
+      try
+        var TreeOk := NodeEditor is TInspectorTreeNodesDialog;
+        var EditsSeen := '';
+        if TreeOk then
+        begin
+          var NodesDialog := TInspectorTreeNodesDialog(NodeEditor);
+          NodesDialog.Show;
+          Pump;
+          NodesDialog.AddChild;      { nothing chosen: a top node }
+          var Top := NodesDialog.Current;
+          Top.Text := 'Top';
+          NodesDialog.AddChild;
+          NodesDialog.Current.Text := 'First';
+          NodesDialog.Choose(Top);
+          NodesDialog.AddChild;
+          NodesDialog.Current.Text := 'Second';
+          NodesDialog.Choose(NodesDialog.Current);
+          var Levels := Design.Designer.Save;
+          TreeOk := (TreeHost.RootNodes.Count = 1) and (Top.Children.Count = 2) and Levels.Contains('Text = "Top"') and
+            Levels.Contains('Children = [') and Levels.Contains('Text = "Second"');
+          { read again by the form loader: the levels there }
+          var Again := TDesignedForm.Create(Vcl.Base.Forms.TForm.Create(Shell), Levels, Design.FileName, []);
+          try
+            var Reread := TTreeView(Again.Root.FindComponent(TreeHost.Name));
+            TreeOk := TreeOk and (Length(Again.Diagnostics) = 0) and Assigned(Reread) and (Reread.RootNodes.Count = 1) and
+              (Reread.RootNodes[0].Children.Count = 2) and (Reread.RootNodes[0].Children[1].Text = 'Second');
+          finally
+            var AgainRoot := Again.Root;
+            Again.Free;
+            AgainRoot.Free;
+          end;
+          { typed in the dialog's inspector, and by F2 in its tree: the tree shows the new texts }
+          var NodeInspector: TInspectorAccess := nil;
+          for var I := 0 to NodesDialog.ComponentCount - 1 do
+            if NodesDialog.Components[I] is TObjectInspector then
+              NodeInspector := TInspectorAccess(NodesDialog.Components[I]);
+          for var Item in NodeInspector.VisibleItems do
+            if SameText(Item.Caption, 'Text') then
+            begin
+              NodeInspector.BeginEdit(Item);
+              Break;
+            end;
+          Pump;
+          { the dialog is not the active window here: the value's box found and given the keyboard }
+          var Box: Vcl.Edit.TCustomEdit := nil;
+          for var I := 0 to NodeInspector.ControlCount - 1 do
+            if (NodeInspector.Controls[I] is Vcl.Edit.TCustomEdit) and NodeInspector.Controls[I].Visible then
+              Box := Vcl.Edit.TCustomEdit(NodeInspector.Controls[I]);
+          if Assigned(Box) then
+          begin
+            Box.Text := 'Typed';
+            NodeInspector.CommitEdit;
+            Pump;
+          end;
+          var Typed := NodesDialog.Tree.RootNodes[0].Children[1].Text;
+          NodesDialog.Tree.BeginNodeEdit(NodesDialog.Tree.RootNodes[0].Children[0]);
+          Pump;
+          var NodeBox: Vcl.Edit.TCustomEdit := nil;
+          for var I := 0 to NodesDialog.Tree.ControlCount - 1 do
+            if (NodesDialog.Tree.Controls[I] is Vcl.Edit.TCustomEdit) and NodesDialog.Tree.Controls[I].Visible then
+              NodeBox := Vcl.Edit.TCustomEdit(NodesDialog.Tree.Controls[I]);
+          if Assigned(NodeBox) then
+            NodeBox.Text := 'Renamed';
+          NodesDialog.Tree.EndNodeEdit(True);
+          Pump;
+          var Renamed := Top.Children[0].Text;
+          { dragged to the top level, above its parent }
+          var Dragged := NodesDialog.Tree.RootNodes[0].Children[1];
+          NodesDialog.Tree.MoveNode(Dragged, nil, 0);
+          NodesDialog.Tree.OnNodeMoved(Dragged);
+          Pump;
+          var MovedOk := (TreeHost.RootNodes.Count = 2) and (TreeHost.RootNodes[0].Text = 'Typed') and (Top.Children.Count = 1);
+          NodesDialog.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'propedit-nodes.bmp');
+          EditsSeen := Format('typed %s, renamed %s, moved %s', [Typed, Renamed, BoolToStr(MovedOk, True)]);
+          TreeOk := TreeOk and (Typed = 'Typed') and (Renamed = 'Renamed') and MovedOk;
+        end;
+        Check('tree node editor: levels, kept in the form file', TreeOk, NodeEditor.ClassName + ' ' + EditsSeen);
+      finally
+        NodeEditor.Free;
+      end;
+      Design.Designer.Select(TreeHost);
+      Design.Designer.DeleteSelected;
+      Pump;
       Design.Designer.Select(NameEdit);
       { the designer through commands: add, a property, the form text }
       { a non-visual component: a tile, the inspector on the timer, its place in the form text; then gone again }

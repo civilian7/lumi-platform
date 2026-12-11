@@ -110,16 +110,16 @@ begin
   var Editor := GetComponentEditor(FTarget, FDesigner);
   if Assigned(Editor) then
     try
-      for var Index := 0 to Editor.GetVerbCount - 1 do
+      for var I := 0 to Editor.GetVerbCount - 1 do
       begin
-        var Verb := TVerbItem.Create(Editor.GetVerb(Index));
+        var Verb := TVerbItem.Create(Editor.GetVerb(I));
         try
-          Editor.PrepareItem(Index, Verb);
+          Editor.PrepareItem(I, Verb);
           var Button := TButton.Create(nil);
           Button.Parent := ContentPanel;
           Button.Caption := Verb.Caption;
           Button.Enabled := Verb.Enabled;
-          Button.Tag := Index;
+          Button.Tag := I;
           Button.Height := Sc(ButtonHeight);
           Button.Align := alBottom;
           Button.OnClick := VerbClick;
@@ -132,8 +132,8 @@ begin
       Editor.Free;
     end;
   { alBottom stacks upwards: the first verb on top }
-  for var Index := 0 to FVerbButtons.Count - 1 do
-    FVerbButtons[Index].Top := Index * Sc(ButtonHeight) + Height;
+  for var I := 0 to FVerbButtons.Count - 1 do
+    FVerbButtons[I].Top := I * Sc(ButtonHeight) + Height;
   FitHeight;
 end;
 
@@ -155,7 +155,7 @@ end;
 
 procedure TQuickEditWindow.VerbClick(ASender: TObject);
 begin
-  var Index := TButton(ASender).Tag;
+  var VerbIndex := TButton(ASender).Tag;
   var Editor := GetComponentEditor(FTarget, FDesigner);
   if Editor = nil then
     Exit;
@@ -166,7 +166,7 @@ begin
     Vcl.Base.Forms.Queue(procedure
       begin
         try
-          Running.ExecuteVerb(Index);
+          Running.ExecuteVerb(VerbIndex);
         finally
           Running.Free;
         end;

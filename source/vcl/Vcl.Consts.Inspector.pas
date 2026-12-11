@@ -25,7 +25,7 @@ uses
 var
   CSCInspectorItems: array[0..3] of TResStringItem;
   CSCInspectorRttiItems: array[0..1] of TResStringItem;
-  CSCInspectorDialogsItems: array[0..9] of TResStringItem;
+  CSCInspectorDialogsItems: array[0..11] of TResStringItem;
 
 procedure FillTables;
 begin
@@ -45,6 +45,8 @@ begin
   CSCInspectorDialogsItems[7].Res := @SInspectorCollectionDelete; CSCInspectorDialogsItems[7].Name := 'SInspectorCollectionDelete';
   CSCInspectorDialogsItems[8].Res := @SInspectorCollectionUp; CSCInspectorDialogsItems[8].Name := 'SInspectorCollectionUp';
   CSCInspectorDialogsItems[9].Res := @SInspectorCollectionDown; CSCInspectorDialogsItems[9].Name := 'SInspectorCollectionDown';
+  CSCInspectorDialogsItems[10].Res := @SInspectorTreeTitle; CSCInspectorDialogsItems[10].Name := 'SInspectorTreeTitle';
+  CSCInspectorDialogsItems[11].Res := @SInspectorTreeAddChild; CSCInspectorDialogsItems[11].Name := 'SInspectorTreeAddChild';
 end;
 
 procedure Register;

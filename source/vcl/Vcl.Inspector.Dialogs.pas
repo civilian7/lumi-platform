@@ -22,6 +22,7 @@ uses
   Vcl.ListBox,
   Vcl.Memo,
   Vcl.Panel,
+  Vcl.TreeView,
   Vcl.WicImageView,
   Vcl.Inspector.Types;
 {$ENDREGION}
@@ -38,6 +39,8 @@ resourcestring
   SInspectorCollectionDelete = '삭제';
   SInspectorCollectionUp = '위로';
   SInspectorCollectionDown = '아래로';
+  SInspectorTreeTitle = '트리 노드 편집';
+  SInspectorTreeAddChild = '하위 추가';
 
 const
   // 중첩 인스펙터에서 값이 바뀐 뒤(DisplayName 변동 가능) 목록을 다시 그리라는 자가 메시지.
@@ -140,36 +143,41 @@ type
   /// </summary>
   TInspectorCollectionDialog = class(TDialog)
   private
-    FBtnAdd: TButton;
     FBtnClose: TButton;
-    FBtnDelete: TButton;
-    FBtnDown: TButton;
-    FBtnUp: TButton;
     FCollection: TCollection;
-    FInspector: TComponent;   // 실제 타입은 TObjectInspector — 순환 참조를 피해 TComponent 로 보관
-    FList: TListBox;
     FModified: Boolean;
     FOnChange: TNotifyEvent;
     FPanelBody: TPanel;
-    FPanelButtons: TPanel;
     FPanelFooter: TPanel;
-    FPanelLeft: TPanel;
 
     procedure CMRefreshItems(var AMessage: TMessage); message CM_INSPECTOR_COLLECTION_REFRESH;
-    procedure Changed;
-    procedure DoAdd;
     procedure DoBtnClick(ASender: TObject);
-    procedure DoDelete;
     procedure DoListKeyUp(ASender: TObject; var AKey: Word; AShift: TShiftState);
-    procedure DoMove(ADelta: Integer);
     function  InspectorSetValue(ASender: TObject; AItem: TInspectorItem; var AValue: TValue): Boolean;
-    procedure RebuildList(ASelectIndex: Integer);
     function  SelectedIndex: Integer;
     procedure SetInspectorTarget(AIndex: Integer);
-    procedure UpdateButtons;
   protected
+    // 파생(트리 노드 편집기)이 목록 대신 다른 보기를 놓고 같은 단추·인스펙터를 쓴다.
+    FBtnAdd: TButton;
+    FBtnDelete: TButton;
+    FBtnDown: TButton;
+    FBtnUp: TButton;
+    FInspector: TComponent;   // 실제 타입은 TObjectInspector — 순환 참조를 피해 TComponent 로 보관
+    FList: TListBox;
+    FPanelButtons: TPanel;
+    FPanelLeft: TPanel;
+
     procedure CreateControls; override;
     procedure InitializeNewForm; override;
+
+    /// <summary>바뀌었다고 표시하고 OnChange 를 부른다.</summary>
+    procedure Changed;
+    procedure DoAdd; virtual;
+    procedure DoDelete; virtual;
+    procedure DoMove(ADelta: Integer); virtual;
+    /// <summary>보기를 항목에 맞춰 다시 채운다.</summary>
+    procedure RebuildList(ASelectIndex: Integer); virtual;
+    procedure UpdateButtons; virtual;
 
     // 항목 원천 — 기본은 컬렉션. 파생(IDE 의 액션 목록 편집기 등)이 다른 목록을 같은 화면으로 편집하려고 재정의한다.
     /// <summary>항목 수.</summary>
@@ -200,6 +208,8 @@ type
     class var OnConfigure: TProc<TComponent>;
     /// <summary>컬렉션 편집 다이얼로그를 만든다. ACollection 은 참조만 보관한다.</summary>
     constructor CreateFor(ACollection: TCollection); reintroduce;
+    /// <summary>ACollection 에 맞는 편집 다이얼로그 — 트리 노드는 트리 편집기, 그 밖은 목록 편집기.</summary>
+    class function NewFor(ACollection: TCollection): TInspectorCollectionDialog;
 
     /// <summary>
     ///   컬렉션 편집 다이얼로그를 띄웁니다. 편집은 대상 컬렉션에 즉시(live) 반영되므로 취소가
@@ -212,6 +222,43 @@ type
     /// <param name="ACanApply">열기 전 승인 콜백(nil 허용). False 를 반환하면 열지 않습니다.</param>
     /// <returns>편집으로 컬렉션이 실제로 바뀌었으면 True</returns>
     class function Execute(ACollection: TCollection; const ACanApply: TInspectorApplyCheck = nil): Boolean;
+  end;
+
+  /// <summary>
+  ///   트리 노드(TTreeNodes) 편집기 — Delphi 의 TreeView Items Editor 상당. 왼쪽에 트리를 그대로 보여 주고
+  ///   추가·하위 추가·삭제·위아래 이동, 끌어서 순서와 부모 바꾸기, F2 로 글자 고치기를 하며, 오른쪽 인스펙터가
+  ///   고른 노드를 편집한다. 컬렉션 편집기처럼 대상에 바로 반영한다.
+  /// </summary>
+  TInspectorTreeNodesDialog = class(TInspectorCollectionDialog)
+  private
+    FBtnAddChild: TButton;
+    FCurrent: TTreeNode;
+    FTree: TTreeView;
+    FRoot: TTreeNodes;
+
+    procedure AddChildClick(ASender: TObject);
+    procedure AddTo(ANodes: TTreeNodes);
+    procedure FillTree(AFrom, ATo: TTreeNodes);
+    function  FindShown(ANodes: TTreeNodes; ANode: TTreeNode): TTreeNode;
+    procedure TreeNodeEdited(ANode: TTreeNode);
+    procedure TreeNodeMoved(ANode: TTreeNode);
+    procedure TreeNodeSelected(ANode: TTreeNode);
+  protected
+    procedure CreateControls; override;
+    procedure DoAdd; override;
+    procedure DoDelete; override;
+    procedure DoMove(ADelta: Integer); override;
+    procedure RebuildList(ASelectIndex: Integer); override;
+    procedure UpdateButtons; override;
+  public
+    /// <summary>고른 노드 아래에 노드를 만든다(고른 것이 없으면 최상위).</summary>
+    procedure AddChild;
+    /// <summary>ANode(대상 트리의 노드)를 고른다.</summary>
+    procedure Choose(ANode: TTreeNode);
+    /// <summary>화면의 트리 — 그 노드의 Data 가 대상 노드다.</summary>
+    property Tree: TTreeView read FTree;
+    /// <summary>지금 고른 대상 노드(없으면 nil).</summary>
+    property Current: TTreeNode read FCurrent;
   end;
 
 implementation
@@ -240,6 +287,7 @@ const
   LIST_WIDTH    = 240;
   TOOLBAR_HEIGHT = 36;
   TOOL_BTN_WIDTH = 54;
+  TREE_BTN_WIDTH = 42;
   TOOL_BTN_HEIGHT = 26;
 
   // 컬렉션 다이얼로그 버튼 Tag — DoBtnClick 분기 전용. 이름 있는 상수로 매직넘버를 없애고,
@@ -676,6 +724,20 @@ begin
   ContentPadding := 0;
 end;
 
+class function TInspectorCollectionDialog.NewFor(ACollection: TCollection): TInspectorCollectionDialog;
+begin
+  if ACollection is TTreeNodes then
+  begin
+    Result := TInspectorTreeNodesDialog.CreateFor(ACollection);
+    Result.Caption := SRes(@SInspectorTreeTitle);
+    Result.SetTitle(SRes(@SInspectorTreeTitle));
+  end
+  else
+  begin
+    Result := TInspectorCollectionDialog.CreateFor(ACollection);
+  end;
+end;
+
 constructor TInspectorCollectionDialog.CreateFor(ACollection: TCollection);
 begin
   inherited CreateNew(Application);
@@ -1081,13 +1143,219 @@ begin
     Exit;
   end;
 
-  var LDialog := TInspectorCollectionDialog.CreateFor(ACollection);
+  var LDialog := TInspectorCollectionDialog.NewFor(ACollection);
   try
     LDialog.ShowModal;
     Result := LDialog.FModified;   // 편집은 live 반영 — 바뀐 게 있으면 호출자가 트리를 갱신한다
   finally
     LDialog.Free;
   end;
+end;
+{$ENDREGION}
+
+{$REGION 'TInspectorTreeNodesDialog'}
+procedure TInspectorTreeNodesDialog.CreateControls;
+begin
+  FRoot := TTreeNodes(FCollection);
+  inherited;
+
+  FList.Visible := False;
+  FTree := TTreeView.Create(Self);
+  FTree.Parent := FPanelLeft;
+  FTree.AlignWithMargins := True;
+  FTree.Margins.SetBounds(Sc(PAD), Sc(PAD), 0, 0);
+  FTree.Align := alClient;
+  FTree.AllowDragReorder := True;
+  FTree.AllowNodeEdit := True;
+  FTree.TabStop := True;
+  FTree.TabOrder := 0;
+  FTree.OnNodeSelected := TreeNodeSelected;
+  FTree.OnNodeMoved := TreeNodeMoved;
+  FTree.OnNodeEdited := TreeNodeEdited;
+
+  { 단추 다섯 — 추가 옆에 하위 추가 }
+  FBtnAddChild := TButton.Create(Self);
+  FBtnAddChild.Parent := FPanelButtons;
+  FBtnAddChild.IconName := 'chevron-right';
+  FBtnAddChild.Hint := SRes(@SInspectorTreeAddChild);
+  FBtnAddChild.ShowHint := True;
+  FBtnAddChild.TabStop := True;
+  FBtnAddChild.OnClick := AddChildClick;
+  var LButtons: TArray<TButton> := [FBtnAdd, FBtnAddChild, FBtnDelete, FBtnUp, FBtnDown];
+  for var I := 0 to High(LButtons) do
+  begin
+    LButtons[I].SetBounds(Sc(PAD + (TREE_BTN_WIDTH + 4) * I), Sc(4), Sc(TREE_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
+    LButtons[I].TabOrder := I + 1;
+  end;
+
+  RebuildList(0);
+end;
+
+procedure TInspectorTreeNodesDialog.FillTree(AFrom, ATo: TTreeNodes);
+begin
+  for var LSource in AFrom do
+  begin
+    var LShown := ATo.Add(LSource.DisplayName);
+    LShown.Data := LSource;
+    FillTree(LSource.Children, LShown.Children);
+  end;
+end;
+
+function TInspectorTreeNodesDialog.FindShown(ANodes: TTreeNodes; ANode: TTreeNode): TTreeNode;
+begin
+  Result := nil;
+  for var LShown in ANodes do
+  begin
+    if LShown.Data = ANode then
+    begin
+      Exit(LShown);
+    end;
+
+    Result := FindShown(LShown.Children, ANode);
+    if Result <> nil then
+    begin
+      Exit;
+    end;
+  end;
+end;
+
+procedure TInspectorTreeNodesDialog.RebuildList(ASelectIndex: Integer);
+begin
+  if FTree = nil then
+  begin
+    Exit;
+  end;
+
+  { 화면 트리는 대상의 사본이다 — 대상이 바뀔 때마다 다시 만든다 }
+  FTree.Clear;
+  FillTree(FRoot, FTree.RootNodes);
+  FTree.FullExpand;
+  if (FCurrent = nil) and (FRoot.Count > 0) then
+  begin
+    FCurrent := FRoot[0];
+  end;
+
+  Choose(FCurrent);
+end;
+
+procedure TInspectorTreeNodesDialog.Choose(ANode: TTreeNode);
+begin
+  FCurrent := ANode;
+  if ANode <> nil then
+  begin
+    FTree.SelectNode(FindShown(FTree.RootNodes, ANode));
+  end;
+
+  FTree.Invalidate;
+  TObjectInspector(FInspector).Component := ANode;
+  UpdateButtons;
+end;
+
+procedure TInspectorTreeNodesDialog.TreeNodeSelected(ANode: TTreeNode);
+begin
+  FCurrent := if ANode = nil then nil else TTreeNode(ANode.Data);
+  TObjectInspector(FInspector).Component := FCurrent;
+  UpdateButtons;
+end;
+
+procedure TInspectorTreeNodesDialog.TreeNodeEdited(ANode: TTreeNode);
+begin
+  TTreeNode(ANode.Data).Text := ANode.Text;
+  { 트리가 알림을 끝낸 뒤에 다시 만든다 — 여기서 지우면 트리가 들고 있는 노드가 사라진다 }
+  PostMessage(Handle, CM_INSPECTOR_COLLECTION_REFRESH, 0, 0);
+end;
+
+procedure TInspectorTreeNodesDialog.TreeNodeMoved(ANode: TTreeNode);
+begin
+  var LNode := TTreeNode(ANode.Data);
+  var LSiblings := if ANode.Parent = nil then FRoot else TTreeNode(ANode.Parent.Data).Children;
+  var LShownSiblings := if ANode.Parent = nil then FTree.RootNodes else ANode.Parent.Children;
+  LNode.Collection := LSiblings;
+  LNode.Index := LShownSiblings.IndexOf(ANode);
+  FCurrent := LNode;
+  PostMessage(Handle, CM_INSPECTOR_COLLECTION_REFRESH, 0, 0);
+end;
+
+procedure TInspectorTreeNodesDialog.AddTo(ANodes: TTreeNodes);
+begin
+  FCurrent := ANodes.Add('Node' + IntToStr(ANodes.Count));
+  Changed;
+  RebuildList(0);
+end;
+
+procedure TInspectorTreeNodesDialog.DoAdd;
+begin
+  { 고른 노드와 같은 층, 맨 끝 (Delphi 의 New Item) }
+  AddTo(if FCurrent = nil then FRoot else TTreeNodes(FCurrent.Collection));
+end;
+
+procedure TInspectorTreeNodesDialog.AddChild;
+begin
+  AddTo(if FCurrent = nil then FRoot else FCurrent.Children);
+end;
+
+procedure TInspectorTreeNodesDialog.AddChildClick(ASender: TObject);
+begin
+  AddChild;
+end;
+
+procedure TInspectorTreeNodesDialog.DoDelete;
+begin
+  if FCurrent = nil then
+  begin
+    Exit;
+  end;
+
+  var LGone := FCurrent;
+  var LSiblings := TTreeNodes(LGone.Collection);
+  var LIndex := LGone.Index;
+  var LNext: TTreeNode := LGone.Parent;
+  if LIndex + 1 < LSiblings.Count then
+  begin
+    LNext := LSiblings[LIndex + 1];
+  end
+  else if LIndex > 0 then
+  begin
+    LNext := LSiblings[LIndex - 1];
+  end;
+
+  // 주의: 곧 해제될 노드를 인스펙터가 붙들지 않게 먼저 뗀다.
+  TObjectInspector(FInspector).Component := nil;
+  FCurrent := LNext;
+  LGone.Free;
+  Changed;
+  RebuildList(0);
+end;
+
+procedure TInspectorTreeNodesDialog.DoMove(ADelta: Integer);
+begin
+  if FCurrent = nil then
+  begin
+    Exit;
+  end;
+
+  var LNewIndex := FCurrent.Index + ADelta;
+  if (LNewIndex < 0) or (LNewIndex >= FCurrent.Collection.Count) then
+  begin
+    Exit;
+  end;
+
+  FCurrent.Index := LNewIndex;
+  Changed;
+  RebuildList(0);
+end;
+
+procedure TInspectorTreeNodesDialog.UpdateButtons;
+begin
+  if FBtnAddChild = nil then
+  begin
+    Exit;
+  end;
+
+  FBtnAddChild.Enabled := FCurrent <> nil;
+  FBtnDelete.Enabled := FCurrent <> nil;
+  FBtnUp.Enabled := (FCurrent <> nil) and (FCurrent.Index > 0);
+  FBtnDown.Enabled := (FCurrent <> nil) and (FCurrent.Index < FCurrent.Collection.Count - 1);
 end;
 {$ENDREGION}
 

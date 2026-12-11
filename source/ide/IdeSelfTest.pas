@@ -3026,6 +3026,19 @@ begin
       DefaultSettings.Contains('"main":"P.fpr"') and DefaultSettings.Contains('"paths":[".","lib"]') and
       DefaultSettings.Contains('"defines":["TRACE"]') and DefaultSettings.Contains('"optimize":true'),
       PlainSettings + ' / ' + DefaultSettings);
+    { a new project's icon (Delphi's Project1.ico): the IDE's default, beside its .lumiproj, named in it }
+    var IconProject := TPath.Combine(Project, 'icon-check');
+    ForceDirectories(IconProject);
+    TFile.WriteAllText(ProjectFileFor(IconProject), Shell.ProjectArea.NewProjectSettings('P.fpr'), TEncoding.UTF8);
+    Shell.ProjectArea.AddDefaultIcon(IconProject, 'P');
+    var IconBytes: TBytes := nil;
+    if FileExists(TPath.Combine(IconProject, 'P.ico')) then
+      IconBytes := TFile.ReadAllBytes(TPath.Combine(IconProject, 'P.ico'));
+    var IconSettings := Squeezed(TFile.ReadAllText(ProjectFileFor(IconProject), TEncoding.UTF8));
+    TDirectory.Delete(IconProject, True);
+    Check('new project icon', (Length(IconBytes) > 6) and (IconBytes[2] = 1) and (IconBytes[4] >= 8) and
+      IconSettings.Contains('"icon":"P.ico"') and IconSettings.Contains('"main":"P.fpr"'),
+      IntToStr(Length(IconBytes)) + ' bytes / ' + IconSettings);
     { Project > Dependencies (Delphi's): what a project needs is built before it, each once, a cycle broken }
     var KeptDependencies := Shell.ProjectArea.GroupDependencies;
     Shell.ProjectArea.GroupDependencies := ['C:\g\app' + #9 + 'C:\g\lib', 'C:\g\lib' + #9 + 'C:\g\core',
@@ -6606,7 +6619,8 @@ begin
     var CoreFile := LowerCase(TPath.Combine(TestProject, 'CalcCore.pas'));
     Check('tests: coverage', (Shell.Testing.CoverageLines.IndexOf(CoreFile + '|8:h') >= 0) and
       (Shell.Testing.CoverageLines.IndexOf(CoreFile + '|12:m') >= 0) and (Shell.Testing.TestResults.Count = 3),
-      IntToStr(Shell.Testing.TestResults.Count) + ' ' + Shell.Testing.CoverageLines.CommaText);
+      IntToStr(Shell.Testing.TestResults.Count) + ' ' + Shell.Testing.CoverageLines.CommaText + ' / ' +
+      Copy(Shell.Testing.LastCoverageAnswer, 1, 600));
     Shell.Testing.CoverageLines.Clear;
     { a test under the debugger: a breakpoint in TestWrong stops it, then it runs to its end }
     Shell.Testing.OpenTest(Shell.Testing.TestTree.RootNodes[0].Children[0].Children[1]);

@@ -11618,6 +11618,7 @@ begin
   var Folder := TPath.Combine(Parent, Name);
   ForceDirectories(Folder);
   TFile.WriteAllText(NewProjectFileOf(Folder, Name), ProjectArea.NewProjectSettings(Name + ProgramFileExtension) + sLineBreak, TEncoding.UTF8);
+  ProjectArea.AddDefaultIcon(Folder, Name);
   Result := TPath.Combine(Folder, Name + ProgramFileExtension);
   WriteSourceFile(Result,
     'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE CONSOLE}' + sLineBreak + sLineBreak +
@@ -11655,6 +11656,7 @@ begin
   var Folder := TPath.Combine(Parent, Name);
   ForceDirectories(Folder);
   TFile.WriteAllText(NewProjectFileOf(Folder, Name), ProjectArea.NewProjectSettings(Name + ProgramFileExtension) + sLineBreak, TEncoding.UTF8);
+  ProjectArea.AddDefaultIcon(Folder, Name);
   WriteSourceFile(TPath.Combine(Folder, Name + ProgramFileExtension),
     'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE GUI}' + sLineBreak + sLineBreak +
     'uses' + sLineBreak + '  Vcl.Base.Forms;' + sLineBreak + sLineBreak +

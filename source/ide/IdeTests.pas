@@ -45,6 +45,10 @@ type
     { all tests under lumidbg cover: the results, and each line of the project's files that ran or did not (the
       editor's line colours, a summary per file in the log) }
     procedure RunTestsCovered;
+  public
+    { what the last coverage run said: 'build failed', else lumidbg's answer (a check that fails shows it) }
+    LastCoverageAnswer: string;
+  public
     { the tests named (all: '') under the debugger: its breakpoints stop them }
     procedure DebugTest(const AOnly: string);
     { d7studio's Run / Debug Test at the caret: the test method (Class.Method) whose implementation the caret is in,
@@ -330,6 +334,7 @@ begin
     Exit;
   end;
   var TestProgram: string;
+  LastCoverageAnswer := 'build failed';
   if not BuildTestProgram(Folder, TestProgram, True) then
     Exit;
   { measured: the project's folders and the test project's }
@@ -342,6 +347,7 @@ begin
     Lumi := 'E:\ide\platform\bin\lumi.exe';
   var Answer := '';
   RunToEnd(ExtractFilePath(Lumi) + 'lumidbg.exe', ['cover', string.Join(';', Folders), TestProgram], Answer);
+  LastCoverageAnswer := Answer;
   var Output := '';
   CoverageLines.Clear;
   for var Line in Answer.Split([#10]) do

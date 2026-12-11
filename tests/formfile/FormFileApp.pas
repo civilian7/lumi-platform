@@ -321,6 +321,13 @@ begin
     var NoMember := FirstCode(Format(Wrong, ['LinkModule.Missing']));
     Check('module reference checked', (NoModule = 'LUMI1006@4') and (NoMember = 'LUMI1006@4'), NoModule + ' ' + NoMember);
   end;
+  { Delphi's menu items are not components: the error says what to write }
+  begin
+    var Diags := CheckFormText(TTestRoot, 'format 1' + sLineBreak + 'form Root: TTestRoot {' + sLineBreak +
+      '  Item1: TMenuItem {' + sLineBreak + '  }' + sLineBreak + '}', 'bad.form');
+    Check('menu item component', (Length(Diags) > 0) and (Diags[0].Code = 'LUMI1001') and Diags[0].ToText.Contains('Items = ['),
+      if Length(Diags) > 0 then Diags[0].ToText else 'none');
+  end;
   { malformed text: the code and the line it points at }
   Check('no format line', FirstCode('form Root: TTestRoot {' + sLineBreak + '}') = 'LUMI1011@1',
     FirstCode('form Root: TTestRoot {}'));

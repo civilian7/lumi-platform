@@ -1520,7 +1520,13 @@ begin
     var ChildClass := ClassNamed(Child.TypeName);
     if (ChildClass = nil) or not ChildClass.InheritsFrom(TComponent) then
     begin
-      Error(Child.Line, Child.Col, 'LUMI1001', Format('unknown component class "%s"', [Child.TypeName]));
+      { Delphi's menu components: a menu's items are not components here }
+      var Hint := '';
+      if SameText(Child.TypeName, 'TMenuItem') then
+        Hint := ' - a menu''s items are its Items = [ { Caption = "..." } ]'
+      else if SameText(Child.TypeName, 'TMainMenu') then
+        Hint := ' - the menu of a form is a TMenuBar';
+      Error(Child.Line, Child.Col, 'LUMI1001', Format('unknown component class "%s"%s', [Child.TypeName, Hint]));
       Continue;
     end;
     var Component: TComponent := nil;

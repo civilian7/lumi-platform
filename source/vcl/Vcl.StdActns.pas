@@ -390,7 +390,7 @@ type
     Vcl.Grid 전체가 딸려 온다. }
 
 /// <summary>버튼·메뉴 항목·툴바 항목 등 <c>Action</c> 속성이 있는 쪽에 액션을 잇는다.</summary>
-/// <remarks>컨트롤·<c>TMenuItem</c> 은 바로, 그 밖(SC 툴바·메뉴 항목 등)은 RTTI 로 <c>Action</c> 속성을 찾아 쓴다.</remarks>
+/// <remarks>컨트롤은 바로, 그 밖(툴바·메뉴 항목 등)은 RTTI 로 <c>Action</c> 속성을 찾아 쓴다.</remarks>
 /// <param name="AClient">액션을 받을 쪽.</param>
 /// <param name="AAction">이을 액션.</param>
 /// <exception cref="EArgumentException"><c>Action</c> 속성이 없는 쪽을 준 경우.</exception>
@@ -473,12 +473,6 @@ begin
   if AClient is TControl then
   begin
     TControl(AClient).Action := AAction;
-    Exit;
-  end;
-
-  if AClient is TMenuItem then
-  begin
-    TMenuItem(AClient).Action := AAction;
     Exit;
   end;
 

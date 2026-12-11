@@ -12,7 +12,7 @@ style sheets, tests, samples, tools. Whole words only, any case (Pascal), the ne
   python tools\screname\rename.py --apply    change the files
   python tools\screname\rename.py --only TSCMenuItem,TSCPopupMenu [--apply]
       just these, even where the new name is taken (decided for them: Vcl.Menus' TMenuItem and TPopupMenu
-      stay a compatibility layer); the map file is left as it is
+      were removed since - the menus are Vcl.Bar's); the map file is left as it is
 """
 import argparse, io, os, re, collections, sys
 

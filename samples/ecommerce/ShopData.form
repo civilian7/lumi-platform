@@ -1,0 +1,145 @@
+format 1
+
+form ShopModule: TShopModule {
+  Width = 480
+  Height = 320
+  Database: TDatabase {
+  }
+  Customers: TQuery {
+    Database = Database
+    SQL = """
+      select id, name, email, grade, point_balance, created_at
+      from customers
+      where name like :search or email like :search
+      order by id
+      """
+    FieldLabels = """
+      id=번호
+      name=이름
+      email=이메일
+      grade=등급
+      point_balance=적립금
+      created_at=가입일
+      """
+  }
+  CustomerSource: TDataSource {
+    DataSet = Customers
+  }
+  CustomerOrders: TQuery {
+    Database = Database
+    DataSource = CustomerSource
+    SQL = """
+      select order_number, status, total_amount, ordered_at
+      from orders
+      where customer_id = :id
+      order by ordered_at desc
+      """
+    FieldLabels = """
+      order_number=주문번호
+      status=상태
+      total_amount=금액
+      ordered_at=주문일시
+      """
+  }
+  CustomerOrderSource: TDataSource {
+    DataSet = CustomerOrders
+  }
+  Orders: TQuery {
+    Database = Database
+    SQL = """
+      select o.id, o.order_number, c.name as customer, o.status, o.total_amount, o.ordered_at
+      from orders o join customers c on c.id = o.customer_id
+      where o.status like :status
+      order by o.ordered_at desc
+      limit 1000
+      """
+    FieldLabels = """
+      id=번호
+      order_number=주문번호
+      customer=고객
+      status=상태
+      total_amount=금액
+      ordered_at=주문일시
+      """
+  }
+  OrderSource: TDataSource {
+    DataSet = Orders
+  }
+  OrderItems: TQuery {
+    Database = Database
+    DataSource = OrderSource
+    SQL = """
+      select p.name as product, i.quantity, i.unit_price, i.discount_amount, i.subtotal
+      from order_items i join products p on p.id = i.product_id
+      where i.order_id = :id
+      """
+    FieldLabels = """
+      product=상품
+      quantity=수량
+      unit_price=단가
+      discount_amount=할인
+      subtotal=소계
+      """
+  }
+  OrderItemSource: TDataSource {
+    DataSet = OrderItems
+  }
+  Products: TQuery {
+    Database = Database
+    SQL = """
+      select id, name, brand, price, stock_qty, is_active
+      from products
+      where name like :search or brand like :search
+      order by name
+      """
+    FieldLabels = """
+      id=번호
+      name=상품명
+      brand=브랜드
+      price=가격
+      stock_qty=재고
+      is_active=판매
+      """
+  }
+  ProductSource: TDataSource {
+    DataSet = Products
+  }
+  Reviews: TQuery {
+    Database = Database
+    DataSource = ProductSource
+    SQL = """
+      select rating, title, content, created_at
+      from reviews
+      where product_id = :id
+      order by created_at desc
+      """
+    FieldLabels = """
+      rating=평점
+      title=제목
+      content=내용
+      created_at=작성일
+      """
+  }
+  ReviewSource: TDataSource {
+    DataSet = Reviews
+  }
+  MonthlySales: TQuery {
+    Database = Database
+    SQL = """
+      select month, order_count, customer_count, revenue, avg_order, total_discount
+      from v_monthly_sales
+      order by month
+      """
+    FieldLabels = """
+      month=월
+      order_count=주문
+      customer_count=고객
+      revenue=매출
+      avg_order=평균 주문액
+      total_discount=할인
+      """
+  }
+  MonthlySalesSource: TDataSource {
+    DataSet = MonthlySales
+  }
+}

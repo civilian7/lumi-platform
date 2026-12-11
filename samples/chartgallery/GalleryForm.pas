@@ -188,7 +188,7 @@ end;
 
 { the maps a sample names: <name>.svg (geo-svg) and <name>.geojson in the data folder beside the program, else
   beside its sources (samples\chartgallery\data) }
-{ everything the gallery reads is beside its exe (chartgallery.lumiproj's outputDir "."): echarts, data,
+{ everything the gallery reads is beside its exe (ChartGallery.lumiproj's outputDir "."): echarts, data,
   catalog.json }
 function ExeFolder: string;
 begin

@@ -1,0 +1,117 @@
+format 1
+
+form MainForm: TMainForm {
+  Caption = "쇼핑몰 관리"
+  Width = 1100
+  Height = 720
+  Pages: TPageControl {
+    Align = alClient
+    CustomerPage: TPageTabSheet {
+      Caption = "고객"
+      CustomerBar: TPanel {
+        Align = alTop
+        Height = 44
+        CustomerSearchLabel: TLabel {
+          Bounds = (12, 13, 60, 20)
+          Caption = "검색"
+        }
+        CustomerSearch: TEdit {
+          Bounds = (80, 9, 240, 26)
+          OnChange = CustomerSearchChange
+        }
+      }
+      CustomerOrderGrid: TDbGrid {
+        Align = alBottom
+        Height = 220
+        DataSource = ShopModule.CustomerOrderSource
+      }
+      CustomerSplitter: TSplitter {
+        Align = alBottom
+      }
+      CustomerGrid: TDbGrid {
+        Align = alClient
+        DataSource = ShopModule.CustomerSource
+      }
+    }
+    OrderPage: TPageTabSheet {
+      Caption = "주문"
+      OrderBar: TPanel {
+        Align = alTop
+        Height = 44
+        OrderStatusLabel: TLabel {
+          Bounds = (12, 13, 60, 20)
+          Caption = "상태"
+        }
+        OrderStatus: TComboBox {
+          Bounds = (80, 9, 200, 26)
+          Items = """
+            (전체)
+            pending
+            paid
+            confirmed
+            preparing
+            shipped
+            delivered
+            cancelled
+            return_requested
+            returned
+            """
+          OnChange = OrderStatusChange
+        }
+      }
+      OrderItemGrid: TDbGrid {
+        Align = alBottom
+        Height = 220
+        DataSource = ShopModule.OrderItemSource
+      }
+      OrderSplitter: TSplitter {
+        Align = alBottom
+      }
+      OrderGrid: TDbGrid {
+        Align = alClient
+        DataSource = ShopModule.OrderSource
+      }
+    }
+    ProductPage: TPageTabSheet {
+      Caption = "상품"
+      ProductBar: TPanel {
+        Align = alTop
+        Height = 44
+        ProductSearchLabel: TLabel {
+          Bounds = (12, 13, 60, 20)
+          Caption = "검색"
+        }
+        ProductSearch: TEdit {
+          Bounds = (80, 9, 240, 26)
+          OnChange = ProductSearchChange
+        }
+      }
+      ReviewGrid: TDbGrid {
+        Align = alBottom
+        Height = 220
+        DataSource = ShopModule.ReviewSource
+      }
+      ProductSplitter: TSplitter {
+        Align = alBottom
+      }
+      ProductGrid: TDbGrid {
+        Align = alClient
+        DataSource = ShopModule.ProductSource
+      }
+    }
+    SalesPage: TPageTabSheet {
+      Caption = "매출"
+      SalesChart: TChart {
+        Align = alTop
+        Height = 360
+      }
+      SalesSplitter: TSplitter {
+        Align = alTop
+      }
+      SalesGrid: TDbGrid {
+        Align = alClient
+        DataSource = ShopModule.MonthlySalesSource
+      }
+    }
+  }
+}

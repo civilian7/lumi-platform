@@ -30,3 +30,5 @@ __pycache__/
 .vscode/
 *.swp
 Thumbs.db
+# the e-commerce sample's database: a copy, too big for the repository
+samples/ecommerce/data/*.db*

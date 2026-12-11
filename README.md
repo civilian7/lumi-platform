@@ -257,7 +257,7 @@ Form files are checked when the application is built, not when a form opens.
 
 ```text
 samples/customers/
-  customers.lumiproj     { "main": "CustomersApp.pas", "paths": ["."], "testServer": "..." }
+  CustomersApp.lumiproj  { "main": "CustomersApp.pas", "paths": ["."], "testServer": "..." }
   CustomersApp.pas      program: Application.Initialize, CreateForm, Run
   CustomerForm.pas      the form class: published fields and event handlers only
   CustomerForm.form  layout, data window, bindings (UTF-8 text)

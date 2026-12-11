@@ -2637,7 +2637,9 @@ var
   O: TJsonObject;
   S: TStringList;
 begin
-  Report := OutDir + 'formcheck.json';
+  { in the project's out\ whatever its outputDir: the schema beside it is what lumilsp reads (out\formschema.json) }
+  ForceDirectories(ProjectDir + 'out');
+  Report := ProjectDir + 'out\formcheck.json';
   DeleteFile(Report);
   if AIsPackage then
     RunTool(ExtractFilePath(ParamStr(0)) + 'lumidesign.exe', ['packagecheck', OutputExe, Report], OutDir, Output)

@@ -4317,14 +4317,151 @@ procedure FinalizePackage(Module: HMODULE);
   end;
 
 
+{ Required packages.
+
+  A package's table lists its own units only. A package the program links is initialized by the program (the
+  units it uses); one that came in only because a loaded package requires it has no such help, and LoadPackage
+  initializes it here, before the packages that need it - as Delphi's InitializePackage does. A package the
+  program's import table names is left to the program: running its table again would initialize its units twice. }
+
+type
+  TModuleList = array of HMODULE;
+
+  { a required package initialized here, and the loaded packages that need it }
+  TPkgRequired = record
+    Module : HMODULE;
+    Users : TModuleList;
+  end;
+
+var
+  { in the order they were initialized }
+  PkgRequired : array of TPkgRequired;
+
+
+function ModuleListHas(const List: TModuleList; Module: HMODULE): Boolean;
+  var
+    i : sizeint;
+  begin
+    for i:=0 to High(List) do
+      if List[i]=Module then
+        Exit(True);
+    Result:=False;
+  end;
+
+
+procedure AddModule(var List: TModuleList; Module: HMODULE);
+  begin
+    SetLength(List,Length(List)+1);
+    List[High(List)]:=Module;
+  end;
+
+
+{ the loaded modules a module's import table names }
+function ImportedModules(Module: HMODULE): TModuleList;
+  var
+    base,optional,descriptor : PByte;
+    importRva,nameRva : LongWord;
+    imported : HMODULE;
+  begin
+    Result:=nil;
+    base:=PByte(Pointer(Module));
+    { past the DOS header's e_lfanew: signature (4), file header (20), the optional header }
+    optional:=base+PLongInt(base+$3C)^+24;
+    { the data directory's second entry; where it starts differs between PE32+ and PE32 }
+    if PWord(optional)^=$20B then
+      importRva:=PLongWord(optional+120)^
+    else
+      importRva:=PLongWord(optional+104)^;
+    if importRva=0 then
+      Exit;
+    descriptor:=base+importRva;
+    repeat
+      nameRva:=PLongWord(descriptor+12)^;
+      if nameRva=0 then
+        Break;
+      imported:=GetModuleHandleW(PWideChar(UnicodeString(AnsiString(PAnsiChar(base+nameRva)))));
+      if imported<>0 then
+        AddModule(Result,imported);
+      Inc(descriptor,20);
+    until False;
+  end;
+
+
+procedure InitializeRequired(Module,User: HMODULE; const ProgramImports: TModuleList; var Visited: TModuleList);
+  var
+    required : TModuleList;
+    i,j : sizeint;
+    dependency : HMODULE;
+  begin
+    required:=ImportedModules(Module);
+    for i:=0 to High(required) do
+      begin
+        dependency:=required[i];
+        { not a package (a Windows or a plain library), or seen }
+        if ModuleListHas(Visited,dependency) or (GetProcAddress(dependency,'INITFINAL')=nil) then
+          Continue;
+        AddModule(Visited,dependency);
+        InitializeRequired(dependency,User,ProgramImports,Visited);
+        if ModuleListHas(ProgramImports,dependency) then
+          Continue;
+        InitializePackage(dependency);
+        j:=0;
+        while (j<=High(PkgRequired)) and (PkgRequired[j].Module<>dependency) do
+          Inc(j);
+        if j>High(PkgRequired) then
+          begin
+            SetLength(PkgRequired,j+1);
+            PkgRequired[j].Module:=dependency;
+            PkgRequired[j].Users:=nil;
+          end;
+        AddModule(PkgRequired[j].Users,User);
+      end;
+  end;
+
+
+{ User unloads: the required packages nothing else needs are finalized, the last initialized first }
+procedure ReleaseRequired(User: HMODULE);
+  var
+    i,j,k : sizeint;
+    gone : HMODULE;
+    left : TModuleList;
+  begin
+    for i:=High(PkgRequired) downto 0 do
+      begin
+        if not ModuleListHas(PkgRequired[i].Users,User) then
+          Continue;
+        left:=nil;
+        for j:=0 to High(PkgRequired[i].Users) do
+          if PkgRequired[i].Users[j]<>User then
+            AddModule(left,PkgRequired[i].Users[j]);
+        PkgRequired[i].Users:=left;
+        if left<>nil then
+          Continue;
+        gone:=PkgRequired[i].Module;
+        for k:=i to High(PkgRequired)-1 do
+          PkgRequired[k]:=PkgRequired[k+1];
+        SetLength(PkgRequired,Length(PkgRequired)-1);
+        FinalizePackage(gone);
+        for k:=High(ModuleUnloadProcs) downto 0 do
+          ModuleUnloadProcs[k](gone);
+      end;
+  end;
+
+
 function LoadPackage(const Name: string): HMODULE;
+  var
+    visited : TModuleList;
   begin
     Result:=LoadLibraryW(PWideChar(UnicodeString(Name)));
     if Result=0 then
       raise EPackageError.CreateFmt('Could not load package %s: %s',[Name,SysErrorMessage(GetLastError)]);
     try
+      visited:=nil;
+      AddModule(visited,Result);
+      InitializeRequired(Result,Result,ImportedModules(GetModuleHandleW(nil)),visited);
       InitializePackage(Result);
     except
+      ReleaseRequired(Result);
       FreeLibrary(Result);
       raise;
     end;
@@ -4358,6 +4495,7 @@ procedure UnloadPackage(Module: HMODULE);
       (Classes unregisters the departing image's classes here) }
     for i:=High(ModuleUnloadProcs) downto 0 do
       ModuleUnloadProcs[i](Module);
+    ReleaseRequired(Module);
     FreeLibrary(Module);
     { Notify a second time with a handle that can match no image. FreeLibrary
       above dropped the reference counts of everything this package requires,

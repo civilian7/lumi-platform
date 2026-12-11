@@ -53,8 +53,9 @@ type
       the manager and Build All }
     { a new project's .lumiproj: the default options with its main file }
     function NewProjectSettings(const AMain: string): string;
-    { a new project's icon, as Delphi gives one: the IDE's default (DEFAULTAPPICON, tools\icons\
-      make_default_app_icon.py) as <AName>.ico in AFolder, named in its .lumiproj ("icon") }
+    { a new project's icon, as Delphi gives one: default.ico beside the IDE (bin; replaced there, it is every new
+      project's), or without it the one linked into the IDE (DEFAULTAPPICON, tools\icons\make_default_app_icon.py),
+      as <AName>.ico in AFolder, named in its .lumiproj ("icon") }
     procedure AddDefaultIcon(const AFolder, AName: string);
     { the active project after the ones it needs (Compile, Build) }
     { ACommand build (Delphi's Compile: skipped when nothing changed) or rebuild (Build: everything again) }
@@ -1224,15 +1225,17 @@ end;
 
 procedure TIdeProject.AddDefaultIcon(const AFolder, AName: string);
 begin
-  if FindResource(HInstance, 'DEFAULTAPPICON', RT_RCDATA) = 0 then
-    Exit;
-
   var IconFile := AName + '.ico';
-  var Resource := TResourceStream.Create(HInstance, 'DEFAULTAPPICON', RT_RCDATA);
-  try
+  var Chosen := ExtractFilePath(ParamStr(0)) + 'default.ico';
+  if FileExists(Chosen) then
+    TFile.Copy(Chosen, TPath.Combine(AFolder, IconFile), True)
+  else
+  begin
+    if FindResource(HInstance, 'DEFAULTAPPICON', RT_RCDATA) = 0 then
+      Exit;
+
+    var Resource := autofree TResourceStream.Create(HInstance, 'DEFAULTAPPICON', RT_RCDATA);
     Resource.SaveToFile(TPath.Combine(AFolder, IconFile));
-  finally
-    Resource.Free;
   end;
 
   var ProjectFile := ProjectFileFor(AFolder);

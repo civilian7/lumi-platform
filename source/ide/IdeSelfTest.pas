@@ -3321,7 +3321,7 @@ begin
       DefaultSettings.Contains('"main":"P.fpr"') and DefaultSettings.Contains('"paths":[".","lib"]') and
       DefaultSettings.Contains('"defines":["TRACE"]') and DefaultSettings.Contains('"optimize":true'),
       PlainSettings + ' / ' + DefaultSettings);
-    { a new project's icon (Delphi's Project1.ico): the IDE's default, beside its .lumiproj, named in it }
+    { a new project's icon (Delphi's Project1.ico): bin\default.ico, beside its .lumiproj, named in it }
     var IconProject := TPath.Combine(Project, 'icon-check');
     ForceDirectories(IconProject);
     TFile.WriteAllText(ProjectFileFor(IconProject), Shell.ProjectArea.NewProjectSettings('P.fpr'), TEncoding.UTF8);
@@ -3331,7 +3331,9 @@ begin
       IconBytes := TFile.ReadAllBytes(TPath.Combine(IconProject, 'P.ico'));
     var IconSettings := Squeezed(TFile.ReadAllText(ProjectFileFor(IconProject), TEncoding.UTF8));
     TDirectory.Delete(IconProject, True);
-    Check('new project icon', (Length(IconBytes) > 6) and (IconBytes[2] = 1) and (IconBytes[4] >= 8) and
+    var DefaultIcon := ExtractFilePath(ParamStr(0)) + 'default.ico';
+    Check('new project icon', FileExists(DefaultIcon) and (Length(IconBytes) = Length(TFile.ReadAllBytes(DefaultIcon))) and
+      (Length(IconBytes) > 6) and (IconBytes[2] = 1) and (IconBytes[4] >= 8) and
       IconSettings.Contains('"icon":"P.ico"') and IconSettings.Contains('"main":"P.fpr"'),
       IntToStr(Length(IconBytes)) + ' bytes / ' + IconSettings);
     { a file on the command line (Delphi's bds File.pas): opened in the project it belongs to (the nearest folder

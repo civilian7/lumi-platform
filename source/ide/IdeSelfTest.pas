@@ -1258,6 +1258,64 @@ begin
       end;
       Check('inspector value: Backspace and Del', (TypedValue = 'b') and
         (Design.Surface.FindComponent('NameEdit') = NameEdit), 'value "' + TypedValue + '"');
+      { the '...' of a strings and of a collection property opens its editor, from the docked inspector (the dialog
+        is shown inside the IDE's window or in one of its own) }
+      var EditorsSeen := '';
+      for var EditorCase in ['TMemo|Lines', 'TListView|Columns'] do
+      begin
+        var ProbeClass := EditorCase.Split(['|'])[0];
+        var ProbeProperty := EditorCase.Split(['|'])[1];
+        ExecuteCommand('designer.add', '{"class":"' + ProbeClass + '","x":40,"y":60}');
+        Pump;
+        var Index := -1;
+        for var Position := 0 to ValueInspector.VisibleItems.Count - 1 do
+          if SameText(ValueInspector.VisibleItems[Position].Caption, ProbeProperty) then
+            Index := Position;
+        var Seen := 'no row';
+        if Index >= 0 then
+        begin
+          ValueInspector.SelectedItem := ValueInspector.VisibleItems[Index];
+          Pump;
+          var Button := ValueInspector.DialogButtonRect(Index);
+          Seen := if Button.IsEmpty then 'no button' else 'nothing opened';
+          if not Button.IsEmpty then
+          begin
+            var Shot := ExtractFilePath(ExpandFileName(ParamStr(1))) + 'propedit-' + ProbeProperty + '.bmp';
+            Vcl.Base.Forms.Queue(procedure
+              begin
+                var Window: Vcl.Base.Controls.TControl := Vcl.Base.Controls.TWinControl(Shell).FocusedControl;
+                while Assigned(Window) and not (Window is TInspectorStringsDialog) and not (Window is TInspectorCollectionDialog) do
+                  Window := Window.Parent;
+                if Window = nil then
+                  for var ComponentIndex := 0 to Application.ComponentCount - 1 do
+                    if (Application.Components[ComponentIndex] is TInspectorStringsDialog) or
+                      (Application.Components[ComponentIndex] is TInspectorCollectionDialog) then
+                      Window := Vcl.Base.Controls.TControl(Application.Components[ComponentIndex]);
+                if Window is Vcl.WinForms.TWinForm then
+                begin
+                  var Dialog := Vcl.WinForms.TWinForm(Window);
+                  Seen := Dialog.ClassName + (if Dialog.ShownInside then ' inside' else ' window') + Format(' %dx%d', [Round(Dialog.Width), Round(Dialog.Height)]);
+                  if Dialog.ShownInside then
+                    Shell.SaveScreenshot(Shot)
+                  else
+                    Dialog.SaveScreenshot(Shot);
+                  Dialog.ModalResult := mrCancel;
+                end;
+              end);
+            var Center := ValueInspector.ClientToScreen(Button.CenterPoint);
+            Winapi.Windows.ScreenToClient(Shell.Handle, Center);
+            SendMessage(Shell.Handle, WM_LBUTTONDOWN, MK_LBUTTON, MakeLParam(Center.X, Center.Y));
+            SendMessage(Shell.Handle, WM_LBUTTONUP, 0, MakeLParam(Center.X, Center.Y));
+            Pump;
+          end;
+        end;
+        EditorsSeen := EditorsSeen + ProbeProperty + ': ' + Seen + '; ';
+        Design.Designer.DeleteSelected;
+        Pump;
+      end;
+      Check('inspector: strings and collection editors open', EditorsSeen.Contains('Lines: TInspectorStringsDialog') and
+        EditorsSeen.Contains('Columns: TInspectorCollectionDialog'), EditorsSeen);
+      Design.Designer.Select(NameEdit);
       { the designer through commands: add, a property, the form text }
       { a non-visual component: a tile, the inspector on the timer, its place in the form text; then gone again }
       var TimerName := ExecuteCommand('designer.add', '{"class":"TTimer","x":200,"y":120}');

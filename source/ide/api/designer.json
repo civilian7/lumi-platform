@@ -90,6 +90,27 @@
         ]
       }
     },
+    "designer.previewData": {
+      "description": "Preview a query's data",
+      "args": {
+        "type": "object",
+        "properties": {
+          "component": {
+            "type": "string"
+          },
+          "params": {
+            "type": "string",
+            "description": "name=value lines"
+          },
+          "rows": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "component"
+        ]
+      }
+    },
     "designer.select": {
       "description": "Select a component",
       "args": {

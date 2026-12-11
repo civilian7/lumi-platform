@@ -19,6 +19,7 @@ uses
   Vcl.FormFile.Design,
   Vcl.Designer,
   Data.Sql.Components,
+  Vcl.Sql.Design,
   Vcl.Designer.Editors;
 {$ENDREGION}
 
@@ -42,7 +43,7 @@ begin
   RegisterFormClassIcon(Data.Sql.Components.TQuery, DecodeEmbedded(QueryIcon));
   RegisterFormClassIcon(Data.Sql.Components.TDatabase, DecodeEmbedded(DatabaseIcon));
 
-  RegisterComponentEditor(Data.Sql.Components.TQuery, Vcl.Designer.Editors.TQueryEditor);
+  RegisterComponentEditor(Data.Sql.Components.TQuery, Vcl.Sql.Design.TQueryPreviewEditor);
   RegisterComponentEditor(Data.Sql.Components.TDatabase, Vcl.Designer.Editors.TDatabaseEditor);
 
   RegisterComponentDescription(Data.Sql.Components.TTable, @STableDescription);

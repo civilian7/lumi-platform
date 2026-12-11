@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..618] of TApiMethod = (
+  Methods: array[0..619] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -92,6 +92,8 @@ const
     (Id: 'designer.findReferences'; Schema: ''),
     (Id: 'designer.formText'; Schema: ''),
     (Id: 'designer.hideNonVisual'; Schema: ''),
+    (Id: 'designer.previewData'; Schema: '{"type":"object","properties":{"component":{"type":"string"},"params":{"type":"string","description"' +
+      ':"name=value lines"},"rows":{"type":"integer"}},"required":["component"]}'),
     (Id: 'designer.replaceClass'; Schema: ''),
     (Id: 'designer.revertToInherited'; Schema: ''),
     (Id: 'designer.runVerb'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +

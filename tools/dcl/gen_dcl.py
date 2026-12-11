@@ -299,10 +299,13 @@ EDITORS = {
     # TDbGrid is a TGrid: it takes the grid's
     'vclgrid': [('Vcl.Designer.Editors', 'TColumnsEditor', 'Vcl.Grid', 'TGrid')],
     'vcldb': [('Vcl.Designer.Editors', 'TFieldDefsEditor', 'Vcl.MemTable', 'TMemTable')],
-    'dbsql': [('Vcl.Designer.Editors', 'TQueryEditor', 'Data.Sql.Components', 'TQuery'),
+    'dbsql': [('Vcl.Sql.Design', 'TQueryPreviewEditor', 'Data.Sql.Components', 'TQuery'),
               ('Vcl.Designer.Editors', 'TDatabaseEditor', 'Data.Sql.Components', 'TDatabase')],
     'vclchart': [('Vcl.Chart.Design', 'TChartComponentEditor', 'Vcl.Chart', 'TChart')],
 }
+
+# what a design package's own editors need beside their component's runtime package
+EDITOR_REQUIRES = {'dbsql': ['vclctrls', 'vclgrid']}
 
 # classes a form file names that are not on the palette (Delphi's RegisterClasses): made by another component's editor
 CLASSES = {'vclctrls': [('Vcl.PageControl', 'TPageTabSheet')]}
@@ -380,6 +383,7 @@ for package, dpk, unit, pages in PACKAGES:
     if 'vcl' not in requires:
         requires.append('vcl')   # Vcl.FormFile
     requires.append('designide')   # Vcl.FormFile.Design: the palette's icons and descriptions
+    requires += EDITOR_REQUIRES.get(package, [])
     requires = list(dict.fromkeys(requires))
     dpk_lines = [f'package dcl{package};', '',
                  f'{{ {GENERATED}', f'  Design-time package of {package}: registers its components with a design host (the IDE\'s',

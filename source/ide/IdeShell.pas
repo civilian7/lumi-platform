@@ -2400,6 +2400,35 @@ end;
 
 procedure RegisterIdeMcpTools; forward;
 
+{ text in, the property's own type out: a component's name for a reference ('' none), lines for a string list,
+  else TypInfo's (numbers, enumerations, sets, text) }
+procedure SetDesignedProperty(AForm: TComponent; ATarget: TComponent; const AProperty, AValue: string);
+begin
+  var Info := GetPropInfo(ATarget, AProperty);
+  if (Info = nil) or (Info^.PropType^.Kind <> tkClass) then
+  begin
+    SetPropValue(ATarget, AProperty, AValue);
+    Exit;
+  end;
+
+  var Wanted := GetTypeData(Info^.PropType)^.ClassType;
+  if Wanted.InheritsFrom(TStrings) then
+    TStrings(GetObjectProp(ATarget, Info)).Text := AValue
+  else if Wanted.InheritsFrom(TComponent) then
+  begin
+    var Referenced: TComponent := nil;
+    if AValue <> '' then
+    begin
+      Referenced := AForm.FindComponent(AValue);
+      if (Referenced = nil) or not Referenced.InheritsFrom(Wanted) then
+        raise Exception.CreateFmt('no %s named %s', [string(Wanted.ClassName), AValue]);
+    end;
+    SetObjectProp(ATarget, Info, Referenced);
+  end
+  else
+    raise Exception.CreateFmt('%s cannot be set from text', [AProperty]);
+end;
+
 procedure TIdeShell.RegisterApiCommands;
 begin
   RegisterCommand('ide.state', function: string begin Result := 'IDE state'; end,
@@ -2928,6 +2957,42 @@ begin
         Design.Designer.SelectComponent(Found[0]);
       ACall.ResultDoc := Answer;
     end, 'designer', '', '', '', Self);
+  RegisterCommand('designer.previewData', function: string begin Result := 'Preview a query''s data'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := if Assigned(FormDesigner.ActiveDesign) then FormDesigner.ActiveDesign else FormDesigner.LastDesign;
+      if Design = nil then
+        raise Exception.Create('no form is open in the designer');
+      var Component := Design.Designer.Form.FindComponent(ACall.ArgText('component'));
+      if Component = nil then
+        raise Exception.Create('no component named ' + ACall.ArgText('component'));
+      if not Assigned(DataPreviewProvider) or not Component.InheritsFrom(DataPreviewClass) then
+        raise Exception.Create(string(Component.ClassName) + ' has no data preview');
+      var Rows := StrToIntDef(ACall.ArgText('rows'), 50);
+      var Values: TStringList := nil;
+      try
+        { "params": name=value lines }
+        if ACall.ArgText('params') <> '' then
+        begin
+          Values := TStringList.Create;
+          Values.Text := ACall.ArgText('params');
+        end;
+        var Preview := DataPreviewProvider(Component, Design.Designer.BaseFolder, Values, EnsureRange(Rows, 1, 1000));
+        var Answer := TJsonObject.Create;
+        for var Column in Preview.Columns do
+          Answer.A['columns'].Add(Column);
+        for var Row in Preview.Rows do
+        begin
+          var Cells := Answer.A['rows'].AddArray;
+          for var Cell in Row do
+            Cells.Add(Cell);
+        end;
+        Answer.B['more'] := Preview.More;
+        ACall.ResultDoc := Answer;
+      finally
+        Values.Free;
+      end;
+    end, 'designer', '', '', '', Self);
   RegisterCommand('designer.add', function: string begin Result := 'Add a component'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -2956,8 +3021,7 @@ begin
         Target := Design.Surface.FindComponent(ACall.ArgText('component'));
       if Target = nil then
         raise Exception.CreateFmt('no component %s', [ACall.ArgText('component')]);
-      { text in, the property's own type out (TypInfo: numbers, enumerations, sets, text) }
-      SetPropValue(Target, ACall.ArgText('property'), ACall.ArgText('value'));
+      SetDesignedProperty(Design.Surface, Target, ACall.ArgText('property'), ACall.ArgText('value'));
       Design.Designer.Modified;
     end, 'designer', '', '', '', Self);
   RegisterCommand('designer.formText', function: string begin Result := 'Form file text'; end,
@@ -11069,7 +11133,7 @@ begin
   Result := (AId = 'ide.state') or (AId = 'editor.text') or (AId = 'designer.state') or (AId = 'designer.formText') or
     (AId = 'debug.state') or (AId = 'git.status') or (AId = 'messages.list') or (AId = 'ide.insight') or
     AId.StartsWith('insight.') or (AId = 'debug.locals') or (AId = 'debug.callStack') or (AId = 'form.components') or
-    (AId = 'project.info');
+    (AId = 'project.info') or (AId = 'designer.previewData');
 end;
 
 { MCP (an agent such as the claude CLI, through lumi mcp): the commands it uses most as tools of their own - the
@@ -11081,7 +11145,7 @@ begin
     'messages.list', 'ide.openFolder', 'ide.openFile', 'editor.setText', 'file.save', 'file.saveAll', 'ide.build',
     'project.compile', 'project.build', 'run.run', 'run.runTests', 'run.reset', 'run.pause', 'run.stepOver',
     'run.traceInto', 'debug.toggleBreakpoint', 'debug.evaluate', 'debug.addWatch', 'debug.setValue', 'designer.select',
-    'designer.find', 'designer.add', 'designer.setProperty', 'git.commit', 'edit.quickFix', 'editor.findDeclaration', 'editor.findSymbol',
+    'designer.find', 'designer.previewData', 'designer.add', 'designer.setProperty', 'git.commit', 'edit.quickFix', 'editor.findDeclaration', 'editor.findSymbol',
     'ide.optionsPage', 'project.optionsPage',
     { the open API's (ToolsAPI v2): a place by path, line and column, the debugger without the keyboard }
     'project.info', 'module.save', 'editor.replaceRange', 'insight.check', 'insight.complete', 'insight.definition',

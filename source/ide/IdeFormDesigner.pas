@@ -1375,6 +1375,8 @@ begin
   Result.Designer.OnCreateEvent := DesignCreateEvent;
   Result.Designer.OnEditProperty := DesignEditProperty;
   Result.Designer.OnQuickEdit := DesignQuickEdit;
+  { relative file names of the design (a database's): from the project, else the form's folder }
+  Result.Designer.BaseFolder := if Shell.FFolder <> '' then Shell.FFolder else ExtractFilePath(AFileName);
   Result.Backdrop.Designer := Result.Designer;
   Result.UndoTexts := TStringList.Create;
   Result.RedoTexts := TStringList.Create;
@@ -1673,9 +1675,13 @@ begin
       AddCommandButton(ADesign, 'edit.bringToFront', '');
       AddCommandButton(ADesign, 'edit.sendToBack', '');
     end;
-    if ADesign.Actions.Items.Count > 0 then
-      ADesign.Actions.AddSeparator;
-    AddCommandButton(ADesign, 'edit.delete', '');
+    { a page has its editor's Delete Page }
+    if Component.ClassName <> 'TPageTabSheet' then
+    begin
+      if ADesign.Actions.Items.Count > 0 then
+        ADesign.Actions.AddSeparator;
+      AddCommandButton(ADesign, 'edit.delete', '');
+    end;
   end
   else
   begin

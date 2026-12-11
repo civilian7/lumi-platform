@@ -13,9 +13,12 @@ requires
   dbrtl,
   dbsql,
   vcl,
-  designide;
+  designide,
+  vclctrls,
+  vclgrid;
 
 contains
+  Vcl.Sql.Design,
   Data.SqlReg;
 
 end.

@@ -4044,6 +4044,20 @@ Vcl.Std.Design.SVerbPreviousPage=Previous Page
 Vcl.Std.Design.SVerbDeletePage=Delete Page
 Vcl.Std.Design.SVerbNewButton=New Button
 Vcl.Std.Design.SVerbNewSeparator=New Separator
+Vcl.Sql.Design.SVerbDataPreview=Preview Data...
+Vcl.Sql.Design.SPreviewTitle=Data Preview - %s
+Vcl.Sql.Design.SPreviewRun=&Run
+Vcl.Sql.Design.SPreviewClose=Close
+Vcl.Sql.Design.SPreviewRowCount=%d rows
+Vcl.Sql.Design.SPreviewMoreRows=First %d rows
+Vcl.Sql.Design.SPreviewEmptyStatement=The SQL is empty
+Vcl.Sql.Design.SPreviewNotSelect=Only a SELECT statement can be previewed
+Vcl.Sql.Design.SPreviewOneStatement=Only a single statement can be previewed
+Vcl.Sql.Design.SPreviewForbiddenWord=This SQL can change data: %s
+Vcl.Sql.Design.SPreviewNoDatabase=The Database property is empty
+Vcl.Sql.Design.SPreviewNoDatabaseName=The DatabaseName property is empty
+Vcl.Sql.Design.SPreviewNoFile=The database file does not exist: %s
+Vcl.Sql.Design.SPreviewPooled=A database with a Pool cannot be previewed
 
 # ---- the design packages' component descriptions (tools\dcl\gen_dcl.py writes this block) ----
 Vcl.Reg.SLabelDescription=Shows text; takes no input.

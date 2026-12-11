@@ -88,6 +88,7 @@ Arguments: `name: type`, `?` when optional.
 | `designer.findReferences` | Find the selected component's name in the project's code and forms (Search Results); result {name, count} |  |  |
 | `designer.formText` | Form file text |  |  |
 | `designer.hideNonVisual` | Hide Non-Visual Components |  |  |
+| `designer.previewData` | Preview a query's data | component: string, params: string?, rows: integer? |  |
 | `designer.replaceClass` | Replace Class: the selected components' new class, chosen in a dialog (form.replaceClass) |  |  |
 | `designer.revertToInherited` | Revert to Inherited |  |  |
 | `designer.runVerb` | Run a component's verb, by its text | path: string?, component: string?, verb: string |  |

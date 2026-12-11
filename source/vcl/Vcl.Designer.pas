@@ -41,6 +41,18 @@ type
 
   TFormDesigner = class;
 
+  { the first rows a data component returns, for a look at design time }
+  TDataPreview = record
+    Columns: TArray<string>;
+    Rows: TArray<TArray<string>>;
+    { there are rows after these }
+    More: Boolean;
+  end;
+
+  { AValues: name=text for parameters ('' null), nil the design's; ABaseFolder: where relative files are }
+  TDataPreviewProc = function(AComponent: TComponent; const ABaseFolder: string; AValues: TStrings;
+    AMaxRows: Integer): TDataPreview;
+
   { a verb's menu item as PrepareItem sets it (Delphi's TMenuItem there): greyed, checked, with items of its own }
   TVerbItem = class
   private
@@ -127,6 +139,7 @@ type
     { the size handle being dragged: 0 top-left, then clockwise to 7 left }
     FHandle: Integer;
     FGridVisible: Boolean;
+    FBaseFolder: string;
     FSnapLines: Boolean;
     FLocked: Boolean;
     { the guides to draw while moving or sizing: x1, y1, x2, y2 in the form's units }
@@ -251,6 +264,8 @@ type
     property Grid: Single read FGrid write FGrid;
     { the grid's dots shown (Delphi: Display grid) }
     property GridVisible: Boolean read FGridVisible write FGridVisible;
+    { the host's folder for the design's relative file names (a project's); '' none }
+    property BaseFolder: string read FBaseFolder write FBaseFolder;
     { Delphi's snap lines: edges meet siblings' edges while moving or sizing (on by default) }
     property SnapLines: Boolean read FSnapLines write FSnapLines;
     { Delphi's Lock Controls: nothing moves or changes size by the mouse or the keys }
@@ -290,6 +305,11 @@ function QuickEditProperties(AComponent: TComponent): TArray<string>;
 procedure RegisterComponentEditor(AClass: TComponentClass; AEditor: TComponentEditorClass);
 { the editor of the closest registered class, or nil; the caller frees it }
 function GetComponentEditor(AComponent: TComponent; ADesigner: TFormDesigner): TComponentEditor;
+
+var
+  { who previews data (a design package, while it is loaded) and for which components }
+  DataPreviewProvider: TDataPreviewProc;
+  DataPreviewClass: TComponentClass;
 
 implementation
 

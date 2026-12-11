@@ -41,6 +41,35 @@ type
   { components with no icon of their own: one from nothing registered, one from TButton }
   TUnpictured = class(TComponent);
   TPictured = class(Vcl.Buttons.TButton);
+  { closes a modal dialog from its own loop (a timer runs there): found by its window's title (a design package's
+    form made with CreateNew is not in Screen.Forms) - after five seconds its thread's active window, rather than
+    the test hanging }
+  TDialogCloser = class(TComponent)
+  public
+    Title, Caption, Picture: string;
+    Ticks: Integer;
+    procedure Tick(ASender: TObject);
+  end;
+
+procedure TDialogCloser.Tick(ASender: TObject);
+begin
+  Inc(Ticks);
+  var Window := FindWindow(nil, PChar(Title));
+  if (Window = 0) and (Ticks > 50) then
+    Window := GetActiveWindow;
+  if Window = 0 then
+    Exit;
+  Vcl.Timers.TTimer(ASender).Enabled := False;
+  var Shown := Vcl.WinControls.FindControl(Window);
+  if Shown is Vcl.Base.Forms.TForm then
+  begin
+    Caption := Title;
+    Vcl.Base.Forms.TForm(Shown).SaveScreenshot(Picture);
+  end;
+  PostMessage(Window, WM_CLOSE, 0, 0);
+end;
+
+type
 
   { a component's published properties with the inspector's attributes - and one without, given by registration }
   TInspectorAttributeProbe = class(TComponent)
@@ -3382,8 +3411,17 @@ begin
       IconBytes := TFile.ReadAllBytes(TPath.Combine(IconProject, 'P.ico'));
     var IconSettings := Squeezed(TFile.ReadAllText(ProjectFileFor(IconProject), TEncoding.UTF8));
     TDirectory.Delete(IconProject, True);
+    { without a default.ico beside the IDE (a test build): the one built into it }
     var DefaultIcon := ExtractFilePath(ParamStr(0)) + 'default.ico';
-    Check('new project icon', FileExists(DefaultIcon) and (Length(IconBytes) = Length(TFile.ReadAllBytes(DefaultIcon))) and
+    var IconSize: Int64 := 0;
+    if FileExists(DefaultIcon) then
+      IconSize := Length(TFile.ReadAllBytes(DefaultIcon))
+    else
+    begin
+      var Embedded := autofree TResourceStream.Create(HInstance, 'DEFAULTAPPICON', RT_RCDATA);
+      IconSize := Embedded.Size;
+    end;
+    Check('new project icon', (Length(IconBytes) = IconSize) and
       (Length(IconBytes) > 6) and (IconBytes[2] = 1) and (IconBytes[4] >= 8) and
       IconSettings.Contains('"icon":"P.ico"') and IconSettings.Contains('"main":"P.fpr"'),
       IntToStr(Length(IconBytes)) + ' bytes / ' + IconSettings);
@@ -3479,6 +3517,77 @@ begin
         Answered.Contains('"name":"' + QueryName + '"') and not Answered.Contains(TableName),
         Format('%s %s, cleared %s, %s %s -> %s %s, %s', [ByText, ByTextStatus, BoolToStr(FindCleared, True), First, FirstStatus,
         Second, SecondStatus, Answered]));
+      var Step := 'start';
+      var BaseName := '';
+      try
+      { a query's data previewed at design time: an empty file is an empty SQLite database; only reading SQL }
+      TFile.WriteAllText(TPath.Combine(Project, 'preview.db'), '');
+      Step := 'add';
+      BaseName := ExecuteCommand('designer.add', '{"class":"TDatabase","x":200,"y":40}').Trim(['"']);
+      var SetQuery := function(const AProperty, AValue: string): string
+        begin
+          Result := ExecuteCommand('designer.setProperty', '{"component":"' + QueryName + '","property":"' + AProperty +
+            '","value":"' + AValue + '"}');
+        end;
+      var Previewed := function(const AArgs: string): string
+        begin
+          try
+            Result := ExecuteCommand('designer.previewData', '{"component":"' + QueryName + '"' + AArgs + '}');
+          except
+            on Failure: Exception do
+              Result := 'error: ' + Failure.Message;
+          end;
+        end;
+      SetQuery('Database', BaseName);
+      SetQuery('SQL', 'with recursive n(x) as (select 1 union all select x + 1 from n where x < :upto) ' +
+        'select x, ''row'' || x as label from n;');
+      Step := 'preview';
+      var NoName := Previewed('');
+      ExecuteCommand('designer.setProperty', '{"component":"' + BaseName + '","property":"DatabaseName","value":"preview.db"}');
+      var Rows := Previewed(',"params":"upto=120","rows":3').Replace(' ', '').Replace(#13, '').Replace(#10, '');
+      var AllRows := Previewed(',"params":"upto=2"').Replace(' ', '').Replace(#13, '').Replace(#10, '');
+      { the dialog, from the editor's verb: shown, then closed }
+      Step := 'dialog';
+      ModuleDesign.Designer.SelectComponent(ModuleDesign.Surface.FindComponent(QueryName));
+      var Verbs := Shell.FormDesigner.DesignVerbs(ModuleDesign);
+      var Closer := autofree TDialogCloser.Create(nil);
+      Closer.Title := '데이터 미리보기 - ' + QueryName;
+      Closer.Picture := ExtractFilePath(ExpandFileName(ParamStr(1))) + 'preview.bmp';
+      var CloseTimer := autofree Vcl.Timers.TTimer.Create(nil);
+      CloseTimer.Interval := 100;
+      CloseTimer.OnTimer := Closer.Tick;
+      var PreviewEditor := GetComponentEditor(ModuleDesign.Surface.FindComponent(QueryName), ModuleDesign.Designer);
+      try
+        PreviewEditor.ExecuteVerb(PreviewEditor.GetVerbCount - 1);
+      finally
+        PreviewEditor.Free;
+      end;
+      Step := 'refused';
+      var DialogCaption := Closer.Caption;
+      var Refused := '';
+      for var Statement in ['delete from n', 'select 1; drop table n', 'with d as (delete from n returning 1) select * from d',
+        'pragma user_version = 7', 'select * into copy from n'] do
+      begin
+        SetQuery('SQL', Statement);
+        var Answer := Previewed('');
+        if not Answer.StartsWith('error: ') then
+          Refused := Refused + ' ran: ' + Statement;
+      end;
+      SetQuery('SQL', 'select ''delete; drop'' as text -- update');
+      var Quoted := Previewed('');
+      Check('query data preview', (Length(Verbs) = 3) and NoName.StartsWith('error: ') and Rows.Contains('"columns":["x","label"]') and
+        Rows.Contains('["1","row1"],["2","row2"],["3","row3"]') and not Rows.Contains('row4') and Rows.Contains('"more":true') and
+        AllRows.Contains('"more":false') and DialogCaption.Contains(QueryName) and (Refused = '') and
+        Quoted.Contains('delete; drop') and (Length(TFile.ReadAllBytes(TPath.Combine(Project, 'preview.db'))) = 0) and
+        not FileExists(TPath.Combine(Project, 'preview.db-wal')),
+        Format('verbs %d, no name %s, %s / %s, dialog %s,%s quoted %s', [Length(Verbs), NoName, Rows, AllRows, DialogCaption,
+        Refused, Quoted]));
+      except
+        on Failure: Exception do
+          Check('query data preview', False, Step + ': ' + Failure.ClassName + ' ' + Failure.Message);
+      end;
+      ModuleDesign.Designer.SelectComponent(ModuleDesign.Surface.FindComponent(BaseName));
+      ModuleDesign.Designer.DeleteSelected;
       for var Added in [QueryName, TableName] do
       begin
         ModuleDesign.Designer.SelectComponent(ModuleDesign.Surface.FindComponent(Added));
@@ -5854,7 +5963,7 @@ begin
         Pump;
       end;
       Check('component editors: the standard components', VerbsSeen = 'TPageControl 3; TToolBar 2; items 2 separator True; ' +
-        'TStatusBar 1; window True; TTreeView 1; TListView 2; TGrid 1; TDbGrid 1; TMemTable 1; window True; TQuery 2; TDatabase 1; ',
+        'TStatusBar 1; window True; TTreeView 1; TListView 2; TGrid 1; TDbGrid 1; TMemTable 1; window True; TQuery 3; TDatabase 1; ',
         VerbsSeen);
 
       EditorStage := 'pages';

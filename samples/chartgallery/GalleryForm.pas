@@ -22,24 +22,23 @@ uses
 
 type
   TGalleryForm = class(TForm)
+  published
+    Status: TStatusBar;
+    SampleTree: TTreeView;
+    Splitter: TSplitter;
+    Chart: TChart;
+    procedure FormCreate(Sender: TObject);
+    procedure FormDestroy(Sender: TObject);
+    procedure SampleTreeNodeSelected(ANode: TTreeNode);
   private
-    FSamples: TTreeView;
-    FSplitter: TSplitter;
-    FChart: TChart;
-    FStatus: TStatusBar;
     FFolder: string;
     FFiles: TList<string>;
     procedure FillTree;
     function AddSample(AParent: TTreeNode; const ATitle, AFile: string): TTreeNode;
-    procedure SampleSelected(ANode: TTreeNode);
     procedure ShowSample(ANode: TTreeNode);
     function SamplesFolder: string;
     procedure SetupResolvers;
     procedure RenderAll(const AFolder: string);
-  protected
-    procedure CreateControls; override;
-  public
-    destructor Destroy; override;
   end;
 
 var
@@ -50,37 +49,12 @@ implementation
 const
   OTHER_CATEGORY = '기타';
 
-{ the controls, after the constructor (TCustomForm calls it from AfterConstruction) }
-procedure TGalleryForm.CreateControls;
+{$R *.form}
+
+{ the controls are the form file's (GalleryForm.form): the samples, then the first one shown }
+procedure TGalleryForm.FormCreate(Sender: TObject);
 begin
-  Caption := 'Chart Gallery';
-  Width := ScaleValue(1280);
-  Height := ScaleValue(800);
   FFiles := TList<string>.Create;
-
-{ the status bar first: aligned before the tree, it runs under the whole form }
-  FStatus := TStatusBar.Create(Self);
-  FStatus.Parent := Self;
-  FStatus.Align := alBottom;
-  FStatus.Panels.Add('sample').AutoWidth := True;
-  FStatus.Panels.Add('traces').Width := 110;
-  FStatus.Panels.Add('file').AutoSizeToText := True;
-  FStatus.Panels.Add('count').Width := 110;
-
-  FSamples := TTreeView.Create(Self);
-  FSamples.Parent := Self;
-  FSamples.Align := alLeft;
-  FSamples.Width := ScaleValue(300);
-  FSamples.OnNodeSelected := SampleSelected;
-
-  FSplitter := TSplitter.Create(Self);
-  FSplitter.Parent := Self;
-  FSplitter.Align := alLeft;
-  FSplitter.Left := FSamples.Width + 1;
-
-  FChart := TChart.Create(Self);
-  FChart.Parent := Self;
-  FChart.Align := alClient;
 
   FFolder := SamplesFolder;
   if not TDirectory.Exists(FFolder) then
@@ -104,7 +78,7 @@ end;
 procedure TGalleryForm.RenderAll(const AFolder: string);
 begin
   ForceDirectories(AFolder);
-  FChart.SetBounds(0, 0, 900, 600);
+  Chart.SetBounds(0, 0, 900, 600);
   for var FileName in TDirectory.GetFiles(FFolder, '*.json') do
   begin
     var Name := TPath.GetFileNameWithoutExtension(FileName);
@@ -113,8 +87,8 @@ begin
 
     try
       { the figure as parsed, even an empty one (FigureJson keeps the previous figure for one with no traces) }
-      FChart.Figure := TChartJson.FromJson(TFile.ReadAllText(FileName, TEncoding.UTF8));
-      FChart.SaveToPng(TPath.Combine(AFolder, Name + '.png'));
+      Chart.Figure := TChartJson.FromJson(TFile.ReadAllText(FileName, TEncoding.UTF8));
+      Chart.SaveToPng(TPath.Combine(AFolder, Name + '.png'));
     except
       on E: Exception do
         TFile.WriteAllText(TPath.Combine(AFolder, Name + '.error.txt'), E.ClassName + ': ' + E.Message);
@@ -122,10 +96,9 @@ begin
   end;
 end;
 
-destructor TGalleryForm.Destroy;
+procedure TGalleryForm.FormDestroy(Sender: TObject);
 begin
   FFiles.Free;
-  inherited;
 end;
 
 { a sample node: its Tag is the index of its file in FFiles }
@@ -159,7 +132,7 @@ begin
           if CountAt > 0 then
             CategoryName := CategoryName.Substring(0, CountAt).Trim;
 
-          var CategoryNode := FSamples.RootNodes.Add(CategoryName);
+          var CategoryNode := SampleTree.RootNodes.Add(CategoryName);
           CategoryNode.Badge := IntToStr(Samples.Count);
           CategoryNode.IconName := CategoryIcon(CategoryName);
           for var SampleIndex := 0 to Samples.Count - 1 do
@@ -191,7 +164,7 @@ begin
 
       if OtherNode = nil then
       begin
-        OtherNode := FSamples.RootNodes.Add(OTHER_CATEGORY);
+        OtherNode := SampleTree.RootNodes.Add(OTHER_CATEGORY);
         OtherNode.IconName := CategoryIcon('misc');
       end;
       AddSample(OtherNode, Name, Name);
@@ -199,15 +172,15 @@ begin
 
     if OtherNode <> nil then
       OtherNode.Badge := IntToStr(OtherNode.Children.Count);
-    FStatus.Panels.Find('count').Text := Format('표본 %d개', [SampleCount]);
+    Status.Panels.Find('count').Text := Format('표본 %d개', [SampleCount]);
   finally
     Listed.Free;
   end;
 
-  if FSamples.RootNodes.Count > 0 then
+  if SampleTree.RootNodes.Count > 0 then
   begin
     { the categories folded, all in sight; the first one's first chart drawn }
-    var First := FSamples.RootNodes[0];
+    var First := SampleTree.RootNodes[0];
     if First.Children.Count > 0 then
       ShowSample(First.Children[0]);
   end;
@@ -252,7 +225,7 @@ begin
   Result := TPath.Combine(ExeFolder, 'echarts');
 end;
 
-procedure TGalleryForm.SampleSelected(ANode: TTreeNode);
+procedure TGalleryForm.SampleTreeNodeSelected(ANode: TTreeNode);
 begin
   ShowSample(ANode);
 end;
@@ -270,12 +243,12 @@ begin
   if not TFile.Exists(Path) then
     Exit;
 
-  FChart.FigureJson.Text := TFile.ReadAllText(Path, TEncoding.UTF8);
+  Chart.FigureJson.Text := TFile.ReadAllText(Path, TEncoding.UTF8);
   Caption := 'Chart Gallery - ' + ANode.Parent.Text + ' / ' + ANode.Text;
 
   { breathing room: a figure that sets no margin of its own (ECharts' chart.margin) gets one, so the title, the
     legend and the axis labels do not touch the control's edges }
-  var Figure := FChart.Figure;
+  var Figure := Chart.Figure;
   if Figure <> nil then
   begin
     var Margin := Figure.Layout.OuterMargin;
@@ -286,13 +259,13 @@ begin
       Margin.Right := 28;
       Margin.Bottom := 14;
       Figure.Layout.OuterMargin := Margin;
-      FChart.Invalidate;
+      Chart.Invalidate;
     end;
   end;
 
-  FStatus.Panels.Find('sample').Text := ANode.Parent.Text + ' / ' + ANode.Text;
-  FStatus.Panels.Find('traces').Text := Format('트레이스 %d개', [if Figure <> nil then Figure.Data.Count else 0]);
-  FStatus.Panels.Find('file').Text := TPath.GetFileName(Path);
+  Status.Panels.Find('sample').Text := ANode.Parent.Text + ' / ' + ANode.Text;
+  Status.Panels.Find('traces').Text := Format('트레이스 %d개', [if Figure <> nil then Figure.Data.Count else 0]);
+  Status.Panels.Find('file').Text := TPath.GetFileName(Path);
 end;
 
 end.

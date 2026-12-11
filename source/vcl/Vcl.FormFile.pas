@@ -901,6 +901,28 @@ begin
   end;
 end;
 
+{ the item class of a component's collection property: from a component made for it and freed (nil: none, or
+  the class is no component) }
+function CollectionItemClass(AClass: TClass; AInfo: PPropInfo): TCollectionItemClass;
+begin
+  Result := nil;
+  if not AClass.InheritsFrom(TComponent) then
+    Exit;
+
+  try
+    var Probe := TComponentClass(AClass).Create(nil);
+    try
+      var Collection := GetObjectProp(Probe, AInfo);
+      if Collection is TCollection then
+        Result := TCollection(Collection).ItemClass;
+    finally
+      Probe.Free;
+    end;
+  except
+    Result := nil;
+  end;
+end;
+
 procedure TWalker.WalkProp(AClass: TClass; AInstance: TObject; AProp: TPropNode; const AName: string);
 begin
   var Settings := DefaultFormatSettings;
@@ -1146,6 +1168,15 @@ begin
                 var Item := Collection.Add;
                 WalkProps(Item.ClassType, Item, TPropNode(AProp.Items[Index]).Props);
               end;
+            end
+            else if not Apply then
+            begin
+              { the build's check: each item's properties by its class (a collection names its item class only
+                when made, so a throwaway component of the owner's class tells it) }
+              var ItemClass := CollectionItemClass(AClass, Info);
+              if ItemClass <> nil then
+                for var Index := 0 to AProp.Items.Count - 1 do
+                  WalkProps(ItemClass, nil, TPropNode(AProp.Items[Index]).Props);
             end;
         else
           Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s expects a component name or { .. }, got %s',

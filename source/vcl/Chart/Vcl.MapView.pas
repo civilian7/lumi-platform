@@ -1682,4 +1682,8 @@ begin
 end;
 {$ENDREGION}
 
+initialization
+  { found by its class name in a form file (GetClass), as every component: see Vcl.Labels }
+  RegisterClasses([TMapView]);
+
 end.

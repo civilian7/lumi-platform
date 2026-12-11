@@ -109,7 +109,7 @@ PACKAGES = [
     ]),
     # vclmermaid (TMermaid) has no component: the package is for programs that draw diagrams
     ('vclchart', 'source/vcl/vclchart.fpk', 'Vcl.ChartReg', [
-        ('Chart', [('Vcl.Chart', 'TChart', None), ('Vcl.MapView', 'TMapView', None)]),
+        ('Chart', [('Vcl.Chart', 'TChart', 'Chart'), ('Vcl.MapView', 'TMapView', 'MapView')]),
     ]),
     ('vclx', 'source/vcl/vclx.fpk', 'Vcl.ExtraReg', [
         ('Additional', [('Vcl.Tabs', 'TTabSet', 'TabControl'), ('Vcl.TableSizePicker', 'TTableSizePicker', 'Grid'), ('Vcl.Inspector', 'TObjectInspector', 'ValueListEditor')]),

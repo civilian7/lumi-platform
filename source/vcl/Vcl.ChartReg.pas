@@ -30,9 +30,15 @@ resourcestring
 var
   Descriptions: array[0..1] of TResStringItem;
 
+{$embedstr ChartIcon 'icons\Chart.svg'}
+{$embedstr MapViewIcon 'icons\MapView.svg'}
+
 procedure Register;
 begin
   RegisterComponents('Chart', [Vcl.Chart.TChart, Vcl.MapView.TMapView]);
+
+  RegisterFormClassIcon(Vcl.Chart.TChart, DecodeEmbedded(ChartIcon));
+  RegisterFormClassIcon(Vcl.MapView.TMapView, DecodeEmbedded(MapViewIcon));
 
   RegisterComponentEditor(Vcl.Chart.TChart, Vcl.Chart.Design.TChartComponentEditor);
 

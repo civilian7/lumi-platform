@@ -85,11 +85,17 @@ begin
   StartupStep(SRes(@SSplashDesktop));
   if (Shell.Options.StartupDesktop = '') or not Shell.Desktops.LoadDesktop(Shell.Options.StartupDesktop) then
     Shell.Desktops.LoadDesktop('Last');
-  { a folder named on the command line; else the last session (Delphi reopens its last project) }
+  { a folder, project or files named on the command line; else the last session (Delphi reopens its last project) }
   SplashStep(Splash, Format(SRes(@SSplashProject), [if ParamCount >= 1 then ExtractFileName(ExcludeTrailingPathDelimiter(ParamStr(1)))
     else '']));
+  var LineFile := '';
   if ParamCount >= 1 then
-    Shell.OpenFolder(ParamStr(1))
+  begin
+    var Args: TArray<string> := nil;
+    for var Index := 1 to ParamCount do
+      Args := Args + [ParamStr(Index)];
+    LineFile := Shell.OpenCommandLine(Args);
+  end
   else if not Shell.RestoreSession then
     Shell.OpenFolder(GetCurrentDir);
   { the edits a crash left (Autorecover): offered back }
@@ -97,6 +103,9 @@ begin
   { Delphi opens with its Welcome Page in front (unless Tools > Options > IDE Environment says not) }
   if Shell.Options.WelcomeAtStart then
     Shell.StartPage.ShowWelcome;
+  { a file named on the command line in front of it }
+  if LineFile <> '' then
+    Shell.OpenFile(LineFile);
   { other programs reach the IDE: a named pipe and local HTTP, found through
     %LOCALAPPDATA%\Lumi\ide\<pid>.json (lumi ide call ...) }
   SplashStep(Splash, SRes(@SSplashPlugins));

@@ -673,6 +673,10 @@ type
     { files dropped on the IDE from Explorer, opened (Delphi's): a project or group file or a folder as the project,
       any other file in the editor (a form file in the designer) }
     procedure OpenDroppedFiles(const AFiles: TArray<string>);
+    { lumiStudio's command line (Delphi's bds File.pas): a folder, project or group file opens as the project; files
+      alone open in the project they belong to (the nearest folder up with a project file, else their own); the
+      last file opened ('' none) }
+    function OpenCommandLine(const AArgs: TArray<string>): string;
     procedure FilesDropped(Sender: TObject; const AFiles: TArray<string>; X, Y: Single);
     { the message loop's look at each message: WM_DROPFILES on the IDE's window }
     procedure ApplicationMessage(var Msg: Win32.UI.WindowsAndMessaging.MSG; var Handled: Boolean);
@@ -4860,6 +4864,44 @@ begin
   for var FileName in AFiles do
     if FileExists(FileName) and not IsProjectFileName(FileName) and not SameText(ExtractFileExt(FileName), '.lumigroup') then
       OpenFile(FileName);
+end;
+
+function TIdeShell.OpenCommandLine(const AArgs: TArray<string>): string;
+begin
+  Result := '';
+  var Files: TArray<string> := nil;
+  for var Arg in AArgs do
+    Files := Files + [ExpandFileName(ExcludeTrailingPathDelimiter(Arg))];
+
+  var HasProject := False;
+  for var FileName in Files do
+    if DirectoryExists(FileName) or IsProjectFileName(FileName) or SameText(ExtractFileExt(FileName), '.lumigroup') then
+      HasProject := True;
+
+  if not HasProject and (Length(Files) > 0) then
+  begin
+    var Folder := ExtractFileDir(Files[0]);
+    var Probe := Folder;
+    while Probe <> '' do
+    begin
+      if HasProjectFile(Probe) then
+      begin
+        Folder := Probe;
+        Break;
+      end;
+      var Parent := ExtractFileDir(Probe);
+      if Parent = Probe then
+        Break;
+      Probe := Parent;
+    end;
+    if DirectoryExists(Folder) then
+      OpenFolder(Folder);
+  end;
+
+  OpenDroppedFiles(Files);
+  for var FileName in Files do
+    if FileExists(FileName) and not IsProjectFileName(FileName) and not SameText(ExtractFileExt(FileName), '.lumigroup') then
+      Result := FileName;
 end;
 
 procedure TIdeShell.FilesDropped(Sender: TObject; const AFiles: TArray<string>; X, Y: Single);

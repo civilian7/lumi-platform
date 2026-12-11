@@ -3039,6 +3039,23 @@ begin
     Check('new project icon', (Length(IconBytes) > 6) and (IconBytes[2] = 1) and (IconBytes[4] >= 8) and
       IconSettings.Contains('"icon":"P.ico"') and IconSettings.Contains('"main":"P.fpr"'),
       IntToStr(Length(IconBytes)) + ' bytes / ' + IconSettings);
+    { a file on the command line (Delphi's bds File.pas): opened in the project it belongs to (the nearest folder
+      up with a project file), not taken for a folder }
+    var LineProject := TPath.Combine(Project, 'cmdline-check');
+    ForceDirectories(TPath.Combine(LineProject, 'src'));
+    TFile.WriteAllText(ProjectFileFor(LineProject), '{ "main": "src\\LineMain.pas", "paths": ["src"] }', TEncoding.UTF8);
+    var LineFile := TPath.Combine(TPath.Combine(LineProject, 'src'), 'LineUnit.pas');
+    TFile.WriteAllText(LineFile, 'unit LineUnit;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+      'end.' + sLineBreak, TEncoding.UTF8);
+    Shell.OpenCommandLine([LineFile]);
+    Pump;
+    var LineFolder := Shell.FFolder;
+    var LineTab := if Assigned(Shell.Tabs.ActivePage) then Shell.Tabs.ActivePage.Hint else '';
+    Shell.OpenFolder(Project);
+    Pump;
+    TDirectory.Delete(LineProject, True);
+    Check('command line file', SameText(ExcludeTrailingPathDelimiter(LineFolder), LineProject) and SameText(LineTab, LineFile),
+      LineFolder + ' / ' + LineTab);
     { Project > Dependencies (Delphi's): what a project needs is built before it, each once, a cycle broken }
     var KeptDependencies := Shell.ProjectArea.GroupDependencies;
     Shell.ProjectArea.GroupDependencies := ['C:\g\app' + #9 + 'C:\g\lib', 'C:\g\lib' + #9 + 'C:\g\core',

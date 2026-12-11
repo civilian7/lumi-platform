@@ -188,6 +188,10 @@ type
     property Options: TDbGridOptions read FOptions write FOptions;
   end;
 
+/// <summary>자동 생성 열의 폭(픽셀). 필드의 DisplayWidth 글자만큼이되, 정하지 않은 문자열 폭(필드 크기 그대로,
+///   SQL 의 text 는 255)은 24글자로 줄인다 — 그대로 쓰면 열 하나가 화면을 넘긴다.</summary>
+function AutoColumnWidth(AField: TField): Integer;
+
 implementation
 
 {$REGION 'uses'}
@@ -308,6 +312,19 @@ begin
   inherited Destroy;
 end;
 
+function AutoColumnWidth(AField: TField): Integer;
+const
+  MAX_AUTO_CHARS = 24;
+begin
+  var LChars := AField.DisplayWidth;
+  if (AField is TStringField) and (LChars = AField.Size) and (LChars > MAX_AUTO_CHARS) then
+  begin
+    LChars := MAX_AUTO_CHARS;
+  end;
+
+  Result := LChars * 8 + 16;
+end;
+
 procedure TGridDataBinder.AutoCreateColumns;
 begin
   var LDs := FDataLink.DataSet;
@@ -336,7 +353,7 @@ begin
       Continue;
     end;
 
-    var LCol := FGrid.Columns.AddColumn(LField.DisplayLabel, LField.DisplayWidth * 8 + 16);
+    var LCol := FGrid.Columns.AddColumn(LField.DisplayLabel, AutoColumnWidth(LField));
     LCol.DataField := LField.FieldName;
     LCol.ReadOnly := LField.ReadOnly;
     MapFieldToColumn(LField, LCol);

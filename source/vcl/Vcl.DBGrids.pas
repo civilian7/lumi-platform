@@ -1050,7 +1050,7 @@ begin
       Continue;
     end;
 
-    var LCol := Columns.AddColumn(LField.DisplayLabel, LField.DisplayWidth * 8 + 16);
+    var LCol := Columns.AddColumn(LField.DisplayLabel, AutoColumnWidth(LField));
     LCol.DataField := LField.FieldName;
     LCol.ReadOnly := LField.ReadOnly;
     MapFieldToColumn(LField, LCol);

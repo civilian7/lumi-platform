@@ -1,4 +1,5 @@
 {
   "main": "ChartGallery.fpr",
-  "paths": ["."]
+  "paths": ["."],
+  "outputDir": "."
 }

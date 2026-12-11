@@ -83,7 +83,7 @@ begin
   FChart.Align := alClient;
 
   FFolder := SamplesFolder;
-  if FFolder = '' then
+  if not TDirectory.Exists(FFolder) then
   begin
     Caption := 'Chart Gallery - no samples folder (give it as the first argument)';
     Exit;
@@ -215,11 +215,16 @@ end;
 
 { the maps a sample names: <name>.svg (geo-svg) and <name>.geojson in the data folder beside the program, else
   beside its sources (samples\chartgallery\data) }
+{ everything the gallery reads is beside its exe (chartgallery.lumiproj's outputDir "."): echarts, data,
+  catalog.json }
+function ExeFolder: string;
+begin
+  Result := TPath.GetDirectoryName(ParamStr(0));
+end;
+
 procedure TGalleryForm.SetupResolvers;
 begin
-  var DataFolder := TPath.Combine(TPath.GetDirectoryName(ParamStr(0)), 'data');
-  if not TDirectory.Exists(DataFolder) then
-    DataFolder := TPath.Combine(TPath.GetDirectoryName(TPath.GetDirectoryName(ParamStr(0))), 'data');
+  var DataFolder := TPath.Combine(ExeFolder, 'data');
 
   GCPGeoJsonResolver := function(const AMapName: string): string
   begin
@@ -238,26 +243,13 @@ begin
   end;
 end;
 
-{ the first argument, else the echarts folder found upward from the exe (beside out: samples\chartgallery\echarts) }
+{ the first argument, else the echarts folder beside the exe }
 function TGalleryForm.SamplesFolder: string;
 begin
   if (ParamCount > 0) and TDirectory.Exists(ParamStr(1)) then
     Exit(ParamStr(1));
 
-  var Folder := TPath.GetDirectoryName(ParamStr(0));
-  while Folder <> '' do
-  begin
-    var Candidate := TPath.Combine(Folder, 'echarts');
-    if TDirectory.Exists(Candidate) then
-      Exit(Candidate);
-
-    var Parent := TPath.GetDirectoryName(Folder);
-    if Parent = Folder then
-      Break;
-    Folder := Parent;
-  end;
-
-  Result := '';
+  Result := TPath.Combine(ExeFolder, 'echarts');
 end;
 
 procedure TGalleryForm.SampleSelected(ANode: TTreeNode);

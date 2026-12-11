@@ -710,7 +710,21 @@ begin
   try
     L.Add('-Fp' + LibDir);
     L.WriteBOM := False;
-    L.SaveToFile(Result);
+    { written only when it differs: builds run beside each other (an IDE's, its tests'), and one writing it while
+      another's compiler reads it failed that one }
+    var Same := False;
+    if FileExists(Result) then
+    begin
+      var Current := TStringList.Create;
+      try
+        Current.LoadFromFile(Result);
+        Same := Current.Text = L.Text;
+      finally
+        Current.Free;
+      end;
+    end;
+    if not Same then
+      L.SaveToFile(Result);
   finally
     L.Free;
   end;
@@ -3091,7 +3105,7 @@ begin
     Lines.Add(FileStamp(IncludeTrailingPathDelimiter(GetEnvironmentVariable('LOCALAPPDATA')) + 'Lumi\lumiStudio\options.json'));
     Lines.Add('config=' + ConfigName + ' debug=' + BoolToStr(ProjectDebugInfo, True));
 
-    { packages.cfg is not one: every compile writes it again, from the library's folder alone }
+    { packages.cfg is not one: lumi writes it, from the library's folder alone }
     var Files := TStringList.Create;
     var Folders := TStringList.Create;
     try

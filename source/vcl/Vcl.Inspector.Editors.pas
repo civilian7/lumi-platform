@@ -149,6 +149,9 @@ type
   /// <summary>정수/실수/문자열/문자 프로퍼티를 자유 텍스트로 표시·편집하는 기본 에디터.</summary>
   TTextInspectorEditor = class(TInspectorEditor)
   public
+    /// <summary>문자열 프로퍼티는 '...' 버튼으로 텍스트 편집창을 연다(줄 사이는 값에서 LF).</summary>
+    function  Edit: Boolean; override;
+    function  GetAttributes: TInspectorEditorAttributes; override;
     /// <summary>인플레이스 편집 컨트롤로 자유 텍스트 입력(iekText)을 쓴다.</summary>
     function  GetEditKind: TInspectorEditKind; override;
     /// <summary>문자열을 프로퍼티 타입으로 변환해 설정한다. 변환할 수 없으면 False.</summary>
@@ -746,6 +749,45 @@ end;
 {$ENDREGION}
 
 {$REGION 'TTextInspectorEditor'}
+function TTextInspectorEditor.GetAttributes: TInspectorEditorAttributes;
+begin
+  Result := [];
+  if Assigned(Item.PropTypeInfo) and (Item.PropTypeInfo.Kind in [tkUString, tkString]) then
+  begin
+    Result := [ieaDialog];
+  end;
+end;
+
+function TTextInspectorEditor.Edit: Boolean;
+begin
+  Result := False;
+  var LValue := GetValue;
+  if LValue.IsEmpty or (not Assigned(Item.PropTypeInfo)) or (not (Item.PropTypeInfo.Kind in [tkUString, tkString])) then
+  begin
+    Exit;
+  end;
+
+  // 창은 줄 단위로 고친다. 값은 플랫폼의 줄바꿈과 무관하게 줄 사이를 LF 로 둔다(.form 과 같다).
+  var LLines := TStringList.Create;
+  try
+    LLines.Text := LValue.AsString;
+    if not TInspectorStringsDialog.Execute(LLines) then
+    begin
+      Exit;
+    end;
+
+    var LText := '';
+    for var I := 0 to LLines.Count - 1 do
+    begin
+      LText := LText + (if I > 0 then #10 else '') + LLines[I];
+    end;
+
+    Result := SetValueRaw(TValue.From<string>(LText));
+  finally
+    LLines.Free;
+  end;
+end;
+
 function TTextInspectorEditor.GetEditKind: TInspectorEditKind;
 begin
   Result := iekText;

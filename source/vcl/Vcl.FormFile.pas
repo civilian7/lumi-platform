@@ -602,7 +602,7 @@ begin
 end;
 
 { "text" with escapes, or a """ block: its lines lose the indentation of
-  the closing """ }
+  the closing """; the lines are joined with LF (as \n), the file's and the platform's line ends do not enter the value }
 procedure TParser.ReadText;
 begin
   var StartLine := Line;
@@ -643,7 +643,7 @@ begin
       var BlockLine := BlockLines[Index];
       if BlockLine.StartsWith(Indent) then
         BlockLine := Copy(BlockLine, Length(Indent) + 1, MaxInt);
-      Joined := Joined + (if Index > 0 then sLineBreak else '') + BlockLine;
+      Joined := Joined + (if Index > 0 then #10 else '') + BlockLine;
     end;
     Token.Text := Joined;
     Exit;

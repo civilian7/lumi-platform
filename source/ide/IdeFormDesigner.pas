@@ -1646,18 +1646,11 @@ begin
     Exit;
   ADesign.ActionsFor := State;
 
-  var Leading := if ADesign.IsDataModule then 3 else 0;
   { an item takes its control with it: the find box and its count are the design's, let go of first }
   for var I := 0 to ADesign.Actions.Items.Count - 1 do
     if (ADesign.Actions.Items[I].Control = ADesign.FindEdit) or (ADesign.Actions.Items[I].Control = ADesign.FindStatus) then
       ADesign.Actions.Items[I].Control := nil;
   ADesign.Actions.Items.Clear;
-  if ADesign.IsDataModule then
-  begin
-    ADesign.Actions.AddControlHost(ADesign.FindEdit, 220);
-    ADesign.Actions.AddControlHost(ADesign.FindStatus, 64);
-    ADesign.Actions.AddSeparator;
-  end;
   if Designer.SelectionCount > 1 then
   begin
     for var I := 0 to High(AlignButtons) do
@@ -1674,7 +1667,7 @@ begin
     AddVerbButtons(ADesign, Component);
     if IsControl then
     begin
-      if ADesign.Actions.Items.Count > Leading then
+      if ADesign.Actions.Items.Count > 0 then
         ADesign.Actions.AddSeparator;
       AddCommandButton(ADesign, 'edit.bringToFront', 'arrow-double-up');
       AddCommandButton(ADesign, 'edit.sendToBack', 'arrow-double-down');
@@ -1682,7 +1675,7 @@ begin
     { a page has its editor's Delete Page }
     if Component.ClassName <> 'TPageTabSheet' then
     begin
-      if ADesign.Actions.Items.Count > Leading then
+      if ADesign.Actions.Items.Count > 0 then
         ADesign.Actions.AddSeparator;
       AddCommandButton(ADesign, 'edit.delete', 'trash');
     end;
@@ -1697,6 +1690,13 @@ begin
     AddCommandButton(ADesign, 'edit.creationOrder', 'sequence');
     AddCommandButton(ADesign, 'designer.viewAsText', 'code');
   end;
+  { a data module's find box at the bar's right end }
+  if ADesign.IsDataModule then
+  begin
+    ADesign.Actions.AddSpacer;
+    ADesign.Actions.AddControlHost(ADesign.FindEdit, 220);
+    ADesign.Actions.AddControlHost(ADesign.FindStatus, 64);
+  end;
 end;
 
 function TIdeFormDesigner.DesignOfFind(AEdit: TObject): TDesign;
@@ -1710,6 +1710,9 @@ end;
 procedure TIdeFormDesigner.FindInDesign(ADesign: TDesign; AStep: Integer);
 begin
   var Found := ADesign.Designer.FindComponents(ADesign.FindEdit.Text);
+  { the tiles that do not match are shown faint, the matching ones with their names emphasized }
+  if AStep = 0 then
+    ADesign.Designer.MarkText := ADesign.FindEdit.Text;
   if Length(Found) = 0 then
   begin
     ADesign.FindStatus.Caption := if ADesign.FindEdit.Text = '' then '' else SRes(@SModuleFindNone);
@@ -1747,6 +1750,7 @@ begin
   begin
     Design.FindEdit.Text := '';
     Design.FindStatus.Caption := '';
+    Design.Designer.MarkText := '';
     AKey := 0;
   end;
 end;
@@ -1772,6 +1776,8 @@ begin
     begin
       BarHeight := MulDiv(34, Open.Page.CurrentPPI, 96);
       Open.ActionBar.SetBounds(0, 0, Open.Page.Width, BarHeight);
+      { the bar fills the width: its spacer pushes the find box to the right end }
+      Open.Actions.SetBounds(0, 0, Open.Page.Width, BarHeight);
       Open.ActionBar.Visible := True;
       BuildActions(Open);
     end;

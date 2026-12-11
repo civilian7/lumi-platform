@@ -118,6 +118,8 @@ type
     FComponent: TComponent;
     { the palette's icon of its class (FormClassIcon: the default picture when none is registered) }
     FIcon: TSvgIcon;
+    FDimmed: Boolean;
+    FMatched: Boolean;
   protected
     { its component freed by another than the designer (its owner, a component editor): the tile lets go of it }
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
@@ -127,6 +129,9 @@ type
     procedure Paint(ACanvas: TCanvas); override;
     property Component: TComponent read FComponent;
     property Icon: TSvgIcon read FIcon;
+    { a find is on: this tile does not match (shown faint) / matches (its name emphasized) }
+    property Dimmed: Boolean read FDimmed write FDimmed;
+    property Matched: Boolean read FMatched write FMatched;
   end;
 
   TFormDesigner = class(TDesigner)
@@ -141,6 +146,7 @@ type
     { the size handle being dragged: 0 top-left, then clockwise to 7 left }
     FHandle: Integer;
     FGridVisible: Boolean;
+    FMarkText: string;
     FBaseFolder: string;
     FSnapLines: Boolean;
     FLocked: Boolean;
@@ -166,6 +172,7 @@ type
     { the selection beyond FSelected (Shift+click, a band): moved and deleted with it }
     FExtra: TList;
     FExtraStarts: TArray<Single>;
+    procedure SetMarkText(const AValue: string);
     procedure SetShowNonVisual(AValue: Boolean);
     function GetSelectionCount: Integer;
     function GetSelection(AIndex: Integer): TControl;
@@ -279,6 +286,9 @@ type
     property Locked: Boolean read FLocked write FLocked;
     { the non-visual components' tiles shown (Delphi's Hide Non-Visual Components when off) }
     property ShowNonVisual: Boolean read FShowNonVisual write SetShowNonVisual;
+    { the text a find is looking for ('' none): the non-visual components that do not contain it are shown faint, the
+      ones that do have their name emphasized }
+    property MarkText: string read FMarkText write SetMarkText;
     property OnWheel: TDesignWheelEvent read FOnWheel write FOnWheel;
     { Delphi's designer menu: the right button picks what is under it (keeping a selection it is in) }
     property OnContextMenu: TDesignContextEvent read FOnContextMenu write FOnContextMenu;
@@ -392,6 +402,7 @@ const
   TileBack: TStyleColor = (Rgb: $FFFFFF; A: 1);
   TileBorder: TStyleColor = (Rgb: $8A8A8A; A: 1);
   TileText: TStyleColor = (Rgb: $404040; A: 1);
+  TileDimmed: TStyleColor = (Rgb: $D0D0D0; A: 1);
 
 constructor TComponentTile.CreateFor(AComponent: TComponent);
 begin
@@ -422,13 +433,29 @@ end;
 procedure TComponentTile.Paint(ACanvas: TCanvas);
 begin
   ACanvas.FillRect(0, 0, Width, Height, TileBack, 3);
-  ACanvas.FrameRect(0, 0, Width, Height, TileBorder, 1, 3);
+  ACanvas.FrameRect(0, 0, Width, Height, if FDimmed then TileDimmed else if FMatched then SelectionColor else TileBorder, 1, 3);
   if not Assigned(FIcon) then
     Exit;
 
   var Left := ACanvas.OriginX + (Width - 22) / 2;
   var Top := ACanvas.OriginY + (Height - 22) / 2;
-  FIcon.DrawOn(ACanvas.Target, RectF(Left, Top, Left + 22, Top + 22), ColorF($404040));
+  FIcon.DrawOn(ACanvas.Target, RectF(Left, Top, Left + 22, Top + 22), ColorF(if FDimmed then $D0D0D0 else $404040));
+end;
+
+procedure TFormDesigner.SetMarkText(const AValue: string);
+begin
+  FMarkText := AValue;
+  var Found := FindComponents(AValue);
+  for var Index := 0 to FTiles.Count - 1 do
+  begin
+    var Tile := TComponentTile(FTiles[Index]);
+    Tile.Matched := False;
+    for var Hit in Found do
+      if Hit = Tile.Component then
+        Tile.Matched := True;
+    Tile.Dimmed := (AValue <> '') and not Tile.Matched;
+  end;
+  FForm.RequestPaint;
 end;
 
 procedure TFormDesigner.SetShowNonVisual(AValue: Boolean);
@@ -2013,10 +2040,10 @@ begin
     if not Tile.Visible or (Tile.Component = nil) then
       Continue;
     var NameStyle := Default(TStyle);
-    NameStyle.Color := TileText;
+    NameStyle.Color := if Tile.Dimmed then TileDimmed else if Tile.Matched then SelectionColor else TileText;
     NameStyle.FontFamily := 'Segoe UI';
     NameStyle.FontSize := 11;
-    NameStyle.FontWeight := 400;
+    NameStyle.FontWeight := if Tile.Matched then 700 else 400;
     NameStyle.TextAlign := txCenter;
     ACanvas.DrawText(Tile.Component.Name, Tile.Left - 40, Tile.Top + Tile.Height, Tile.Width + 80, 16, NameStyle);
   end;

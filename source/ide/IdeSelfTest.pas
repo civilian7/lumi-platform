@@ -1347,6 +1347,31 @@ begin
       end;
       Check('inspector: strings and collection editors open', EditorsSeen.Contains('Lines: TInspectorStringsDialog') and
         EditorsSeen.Contains('Columns: TInspectorCollectionDialog'), EditorsSeen);
+      { every string property has the '...' (its text editor); a number does not }
+      ExecuteCommand('designer.add', '{"class":"TLabel","x":40,"y":60}');
+      Pump;
+      var CaptionDialog := False;
+      var WidthDialog := True;
+      for var I := 0 to ValueInspector.VisibleItems.Count - 1 do
+      begin
+        var Row := ValueInspector.VisibleItems[I];
+        if Assigned(Row.PropTypeInfo) and (SameText(Row.Caption, 'Caption') or SameText(Row.Caption, 'Width')) then
+        begin
+          var RowEditor := Vcl.Inspector.Editors.FindInspectorEditorClass(Row).Create(ValueInspector, Row, nil, nil);
+          try
+            var HasDialog := ieaDialog in RowEditor.GetAttributes;
+            if SameText(Row.Caption, 'Caption') then
+              CaptionDialog := HasDialog
+            else
+              WidthDialog := HasDialog;
+          finally
+            RowEditor.Free;
+          end;
+        end;
+      end;
+      Check('inspector: string property has "..."', CaptionDialog and not WidthDialog, '');
+      Design.Designer.DeleteSelected;
+      Pump;
       { a property naming another component: a drop-down of the form's fitting ones (a popup menu property only the
         menus), the choice in the form file by name, and none again }
       ExecuteCommand('designer.add', '{"class":"TPopupMenu","x":300,"y":16}');
@@ -1743,6 +1768,20 @@ begin
         ForTwo.Contains('[' + PlainCaption(SRes(@SAlignBarLefts)).TrimRight(['.']) + ']') and
         not ForTwo.Contains('[' + PlainCaption(SRes(@SCmdEditTabOrder)).TrimRight(['.']) + ']'),
         Format('form %s / pages %s / two %s', [ForForm, ForPages, ForTwo]));
+      { each button's tooltip: the hint window's request on the button's place answers its text }
+      var TipsMissing := '';
+      for var I := 0 to Design.Actions.Items.Count - 1 do
+      begin
+        var Button := Design.Actions.Items[I];
+        if Button.ItemType <> tisButton then
+          Continue;
+        var Tip := Default(THintInfo);
+        Tip.CursorPos := Point(Button.Bounds.Left + Button.Bounds.Width div 2, Button.Bounds.Top + Button.Bounds.Height div 2);
+        var Answer := Design.Actions.Perform(CM_HINTSHOW, 0, LPARAM(@Tip));
+        if (Answer <> 0) or (Tip.HintStr = '') then
+          TipsMissing := TipsMissing + Button.Hint + ' ';
+      end;
+      Check('designer action bar tooltips', (Design.Actions.Items.Count > 0) and (TipsMissing = ''), TipsMissing);
     end;
 
     { the terminal panel: a shell in the project folder (when lumishell.dll is found: beside the IDE or on
@@ -3500,8 +3539,14 @@ begin
       Pump;
       var ByText := SelectedName();
       var ByTextStatus := ModuleDesign.FindStatus.Caption;
+      { the match is emphasized, the others faint; cleared, all plain again }
+      var TableTile := ModuleDesign.Designer.TileOf(ModuleDesign.Surface.FindComponent(TableName));
+      var QueryTile := ModuleDesign.Designer.TileOf(ModuleDesign.Surface.FindComponent(QueryName));
+      var Marked := TableTile.Matched and not TableTile.Dimmed and QueryTile.Dimmed and not QueryTile.Matched;
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'module-marked.bmp');
       SendMessage(Shell.Handle, WM_KEYDOWN, VK_ESCAPE, 1);
-      var FindCleared := (ModuleDesign.FindEdit.Text = '') and (ModuleDesign.FindStatus.Caption = '');
+      var FindCleared := (ModuleDesign.FindEdit.Text = '') and (ModuleDesign.FindStatus.Caption = '') and Marked and
+        not TableTile.Dimmed and not QueryTile.Dimmed and not TableTile.Matched;
       TypeKeys('1');
       Pump;
       var First := SelectedName();

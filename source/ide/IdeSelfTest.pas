@@ -5379,6 +5379,30 @@ begin
       Check('menu designer: an item''s handler', False, 'no menu selected');
       NewDesign.Designer.DeleteSelected;
     end;
+    { one menu property: a control's PopupMenu takes the platform's menu, its items' shortcuts are found while the
+      control has the keyboard, and a freed menu leaves it (SC's second property, ContextMenu, is gone) }
+    var PopupHost := Vcl.Edit.TEdit.Create(nil);
+    try
+      PopupHost.Parent := Shell;
+      var HostMenu := Vcl.Bar.TPopupMenu.Create(nil);
+      var HostItem := HostMenu.AddItem('Probe', nil, 'Ctrl+Alt+Shift+K');
+      { an item with nothing to run takes no key }
+      HostItem.OnClick := procedure(Sender: TObject)
+        begin
+        end;
+      { a key arrives for the form's window: the controls have none of their own }
+      PopupHost.SetFocus;
+      Pump;
+      var HostKey: Word := Ord('K') or $2000 or $4000 or $8000;   { TShortCut: Shift, Ctrl, Alt }
+      var Without := Vcl.Bar.TMenuKeys.FindShortcutItem(Shell, Shell.Handle, HostKey) = HostItem;
+      PopupHost.PopupMenu := HostMenu;
+      var Found := Vcl.Bar.TMenuKeys.FindShortcutItem(Shell, Shell.Handle, HostKey) = HostItem;
+      HostMenu.Free;
+      Check('popup menu: one property, its shortcuts', not Without and Found and (PopupHost.PopupMenu = nil) and
+        (GetPropInfo(PopupHost, 'ContextMenu') = nil), Format('without %s with %s', [BoolToStr(Without, True), BoolToStr(Found, True)]));
+    finally
+      PopupHost.Free;
+    end;
     { the menu designer's window: the top level's items on the left, the chosen one's properties on the right (an
       item's Items: the level under it) - shown modeless here (out: menueditor.bmp) }
     var EditedMenu := Vcl.Bar.TPopupMenu.Create(nil);

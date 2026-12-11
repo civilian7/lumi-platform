@@ -585,7 +585,6 @@ Vcl.BarCustomize.SBarCustomizeResetToDefaultCaption=Reset to Default
 Vcl.BarCustomize.SBarCustomizeRightCapCaption=Buttons
 Vcl.BarCustomize.SBarCustomizeTitle=Customize Toolbar
 Vcl.BarCustomize.SBarCustomizeUpButtonHint=Moves the selected button up one position.
-Vcl.Controls.SBaseContextMenuUnsupportedFormat=
 Vcl.Controls.SBaseDesign_Back=
 Vcl.Controls.SBaseDesign_Delete=
 Vcl.Controls.SBaseDesign_Edit=

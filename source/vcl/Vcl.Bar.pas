@@ -1489,7 +1489,7 @@ type
     /// </summary>
     procedure Popup(AX, AY: Integer);
     /// <summary>
-    ///   컨트롤의 컨텍스트 메뉴로 띄운다(<see cref="IControlContextMenu"/> — SC 컨트롤의 <c>ContextMenu</c> 가 부른다).
+    ///   컨트롤의 컨텍스트 메뉴로 띄운다(<see cref="IControlContextMenu"/> — SC 컨트롤의 <c>PopupMenu</c> 가 부른다).
     /// </summary>
     procedure PopupContext(AControl: TControl; const AScreenPt: TPoint);
 
@@ -1753,7 +1753,7 @@ type
   ///   <para>스레드 메시지 훅(<c>WH_GETMESSAGE</c>) 하나가 키 메시지를 보고 <see cref="Route"/> 로 판정한다. 메뉴바·팝업
   ///   메뉴가 실행 중에 하나라도 살아 있으면 걸리고, 모두 사라지면 풀린다(디자인 중에는 걸지 않는다).</para>
   ///   <para>대상: 키가 온 창의 최상위 폼에 놓인 메뉴바(<see cref="TMenuBar.KeyboardActivation"/>·
-  ///   <see cref="TMenuBar.ShortCutKeys"/>)와, 포커스 컨트롤 또는 그 조상의 <c>ContextMenu</c> 에 걸린 팝업 메뉴.</para>
+  ///   <see cref="TMenuBar.ShortCutKeys"/>)와, 포커스 컨트롤 또는 그 조상의 <c>PopupMenu</c> 에 걸린 팝업 메뉴.</para>
   ///   <para>주의: 메뉴를 열거나 항목을 실행하는 일은 훅 안에서 하지 않고 미룬다(메뉴바는 메시지, 항목은
   ///   <c>TThread.ForceQueue</c>) — 둘 다 모달 루프나 대화상자를 띄울 수 있어서다.</para>
   ///   <para>주의: SC 팝업이 열려 있는 동안은 아무것도 하지 않는다 — 키는 팝업의 루프가 받는다.</para>
@@ -2184,14 +2184,21 @@ begin
     Exit;
   end;
 
-  { 1) 포커스 컨트롤과 그 조상의 ContextMenu — 가까운 쪽이 먼저다. }
-  var LCtl: TWinControl := FindControl(AFocus);
+  { 1) 포커스 컨트롤과 그 조상의 PopupMenu — 가까운 쪽이 먼저다. }
+  { 주의: 컨트롤은 창이 없어 키 메시지는 폼 창으로 온다 — 그때는 폼의 포커스 컨트롤에서 시작한다. 창 핸들만 보면
+    폼이 나와, 컨트롤에 건 메뉴의 단축키가 한 번도 실행되지 않았다. }
+  var LCtl: Vcl.Base.Controls.TControl := FindControl(AFocus);
+  if (LCtl = nil) or (LCtl = AForm) then
+  begin
+    LCtl := AForm.ActiveControl;
+  end;
+
   while LCtl <> nil do
   begin
-    if (LCtl is TCustomControl) and (TCustomControl(LCtl).ContextMenu is TPopupMenu)
-      and (GMenuKeyPopups <> nil) and GMenuKeyPopups.Contains(TPopupMenu(TCustomControl(LCtl).ContextMenu)) then
+    if (LCtl is TCustomControl) and (TCustomControl(LCtl).PopupMenu is TPopupMenu)
+      and (GMenuKeyPopups <> nil) and GMenuKeyPopups.Contains(TPopupMenu(TCustomControl(LCtl).PopupMenu)) then
     begin
-      Result := MenuKeyFindIn(TPopupMenu(TCustomControl(LCtl).ContextMenu).FItems, AShortCut);
+      Result := MenuKeyFindIn(TPopupMenu(TCustomControl(LCtl).PopupMenu).FItems, AShortCut);
       if Result <> nil then
       begin
         Exit;

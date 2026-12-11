@@ -55,7 +55,7 @@ var
   CSCAnimateItems: array[0..3] of TResStringItem;
   CSCBarItems: array[0..0] of TResStringItem;
   CSCBarBaseItems: array[0..0] of TResStringItem;
-  CSCBaseItems: array[0..5] of TResStringItem;
+  CSCBaseItems: array[0..4] of TResStringItem;
   CSCButtonEditItems: array[0..0] of TResStringItem;
   CSCButtonsItems: array[0..15] of TResStringItem;
   CSCColorPickerItems: array[0..2] of TResStringItem;
@@ -95,12 +95,11 @@ begin
   CSCAnimateItems[3].Res := @SAnimPropFloatNotFound; CSCAnimateItems[3].Name := 'SAnimPropFloatNotFound';
   CSCBarItems[0].Res := @SBarCommandNotFoundMenuItemSkippedFormat; CSCBarItems[0].Name := 'SBarCommandNotFoundMenuItemSkippedFormat';
   CSCBarBaseItems[0].Res := @SBarBaseCommandNotFoundClickIgnoredFormat; CSCBarBaseItems[0].Name := 'SBarBaseCommandNotFoundClickIgnoredFormat';
-  CSCBaseItems[0].Res := @SBaseContextMenuUnsupportedFormat; CSCBaseItems[0].Name := 'SBaseContextMenuUnsupportedFormat';
-  CSCBaseItems[1].Res := @SBaseDesign_Front; CSCBaseItems[1].Name := 'SBaseDesign_Front';
-  CSCBaseItems[2].Res := @SBaseDesign_Back; CSCBaseItems[2].Name := 'SBaseDesign_Back';
-  CSCBaseItems[3].Res := @SBaseDesign_Delete; CSCBaseItems[3].Name := 'SBaseDesign_Delete';
-  CSCBaseItems[4].Res := @SBaseDesign_Edit; CSCBaseItems[4].Name := 'SBaseDesign_Edit';
-  CSCBaseItems[5].Res := @SBaseDisplayTextNotAcceptedFormat; CSCBaseItems[5].Name := 'SBaseDisplayTextNotAcceptedFormat';
+  CSCBaseItems[0].Res := @SBaseDesign_Front; CSCBaseItems[0].Name := 'SBaseDesign_Front';
+  CSCBaseItems[1].Res := @SBaseDesign_Back; CSCBaseItems[1].Name := 'SBaseDesign_Back';
+  CSCBaseItems[2].Res := @SBaseDesign_Delete; CSCBaseItems[2].Name := 'SBaseDesign_Delete';
+  CSCBaseItems[3].Res := @SBaseDesign_Edit; CSCBaseItems[3].Name := 'SBaseDesign_Edit';
+  CSCBaseItems[4].Res := @SBaseDisplayTextNotAcceptedFormat; CSCBaseItems[4].Name := 'SBaseDisplayTextNotAcceptedFormat';
   CSCButtonEditItems[0].Res := @SButtonEditPasswordSyncAssumptionViolated; CSCButtonEditItems[0].Name := 'SButtonEditPasswordSyncAssumptionViolated';
   CSCButtonsItems[0].Res := @SButtonKindOkDefault; CSCButtonsItems[0].Name := 'SButtonKindOkDefault';
   CSCButtonsItems[1].Res := @SButtonKindCancelDefault; CSCButtonsItems[1].Name := 'SButtonKindCancelDefault';

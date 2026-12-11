@@ -397,6 +397,12 @@ class Converter:
             # Glyph.Data / Picture.Data = { picture } -> Glyph = file("..."): the
             # platform's TPicture takes the file; Lines.Strings = ( .. ) -> Lines = text
             written = prop
+            # SC's own menu property: the platform's controls take that menu in PopupMenu (SC showed it first)
+            if prop == 'ContextMenu':
+                written = 'PopupMenu'
+            elif prop == 'PopupMenu' and 'ContextMenu' in props:
+                self.notes['review'].append(f'{node.name}.PopupMenu: dropped, SC showed ContextMenu instead')
+                continue
             if value[0] == 'binary' and prop.endswith('.Data') and picture_payload(bytes.fromhex(value[1]))[1]:
                 written = prop.removesuffix('.Data')
             elif value[0] == 'list' and prop.endswith('.Strings'):

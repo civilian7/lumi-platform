@@ -320,7 +320,7 @@ type
   end;
 
   /// <summary>
-  ///   SC 컨트롤의 <see cref="TCustomControl.ContextMenu"/> 에 걸 수 있는 메뉴. <c>TPopupMenu</c> 가 구현한다.
+  ///   SC 컨트롤의 <c>PopupMenu</c> 에 걸 수 있는 메뉴. <c>TPopupMenu</c> 가 구현한다.
   /// </summary>
   /// <remarks>
   ///   <c>Vcl.Controls</c> 가 메뉴 유닛을 끌어오지 않도록 이 작은 계약만 둔다.
@@ -371,7 +371,6 @@ type
     /// <summary>놓일 자리 표시를 켜고 끈다(XOR — 같은 사각형에 두 번 그리면 지워진다).</summary>
     procedure DesignDropMark(AShow: Boolean);
   private
-    FContextMenu: TComponent;
     FAfterCreateWndDone: Boolean;
     FAnimateStateChanges: Boolean;
     { 창 없는 자식(TCustomWinControl)이 한 번이라도 들어왔는가 — 그러면 창 렌더타깃을 쓰지 않는다(CMControlListChange). }
@@ -481,12 +480,8 @@ type
   protected
     /// <summary>디자인 중 마우스를 먼저 본다 — <see cref="DesignItemAt"/> 참조.</summary>
     procedure WndProc(var AMessage: TMessage); override;
-    /// <summary>우클릭·Shift+F10·앱 키 — <c>OnContextPopup</c> 이 처리하지 않았으면 <see cref="ContextMenu"/> 를 띄운다.</summary>
+    /// <summary>우클릭·Shift+F10·앱 키 — <c>OnContextPopup</c> 이 처리하지 않았으면 <c>PopupMenu</c> 를 띄운다.</summary>
     procedure DoContextPopup(AMousePos: TPoint; var AHandled: Boolean); override;
-    /// <summary><see cref="ContextMenu"/> 가 해제되면 참조를 끊는다.</summary>
-    procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
-    /// <summary><see cref="ContextMenu"/> 의 쓰기 — <see cref="IControlContextMenu"/> 를 구현하지 않으면 예외.</summary>
-    procedure SetContextMenu(AValue: TComponent);
     /// <summary>
     ///   글꼴이 생성자가 세운 SC 화면 글꼴과 다를 때만 <c>.dfm</c> 에 쓴다. 크기는 생성자 사슬이
     ///   끝났을 때의 크기(<see cref="AfterConstruction"/>)와 비교한다.
@@ -1473,19 +1468,16 @@ type
     property ParentFont default False;
     /// <summary>부모의 <c>ShowHint</c> 를 따를지. 생성자가 세운 값이면 <c>.dfm</c> 에 쓰지 않는다.</summary>
     property ParentShowHint stored IsSCParentShowHintStored nodefault;
-    property PopupMenu;
     /// <summary>
-    ///   우클릭·Shift+F10·앱 키로 띄울 SC 메뉴(<see cref="IControlContextMenu"/> 를 구현한 컴포넌트, 보통 <c>TPopupMenu</c>).
+    ///   우클릭·Shift+F10·앱 키로 띄울 메뉴(<see cref="IControlContextMenu"/> 를 구현한 컴포넌트, 보통 <c>TPopupMenu</c>).
     /// </summary>
     /// <remarks>
-    ///   <para>VCL <c>PopupMenu</c> 는 <c>TPopupMenu</c> 만 받으므로 SC 메뉴는 여기에 건다. <c>.dfm</c> 에 그대로 저장된다.</para>
-    ///   <para>주의: 순서는 <c>OnContextPopup</c>(Handled 면 끝) → <c>ContextMenu</c> → VCL <c>PopupMenu</c> 다 — 둘 다 걸면
-    ///   <c>ContextMenu</c> 만 뜬다.</para>
+    ///   <para><c>OnContextPopup</c> 이 Handled 로 끝내면 띄우지 않는다.</para>
     ///   <para>주의: 스스로 우클릭 메뉴를 띄우는 컨트롤(<c>TNavView</c> 항목·<c>TPageControl</c> 탭)에는 걸지 않는다 —
     ///   그 컨트롤의 메뉴와 겹쳐 뜬다. <c>TRibbon</c> 은 이 메뉴가 걸려 있으면 자기 메뉴를 띄우지 않는다.</para>
     ///   <para>주의: 이 메뉴 항목의 <c>Shortcut</c> 은 포커스가 이 컨트롤(또는 그 자손)에 있을 때만 키로 실행된다.</para>
     /// </remarks>
-    property ContextMenu: TComponent read FContextMenu write SetContextMenu;
+    property PopupMenu;
     /// <summary>힌트를 띄울지. 부모를 따르거나 생성자가 세운 값이면 <c>.dfm</c> 에 쓰지 않는다.</summary>
     property ShowHint stored IsSCShowHintStored;
     property TabOrder;
@@ -1518,7 +1510,6 @@ type
   TGraphicControl = class(TCustomWinControl, ILanguage, IThemeable, IThemeObserver,
     IUIAAutomationId)
   private
-    FContextMenu: TComponent;
     FZoomFactor: Single;   { 앱 줌 누적 배율(1.0=없음) — Sc 가 함께 반영한다 }
     FAutomationId: string;
     FD2DCanvas: TD2DCanvas;
@@ -1541,12 +1532,8 @@ type
     procedure SetTransparent(const AValue: Boolean);
     procedure SetUseTheme(const AValue: Boolean);
   protected
-    /// <summary>우클릭·Shift+F10·앱 키 — <c>OnContextPopup</c> 이 처리하지 않았으면 <see cref="ContextMenu"/> 를 띄운다.</summary>
+    /// <summary>우클릭·Shift+F10·앱 키 — <c>OnContextPopup</c> 이 처리하지 않았으면 <c>PopupMenu</c> 를 띄운다.</summary>
     procedure DoContextPopup(AMousePos: TPoint; var AHandled: Boolean); override;
-    /// <summary><see cref="ContextMenu"/> 가 해제되면 참조를 끊는다.</summary>
-    procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
-    /// <summary><see cref="ContextMenu"/> 의 쓰기 — <see cref="IControlContextMenu"/> 를 구현하지 않으면 예외.</summary>
-    procedure SetContextMenu(AValue: TComponent);
     /// <summary>글꼴이 생성자가 세운 SC 화면 글꼴과 다를 때만 <c>.dfm</c> 에 쓴다.</summary>
     function IsSCFontStored: Boolean;
     /// <summary>토큰(96DPI px)을 실제 픽셀로 바꿀 때 넘기는 <b>유효 PPI</b> — DPI × 앱 줌.</summary>
@@ -1758,19 +1745,16 @@ type
     /// <summary>부모 글꼴을 따를지. 기본 False — SC 컨트롤은 SC 화면 글꼴로 태어난다(그래서 False 는 저장하지 않는다).</summary>
     property ParentFont default False;
     property ParentShowHint;
-    property PopupMenu;
     /// <summary>
-    ///   우클릭·Shift+F10·앱 키로 띄울 SC 메뉴(<see cref="IControlContextMenu"/> 를 구현한 컴포넌트, 보통 <c>TPopupMenu</c>).
+    ///   우클릭·Shift+F10·앱 키로 띄울 메뉴(<see cref="IControlContextMenu"/> 를 구현한 컴포넌트, 보통 <c>TPopupMenu</c>).
     /// </summary>
     /// <remarks>
-    ///   <para>VCL <c>PopupMenu</c> 는 <c>TPopupMenu</c> 만 받으므로 SC 메뉴는 여기에 건다. <c>.dfm</c> 에 그대로 저장된다.</para>
-    ///   <para>주의: 순서는 <c>OnContextPopup</c>(Handled 면 끝) → <c>ContextMenu</c> → VCL <c>PopupMenu</c> 다 — 둘 다 걸면
-    ///   <c>ContextMenu</c> 만 뜬다.</para>
+    ///   <para><c>OnContextPopup</c> 이 Handled 로 끝내면 띄우지 않는다.</para>
     ///   <para>주의: 스스로 우클릭 메뉴를 띄우는 컨트롤(<c>TNavView</c> 항목·<c>TPageControl</c> 탭)에는 걸지 않는다 —
     ///   그 컨트롤의 메뉴와 겹쳐 뜬다. <c>TRibbon</c> 은 이 메뉴가 걸려 있으면 자기 메뉴를 띄우지 않는다.</para>
     ///   <para>주의: 이 메뉴 항목의 <c>Shortcut</c> 은 포커스가 이 컨트롤(또는 그 자손)에 있을 때만 키로 실행된다.</para>
     /// </remarks>
-    property ContextMenu: TComponent read FContextMenu write SetContextMenu;
+    property PopupMenu;
     property ShowHint;
     property Visible;
 
@@ -2286,7 +2270,6 @@ type
   end;
 
 resourcestring
-  SBaseContextMenuUnsupportedFormat = '%s 은(는) 컨텍스트 메뉴로 쓸 수 없습니다 — IControlContextMenu 를 구현하지 않습니다';
   SBaseDesign_Front = '앞으로';
   SBaseDesign_Back = '뒤로';
   SBaseDesign_Delete = '삭제';
@@ -4429,50 +4412,10 @@ procedure TCustomControl.DoContextPopup(AMousePos: TPoint; var AHandled: Boolean
 begin
   inherited DoContextPopup(AMousePos, AHandled);
 
-  if not AHandled and (FContextMenu <> nil) and not (csDesigning in ComponentState) then
-  begin
-    AHandled := SCShowContextMenu(Self, FContextMenu, AMousePos);
-  end;
-
-  { 델파이처럼 PopupMenu 에 건 SC 메뉴(TPopupMenu)도 띄운다 — ContextMenu 가 비어 있을 때. }
-  if not AHandled and Supports(PopupMenu, IControlContextMenu) and not (csDesigning in ComponentState) then
+  { 델파이처럼 PopupMenu 에 건 메뉴를 띄운다. }
+  if not AHandled and not (csDesigning in ComponentState) then
   begin
     AHandled := SCShowContextMenu(Self, PopupMenu, AMousePos);
-  end;
-end;
-
-procedure TCustomControl.Notification(AComponent: TComponent; AOperation: TOperation);
-begin
-  inherited;
-
-  if (AOperation = opRemove) and (AComponent = FContextMenu) then
-  begin
-    FContextMenu := nil;
-  end;
-end;
-
-procedure TCustomControl.SetContextMenu(AValue: TComponent);
-begin
-  if AValue = FContextMenu then
-  begin
-    Exit;
-  end;
-
-  if (AValue <> nil) and not Supports(AValue, IControlContextMenu) then
-  begin
-    raise EInvalidOperation.CreateFmt(SRes(@SBaseContextMenuUnsupportedFormat), [AValue.Name]);
-  end;
-
-  if FContextMenu <> nil then
-  begin
-    FContextMenu.RemoveFreeNotification(Self);
-  end;
-
-  FContextMenu := AValue;
-
-  if FContextMenu <> nil then
-  begin
-    FContextMenu.FreeNotification(Self);
   end;
 end;
 
@@ -5413,50 +5356,10 @@ procedure TGraphicControl.DoContextPopup(AMousePos: TPoint; var AHandled: Boolea
 begin
   inherited DoContextPopup(AMousePos, AHandled);
 
-  if not AHandled and (FContextMenu <> nil) and not (csDesigning in ComponentState) then
-  begin
-    AHandled := SCShowContextMenu(Self, FContextMenu, AMousePos);
-  end;
-
-  { 델파이처럼 PopupMenu 에 건 SC 메뉴(TPopupMenu)도 띄운다 — ContextMenu 가 비어 있을 때. }
-  if not AHandled and Supports(PopupMenu, IControlContextMenu) and not (csDesigning in ComponentState) then
+  { 델파이처럼 PopupMenu 에 건 메뉴를 띄운다. }
+  if not AHandled and not (csDesigning in ComponentState) then
   begin
     AHandled := SCShowContextMenu(Self, PopupMenu, AMousePos);
-  end;
-end;
-
-procedure TGraphicControl.Notification(AComponent: TComponent; AOperation: TOperation);
-begin
-  inherited;
-
-  if (AOperation = opRemove) and (AComponent = FContextMenu) then
-  begin
-    FContextMenu := nil;
-  end;
-end;
-
-procedure TGraphicControl.SetContextMenu(AValue: TComponent);
-begin
-  if AValue = FContextMenu then
-  begin
-    Exit;
-  end;
-
-  if (AValue <> nil) and not Supports(AValue, IControlContextMenu) then
-  begin
-    raise EInvalidOperation.CreateFmt(SRes(@SBaseContextMenuUnsupportedFormat), [AValue.Name]);
-  end;
-
-  if FContextMenu <> nil then
-  begin
-    FContextMenu.RemoveFreeNotification(Self);
-  end;
-
-  FContextMenu := AValue;
-
-  if FContextMenu <> nil then
-  begin
-    FContextMenu.FreeNotification(Self);
   end;
 end;
 

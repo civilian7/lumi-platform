@@ -1607,7 +1607,7 @@ begin
     'Visual=Visible,Caption,Color,Font,Cursor,BorderStyle,FormStyle,Style,StyleClass,Picture,Checked,Text,WindowState,Position',
     'Input=Enabled,TabStop,TabOrder,ReadOnly,OnKeyDown,OnKeyUp,OnKeyPress,OnMouseDown,OnMouseUp,OnMouseMove,OnMouseEnter,OnMouseLeave,OnMouseWheel,OnEnter,OnExit,OnChange,OnContextPopup',
     'Help and Hints=Hint,ShowHint,HelpContext,HelpKeyword',
-    'Linkage=PopupMenu,DataSource,Images,ContextMenu'] do
+    'Linkage=PopupMenu,DataSource,Images'] do
   begin
     var Category := Copy(Entry, 1, Pos('=', Entry) - 1);
     for var PropertyName in Copy(Entry, Pos('=', Entry) + 1, MaxInt).Split([',']) do

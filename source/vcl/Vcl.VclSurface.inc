@@ -257,8 +257,8 @@
     property Margins: TMargins read FMargins write FMargins;
     property Padding: TPadding read FPadding write FPadding;
     property AlignWithMargins: Boolean read FAlignWithMargins write SetAlignWithMargins default False;
-    { the right button's menu, as Delphi's: an SC TPopupMenu (Vcl.Bar), shown by SC's controls when their
-      ContextMenu is empty; told when it goes (FreeNotification) }
+    { the right button's menu, as Delphi's: an SC TPopupMenu (Vcl.Bar), shown by SC's controls; told when
+      it goes (FreeNotification) }
     property PopupMenu: TComponent read FPopupMenu write SetPopupMenu;
     property DragCursor: TCursor read FDragCursor write FDragCursor default crDrag;
     property DragKind: TDragKind read FDragKind write FDragKind default dkDrag;

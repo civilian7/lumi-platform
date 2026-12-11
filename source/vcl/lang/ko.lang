@@ -585,7 +585,6 @@ Vcl.BarCustomize.SBarCustomizeResetToDefaultCaption=기본값으로
 Vcl.BarCustomize.SBarCustomizeRightCapCaption=단추
 Vcl.BarCustomize.SBarCustomizeTitle=도구 모음 사용자 지정
 Vcl.BarCustomize.SBarCustomizeUpButtonHint=고른 단추를 한 칸 앞으로 옮깁니다.
-Vcl.Controls.SBaseContextMenuUnsupportedFormat=%s 은(는) 컨텍스트 메뉴로 쓸 수 없습니다 — IControlContextMenu 를 구현하지 않습니다
 Vcl.Controls.SBaseDesign_Back=뒤로
 Vcl.Controls.SBaseDesign_Delete=삭제
 Vcl.Controls.SBaseDesign_Edit=편집기...

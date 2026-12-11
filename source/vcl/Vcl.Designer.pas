@@ -147,6 +147,7 @@ type
     FHandle: Integer;
     FGridVisible: Boolean;
     FMarkText: string;
+    FShowLinks: Boolean;
     FBaseFolder: string;
     FSnapLines: Boolean;
     FLocked: Boolean;
@@ -173,6 +174,9 @@ type
     FExtra: TList;
     FExtraStarts: TArray<Single>;
     procedure SetMarkText(const AValue: string);
+    procedure SetShowLinks(AValue: Boolean);
+    procedure PaintLinks(ACanvas: TCanvas);
+    procedure PaintLink(ACanvas: TCanvas; AFrom, ATo: TComponentTile; ADashed: Boolean);
     procedure SetShowNonVisual(AValue: Boolean);
     function GetSelectionCount: Integer;
     function GetSelection(AIndex: Integer): TControl;
@@ -289,6 +293,9 @@ type
     { the text a find is looking for ('' none): the non-visual components that do not contain it are shown faint, the
       ones that do have their name emphasized }
     property MarkText: string read FMarkText write SetMarkText;
+    { the data links between the non-visual components: database -> query -> data source, and a master's data source
+      -> its detail query (dashed) }
+    property ShowLinks: Boolean read FShowLinks write SetShowLinks;
     property OnWheel: TDesignWheelEvent read FOnWheel write FOnWheel;
     { Delphi's designer menu: the right button picks what is under it (keeping a selection it is in) }
     property OnContextMenu: TDesignContextEvent read FOnContextMenu write FOnContextMenu;
@@ -360,6 +367,7 @@ begin
     FInherited.Add(Name);
   FTiles := TList.Create;
   FShowNonVisual := True;
+  FShowLinks := True;
   RefreshTiles;
 end;
 
@@ -379,6 +387,7 @@ begin
     FInherited.Add(Name);
   FTiles := TList.Create;
   FShowNonVisual := True;
+  FShowLinks := True;
   RefreshTiles;
 end;
 
@@ -441,6 +450,82 @@ begin
   var Left := ACanvas.OriginX + (Width - 22) / 2;
   var Top := ACanvas.OriginY + (Height - 22) / 2;
   FIcon.DrawOn(ACanvas.Target, RectF(Left, Top, Left + 22, Top + 22), ColorF(if FDimmed then $D0D0D0 else $404040));
+end;
+
+function ObjectPropOf(AComponent: TComponent; const AName: string): TObject; forward;
+
+procedure TFormDesigner.SetShowLinks(AValue: Boolean);
+begin
+  if FShowLinks = AValue then
+    Exit;
+  FShowLinks := AValue;
+  FForm.RequestPaint;
+end;
+
+{ one link, with the data's direction: from AFrom's edge to ATo's, an arrow head at ATo }
+procedure TFormDesigner.PaintLink(ACanvas: TCanvas; AFrom, ATo: TComponentTile; ADashed: Boolean);
+begin
+  var FromX := AFrom.Left + AFrom.Width / 2;
+  var FromY := AFrom.Top + AFrom.Height / 2;
+  var ToX := ATo.Left + ATo.Width / 2;
+  var ToY := ATo.Top + ATo.Height / 2;
+  var Dx := ToX - FromX;
+  var Dy := ToY - FromY;
+  var Distance := Sqrt(Dx * Dx + Dy * Dy);
+  if Distance < TileSize then
+    Exit;
+  var Ux := Dx / Distance;
+  var Uy := Dy / Distance;
+  { from the tile's edge to the other's edge: the square's half side over the direction's larger part }
+  var Edge := TileSize / 2 / Max(Abs(Ux), Abs(Uy));
+  var StartX := FromX + Ux * Edge;
+  var StartY := FromY + Uy * Edge;
+  var EndX := ToX - Ux * Edge;
+  var EndY := ToY - Uy * Edge;
+  if ADashed then
+  begin
+    var Run := Sqrt(Sqr(EndX - StartX) + Sqr(EndY - StartY));
+    var At := 0.0;
+    while At < Run do
+    begin
+      var Stop := Min(At + 5, Run);
+      ACanvas.DrawLine(StartX + Ux * At, StartY + Uy * At, StartX + Ux * Stop, StartY + Uy * Stop, LinkColor, 1.5);
+      At := At + 9;
+    end;
+  end
+  else
+    ACanvas.DrawLine(StartX, StartY, EndX, EndY, LinkColor, 1.5);
+  for var Side in [-1, 1] do
+  begin
+    var Angle := Side * 0.44;
+    var Hx := -(Ux * Cos(Angle) - Uy * Sin(Angle)) * 8;
+    var Hy := -(Ux * Sin(Angle) + Uy * Cos(Angle)) * 8;
+    ACanvas.DrawLine(EndX, EndY, EndX + Hx, EndY + Hy, LinkColor, 1.5);
+  end;
+end;
+
+{ the data's way: the database to its datasets (Database), a dataset to its data source (the source's DataSet), a
+  master's data source to its detail dataset (DataSource, dashed) }
+procedure TFormDesigner.PaintLinks(ACanvas: TCanvas);
+begin
+  for var Index := 0 to FTiles.Count - 1 do
+  begin
+    var Tile := TComponentTile(FTiles[Index]);
+    if not Tile.Visible or (Tile.Component = nil) then
+      Continue;
+    var Base := ObjectPropOf(Tile.Component, 'Database');
+    var BaseTile := if Base is TComponent then TileOf(TComponent(Base)) else nil;
+    if Assigned(BaseTile) and BaseTile.Visible then
+      PaintLink(ACanvas, BaseTile, Tile, False);
+    var Fed := ObjectPropOf(Tile.Component, 'DataSet');
+    var FedTile := if Fed is TComponent then TileOf(TComponent(Fed)) else nil;
+    if Assigned(FedTile) and FedTile.Visible then
+      PaintLink(ACanvas, FedTile, Tile, False);
+    var Master := ObjectPropOf(Tile.Component, 'DataSource');
+    var MasterTile := if Master is TComponent then TileOf(TComponent(Master)) else nil;
+    if Assigned(MasterTile) and MasterTile.Visible then
+      PaintLink(ACanvas, MasterTile, Tile, True);
+  end;
 end;
 
 procedure TFormDesigner.SetMarkText(const AValue: string);
@@ -2034,49 +2119,8 @@ begin
       Control.FormOrigin(Left, Top);
       ACanvas.FrameRect(Left - 1, Top - 1, Control.Width + 2, Control.Height + 2, InheritedColor);
     end;
-  { the links: a data source to the dataset it feeds (its DataSet, or a dataset's DataSource), an arrow at the dataset }
-  for var Index := 0 to FTiles.Count - 1 do
-  begin
-    var Tile := TComponentTile(FTiles[Index]);
-    if not Tile.Visible or (Tile.Component = nil) then
-      Continue;
-    for var Link in ['DataSet', 'DataSource'] do
-    begin
-      var Target := ObjectPropOf(Tile.Component, Link);
-      var Other := if Target is TComponent then TileOf(TComponent(Target)) else nil;
-      if (Other = nil) or not Other.Visible then
-        Continue;
-      { DataSet: this tile is the source and feeds Other; DataSource: Other is the source and feeds this tile }
-      var FromTile := if Link = 'DataSet' then Tile else Other;
-      var ToTile := if Link = 'DataSet' then Other else Tile;
-      var FromX := FromTile.Left + FromTile.Width / 2;
-      var FromY := FromTile.Top + FromTile.Height / 2;
-      var ToX := ToTile.Left + ToTile.Width / 2;
-      var ToY := ToTile.Top + ToTile.Height / 2;
-      var Dx := ToX - FromX;
-      var Dy := ToY - FromY;
-      var Distance := Sqrt(Dx * Dx + Dy * Dy);
-      if Distance < TileSize then
-        Continue;
-      var Ux := Dx / Distance;
-      var Uy := Dy / Distance;
-      { from the tile's edge to the other's edge: the square's half side over the direction's larger part }
-      var Edge := TileSize / 2 / Max(Abs(Ux), Abs(Uy));
-      var StartX := FromX + Ux * Edge;
-      var StartY := FromY + Uy * Edge;
-      var EndX := ToX - Ux * Edge;
-      var EndY := ToY - Uy * Edge;
-      ACanvas.DrawLine(StartX, StartY, EndX, EndY, LinkColor, 1.5);
-      { the arrow head: two strokes back from the end, 25 degrees each side }
-      for var Side in [-1, 1] do
-      begin
-        var Angle := Side * 0.44;
-        var Hx := -(Ux * Cos(Angle) - Uy * Sin(Angle)) * 8;
-        var Hy := -(Ux * Sin(Angle) + Uy * Cos(Angle)) * 8;
-        ACanvas.DrawLine(EndX, EndY, EndX + Hx, EndY + Hy, LinkColor, 1.5);
-      end;
-    end;
-  end;
+  if FShowLinks then
+    PaintLinks(ACanvas);
   { the non-visual components' names under their tiles (Delphi's captions) }
   for var Index := 0 to FTiles.Count - 1 do
   begin

@@ -1394,6 +1394,7 @@ begin
   Result.Designer.GridVisible := Shell.Options.ShowGrid;
   Result.Designer.SnapLines := Shell.Options.SnapLines;
   Result.Designer.ShowNonVisual := Shell.Options.ShowNonVisual;
+  Result.Designer.ShowLinks := Shell.Options.ShowLinks;
   Result.Surface.Designer := Result.Designer;
   Result.Surface.Visible := True;
   Shell.Tabs.ActivePage := Page;

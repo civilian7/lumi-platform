@@ -1120,6 +1120,7 @@ begin
     Open.Designer.GridVisible := Shell.Options.ShowGrid;
     Open.Designer.SnapLines := Shell.Options.SnapLines;
     Open.Designer.ShowNonVisual := Shell.Options.ShowNonVisual;
+    Open.Designer.ShowLinks := Shell.Options.ShowLinks;
     Shell.FormDesigner.ApplyDesignStyles(Open);
     Open.Surface.Invalidate;
   end;
@@ -1237,6 +1238,11 @@ begin
     NonVisualBox.Caption := SRes(@SOptionsShowNonVisual);
     NonVisualBox.Checked := Shell.Options.ShowNonVisual;
     NonVisualBox.SetBounds(16, 134, 300, 24);
+    var LinksBox := TCheckBox.Create(Dialog);
+    LinksBox.Parent := Holder.Pages[0];
+    LinksBox.Caption := SRes(@SOptionsShowLinks);
+    LinksBox.Checked := Shell.Options.ShowLinks;
+    LinksBox.SetBounds(330, 134, 240, 24);
     var DesignFirstBox := TCheckBox.Create(Dialog);
     DesignFirstBox.Parent := Holder.Pages[0];
     DesignFirstBox.Caption := SRes(@SOptionsDesignTabFirst);
@@ -1934,6 +1940,7 @@ begin
     Shell.Options.ShowGrid := ShowGrid.Checked;
     Shell.Options.SnapLines := Snap.Checked;
     Shell.Options.ShowNonVisual := NonVisualBox.Checked;
+    Shell.Options.ShowLinks := LinksBox.Checked;
     if Shell.Options.DesignTabFirst <> DesignFirstBox.Checked then
     begin
       Shell.Options.DesignTabFirst := DesignFirstBox.Checked;

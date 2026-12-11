@@ -3945,7 +3945,7 @@ begin
     { the main menu greys a command the IDE does not do (CPU window: done; Import Component: put off) }
     { Explorer's file types: the project file and the group; registered, seen and removed again (a type of the test's
       own - the real ones only when the user turns them on in Tools > Options) }
-    var AssociationSpecs := ProjectFileAssociations;
+    var AssociationSpecs := FileAssociations;
     var TrialSpec := TFileAssocSpec.Make('.lumiselftest', 'LumiStudio.SelfTest.1', 'lumiStudio self-test');
     var TrialRegistered := False;
     var TrialRemoved := False;
@@ -3956,8 +3956,9 @@ begin
       TFileAssoc.Unregister(TrialSpec);
       TrialRemoved := not TFileAssoc.IsRegistered(TrialSpec);
     end;
-    Check('options: Explorer file types', (Length(AssociationSpecs) = 2) and (AssociationSpecs[0].Extension = '.lumiproj') and
-      (AssociationSpecs[1].Extension = '.lumigroup') and TrialRegistered and TrialRemoved,
+    Check('options: Explorer file types', (Length(AssociationSpecs) = 6) and (AssociationSpecs[0].Extension = '.lumiproj') and
+      (AssociationSpecs[1].Extension = '.lumigroup') and (AssociationSpecs[2].Extension = '.fpr') and
+      (AssociationSpecs[4].Extension = '.pas') and (AssociationSpecs[5].Extension = '.form') and TrialRegistered and TrialRemoved,
       Format('%d specs, registered %s, removed %s', [Length(AssociationSpecs), BoolToStr(TrialRegistered, True),
       BoolToStr(TrialRemoved, True)]));
     { F1 on a Windows API name: its own page (win32gen's table), a W function's under its Delphi name too; a name

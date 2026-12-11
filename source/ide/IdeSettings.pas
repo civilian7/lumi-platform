@@ -78,12 +78,9 @@ var
   { the plugins' pages, after the IDE's own in the dialog's tree }
   PluginOptionPages: TArray<TPluginOptionPage>;
 
-{ Explorer's file types of the IDE (HKCU, only when the user turns it on in Tools > Options > IDE Environment): the
-  project file and the project group }
-function ProjectFileAssociations: TArray<TFileAssocSpec>;
-
-{ every one of them opens this lumiStudio }
-function ProjectFilesAssociated: Boolean;
+{ Explorer's file types of the IDE (HKCU, each only when the user turns it on in Tools > Options > IDE Environment):
+  the project file, the project group, a program's, a package's and a unit's source, a form file }
+function FileAssociations: TArray<TFileAssocSpec>;
 
 implementation
 
@@ -1580,13 +1577,25 @@ begin
     ProjectDesktopBox.Caption := SRes(@SOptionsProjectDesktop);
     ProjectDesktopBox.Checked := Shell.Options.ProjectDesktop;
     ProjectDesktopBox.SetBounds(16, 112, 440, 24);
-    { the registry's state, not a stored option: Explorer's own (another program may have taken the types since) }
-    var AssociatedBefore := ProjectFilesAssociated;
-    var AssociationBox := TCheckBox.Create(Dialog);
-    AssociationBox.Parent := Holder.Pages[13];
-    AssociationBox.Caption := SRes(@SOptionsFileAssociation);
-    AssociationBox.Checked := AssociatedBefore;
-    AssociationBox.SetBounds(16, 148, 520, 24);
+    { Delphi's File Association: each main file type, opened by this lumiStudio from Explorer - the registry's state,
+      not a stored option (another program may have taken a type since) }
+    var AssociationLabel := TLabel.Create(Dialog);
+    AssociationLabel.Parent := Holder.Pages[13];
+    AssociationLabel.Caption := SRes(@SOptionsFileAssociation);
+    AssociationLabel.SetBounds(16, 148, 520, 20);
+    var AssociationSpecs := FileAssociations;
+    var AssociatedBefore: TArray<Boolean> := nil;
+    var AssociationBoxes: TArray<TCheckBox> := nil;
+    for var Index := 0 to High(AssociationSpecs) do
+    begin
+      var Box := TCheckBox.Create(Dialog);
+      Box.Parent := Holder.Pages[13];
+      Box.Caption := AssociationSpecs[Index].Extension + '  ' + AssociationSpecs[Index].TypeName;
+      AssociatedBefore := AssociatedBefore + [TFileAssoc.IsRegistered(AssociationSpecs[Index])];
+      Box.Checked := AssociatedBefore[Index];
+      Box.SetBounds(28 + (Index mod 2) * 260, 172 + (Index div 2) * 26, 250, 24);
+      AssociationBoxes := AssociationBoxes + [Box];
+    end;
     var RecentLabel := TLabel.Create(Dialog);
     RecentLabel.Parent := Holder.Pages[13];
     RecentLabel.Caption := SRes(@SOptionsRecentCount);
@@ -1831,9 +1840,10 @@ begin
     Shell.Options.WelcomeAtStart := WelcomeBox.Checked;
     Shell.Options.ProjectDesktop := ProjectDesktopBox.Checked;
     { the registry touched only when the box changed, never in a test run }
-    if (AssociationBox.Checked <> AssociatedBefore) and not Vcl.Base.Forms.Application.Unattended then
-      for var Spec in ProjectFileAssociations do
-        if not TFileAssoc.Apply(Spec, AssociationBox.Checked) then
+    if not Vcl.Base.Forms.Application.Unattended then
+      for var Index := 0 to High(AssociationSpecs) do
+        if (AssociationBoxes[Index].Checked <> AssociatedBefore[Index]) and
+          not TFileAssoc.Apply(AssociationSpecs[Index], AssociationBoxes[Index].Checked) then
           Shell.Log(SRes(@SLogFileAssociationFailed));
     Shell.Options.RecentCount := Round(RecentBox.Value);
     Shell.Options.NewLineEnding := if EndingBox.ItemIndex = 1 then 'lf' else 'crlf';
@@ -2774,18 +2784,14 @@ begin
     SRes(@SOptionsEventLog), SRes(@SOptionsVisualizers), SRes(@SOptionsSymbolTables)];
 end;
 
-function ProjectFileAssociations: TArray<TFileAssocSpec>;
+function FileAssociations: TArray<TFileAssocSpec>;
 begin
   Result := [TFileAssocSpec.Make(ProjectFileExtension, 'LumiStudio.Project.1', SRes(@SFileTypeProject)),
-    TFileAssocSpec.Make('.lumigroup', 'LumiStudio.ProjectGroup.1', SRes(@SFileTypeGroup))];
-end;
-
-function ProjectFilesAssociated: Boolean;
-begin
-  Result := True;
-  for var Spec in ProjectFileAssociations do
-    if not TFileAssoc.IsRegistered(Spec) then
-      Exit(False);
+    TFileAssocSpec.Make('.lumigroup', 'LumiStudio.ProjectGroup.1', SRes(@SFileTypeGroup)),
+    TFileAssocSpec.Make(ProgramFileExtension, 'LumiStudio.Program.1', SRes(@SFileTypeProgram)),
+    TFileAssocSpec.Make('.fpk', 'LumiStudio.Package.1', SRes(@SFileTypePackage)),
+    TFileAssocSpec.Make('.pas', 'LumiStudio.Unit.1', SRes(@SFileTypeUnit)),
+    TFileAssocSpec.Make('.form', 'LumiStudio.Form.1', SRes(@SFileTypeForm))];
 end;
 
 end.

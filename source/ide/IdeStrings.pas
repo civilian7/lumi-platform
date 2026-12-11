@@ -827,9 +827,13 @@ resourcestring
   SProjectConfigurationsNode = '빌드 구성';
   SProjectPlatformsNode = '대상 플랫폼';
   SProjectPlatformWin64 = 'Windows 64비트';
-  SOptionsFileAssociation = '탐색기에서 .lumiproj·.lumigroup 파일을 lumiStudio 로 열기(&E)';
+  SOptionsFileAssociation = '탐색기에서 lumiStudio 로 열 파일(&E)';
   SFileTypeProject = 'lumiStudio 프로젝트';
   SFileTypeGroup = 'lumiStudio 프로젝트 그룹';
+  SFileTypeProgram = '프로그램 소스';
+  SFileTypePackage = '패키지 소스';
+  SFileTypeUnit = '파스칼 유닛';
+  SFileTypeForm = '폼';
   SLogFileAssociationFailed = '파일 연결을 바꾸지 못했습니다.';
 
 { the system's UI language as a language code: 'ko' for Korean, else 'en' }
@@ -851,7 +855,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..815] of TResStringItem = (
+  IdeStringItems: array[0..819] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1667,6 +1671,10 @@ const
     (Res: @SOptionsFileAssociation; Name: 'SOptionsFileAssociation'),
     (Res: @SFileTypeProject; Name: 'SFileTypeProject'),
     (Res: @SFileTypeGroup; Name: 'SFileTypeGroup'),
+    (Res: @SFileTypeProgram; Name: 'SFileTypeProgram'),
+    (Res: @SFileTypePackage; Name: 'SFileTypePackage'),
+    (Res: @SFileTypeUnit; Name: 'SFileTypeUnit'),
+    (Res: @SFileTypeForm; Name: 'SFileTypeForm'),
     (Res: @SLogFileAssociationFailed; Name: 'SLogFileAssociationFailed'));
 
 function IdeText(const AName: string): string;

@@ -1315,6 +1315,47 @@ begin
       end;
       Check('inspector: strings and collection editors open', EditorsSeen.Contains('Lines: TInspectorStringsDialog') and
         EditorsSeen.Contains('Columns: TInspectorCollectionDialog'), EditorsSeen);
+      { a property naming another component: a drop-down of the form's fitting ones (a popup menu property only the
+        menus), the choice in the form file by name, and none again }
+      ExecuteCommand('designer.add', '{"class":"TPopupMenu","x":300,"y":16}');
+      Pump;
+      var RefMenu := Design.Designer.ComponentOf(Design.Designer.Selected);
+      ExecuteCommand('designer.add', '{"class":"TButton","x":40,"y":60}');
+      Pump;
+      var RefButton := TButton(Design.Designer.Selected);
+      var RefSeen := 'no row';
+      for var Item in ValueInspector.VisibleItems do
+        if SameText(Item.Caption, 'PopupMenu') then
+        begin
+          ValueInspector.BeginEdit(Item);
+          Pump;
+          var Choices: TInspectorComboEdit := nil;
+          for var I := 0 to ValueInspector.ControlCount - 1 do
+            if (ValueInspector.Controls[I] is TInspectorComboEdit) and ValueInspector.Controls[I].Visible then
+              Choices := TInspectorComboEdit(ValueInspector.Controls[I]);
+          if Choices = nil then
+          begin
+            RefSeen := 'no drop-down';
+            Break;
+          end;
+          RefSeen := Choices.Items.CommaText;
+          Choices.ItemIndex := Choices.Items.IndexOf(RefMenu.Name);
+          ValueInspector.CommitEdit;
+          Pump;
+          Break;
+        end;
+      var RefChosen := (RefButton.PopupMenu = RefMenu) and Design.Designer.Save.Contains('PopupMenu = ' + RefMenu.Name);
+      var RefShown := '';
+      for var Item in ValueInspector.VisibleItems do
+        if SameText(Item.Caption, 'PopupMenu') then
+          RefShown := ValueInspector.Source.GetValueText(Item);
+      Check('inspector: a component property drops down', RefChosen and (RefShown = RefMenu.Name) and
+        RefSeen.Contains(RefMenu.Name) and not RefSeen.Contains(RefButton.Name), RefSeen + ' -> ' + RefShown);
+      Design.Designer.Select(RefButton);
+      Design.Designer.DeleteSelected;
+      Design.Surface.FindComponent(RefMenu.Name).Free;
+      Design.Designer.Select(NameEdit);
+      Pump;
       { a tree view's nodes have their own editor: the tree as it is, a child added under the chosen node, moved and
         deleted - and the form file keeps the levels }
       ExecuteCommand('designer.add', '{"class":"TTreeView","x":40,"y":60}');

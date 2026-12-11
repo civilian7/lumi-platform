@@ -739,7 +739,9 @@ begin
           var LObj := LValue.AsObject;
           if Assigned(LObj) then
           begin
-            Result := '(' + LObj.ClassName + ')';
+            { 가리키는 컴포넌트는 그 이름(델파이) — 자기 몸의 일부와 이름 없는 것은 클래스 }
+            Result := if (LObj is TComponent) and (TComponent(LObj).Name <> '') and
+              not (csSubComponent in TComponent(LObj).ComponentStyle) then TComponent(LObj).Name else '(' + LObj.ClassName + ')';
           end
           else
           begin

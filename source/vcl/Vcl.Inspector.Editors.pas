@@ -206,6 +206,45 @@ type
   end;
 
   /// <summary>
+  ///   다른 컴포넌트를 가리키는 프로퍼티(PopupMenu·DataSource·FocusControl …) — 델파이처럼 같은 폼의 맞는
+  ///   컴포넌트를 목록에서 고른다. 자기 몸의 일부인 컴포넌트(csSubComponent)는 객체처럼 펼쳐 편집한다.
+  /// </summary>
+  TComponentRefInspectorEditor = class(TInspectorEditor)
+  private
+    function  EditedComponent: TComponent;
+    function  IsPart: Boolean;
+  protected
+    /// <summary>선언 타입에 맞는 컴포넌트 가운데 목록에 낼 것인지. 타입이 넓은 프로퍼티는 파생이 좁힌다.</summary>
+    function  Accepts(AComponent: TComponent): Boolean; virtual;
+  public
+    /// <summary>고를 수 있는 컴포넌트 — 편집 중인 컴포넌트의 주인(폼)이 가진 것, 이름순.</summary>
+    function  Candidates: TArray<TComponent>;
+    function  GetAttributes: TInspectorEditorAttributes; override;
+    function  GetEditKind: TInspectorEditKind; override;
+    procedure GetValues(AList: TStrings); override;
+    /// <summary>이름으로 연결하고, (없음)이면 끊는다.</summary>
+    function  SetValueText(const AText: string): Boolean; override;
+  end;
+
+  /// <summary>PopupMenu — 컨트롤이 띄울 수 있는 메뉴만.</summary>
+  TPopupMenuRefEditor = class(TComponentRefInspectorEditor)
+  protected
+    function  Accepts(AComponent: TComponent): Boolean; override;
+  end;
+
+  /// <summary>Images — 이미지 목록만(TActionList 의 것은 TComponent 로 선언돼 있다).</summary>
+  TImagesRefEditor = class(TComponentRefInspectorEditor)
+  protected
+    function  Accepts(AComponent: TComponent): Boolean; override;
+  end;
+
+  /// <summary>TPageControl.ActivePage — 그 페이지 컨트롤의 페이지만.</summary>
+  TActivePageRefEditor = class(TComponentRefInspectorEditor)
+  protected
+    function  Accepts(AComponent: TComponent): Boolean; override;
+  end;
+
+  /// <summary>
   ///   이벤트(tkMethod) 프로퍼티용 에디터. 현재 연결된 메서드 이름을 표시하고, 빈 문자열 입력으로
   ///   해제한다. 목록 채우기(폼 디자이너 연동)는 v1 범위 밖이며 소비자가 확장한다.
   /// </summary>
@@ -381,7 +420,12 @@ uses
   Vcl.WinControls,
   Vcl.Menus,
   Vcl.Dialogs,
+  System.Lang,
   Vcl.DialogService,
+  Vcl.Controls,
+  Vcl.ImgList,
+  Vcl.PageControl,
+  Vcl.Inspector.Rtti,
   Vcl.Inspector.Dialogs;
 {$ENDREGION}
 
@@ -1286,6 +1330,131 @@ begin
 end;
 {$ENDREGION}
 
+{$REGION 'TComponentRefInspectorEditor'}
+type
+  { an item's owner (a collection item's component) }
+  TPersistentAccess = class(TPersistent);
+
+function TComponentRefInspectorEditor.EditedComponent: TComponent;
+begin
+  var LCurrent: TObject := Item.Instance;
+  while Assigned(LCurrent) and not (LCurrent is TComponent) and (LCurrent is TPersistent) do
+  begin
+    LCurrent := TPersistentAccess(LCurrent).GetOwner;
+  end;
+
+  Result := if LCurrent is TComponent then TComponent(LCurrent) else nil;
+end;
+
+function TComponentRefInspectorEditor.IsPart: Boolean;
+begin
+  var LValue := GetValue;
+  Result := (LValue.TypeInfo <> nil) and (LValue.AsObject is TComponent) and
+    (csSubComponent in TComponent(LValue.AsObject).ComponentStyle);
+end;
+
+function TComponentRefInspectorEditor.Accepts(AComponent: TComponent): Boolean;
+begin
+  Result := True;
+end;
+
+function TComponentRefInspectorEditor.Candidates: TArray<TComponent>;
+begin
+  Result := nil;
+  var LEdited := EditedComponent;
+  if (LEdited = nil) or (Item.PropTypeInfo = nil) then
+  begin
+    Exit;
+  end;
+
+  var LRoot := if Assigned(LEdited.Owner) then LEdited.Owner else LEdited;
+  var LWanted := GetTypeData(Item.PropTypeInfo)^.ClassType;
+  var LNames := TStringList.Create;
+  try
+    for var I := 0 to LRoot.ComponentCount - 1 do
+    begin
+      var LComponent := LRoot.Components[I];
+      if (LComponent <> LEdited) and (LComponent.Name <> '') and LComponent.InheritsFrom(LWanted) and Accepts(LComponent) then
+      begin
+        LNames.AddObject(LComponent.Name, LComponent);
+      end;
+    end;
+
+    LNames.Sort;
+    SetLength(Result, LNames.Count);
+    for var I := 0 to LNames.Count - 1 do
+    begin
+      Result[I] := TComponent(LNames.Objects[I]);
+    end;
+  finally
+    LNames.Free;
+  end;
+end;
+
+function TComponentRefInspectorEditor.GetAttributes: TInspectorEditorAttributes;
+begin
+  Result := [];
+  if IsPart then
+  begin
+    Include(Result, ieaSubProperties);
+  end;
+end;
+
+function TComponentRefInspectorEditor.GetEditKind: TInspectorEditKind;
+begin
+  Result := if IsPart then iekNone else iekDropDown;
+end;
+
+procedure TComponentRefInspectorEditor.GetValues(AList: TStrings);
+begin
+  AList.Add(SRes(@SInspectorValueNone));
+  for var LComponent in Candidates do
+  begin
+    AList.AddObject(LComponent.Name, LComponent);
+  end;
+end;
+
+function TComponentRefInspectorEditor.SetValueText(const AText: string): Boolean;
+begin
+  Result := False;
+  var LChosen: TComponent := nil;
+  if not SameText(AText, SRes(@SInspectorValueNone)) and (AText <> '') then
+  begin
+    for var LComponent in Candidates do
+    begin
+      if SameText(LComponent.Name, AText) then
+      begin
+        LChosen := LComponent;
+      end;
+    end;
+
+    if LChosen = nil then
+    begin
+      Exit;
+    end;
+  end;
+
+  var LValue: TValue;
+  TValue.Make(@LChosen, Item.PropTypeInfo, LValue);
+  Result := SetValueRaw(LValue);
+end;
+
+function TPopupMenuRefEditor.Accepts(AComponent: TComponent): Boolean;
+begin
+  Result := Supports(AComponent, IControlContextMenu);
+end;
+
+function TImagesRefEditor.Accepts(AComponent: TComponent): Boolean;
+begin
+  Result := AComponent is TImageList;
+end;
+
+function TActivePageRefEditor.Accepts(AComponent: TComponent): Boolean;
+begin
+  Result := (AComponent is TPageTabSheet) and (TPageTabSheet(AComponent).PageControl = Item.Instance);
+end;
+{$ENDREGION}
+
 {$REGION 'TStringsInspectorEditor'}
 function TStringsInspectorEditor.Edit: Boolean;
 begin
@@ -1429,6 +1598,12 @@ initialization
   RegisterInspectorEditor(TFont, TFontInspectorEditor);
   RegisterInspectorEditor(TStrings, TStringsInspectorEditor);
   RegisterInspectorEditor(TGraphic, TGraphicInspectorEditor);
+
+  // 다른 컴포넌트를 가리키는 프로퍼티는 모두 목록에서 고른다. 타입이 넓은 것은 이름으로 좁힌다.
+  RegisterInspectorEditor(TComponent, TComponentRefInspectorEditor);
+  RegisterPropertyEditor(TypeInfo(TComponent), nil, 'PopupMenu', TPopupMenuRefEditor);
+  RegisterPropertyEditor(TypeInfo(TComponent), nil, 'Images', TImagesRefEditor);
+  RegisterPropertyEditor(TypeInfo(TPageTabSheet), TPageControl, 'ActivePage', TActivePageRefEditor);
   // TCollection.Items[] 는 RTTI 프로퍼티가 아니다 — 전용 다이얼로그로만 편집한다(TOwnedCollection 포함).
   RegisterInspectorEditor(TCollection, TCollectionInspectorEditor);
 

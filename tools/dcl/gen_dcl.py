@@ -290,6 +290,17 @@ def write(path, text):
 # a package's component editors (Delphi's RegisterComponentEditor): {package: [(design unit, editor class, unit, class)]}.
 # The design unit is the design package's, beside the registration unit - never in the run-time package.
 EDITORS = {
+    'vclctrls': [('Vcl.Std.Design', 'TPageControlEditor', 'Vcl.PageControl', 'TPageControl'),
+                 ('Vcl.Std.Design', 'TPageControlEditor', 'Vcl.PageControl', 'TPageTabSheet'),
+                 ('Vcl.Std.Design', 'TToolBarEditor', 'Vcl.Bar', 'TToolBar'),
+                 ('Vcl.Designer.Editors', 'TPanelsEditor', 'Vcl.StatusBar', 'TStatusBar'),
+                 ('Vcl.Designer.Editors', 'TTreeItemsEditor', 'Vcl.TreeView', 'TTreeView'),
+                 ('Vcl.Designer.Editors', 'TListViewEditor', 'Vcl.ListView', 'TListView')],
+    # TDbGrid is a TGrid: it takes the grid's
+    'vclgrid': [('Vcl.Designer.Editors', 'TColumnsEditor', 'Vcl.Grid', 'TGrid')],
+    'vcldb': [('Vcl.Designer.Editors', 'TFieldDefsEditor', 'Vcl.MemTable', 'TMemTable')],
+    'dbsql': [('Vcl.Designer.Editors', 'TQueryEditor', 'Data.Sql.Components', 'TQuery'),
+              ('Vcl.Designer.Editors', 'TDatabaseEditor', 'Data.Sql.Components', 'TDatabase')],
     'vclchart': [('Vcl.Chart.Design', 'TChartComponentEditor', 'Vcl.Chart', 'TChart')],
 }
 
@@ -324,7 +335,7 @@ for package, dpk, unit, pages in PACKAGES:
              "{$REGION 'uses'}", 'uses', '  System.Classes,', '  System.Lang,', '  Vcl.FormFile,', '  Vcl.FormFile.Design,']
     editors = EDITORS.get(package, [])
     if editors:
-        units = ['Vcl.Designer'] + units + [e[0] for e in editors if e[0] not in units]
+        units = list(dict.fromkeys(['Vcl.Designer'] + units + [e[0] for e in editors] + [e[2] for e in editors]))
     lines += [f'  {u}' + (';' if i == len(units) - 1 else ',') for i, u in enumerate(units)]
     lines += ['{$ENDREGION}', '']
     # the descriptions: Korean compiled in, the language files (data\lang) by key Unit.Name
@@ -369,7 +380,8 @@ for package, dpk, unit, pages in PACKAGES:
                  '  palette). Never linked into an application. }', '{$DESIGNONLY}', '{$I package.inc}',
                  f'{{$R dcl{package}.rc}}', '', 'requires']
     dpk_lines += [f'  {r}' + (';' if i == len(requires) - 1 else ',') for i, r in enumerate(requires)]
-    contained = list(dict.fromkeys([e[0] for e in editors])) + [unit]
+    # Vcl.Designer.Editors is designide's: not this package's
+    contained = list(dict.fromkeys([e[0] for e in editors if e[0] != 'Vcl.Designer.Editors'])) + [unit]
     dpk_lines += ['', 'contains'] + [f'  {u}' + (';' if i == len(contained) - 1 else ',') for i, u in enumerate(contained)]
     dpk_lines += ['', 'end.', '']
     write(VCL / f'dcl{package}.fpk', '\n'.join(dpk_lines))

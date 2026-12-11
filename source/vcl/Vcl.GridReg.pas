@@ -17,7 +17,9 @@ uses
   System.Lang,
   Vcl.FormFile,
   Vcl.FormFile.Design,
-  Vcl.Grid;
+  Vcl.Designer,
+  Vcl.Grid,
+  Vcl.Designer.Editors;
 {$ENDREGION}
 
 resourcestring
@@ -33,6 +35,8 @@ begin
   RegisterComponents('Additional', [Vcl.Grid.TGrid]);
 
   RegisterFormClassIcon(Vcl.Grid.TGrid, DecodeEmbedded(GridIcon));
+
+  RegisterComponentEditor(Vcl.Grid.TGrid, Vcl.Designer.Editors.TColumnsEditor);
 
   RegisterComponentDescription(Vcl.Grid.TGrid, @SGridDescription);
 end;

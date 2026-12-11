@@ -15,6 +15,7 @@ requires
   designide;
 
 contains
+  Vcl.Std.Design,
   Vcl.ControlsReg;
 
 end.

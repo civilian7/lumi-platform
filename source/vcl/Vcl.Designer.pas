@@ -91,6 +91,9 @@ type
     procedure Edit; override;
   end;
 
+  { the host opens the editor of a component's property (a collection's, a string list's) }
+  TEditDesignPropertyEvent = procedure(Sender: TObject; AComponent: TComponent; const APropertyName: string) of object;
+
   { the host makes (or goes to) a component's event handler }
   TCreateEventHandlerEvent = procedure(Sender: TObject; AComponent: TComponent; const AEventName: string) of object;
 
@@ -133,6 +136,7 @@ type
     FOnSelect: TNotifyEvent;
     FOnDefaultAction: TNotifyEvent;
     FOnCreateEvent: TCreateEventHandlerEvent;
+    FOnEditProperty: TEditDesignPropertyEvent;
     FPlaceClass: TComponentClass;
     FTiles: TList;
     FShowNonVisual: Boolean;
@@ -251,6 +255,9 @@ type
     { TDefaultEditor's (or an editor's own) event handler: the host writes it into the form's unit }
     procedure CreateEventHandler(AComponent: TComponent; const AEventName: string);
     property OnCreateEvent: TCreateEventHandlerEvent read FOnCreateEvent write FOnCreateEvent;
+    { an editor's verb for a property: the host's collection or string list editor }
+    procedure EditProperty(AComponent: TComponent; const APropertyName: string);
+    property OnEditProperty: TEditDesignPropertyEvent read FOnEditProperty write FOnEditProperty;
     { a class picked in a palette: the next click on the form places one there (and clears it) }
     { the palette's class to place on the next click: a control, or a non-visual component (a tile) }
     property PlaceClass: TComponentClass read FPlaceClass write FPlaceClass;
@@ -1872,6 +1879,12 @@ procedure TFormDesigner.CreateEventHandler(AComponent: TComponent; const AEventN
 begin
   if Assigned(FOnCreateEvent) then
     FOnCreateEvent(Self, AComponent, AEventName);
+end;
+
+procedure TFormDesigner.EditProperty(AComponent: TComponent; const APropertyName: string);
+begin
+  if Assigned(FOnEditProperty) then
+    FOnEditProperty(Self, AComponent, APropertyName);
 end;
 
 { a package going: the editors registered for its classes, and its editors, forgotten - they point into its

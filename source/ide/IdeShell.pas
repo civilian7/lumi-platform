@@ -1120,6 +1120,9 @@ function StyleToLines(const AStyle: string): string;
 function VisualizedStrings(const AMembersJson: string): TArray<string>;
 function VisualizedValue(const AType, AValue: string): string;
 function EventParamText(AInstance: TObject; const AEventName: string): string;
+{ a component's property in its editor (a component editor's verb): a collection in the collection editor's
+  window (Delphi's, not modal), a string list in the string list editor }
+procedure EditDesignProperty(ADesigner: TFormDesigner; AComponent: TComponent; const APropertyName: string);
 { a component's open design window (the menu designer, the action list editor), nil none }
 function DesignWindowOf(AComponent: TComponent): TComponent;
 function PackageSourceFile(const AModule, AFile: string): string;
@@ -13653,6 +13656,8 @@ type
   TDesignWindowLink = class(TComponent)
   private
     FTarget: TComponent;
+    { which of the component's windows (a list view has two: its columns', its items'); nil: its only one }
+    FKey: TObject;
     FWindow: TInspectorCollectionDialog;
     FDesigner: TFormDesigner;
     procedure WindowChange(ASender: TObject);
@@ -13705,14 +13710,14 @@ begin
 end;
 
 procedure ShowDesignWindow(ATarget: TComponent; ADesigner: TFormDesigner;
-  const ACreate: TFunc<TInspectorCollectionDialog>);
+  const ACreate: TFunc<TInspectorCollectionDialog>; AKey: TObject = nil);
 begin
   if DesignWindowLinks = nil then
     DesignWindowLinks := TList.Create;
   for var Index := 0 to DesignWindowLinks.Count - 1 do
   begin
     var Open := TDesignWindowLink(DesignWindowLinks[Index]);
-    if (Open.FTarget = ATarget) and Assigned(Open.FWindow) then
+    if (Open.FTarget = ATarget) and (Open.FKey = AKey) and Assigned(Open.FWindow) then
     begin
       Open.FWindow.Show;
       Open.FWindow.BringToFront;
@@ -13722,6 +13727,7 @@ begin
   { the link lives with the IDE's window (a few bytes for each window opened) }
   var Link := TDesignWindowLink.Create(DesignShell);
   Link.FTarget := ATarget;
+  Link.FKey := AKey;
   Link.FDesigner := ADesigner;
   Link.FWindow := ACreate();
   ATarget.FreeNotification(Link);
@@ -13730,6 +13736,25 @@ begin
   Link.FWindow.OnClose := Link.WindowClose;
   DesignWindowLinks.Add(Link);
   Link.FWindow.Show;
+end;
+
+procedure EditDesignProperty(ADesigner: TFormDesigner; AComponent: TComponent; const APropertyName: string);
+begin
+  var Info := GetPropInfo(AComponent, APropertyName);
+  if (Info = nil) or (Info^.PropType^.Kind <> tkClass) then
+    Exit;
+  var Value := GetObjectProp(AComponent, Info);
+  if Value is TCollection then
+  begin
+    var Collection := TCollection(Value);
+    ShowDesignWindow(AComponent, ADesigner,
+      function: TInspectorCollectionDialog
+      begin
+        Result := TInspectorCollectionDialog.CreateFor(Collection);
+      end, Collection);
+  end
+  else if (Value is TStrings) and TInspectorStringsDialog.Execute(TStrings(Value)) then
+    ADesigner.Modified;
 end;
 
 function TMenuEditor.GetVerbCount: Integer;

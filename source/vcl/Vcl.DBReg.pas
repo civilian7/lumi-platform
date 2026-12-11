@@ -17,12 +17,14 @@ uses
   System.Lang,
   Vcl.FormFile,
   Vcl.FormFile.Design,
+  Vcl.Designer,
   Vcl.MemTable,
   Vcl.DBGrids,
   Vcl.DbNavigator,
   Vcl.DataControls,
   Vcl.DbLookupCombo,
-  Vcl.DataWindow;
+  Vcl.DataWindow,
+  Vcl.Designer.Editors;
 {$ENDREGION}
 
 resourcestring
@@ -101,6 +103,8 @@ begin
   RegisterFormClassIcon(Vcl.DataControls.TDbRating, DecodeEmbedded(RatingIcon));
   RegisterFormClassIcon(Vcl.DataControls.TDbColorButton, DecodeEmbedded(ButtonIcon));
   RegisterFormClassIcon(Vcl.DataWindow.TDataWindow, DecodeEmbedded(GridIcon));
+
+  RegisterComponentEditor(Vcl.MemTable.TMemTable, Vcl.Designer.Editors.TFieldDefsEditor);
 
   RegisterComponentDescription(Vcl.MemTable.TMemTable, @SMemTableDescription);
   RegisterComponentDescription(Vcl.DBGrids.TDbGrid, @SDbGridDescription);

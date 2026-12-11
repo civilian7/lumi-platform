@@ -156,6 +156,7 @@ type
       form class, an empty body in the unit, the event in the form file, the caret in the body }
     procedure DesignDefaultAction(Sender: TObject);
     procedure DesignCreateEvent(Sender: TObject; AComponent: TComponent; const AEventName: string);
+    procedure DesignEditProperty(Sender: TObject; AComponent: TComponent; const APropertyName: string);
     function DesignOf(AComponent: TComponent): TDesign;
     { the palette: a class picked, the next click on the form places it (Delphi) }
     procedure PalettePick(ASender: TObject; AClass: TClass);
@@ -1274,6 +1275,7 @@ begin
   Result.Designer.OnChange := DesignChanged;
   Result.Designer.OnDefaultAction := DesignDefaultAction;
   Result.Designer.OnCreateEvent := DesignCreateEvent;
+  Result.Designer.OnEditProperty := DesignEditProperty;
   Result.Backdrop.Designer := Result.Designer;
   Result.UndoTexts := TStringList.Create;
   Result.RedoTexts := TStringList.Create;
@@ -1804,6 +1806,11 @@ begin
   finally
     Editor.Free;
   end;
+end;
+
+procedure TIdeFormDesigner.DesignEditProperty(Sender: TObject; AComponent: TComponent; const APropertyName: string);
+begin
+  EditDesignProperty(TFormDesigner(Sender), AComponent, APropertyName);
 end;
 
 procedure TIdeFormDesigner.DesignCreateEvent(Sender: TObject; AComponent: TComponent; const AEventName: string);

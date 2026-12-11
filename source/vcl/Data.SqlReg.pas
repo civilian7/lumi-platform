@@ -17,7 +17,9 @@ uses
   System.Lang,
   Vcl.FormFile,
   Vcl.FormFile.Design,
-  Data.Sql.Components;
+  Vcl.Designer,
+  Data.Sql.Components,
+  Vcl.Designer.Editors;
 {$ENDREGION}
 
 resourcestring
@@ -39,6 +41,9 @@ begin
   RegisterFormClassIcon(Data.Sql.Components.TTable, DecodeEmbedded(TableIcon));
   RegisterFormClassIcon(Data.Sql.Components.TQuery, DecodeEmbedded(QueryIcon));
   RegisterFormClassIcon(Data.Sql.Components.TDatabase, DecodeEmbedded(DatabaseIcon));
+
+  RegisterComponentEditor(Data.Sql.Components.TQuery, Vcl.Designer.Editors.TQueryEditor);
+  RegisterComponentEditor(Data.Sql.Components.TDatabase, Vcl.Designer.Editors.TDatabaseEditor);
 
   RegisterComponentDescription(Data.Sql.Components.TTable, @STableDescription);
   RegisterComponentDescription(Data.Sql.Components.TQuery, @SQueryDescription);

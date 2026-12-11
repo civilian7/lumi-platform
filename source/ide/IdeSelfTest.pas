@@ -26,7 +26,7 @@ uses
   Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Editors, Vcl.Inspector.Dialogs, System.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, Vcl.InputDialog, Vcl.Bar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.XmlDoc, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
-  Vcl.Image, Vcl.Image.Types, Vcl.Memo,
+  Vcl.Image, Vcl.Image.Types, Vcl.Memo, Vcl.StatusBar,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions, IdeRun,
@@ -5436,6 +5436,88 @@ begin
     except
       on E: Exception do
         Check('menu designer: beside the IDE, closed with the menu', False, ModelessStage + ': ' + E.ClassName + ': ' + E.Message);
+    end;
+    { the standard components' editors (Delphi's verbs), the design packages' registrations }
+    var EditorStage := 'add';
+    try
+      var VerbsSeen := '';
+      for var EditedClass in ['TPageControl', 'TToolBar', 'TStatusBar', 'TTreeView', 'TListView', 'TGrid', 'TDbGrid',
+        'TMemTable', 'TQuery', 'TDatabase'] do
+      begin
+        EditorStage := EditedClass;
+        ExecuteCommand('designer.add', '{"class":"' + EditedClass + '","x":8,"y":8}');
+        var Added := NewDesign.Designer.ComponentOf(NewDesign.Designer.Selected);
+        VerbsSeen := VerbsSeen + Format('%s %d; ', [Added.ClassName, Length(Shell.FormDesigner.DesignVerbs(NewDesign))]);
+        { a verb that opens a window beside the IDE: it opens, and goes with its component }
+        if (Added is Vcl.StatusBar.TStatusBar) or (Added is Vcl.MemTable.TMemTable) then
+        begin
+          var Opener := GetComponentEditor(Added, NewDesign.Designer);
+          try
+            Opener.ExecuteVerb(0);
+          finally
+            Opener.Free;
+          end;
+          Pump;
+          VerbsSeen := VerbsSeen + 'window ' + BoolToStr(DesignWindowOf(Added) <> nil, True) + '; ';
+        end;
+        if Added is Vcl.Bar.TToolBar then
+        begin
+          var Buttons := GetComponentEditor(Added, NewDesign.Designer);
+          try
+            Buttons.ExecuteVerb(0);
+            Buttons.ExecuteVerb(1);
+          finally
+            Buttons.Free;
+          end;
+          var Items := Vcl.Bar.TToolBar(Added).Items;
+          VerbsSeen := VerbsSeen + Format('items %d separator %s; ', [Items.Count,
+            BoolToStr((Items.Count = 2) and (Vcl.Bar.TToolItem(Items.Items[1]).ItemType = Vcl.Bar.tisSeparator), True)]);
+        end;
+        NewDesign.Designer.DeleteSelected;
+        Pump;
+      end;
+      Check('component editors: the standard components', VerbsSeen = 'TPageControl 3; TToolBar 2; items 2 separator True; ' +
+        'TStatusBar 1; window True; TTreeView 1; TListView 2; TGrid 1; TDbGrid 1; TMemTable 1; window True; TQuery 2; TDatabase 1; ',
+        VerbsSeen);
+
+      EditorStage := 'pages';
+      ExecuteCommand('designer.add', '{"class":"TPageControl","x":8,"y":8}');
+      var Paged := NewDesign.Designer.ComponentOf(NewDesign.Designer.Selected) as Vcl.PageControl.TPageControl;
+      var Run := procedure(ATarget: TComponent; AVerb: Integer)
+        begin
+          var PageEditor := GetComponentEditor(ATarget, NewDesign.Designer);
+          try
+            PageEditor.ExecuteVerb(AVerb);
+          finally
+            PageEditor.Free;
+          end;
+        end;
+      Run(Paged, 0);
+      Run(Paged.ActivePage, 0);
+      var PagesMade := Paged.PageCount;
+      Run(Paged, 1);
+      var NextShown := Paged.ActiveTabIndex;
+      NewDesign.Designer.AddControl(Vcl.Buttons.TButton, Paged.ActivePage, 8, 8);
+      var PagedText := NewDesign.Designer.Save;
+      EditorStage := 'delete page';
+      Run(Paged.ActivePage, 3);
+      var AfterDelete := Paged.PageCount;
+      { Delete on a page itself, then the page control: neither frees a page twice }
+      EditorStage := 'delete key';
+      NewDesign.Designer.Select(Paged.ActivePage);
+      NewDesign.Designer.DeleteSelected;
+      var AfterKey := Paged.PageCount;
+      EditorStage := 'delete the control';
+      NewDesign.Designer.Select(Paged);
+      NewDesign.Designer.DeleteSelected;
+      Pump;
+      Check('component editors: pages', (PagesMade = 2) and (NextShown = 0) and PagedText.Contains('TabSheet1') and
+        PagedText.Contains('TabSheet2') and (AfterDelete = 1) and (AfterKey = 0),
+        Format('made %d, next %d, after delete %d, after Delete %d', [PagesMade, NextShown, AfterDelete, AfterKey]) + sLineBreak +
+        PagedText);
+    except
+      on E: Exception do
+        Check('component editors: the standard components', False, EditorStage + ': ' + E.ClassName + ': ' + E.Message);
     end;
     { an action list: its editor's verb, its actions inside it in the form file (no tile of their own), an
       action's OnExecute written as Delphi names it }

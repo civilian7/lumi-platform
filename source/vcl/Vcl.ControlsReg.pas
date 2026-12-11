@@ -17,6 +17,7 @@ uses
   System.Lang,
   Vcl.FormFile,
   Vcl.FormFile.Design,
+  Vcl.Designer,
   Vcl.Bar,
   Vcl.Edit,
   Vcl.Memo,
@@ -46,7 +47,9 @@ uses
   Vcl.StatusBar,
   Vcl.WinXCtrls,
   Vcl.PrintDialog,
-  Vcl.TaskDialog;
+  Vcl.TaskDialog,
+  Vcl.Std.Design,
+  Vcl.Designer.Editors;
 {$ENDREGION}
 
 resourcestring
@@ -177,6 +180,13 @@ begin
   RegisterFormClassIcon(Vcl.WinXCtrls.TSearchBox, DecodeEmbedded(SearchBoxIcon));
   RegisterFormClassIcon(Vcl.PrintDialog.TPrintDialog, DecodeEmbedded(PrintDialogIcon));
   RegisterFormClassIcon(Vcl.TaskDialog.TTaskDialog, DecodeEmbedded(TaskDialogIcon));
+
+  RegisterComponentEditor(Vcl.PageControl.TPageControl, Vcl.Std.Design.TPageControlEditor);
+  RegisterComponentEditor(Vcl.PageControl.TPageTabSheet, Vcl.Std.Design.TPageControlEditor);
+  RegisterComponentEditor(Vcl.Bar.TToolBar, Vcl.Std.Design.TToolBarEditor);
+  RegisterComponentEditor(Vcl.StatusBar.TStatusBar, Vcl.Designer.Editors.TPanelsEditor);
+  RegisterComponentEditor(Vcl.TreeView.TTreeView, Vcl.Designer.Editors.TTreeItemsEditor);
+  RegisterComponentEditor(Vcl.ListView.TListView, Vcl.Designer.Editors.TListViewEditor);
 
   RegisterComponentDescription(Vcl.Bar.TMenuBar, @SMenuBarDescription);
   RegisterComponentDescription(Vcl.Bar.TPopupMenu, @SPopupMenuDescription);

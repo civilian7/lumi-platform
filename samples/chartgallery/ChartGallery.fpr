@@ -1,6 +1,6 @@
 program ChartGallery;
 
-{ The chart's sample browser: the ECharts samples of tests\chart\samples\echarts in a list, the one picked drawn
+{ The chart's sample browser: the ECharts samples of its echarts folder in a category tree, the one picked drawn
   by TChart. The samples folder can be given as the first argument. }
 
 {$APPTYPE GUI}

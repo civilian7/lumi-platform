@@ -238,7 +238,7 @@ begin
   end;
 end;
 
-{ the first argument, else tests\chart\samples\echarts found upward from the exe }
+{ the first argument, else the echarts folder found upward from the exe (beside out: samples\chartgallery\echarts) }
 function TGalleryForm.SamplesFolder: string;
 begin
   if (ParamCount > 0) and TDirectory.Exists(ParamStr(1)) then
@@ -247,7 +247,7 @@ begin
   var Folder := TPath.GetDirectoryName(ParamStr(0));
   while Folder <> '' do
   begin
-    var Candidate := TPath.Combine(Folder, 'tests\chart\samples\echarts');
+    var Candidate := TPath.Combine(Folder, 'echarts');
     if TDirectory.Exists(Candidate) then
       Exit(Candidate);
 

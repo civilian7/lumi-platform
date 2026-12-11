@@ -38,6 +38,9 @@ type
   { the self-check reaches protected parts (a class of this program's: the access a unit's own has) }
   TSplitterAccess = class(TDockSplitter);
   TInspectorAccess = class(TObjectInspector);
+  { components with no icon of their own: one from nothing registered, one from TButton }
+  TUnpictured = class(TComponent);
+  TPictured = class(Vcl.Buttons.TButton);
 
   { a component's published properties with the inspector's attributes - and one without, given by registration }
   TInspectorAttributeProbe = class(TComponent)
@@ -1535,6 +1538,38 @@ begin
       var HiddenOk := not TimerTile.Visible and (Shell.FormDesigner.LastDesign.Designer.Selected <> TimerTile);
       ExecuteCommand('designer.hideNonVisual');
       Check('hide non-visual components', HiddenOk and TimerTile.Visible and Shell.Options.ShowNonVisual, '');
+      Shell.FormDesigner.LastDesign.Designer.Select(TimerTile);
+      { the tiles show the palette's icons, not the class's letters }
+      var Iconed := Assigned(TComponentTile(TimerTile).Icon);
+      for var DataClass in ['TDatabase', 'TQuery', 'TTable', 'TDataSource'] do
+      begin
+        ExecuteCommand('designer.add', '{"class":"' + DataClass + '","x":' + IntToStr(40 + 48 * Length(DataClass) mod 5) + ',"y":200}');
+        var Added := Shell.FormDesigner.LastDesign.Designer.Selected;
+        Iconed := Iconed and (Added is TComponentTile) and Assigned(TComponentTile(Added).Icon);
+      end;
+      var Placed := Shell.FormDesigner.LastDesign.Designer.NonVisualComponents;
+      for var I := 1 to High(Placed) do
+        Shell.FormDesigner.LastDesign.Designer.TileOf(Placed[I]).SetBounds(24 + 80 * (I - 1), 200, 28, 28);
+      Shell.FormDesigner.LastDesign.Surface.RequestPaint;
+      Pump;
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'tiles.bmp');
+      Check('non-visual component icons', Iconed, IntToStr(Length(Placed)) + ' tiles');
+      { none registered: the default picture, never nothing }
+      var DefaultPicture := FormClassIcon(TUnpictured);
+      Check('default component icon', DefaultPicture.Contains('<path') and (DefaultPicture <> FormClassIcon(Vcl.Buttons.TButton)) and
+        (FormClassIcon(TPictured) = FormClassIcon(Vcl.Buttons.TButton)), '');
+      for var I := 1 to High(Placed) do
+      begin
+        Shell.FormDesigner.LastDesign.Designer.Select(Shell.FormDesigner.LastDesign.Designer.TileOf(Placed[I]));
+        Shell.FormDesigner.LastDesign.Designer.DeleteSelected;
+      end;
+      { a component freed past the designer (its owner, an editor): its tile lets go, the form still paints }
+      var LooseName := ExecuteCommand('designer.add', '{"class":"TTimer","x":320,"y":200}').Trim(['"']);
+      var LooseTile := TComponentTile(Shell.FormDesigner.LastDesign.Designer.Selected);
+      Shell.FormDesigner.LastDesign.Designer.Select(nil);
+      Shell.FormDesigner.LastDesign.Surface.FindComponent(LooseName).Free;
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'tiles-freed.bmp');
+      Check('a freed component leaves no tile', (LooseTile.Component = nil) and not LooseTile.Visible, LooseName);
       Shell.FormDesigner.LastDesign.Designer.Select(TimerTile);
       { the creation order: a second one put first - the form text has it first }
       ExecuteCommand('designer.add', '{"class":"TTimer","x":260,"y":120}');

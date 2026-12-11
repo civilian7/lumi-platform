@@ -24,7 +24,7 @@ interface
 
 uses
   SysUtils, Classes, Math, TypInfo, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
-  Win32.Graphics.Gdi, Win32.Macros, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Commands, Vcl.Clipbrd, Vcl.Base.Forms;
+  Win32.Graphics.Gdi, Win32.Macros, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Commands, Vcl.Clipbrd, Vcl.Base.Forms, Vcl.Svg;
 
 type
   TDesignDrag = (ddNone, ddMove, ddResize, ddPlace, ddBand);
@@ -102,10 +102,17 @@ type
   TComponentTile = class(TControl)
   private
     FComponent: TComponent;
+    { the palette's icon of its class (FormClassIcon: the default picture when none is registered) }
+    FIcon: TSvgIcon;
+  protected
+    { its component freed by another than the designer (its owner, a component editor): the tile lets go of it }
+    procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
   public
     constructor CreateFor(AComponent: TComponent);
+    destructor Destroy; override;
     procedure Paint(ACanvas: TCanvas); override;
     property Component: TComponent read FComponent;
+    property Icon: TSvgIcon read FIcon;
   end;
 
   TFormDesigner = class(TDesigner)
@@ -362,24 +369,36 @@ begin
   FComponent := AComponent;
   var Place := AComponent.DesignInfo;
   SetBounds(Place and $FFFF, (Place shr 16) and $FFFF, TileSize, TileSize);
+  FIcon := SvgIconOf(FormClassIcon(AComponent.ClassType));
+  AComponent.FreeNotification(Self);
+end;
+
+procedure TComponentTile.Notification(AComponent: TComponent; AOperation: TOperation);
+begin
+  inherited Notification(AComponent, AOperation);
+  if (AOperation = opRemove) and (AComponent = FComponent) then
+  begin
+    FComponent := nil;
+    Visible := False;
+  end;
+end;
+
+destructor TComponentTile.Destroy;
+begin
+  FIcon.Free;
+  inherited Destroy;
 end;
 
 procedure TComponentTile.Paint(ACanvas: TCanvas);
 begin
   ACanvas.FillRect(0, 0, Width, Height, TileBack, 3);
   ACanvas.FrameRect(0, 0, Width, Height, TileBorder, 1, 3);
-  { its class in short (TTimer: Ti), the palette's picture is the IDE's }
-  var Short := FComponent.ClassName;
-  if Short.StartsWith('T') then
-    Short := Short.Substring(1);
-  Short := Copy(Short, 1, 2);
-  var Style := Default(TStyle);
-  Style.Color := TileText;
-  Style.FontFamily := 'Segoe UI';
-  Style.FontSize := 11;
-  Style.FontWeight := 600;
-  Style.TextAlign := txCenter;
-  ACanvas.DrawText(Short, 0, 0, Width, Height, Style);
+  if not Assigned(FIcon) then
+    Exit;
+
+  var Left := ACanvas.OriginX + (Width - 22) / 2;
+  var Top := ACanvas.OriginY + (Height - 22) / 2;
+  FIcon.DrawOn(ACanvas.Target, RectF(Left, Top, Left + 22, Top + 22), ColorF($404040));
 end;
 
 procedure TFormDesigner.SetShowNonVisual(AValue: Boolean);
@@ -867,7 +886,8 @@ begin
   for var Index := 0 to FTiles.Count - 1 do
   begin
     var Tile := TComponentTile(FTiles[Index]);
-    Tile.Component.DesignInfo := LongInt((Max(0, Round(Tile.Top)) shl 16) or (Max(0, Round(Tile.Left)) and $FFFF));
+    if Tile.Component <> nil then
+      Tile.Component.DesignInfo := LongInt((Max(0, Round(Tile.Top)) shl 16) or (Max(0, Round(Tile.Left)) and $FFFF));
   end;
   FForm.RequestPaint;
   if Assigned(FOnChange) then
@@ -1752,7 +1772,7 @@ begin
   for var Index := 0 to FTiles.Count - 1 do
   begin
     var Tile := TComponentTile(FTiles[Index]);
-    if not Tile.Visible then
+    if not Tile.Visible or (Tile.Component = nil) then
       Continue;
     var NameStyle := Default(TStyle);
     NameStyle.Color := TileText;

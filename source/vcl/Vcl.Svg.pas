@@ -381,6 +381,9 @@ type
     /// </summary>
     function RenderBuffer(ASize: Integer; AColor: TColor; out ABuffer: TArray<Cardinal>): Boolean;
 
+    /// <summary>경로 아이콘을 Direct2D 렌더 타깃에 바로 그립니다(TCanvasBase 가 아닌 캔버스: 폼 디자이너).</summary>
+    procedure DrawOn(const ATarget: ID2D1RenderTarget; const ARect: D2D_RECT_F; const AColor: D2D1_COLOR_F);
+
     /// <summary>경로 렌더링에 쓰는 SVG &lt;path&gt;의 d 속성값.</summary>
     property PathData: string read FPathData write SetPathData;
     /// <summary>
@@ -646,6 +649,9 @@ type
     property SvgText: AnsiString read FSvg;
   end;
 
+
+/// <summary>SVG 글의 모든 path 를 하나로 모은 아이콘(viewBox·선 굵기를 따른다). path 가 없으면 nil.</summary>
+function SvgIconOf(const ASvg: string): TSvgIcon;
 
 implementation
 
@@ -1594,6 +1600,90 @@ procedure TSvgIcon.Draw(AD2D: TCanvasBase; const ARect: TRect;
   AColor: TColor; AAlpha: Single);
 begin
   Draw(AD2D, ARect.Left, ARect.Top, Min(ARect.Width, ARect.Height), AColor, AAlpha);
+end;
+
+function SvgIconOf(const ASvg: string): TSvgIcon;
+
+  function Attribute(const AName: string; AFrom: Integer; out AValue: string): Integer;
+  begin
+    Result := Pos(AName + '="', ASvg, AFrom);
+    if Result = 0 then
+      Exit;
+    var Start := Result + Length(AName) + 2;
+    var Stop := Pos('"', ASvg, Start);
+    AValue := Copy(ASvg, Start, Stop - Start);
+    Result := Stop;
+  end;
+
+begin
+  Result := nil;
+  var PathData := '';
+  var At := 1;
+  var Value: string;
+  repeat
+    At := Attribute(' d', At, Value);
+    if At > 0 then
+      PathData := PathData + ' ' + Value;
+  until At = 0;
+  if Trim(PathData) = '' then
+    Exit;
+  var ViewW: Single := 24;
+  var ViewH: Single := 24;
+  if Attribute('viewBox', 1, Value) > 0 then
+  begin
+    var Parts := Value.Split([' '], TStringSplitOptions.ExcludeEmpty);
+    if Length(Parts) = 4 then
+    begin
+      ViewW := StrToFloatDef(Parts[2], 24, TFormatSettings.Invariant);
+      ViewH := StrToFloatDef(Parts[3], 24, TFormatSettings.Invariant);
+    end;
+  end;
+  { a line icon (fill none): drawn as strokes }
+  var Stroke: Single := 0;
+  if Pos('fill="none"', ASvg) > 0 then
+    Stroke := if Attribute('stroke-width', 1, Value) > 0 then StrToFloatDef(Value, 1.5, TFormatSettings.Invariant) else 1.5;
+  Result := TSvgIcon.Create(Trim(PathData), ViewW, ViewH, Stroke);
+end;
+
+procedure TSvgIcon.DrawOn(const ATarget: ID2D1RenderTarget; const ARect: D2D_RECT_F; const AColor: D2D1_COLOR_F);
+begin
+  var LGeometry := PathGeometry;
+  if (ATarget = nil) or (LGeometry = nil) or (FViewBoxW <= 0) or (FViewBoxH <= 0) then
+  begin
+    Exit;
+  end;
+
+  var LBrush: ID2D1SolidColorBrush;
+  if ATarget.CreateSolidColorBrush(AColor, nil, LBrush) < 0 then
+  begin
+    Exit;
+  end;
+
+  // 뷰박스 → 대상 사각형, 그 위에 타깃이 이미 가진 변환.
+  var LKept: D2D_MATRIX_3X2_F;
+  ATarget.GetTransform(LKept);
+  var LScaleX := (ARect.right - ARect.left) / FViewBoxW;
+  var LScaleY := (ARect.bottom - ARect.top) / FViewBoxH;
+  var LMatrix: D2D_MATRIX_3X2_F;
+  LMatrix._11 := LScaleX * LKept._11;
+  LMatrix._12 := LScaleX * LKept._12;
+  LMatrix._21 := LScaleY * LKept._21;
+  LMatrix._22 := LScaleY * LKept._22;
+  LMatrix._31 := ARect.left * LKept._11 + ARect.top * LKept._21 + LKept._31;
+  LMatrix._32 := ARect.left * LKept._12 + ARect.top * LKept._22 + LKept._32;
+  ATarget.SetTransform(LMatrix);
+  try
+    if FStrokeWidth > 0 then
+    begin
+      ATarget.DrawGeometry(LGeometry, LBrush, FStrokeWidth);
+    end
+    else
+    begin
+      ATarget.FillGeometry(LGeometry, LBrush);
+    end;
+  finally
+    ATarget.SetTransform(LKept);
+  end;
 end;
 
 procedure TSvgIcon.SetPathData(const AValue: string);

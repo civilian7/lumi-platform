@@ -68,7 +68,8 @@ function ComponentsWithoutField(AForm: TComponent): TStringArray;
 { a component's palette icon: SVG text (24-unit, currentColor), as Delphi's .dcr bitmaps but vector -
   the design packages register them (dcl*.fpk, the icons in source\vcl\icons) }
 procedure RegisterFormClassIcon(AClass: TClass; const ASvg: string);
-{ its SVG ('' none) }
+{ its SVG: the class's own, else an ancestor's, else the default component picture (Delphi's); '' for a class
+  that is not a component }
 function FormClassIcon(AClass: TClass): string;
 { what a component is for, in a sentence (Delphi's registration has no place for it): the palette's tooltip, the
   design host's listing (lumidesign palette), the IDE's API. A resourcestring, so it follows the language (its
@@ -894,15 +895,23 @@ begin
     Result := SRes(PResStringRec(GComponentDescriptions.Objects[Index]));
 end;
 
+{$embedstr DefaultComponentIcon 'icons\Component.svg'}
+
 function FormClassIcon(AClass: TClass): string;
 begin
   Result := '';
-  if AClass = nil then
+  if (AClass = nil) or not AClass.InheritsFrom(TComponent) then
     Exit;
-  var Key := string(AClass.ClassName) + #0;
-  for var Index := High(GFormClassIconTexts) downto 0 do
-    if GFormClassIconTexts[Index].StartsWith(Key) then
-      Exit(Copy(GFormClassIconTexts[Index], Length(Key) + 1, MaxInt));
+  var Known := AClass;
+  while Known <> TComponent do
+  begin
+    var Key := string(Known.ClassName) + #0;
+    for var I := High(GFormClassIconTexts) downto 0 do
+      if GFormClassIconTexts[I].StartsWith(Key) then
+        Exit(Copy(GFormClassIconTexts[I], Length(Key) + 1, MaxInt));
+    Known := Known.ClassParent;
+  end;
+  Result := DecodeEmbedded(DefaultComponentIcon);
 end;
 
 initialization

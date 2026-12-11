@@ -309,50 +309,6 @@ begin
   end;
 end;
 
-{ an SVG's paths as one path (every d="..." joined), its viewBox and stroke width }
-function SvgIconOf(const ASvg: string): TSvgIcon;
-
-  function Attribute(const AName: string; AFrom: Integer; out AValue: string): Integer;
-  begin
-    Result := Pos(AName + '="', ASvg, AFrom);
-    if Result = 0 then
-      Exit;
-    var Start := Result + Length(AName) + 2;
-    var Stop := Pos('"', ASvg, Start);
-    AValue := Copy(ASvg, Start, Stop - Start);
-    Result := Stop;
-  end;
-
-begin
-  Result := nil;
-  var PathData := '';
-  var At := 1;
-  var Value: string;
-  repeat
-    At := Attribute(' d', At, Value);
-    if At > 0 then
-      PathData := PathData + ' ' + Value;
-  until At = 0;
-  if Trim(PathData) = '' then
-    Exit;
-  var ViewW: Single := 24;
-  var ViewH: Single := 24;
-  if Attribute('viewBox', 1, Value) > 0 then
-  begin
-    var Parts := Value.Split([' '], TStringSplitOptions.ExcludeEmpty);
-    if Length(Parts) = 4 then
-    begin
-      ViewW := StrToFloatDef(Parts[2], 24, TFormatSettings.Invariant);
-      ViewH := StrToFloatDef(Parts[3], 24, TFormatSettings.Invariant);
-    end;
-  end;
-  { a line icon (fill none): drawn as strokes }
-  var Stroke: Single := 0;
-  if Pos('fill="none"', ASvg) > 0 then
-    Stroke := if Attribute('stroke-width', 1, Value) > 0 then StrToFloatDef(Value, 1.5, TFormatSettings.Invariant) else 1.5;
-  Result := TSvgIcon.Create(Trim(PathData), ViewW, ViewH, Stroke);
-end;
-
 function TIdeToolPalette.IconFor(AClass: TClass): TSvgIcon;
 begin
   if FIcons.TryGetValue(AClass, Result) then

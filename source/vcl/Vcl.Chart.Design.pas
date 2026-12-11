@@ -21,6 +21,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
@@ -134,6 +135,11 @@ end;
 function TChartComponentEditor.GetVerb(AIndex: Integer): string;
 begin
   Result := SEditChartVerb;
+end;
+
+function TChartComponentEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := 'chart';
 end;
 
 procedure TChartComponentEditor.ExecuteVerb(AIndex: Integer);

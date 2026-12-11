@@ -83,6 +83,8 @@ type
     constructor Create(AComponent: TComponent; ADesigner: TFormDesigner); virtual;
     function GetVerbCount: Integer; virtual;
     function GetVerb(AIndex: Integer): string; virtual;
+    { the icon of the verb's button on the designer's bar (an icon of Vcl.Svg's); the verb's text is its hint }
+    function GetVerbIcon(AIndex: Integer): string; virtual;
     procedure ExecuteVerb(AIndex: Integer); virtual;
     { the verb's menu item before the menu shows (Delphi's): AItem.Caption is GetVerb's }
     procedure PrepareItem(AIndex: Integer; AItem: TVerbItem); virtual;
@@ -222,6 +224,11 @@ type
     { the form's components whose name, or published Description, holds AText (case ignored), in creation order;
       none for '' }
     function FindComponents(const AText: string): TArray<TComponent>;
+    { The non-visual components in order: the databases in the first row; then each dataset with its data source
+      beside it, its detail datasets (the ones whose DataSource is its source) under it, a step in; the data
+      sources and the components that go with none after. A long list goes on in a second column. The form grows
+      to hold them. How many were moved. }
+    function ArrangeNonVisual: Integer;
     procedure SetCreationOrder(const AOrder: TArray<TComponent>);
     { False when nothing is selected or it is inherited }
     function DeleteSelected: Boolean;
@@ -462,6 +469,194 @@ begin
     Tile.Parent := FForm;
     FTiles.Add(Tile);
   end;
+end;
+
+{ what a published object property holds (nil: none, or no such property) }
+function ObjectPropOf(AComponent: TComponent; const AName: string): TObject;
+begin
+  Result := nil;
+  var Info := GetPropInfo(AComponent, AName);
+  if Assigned(Info) and (Info^.PropType^.Kind = tkClass) then
+    Result := GetObjectProp(AComponent, Info);
+end;
+
+function TFormDesigner.ArrangeNonVisual: Integer;
+const
+  Margin = 16;
+  RowPitch = 64;
+  LevelStep = 40;
+  SourceLeft = 180;
+  OtherPitch = 100;
+  BlockRows = 8;
+  BlockWidth = 400;
+type
+  TKind = (kOther, kDatabase, kDataSet, kSource);
+begin
+  Result := 0;
+  var All := NonVisualComponents;
+  var Kinds: TArray<TKind>;
+  SetLength(Kinds, Length(All));
+
+  var KindOf := function(AComponent: TComponent): TKind
+    begin
+      Result := kOther;
+      for var I := 0 to High(All) do
+        if All[I] = AComponent then
+          Exit(Kinds[I]);
+    end;
+
+  { databases are what datasets name in Database; datasets what sources name in DataSet or have a Database or
+    a DataSource of their own }
+  for var I := 0 to High(All) do
+  begin
+    var Target := ObjectPropOf(All[I], 'DataSet');
+    if Target is TComponent then
+    begin
+      Kinds[I] := kSource;
+      for var J := 0 to High(All) do
+        if All[J] = Target then
+          Kinds[J] := kDataSet;
+    end;
+  end;
+  for var I := 0 to High(All) do
+    if Kinds[I] <> kSource then
+    begin
+      var DatabaseInfo := GetPropInfo(All[I], 'Database');
+      var Target := ObjectPropOf(All[I], 'Database');
+      if Assigned(DatabaseInfo) and (DatabaseInfo^.PropType^.Kind = tkClass) then
+      begin
+        if Kinds[I] = kOther then
+          Kinds[I] := kDataSet;
+        for var J := 0 to High(All) do
+          if (All[J] = Target) and (Kinds[J] = kOther) then
+            Kinds[J] := kDatabase;
+      end
+      else if (Kinds[I] = kOther) and (All[I].ClassName = 'TDatabase') then
+        Kinds[I] := kDatabase
+      else if (Kinds[I] = kOther) and (ObjectPropOf(All[I], 'DataSource') <> nil) then
+        Kinds[I] := kDataSet;
+    end;
+
+  { the rows: left, right, step }
+  var Lefts: TArray<TComponent> := nil;
+  var Rights: TArray<TComponent> := nil;
+  var Steps: TArray<Integer> := nil;
+  var Done: TArray<TComponent> := nil;
+
+  var IsDone := function(AComponent: TComponent): Boolean
+    begin
+      Result := False;
+      for var Seen in Done do
+        if Seen = AComponent then
+          Exit(True);
+    end;
+
+  var SourceOfSet := function(ADataSet: TComponent): TComponent
+    begin
+      Result := nil;
+      for var I := 0 to High(All) do
+        if (Kinds[I] = kSource) and (ObjectPropOf(All[I], 'DataSet') = ADataSet) and not IsDone(All[I]) then
+          Exit(All[I]);
+    end;
+
+  var Emit: TProc<TComponent, Integer>;
+  Emit := procedure(ADataSet: TComponent; AStep: Integer)
+    begin
+      var Source := SourceOfSet(ADataSet);
+      Lefts := Lefts + [ADataSet];
+      Rights := Rights + [Source];
+      Steps := Steps + [AStep];
+      Done := Done + [ADataSet];
+      if Assigned(Source) then
+        Done := Done + [Source];
+      if AStep >= 6 then
+        Exit;
+      for var I := 0 to High(All) do
+        if (Kinds[I] = kDataSet) and not IsDone(All[I]) and Assigned(Source) and
+          (ObjectPropOf(All[I], 'DataSource') = Source) then
+          Emit(All[I], AStep + 1);
+    end;
+
+  var Databases: TArray<TComponent> := nil;
+  for var I := 0 to High(All) do
+    if Kinds[I] = kDatabase then
+      Databases := Databases + [All[I]];
+  { a dataset whose master is not a source here is a first one; one left in a circle is too }
+  for var Pass := 0 to 1 do
+    for var I := 0 to High(All) do
+      if (Kinds[I] = kDataSet) and not IsDone(All[I]) then
+      begin
+        var Master := ObjectPropOf(All[I], 'DataSource');
+        if (Pass = 1) or (Master = nil) or (KindOf(TComponent(Master)) <> kSource) then
+          Emit(All[I], 0);
+      end;
+  for var I := 0 to High(All) do
+    if (Kinds[I] = kSource) and not IsDone(All[I]) then
+    begin
+      Lefts := Lefts + [nil];
+      Rights := Rights + [All[I]];
+      Steps := Steps + [0];
+    end;
+
+  var Others: TArray<TComponent> := nil;
+  for var I := 0 to High(All) do
+    if Kinds[I] = kOther then
+      Others := Others + [All[I]];
+
+  var Moved := 0;
+  var RightEdge := 0;
+  var BottomEdge := 0;
+  var Place := procedure(AComponent: TComponent; ALeft, ATop: Integer)
+    begin
+      if AComponent = nil then
+        Exit;
+      var Before := AComponent.DesignInfo;
+      AComponent.DesignInfo := LongInt((ATop shl 16) or (ALeft and $FFFF));
+      if AComponent.DesignInfo <> Before then
+        Inc(Moved);
+      var Tile := TileOf(AComponent);
+      if Assigned(Tile) then
+        Tile.SetBounds(ALeft, ATop, TileSize, TileSize);
+      RightEdge := Max(RightEdge, ALeft + TileSize + 70);
+      BottomEdge := Max(BottomEdge, ATop + TileSize + 30);
+    end;
+
+  var Row := 0;
+  var RowTop := function: Integer begin Result := Margin + (Row mod BlockRows) * RowPitch; end;
+  var RowBase := function: Integer begin Result := (Row div BlockRows) * BlockWidth; end;
+
+  if Length(Databases) > 0 then
+  begin
+    for var I := 0 to High(Databases) do
+      Place(Databases[I], Margin + I * OtherPitch, RowTop());
+    Inc(Row);
+  end;
+  for var I := 0 to High(Lefts) do
+  begin
+    Place(Lefts[I], RowBase() + Margin + Steps[I] * LevelStep, RowTop());
+    Place(Rights[I], RowBase() + SourceLeft, RowTop());
+    Inc(Row);
+  end;
+  var Taken := 0;
+  while Taken < Length(Others) do
+  begin
+    for var I := 0 to 2 do
+      if Taken + I < Length(Others) then
+        Place(Others[Taken + I], RowBase() + Margin + I * OtherPitch, RowTop());
+    Inc(Taken, 3);
+    Inc(Row);
+  end;
+
+  { the form holds them all }
+  if Length(All) > 0 then
+  begin
+    FForm.Width := Max(FForm.Width, RightEdge + Margin);
+    FForm.Height := Max(FForm.Height, BottomEdge + Margin);
+  end;
+  FForm.RequestPaint;
+  Result := Moved;
+  if Moved > 0 then
+    NotifyChange;
 end;
 
 function TFormDesigner.FindComponents(const AText: string): TArray<TComponent>;
@@ -1904,6 +2099,11 @@ end;
 function TComponentEditor.GetVerb(AIndex: Integer): string;
 begin
   Result := '';
+end;
+
+function TComponentEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := 'settings';
 end;
 
 procedure TComponentEditor.ExecuteVerb(AIndex: Integer);

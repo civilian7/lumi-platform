@@ -23,6 +23,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
@@ -436,6 +437,11 @@ end;
 function TQueryPreviewEditor.GetVerb(AIndex: Integer): string;
 begin
   Result := if AIndex < inherited GetVerbCount then inherited GetVerb(AIndex) else SRes(@SVerbDataPreview);
+end;
+
+function TQueryPreviewEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := if AIndex < inherited GetVerbCount then inherited GetVerbIcon(AIndex) else 'table';
 end;
 
 procedure TQueryPreviewEditor.ExecuteVerb(AIndex: Integer);

@@ -329,6 +329,10 @@ begin
   Surface.Free;
   SurfaceOwner.Free;
   Backdrop.Free;
+  { the bar's items would free the find box and its count, which the bar's panel owns and frees too }
+  if Assigned(Actions) then
+    for var I := 0 to Actions.Items.Count - 1 do
+      Actions.Items[I].Control := nil;
   ActionBar.Free;
   TextEditor.Free;
   UndoTexts.Free;
@@ -1498,27 +1502,22 @@ begin
 
   ADesign.Actions := Vcl.Bar.TToolBar.Create(ADesign.ActionBar);
   ADesign.Actions.Parent := ADesign.ActionBar;
-  var ActionsLeft := 0;
-
   if ADesign.IsDataModule then
   begin
+    { made here, put in the bar's row by BuildActions: its first items, on the bar's own background }
     ADesign.FindEdit := Vcl.Edit.TEdit.Create(ADesign.ActionBar);
-    ADesign.FindEdit.Parent := ADesign.ActionBar;
-    ADesign.FindEdit.SetBounds(MulDiv(8, Dpi, 96), MulDiv(5, Dpi, 96), MulDiv(220, Dpi, 96), MulDiv(24, Dpi, 96));
     ADesign.FindEdit.SearchIcon := True;
     { Enter the next match, Esc empties: the box's, not a dialog's }
     ADesign.FindEdit.SpecialKeys := [eskReturn, eskEscape];
     ADesign.FindEdit.OnChange := ModuleFindChange;
     ADesign.FindEdit.OnKeyDown := ModuleFindKeyDown;
+    ADesign.FindEdit.Height := MulDiv(24, Dpi, 96);
 
     ADesign.FindStatus := Vcl.Labels.TLabel.Create(ADesign.ActionBar);
-    ADesign.FindStatus.Parent := ADesign.ActionBar;
-    ADesign.FindStatus.SetBounds(MulDiv(234, Dpi, 96), MulDiv(9, Dpi, 96), MulDiv(60, Dpi, 96), MulDiv(18, Dpi, 96));
     ADesign.FindStatus.Caption := '';
-    ActionsLeft := MulDiv(300, Dpi, 96);
   end;
 
-  ADesign.Actions.SetBounds(ActionsLeft, 0, MulDiv(2000, Dpi, 96), MulDiv(34, Dpi, 96));
+  ADesign.Actions.SetBounds(0, 0, MulDiv(2000, Dpi, 96), MulDiv(34, Dpi, 96));
 end;
 
 { after the click or the selection that asked for it has ended: a button is not freed under its own click }
@@ -1573,12 +1572,6 @@ begin
   var Title := PlainCaption(CommandTitle()).TrimRight(['.']);
   var Button := ADesign.Actions.AddButton(AIcon, Later(CommandRun(ACommandId)));
   Button.Hint := Title;
-  Button.Name := '';
-  if AIcon = '' then
-  begin
-    Button.Caption := Title;
-    Button.DisplayStyle := dsTextOnly;
-  end;
   Button.Enabled := Command.IsAvailable;
 end;
 
@@ -1597,15 +1590,16 @@ begin
             ADesign.Actions.AddSeparator
           else if Verb.Count > 0 then
           begin
-            var Drop := ADesign.Actions.AddDropdown(PlainCaption(Verb.Caption));
+            var Drop := ADesign.Actions.AddDropdown('');
+            Drop.IconName := Editor.GetVerbIcon(I);
+            Drop.Hint := PlainCaption(Verb.Caption);
             for var J := 0 to Verb.Count - 1 do
               Drop.SubItems.Add(PlainCaption(Verb[J].Caption), Later(VerbRun(ADesign.Designer, AComponent, I, [J])));
           end
           else
           begin
-            var Button := ADesign.Actions.AddButton('', Later(VerbRun(ADesign.Designer, AComponent, I, nil)));
-            Button.Caption := PlainCaption(Verb.Caption);
-            Button.DisplayStyle := dsTextOnly;
+            var Button := ADesign.Actions.AddButton(Editor.GetVerbIcon(I), Later(VerbRun(ADesign.Designer, AComponent, I, nil)));
+            Button.Hint := PlainCaption(Verb.Caption);
             Button.Enabled := Verb.Enabled;
           end;
         finally
@@ -1617,10 +1611,9 @@ begin
     end;
   for var PluginVerb in PluginVerbs(ClassChainOf(AComponent), AComponent.Name) do
   begin
-    var Button := ADesign.Actions.AddButton('', Later(PluginVerbRun(PluginVerb, string(AComponent.ClassName),
+    var Button := ADesign.Actions.AddButton('plugin', Later(PluginVerbRun(PluginVerb, string(AComponent.ClassName),
       AComponent.Name)));
-    Button.Caption := PluginVerb.Text;
-    Button.DisplayStyle := dsTextOnly;
+    Button.Hint := PluginVerb.Text;
   end;
 end;
 
@@ -1630,7 +1623,7 @@ const
     ('designer.align.lefts', 'align-left'), ('designer.align.centers', 'align-center-h'),
     ('designer.align.rights', 'align-right'), ('designer.align.tops', 'align-top'),
     ('designer.align.middles', 'align-center-v'), ('designer.align.bottoms', 'align-bottom'),
-    ('designer.align.spaceAcross', 'align-distribute'), ('designer.align.spaceDown', 'align-distribute'));
+    ('designer.align.spaceAcross', 'space-horizontal'), ('designer.align.spaceDown', 'space-vertical'));
 begin
   if (ADesign.Actions = nil) or (ADesign.Designer = nil) then
     Exit;
@@ -1653,7 +1646,18 @@ begin
     Exit;
   ADesign.ActionsFor := State;
 
+  var Leading := if ADesign.IsDataModule then 3 else 0;
+  { an item takes its control with it: the find box and its count are the design's, let go of first }
+  for var I := 0 to ADesign.Actions.Items.Count - 1 do
+    if (ADesign.Actions.Items[I].Control = ADesign.FindEdit) or (ADesign.Actions.Items[I].Control = ADesign.FindStatus) then
+      ADesign.Actions.Items[I].Control := nil;
   ADesign.Actions.Items.Clear;
+  if ADesign.IsDataModule then
+  begin
+    ADesign.Actions.AddControlHost(ADesign.FindEdit, 220);
+    ADesign.Actions.AddControlHost(ADesign.FindStatus, 64);
+    ADesign.Actions.AddSeparator;
+  end;
   if Designer.SelectionCount > 1 then
   begin
     for var I := 0 to High(AlignButtons) do
@@ -1663,32 +1667,35 @@ begin
       AddCommandButton(ADesign, AlignButtons[I][0], AlignButtons[I][1]);
     end;
     ADesign.Actions.AddSeparator;
-    AddCommandButton(ADesign, 'edit.size', '');
+    AddCommandButton(ADesign, 'edit.size', 'same-width');
   end
   else if Assigned(Component) then
   begin
     AddVerbButtons(ADesign, Component);
     if IsControl then
     begin
-      if ADesign.Actions.Items.Count > 0 then
+      if ADesign.Actions.Items.Count > Leading then
         ADesign.Actions.AddSeparator;
-      AddCommandButton(ADesign, 'edit.bringToFront', '');
-      AddCommandButton(ADesign, 'edit.sendToBack', '');
+      AddCommandButton(ADesign, 'edit.bringToFront', 'arrow-double-up');
+      AddCommandButton(ADesign, 'edit.sendToBack', 'arrow-double-down');
     end;
     { a page has its editor's Delete Page }
     if Component.ClassName <> 'TPageTabSheet' then
     begin
-      if ADesign.Actions.Items.Count > 0 then
+      if ADesign.Actions.Items.Count > Leading then
         ADesign.Actions.AddSeparator;
-      AddCommandButton(ADesign, 'edit.delete', '');
+      AddCommandButton(ADesign, 'edit.delete', 'trash');
     end;
   end
   else
   begin
-    AddCommandButton(ADesign, 'designer.viewAsText', '');
-    if not ADesign.IsDataModule then
-      AddCommandButton(ADesign, 'edit.tabOrder', '');
-    AddCommandButton(ADesign, 'edit.creationOrder', '');
+    { a data module's components in order: each dataset with its data source }
+    if ADesign.IsDataModule then
+      AddCommandButton(ADesign, 'designer.arrangeModule', 'grid')
+    else
+      AddCommandButton(ADesign, 'edit.tabOrder', 'list-ordered');
+    AddCommandButton(ADesign, 'edit.creationOrder', 'sequence');
+    AddCommandButton(ADesign, 'designer.viewAsText', 'code');
   end;
 end;
 

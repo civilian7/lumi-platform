@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..619] of TApiMethod = (
+  Methods: array[0..620] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -86,6 +86,7 @@ const
     (Id: 'designer.align.spaceAcross'; Schema: ''),
     (Id: 'designer.align.spaceDown'; Schema: ''),
     (Id: 'designer.align.tops'; Schema: ''),
+    (Id: 'designer.arrangeModule'; Schema: ''),
     (Id: 'designer.copyAsCode'; Schema: ''),
     (Id: 'designer.copyNames'; Schema: ''),
     (Id: 'designer.find'; Schema: '{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}'),

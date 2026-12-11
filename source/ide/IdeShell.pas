@@ -82,6 +82,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
@@ -91,6 +92,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
@@ -2937,6 +2939,16 @@ begin
       if Component = nil then
         raise Exception.CreateFmt('no component %s', [ACall.ArgText('name')]);
       Design.Designer.SelectComponent(Component);
+    end, 'designer', '', '', '', Self);
+  RegisterCommand('designer.arrangeModule', function: string begin Result := SRes(@SArrangeComponents); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := if Assigned(FormDesigner.ActiveDesign) then FormDesigner.ActiveDesign else FormDesigner.LastDesign;
+      if Design = nil then
+        raise Exception.Create('no form is open in the designer');
+      var Answer := TJsonObject.Create;
+      Answer.I['moved'] := Design.Designer.ArrangeNonVisual;
+      ACall.ResultDoc := Answer;
     end, 'designer', '', '', '', Self);
   RegisterCommand('designer.find', function: string begin Result := 'Find components by name or description'; end,
     procedure(ACall: TCommandCall)
@@ -11145,7 +11157,7 @@ begin
     'messages.list', 'ide.openFolder', 'ide.openFile', 'editor.setText', 'file.save', 'file.saveAll', 'ide.build',
     'project.compile', 'project.build', 'run.run', 'run.runTests', 'run.reset', 'run.pause', 'run.stepOver',
     'run.traceInto', 'debug.toggleBreakpoint', 'debug.evaluate', 'debug.addWatch', 'debug.setValue', 'designer.select',
-    'designer.find', 'designer.previewData', 'designer.add', 'designer.setProperty', 'git.commit', 'edit.quickFix', 'editor.findDeclaration', 'editor.findSymbol',
+    'designer.find', 'designer.arrangeModule', 'designer.previewData', 'designer.add', 'designer.setProperty', 'git.commit', 'edit.quickFix', 'editor.findDeclaration', 'editor.findSymbol',
     'ide.optionsPage', 'project.optionsPage',
     { the open API's (ToolsAPI v2): a place by path, line and column, the debugger without the keyboard }
     'project.info', 'module.save', 'editor.replaceRange', 'insight.check', 'insight.complete', 'insight.definition',
@@ -13863,6 +13875,11 @@ begin
   Result := SRes(@SVerbMenuDesigner);
 end;
 
+function TMenuEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := 'menu';
+end;
+
 procedure TMenuEditor.ExecuteVerb(AIndex: Integer);
 begin
   var Items: TMenuItems := nil;
@@ -13956,6 +13973,11 @@ end;
 function TActionListEditor.GetVerb(AIndex: Integer): string;
 begin
   Result := SRes(@SVerbActionListEditor);
+end;
+
+function TActionListEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := 'list-bullet';
 end;
 
 procedure TActionListEditor.ExecuteVerb(AIndex: Integer);

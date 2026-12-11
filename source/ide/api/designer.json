@@ -90,6 +90,17 @@
         ]
       }
     },
+    "designer.arrangeModule": {
+      "description": "Arrange the data module's components: each dataset with its data source beside it",
+      "result": {
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "integer"
+          }
+        }
+      }
+    },
     "designer.previewData": {
       "description": "Preview a query's data",
       "args": {

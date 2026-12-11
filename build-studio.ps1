@@ -207,9 +207,10 @@ if ($Studio) {
     # the self-test's package for Component > Install Packages (tests\designpkg): built into out\designpkg,
     # never into bin (it is installed from there and removed again)
     $testPkg = Join-Path $Root 'out\designpkg'
-    # made again only when its sources, the platform's packages under it or the compiler are newer than it
+    # made again only when its sources, the platform's packages under it (the library's and the ones just built) or the
+    # compiler are newer than it
     $testFpl = Get-Item (Join-Path $testPkg 'checkpkg.fpl') -ErrorAction SilentlyContinue
-    $newest = @(Get-ChildItem (Join-Path $Root 'tests\designpkg') -File) + @(Get-ChildItem (Join-Path $lib '*.fpl')) + @($PpcFile) |
+    $newest = @(Get-ChildItem (Join-Path $Root 'tests\designpkg') -File) + @(Get-ChildItem (Join-Path $lib '*.fpl')) + @(Get-ChildItem (Join-Path $Out '*.fpl')) + @($PpcFile) |
       Sort-Object LastWriteTimeUtc | Select-Object -Last 1
     if (-not $testFpl -or ($newest.LastWriteTimeUtc -gt $testFpl.LastWriteTimeUtc)) {
       if (Test-Path $testPkg) { Remove-Item $testPkg -Recurse -Force }

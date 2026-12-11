@@ -23,6 +23,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure PrepareItem(AIndex: Integer; AItem: TVerbItem); override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
@@ -31,6 +32,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
@@ -71,6 +73,17 @@ begin
     2: Result := SRes(@SVerbPreviousPage);
   else
     Result := SRes(@SVerbDeletePage);
+  end;
+end;
+
+function TPageControlEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  case AIndex of
+    0: Result := 'add';
+    1: Result := 'chevron-right';
+    2: Result := 'chevron-left';
+  else
+    Result := 'trash';
   end;
 end;
 
@@ -134,6 +147,11 @@ end;
 function TToolBarEditor.GetVerb(AIndex: Integer): string;
 begin
   Result := if AIndex = 0 then SRes(@SVerbNewButton) else SRes(@SVerbNewSeparator);
+end;
+
+function TToolBarEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := if AIndex = 0 then 'add' else 'border-left';
 end;
 
 procedure TToolBarEditor.ExecuteVerb(AIndex: Integer);

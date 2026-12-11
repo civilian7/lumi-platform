@@ -15,6 +15,7 @@ const
 
 resourcestring
   SModuleFindNone = '없음';
+  SArrangeComponents = '구성 요소 정리';
   SShellCaption = 'lumiStudio';
   SPanelProject = '프로젝트';
   SPanelEditors = '편집기';
@@ -856,9 +857,10 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..820] of TResStringItem = (
+  IdeStringItems: array[0..821] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
+    (Res: @SArrangeComponents; Name: 'SArrangeComponents'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SBuildCurrent; Name: 'SBuildCurrent'),

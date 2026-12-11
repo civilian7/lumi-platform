@@ -3586,6 +3586,28 @@ begin
         on Failure: Exception do
           Check('query data preview', False, Step + ': ' + Failure.ClassName + ' ' + Failure.Message);
       end;
+      { the components in order: the databases first, each dataset with its data source beside it }
+      var SourceName := ExecuteCommand('designer.add', '{"class":"TDataSource","x":300,"y":200}').Trim(['"']);
+      ExecuteCommand('designer.setProperty', '{"component":"' + SourceName + '","property":"DataSet","value":"' + QueryName + '"}');
+      var Arranged := ExecuteCommand('designer.arrangeModule');
+      var PlaceOf := function(const AName: string): TPoint
+        begin
+          var Info := ModuleDesign.Surface.FindComponent(AName).DesignInfo;
+          Result := Point(Info and $FFFF, (Info shr 16) and $FFFF);
+        end;
+      Pump;
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'arranged.bmp');
+      var DatabaseAt := PlaceOf(BaseName);
+      var QueryAt := PlaceOf(QueryName);
+      var SourceAt := PlaceOf(SourceName);
+      var TableAt := PlaceOf(TableName);
+      var Tiled := ModuleDesign.Designer.TileOf(ModuleDesign.Surface.FindComponent(SourceName));
+      Check('arrange data module', Arranged.Contains('"moved"') and (QueryAt.Y = SourceAt.Y) and (QueryAt.X < SourceAt.X) and
+        (DatabaseAt.Y < QueryAt.Y) and (TableAt.Y > QueryAt.Y) and Assigned(Tiled) and (Round(Tiled.Left) = SourceAt.X) and
+        (Round(Tiled.Top) = SourceAt.Y), Format('%s db %d,%d query %d,%d source %d,%d table %d,%d', [Arranged, DatabaseAt.X,
+        DatabaseAt.Y, QueryAt.X, QueryAt.Y, SourceAt.X, SourceAt.Y, TableAt.X, TableAt.Y]));
+      ModuleDesign.Designer.SelectComponent(ModuleDesign.Surface.FindComponent(SourceName));
+      ModuleDesign.Designer.DeleteSelected;
       ModuleDesign.Designer.SelectComponent(ModuleDesign.Surface.FindComponent(BaseName));
       ModuleDesign.Designer.DeleteSelected;
       for var Added in [QueryName, TableName] do

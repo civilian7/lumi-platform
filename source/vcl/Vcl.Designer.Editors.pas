@@ -18,6 +18,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
@@ -26,6 +27,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
@@ -34,6 +36,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
@@ -42,6 +45,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
@@ -50,6 +54,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
@@ -58,6 +63,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
@@ -66,6 +72,7 @@ type
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
+    function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
@@ -98,6 +105,11 @@ begin
   Result := SRes(@SVerbColumnsEditor);
 end;
 
+function TColumnsEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := 'columns';
+end;
+
 procedure TColumnsEditor.ExecuteVerb(AIndex: Integer);
 begin
   Designer.EditProperty(Component, 'Columns');
@@ -111,6 +123,11 @@ end;
 function TPanelsEditor.GetVerb(AIndex: Integer): string;
 begin
   Result := SRes(@SVerbPanelsEditor);
+end;
+
+function TPanelsEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := 'columns';
 end;
 
 procedure TPanelsEditor.ExecuteVerb(AIndex: Integer);
@@ -128,6 +145,11 @@ begin
   Result := SRes(@SVerbItemsEditor);
 end;
 
+function TTreeItemsEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := 'tree';
+end;
+
 procedure TTreeItemsEditor.ExecuteVerb(AIndex: Integer);
 begin
   Designer.EditProperty(Component, 'RootNodes');
@@ -141,6 +163,11 @@ end;
 function TListViewEditor.GetVerb(AIndex: Integer): string;
 begin
   Result := if AIndex = 0 then SRes(@SVerbColumnsEditor) else SRes(@SVerbItemsEditor);
+end;
+
+function TListViewEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := if AIndex = 0 then 'columns' else 'list-bullet';
 end;
 
 procedure TListViewEditor.ExecuteVerb(AIndex: Integer);
@@ -158,6 +185,11 @@ begin
   Result := SRes(@SVerbFieldsEditor);
 end;
 
+function TFieldDefsEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := 'field-text';
+end;
+
 procedure TFieldDefsEditor.ExecuteVerb(AIndex: Integer);
 begin
   Designer.EditProperty(Component, 'FieldDefs');
@@ -173,6 +205,11 @@ begin
   Result := if AIndex = 0 then SRes(@SVerbSqlEditor) else SRes(@SVerbParamsEditor);
 end;
 
+function TQueryEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := if AIndex = 0 then 'file-sql' else 'tag';
+end;
+
 procedure TQueryEditor.ExecuteVerb(AIndex: Integer);
 begin
   Designer.EditProperty(Component, if AIndex = 0 then 'SQL' else 'Params');
@@ -186,6 +223,11 @@ end;
 function TDatabaseEditor.GetVerb(AIndex: Integer): string;
 begin
   Result := SRes(@SVerbDatabaseEditor);
+end;
+
+function TDatabaseEditor.GetVerbIcon(AIndex: Integer): string;
+begin
+  Result := 'settings';
 end;
 
 procedure TDatabaseEditor.ExecuteVerb(AIndex: Integer);

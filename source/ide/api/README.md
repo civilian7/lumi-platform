@@ -82,6 +82,7 @@ Arguments: `name: type`, `?` when optional.
 | `designer.align.spaceAcross` | Space equally horizontally |  |  |
 | `designer.align.spaceDown` | Space equally vertically |  |  |
 | `designer.align.tops` | Align top edges |  |  |
+| `designer.arrangeModule` | Arrange the data module's components: each dataset with its data source beside it |  | moved: integer? |
 | `designer.copyAsCode` | Copy the selected components as the code that makes them at run time (form.toCode) to the clipboard |  |  |
 | `designer.copyNames` | Copy the selected components' names (one a line) to the clipboard; the result the same text |  |  |
 | `designer.find` | Find components by name or description | text: string |  |

@@ -287,6 +287,7 @@ resourcestring
   SDocking = '도킹(&K)';
   SPaletteSort = '정렬(&S)';
   SVerbLoadPicture = '그림 불러오기...';
+  SQuickEdit = '빠른 편집';
   SVerbMenuDesigner = '메뉴 디자이너...';
   SVerbActionListEditor = '액션 목록 편집기...';
   SAlignBarLefts = '왼쪽 가장자리 맞춤';
@@ -855,7 +856,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..819] of TResStringItem = (
+  IdeStringItems: array[0..820] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1129,6 +1130,7 @@ const
     (Res: @SDocking; Name: 'SDocking'),
     (Res: @SPaletteSort; Name: 'SPaletteSort'),
     (Res: @SVerbLoadPicture; Name: 'SVerbLoadPicture'),
+    (Res: @SQuickEdit; Name: 'SQuickEdit'),
     (Res: @SVerbMenuDesigner; Name: 'SVerbMenuDesigner'),
     (Res: @SVerbActionListEditor; Name: 'SVerbActionListEditor'),
     (Res: @SAlignBarLefts; Name: 'SAlignBarLefts'),

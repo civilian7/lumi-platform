@@ -10,7 +10,7 @@ uses
   Vcl.PageControl, Vcl.Bar, Vcl.Style, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, IdeDesignArea, IdeToolPalette, IdePaletteBar;
+  System.Consts.Core, IdeDesignArea, IdeToolPalette, IdePaletteBar, IdeQuickEdit;
 {$ENDREGION}
 
 type
@@ -86,7 +86,15 @@ type
     DesignPopup: TPopupMenu;
     { where it was asked for (screen pixels): a test checks the designer's point against the press }
     DesignPopupAt: TPoint;
+    { Delphi's Quick Edit window, made when first asked for }
+    QuickEdit: TQuickEditWindow;
     constructor Create(AShell: Vcl.WinForms.TWinForm);
+    { the quick edit window beside ADesigner's selected component }
+    procedure ShowQuickEdit(ADesigner: TFormDesigner);
+    procedure DesignQuickEdit(Sender: TObject);
+    procedure QuickEditClick(Sender: TObject);
+    { a value set in the object inspector: the design changed }
+    procedure InspectorValueChanged(Sender: TObject);
     { File > New > Form: Delphi's names (Form2 in Unit3.pas, its variable Form2); the form's name }
     function NewForm: string;
     { a .form file in the designer (its base forms' files from the same folder) }
@@ -1157,6 +1165,8 @@ begin
     finally
       Editor.Free;
     end;
+    if ActiveDesign.Designer.SelectionCount = 1 then
+      Popup.AddItem(SRes(@SQuickEdit), QuickEditClick);
     { a plugin's verbs for it after its own }
     var Plugins: TArray<TPluginVerb> := nil;
     if Assigned(ActiveDesign.Designer.Selected) then
@@ -1276,6 +1286,7 @@ begin
   Result.Designer.OnDefaultAction := DesignDefaultAction;
   Result.Designer.OnCreateEvent := DesignCreateEvent;
   Result.Designer.OnEditProperty := DesignEditProperty;
+  Result.Designer.OnQuickEdit := DesignQuickEdit;
   Result.Backdrop.Designer := Result.Designer;
   Result.UndoTexts := TStringList.Create;
   Result.RedoTexts := TStringList.Create;
@@ -1620,6 +1631,9 @@ begin
     Shell.InspectedCount := 1;
   end;
   Shell.FillInstances;
+  { the quick edit window open: it follows the selection }
+  if Assigned(QuickEdit) and Assigned(QuickEdit.Target) then
+    QuickEdit.Bind(Designer, if Designer.SelectionCount = 1 then Designer.ComponentOf(Designer.Selected) else nil);
   { the form's size handles show while the form itself is selected }
   for var Open in Designs do
     if (Open.Designer = Sender) and Assigned(Open.Backdrop) then
@@ -1806,6 +1820,52 @@ begin
   finally
     Editor.Free;
   end;
+end;
+
+procedure TIdeFormDesigner.ShowQuickEdit(ADesigner: TFormDesigner);
+begin
+  if (ADesigner = nil) or (ADesigner.Selected = nil) or (ADesigner.SelectionCount <> 1) then
+    Exit;
+  if QuickEdit = nil then
+  begin
+    QuickEdit := TQuickEditWindow.CreateQuickEdit(ShellForm);
+    QuickEdit.Inspector.OnGetEditorClass := Shell.InspectorEditorClass;
+  end;
+  QuickEdit.Bind(ADesigner, ADesigner.ComponentOf(ADesigner.Selected));
+  QuickEdit.Show;
+  { beside its button (the form itself selected, from the menu: beside the form's corner) }
+  var Left, Top, Size: Single;
+  if not ADesigner.QuickEditRect(Left, Top, Size) then
+  begin
+    Left := 0;
+    Top := 0;
+    Size := 0;
+  end;
+  var Scale := ADesigner.Form.Scale;
+  var Place := ADesigner.Form.PixelsToScreen(Point(Round((Left + Size + 4) * Scale), Round(Top * Scale)));
+  QuickEdit.SetBounds(Place.X, Place.Y, QuickEdit.Width, QuickEdit.Height);
+end;
+
+procedure TIdeFormDesigner.DesignQuickEdit(Sender: TObject);
+begin
+  ShowQuickEdit(TFormDesigner(Sender));
+end;
+
+procedure TIdeFormDesigner.QuickEditClick(Sender: TObject);
+begin
+  if Assigned(ActiveDesign) then
+    ShowQuickEdit(ActiveDesign.Designer);
+end;
+
+procedure TIdeFormDesigner.InspectorValueChanged(Sender: TObject);
+begin
+  var Shown := Shell.Inspector.Component;
+  for var Open in Designs do
+    if Assigned(Shown) and (Open.Designer.ComponentOf(Open.Designer.Selected) = Shown) then
+    begin
+      Open.Designer.Modified;
+      Exit;
+    end;
 end;
 
 procedure TIdeFormDesigner.DesignEditProperty(Sender: TObject; AComponent: TComponent; const APropertyName: string);

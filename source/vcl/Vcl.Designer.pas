@@ -136,6 +136,7 @@ type
     FOnSelect: TNotifyEvent;
     FOnDefaultAction: TNotifyEvent;
     FOnCreateEvent: TCreateEventHandlerEvent;
+    FOnQuickEdit: TNotifyEvent;
     FOnEditProperty: TEditDesignPropertyEvent;
     FPlaceClass: TComponentClass;
     FTiles: TList;
@@ -160,6 +161,7 @@ type
     { the component the form owns that holds AControl (the form itself at last) }
     function DesignedControl(AControl: TControl): TControl;
     function OnHandle(X, Y: Single): Boolean;
+    function OnQuickEditButton(X, Y: Single): Boolean;
     { the size handle at X, Y (-1: none): 0 top-left, 1 top, 2 top-right, 3 right, 4 bottom-right,
       5 bottom, 6 bottom-left, 7 left }
     function HandleAt(X, Y: Single): Integer;
@@ -255,6 +257,10 @@ type
     { TDefaultEditor's (or an editor's own) event handler: the host writes it into the form's unit }
     procedure CreateEventHandler(AComponent: TComponent; const AEventName: string);
     property OnCreateEvent: TCreateEventHandlerEvent read FOnCreateEvent write FOnCreateEvent;
+    { the quick edit button beside the one selected component (Delphi's Quick Edit): its place in the form's
+      units; False when there is none (nothing or the form selected, several, no host for it) }
+    function QuickEditRect(out ALeft, ATop, ASize: Single): Boolean;
+    property OnQuickEdit: TNotifyEvent read FOnQuickEdit write FOnQuickEdit;
     { an editor's verb for a property: the host's collection or string list editor }
     procedure EditProperty(AComponent: TComponent; const APropertyName: string);
     property OnEditProperty: TEditDesignPropertyEvent read FOnEditProperty write FOnEditProperty;
@@ -263,6 +269,11 @@ type
     property PlaceClass: TComponentClass read FPlaceClass write FPlaceClass;
   end;
 
+{ the properties Quick Edit shows for AClass and its descendants (the closest registration), instead of the
+  usual ones }
+procedure RegisterQuickEdit(AClass: TComponentClass; const AProperties: array of string);
+{ AComponent's: the registered ones, else those of the usual few it publishes }
+function QuickEditProperties(AComponent: TComponent): TArray<string>;
 { the editor for AClass and its descendants (a later, closer registration wins) }
 procedure RegisterComponentEditor(AClass: TComponentClass; AEditor: TComponentEditorClass);
 { the editor of the closest registered class, or nil; the caller frees it }
@@ -935,7 +946,12 @@ begin
   var Y := GET_Y_LPARAM(ALParam) / AForm.Scale;
   case AMsg of
     WM_LBUTTONDOWN:
-      if Assigned(FPlaceClass) then
+      if (FPlaceClass = nil) and OnQuickEditButton(X, Y) then
+      begin
+        FDrag := ddNone;
+        FOnQuickEdit(Self);
+      end
+      else if Assigned(FPlaceClass) then
       begin
         { the palette's class: a click places it there at its own size, a drag gives it the
           dragged rectangle (Delphi) }
@@ -1012,6 +1028,8 @@ begin
         Point := AForm.ScreenToPixels(Point);
         if Assigned(FPlaceClass) or (FDrag = ddPlace) then
           SetCursor(LoadCursorW(0, PWideChar(IDC_CROSS)))
+        else if (FDrag = ddNone) and OnQuickEditButton(Point.X / AForm.Scale, Point.Y / AForm.Scale) then
+          SetCursor(LoadCursorW(0, PWideChar(IDC_HAND)))
         else if (FDrag = ddResize) or OnHandle(Point.X / AForm.Scale, Point.Y / AForm.Scale) then
         begin
           var Handle := if FDrag = ddResize then FHandle else HandleAt(Point.X / AForm.Scale, Point.Y / AForm.Scale);
@@ -1761,6 +1779,18 @@ begin
     ACanvas.FillRect(TipLeft, TipY, TipWidth, 20, TipBack, 3);
     ACanvas.DrawText(Tip, TipLeft, TipY, TipWidth, 20, TipStyle);
   end;
+  { the quick edit button: three sliders on a small square }
+  var ButtonLeft, ButtonTop, ButtonSize: Single;
+  if (FDrag = ddNone) and QuickEditRect(ButtonLeft, ButtonTop, ButtonSize) then
+  begin
+    ACanvas.FillRect(ButtonLeft, ButtonTop, ButtonSize, ButtonSize, HandleColor, 3);
+    for var Line := 0 to 2 do
+    begin
+      var LineTop := ButtonTop + 4 + Line * 4;
+      ACanvas.FillRect(ButtonLeft + 3, LineTop, ButtonSize - 6, 1, TipText);
+      ACanvas.FillRect(ButtonLeft + 5 + (Line mod 2) * 4, LineTop - 1, 2, 3, TipText);
+    end;
+  end;
   if (FSelected = nil) or (FSelected = FForm) or (FExtra.Count > 0) then
     Exit;
   { one selected: eight size handles (Delphi), an inherited one's in its colour }
@@ -1887,6 +1917,78 @@ begin
     FOnEditProperty(Self, AComponent, APropertyName);
 end;
 
+function TFormDesigner.QuickEditRect(out ALeft, ATop, ASize: Single): Boolean;
+const
+  ButtonSize = 16;
+  Gap = 5;
+begin
+  ALeft := 0;
+  ATop := 0;
+  ASize := ButtonSize;
+  Result := Assigned(FOnQuickEdit) and Assigned(FSelected) and (FSelected <> FForm) and (FExtra.Count = 0);
+  if not Result then
+    Exit;
+  var Left, Top: Single;
+  FSelected.FormOrigin(Left, Top);
+  { right of its top corner; no room there: above it, else under it }
+  ALeft := Left + FSelected.Width + Gap;
+  ATop := Top;
+  if ALeft + ButtonSize <= FForm.Width then
+    Exit;
+  ALeft := Max(Left + FSelected.Width - ButtonSize, 0);
+  ATop := Top - ButtonSize - Gap;
+  if ATop < 0 then
+    ATop := Top + FSelected.Height + Gap;
+end;
+
+function TFormDesigner.OnQuickEditButton(X, Y: Single): Boolean;
+begin
+  var Left, Top, Size: Single;
+  Result := QuickEditRect(Left, Top, Size) and (X >= Left) and (X < Left + Size) and (Y >= Top) and (Y < Top + Size);
+end;
+
+type
+  TQuickEditEntry = record
+    ComponentClass: TComponentClass;
+    Properties: TArray<string>;
+  end;
+
+var
+  GQuickEdits: array of TQuickEditEntry;
+
+procedure RegisterQuickEdit(AClass: TComponentClass; const AProperties: array of string);
+begin
+  var Entry: TQuickEditEntry;
+  Entry.ComponentClass := AClass;
+  SetLength(Entry.Properties, Length(AProperties));
+  for var Index := 0 to High(AProperties) do
+    Entry.Properties[Index] := AProperties[Index];
+  GQuickEdits := GQuickEdits + [Entry];
+end;
+
+function QuickEditProperties(AComponent: TComponent): TArray<string>;
+const
+  { what is set first on a component, whatever its class: those it has are shown }
+  Usual: array[0..33] of string = ('Name', 'Caption', 'Text', 'TextHint', 'Checked', 'ItemIndex', 'Items', 'Lines',
+    'Min', 'Max', 'Position', 'Value', 'Interval', 'SQL', 'Database', 'TableName', 'Driver', 'DataSet', 'DataSource',
+    'DataField', 'ListSource', 'Action', 'ModalResult', 'Default', 'Cancel', 'ReadOnly', 'PasswordChar', 'MaxLength',
+    'Picture', 'Stretch', 'Align', 'Enabled', 'Visible', 'Active');
+begin
+  Result := nil;
+  var Best: TComponentClass := nil;
+  for var Entry in GQuickEdits do
+    if AComponent.InheritsFrom(Entry.ComponentClass) and ((Best = nil) or Entry.ComponentClass.InheritsFrom(Best)) then
+    begin
+      Best := Entry.ComponentClass;
+      Result := Entry.Properties;
+    end;
+  if Assigned(Best) then
+    Exit;
+  for var PropertyName in Usual do
+    if GetPropInfo(AComponent, PropertyName) <> nil then
+      Result := Result + [PropertyName];
+end;
+
 { a package going: the editors registered for its classes, and its editors, forgotten - they point into its
   image }
 procedure ComponentEditorsModuleUnload(AModule: HMODULE);
@@ -1896,6 +1998,11 @@ begin
     if not InModule(Entry.ComponentClass, AModule) and not InModule(Entry.EditorClass, AModule) then
       Kept := Kept + [Entry];
   GComponentEditors := Kept;
+  var QuickKept: array of TQuickEditEntry := nil;
+  for var Entry in GQuickEdits do
+    if not InModule(Entry.ComponentClass, AModule) then
+      QuickKept := QuickKept + [Entry];
+  GQuickEdits := QuickKept;
 end;
 
 procedure RegisterComponentEditor(AClass: TComponentClass; AEditor: TComponentEditorClass);

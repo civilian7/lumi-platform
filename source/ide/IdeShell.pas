@@ -2008,6 +2008,7 @@ begin
     end);
   Inspector.OnEventDblClick := InspectorEventDblClick;
   Inspector.OnGetEditorClass := InspectorEditorClass;
+  Inspector.OnValueChanged := FormDesigner.InspectorValueChanged;
   Structure.OnSelectionChange := StructureSelected;
   LoadPlatformDesignPackages;
   StartupStep(SRes(@SSplashPalette));

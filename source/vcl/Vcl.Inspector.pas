@@ -182,6 +182,7 @@ type
     FOnGetItemReadOnly: TInspectorItemEvent;
     FOnHeaderMouseDown: TInspectorHeaderMouseEvent;
     FOnItemSetValue: TInspectorSetValueEvent;
+    FOnValueChanged: TNotifyEvent;
     FOnSelectItem: TInspectorItemEvent;
     FOnSplitterPosChanged: TInspectorSplitterEvent;
 
@@ -591,6 +592,11 @@ type
     ///   인플레이스 편집·체크박스 토글·다이얼로그 등 모든 값 설정 경로에서 한 번씩만 발화합니다.
     /// </summary>
     property OnItemSetValue: TInspectorSetValueEvent read FOnItemSetValue write FOnItemSetValue;
+    /// <summary>
+    ///   값이 <b>쓰인 뒤</b>(직접 입력·순환·대화상자 모두) 발생합니다. 폼 디자이너 같은 호스트가 설계가 바뀌었음을 알
+    ///   자리입니다 — <c>OnItemSetValue</c> 는 쓰기 전의 거부 훅이라 여기에 쓸 수 없습니다.
+    /// </summary>
+    property OnValueChanged: TNotifyEvent read FOnValueChanged write FOnValueChanged;
     /// <summary>하단 명령 줄의 항목을 눌렀을 때.</summary>
     property OnCommandClick: TInspectorCommandEvent read FOnCommandClick write FOnCommandClick;
     /// <summary>
@@ -828,10 +834,16 @@ begin
   if Assigned(AItem) and Assigned(AItem.PropTypeInfo) and (AItem.PropTypeInfo.Kind = tkClass) then
   begin
     UpdateProperties;
-    Exit;
+  end
+  else
+  begin
+    Invalidate;
   end;
 
-  Invalidate;
+  if Assigned(FOnValueChanged) then
+  begin
+    FOnValueChanged(Self);
+  end;
 end;
 
 procedure TCustomObjectInspector.ApplyBeforeAddFilter(AList: TInspectorItemList);

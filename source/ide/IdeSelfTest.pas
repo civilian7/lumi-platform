@@ -5519,6 +5519,76 @@ begin
       on E: Exception do
         Check('component editors: the standard components', False, EditorStage + ': ' + E.ClassName + ': ' + E.Message);
     end;
+    { quick edit: the button beside the selection, the window with the usual properties and the editor's verbs;
+      a value set there, or in the object inspector, changes the design }
+    var QuickStage := 'add';
+    try
+      ExecuteCommand('designer.add', '{"class":"TCheckBox","x":16,"y":120}');
+      var Quick := NewDesign.Designer.ComponentOf(NewDesign.Designer.Selected);
+      QuickStage := 'button';
+      var ButtonLeft, ButtonTop, ButtonSize: Single;
+      var HasButton := NewDesign.Designer.QuickEditRect(ButtonLeft, ButtonTop, ButtonSize);
+      var Pressed := NewDesign.Surface.PixelsToScreen(Point(Round((ButtonLeft + ButtonSize / 2) * NewDesign.Surface.Scale),
+        Round((ButtonTop + ButtonSize / 2) * NewDesign.Surface.Scale)));
+      Winapi.Windows.ScreenToClient(Shell.Handle, Pressed);
+      var PressedAt := LPARAM(Word(Pressed.X) or (Cardinal(Word(Pressed.Y)) shl 16));
+      SendMessage(Shell.Handle, WM_LBUTTONDOWN, MK_LBUTTON, PressedAt);
+      SendMessage(Shell.Handle, WM_LBUTTONUP, 0, PressedAt);
+      Pump;
+      var Window := Shell.FormDesigner.QuickEdit;
+      var Shown := Assigned(Window) and (Window.Target = Quick) and Window.HandleAllocated and IsWindowVisible(Window.Handle);
+      QuickStage := 'rows';
+      var Rows := Shown and (Window.Inspector.VisibleItem('Name') <> nil) and (Window.Inspector.VisibleItem('Caption') <> nil) and
+        (Window.Inspector.VisibleItem('Checked') <> nil) and (Window.Inspector.VisibleItem('Tag') = nil);
+      QuickStage := 'set';
+      NewDesign.Modified := False;
+      var SetThere := Shown and Window.Inspector.CycleValue(Window.Inspector.VisibleItem('Align'));
+      var QuickMarked := NewDesign.Modified and NewDesign.Designer.Save.Contains('Align = al');
+      { the object inspector the same (without the notification nothing marked the design: it was not saved) }
+      QuickStage := 'inspector';
+      var Notify := Shell.Inspector.OnValueChanged;
+      NewDesign.Modified := False;
+      Shell.Inspector.OnValueChanged := nil;
+      Shell.Inspector.CycleValue(Shell.Inspector.VisibleItem('Align'));
+      var UnnotifiedMarked := NewDesign.Modified;
+      Shell.Inspector.OnValueChanged := Notify;
+      Shell.Inspector.CycleValue(Shell.Inspector.VisibleItem('Align'));
+      var InspectorMarked := NewDesign.Modified;
+      QuickStage := 'follow';
+      ExecuteCommand('designer.add', '{"class":"TStatusBar","x":8,"y":8}');
+      Pump;
+      var Followed := Assigned(Window) and (Window.Target = NewDesign.Designer.ComponentOf(NewDesign.Designer.Selected)) and
+        (Window.VerbButtons.Count = 1);
+      if Assigned(Window) then
+      begin
+        var QuickShot := ExtractFilePath(ExpandFileName(ParamStr(1))) + 'quickedit.bmp';
+        System.SysUtils.DeleteFile(QuickShot);
+        Window.SaveScreenshot(QuickShot);
+      end;
+      QuickStage := 'delete';
+      var Bar := NewDesign.Designer.ComponentOf(NewDesign.Designer.Selected);
+      NewDesign.Designer.DeleteSelected;
+      QuickStage := 'pump';
+      Pump;
+      { the bar is gone (only its address compared) }
+      var QuickDropped := Assigned(Window) and (Window.Target <> Bar);
+      QuickStage := 'close';
+      if Assigned(Window) then
+        Window.Close;
+      QuickStage := 'select';
+      NewDesign.Designer.Select(Vcl.Base.Controls.TControl(Quick));
+      QuickStage := 'delete checkbox';
+      NewDesign.Designer.DeleteSelected;
+      Check('quick edit', HasButton and Shown and Rows and SetThere and QuickMarked and Followed and QuickDropped,
+        Format('button %s shown %s rows %s set %s marked %s followed %s dropped %s', [BoolToStr(HasButton, True),
+        BoolToStr(Shown, True), BoolToStr(Rows, True), BoolToStr(SetThere, True), BoolToStr(QuickMarked, True),
+        BoolToStr(Followed, True), BoolToStr(QuickDropped, True)]));
+      Check('object inspector: a value set marks the design', InspectorMarked,
+        Format('marked %s, without the notification %s', [BoolToStr(InspectorMarked, True), BoolToStr(UnnotifiedMarked, True)]));
+    except
+      on E: Exception do
+        Check('quick edit', False, QuickStage + ': ' + E.ClassName + ': ' + E.Message);
+    end;
     { an action list: its editor's verb, its actions inside it in the form file (no tile of their own), an
       action's OnExecute written as Delphi names it }
     ExecuteCommand('designer.add', '{"class":"TActionList","x":340,"y":16}');

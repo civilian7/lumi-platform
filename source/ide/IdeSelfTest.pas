@@ -1403,6 +1403,24 @@ begin
         System.SysUtils.DeleteFile(ModuleUnit);
         System.SysUtils.DeleteFile(ChangeFileExt(ModuleUnit, '.form'));
       end;
+      { the inspector's component list follows the selection, a non-visual component's too, and choosing there
+        selects it }
+      ExecuteCommand('designer.add', '{"class":"TPopupMenu","x":300,"y":16}');
+      Pump;
+      var ListedMenu := Design.Designer.ComponentOf(Design.Designer.Selected);
+      var Followed := Shell.Instances.Text;
+      Design.Designer.Select(NameEdit);
+      Pump;
+      Shell.Instances.ItemIndex := Shell.Instances.Items.IndexOf(ListedMenu.Name + ': ' + ListedMenu.ClassName);
+      Shell.InstancesChange(Shell.Instances);
+      Pump;
+      var ChosenThere := Design.Designer.ComponentOf(Design.Designer.Selected) = ListedMenu;
+      Check('inspector: the component list follows a non-visual selection', ChosenThere and
+        Followed.StartsWith(ListedMenu.Name + ':') and Shell.Instances.Text.StartsWith(ListedMenu.Name + ':') and
+        (Shell.Inspector.Component = ListedMenu), Followed + ' / ' + Shell.Instances.Text);
+      Design.Designer.DeleteSelected;
+      Design.Designer.Select(NameEdit);
+      Pump;
       { a tree view's nodes have their own editor: the tree as it is, a child added under the chosen node, moved and
         deleted - and the form file keeps the levels }
       ExecuteCommand('designer.add', '{"class":"TTreeView","x":40,"y":60}');

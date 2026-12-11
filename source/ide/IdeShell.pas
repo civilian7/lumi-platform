@@ -1331,10 +1331,15 @@ begin
       Instances.Items.Add(Component.Name + ': ' + Component.ClassName);
       InstanceNames := InstanceNames + [Component.Name];
     end;
-    var Selected := Design.Designer.Selected;
-    for var Index := 0 to High(InstanceNames) do
-      if Assigned(Selected) and SameText(InstanceNames[Index], Selected.Name) then
-        Instances.ItemIndex := Index;
+    { what the selection stands for (a non-visual component's tile has no name of its own); several: none }
+    var Selected: TComponent := nil;
+    if Assigned(Design.Designer.Selected) and (Design.Designer.SelectionCount <= 1) then
+      Selected := Design.Designer.ComponentOf(Design.Designer.Selected);
+    var Chosen := -1;
+    for var I := 0 to High(InstanceNames) do
+      if Assigned(Selected) and SameText(InstanceNames[I], Selected.Name) then
+        Chosen := I;
+    Instances.ItemIndex := Chosen;
   finally
     FillingInstances := False;
   end;
@@ -1349,8 +1354,7 @@ begin
   if (Design = nil) or (Index < 0) or (Index > High(InstanceNames)) then
     Exit;
   var Component := if Index = 0 then TComponent(Design.Surface) else Design.Surface.FindComponent(InstanceNames[Index]);
-  if Component is Vcl.Base.Controls.TControl then
-    Design.Designer.Select(Vcl.Base.Controls.TControl(Component));
+  Design.Designer.SelectComponent(Component);
 end;
 
 procedure TIdeShell.EditorAreaResized(Sender: TObject);
@@ -2901,9 +2905,9 @@ begin
       if Design = nil then
         raise Exception.Create('no form is open in the designer');
       var Component := Design.Surface.FindComponent(ACall.ArgText('name'));
-      if not (Component is Vcl.Base.Controls.TControl) then
-        raise Exception.CreateFmt('no control %s', [ACall.ArgText('name')]);
-      Design.Designer.Select(Vcl.Base.Controls.TControl(Component));
+      if Component = nil then
+        raise Exception.CreateFmt('no component %s', [ACall.ArgText('name')]);
+      Design.Designer.SelectComponent(Component);
     end, 'designer', '', '', '', Self);
   RegisterCommand('designer.add', function: string begin Result := 'Add a component'; end,
     procedure(ACall: TCommandCall)
@@ -7538,7 +7542,7 @@ begin
   if (Design = nil) or (Design.Designer.Selected = nil) or not Design.Designer.IsInherited(Design.Designer.Selected) then
     Exit;
   var Before := Design.Designer.Save;
-  var After := WithoutOverrides(Before, Design.Designer.Selected.Name);
+  var After := WithoutOverrides(Before, Design.Designer.ComponentOf(Design.Designer.Selected).Name);
   if After = Before then
     Exit;
   Design.UndoTexts.Add(Design.SavedText);
@@ -10206,9 +10210,7 @@ begin
   end;
   if (FormDesigner.LastDesign = nil) or (Node = nil) or (Node.Hint = '') then
     Exit;
-  var Component := FormDesigner.LastDesign.Surface.FindComponent(Node.Hint);
-  if Component is Vcl.Base.Controls.TControl then
-    FormDesigner.LastDesign.Designer.Select(Vcl.Base.Controls.TControl(Component));
+  FormDesigner.LastDesign.Designer.SelectComponent(FormDesigner.LastDesign.Surface.FindComponent(Node.Hint));
 end;
 
 { where a form class's published section takes a field (before its first method) and a method

@@ -180,6 +180,8 @@ type
     procedure PaintBackground(AControl: TControl; ACanvas: TCanvas); override;
     procedure Modified; override;
     procedure Select(AControl: TControl);
+    { a component selected by itself: a control, or a non-visual one's tile }
+    procedure SelectComponent(AComponent: TComponent);
     { Shift+click: in or out of the selection (the form itself never joins one) }
     procedure ToggleSelection(AControl: TControl);
     function IsSelected(AControl: TControl): Boolean;
@@ -926,6 +928,18 @@ begin
     FForm.RequestPaint;
     if Assigned(FOnSelect) then
       FOnSelect(Self);
+  end;
+end;
+
+procedure TFormDesigner.SelectComponent(AComponent: TComponent);
+begin
+  if AComponent is TControl then
+    Select(TControl(AComponent))
+  else if Assigned(AComponent) then
+  begin
+    var Tile := TileOf(AComponent);
+    if Assigned(Tile) then
+      Select(Tile);
   end;
 end;
 

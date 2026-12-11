@@ -1273,7 +1273,7 @@ begin
   end;
   Shell.AddCommandItems(Popup, DesignMenuLayout);
   Shell.UiApi.AddContextItems(Popup, 'designer', if Assigned(ActiveDesign) and Assigned(ActiveDesign.Designer.Selected)
-    then ActiveDesign.Designer.Selected.Name else '');
+    then ActiveDesign.Designer.ComponentOf(ActiveDesign.Designer.Selected).Name else '');
   Popup.Popup(AScreenX, AScreenY);
 end;
 

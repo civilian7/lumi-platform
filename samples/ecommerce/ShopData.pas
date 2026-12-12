@@ -1,6 +1,6 @@
 ﻿unit ShopData;
 
-{ The shop's database and the queries the forms show. A detail query names its master's data source in DataSource:
+{ The shop's database and the queries the forms show. A detail query names its master's data source in MasterSource:
   its :id is the master's current record. }
 
 interface

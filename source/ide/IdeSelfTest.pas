@@ -3661,6 +3661,56 @@ begin
         (DatabaseAt.Y < QueryAt.Y) and (TableAt.Y > QueryAt.Y) and Assigned(Tiled) and (Round(Tiled.Left) = SourceAt.X) and
         (Round(Tiled.Top) = SourceAt.Y), Format('%s db %d,%d query %d,%d source %d,%d table %d,%d', [Arranged, DatabaseAt.X,
         DatabaseAt.Y, QueryAt.X, QueryAt.Y, SourceAt.X, SourceAt.Y, TableAt.X, TableAt.Y]));
+      { the data module's bar: the links drop-down opens under its button; a hover on a link tells what it is }
+      ModuleDesign.Designer.Select(nil);
+      Shell.FormDesigner.ScheduleActions;
+      Pump;
+      var DropText := 'no dropdown';
+      var DropOk := False;
+      for var I := 0 to ModuleDesign.Actions.Items.Count - 1 do
+        if ModuleDesign.Actions.Items[I].ItemType = tisDropdown then
+        begin
+          var Origin := ModuleDesign.Actions.Items[I].DropdownOrigin;
+          var Wanted := ModuleDesign.Actions.ClientToScreen(Point(ModuleDesign.Actions.Items[I].Bounds.Left,
+            ModuleDesign.Actions.Items[I].Bounds.Bottom));
+          var BarTop := ModuleDesign.Actions.ClientToScreen(Point(0, 0));
+          DropOk := (Origin = Wanted) and (Origin.Y > BarTop.Y);
+          DropText := Format('origin %d,%d wanted %d,%d bar %d,%d', [Origin.X, Origin.Y, Wanted.X, Wanted.Y, BarTop.X, BarTop.Y]);
+          Break;
+        end;
+      Check('bar dropdown opens under its button', DropOk, DropText);
+      var LinkTip := '';
+      if Assigned(Tiled) then
+      begin
+        var LinkFrom := ModuleDesign.Designer.TileOf(ModuleDesign.Surface.FindComponent(QueryName));
+        var Tip := Default(THintInfo);
+        { halfway along the straight link of the arranged query and its source }
+        Tip.CursorPos := Point(Round((LinkFrom.Left + Tiled.Left) / 2 + LinkFrom.Width / 4), Round(LinkFrom.Top + LinkFrom.Height / 2));
+        ModuleDesign.Surface.Perform(CM_HINTSHOW, 0, LPARAM(@Tip));
+        LinkTip := Tip.HintStr;
+      end;
+      Check('hover on a data link', LinkTip.Contains(QueryName) and LinkTip.Contains(SourceName), LinkTip);
+      { the drop-down open, a press on the design surface closes it (and only that) }
+      var DropClosed := False;
+      var DropWasOpen := False;
+      var DropDetail := '';
+      for var I := 0 to ModuleDesign.Actions.Items.Count - 1 do
+        if ModuleDesign.Actions.Items[I].ItemType = tisDropdown then
+        begin
+          Vcl.Base.Forms.Queue(procedure
+            begin
+              DropWasOpen := HasActivePopupControl;
+              DropDetail := 'inside=' + BoolToStr(PopupControlsShownInside, True) + ' at ' + PopupControlsPlaces;
+              { what the mouse hook decides for a press on the window: outside the list, it closes }
+              DropClosed := ClosePopupsOnPress(Shell.Handle);
+              SCCloseUnrelatedPopups(nil);
+            end);
+          ModuleDesign.Actions.Items[I].ShowDropdown;
+          Pump;
+          Break;
+        end;
+      Check('drop-down closes on a press over the design', DropWasOpen and DropClosed,
+        'open=' + BoolToStr(DropWasOpen, True) + ' closed=' + BoolToStr(DropClosed, True) + ' ' + DropDetail);
       { the links of the selected query only, the source off the line: a curve (out: links-curved.bmp) }
       if Assigned(Tiled) then
         Tiled.SetBounds(Tiled.Left + 40, Tiled.Top + 60, Tiled.Width, Tiled.Height);

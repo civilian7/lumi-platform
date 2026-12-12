@@ -32,7 +32,7 @@ form ShopModule: TShopModule {
   }
   CustomerOrders: TQuery {
     Database = Database
-    DataSource = CustomerSource
+    MasterSource = CustomerSource
     FieldLabels = """
       order_number=주문번호
       status=상태
@@ -82,7 +82,7 @@ form ShopModule: TShopModule {
   }
   OrderItems: TQuery {
     Database = Database
-    DataSource = OrderSource
+    MasterSource = OrderSource
     FieldLabels = """
       product=상품
       quantity=수량
@@ -131,7 +131,7 @@ form ShopModule: TShopModule {
   }
   Reviews: TQuery {
     Database = Database
-    DataSource = ProductSource
+    MasterSource = ProductSource
     FieldLabels = """
       rating=평점
       title=제목

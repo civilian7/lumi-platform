@@ -355,6 +355,8 @@ type
     procedure ClearItems;
     /// <summary>드롭다운을 표시합니다.</summary>
     procedure ShowDropdown;
+    { where the dropdown's list opens, in screen pixels: under the item (beside it in a vertical bar) }
+    function DropdownOrigin: TPoint;
     /// <summary>클릭 X 좌표가 화살표 영역에 속하는지 판정합니다. Split 버튼 판별용.</summary>
     function  IsArrowHit(AX: Integer): Boolean;
 
@@ -3254,6 +3256,20 @@ begin
   end;
 end;
 
+function TToolItem.DropdownOrigin: TPoint;
+begin
+  var LBar := GetBar;
+  if LBar = nil then
+    Exit(Point(0, 0));
+  if LBar.Orientation = tboVertical then
+    Result := Point(Bounds.Right, Bounds.Top)
+  else
+    Result := Point(Bounds.Left, Bounds.Bottom);
+  { the bar's own place in its window: a bar that is not at the window's corner (a designer's action bar) opens
+    its list under the item, not under the same offset from the window's corner }
+  Result := LBar.ClientToScreen(Result);
+end;
+
 procedure TToolItem.ShowDropdown;
 var
   LPopup: TPopupControl;
@@ -3286,12 +3302,7 @@ begin
   end;
 
   { 주의: 자리를 <b>먼저</b> 잡는다 — 목록을 어느 모니터의 배율로 잴지가 여기서 정해진다. }
-  if LBar.Orientation = tboVertical then
-    LPt := Point(Bounds.Right, Bounds.Top)
-  else
-    LPt := Point(Bounds.Left, Bounds.Bottom);
-
-  Winapi.Windows.ClientToScreen(LBar.Handle, LPt);
+  LPt := DropdownOrigin;
 
   { SubItems(데이터) → 런타임 TListBox 로 변환 }
   LListBox := TListBox.Create(nil);

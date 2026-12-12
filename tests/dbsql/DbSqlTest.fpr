@@ -180,7 +180,7 @@ begin
     LSource.DataSet := LMaster;
     LDetail.Database := LDatabase;
     LDetail.SQL.Text := 'SELECT Name FROM Emp WHERE DeptId = :Id ORDER BY Id';
-    LDetail.DataSource := LSource;
+    LDetail.MasterSource := LSource;
     LDetailSource.DataSet := LDetail;
 
     LMaster.Open;

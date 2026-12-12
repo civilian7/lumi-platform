@@ -180,7 +180,10 @@ resourcestring
   SOptionsLinkMode = '데이터 연결선(&L)';
   SLinkModeNone = '안 그림';
   SLinkModeAlways = '항상';
-  SLinkModeSelected = '쿼리/테이블 선택 시';
+  SLinkHintDatabase = '%s → %s: 데이터베이스 연결(Database)입니다. 쿼리/테이블이 이 데이터베이스에서 읽고 씁니다.';
+  SLinkHintDataSet = '%s → %s: 데이터 소스의 DataSet입니다. 쿼리/테이블의 데이터가 이 데이터 소스를 거쳐 화면 컨트롤로 갑니다.';
+  SLinkHintMaster = '%s → %s: 마스터-상세(MasterSource)입니다. 마스터의 현재 행 값이 상세 쿼리의 파라미터로 전달되고, 마스터 행이 바뀌면 상세가 다시 조회됩니다.';
+  SLinkModeSelected = '쿼리/테이블/데이터 소스 선택 시';
   SOptionsDesignStyleSheet = '디자인 스타일 시트(&D)';
   SOptionsEditor = '편집기';
   SOptionsEditorFont = '편집기 글꼴(&F)';
@@ -861,7 +864,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..825] of TResStringItem = (
+  IdeStringItems: array[0..828] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
     (Res: @SArrangeComponents; Name: 'SArrangeComponents'),
@@ -1027,6 +1030,9 @@ const
     (Res: @SOptionsShowNonVisual; Name: 'SOptionsShowNonVisual'),
     (Res: @SOptionsLinkMode; Name: 'SOptionsLinkMode'),
     (Res: @SLinkModeNone; Name: 'SLinkModeNone'),
+    (Res: @SLinkHintDatabase; Name: 'SLinkHintDatabase'),
+    (Res: @SLinkHintDataSet; Name: 'SLinkHintDataSet'),
+    (Res: @SLinkHintMaster; Name: 'SLinkHintMaster'),
     (Res: @SLinkModeAlways; Name: 'SLinkModeAlways'),
     (Res: @SLinkModeSelected; Name: 'SLinkModeSelected'),
     (Res: @SOptionsDesignStyleSheet; Name: 'SOptionsDesignStyleSheet'),

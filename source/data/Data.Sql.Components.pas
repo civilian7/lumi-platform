@@ -12,7 +12,7 @@
 ///     4) TDataSource → DataSet := SCDbQuery
 ///     5) TDBGrid → DataSource := DataSource
 ///     6) SCDbQuery.Active := True
-///   Master/Detail: detail SCDbQuery 의 DataSource 프로퍼티에 master TDataSource 지정 →
+///   Master/Detail: detail SCDbQuery 의 MasterSource 프로퍼티에 master TDataSource 지정 →
 ///     master 의 현재 row 필드 값을 detail SQL 의 <c>:fieldName</c> placeholder 에 자동 바인딩.
 ///     master cursor 이동 시 detail 자동 재실행.
 /// </summary>
@@ -550,7 +550,7 @@ type
 
   /// <summary>
   ///   TMemoryDataSet 자손. SQL + Connection 으로 Active:=True 시 실행.
-  ///     Master/Detail 지원: DataSource 프로퍼티에 master TDataSource 지정 시
+  ///     Master/Detail 지원: MasterSource 프로퍼티에 master TDataSource 지정 시
   ///     <c>:fieldName</c> placeholder 가 master 의 현재 row 필드로 자동 바인딩.
   ///     편집 가능(CanModify=True): TClientDataSet 식 Delta 추적 + ApplyUpdates 로 DB 반영.
   ///     Mapper(TMapper) 서브프로퍼티로 MyBatis 매퍼 3모드 실행을 opt-in 지원.
@@ -565,7 +565,7 @@ type
     //   Post/Delete 마다 write-through. LogChanges 를 동반 토글한다.
     FCachedUpdates: Boolean;
     FConnection: TDatabase;
-    FDataSource: TDataSource;
+    FMasterSource: TDataSource;
     // DetailDelay 디바운스 세대 카운터 — 마스터 변경마다 증가. 지연 큐잉된 클로저는
     //   실행 시점의 FDetailGen 과 자기 캡처 세대를 비교해 최신 요청만 재조회한다.
     FDetailDelay: Integer;
@@ -618,7 +618,7 @@ type
     procedure SetCachedUpdates(AValue: Boolean);
     procedure SetConnection(AValue: TDatabase);
     procedure SetSQL(AValue: TStrings);
-    procedure SetDataSource(AValue: TDataSource);
+    procedure SetMasterSource(AValue: TDataSource);
     procedure SetMacros(AValue: TMacros);
     procedure SetMapper(AValue: TMapper);
     // FMapper 프로퍼티 변경 구독. Unprepare + 로컬 매퍼 무효화 + 파라미터 재생성.
@@ -951,7 +951,7 @@ type
     /// <summary>
     ///   Master TDataSource — 지정 시 master 변경에 따라 detail 자동 refresh.
     /// </summary>
-    property DataSource: TDataSource read FDataSource write SetDataSource;
+    property MasterSource: TDataSource read FMasterSource write SetMasterSource;
     /// <summary>
     ///   master 커서 이동에 따른 detail 재조회 디바운스 지연(ms). 0(기본)이면 마스터가
     ///     이동할 때마다 즉시 재조회한다. 0 보다 크면 짧은 시간에 여러 번 이동해도 마지막
@@ -1067,7 +1067,7 @@ type
     property Active;
     property CachedUpdates;
     property Database;
-    property DataSource;
+    property MasterSource;
     property Description;
     property DetailDelay;
     property FetchAll;
@@ -1122,7 +1122,7 @@ type
     property Active;
     property CachedUpdates;
     property Database;
-    property DataSource;
+    property MasterSource;
     property Description;
     property DetailDelay;
     property FetchAll;
@@ -2315,7 +2315,7 @@ end;
 
 destructor TCustomQuery.Destroy;
 begin
-  SetDataSource(nil);
+  SetMasterSource(nil);
 
   // 소멸 중 MapperChanged 재진입 차단: FParams/FParamLists 해제가 FMapper 해제보다 먼저
   //   일어나므로, 그 사이 FMapper.OnChange(=MapperChanged)가 발화하면 이미 해제된 필드에
@@ -2355,9 +2355,9 @@ begin
       FConnection := nil;
     end;
 
-    if AComponent = FDataSource then
+    if AComponent = FMasterSource then
     begin
-      FDataSource := nil;
+      FMasterSource := nil;
       if FMasterLink <> nil then
         FMasterLink.DataSource := nil;
     end;
@@ -2645,20 +2645,20 @@ begin
   FPreparedNames := nil;
 end;
 
-procedure TCustomQuery.SetDataSource(AValue: TDataSource);
+procedure TCustomQuery.SetMasterSource(AValue: TDataSource);
 begin
-  if FDataSource = AValue then
+  if FMasterSource = AValue then
     Exit;
 
-  if FDataSource <> nil then
-    FDataSource.RemoveFreeNotification(Self);
+  if FMasterSource <> nil then
+    FMasterSource.RemoveFreeNotification(Self);
 
-  FDataSource := AValue;
+  FMasterSource := AValue;
   // 자체 DataLink 로 master 변경을 구독 — master 의 OnDataChange 를 탈취하지 않는다.
   FMasterLink.DataSource := AValue;
 
-  if FDataSource <> nil then
-    FDataSource.FreeNotification(Self);
+  if FMasterSource <> nil then
+    FMasterSource.FreeNotification(Self);
 end;
 
 function TCustomQuery.BuildExecutionSQL(out AParams: TArray<TParamValue>): string;
@@ -2715,7 +2715,7 @@ begin
     LNames := ExtractSqlNames(Result, ':');
   end;
 
-  LHasMaster := (FDataSource <> nil) and (FDataSource.DataSet <> nil) and FDataSource.DataSet.Active;
+  LHasMaster := (FMasterSource <> nil) and (FMasterSource.DataSet <> nil) and FMasterSource.DataSet.Active;
 
   LList := TList<TParamValue>.Create;
   try
@@ -2733,7 +2733,7 @@ begin
       //   바인딩 목록에는 로컬 transient 값을 add — 매 재조회마다 master 의 최신 행을 반영한다.
       if LHasMaster and LParam.IsNull and not LParam.Bound then
       begin
-        var LMasterFld := FDataSource.DataSet.FindField(LName);
+        var LMasterFld := FMasterSource.DataSet.FindField(LName);
         if LMasterFld <> nil then
         begin
           LList.Add(FieldToSCValue(LMasterFld, LName));
@@ -2770,9 +2770,9 @@ begin
     end;
 
     // Master/Detail 필드 자동 바인딩 — master 의 현재 행 필드를 이름 그대로 브리지한다.
-    if (FDataSource <> nil) and (FDataSource.DataSet <> nil) and FDataSource.DataSet.Active then
+    if (FMasterSource <> nil) and (FMasterSource.DataSet <> nil) and FMasterSource.DataSet.Active then
     begin
-      var LMaster := FDataSource.DataSet;
+      var LMaster := FMasterSource.DataSet;
       for var I := 0 to LMaster.FieldCount - 1 do
       begin
         var LFld := LMaster.Fields[I];

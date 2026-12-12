@@ -21,6 +21,9 @@ type
     FStyleSheet: TStyleSheet;
     FStyleText: string;
     FStyleGen: Integer;
+  protected
+    { the hover over a data link (database - query - data source): what it is }
+    procedure CMHintShow(var AMsg: TCMHintShow); message CM_HINTSHOW;
   public
     destructor Destroy; override;
     function ScopeStyleSheet: TStyleSheet;
@@ -1437,6 +1440,22 @@ begin
   Result := DesignOnPage(Shell.Tabs.ActivePage);
   if Assigned(Result) and not Result.Showing then
     Result := nil;
+end;
+
+procedure TDesignSurface.CMHintShow(var AMsg: TCMHintShow);
+begin
+  AMsg.Result := 0;
+  if not (Designer is TFormDesigner) then
+    Exit;
+  var Kind: Integer;
+  var Source, Receiver: TComponent;
+  if TFormDesigner(Designer).LinkAt(AMsg.HintInfo.CursorPos.X, AMsg.HintInfo.CursorPos.Y, Kind, Source, Receiver) then
+  begin
+    var Text := if Kind = 0 then SRes(@SLinkHintDatabase, [Source.Name, Receiver.Name])
+      else if Kind = 1 then SRes(@SLinkHintDataSet, [Source.Name, Receiver.Name])
+      else SRes(@SLinkHintMaster, [Source.Name, Receiver.Name]);
+    AMsg.HintInfo.HintStr := Text;
+  end;
 end;
 
 destructor TDesignSurface.Destroy;

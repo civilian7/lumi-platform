@@ -1369,12 +1369,11 @@ begin
   var Control := ControlAtScreen(APoint, Local);
   while Assigned(Control) do
   begin
-    if Control is TCustomWinControl then
     begin
       var Info := Default(THintInfo);
       Info.HintControl := Control;
       Info.CursorPos := Local;
-      var Answer := TCustomWinControl(Control).Perform(CM_HINTSHOW, 0, LPARAM(@Info));
+      var Answer := Control.Perform(CM_HINTSHOW, 0, LPARAM(@Info));
       if Info.HintStr <> '' then
         Exit(Info.HintStr);
       { it answered and has none here: no hint }

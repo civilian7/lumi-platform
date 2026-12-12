@@ -40,8 +40,10 @@ type
   TDesignSize = (dsWidthSmallest, dsWidthLargest, dsHeightSmallest, dsHeightLargest);
 
   TFormDesigner = class;
+  TComponentTile = class;
   { the data links between non-visual components: none, always, or the ones of the query or table selected }
   TLinkMode = (lmNone, lmAlways, lmSelected);
+  TLinkVisit = reference to procedure(AFrom, ATo: TComponentTile; AKind: Integer);
 
   { the first rows a data component returns, for a look at design time }
   TDataPreview = record
@@ -178,6 +180,8 @@ type
     procedure SetMarkText(const AValue: string);
     procedure SetLinkMode(AValue: TLinkMode);
     procedure PaintLinks(ACanvas: TCanvas);
+    function LinkPoints(AFrom, ATo: TComponentTile): TArray<Single>;
+    procedure EnumLinks(const AVisit: TLinkVisit);
     procedure PaintLink(ACanvas: TCanvas; AFrom, ATo: TComponentTile; ADashed: Boolean);
     procedure SetShowNonVisual(AValue: Boolean);
     function GetSelectionCount: Integer;
@@ -238,7 +242,7 @@ type
       none for '' }
     function FindComponents(const AText: string): TArray<TComponent>;
     { The non-visual components in order: the databases in the first row; then each dataset with its data source
-      beside it, its detail datasets (the ones whose DataSource is its source) under it, a step in; the data
+      beside it, its detail datasets (the ones whose MasterSource is its source) under it, a step in; the data
       sources and the components that go with none after. A long list goes on in a second column. The form grows
       to hold them. How many were moved. }
     function ArrangeNonVisual: Integer;
@@ -298,6 +302,9 @@ type
     { the data links between the non-visual components: database -> query -> data source, and a master's data source
       -> its detail query (dashed) }
     property LinkMode: TLinkMode read FLinkMode write SetLinkMode;
+    { the link at a point of the form (within a few pixels): its kind (0 Database, 1 DataSet, 2 MasterSource: the master
+      -> detail) and the components it joins, from the data's source to its receiver }
+    function LinkAt(AX, AY: Single; out AKind: Integer; out AFrom, ATo: TComponent): Boolean;
     property OnWheel: TDesignWheelEvent read FOnWheel write FOnWheel;
     { Delphi's designer menu: the right button picks what is under it (keeping a selection it is in) }
     property OnContextMenu: TDesignContextEvent read FOnContextMenu write FOnContextMenu;
@@ -464,9 +471,9 @@ begin
   FForm.RequestPaint;
 end;
 
-{ one link, with the data's direction, an arrow head at ATo: a straight line when the two are in line, else a Bezier
-  curve leaving and entering sideways (the way the tiles are laid out: across, then down) }
-procedure TFormDesigner.PaintLink(ACanvas: TCanvas; AFrom, ATo: TComponentTile; ADashed: Boolean);
+{ a link's curve: the four points of a cubic Bezier (x, y, x, y ...). A straight line when the two are in line (its
+  controls on its ends), else a curve leaving and entering sideways (across) or up and down }
+function TFormDesigner.LinkPoints(AFrom, ATo: TComponentTile): TArray<Single>;
 begin
   var FromX := AFrom.Left + AFrom.Width / 2;
   var FromY := AFrom.Top + AFrom.Height / 2;
@@ -474,15 +481,11 @@ begin
   var ToY := ATo.Top + ATo.Height / 2;
   var Dx := ToX - FromX;
   var Dy := ToY - FromY;
-  if Sqrt(Dx * Dx + Dy * Dy) < TileSize then
-    Exit;
   var Half := TileSize / 2;
-  { the curve's four points: start and end on the tiles' edges, the controls out along the leaving direction }
   var P0X, P0Y, P1X, P1Y, P2X, P2Y, P3X, P3Y: Single;
-  var Curved := (Abs(Dx) >= 2) and (Abs(Dy) >= 2);
-  if not Curved then
+  if (Abs(Dx) < 2) or (Abs(Dy) < 2) then
   begin
-    var Dist := Sqrt(Dx * Dx + Dy * Dy);
+    var Dist := Max(Sqrt(Dx * Dx + Dy * Dy), 1);
     var Ux := Dx / Dist;
     var Uy := Dy / Dist;
     P0X := FromX + Ux * Half;
@@ -496,7 +499,6 @@ begin
   end
   else if Abs(Dx) >= Abs(Dy) then
   begin
-    { across: out of the near side, into the near side }
     var Sign := if Dx > 0 then 1 else -1;
     P0X := FromX + Sign * Half;
     P0Y := FromY;
@@ -519,30 +521,45 @@ begin
     P2X := P3X;
     P2Y := P3Y - (P3Y - P0Y) / 2;
   end;
+  Result := [P0X, P0Y, P1X, P1Y, P2X, P2Y, P3X, P3Y];
+end;
+
+{ a point of the curve, T from 0 to 1 }
+procedure LinkCurveAt(const APoints: TArray<Single>; T: Single; out AX, AY: Single);
+begin
+  var U := 1 - T;
+  AX := U * U * U * APoints[0] + 3 * U * U * T * APoints[2] + 3 * U * T * T * APoints[4] + T * T * T * APoints[6];
+  AY := U * U * U * APoints[1] + 3 * U * U * T * APoints[3] + 3 * U * T * T * APoints[5] + T * T * T * APoints[7];
+end;
+
+{ one link, with the data's direction, an arrow head at ATo }
+procedure TFormDesigner.PaintLink(ACanvas: TCanvas; AFrom, ATo: TComponentTile; ADashed: Boolean);
+begin
+  if Sqrt(Sqr(ATo.Left - AFrom.Left) + Sqr(ATo.Top - AFrom.Top)) < TileSize then
+    Exit;
+  var Points := LinkPoints(AFrom, ATo);
   { the curve as short strokes (every other one when dashed) }
   const Steps = 28;
-  var PrevX := P0X;
-  var PrevY := P0Y;
+  var PrevX := Points[0];
+  var PrevY := Points[1];
   for var Step := 1 to Steps do
   begin
-    var T := Step / Steps;
-    var U := 1 - T;
-    var X := U * U * U * P0X + 3 * U * U * T * P1X + 3 * U * T * T * P2X + T * T * T * P3X;
-    var Y := U * U * U * P0Y + 3 * U * U * T * P1Y + 3 * U * T * T * P2Y + T * T * T * P3Y;
+    var X, Y: Single;
+    LinkCurveAt(Points, Step / Steps, X, Y);
     if not ADashed or (Step mod 2 = 1) then
       ACanvas.DrawLine(PrevX, PrevY, X, Y, LinkColor, 1.5);
     PrevX := X;
     PrevY := Y;
   end;
   { the arrow head along the curve's last direction }
-  var Tx := P3X - P2X;
-  var Ty := P3Y - P2Y;
+  var Tx := Points[6] - Points[4];
+  var Ty := Points[7] - Points[5];
   if (Tx = 0) and (Ty = 0) then
   begin
-    Tx := P3X - P0X;
-    Ty := P3Y - P0Y;
+    Tx := Points[6] - Points[0];
+    Ty := Points[7] - Points[1];
   end;
-  var TLen := Sqrt(Tx * Tx + Ty * Ty);
+  var TLen := Max(Sqrt(Tx * Tx + Ty * Ty), 0.001);
   Tx := Tx / TLen;
   Ty := Ty / TLen;
   for var Side in [-1, 1] do
@@ -550,22 +567,25 @@ begin
     var Angle := Side * 0.44;
     var Hx := -(Tx * Cos(Angle) - Ty * Sin(Angle)) * 8;
     var Hy := -(Tx * Sin(Angle) + Ty * Cos(Angle)) * 8;
-    ACanvas.DrawLine(P3X, P3Y, P3X + Hx, P3Y + Hy, LinkColor, 1.5);
+    ACanvas.DrawLine(Points[6], Points[7], Points[6] + Hx, Points[7] + Hy, LinkColor, 1.5);
   end;
 end;
 
-{ the data's way: the database to its datasets (Database), a dataset to its data source (the source's DataSet), a
-  master's data source to its detail dataset (DataSource, dashed) }
-procedure TFormDesigner.PaintLinks(ACanvas: TCanvas);
+{ the links to show, each once, with its data's direction: the database to its datasets (kind 0, Database), a dataset
+  to its data source (kind 1, the source's DataSet), a master's data source to its detail dataset (kind 2, MasterSource,
+  dashed); in the mode "selected" only those of the query, table or data source selected }
+procedure TFormDesigner.EnumLinks(const AVisit: TLinkVisit);
 begin
-  { only the links of the query or table selected }
+  if FLinkMode = lmNone then
+    Exit;
   var Chosen: TComponent := nil;
   if FLinkMode = lmSelected then
   begin
     if not (FSelected is TComponentTile) then
       Exit;
     Chosen := TComponentTile(FSelected).Component;
-    if (Chosen = nil) or (ObjectPropOf(Chosen, 'Database') = nil) and (GetPropInfo(Chosen, 'Database') = nil) then
+    { a query or table (a Database), or a data source (a DataSet) }
+    if (Chosen = nil) or ((GetPropInfo(Chosen, 'Database') = nil) and (GetPropInfo(Chosen, 'DataSet') = nil)) then
       Exit;
   end;
   for var Index := 0 to FTiles.Count - 1 do
@@ -573,22 +593,54 @@ begin
     var Tile := TComponentTile(FTiles[Index]);
     if not Tile.Visible or (Tile.Component = nil) then
       Continue;
-    var Base := ObjectPropOf(Tile.Component, 'Database');
-    var BaseTile := if Base is TComponent then TileOf(TComponent(Base)) else nil;
-    if Assigned(BaseTile) and BaseTile.Visible then
-      if (Chosen = nil) or (Tile.Component = Chosen) or (BaseTile.Component = Chosen) then
-        PaintLink(ACanvas, BaseTile, Tile, False);
-    var Fed := ObjectPropOf(Tile.Component, 'DataSet');
-    var FedTile := if Fed is TComponent then TileOf(TComponent(Fed)) else nil;
-    if Assigned(FedTile) and FedTile.Visible then
-      if (Chosen = nil) or (Tile.Component = Chosen) or (FedTile.Component = Chosen) then
-        PaintLink(ACanvas, FedTile, Tile, False);
-    var Master := ObjectPropOf(Tile.Component, 'DataSource');
-    var MasterTile := if Master is TComponent then TileOf(TComponent(Master)) else nil;
-    if Assigned(MasterTile) and MasterTile.Visible then
-      if (Chosen = nil) or (Tile.Component = Chosen) or (MasterTile.Component = Chosen) then
-        PaintLink(ACanvas, MasterTile, Tile, True);
+    var Kinds := ['Database', 'DataSet', 'MasterSource'];
+    for var Kind := 0 to 2 do
+    begin
+      var Target := ObjectPropOf(Tile.Component, Kinds[Kind]);
+      var Other := if Target is TComponent then TileOf(TComponent(Target)) else nil;
+      if (Other = nil) or not Other.Visible then
+        Continue;
+      if (Chosen = nil) or (Tile.Component = Chosen) or (Other.Component = Chosen) then
+        AVisit(Other, Tile, Kind);
+    end;
   end;
+end;
+
+procedure TFormDesigner.PaintLinks(ACanvas: TCanvas);
+begin
+  EnumLinks(procedure(AFrom, ATo: TComponentTile; AKind: Integer)
+    begin
+      PaintLink(ACanvas, AFrom, ATo, AKind = 2);
+    end);
+end;
+
+function TFormDesigner.LinkAt(AX, AY: Single; out AKind: Integer; out AFrom, ATo: TComponent): Boolean;
+begin
+  var FoundKind := -1;
+  var FoundFrom: TComponent := nil;
+  var FoundTo: TComponent := nil;
+  EnumLinks(procedure(AFromTile, AToTile: TComponentTile; AVisitKind: Integer)
+    begin
+      if FoundKind >= 0 then
+        Exit;
+      var Points := LinkPoints(AFromTile, AToTile);
+      for var Step := 0 to 28 do
+      begin
+        var X, Y: Single;
+        LinkCurveAt(Points, Step / 28, X, Y);
+        if Sqr(X - AX) + Sqr(Y - AY) <= 36 then
+        begin
+          FoundKind := AVisitKind;
+          FoundFrom := AFromTile.Component;
+          FoundTo := AToTile.Component;
+          Break;
+        end;
+      end;
+    end);
+  AKind := FoundKind;
+  AFrom := FoundFrom;
+  ATo := FoundTo;
+  Result := FoundKind >= 0;
 end;
 
 procedure TFormDesigner.SetMarkText(const AValue: string);
@@ -709,7 +761,7 @@ begin
       end
       else if (Kinds[I] = kOther) and (All[I].ClassName = 'TDatabase') then
         Kinds[I] := kDatabase
-      else if (Kinds[I] = kOther) and (ObjectPropOf(All[I], 'DataSource') <> nil) then
+      else if (Kinds[I] = kOther) and (ObjectPropOf(All[I], 'MasterSource') <> nil) then
         Kinds[I] := kDataSet;
     end;
 
@@ -749,7 +801,7 @@ begin
         Exit;
       for var I := 0 to High(All) do
         if (Kinds[I] = kDataSet) and not IsDone(All[I]) and Assigned(Source) and
-          (ObjectPropOf(All[I], 'DataSource') = Source) then
+          (ObjectPropOf(All[I], 'MasterSource') = Source) then
           Emit(All[I], AStep + 1);
     end;
 
@@ -762,7 +814,7 @@ begin
     for var I := 0 to High(All) do
       if (Kinds[I] = kDataSet) and not IsDone(All[I]) then
       begin
-        var Master := ObjectPropOf(All[I], 'DataSource');
+        var Master := ObjectPropOf(All[I], 'MasterSource');
         if (Pass = 1) or (Master = nil) or (KindOf(TComponent(Master)) <> kSource) then
           Emit(All[I], 0);
       end;
@@ -2424,8 +2476,8 @@ end;
 function QuickEditProperties(AComponent: TComponent): TArray<string>;
 const
   { what is set first on a component, whatever its class: those it has are shown }
-  Usual: array[0..33] of string = ('Name', 'Caption', 'Text', 'TextHint', 'Checked', 'ItemIndex', 'Items', 'Lines',
-    'Min', 'Max', 'Position', 'Value', 'Interval', 'SQL', 'Database', 'TableName', 'Driver', 'DataSet', 'DataSource',
+  Usual: array[0..34] of string = ('Name', 'Caption', 'Text', 'TextHint', 'Checked', 'ItemIndex', 'Items', 'Lines',
+    'Min', 'Max', 'Position', 'Value', 'Interval', 'SQL', 'Database', 'TableName', 'Driver', 'DataSet', 'DataSource', 'MasterSource',
     'DataField', 'ListSource', 'Action', 'ModalResult', 'Default', 'Cancel', 'ReadOnly', 'PasswordChar', 'MaxLength',
     'Picture', 'Stretch', 'Align', 'Enabled', 'Visible', 'Active');
 begin

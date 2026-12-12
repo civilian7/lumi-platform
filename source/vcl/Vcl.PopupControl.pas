@@ -134,6 +134,12 @@ function PopupControlsPlaces: string;
 /// <param name="AFrom">새 팝업을 여는 컨트롤.</param>
 procedure SCCloseUnrelatedPopups(AFrom: TControl);
 
+/// <summary>
+///   마우스 누름이 <paramref name="AHit"/> 창에 닿을 때, 열린 팝업 창 밖이면 모두 닫고 True(누름은 거기서 끝난다).
+///   팝업이 활성 창이 되지 못해도(앞으로 못 나옴) 바깥 누름으로 닫히게 하는 마우스 훅의 판단.
+/// </summary>
+function ClosePopupsOnPress(AHit: HWND): Boolean;
+
 var
   /// <summary>
   ///   시험용 — 걸려 있으면 <c>ShowAt</c> 이 창을 띄우지 않고 이것을 부른다. 시험은 받은 팝업의 내용(목록·단추)을
@@ -151,12 +157,17 @@ implementation
 
 var
   GPopupControlCount: Integer = 0;
+  GPopupPressSeen: Integer = 0;
+  GPopupPressClosed: Integer = 0;
+  { a press outside every popup window closes them (a thread's mouse hook, kept while one is open): a popup does not
+    always become the active window (the foreground refused), so its deactivation alone does not close it }
+  GPopupPressHook: HHOOK = 0;
   { 지금 ShowAt 루프를 돌고 있는 팝업들 — 연 차례대로. }
   GOpenPopups: TArray<TPopupControl>;
 
 function PopupControlsPlaces: string;
 begin
-  Result := '';
+  Result := Format('hook=%d seen=%d closed=%d ', [Ord(GPopupPressHook <> 0), GPopupPressSeen, GPopupPressClosed]);
   for var LPopup in GOpenPopups do
     Result := Result + Format('%d,%d %dx%d ', [LPopup.Left, LPopup.Top, LPopup.Width, LPopup.Height]);
 end;
@@ -198,9 +209,47 @@ begin
   end;
 end;
 
-procedure RegisterOpenPopup(APopup: TPopupControl);
+function ClosePopupsOnPress(AHit: HWND): Boolean;
+begin
+  Result := False;
+  var Windows := 0;
+  var Inside := False;
+  for var LPopup in GOpenPopups do
+    if not LPopup.ShownInside and LPopup.HandleAllocated then
+    begin
+      Inc(Windows);
+      if (AHit = LPopup.Handle) or IsChild(LPopup.Handle, AHit) then
+        Inside := True;
+    end;
+  if (Windows > 0) and not Inside then
+  begin
+    Inc(GPopupPressClosed);
+    SCCloseUnrelatedPopups(nil);
+    Result := True;
+  end;
+end;
+
+function PopupPressHookProc(ACode: Integer; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
+begin
+  if (ACode >= 0) and not Assigned(SCPopupDriver) then
+    case AWParam of
+      WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN, WM_NCLBUTTONDOWN, WM_NCRBUTTONDOWN, WM_NCMBUTTONDOWN:
+        begin
+          Inc(GPopupPressSeen);
+          { a press only closes them: the control under it does not get it }
+          if ClosePopupsOnPress(PMOUSEHOOKSTRUCT(ALParam)^.hwnd) then
+            Exit(1);
+        end;
+    end;
+  Result := CallNextHookEx(GPopupPressHook, ACode, AWParam, ALParam);
+end;
+
+procedure RegisterOpenPopup(APopup: TPopupControl; AWindowed: Boolean);
 begin
   GOpenPopups := GOpenPopups + [APopup];
+  { only a popup of its own window needs the hook: one inside the window is closed by the window's press handling }
+  if AWindowed and (GPopupPressHook = 0) and not Assigned(SCPopupDriver) then
+    GPopupPressHook := SetWindowsHookEx(WH_MOUSE, @PopupPressHookProc, 0, GetCurrentThreadId);
 end;
 
 procedure UnregisterOpenPopup(APopup: TPopupControl);
@@ -211,6 +260,11 @@ begin
     begin
       Delete(GOpenPopups, I, 1);
     end;
+  end;
+  if (Length(GOpenPopups) = 0) and (GPopupPressHook <> 0) then
+  begin
+    UnhookWindowsHookEx(GPopupPressHook);
+    GPopupPressHook := 0;
   end;
 end;
 
@@ -328,7 +382,7 @@ begin
   Top := AY;
 
   Inc(GPopupControlCount);
-  RegisterOpenPopup(Self);
+  RegisterOpenPopup(Self, True);
 
   if Assigned(SCPopupDriver) then
   begin
@@ -434,7 +488,7 @@ begin
   var LHost := WindowControl;
   var LFocusBefore := if Assigned(LHost) then LHost.FocusedControl else nil;
   Inc(GPopupControlCount);
-  RegisterOpenPopup(Self);
+  RegisterOpenPopup(Self, False);
   try
     { 콘텐츠 컨트롤에 키보드 포커스 — 연 창의 포커스 체계 안에서 }
     if (FContent <> nil) and FContent.CanFocus then

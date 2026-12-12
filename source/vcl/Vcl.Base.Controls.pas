@@ -1507,6 +1507,14 @@ begin
     WM_MBUTTONUP:
       begin
         MousePlace(True, X, Y);
+        { a press outside an overlay that closes then (a drop-down over the design) only closes it: the surface
+          under it does not get it (as the window's own press handling does for any other control) }
+        if ((AMsg = WM_LBUTTONDOWN) or (AMsg = WM_RBUTTONDOWN) or (AMsg = WM_MBUTTONDOWN)) and not Assigned(FCapture) and
+          OverlayPressedOutside(X, Y) then
+        begin
+          AResult := 0;
+          Exit(True);
+        end;
         Surface := if Assigned(FCapture) then DesignSurfaceOf(FCapture) else SurfaceAt(X, Y);
         if not Assigned(Surface) then
           Exit;

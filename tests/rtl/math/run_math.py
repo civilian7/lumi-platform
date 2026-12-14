@@ -22,7 +22,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-PPC = r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\ppcx64.exe'
+PPC = os.path.join(os.environ.get('LUMI_TOOLCHAIN') or os.path.join(os.path.dirname(ROOT), 'MoonCompiler', 'toolchain'), 'bin', 'x86_64-win64', 'ppcx64.exe')
 OUT = os.path.join(ROOT, 'out', 'math')
 TESTS = os.path.join(ROOT, 'tests', 'rtl', 'math')
 LIB = os.path.join(ROOT, 'lib', 'win64')

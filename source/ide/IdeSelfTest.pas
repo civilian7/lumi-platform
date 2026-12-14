@@ -33,7 +33,7 @@ uses
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions, IdeRun,
   Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, IdeFormDesigner, System.Log, System.Log.Relay, System.ExceptionReport, System.Process,
-  System.Inspector.Attributes, Vcl.Inspector.Rtti, IdeElevation, IdeHelp, LumiProjectFile, System.FileAssoc, IdeSettings;
+  System.Inspector.Attributes, Vcl.Inspector.Rtti, IdeElevation, IdeHelp, LumiProjectFile, System.FileAssoc, IdeSettings, IdeToolPaths;
 {$ENDREGION}
 
 type
@@ -5381,9 +5381,7 @@ begin
       var PackagePaths := TFile.ReadAllText(ProjectFileFor(PackageFolder), TEncoding.UTF8);
       var BuildReport := '';
       var PackageBuild := '';
-      var PackageLumi := GetEnvironmentVariable('LUMI');
-      if PackageLumi = '' then
-        PackageLumi := 'E:\ide\platform\bin\lumi.exe';
+      var PackageLumi := LumiExePath;
       var PackageExit := RunToEnd(PackageLumi, ['build'], PackageBuild, PackageFolder, True);
       BuildReport := Copy(PackageBuild, Max(1, Length(PackageBuild) - 300), 300);
       var PackageBuilt := FileExists(TPath.Combine(PackageFolder, 'out\' + ExtractFileName(PackageFolder) + '.fpl'));
@@ -5407,9 +5405,7 @@ begin
     var IdeNeeds := '';
     try
       var DesignPackages: TArray<string> := nil;
-      var LumiBin := ExtractFilePath(GetEnvironmentVariable('LUMI'));
-      if LumiBin = '' then
-        LumiBin := 'E:\ide\platform\bin\';
+      var LumiBin := ExtractFilePath(LumiExePath);
       if TDirectory.Exists(LumiBin) then
         DesignPackages := TDirectory.GetFiles(LumiBin, 'dcl*.fpl');
       for var Needed in Shell.ProjectArea.DeploymentFiles(ParamStr(0), DesignPackages) do
@@ -5505,7 +5501,7 @@ begin
       (FindCommand('run.run').Shortcut = 'F9') and (CommandForShortcut('F9').Name = 'run.run'),
       VsRun + ' / ' + FindCommand('run.run').Shortcut);
     { Check for Updates: a release tag against the IDE's version }
-    Check('version compare', VersionNewer('v0.3.0', IdeVersion) and not VersionNewer('v0.1.0', '0.1.0') and
+    Check('version compare', VersionNewer('v0.4.0', IdeVersion) and not VersionNewer('v0.1.0', '0.1.0') and
       VersionNewer('v0.10.0', '0.9.1') and not VersionNewer('v0.9.9', '0.10.0'), IdeVersion);
     { New Items: the new kinds the IDE makes }
     var NewIds := string.Join(',', Shell.NewItemIds);

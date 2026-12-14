@@ -35,7 +35,7 @@ notes.write_text('unit Notes;\n\ninterface\n\n// TODO: first\n\nimplementation\n
 readme = project / 'readme.md'
 readme.write_text('# Notes\n\n' + 'x' * 120 + '\nends with spaces   \nthis is the the word\n', encoding='utf-8')
 
-FPC = Path(r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\fpc.exe')
+FPC = Path(os.environ.get('LUMI_TOOLCHAIN') or Path(__file__).resolve().parents[3] / 'MoonCompiler' / 'toolchain') / 'bin' / 'x86_64-win64' / 'fpc.exe'
 plugins = {}
 for name in ('TodoPanel', 'WordCheck', 'ClassWizard'):
     build = subprocess.run([str(FPC), '@' + str(root / 'platform.cfg'), '-Fu' + str(root / 'source' / 'vcl'),

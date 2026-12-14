@@ -1,4 +1,4 @@
-r"""SC's socket core (E:\SmartWorks\Component\Socket\src: its FBSocket, FBSocket.Http and FBSocket.WebSocket
+r"""SC's socket core (SC_SOURCE\Component\Socket\src: its FBSocket, FBSocket.Http and FBSocket.WebSocket
 packages) into the platform as source\net\Net.* (2026-12-11: "socket 가져와서 포팅해", the core only). It takes
 the place of the HTTP client and server over lumihttp.dll and lumihttpserver.dll.
 
@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'source'
-SOCKET = Path(r'E:\SmartWorks\Component\Socket')
+SOCKET = Path(os.environ.get('SC_SOURCE', 'SmartWorks')) / 'Component' / 'Socket'   # SC_SOURCE: SC's checkout
 OUT = SOURCE / 'net'
 PACKAGES = ['FBSocket', 'FBSocket.Http', 'FBSocket.WebSocket']
 

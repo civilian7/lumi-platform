@@ -229,7 +229,8 @@ begin
     Check('object and path', (Thing.Inner.X = 9) and (Thing.Inner.Y = 8), Format('%d %d', [Thing.Inner.X, Thing.Inner.Y]));
     Check('collection', (Thing.Items.Count = 2) and (TTestItem(Thing.Items.Items[1]).Caption = '둘째') and
       (TTestItem(Thing.Items.Items[1]).Size = 20), IntToStr(Thing.Items.Count) + ' items');
-    Check('text block', Thing.Notes = '첫 줄' + sLineBreak + '  들여쓴 줄', Thing.Notes.Replace(sLineBreak, '|'));
+    { the form file's own line breaks (CRLF or LF, by how it was checked out) are kept in the value }
+    Check('text block', Thing.Notes.Replace(#13#10, #10) = '첫 줄' + #10 + '  들여쓴 줄', Thing.Notes.Replace(#13#10, '|').Replace(#10, '|'));
     Thing.OnPing(Thing);
     Check('event and reference', (Pings = 1) and (Thing.Link = Root.Second), 'pings=' + IntToStr(Pings));
     { file("..."): a picture (decoded by WIC), a string list, a text (its BOM dropped) }

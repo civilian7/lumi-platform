@@ -140,7 +140,7 @@ type
 const
   { the IDE's version (SemVer, from 0.1.0 - the user's decision 2026-12-02): About shows it, Check for Updates
     compares it with the latest GitHub release's tag (vX.Y.Z) }
-  IdeVersion = '0.2.0';
+  IdeVersion = '0.3.0';
   { the project's home (About links it) }
   IdeHomeUrl = 'https://github.com/civilian7/lumi-platform';
   { where its releases are }
@@ -1234,7 +1234,7 @@ uses
   Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, Vcl.ActionList, Insight.Format,
   Vcl.MarkdownViewer, Vcl.LogViewer, System.Process, Vcl.Svg, Vcl.Glyphs,
   Net.HttpClient, Net.HttpRequest, Vcl.Shell.DragFiles, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
-  IdeDesignArea, LumiProjectFile, Vcl.Bevel;
+  IdeDesignArea, LumiProjectFile, Vcl.Bevel, IdeToolPaths;
 {$ENDREGION}
 
 type
@@ -11442,9 +11442,7 @@ begin
   if Running then
     Exit;
   { lumi mcp bound to this IDE (its pid): the claude CLI's MCP server, written where the IDE keeps its own files }
-  var Lumi := GetEnvironmentVariable('LUMI');
-  if Lumi = '' then
-    Lumi := ExtractFilePath(ParamStr(0)) + 'lumi.exe';
+  var Lumi := LumiExePath;
   var Config := JsonObjectOf(['mcpServers', JsonObjectOf(['lumi', JsonObjectOf(['command', Lumi,
     'args', JsonArrayOf(['mcp', '--pid', IntToStr(GetCurrentProcessId)])])])]);
   var ConfigFile := ExtractFilePath(RecentFile) + 'mcp.json';
@@ -13946,9 +13944,7 @@ begin
   if FFolder <> '' then
     Folders := Folders + [FFolder];
   { the platform's sources: beside lumi's bin (a test run's IDE is elsewhere) }
-  var Lumi := GetEnvironmentVariable('LUMI');
-  if Lumi = '' then
-    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Lumi := LumiExePath;
   var Sources := ExpandFileName(ExtractFilePath(Lumi) + '..\source');
   if DirectoryExists(Sources) then
     Folders := Folders + [Sources];
@@ -16054,9 +16050,7 @@ begin
       Asked := Asked + [Frame];
   if (Length(Asked) = 0) or not FileExists(AProgram) then
     Exit;
-  var Lumi := GetEnvironmentVariable('LUMI');
-  if Lumi = '' then
-    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Lumi := LumiExePath;
   var Answer := '';
   RunToEnd(ExtractFilePath(Lumi) + 'lumidbg.exe', ['where', AProgram] + Asked, Answer);
   var Found := TStringList.Create;

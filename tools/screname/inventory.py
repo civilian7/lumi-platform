@@ -10,7 +10,7 @@ import argparse, io, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 SC = os.path.join(ROOT, 'source', 'sc')
-VCL = r'C:\Program Files (x86)\Embarcadero\Studio\37.0\source\vcl'
+VCL = os.environ.get('DELPHI_VCL_SOURCE', 'missing-DELPHI_VCL_SOURCE')   # Delphi's source\vcl folder
 
 # the parent list may go on over several lines (class(TCustomControl, IFoo, / IBar)): only its first name is read
 CLASS_RE = re.compile(r'^\s*(T\w+)\s*=\s*class\s*(?:\(\s*([\w.]+))?(?!\s*of)(?!\s*;)', re.I | re.M)

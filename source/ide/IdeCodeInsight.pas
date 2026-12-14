@@ -180,7 +180,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math, System.IOUtils, System.RegularExpressions, System.UITypes, Vcl.Color, Insight.Format, Vcl.Base.Dialogs, Insight.XmlDoc, Insight.Docs, Vcl.FormFile, Insight.Lexer, Insight.Metrics, System.Lang, Vcl.Bar, IdeShell,
-  IdeStrings, IdeMenus, IdeInsightApi, LumiProjectFile;
+  IdeStrings, IdeMenus, IdeInsightApi, LumiProjectFile, IdeToolPaths;
 {$ENDREGION}
 
 type
@@ -1085,9 +1085,7 @@ begin
     UnitOutlineTimes := TDictionary<string, Integer>.Create;
 
     var Folders: TArray<string> := [];
-    var Lumi := GetEnvironmentVariable('LUMI');
-    if Lumi = '' then
-      Lumi := ExtractFilePath(ParamStr(0)) + 'lumi.exe';
+    var Lumi := LumiExePath;
     var Sources := ExpandFileName(ExtractFilePath(Lumi) + '..\source');
     if DirectoryExists(Sources) then
       Folders := Folders + [Sources];
@@ -2045,9 +2043,7 @@ begin
   if LibrarySymbols = nil then
   begin
     LibrarySymbols := TStringList.Create;
-    var Lumi := GetEnvironmentVariable('LUMI');
-    if Lumi = '' then
-      Lumi := 'E:\ide\platform\bin\lumi.exe';
+    var Lumi := LumiExePath;
     var SymbolsFile := ExpandFileName(ExtractFilePath(Lumi) + '..\lib\win64\symbols.txt');
     if FileExists(SymbolsFile) then
       LibrarySymbols.LoadFromFile(SymbolsFile, TEncoding.UTF8);

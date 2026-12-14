@@ -80,7 +80,7 @@ uses
   Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipbrd, System.Lang, Insight.Syntax, Insight.Inspections, Insight.Outline,
   Vcl.Bar, Vcl.Controls, Vcl.Dock.Types, Vcl.Buttons, Vcl.Labels, Vcl.Inspector.Rtti, Vcl.Themes, Vcl.TextEditor.KeyCommands, Vcl.Direct2D,
   System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
-  Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeMenus, IdeInsightApi, LumiProjectFile;
+  Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeMenus, IdeInsightApi, LumiProjectFile, IdeToolPaths;
 {$ENDREGION}
 
 type
@@ -756,9 +756,7 @@ begin
       TFile.WriteAllText(Target, TCodeEditor(Page.Controls[0]).Text, TEncoding.UTF8);
     end;
   end;
-  var Lumi := GetEnvironmentVariable('LUMI');
-  if Lumi = '' then
-    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Lumi := LumiExePath;
   var Checked := TThread.CreateAnonymousThread(
     procedure
     begin

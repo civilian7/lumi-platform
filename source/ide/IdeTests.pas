@@ -64,7 +64,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.RegularExpressions, System.Math, System.JsonDataObjects, Insight.Outline, System.Lang, IdeShell, IdeStrings, LumiProjectFile;
+  System.IOUtils, System.RegularExpressions, System.Math, System.JsonDataObjects, Insight.Outline, System.Lang, IdeShell, IdeStrings, LumiProjectFile, IdeToolPaths;
 {$ENDREGION}
 
 type
@@ -204,9 +204,7 @@ end;
 function TIdeTests.BuildTestProgram(const AFolder: string; out AProgram: string; ADebug: Boolean): Boolean;
 begin
   AProgram := '';
-  var Lumi := GetEnvironmentVariable('LUMI');
-  if Lumi = '' then
-    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Lumi := LumiExePath;
   var Report := '';
   var Args: TArray<string> := ['build', AFolder, '--json'];
   if ADebug then
@@ -342,9 +340,7 @@ begin
   for var Candidate in [Shell.FFolder] + Shell.ProjectArea.GroupProjects + [Folder] do
     if (Candidate <> '') and not IsListed(Candidate, Folders) then
       Folders := Folders + [Candidate];
-  var Lumi := GetEnvironmentVariable('LUMI');
-  if Lumi = '' then
-    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Lumi := LumiExePath;
   var Answer := '';
   RunToEnd(ExtractFilePath(Lumi) + 'lumidbg.exe', ['cover', string.Join(';', Folders), TestProgram], Answer);
   LastCoverageAnswer := Answer;

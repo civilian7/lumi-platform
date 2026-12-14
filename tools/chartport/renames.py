@@ -9,6 +9,7 @@ colour, not the ARGB record).
 """
 import difflib
 import io
+import os
 import re
 import sys
 from collections import Counter, defaultdict
@@ -17,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import port  # noqa: E402
 
-SC = Path(r'E:\SmartWorks\Component')
+SC = Path(os.environ.get('SC_SOURCE', 'SmartWorks')) / 'Component'   # SC_SOURCE: SC's checkout
 TOKEN = re.compile(r"[A-Za-z_]\w*|'(?:[^']|'')*'|\S")
 
 

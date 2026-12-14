@@ -9,7 +9,7 @@ What it reads
     each row points at the original license (a file, or the license block of a source file's header).
   * The Rust crates in a Rust DLL: `cargo metadata --format-version 1 --filter-platform x86_64-pc-windows-msvc`
     of its crate (run it in a copy of the crate), given as --crates <dll>=<json>: lumimermaid.dll
-    (E:\SmartWorks\Component-port\dll\mermaid), lumishell.dll (E:\Works\PROJECTS\SHELL\rata_shell). Only the
+    (LUMI_MERMAID_SOURCE), lumishell.dll (LUMI_RATASHELL_SOURCE). Only the
     normal dependencies reachable from it, no build or dev ones, no proc-macros (they do not reach the DLL).
     Without --crates the crates' part of the last run (licenses\rust-crates.json) is kept.
   * tools\licenses\upstream: texts fetched from a project's repository where its crate carries none (named in
@@ -20,14 +20,20 @@ This script owns docs\licenses\: it removes the files it did not write.
 """
 import argparse
 import json
+import os
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'docs' / 'licenses'
-LUMIMD = Path(r'E:\SmartWorks\Projects\LumiMarkdownEditor\licenses')   # verbatim copies made from the originals
-PORT = Path(r'E:\SmartWorks\Component-port\dll')
-MOON = Path(r'E:\ide\MoonCompiler')
+# where the originals are, on the machine that regenerates (environment variables; a missing one lists its rows under "to check"):
+#   LUMI_MD_LICENSES        the markdown editor's licenses folder (verbatim copies made from the originals)
+#   LUMI_MERMAID_SOURCE     the mermaid DLL's source folder (its licenses folder)
+#   LUMI_RATASHELL_SOURCE   the RataShell checkout
+LUMIMD = Path(os.environ.get('LUMI_MD_LICENSES', 'missing-LUMI_MD_LICENSES'))
+PORT = Path(os.environ.get('LUMI_MERMAID_SOURCE', 'missing-LUMI_MERMAID_SOURCE'))
+RATASHELL = Path(os.environ.get('LUMI_RATASHELL_SOURCE', 'missing-LUMI_RATASHELL_SOURCE'))
+MOON = ROOT.parent / 'MoonCompiler'   # the checkout beside this one
 DB = ROOT / 'third_party' / 'src' / 'db'   # the database drivers' sources, the license texts beside them
 NATIVE = ROOT / 'third_party' / 'src'   # lumiwebview's and lumiquickjs's sources (build.ps1 there)
 
@@ -41,6 +47,8 @@ FIXED = [
      'https://www.freepascal.org', MOON / 'rtl' / 'COPYING.txt'),
     ('JsonDataObjects', 'System.JsonDataObjects', 'MIT', 'rtl.fpl', 'jsondataobjects.txt',
      'https://github.com/ahausladen/JsonDataObjects', LUMIMD / 'jsondataobjects.txt'),
+    ('Delphi-Cross-Socket (WiNDDRiVER)', 'Net.* (source\\net)', 'LGPL-3.0', 'net.fpl', 'delphi-cross-socket-LGPL-3.0.txt',
+     'https://github.com/winddriver/Delphi-Cross-Socket', Path(__file__).resolve().parent / 'upstream' / 'Delphi-Cross-Socket-LICENSE.txt'),
     ('TTextEditor', 'fork (Vcl.TextEditor.*)', 'MIT', 'vcleditor*.fpl', 'texteditor.txt',
      'https://github.com/TextEditorPro/TTextEditor', LUMIMD / 'texteditor.txt'),
     ('HashLib4Pascal', '465c0c7 (System.Hash.*)', 'MIT', 'rtl.fpl', 'hashlib4pascal.txt',
@@ -71,12 +79,12 @@ FIXED = [
      'https://rapidjson.org', LUMIMD / 'rapidjson.txt'),
     # --- lumimermaid.dll: the two its crates carry no text of (the crates themselves: --crates) ---
     ('ELK Layered port (merman-elk-layered)', '0.8.0', 'EPL-2.0', 'lumimermaid.dll', 'elk-EPL-2.0.txt',
-     'https://github.com/Latias94/merman', PORT / 'mermaid' / 'licenses' / 'EPL-2.0.txt'),
+     'https://github.com/Latias94/merman', PORT / 'licenses' / 'EPL-2.0.txt'),
     ('KaTeX fonts (ratex-katex-fonts)', '0.1.14', 'OFL-1.1', 'lumimermaid.dll', 'katex-fonts-OFL.txt',
      'https://github.com/KaTeX/katex-fonts', LUMIMD / 'katex-fonts-OFL.txt'),
     # --- lumishell.dll: the terminal panel (the owner's RataShell; its crates: --crates) ---
     ('RataShell (rata_shell)', '0.1.0', 'MIT', 'lumishell.dll', 'rata-shell.txt', 'https://github.com/civilian7/SCShell',
-     Path(r'E:\Works\PROJECTS\SHELL\LICENSE')),
+     RATASHELL / 'LICENSE'),
     # --- the database drivers (third_party\src\db, built by its build.ps1) and the client libraries beside them ---
     ('SQLite', '3.53.4', 'Public domain', 'lumisqlite.dll', 'sqlite.txt', 'https://sqlite.org',
      (DB / 'sqlite3' / 'sqlite3.h', r'^\*\* 2001-09-15$', r'^\*{20,}$')),

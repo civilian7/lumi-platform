@@ -3,7 +3,7 @@ declaration removal and exact edits. Used by the merge-*.py steps."""
 import re
 from pathlib import Path
 
-ROOT = Path(r'E:/ide/platform')
+ROOT = Path(__file__).resolve().parents[2]
 EXT = ('.pas', '.pp', '.inc', '.dpr', '.dpk', '.dfm', '.cfg', '.lang', '.json', '.css', '.py', '.ps1', '.md', '.txt')
 SKIP_PARTS = ('out', '__pycache__', 'win32', 'node_modules', '.git')
 

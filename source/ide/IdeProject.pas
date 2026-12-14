@@ -151,7 +151,7 @@ implementation
 uses
   System.IOUtils, System.Math, System.UITypes, Vcl.Base.Dialogs, Vcl.Timers, Vcl.Buttons, Vcl.Labels,
   System.Lang, System.JsonDataObjects, Vcl.ListBox, Vcl.InputDialog, Vcl.Commands, Vcl.PageControl, Vcl.Panel, Vcl.CheckControls, Vcl.RangeControls, Vcl.Jobs, System.Process, IdeShell, IdeStrings,
-  IdeMenus, LumiProjectFile;
+  IdeMenus, LumiProjectFile, IdeToolPaths;
 {$ENDREGION}
 
 type
@@ -1582,9 +1582,7 @@ end;
 
 procedure TIdeProject.BuildProjectNow(const ACommand: string);
 begin
-  var Lumi := GetEnvironmentVariable('LUMI');
-  if Lumi = '' then
-    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Lumi := LumiExePath;
   Shell.Log(SRes(@SLogBuild, [ExtractFileName(Shell.FFolder)]));
   EmitEvent('build.starting', ['project', Shell.FFolder, 'command', ACommand]);
   var Report := '';
@@ -1964,9 +1962,7 @@ begin
   if not FileExists(AProgram) then
     Exit;
   { the platform's bin (lumi's: the packages and native libraries programs run on) }
-  var Lumi := GetEnvironmentVariable('LUMI');
-  if Lumi = '' then
-    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Lumi := LumiExePath;
   var Bin := ExtractFilePath(Lumi);
   var Seen := TStringList.Create;
   try

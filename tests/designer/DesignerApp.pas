@@ -391,7 +391,7 @@ begin
     OddResult := OddResult + '; odd ' + IntToStr(Odd.FieldCount);
   except
     on E: Exception do
-      OddResult := OddResult + '; ' + E.ClassName + ': ' + E.Message;
+      OddResult := OddResult + '; ' + string(E.ClassName) + ': ' + E.Message;
   end;
   Check(Pos(':', OddResult) = 0, 'data set: Active with odd definitions does not fail', OddResult);
   Odd.Free;

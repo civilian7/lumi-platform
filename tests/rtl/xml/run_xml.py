@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-PPC = os.environ.get('LUMI_TOOLCHAIN', r'E:\ide\MoonCompiler\toolchain') + r'\bin\x86_64-win64\ppcx64.exe'
+PPC = os.path.join(os.environ.get('LUMI_TOOLCHAIN') or os.path.join(os.path.dirname(ROOT), 'MoonCompiler', 'toolchain'), 'bin', 'x86_64-win64', 'ppcx64.exe')
 OUT = os.path.join(ROOT, 'out', 'xml')
 LIB = os.path.join(ROOT, 'lib', 'win64')
 SOURCE = os.path.join(ROOT, 'tests', 'rtl', 'xml', 'XmlCheck.fpr')

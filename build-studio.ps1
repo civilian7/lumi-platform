@@ -21,7 +21,7 @@
 # source\vcl\lang, the IDE's own from source\ide\data\lang) and Highlighters.
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
-$Toolchain = if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { 'E:\ide\MoonCompiler\toolchain' }
+$Toolchain = if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { Join-Path (Split-Path $Root) 'MoonCompiler\toolchain' }
 $Studio = -not $Program
 # lumiStudio always on its packages: built statically it loads no design package (an empty palette) and installs none
 if ($Studio) { $Packages = [switch]$true }

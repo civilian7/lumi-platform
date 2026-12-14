@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_MSG = Path('E:/ide/MoonCompiler/toolchain/ide/msg/errore.msg')
+DEFAULT_MSG = ROOT.parent / 'MoonCompiler' / 'toolchain' / 'ide' / 'msg' / 'errore.msg'
 KINDS = {'W': 'warning', 'H': 'hint', 'N': 'note'}
 
 

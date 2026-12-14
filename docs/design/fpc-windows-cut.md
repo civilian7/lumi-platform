@@ -93,7 +93,7 @@ paths.txt·rtlwin.dpk 정리). lib 어디에도 그 ppu 가 없고, 남은 참�
 - **예외 — generics**: generics.collections·generics.defaults 는 FPC 이름 그대로 두고
   `source\rtl\System.Generics.Collections`·`.Defaults` 가 `uses export` 로 넘긴다. 점 이름으로 바꾸면
   `TDictionary<K, V>.Create(TIStringComparer.Ordinal)` 의 오버로드 고르기가 깨지는 컴파일러 결함
-  (`E:\ide\docs\compiler-backlog.md`).
+  (작업 공간의 `docs\compiler-backlog.md`).
 - **컴파일러 수정 2건**(MoonCompiler platform 브랜치): `sync` 가 Classes 를 `SYSTEM.CLASSES` 로도 찾음(pexpr),
   짧은 이름이 -FN 범위를 붙여 패키지 안 유닛이면 그 이름으로 등록(fppu registerunit — 아니면 `uses SysUtils`
   프로그램이 rtl 패키지 대신 System.SysUtils.o 를 정적으로 끌어와 RESSTR 기호가 비었다).
@@ -137,6 +137,6 @@ paths.txt·rtlwin.dpk 정리). lib 어디에도 그 ppu 가 없고, 남은 참�
   System.NetEncoding 의 쓰지 않던 xmlread 참조도 뺐다. 똑같은 varerror.inc 두 벌은 하나로.
 - **래퍼 정리**: widestrutils 와 System.WideStrUtils(전달 + PWideChar 루틴) 를 System.WideStrUtils 하나로.
 - **generics 도 델파이 이름**: generics.collections·generics.defaults → System.Generics.Collections·.Defaults(전달
-  유닛 삭제). 예전 컴파일러 결함은 6cf2dd2c 뒤로 재현되지 않는다(`E:\ide\docs\compiler-backlog.md`).
+  유닛 삭제). 예전 컴파일러 결함은 6cf2dd2c 뒤로 재현되지 않는다(작업 공간의 `docs\compiler-backlog.md`).
 - **종료 코드 217**: 셀프 테스트의 인터페이스 변수(ISCStyleScope)가 디자인 표면이 닫힌 뒤 풀리며 해제된 폼의
   `_Release` 를 불렀다. 쓰고 바로 nil.

@@ -15,7 +15,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-bindir = Path(sys.argv[1] if len(sys.argv) > 1 else r'E:\ide\platform\bin').resolve()
+bindir = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[2] / 'bin').resolve()
 root = bindir.parent
 walk = root / 'out' / 'walk'
 shutil.rmtree(walk, ignore_errors=True)

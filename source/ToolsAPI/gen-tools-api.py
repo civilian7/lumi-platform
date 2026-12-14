@@ -1,6 +1,6 @@
 r'''gen-tools-api: the IDE's open API (ToolsAPI, 2nd edition) from its one source, api\*.json.
 
-  python -I gen-tools-api.py [out folder]     (default: E:\ide\platform\out\toolsapi)
+  python -I gen-tools-api.py [out folder]     (default: out\toolsapi of the platform folder)
   python -I gen-tools-api.py --check          only the checks and the coverage report
 
 Writes:
@@ -312,7 +312,7 @@ def main():
     if '--check' in sys.argv:
         return
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
-    out = Path(args[0]) if args else Path(r'E:\ide\platform\out\toolsapi')
+    out = Path(args[0]) if args else Path(__file__).resolve().parents[2] / 'out' / 'toolsapi'
     out.mkdir(parents=True, exist_ok=True)
     (out / 'Ide.ToolsApi.pas').write_bytes(b'\xef\xbb\xbf' + pascal_unit(callbacks, services).encode('utf-8'))
     (out / 'commands.json').write_text(json.dumps(commands, ensure_ascii=False, indent=1), encoding='utf-8')

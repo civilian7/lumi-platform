@@ -282,6 +282,11 @@ input run on the form's UI thread. Long work uses the language's
 
 MoonCompiler with Win64 dynamic packages (upstream PR #4) and the unleashed
 fixes (PR #5); set `LUMI_TOOLCHAIN` to its `toolchain` directory
-(default `E:\ide\MoonCompiler\toolchain`). mORMot is the MoonORMot checkout
+(default: `MoonCompiler\toolchain` in a checkout beside this one). mORMot is the MoonORMot checkout
 next to it (`LUMI_MORMOT`, default `<toolchain>\..\mormot`). The compiler profile is
 `platform.cfg`.
+
+## License
+
+MIT, see `LICENSE`. Third-party code and libraries keep their own licenses; they are listed in
+`docs/open-source-licenses.en.md` (Korean: `docs/open-source-licenses.md`), with the full texts in `docs/licenses/`.

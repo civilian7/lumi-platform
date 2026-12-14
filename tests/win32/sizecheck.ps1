@@ -9,7 +9,7 @@
 # 1 = mismatch, 2 = no MSVC/SDK found.
 
 param(
-  [string]$Toolchain = $(if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { 'E:\ide\MoonCompiler\toolchain' })
+  [string]$Toolchain = $(if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { Join-Path (Split-Path (Split-Path (Split-Path $PSScriptRoot))) 'MoonCompiler\toolchain' })
 )
 
 $ErrorActionPreference = 'Stop'

@@ -1,7 +1,8 @@
 r"""2026-12-06, once: lumi lib builds every source\vcl\dcl*.dpk (tools\dcl\gen_dcl.py) and gives the visual
 library's packages their line tables (-gw3 -goDWARFLINETABLESONLY -Xg, as rtl.cfg does for the RTL)."""
+import os
 import sys
-sys.path.insert(0, r'E:\ide\platform\tools\screname')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'screname'))
 from merge_lib import edit
 
 edit('tools/lumi/lumi.pas', [

@@ -24,7 +24,7 @@ from pathlib import Path
 
 user32 = ctypes.windll.user32
 
-bindir = Path(sys.argv[1] if len(sys.argv) > 1 else r'E:\ide\platform\bin').resolve()
+bindir = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[2] / 'bin').resolve()
 root = bindir.parent
 env = dict(os.environ)
 env['PATH'] = str(bindir) + ';' + env['PATH']

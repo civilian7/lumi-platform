@@ -15,10 +15,13 @@ from pathlib import Path
 import subprocess
 import sys
 
+# a detail with characters the console's code page lacks (a Korean message) must not stop the run
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
 ROOT = Path(__file__).resolve().parent.parent
 # programs run on bin's packages and native libraries, as lumi runs them: nothing is copied beside them
 os.environ['PATH'] = str(ROOT / 'bin') + os.pathsep + os.environ.get('PATH', '')
-# what the tests make (projects, reports) goes in the project's out	ests, not the system's temporary folder
+# what the tests make (projects, reports) goes in the project's out/tests, not the system's temporary folder
 TEST_OUT = ROOT / 'out' / 'tests'
 TEST_OUT.mkdir(parents=True, exist_ok=True)
 LUMI = ROOT / 'bin' / 'lumi.exe'
@@ -178,7 +181,7 @@ check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'form fi
 run = subprocess.run([str(ROOT / 'tests' / 'formfile' / 'out' / 'FormFileApp.exe')], capture_output=True, timeout=60,
                      creationflags=FLAGS)
 lines = run.stdout.decode('utf-8', 'replace').splitlines()
-check(len(lines) == 25 and all(line.startswith('ok') for line in lines), 'form file: every value kind and diagnostic',
+check(len(lines) == 29 and all(line.startswith('ok') for line in lines), 'form file: every value kind and diagnostic',
       '; '.join(line for line in lines if not line.startswith('ok')) or str(len(lines)))
 # 2e'''''. completion in form files: the language server reads out\formschema.json (written by the form check)
 check((ROOT / 'tests' / 'formfile' / 'out' / 'formschema.json').exists(), 'form schema: written by the form check', '')
@@ -259,7 +262,7 @@ check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'designe
 designer_report = Path(tempfile.mkdtemp(prefix='designer-', dir=TEST_OUT)) / 'report.txt'
 run = subprocess.run([str(ROOT / 'tests' / 'designer' / 'out' / 'DesignerApp.exe'), str(designer_report)], timeout=120, creationflags=FLAGS)
 designer_lines = designer_report.read_text(encoding='utf-8-sig').splitlines() if designer_report.exists() else []
-check(run.returncode == 0 and len(designer_lines) == 26 and all(line.startswith('ok') for line in designer_lines),
+check(run.returncode == 0 and len(designer_lines) == 33 and all(line.startswith('ok') for line in designer_lines),
       'designer: editing a form, saving it', '; '.join(l for l in designer_lines if not l.startswith('ok')) or 'exit %d, %d lines' % (run.returncode, len(designer_lines)))
 # 2e''''''''. a component the designer added: the build reports the missing field with its fix, --fix adds
 #   the field to the form class and the type's unit to uses
@@ -272,7 +275,7 @@ assert design_text.endswith('}')
 design_form.write_text(design_text[:-1] + '  Grid1: TGrid {\n    Bounds = (16, 90, 300, 80)\n  }\n}\n', encoding='utf-8', newline='\n')
 code, result = lumi('build', field_work)
 fixes = [d.get('fix') for d in result.get('diagnostics', []) if d.get('code') in ('LUMI1001', 'LUMI1012')]
-check(code != 0 and fixes == [{'addUses': 'Vcl.Grid'}],
+check(code != 0 and fixes == [{'addField': 'Grid1', 'type': 'TGrid', 'unit': 'Vcl.Grid', 'class': 'TDesignForm'}],
       'field fix: an unknown class names the unit to add (the program does not link it yet)', str(fixes))
 run = subprocess.run([str(LUMI), 'build', str(field_work), '--fix', '--json'], capture_output=True, timeout=900, creationflags=FLAGS)
 unit_text = (field_work / 'DesignForms.pas').read_text(encoding='utf-8')
@@ -325,7 +328,7 @@ check(server.wait(timeout=20) == 0 and not instance_file.exists(), 'command serv
 import tempfile
 plugin_out = Path(tempfile.mkdtemp(prefix='plugin-', dir=TEST_OUT))
 plugin_flags = ['@' + str(ROOT / 'platform.cfg')]
-build = subprocess.run([r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\fpc.exe', *plugin_flags, '-Fu' + str(ROOT / 'source' / 'vcl'), '-Fu' + str(ROOT / 'source' / 'ToolsAPI'),
+build = subprocess.run([str(Path(os.environ.get('LUMI_TOOLCHAIN') or ROOT.parent / 'MoonCompiler' / 'toolchain') / 'bin' / 'x86_64-win64' / 'fpc.exe'), *plugin_flags, '-Fu' + str(ROOT / 'source' / 'vcl'), '-Fu' + str(ROOT / 'source' / 'ToolsAPI'),
                         f'-FE{plugin_out}', f'-FU{plugin_out}', str(ROOT / 'tests' / 'toolsapi' / 'plugin' / 'HelloPlugin.pas')],
                        capture_output=True, timeout=600, creationflags=FLAGS)
 code, result = lumi('build', ROOT / 'tests' / 'toolsapi' / 'host')

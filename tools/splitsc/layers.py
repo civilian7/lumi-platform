@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 SOURCE = os.path.join(ROOT, 'source')
 LIB = os.path.join(ROOT, 'lib', 'win64', 'studio')
-BIN = r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64'
+BIN = os.path.join(os.environ.get('LUMI_TOOLCHAIN') or os.path.join(ROOT, '..', 'MoonCompiler', 'toolchain'), 'bin', 'x86_64-win64')
 # vcl: the base (2026-12-05: the platform's ui and SC's sc in one, named vcl since, built with one profile - source/vcl/vcl.cfg)
 PACKAGES = ['vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor', 'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd',
             'vcleditordb', 'vclx']

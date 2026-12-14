@@ -47,7 +47,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.RegularExpressions, System.Lang, IdeShell, IdeStrings;
+  System.IOUtils, System.RegularExpressions, System.Lang, IdeShell, IdeStrings, IdeToolPaths;
 {$ENDREGION}
 
 type
@@ -106,9 +106,7 @@ begin
     { the toolchain's English messages: "name=05027_N_text" then its explanation's "% " lines; the TeX-like marks
       (a backslash, a word, the text in braces) as their text }
     MessageExplanations := TStringList.Create;
-    var Toolchain := GetEnvironmentVariable('LUMI_TOOLCHAIN');
-    if Toolchain = '' then
-      Toolchain := 'E:\ide\MoonCompiler\toolchain';
+    var Toolchain := ToolchainFolder;
     var MessageFile := TPath.Combine(Toolchain, 'msg\errore.msg');
     if FileExists(MessageFile) then
     begin

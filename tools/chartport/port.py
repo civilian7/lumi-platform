@@ -1,4 +1,4 @@
-r"""SC's chart (E:\SmartWorks\Component\chart: its FBChart package) into the platform as source\vcl\Chart\Vcl.Chart.*
+r"""SC's chart (SC_SOURCE\Component\chart: its FBChart package) into the platform as source\vcl\Chart\Vcl.Chart.*
 (2026-12-11: "chart 이식하자"). Plotly's figure model in Pascal: 66 renderers, 3D in software, the ECharts adapter,
 TChart and TMapView.
 
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))   # renames.py beside i
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'source'
-CHART = Path(r'E:\SmartWorks\Component\chart')
+CHART = Path(os.environ.get('SC_SOURCE', 'SmartWorks')) / 'Component' / 'chart'   # SC_SOURCE: SC's checkout
 OUT = SOURCE / 'vcl' / 'Chart'
 
 # SC's units the chart uses: the platform's

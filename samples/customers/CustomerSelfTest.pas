@@ -717,7 +717,7 @@ begin
 
       { 2. edit the second customer's phone through the grid: double-click, type, Enter }
       NewPhone := '010-9999-' + FormatDateTime('nnss', Now);
-      Click(F.Grid, 22 + 60 + 150 + 20, 30 + 28 * 1 + 14, True);
+      Click(F.Grid, 22 + 60 + 150 + 20, F.Grid.HeaderHeight + F.Grid.DefaultRowHeight * 1 + F.Grid.DefaultRowHeight div 2, True);
       T.Check(F.Grid.EditorMode, 'double-click starts editing', $'row={F.Grid.Row} col={F.Grid.Col}');
       for I := 1 to 20 do PressKey(F, VK_BACK);
       TypeText(F, NewPhone);

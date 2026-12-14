@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 WORK = sys.argv[1]
 LIMIT = int(sys.argv[2]) if len(sys.argv) > 2 else 58000
-BIN = r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64'
+BIN = os.path.join(os.environ.get('LUMI_TOOLCHAIN') or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'MoonCompiler', 'toolchain'), 'bin', 'x86_64-win64')
 ppus = {f[:-4].lower(): os.path.join(WORK, f) for f in os.listdir(WORK) if f.lower().endswith('.ppu')}
 
 

@@ -3587,7 +3587,12 @@ begin
     ServerSrc := ExpandFileName(ProjectDir + ServerSrc);
     Say('  compile test server ' + ExtractFileName(ServerSrc));
     { built against the platform library like the application (Net.* is in rtl.fpl) }
-    if not Compile(ServerSrc, [], OutDir + 'server\', OutDir + 'server\dcu\', [ExtractFileDir(ServerSrc)], True) then
+    { the application's "uses" (and its resources' unit) are not the server's: it is a program of its own }
+    var ApplicationUses := ProjectUses;
+    ProjectUses := nil;
+    var ServerBuilt := Compile(ServerSrc, [], OutDir + 'server\', OutDir + 'server\dcu\', [ExtractFileDir(ServerSrc)], True);
+    ProjectUses := ApplicationUses;
+    if not ServerBuilt then
       Exit(False);
     ServerExe := OutDir + 'server\' + ChangeFileExt(ExtractFileName(ServerSrc), '.exe');
   end;
@@ -4126,7 +4131,7 @@ begin
       end
       else if Method = 'initialize' then
         Write(Output, '{"jsonrpc":"2.0","id":' + Id + ',"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},' +
-          '"serverInfo":{"name":"lumi","version":"0.1.0"}}}' + #10)
+          '"serverInfo":{"name":"lumi","version":"0.3.0"}}}' + #10)
       else if Method = 'ping' then
         Write(Output, '{"jsonrpc":"2.0","id":' + Id + ',"result":{}}' + #10)
       else if Method = 'tools/list' then
@@ -4312,7 +4317,8 @@ begin
   ProjectDir := IncludeTrailingPathDelimiter(ExpandFileName(ProjectDir));
   PlatformDir := IncludeTrailingPathDelimiter(ExpandFileName(ExtractFileDir(ParamStr(0)) + '\..'));
   ToolchainDir := GetEnvironmentVariable('LUMI_TOOLCHAIN');
-  if ToolchainDir = '' then ToolchainDir := 'E:\ide\MoonCompiler\toolchain';
+  { else the MoonCompiler checkout beside the platform's folder }
+  if ToolchainDir = '' then ToolchainDir := ExpandFileName(PlatformDir + '..\MoonCompiler\toolchain');
   LibDir := PlatformDir + 'lib\win64\';
   RedistDir := PlatformDir + 'redist\win64\';
   RuntimeDir := PlatformDir + 'bin\';

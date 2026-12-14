@@ -192,7 +192,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.UITypes, System.Math, System.RegularExpressions, Win32.System.Threading, Vcl.Events, Vcl.Memo, Vcl.Edit, Vcl.Samples.Spin, Vcl.Labels, Vcl.CheckControls, System.Lang,
-  Vcl.InputDialog, Vcl.Buttons, IdeShell, IdeStrings, IdeMenus;
+  Vcl.InputDialog, Vcl.Buttons, IdeShell, IdeStrings, IdeMenus, IdeToolPaths;
 {$ENDREGION}
 
 { the placeholder child: a node that has members shows its expander before they are read }
@@ -369,9 +369,7 @@ begin
   if Shell.Options.EventClearOnRun and Assigned(EventLog) then
     EventLog.Items.Clear;
   ApplyDebuggerEnvironment;
-  var Lumi := GetEnvironmentVariable('LUMI');
-  if Lumi = '' then
-    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Lumi := LumiExePath;
   FreeAndNil(Debugger);
   var Options := TProcOptions.Create;
   Options.TimeoutMs := 0;

@@ -817,6 +817,9 @@ var
   { the first top-level form window: Queue's window when the application has no main form (a form
     made with CreateNew, not Application.CreateForm - an IDE shell) }
   GFirstFormWindow: HWND;
+  { calls queued before any form window exists (a form file is being read: its properties already change data
+    sources): they run once the first window is made }
+  GQueuedBeforeWindow: TList<TQueuedProc>;
 
 procedure Queue(const AProc: TProc);
 var
@@ -829,10 +832,41 @@ begin
     Target := Application.MainForm.Handle;
   if Target = 0 then
     Target := GFirstFormWindow;
-  if (Target = 0) or not PostMessageW(Target, WM_UI_CALL, 0, LPARAM(Q)) then
+  if Target = 0 then
+  begin
+    UILock;
+    try
+      if GQueuedBeforeWindow = nil then
+        GQueuedBeforeWindow := TList<TQueuedProc>.Create;
+      GQueuedBeforeWindow.Add(Q);
+    finally
+      UIUnlock;
+    end;
+    Exit;
+  end;
+  if not PostMessageW(Target, WM_UI_CALL, 0, LPARAM(Q)) then
   begin
     Q.Free;
-    raise Exception.Create('Queue: no main form window to run on');
+    raise Exception.Create('Queue: the form window does not take the call');
+  end;
+end;
+
+{ the first window exists: what was queued before it is posted to it, in order }
+procedure FlushQueuedBeforeWindow(AWindow: HWND);
+begin
+  UILock;
+  try
+    if GQueuedBeforeWindow = nil then
+      Exit;
+    for var I := 0 to GQueuedBeforeWindow.Count - 1 do
+    begin
+      var Q := GQueuedBeforeWindow[I];
+      if not PostMessageW(AWindow, WM_UI_CALL, 0, LPARAM(Q)) then
+        Q.Free;
+    end;
+    FreeAndNil(GQueuedBeforeWindow);
+  finally
+    UIUnlock;
   end;
 end;
 
@@ -975,7 +1009,10 @@ begin
   if FHandle = 0 then
     RaiseLastOSError;
   if (FParentWindow = 0) and (GFirstFormWindow = 0) then
+  begin
     GFirstFormWindow := FHandle;
+    FlushQueuedBeforeWindow(FHandle);
+  end;
   FDpi := GetDpiForWindow(FHandle);
   if FDpi = 0 then FDpi := 96;
   S := Scale;

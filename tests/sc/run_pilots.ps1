@@ -4,14 +4,14 @@ param([string[]]$Only, [switch]$KeepOutput)
 # (one color) also fails - a pilot can pass its own checks while nothing is drawn. One line per
 # program and a summary; exit code 1 when any fails.
 $Root = Split-Path (Split-Path $PSScriptRoot)
-$shellDll = 'E:\SmartWorks\LIB\dll\lumishell.dll'
+$shellDll = Join-Path $Root 'third_party\win64\lumishell.dll'
 Add-Type -AssemblyName System.Drawing
 Add-Type -Namespace PilotImports -Name Native -MemberDefinition @"
 [DllImport("kernel32", CharSet=CharSet.Unicode)] public static extern IntPtr LoadLibraryExW(string name, IntPtr file, uint flags);
 [DllImport("kernel32", CharSet=CharSet.Ansi)] public static extern IntPtr GetProcAddress(IntPtr module, string name);
 [DllImport("kernel32", CharSet=CharSet.Unicode)] public static extern bool SetDllDirectoryW(string path);
 "@
-$toolchain = if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { 'E:\ide\MoonCompiler\toolchain' }
+$toolchain = if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { Join-Path (Split-Path $Root) 'MoonCompiler\toolchain' }
 $objdump = (Get-ChildItem (Join-Path $toolchain 'bin') -Recurse -Filter '*objdump*.exe' | Select-Object -First 1).FullName
 # the imports of an executable that do not resolve on this machine (DLL!function)
 # a module the program loads: beside it, else in bin (this process searches neither: .NET sets the default

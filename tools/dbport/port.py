@@ -1,4 +1,4 @@
-r"""SC's database units (E:\SmartWorks\Component\db\src) into the platform as source\data\Data.Sql.* (2026-12-10:
+r"""SC's database units (SC_SOURCE\Component\db\src) into the platform as source\data\Data.Sql.* (2026-12-10:
 "SC의 데이터베이스 지원 컴포넌트 이식 - TDatabase TQuery TTable"). The core only: the provider and connection
 layer, the dialects, the drivers (SQLite, PostgreSQL, MySQL, Oracle, SQL Server over ODBC, ODBC), the memory
 dataset and the components. The tools (ERD, query builder, REST, import/export ...) stay for later.
@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'source'
-SC = Path(r'E:\SmartWorks\Component')
+SC = Path(os.environ.get('SC_SOURCE', 'SmartWorks')) / 'Component'   # SC_SOURCE: SC's checkout
 SC_DB = SC / 'db' / 'src'
 OUT = SOURCE / 'data'
 

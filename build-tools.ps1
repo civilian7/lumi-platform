@@ -5,7 +5,7 @@
 #   .\build-tools.ps1 [-Toolchain <MoonCompiler toolchain dir>]
 
 param(
-  [string]$Toolchain = $(if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { 'E:\ide\MoonCompiler\toolchain' })
+  [string]$Toolchain = $(if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { Join-Path (Split-Path $PSScriptRoot) 'MoonCompiler\toolchain' })
 )
 
 $ErrorActionPreference = 'Stop'

@@ -5,7 +5,7 @@
   lumiStudio [folder]       the IDE on the folder (else the last session's)
   lumiStudio <bitmap>.bmp   its self-check (IdeSelfTest): unattended, each check written to <bitmap>.txt, the
                             window painted into the bitmap, exit code 1 when a check failed
-  LUMI names lumi.exe (default: E:\ide\platform\bin\lumi.exe). }
+  LUMI names lumi.exe (default: the one beside lumiStudio.exe). }
 {$APPTYPE GUI}
 
 { the icon (MAINICON): build-studio.ps1 makes lumiStudio.res from lumiStudio.rc }

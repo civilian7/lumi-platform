@@ -729,9 +729,11 @@ begin
     Exit;
   GroupProjects := Kept;
   SaveGroup;
-  { the active one gone: the first left becomes it }
+  { the active one gone: the first left becomes it, none left: no project open (the empty group stays) }
   if SameText(ExcludeTrailingPathDelimiter(AFolder), Shell.FFolder) and (Length(GroupProjects) > 0) then
     Shell.OpenFolder(GroupProjects[0])
+  else if SameText(ExcludeTrailingPathDelimiter(AFolder), Shell.FFolder) then
+    Shell.CloseProject
   else
     Shell.FillProjectTree;
 end;
@@ -1713,7 +1715,7 @@ begin
         ApplyBuildReport(Report);
       BuildCancelled := Watch.Cancelled;
       if Watch.Cancelled then
-        Shell.Log(SRes(@SBuildCancelled))
+        Shell.Log(SRes(@SBuildCancelled), okWarning)
       else if not Shell.LastBuildOk then
         { the caret to the first error, as Delphi does }
         for var Index := 0 to High(Shell.MessageArea.ErrorRows) do
@@ -1778,7 +1780,7 @@ begin
   var Start := Pos('{', Report);
   if Start = 0 then
   begin
-    Shell.Log(SRes(@SLogBuildUnreadable, [Trim(Report)]));
+    Shell.Log(SRes(@SLogBuildUnreadable, [Trim(Report)]), okError);
     Exit;
   end;
   var Root := TJsonObject.Parse(Copy(Report, Start, MaxInt)) as TJsonObject;
@@ -1805,7 +1807,10 @@ begin
   finally
     Root.Free;
   end;
-  Shell.Log(if Shell.LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(Shell.FDiagnostics)]));
+  if Shell.LastBuildOk then
+    Shell.Log(SRes(@SLogBuildOk))
+  else
+    Shell.Log(SRes(@SLogBuildFailed, [Length(Shell.FDiagnostics)]), okError);
   Shell.Notify(if Shell.LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(Shell.FDiagnostics)]));
   Shell.Diagnostics.MarkDiagnostics(Shell.FDiagnostics);
   Shell.MessageArea.RefillErrors;
@@ -1874,7 +1879,16 @@ begin
     Shell.Log(SRes(@SProjectNothingToClean, [Target]));
     Exit;
   end;
-  TDirectory.Delete(Target, True);
+  try
+    TDirectory.Delete(Target, True);
+  except
+    on E: Exception do
+    begin
+      { a program still running or a locked file: said, not raised out of the menu }
+      Shell.Log(SRes(@SProjectCleanFailed, [Target, E.Message]));
+      Exit;
+    end;
+  end;
   Shell.Log(SRes(@SProjectCleaned, [Target]));
 end;
 

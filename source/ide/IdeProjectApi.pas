@@ -324,7 +324,7 @@ begin
         raise Exception.Create('the project is not in a git repository: an archive takes the files git tracks');
       var Files: TArray<string> := nil;
       for var Line in Listed.Replace(#13, '').Split([#10]) do
-        if (Line <> '') and FileExists(TPath.Combine(Folder, Line.Replace('/', ''))) then
+        if (Line <> '') and FileExists(TPath.Combine(Folder, Line.Replace('/', '\'))) then
           Files := Files + [Line];
       if Files = nil then
         raise Exception.Create('git tracks no file here');

@@ -35,6 +35,11 @@ PACKAGES = [
         ('Data Access', [('Data.Sql.Components', 'TTable', 'Table'), ('Data.Sql.Components', 'TQuery', 'Query'),
                          ('Data.Sql.Components', 'TDatabase', 'Database')]),
     ]),
+    # a backend over HTTP: the connection and the data set (next to the database ones on Data Access)
+    ('dbrest', 'source/data/dbrest.fpk', 'Data.RestReg', [
+        ('Data Access', [('Data.Rest.DataSet', 'TRestDataSet', 'RestDataSet'),
+                         ('Data.Rest.Connection', 'TRestConnection', 'RestConnection')]),
+    ]),
     ('vclctrls', 'source/vcl/vclctrls.fpk', 'Vcl.ControlsReg', [
         ('Standard', [('Vcl.Bar', 'TMenuBar', 'MenuBar'), ('Vcl.Bar', 'TPopupMenu', 'PopupMenu'),
                       ('Vcl.Edit', 'TEdit', 'Edit'), ('Vcl.Memo', 'TMemo', 'Memo'), ('Vcl.Buttons', 'TButton', 'Button'),
@@ -53,7 +58,7 @@ PACKAGES = [
                    ('Vcl.UpDown', 'TUpDown', 'UpDown'), ('Vcl.DateTimePicker', 'TDateTimePicker', 'DateTimePicker'),
                    ('Vcl.MonthCalendar', 'TMonthCalendar', 'MonthCalendar'), ('Vcl.TreeView', 'TTreeView', 'TreeView'),
                    ('Vcl.ListView', 'TListView', 'ListView'), ('Vcl.StatusBar', 'TStatusBar', 'StatusBar'),
-                   ('Vcl.Bar', 'TToolBar', 'ToolBar')]),
+                   ('Vcl.Bar', 'TToolBar', 'ToolBar'), ('Vcl.ToolButton', 'TToolButton', 'ToolButton')]),
         ('Windows 10', [('Vcl.WinXCtrls', 'TSwitch', 'Switch'), ('Vcl.WinXCtrls', 'TSearchBox', 'SearchBox')]),
         ('Dialogs', [('Vcl.PrintDialog', 'TPrintDialog', 'PrintDialog'), ('Vcl.TaskDialog', 'TTaskDialog', 'TaskDialog')]),
     ]),
@@ -114,6 +119,7 @@ PACKAGES = [
     ('vclx', 'source/vcl/vclx.fpk', 'Vcl.ExtraReg', [
         ('Additional', [('Vcl.Tabs', 'TTabSet', 'TabControl'), ('Vcl.TableSizePicker', 'TTableSizePicker', 'Grid'), ('Vcl.Inspector', 'TObjectInspector', 'ValueListEditor')]),
         ('Windows 10', [('Vcl.NavView', 'TNavView', 'TreeView')]),
+        ('ActiveX', [('Vcl.OleControl', 'TOleControl', 'Panel')]),
         ('Docking', [('Vcl.Dock.Host', 'TDockHost', 'Panel'), ('Vcl.Dock.Panel', 'TDockPanel', 'Panel'),
                      ('Vcl.BarContainer', 'TBarContainer', 'ToolBar'), ('Vcl.Workbench', 'TWorkbench', 'Panel')]),
         ('Samples', [('Vcl.Shell.ShellCtrls', 'TShellTreeView', 'TreeView'), ('Vcl.Shell.ShellCtrls', 'TShellListView', 'ListView'),
@@ -128,7 +134,7 @@ TRadioGroup TPanel TActionList
 TSpeedButton TMaskEdit TImage TShape TBevel TScrollBox TSplitter TFlowPanel TGridPanel TValueListEditor TLinkLabel
 TSpinEdit TPaintBox TGrid
 TTabControl TPageControl TSlider TProgressBar TUpDown TDateTimePicker TMonthCalendar TTreeView TListView TStatusBar
-TToolBar TTitleBar
+TToolBar TToolButton TTitleBar
 TTimer
 TSwitch TSearchBox
 TPrintDialog TTaskDialog
@@ -154,6 +160,11 @@ DESCRIPTIONS = {
     'TQuery': ('SQL 로 조회하거나 실행합니다.', 'Runs SQL: a query to open or a statement to execute.'),
     'TTable': ('테이블 하나를 통째로 엽니다. 편집하면 그 테이블에 반영됩니다.',
                'Opens a whole table; edits are written back to it.'),
+    # dbrest
+    'TRestConnection': ('REST 백엔드 하나에 연결합니다. 주소, 로그인 방식(Bearer·API 키·Basic), 공통 헤더를 정합니다.',
+                        'Connects to a REST backend: its address, how to sign in (Bearer, API key, Basic) and the headers every call carries.'),
+    'TRestDataSet': ('REST 백엔드의 경로 하나를 데이터셋으로 엽니다. 추가·수정·삭제는 각 경로로 한 행씩 보냅니다.',
+                     'Opens a path of a REST backend as a dataset; inserts, updates and deletes go to their paths a row at a time.'),
     # vclctrls
     'TMenuBar': ('폼의 주 메뉴 막대입니다.', "The form's main menu bar."),
     'TPopupMenu': ('오른쪽 단추로 여는 문맥 메뉴입니다.', 'A context menu, opened with the right mouse button.'),
@@ -189,6 +200,7 @@ DESCRIPTIONS = {
     'TListView': ('항목을 아이콘, 목록, 자세히 보기로 보여 줍니다.', 'Shows items as icons, a list or report columns.'),
     'TStatusBar': ('창 아래쪽 상태 표시줄입니다.', 'A status bar at the bottom of a window.'),
     'TToolBar': ('단추를 늘어놓는 도구 모음입니다.', 'A tool bar of buttons.'),
+    'TToolButton': ('도구 모음에 올리는 단추입니다. 단추, 체크, 드롭다운, 구분선을 고릅니다.', 'A button for a tool bar: a button, a check, a drop-down, a separator.'),
     'TSwitch': ('켬과 끔을 바꾸는 스위치입니다.', 'A toggle switch: on or off.'),
     'TSearchBox': ('검색어 입력 칸입니다.', 'A search box.'),
     'TPrintDialog': ('인쇄 대화상자입니다.', 'The print dialog.'),
@@ -248,6 +260,7 @@ DESCRIPTIONS = {
     'TTabSet': ('탭 줄입니다. 도구 모음이나 상태 표시줄에도 넣을 수 있습니다.', 'A row of tabs; fits in a tool bar or a status bar too.'),
     'TTableSizePicker': ('격자 위를 지나가며 표의 행과 열 수를 고릅니다.', 'Picks a table size by moving over a grid.'),
     'TObjectInspector': ('객체의 속성을 보여 주고 고칩니다.', "Shows and edits an object's properties."),
+    'TOleControl': ('ActiveX 컨트롤(.ocx)을 폼에 올립니다. ClassId 에 클래스 ID 나 ProgID 를 적습니다.', 'Hosts an ActiveX control (.ocx) on the form. ClassId is the class id or the ProgID.'),
     'TNavView': ('섹션 접기, 배지, 검색을 갖춘 옆 탐색 메뉴입니다.', 'A side navigation menu: folding sections, badges, search.'),
     'TDockHost': ('도킹 패널이 붙는 자리입니다.', 'Where docking panels dock.'),
     'TDockPanel': ('붙였다 뗐다 할 수 있는 도킹 패널입니다.', 'A panel that docks and floats.'),
@@ -295,17 +308,53 @@ EDITORS = {
                  ('Vcl.Std.Design', 'TToolBarEditor', 'Vcl.Bar', 'TToolBar'),
                  ('Vcl.Designer.Editors', 'TPanelsEditor', 'Vcl.StatusBar', 'TStatusBar'),
                  ('Vcl.Designer.Editors', 'TTreeItemsEditor', 'Vcl.TreeView', 'TTreeView'),
-                 ('Vcl.Designer.Editors', 'TListViewEditor', 'Vcl.ListView', 'TListView')],
+                 ('Vcl.Designer.Editors', 'TListViewEditor', 'Vcl.ListView', 'TListView'),
+                 ('Vcl.Designer.Editors', 'TLinesEditor', 'Vcl.Memo', 'TCustomMemo'),
+                 ('Vcl.Designer.Editors', 'TListItemsEditor', 'Vcl.ListBox', 'TCustomListBox'),
+                 ('Vcl.Designer.Editors', 'TListItemsEditor', 'Vcl.ComboBox', 'TCustomComboBox'),
+                 ('Vcl.Designer.Editors', 'TListItemsEditor', 'Vcl.ItemGroup', 'TCustomItemGroup'),
+                 ('Vcl.Designer.Editors', 'TListItemsEditor', 'Vcl.CheckControls', 'TRadioButtonGroup'),
+                 ('Vcl.Designer.Editors', 'TListItemsEditor', 'Vcl.ValEdit', 'TValueListEditor'),
+                 ('Vcl.Designer.Editors', 'TTabsEditor', 'Vcl.TabControl', 'TCustomTabControl'),
+                 ('Vcl.Designer.Editors', 'TMenuItemsEditor', 'Vcl.Bar', 'TMenuBar'),
+                 ('Vcl.Designer.Editors', 'TMenuItemsEditor', 'Vcl.Bar', 'TPopupMenu'),
+                 ('Vcl.Designer.Editors', 'TGridBandsEditor', 'Vcl.GridPanel', 'TCustomGridPanel'),
+                 ('Vcl.Designer.Editors', 'TDialogButtonsEditor', 'Vcl.TaskDialog', 'TCustomTaskDialog')],
     # TDbGrid is a TGrid: it takes the grid's
-    'vclgrid': [('Vcl.Designer.Editors', 'TColumnsEditor', 'Vcl.Grid', 'TGrid')],
-    'vcldb': [('Vcl.Designer.Editors', 'TFieldDefsEditor', 'Vcl.MemTable', 'TMemTable')],
+    'vclgrid': [('Vcl.Grid.Design', 'TGridEditor', 'Vcl.Grid', 'TGrid')],
+    'vcldb': [('Vcl.Db.Design', 'TDataSourceEditor', 'Data.DB', 'TDataSource'),
+             ('Vcl.MemTable.Design', 'TMemTableEditor', 'Vcl.MemTable', 'TMemTable'),
+             ('Vcl.DbGrid.Design', 'TDbGridEditor', 'Vcl.DBGrids', 'TCustomDBGrid')],
     'dbsql': [('Vcl.Sql.Design', 'TQueryPreviewEditor', 'Data.Sql.Components', 'TQuery'),
               ('Vcl.Designer.Editors', 'TDatabaseEditor', 'Data.Sql.Components', 'TDatabase')],
-    'vclchart': [('Vcl.Chart.Design', 'TChartComponentEditor', 'Vcl.Chart', 'TChart')],
+    'dbrest': [('Vcl.Rest.Design', 'TRestDataSetEditor', 'Data.Rest.DataSet', 'TRestDataSet')],
+    'vclchart': [('Vcl.Chart.Design', 'TChartComponentEditor', 'Vcl.Chart', 'TChart'),
+                 ('Vcl.Designer.Editors', 'TMarkersEditor', 'Vcl.MapView', 'TMapView')],
+    'vclx': [('Vcl.Designer.Editors', 'TListItemsEditor', 'Vcl.Tabs', 'TTabSet'),
+             ('Vcl.Designer.Editors', 'TNavItemsEditor', 'Vcl.NavView', 'TNavView'),
+             ('Vcl.OleControl.Design', 'TOleControlEditor', 'Vcl.OleControl', 'TOleControl')],
+}
+
+# properties and events a class does not need in the Object Inspector (RegisterPropertyHidden): the ancestors publish
+# them, the form file still reads and writes them. {package: [(unit, class, [names])]}
+HIDDEN = {
+    'vclctrls': [('Vcl.ToolButton', 'TToolButton',
+                  ['OnDblClick', 'OnMouseDown', 'OnMouseUp', 'OnMouseMove', 'OnMouseEnter', 'OnMouseLeave',
+                   'OnMouseWheel', 'OnKeyDown', 'OnKeyUp', 'OnKeyPress', 'OnEnter', 'OnExit', 'OnResize',
+                   'OnContextPopup', 'OnDragDrop', 'OnDragOver', 'OnEndDrag', 'OnStartDrag'])],
+}
+
+# a package's property editors (Delphi's RegisterPropertyEditor), for string properties by class and name:
+# {package: [(design unit, editor class, unit, class, property)]}
+PROPERTY_EDITORS = {
+    'dbsql': [('Vcl.Sql.Design', 'TStatementIdEditor', 'Data.Sql.Components', 'TMapper', 'StatementId')],
 }
 
 # what a design package's own editors need beside their component's runtime package
-EDITOR_REQUIRES = {'dbsql': ['vclctrls', 'vclgrid']}
+# Vcl.Db.Design (the screen wizard and field list verbs of every data set) is dclvcldb's
+EDITOR_REQUIRES = {'vcldb': ['dclvclgrid'],
+                   'dbrest': ['vclx', 'vcldb', 'dclvcldb'],
+                   'dbsql': ['vclctrls', 'vclgrid', 'vcleditorsql', 'vclx', 'vcldb', 'dclvcldb']}
 
 # classes a form file names that are not on the palette (Delphi's RegisterClasses): made by another component's editor
 CLASSES = {'vclctrls': [('Vcl.PageControl', 'TPageTabSheet')]}
@@ -340,8 +389,14 @@ for package, dpk, unit, pages in PACKAGES:
              'interface', '', 'procedure Register;', '', 'implementation', '',
              "{$REGION 'uses'}", 'uses', '  System.Classes,', '  System.Lang,', '  Vcl.FormFile,', '  Vcl.FormFile.Design,']
     editors = EDITORS.get(package, [])
+    hidden = HIDDEN.get(package, [])
+    property_editors = PROPERTY_EDITORS.get(package, [])
+    if property_editors:
+        units = list(dict.fromkeys(['System.TypInfo', 'Vcl.Inspector.Editors'] + units + [e[0] for e in property_editors] + [e[2] for e in property_editors]))
     if editors:
         units = list(dict.fromkeys(['Vcl.Designer'] + units + [e[0] for e in editors] + [e[2] for e in editors]))
+    if hidden:
+        units = list(dict.fromkeys(['System.Inspector.Attributes'] + units + [h[0] for h in hidden]))
     lines += [f'  {u}' + (';' if i == len(units) - 1 else ',') for i, u in enumerate(units)]
     lines += ['{$ENDREGION}', '']
     # the descriptions: Korean compiled in, the language files (data\lang) by key Unit.Name
@@ -367,6 +422,13 @@ for package, dpk, unit, pages in PACKAGES:
     if editors:
         lines.append('')
         lines += [f'  RegisterComponentEditor({u}.{cls}, {du}.{ed});' for du, ed, u, cls in editors]
+    if property_editors:
+        lines.append('')
+        lines += [f"  RegisterPropertyEditor(TypeInfo(string), {u}.{cls}, '{prop}', {du}.{ed});" for du, ed, u, cls, prop in property_editors]
+    if hidden:
+        lines.append('')
+        for u, cls, names in hidden:
+            lines += [f"  RegisterPropertyHidden({u}.{cls}, '{n}');" for n in names]
     lines.append('')
     lines += [f'  RegisterComponentDescription({u}.{cls}, @{description_name(cls)});' for u, cls in classes]
     lines += ['end;', '', 'initialization']
@@ -391,7 +453,7 @@ for package, dpk, unit, pages in PACKAGES:
                  f'{{$R dcl{package}.rc}}', '', 'requires']
     dpk_lines += [f'  {r}' + (';' if i == len(requires) - 1 else ',') for i, r in enumerate(requires)]
     # Vcl.Designer.Editors is designide's: not this package's
-    contained = list(dict.fromkeys([e[0] for e in editors if e[0] != 'Vcl.Designer.Editors'])) + [unit]
+    contained = list(dict.fromkeys([e[0] for e in editors + property_editors if e[0] != 'Vcl.Designer.Editors'])) + [unit]
     dpk_lines += ['', 'contains'] + [f'  {u}' + (';' if i == len(contained) - 1 else ',') for i, u in enumerate(contained)]
     dpk_lines += ['', 'end.', '']
     write(VCL / f'dcl{package}.fpk', '\n'.join(dpk_lines))

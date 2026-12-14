@@ -29,6 +29,8 @@ type
   end;
 
   TToolBarEditor = class(TDefaultEditor)
+  private
+    procedure ConvertItems(AComponent: TComponent);
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
@@ -41,7 +43,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.SysUtils, System.Lang,
-  Vcl.Bar;
+  Vcl.Bar, Vcl.ToolButton, Vcl.Edit, Vcl.ComboBox, Vcl.Labels;
 {$ENDREGION}
 
 resourcestring
@@ -51,9 +53,16 @@ resourcestring
   SVerbDeletePage = '페이지 삭제';
   SVerbNewButton = '새 단추';
   SVerbNewSeparator = '새 구분선';
+  SVerbNewCheck = '새 체크 단추';
+  SVerbNewDropDown = '새 드롭다운 단추';
+  SVerbNewGap = '새 간격';
+  SVerbNewEdit = '새 입력 칸';
+  SVerbNewCombo = '새 콤보 상자';
+  SVerbNewLabel = '새 레이블';
+  SVerbConvertItems = '항목을 단추 컨트롤로 바꾸기';
 
 var
-  Verbs: array[0..5] of TResStringItem;
+  Verbs: array[0..12] of TResStringItem;
 
 function TPageControlEditor.Pages: TPageControl;
 begin
@@ -139,32 +148,130 @@ begin
     Designer.Select(Control);
 end;
 
+const
+  { the tool bar's verbs, in menu order: what each makes (a TToolButton of a kind, or another control) }
+  CToolVerbCount = 9;
+
 function TToolBarEditor.GetVerbCount: Integer;
 begin
-  Result := 2;
+  Result := CToolVerbCount;
 end;
 
 function TToolBarEditor.GetVerb(AIndex: Integer): string;
 begin
-  Result := if AIndex = 0 then SRes(@SVerbNewButton) else SRes(@SVerbNewSeparator);
+  case AIndex of
+    0: Result := SRes(@SVerbNewButton);
+    1: Result := SRes(@SVerbNewCheck);
+    2: Result := SRes(@SVerbNewDropDown);
+    3: Result := SRes(@SVerbNewSeparator);
+    4: Result := SRes(@SVerbNewGap);
+    5: Result := SRes(@SVerbNewEdit);
+    6: Result := SRes(@SVerbNewCombo);
+    7: Result := SRes(@SVerbNewLabel);
+  else
+    Result := SRes(@SVerbConvertItems);
+  end;
 end;
 
 function TToolBarEditor.GetVerbIcon(AIndex: Integer): string;
 begin
-  Result := if AIndex = 0 then 'add' else 'border-left';
+  case AIndex of
+    0: Result := 'add';
+    1: Result := 'check';
+    2: Result := 'chevron-down';
+    3: Result := 'border-left';
+    5: Result := 'edit';
+  else
+    Result := '';
+  end;
+end;
+
+{ The buttons a bar keeps as its Items (the old way: not controls, so not picked, dragged or named by the designer)
+  become TToolButton controls, in their order, with what they showed and did. Items that hold more (a command, an
+  action, sub-items, a text or a host) stay. }
+procedure TToolBarEditor.ConvertItems(AComponent: TComponent);
+begin
+  var ABar := TToolBar(AComponent);
+  var Plain: TArray<TToolItem> := [];
+  for var I := 0 to ABar.Items.Count - 1 do
+  begin
+    var Item := ABar.Items[I];
+    if (Item.ItemType in [tisButton, tisToggle, tisDropdown, tisSeparator, tisSpacer]) and (Item.Control = nil) and
+      not Item.IsTransientItem and (Item.CommandName = '') and (Item.Action = nil) and (Item.SubItems.Count = 0) then
+      Plain := Plain + [Item];
+  end;
+  var Left := 0;
+  for var Item in Plain do
+  begin
+    var Button := TToolButton(Designer.AddControl(TToolButton, ABar, Left, 0));
+    case Item.ItemType of
+      tisToggle: Button.Kind := tbkCheck;
+      tisDropdown: Button.Kind := tbkDropDown;
+      tisSeparator: Button.Kind := tbkDivider;
+      tisSpacer: Button.Kind := tbkSeparator;
+    end;
+    Button.Caption := Item.Caption;
+    Button.IconName := Item.IconName;
+    Button.Hint := Item.Hint;
+    Button.Enabled := Item.Enabled;
+    Button.Visible := Item.Visible;
+    Button.OnClick := Item.OnClick;
+    if Item.Width > 0 then
+    begin
+      Button.AutoFit := False;
+      Button.Width := Item.Width;
+    end;
+    Inc(Left, 1000);
+  end;
+  for var I := ABar.Items.Count - 1 downto 0 do
+  begin
+    var Doomed := False;
+    for var Item in Plain do
+      if ABar.Items[I] = Item then
+        Doomed := True;
+    if Doomed then
+      ABar.Items.Delete(I);
+  end;
+  Designer.Modified;
 end;
 
 procedure TToolBarEditor.ExecuteVerb(AIndex: Integer);
 begin
+  { a control of the form like any other (named, selectable, with events): the bar takes it in, at its end }
   var Bar := TToolBar(Component);
-  if AIndex = 0 then
+  if AIndex = 8 then
   begin
-    var Item := TToolItem(Bar.Items.Add);
-    Item.Caption := 'Button' + IntToStr(Bar.Items.Count);
-  end
+    ConvertItems(Bar);
+    Exit;
+  end;
+  { a bar of old Items takes the new control among them: they become controls first, or the new one could not
+    be put before or after them }
+  ConvertItems(Bar);
+  case AIndex of
+    0..4:
+    begin
+      var Button := TToolButton(Designer.AddControl(TToolButton, Bar, Bar.Width, 0));
+      case AIndex of
+        1: Button.Kind := tbkCheck;
+        2: Button.Kind := tbkDropDown;
+        3:
+        begin
+          Button.Kind := tbkDivider;
+          Button.Caption := '';
+        end;
+        4:
+        begin
+          Button.Kind := tbkSeparator;
+          Button.Caption := '';
+        end;
+      end;
+    end;
+    { a tool bar's input is not a form's: narrower than the 200 a form gets }
+    5: Designer.AddControl(TEdit, Bar, Bar.Width, 0).Width := 120;
+    6: Designer.AddControl(TComboBox, Bar, Bar.Width, 0).Width := 120;
   else
-    Bar.AddSeparator;
-  Designer.Modified;
+    Designer.AddControl(TLabel, Bar, Bar.Width, 0);
+  end;
 end;
 
 initialization
@@ -174,6 +281,13 @@ initialization
   Verbs[3].Res := @SVerbDeletePage; Verbs[3].Name := 'SVerbDeletePage';
   Verbs[4].Res := @SVerbNewButton; Verbs[4].Name := 'SVerbNewButton';
   Verbs[5].Res := @SVerbNewSeparator; Verbs[5].Name := 'SVerbNewSeparator';
+  Verbs[6].Res := @SVerbNewCheck; Verbs[6].Name := 'SVerbNewCheck';
+  Verbs[7].Res := @SVerbNewDropDown; Verbs[7].Name := 'SVerbNewDropDown';
+  Verbs[8].Res := @SVerbNewGap; Verbs[8].Name := 'SVerbNewGap';
+  Verbs[9].Res := @SVerbNewEdit; Verbs[9].Name := 'SVerbNewEdit';
+  Verbs[10].Res := @SVerbNewCombo; Verbs[10].Name := 'SVerbNewCombo';
+  Verbs[11].Res := @SVerbNewLabel; Verbs[11].Name := 'SVerbNewLabel';
+  Verbs[12].Res := @SVerbConvertItems; Verbs[12].Name := 'SVerbConvertItems';
   SCRegisterResStrings('Vcl.Std.Design', Verbs);
 
 finalization

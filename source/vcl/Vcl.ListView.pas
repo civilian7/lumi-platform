@@ -259,8 +259,7 @@ type
   ///   D2D 기반 범용 리스트 컨트롤. ViewStyle로 Report/LargeIcon/SmallIcon/List 모드를
   ///   전환합니다. 아이콘은 ItemIconBitmap 오버라이드로 제공합니다.
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TListView = class(TScrollControl, IAccessibleControl, IAccessibleSelectionState,
+  TCustomListView = class(TScrollControl, IAccessibleControl, IAccessibleSelectionState,
     IPrintable, IEditTarget, IExportTarget)
   private
     { 96DPI 기준 논리 크기 상수 }
@@ -777,6 +776,10 @@ type
     property OnItemMoved: TListItemEvent read FOnItemMoved write FOnItemMoved;
   end;
 
+  [ComponentPlatforms(pfidWindows)]
+  TListView = class(TCustomListView)
+  end;
+
 implementation
 
 {$REGION 'uses'}
@@ -861,9 +864,9 @@ begin
   inherited;
 
   { 같은 유닛 내이므로 private 멤버 UpdateLayout 에 직접 접근 가능 }
-  if GetOwner is TListView then
+  if GetOwner is TCustomListView then
   begin
-    TListView(GetOwner).UpdateLayout;
+    TCustomListView(GetOwner).UpdateLayout;
   end;
 end;
 
@@ -1004,9 +1007,9 @@ begin
   { 주의: 항목을 지우는 컨트롤 API 가 따로 없어 Items.Delete·Item.Free·Items.Clear 가 유일한 길이다. 그 변경을
     리스트뷰가 모르면 표시 행 목록이 옛 항목 번호를 든 채 남아, 그룹 표시 중에는 그릴 때마다 범위를 벗어난다.
     AItem 이 nil 이면 개수·순서가 바뀐 것이고, 아니면 그 항목의 속성만 바뀐 것이다. }
-  if Owner is TListView then
+  if Owner is TCustomListView then
   begin
-    TListView(Owner).ItemsChanged(AItem = nil);
+    TCustomListView(Owner).ItemsChanged(AItem = nil);
   end;
 end;
 
@@ -1057,17 +1060,17 @@ end;
 
 {$REGION 'TListView'}
 
-function TListView.IsItemsStored: Boolean;
+function TCustomListView.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-function TListView.IsColumnsStored: Boolean;
+function TCustomListView.IsColumnsStored: Boolean;
 begin
   Result := Columns.Count > 0;
 end;
 
-constructor TListView.Create(AOwner: TComponent);
+constructor TCustomListView.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1093,7 +1096,7 @@ begin
   Height := 200;
 end;
 
-destructor TListView.Destroy;
+destructor TCustomListView.Destroy;
 begin
   FreeAndNil(FImagesLink);
   FreeAndNil(FItems);
@@ -1101,7 +1104,7 @@ begin
   inherited;
 end;
 
-procedure TListView.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TCustomListView.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1112,7 +1115,7 @@ begin
   end;
 end;
 
-function TListView.AddItem(const ACaption: string): TListItem;
+function TCustomListView.AddItem(const ACaption: string): TListItem;
 begin
   Result := nil;
 
@@ -1130,12 +1133,12 @@ begin
   end;
 end;
 
-procedure TListView.BeginUpdate;
+procedure TCustomListView.BeginUpdate;
 begin
   Inc(FUpdateCount);
 end;
 
-procedure TListView.EndUpdate;
+procedure TCustomListView.EndUpdate;
 begin
   if FUpdateCount > 0 then
   begin
@@ -1148,7 +1151,7 @@ begin
   end;
 end;
 
-procedure TListView.ClearItems;
+procedure TCustomListView.ClearItems;
 begin
   if csDestroying in ComponentState then
   begin
@@ -1163,13 +1166,13 @@ begin
   UpdateLayout;
 end;
 
-procedure TListView.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TCustomListView.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
   UpdateLayout;
 end;
 
-procedure TListView.CMMouseLeave(var AMsg: TMessage);
+procedure TCustomListView.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1181,7 +1184,7 @@ begin
   end;
 end;
 
-function TListView.ColAtX(AX: Integer): Integer;
+function TCustomListView.ColAtX(AX: Integer): Integer;
 begin
   Result := -1;
   { 주의: 행 번호 칸은 컬럼이 아니다 — 그 폭을 빼야 컬럼 좌표와 맞는다. }
@@ -1204,7 +1207,7 @@ end;
 
 // 헤더에서 AX(클라이언트 좌표) 근처에 '오른쪽 경계'가 있는 컬럼 인덱스를 반환(없으면 -1).
 // 컬럼 너비 드래그 리사이즈의 히트테스트에 사용한다.
-function TListView.HeaderDividerAtX(AX: Integer): Integer;
+function TCustomListView.HeaderDividerAtX(AX: Integer): Integer;
 begin
   Result := -1;
   var LGrip := MulDiv(RESIZE_GRIP_LOGICAL, CurrentPPI, 96);
@@ -1222,7 +1225,7 @@ begin
   end;
 end;
 
-procedure TListView.DblClick;
+procedure TCustomListView.DblClick;
 begin
   inherited;
 
@@ -1237,7 +1240,7 @@ begin
   end;
 end;
 
-procedure TListView.EnsureVisible(AIndex: Integer);
+procedure TCustomListView.EnsureVisible(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= FItems.Count) then
   begin
@@ -1320,7 +1323,7 @@ begin
   end;
 end;
 
-function TListView.GetCellColCount: Integer;
+function TCustomListView.GetCellColCount: Integer;
 begin
   Result := 1;
 
@@ -1351,7 +1354,7 @@ begin
   end;
 end;
 
-function TListView.GetCellHeight: Integer;
+function TCustomListView.GetCellHeight: Integer;
 begin
   case FViewStyle of
     lvsLargeIcon:
@@ -1365,7 +1368,7 @@ begin
   end;
 end;
 
-function TListView.GetCellRowsPerCol: Integer;
+function TCustomListView.GetCellRowsPerCol: Integer;
 begin
   Result := 1;
 
@@ -1385,7 +1388,7 @@ begin
   end;
 end;
 
-function TListView.GetCellWidth: Integer;
+function TCustomListView.GetCellWidth: Integer;
 begin
   case FViewStyle of
     lvsLargeIcon:
@@ -1404,13 +1407,13 @@ begin
   end;
 end;
 
-function TListView.GetCount: Integer;
+function TCustomListView.GetCount: Integer;
 begin
   Result := FItems.Count;
 end;
 
 { 체크박스 칸 폭(체크박스 + 오른쪽 여백). ShowCheckBoxes 가 꺼져 있으면 0. }
-function TListView.CheckBoxWidth: Integer;
+function TCustomListView.CheckBoxWidth: Integer;
 begin
   if not FShowCheckBoxes then
   begin
@@ -1421,7 +1424,7 @@ begin
 end;
 
 { 지정 행의 체크박스 사각(클라이언트 좌표). ShowCheckBoxes 가 꺼져 있으면 빈 사각. }
-function TListView.CheckBoxRect(AIndex: Integer): TRect;
+function TCustomListView.CheckBoxRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -1445,7 +1448,7 @@ begin
 end;
 
 { 헤더의 전체선택 체크박스 사각. }
-function TListView.HeaderCheckRect: TRect;
+function TCustomListView.HeaderCheckRect: TRect;
 begin
   Result := TRect.Empty;
 
@@ -1462,22 +1465,22 @@ begin
   Result := Rect(LX, (LHeaderH - LSize) div 2, LX + LSize, (LHeaderH + LSize) div 2);
 end;
 
-function TListView.AllChecked: Boolean;
+function TCustomListView.AllChecked: Boolean;
 begin
   Result := (FItems.Count > 0) and (FItems.FCheckedCount = FItems.Count);
 end;
 
-function TListView.AnyChecked: Boolean;
+function TCustomListView.AnyChecked: Boolean;
 begin
   Result := FItems.FCheckedCount > 0;
 end;
 
-function TListView.CheckedCount: Integer;
+function TCustomListView.CheckedCount: Integer;
 begin
   Result := FItems.FCheckedCount;
 end;
 
-procedure TListView.CheckAll(AChecked: Boolean);
+procedure TCustomListView.CheckAll(AChecked: Boolean);
 begin
   for var I := 0 to FItems.Count - 1 do
   begin
@@ -1487,7 +1490,7 @@ begin
   Invalidate;
 end;
 
-procedure TListView.SetMultiSelect(AValue: Boolean);
+procedure TCustomListView.SetMultiSelect(AValue: Boolean);
 begin
   if FMultiSelect = AValue then
   begin
@@ -1513,7 +1516,7 @@ begin
   end;
 end;
 
-procedure TListView.SetShowCheckBoxes(AValue: Boolean);
+procedure TCustomListView.SetShowCheckBoxes(AValue: Boolean);
 begin
   if FShowCheckBoxes <> AValue then
   begin
@@ -1523,7 +1526,7 @@ begin
   end;
 end;
 
-procedure TListView.AutoFitColumn(AIndex: Integer);
+procedure TCustomListView.AutoFitColumn(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= FColumns.Count) then
   begin
@@ -1603,7 +1606,7 @@ begin
   FColumns[AIndex].Width := LLogical;
 end;
 
-procedure TListView.AutoFitColumns;
+procedure TCustomListView.AutoFitColumns;
 begin
   for var I := 0 to FColumns.Count - 1 do
   begin
@@ -1611,27 +1614,27 @@ begin
   end;
 end;
 
-function TListView.GetHeaderHeight: Integer;
+function TCustomListView.GetHeaderHeight: Integer;
 begin
   Result := MulDiv(HEADER_HEIGHT_LOGICAL, CurrentPPI, 96);
 end;
 
-function TListView.GetItem(AIndex: Integer): TListItem;
+function TCustomListView.GetItem(AIndex: Integer): TListItem;
 begin
   Result := FItems[AIndex];
 end;
 
-function TListView.GetLargeIconSize: Integer;
+function TCustomListView.GetLargeIconSize: Integer;
 begin
   Result := MulDiv(LARGE_ICON_SIZE_LOGICAL, CurrentPPI, 96);
 end;
 
-function TListView.GetRowHeight: Integer;
+function TCustomListView.GetRowHeight: Integer;
 begin
   Result := MulDiv(ROW_HEIGHT_LOGICAL, CurrentPPI, 96);
 end;
 
-function TListView.GetTotalColWidth: Integer;
+function TCustomListView.GetTotalColWidth: Integer;
 begin
   Result := 0;
 
@@ -1641,7 +1644,7 @@ begin
   end;
 end;
 
-function TListView.IndexAt(AX, AY: Integer): Integer;
+function TCustomListView.IndexAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -1709,7 +1712,7 @@ begin
   end;
 end;
 
-function TListView.IndexAtY(AY: Integer): Integer;
+function TCustomListView.IndexAtY(AY: Integer): Integer;
 begin
   var LHeaderH := GetHeaderHeight;
 
@@ -1747,12 +1750,12 @@ begin
   Result := RowItemIndex(LRow);
 end;
 
-function TListView.ItemIconBitmap(AIndex: Integer): ID2D1Bitmap;
+function TCustomListView.ItemIconBitmap(AIndex: Integer): ID2D1Bitmap;
 begin
   Result := nil;
 end;
 
-function TListView.ItemIconWidth(AIndex: Integer): Integer;
+function TCustomListView.ItemIconWidth(AIndex: Integer): Integer;
 begin
   Result := 0;
   if (AIndex < 0) or (AIndex >= FItems.Count) then
@@ -1772,7 +1775,7 @@ begin
   Result := MulDiv(ICON_SIZE_LOGICAL + ICON_GAP_LOGICAL, CurrentPPI, 96);
 end;
 
-function TListView.DrawItemIcon(AIndex, AX, AY, ASize: Integer; AColor: TColor): Integer;
+function TCustomListView.DrawItemIcon(AIndex, AX, AY, ASize: Integer; AColor: TColor): Integer;
 begin
   Result := 0;
   if (AIndex < 0) or (AIndex >= FItems.Count) then
@@ -1798,18 +1801,18 @@ begin
   Result := ASize;
 end;
 
-function TListView.GetImages: TImageList;
+function TCustomListView.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TListView.SetImages(AValue: TImageList);
+procedure TCustomListView.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
   Invalidate;
 end;
 
-procedure TListView.SetGridLines(AValue: Boolean);
+procedure TCustomListView.SetGridLines(AValue: Boolean);
 begin
   if FGridLines = AValue then
   begin
@@ -1820,17 +1823,17 @@ begin
   Invalidate;
 end;
 
-function TListView.ArrowKeysMoveSelection: Boolean;
+function TCustomListView.ArrowKeysMoveSelection: Boolean;
 begin
   Result := True;
 end;
 
-function TListView.ScrollRowHeight: Integer;
+function TCustomListView.ScrollRowHeight: Integer;
 begin
   Result := GetRowHeight;
 end;
 
-function TListView.RowNumberGutter: Integer;
+function TCustomListView.RowNumberGutter: Integer;
 begin
   Result := 0;
   if not FShowRowNumbers or (FViewStyle <> lvsReport) then
@@ -1843,7 +1846,7 @@ begin
   Result := MulDiv(10 + LDigits * 8, CurrentPPI, 96);
 end;
 
-procedure TListView.SetShowRowNumbers(AValue: Boolean);
+procedure TCustomListView.SetShowRowNumbers(AValue: Boolean);
 begin
   if FShowRowNumbers = AValue then
   begin
@@ -1854,7 +1857,7 @@ begin
   Invalidate;
 end;
 
-procedure TListView.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TCustomListView.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -2028,7 +2031,7 @@ begin
   AKey := 0;
 end;
 
-procedure TListView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomListView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2180,7 +2183,7 @@ begin
   end;
 end;
 
-procedure TListView.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCustomListView.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2264,7 +2267,7 @@ begin
   end;
 end;
 
-procedure TListView.CancelPointerTracking;
+procedure TCustomListView.CancelPointerTracking;
 begin
   inherited;
 
@@ -2277,7 +2280,7 @@ begin
   end;
 end;
 
-procedure TListView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomListView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2317,7 +2320,7 @@ begin
   end;
 end;
 
-function TListView.CanDragReorder: Boolean;
+function TCustomListView.CanDragReorder: Boolean;
 begin
   { 주의: 그룹으로 묶여 있으면 끌기를 받지 않는다 — 그룹 사이로 끌었을 때 어느 그룹에
     넣으라는 뜻인지 정할 수 없다. FRows 가 비어 있지 않으면 그룹 표시 중이다.
@@ -2329,7 +2332,7 @@ begin
     (Length(FRows) = 0) and (Length(FSortLevels) = 0);
 end;
 
-procedure TListView.MoveItem(AFrom, ATo: Integer);
+procedure TCustomListView.MoveItem(AFrom, ATo: Integer);
 begin
   if (AFrom < 0) or (AFrom >= FItems.Count) or (AFrom = ATo) then
   begin
@@ -2353,7 +2356,7 @@ begin
   Invalidate;
 end;
 
-procedure TListView.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCustomListView.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 콘텐츠 배경 box — 미지정 시 기존 Theme('bg') = 회귀 0. 부분(part) 스타일은 뷰 모드
     분기 밖에서 1회만 해석(핫패스) — line/altrow/item(hover·selected)/header 를 여기서
@@ -2943,13 +2946,13 @@ begin
   DrawBorder;
 end;
 
-procedure TListView.Resize;
+procedure TCustomListView.Resize;
 begin
   inherited;
   UpdateLayout;
 end;
 
-function TListView.ScrollViewportRect: TRect;
+function TCustomListView.ScrollViewportRect: TRect;
 begin
   if FViewStyle = lvsReport then
   begin
@@ -2961,13 +2964,13 @@ begin
   end;
 end;
 
-procedure TListView.SetItems(AValue: TListItems);
+procedure TCustomListView.SetItems(AValue: TListItems);
 begin
   FItems.Assign(AValue);
   UpdateLayout;
 end;
 
-procedure TListView.SetColumns(AValue: TListColumns);
+procedure TCustomListView.SetColumns(AValue: TListColumns);
 begin
   if AValue = FColumns then
   begin
@@ -2978,7 +2981,7 @@ begin
   UpdateLayout;
 end;
 
-function TListView.DeleteSelected: Integer;
+function TCustomListView.DeleteSelected: Integer;
 begin
   Result := 0;
 
@@ -3003,7 +3006,7 @@ begin
   end;
 end;
 
-procedure TListView.ClearSelection;
+procedure TCustomListView.ClearSelection;
 begin
   for var LItem in FItems do
   begin
@@ -3013,7 +3016,7 @@ begin
   Invalidate;
 end;
 
-procedure TListView.ExtendSelectionTo(AIndex: Integer);
+procedure TCustomListView.ExtendSelectionTo(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= FItems.Count) then
   begin
@@ -3091,7 +3094,7 @@ begin
   Result := StringReplace(Result, '"', '&quot;', [rfReplaceAll]);
 end;
 
-function TListView.PreparePrint(const APage: TPrintPageInfo): Integer;
+function TCustomListView.PreparePrint(const APage: TPrintPageInfo): Integer;
 const
   { 인쇄 줄 높이·글자 크기(논리 단위). 화면 DPI 와 무관하게 종이 기준으로 잡는다. }
   PRINT_ROW_H = 18;
@@ -3119,7 +3122,7 @@ begin
   Result := (RowCount + FPrintRowsPerPage - 1) div FPrintRowsPerPage;
 end;
 
-procedure TListView.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
+procedure TCustomListView.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 const
   PRINT_ROW_H = 18;
   PRINT_FONT_PT = 9;
@@ -3200,7 +3203,7 @@ begin
   end;
 end;
 
-function TListView.RowCount: Integer;
+function TCustomListView.RowCount: Integer;
 begin
   if Length(FRows) > 0 then
   begin
@@ -3212,7 +3215,7 @@ begin
   end;
 end;
 
-function TListView.RowItemIndex(ARow: Integer): Integer;
+function TCustomListView.RowItemIndex(ARow: Integer): Integer;
 begin
   if Length(FRows) = 0 then
   begin
@@ -3237,14 +3240,14 @@ begin
   Result := FRows[ARow].ItemIndex;
 end;
 
-function TListView.PreferredHeightFor(ARowCount: Integer): Integer;
+function TCustomListView.PreferredHeightFor(ARowCount: Integer): Integer;
 begin
   { 주의: 테두리 몫까지 더한다 — 안 더하면 마지막 줄의 아래 선이 잘린다. }
   Result := GetHeaderHeight + Max(0, ARowCount) * GetRowHeight +
     (Height - ClientHeight) + 2;
 end;
 
-function TListView.ItemRow(AItemIndex: Integer): Integer;
+function TCustomListView.ItemRow(AItemIndex: Integer): Integer;
 begin
   if Length(FRows) = 0 then
   begin
@@ -3271,7 +3274,7 @@ begin
   Result := -1;
 end;
 
-procedure TListView.RebuildRows;
+procedure TCustomListView.RebuildRows;
 begin
   FRows := nil;
 
@@ -3311,7 +3314,7 @@ begin
   FRows := LRows;
 end;
 
-procedure TListView.SetGroupColumn(AValue: Integer);
+procedure TCustomListView.SetGroupColumn(AValue: Integer);
 begin
   if AValue < -1 then
   begin
@@ -3329,7 +3332,7 @@ begin
   Invalidate;
 end;
 
-function TListView.SaveLayout: string;
+function TCustomListView.SaveLayout: string;
 begin
   var LRoot := TJsonObject.Create;
   try
@@ -3349,7 +3352,7 @@ begin
   end;
 end;
 
-procedure TListView.LoadLayout(const AJson: string);
+procedure TCustomListView.LoadLayout(const AJson: string);
 begin
   if Trim(AJson) = '' then
   begin
@@ -3406,7 +3409,7 @@ begin
   end;
 end;
 
-procedure TListView.ExportToCSV(const AFileName: string; ADelimiter: Char);
+procedure TCustomListView.ExportToCSV(const AFileName: string; ADelimiter: Char);
 var
   LSL: TStringList;
 begin
@@ -3450,7 +3453,7 @@ begin
   end;
 end;
 
-procedure TListView.ExportToHtml(const AFileName: string);
+procedure TCustomListView.ExportToHtml(const AFileName: string);
 var
   LSB: TStringBuilder;
   LSL: TStringList;
@@ -3494,7 +3497,7 @@ begin
   end;
 end;
 
-procedure TListView.SelectAll;
+procedure TCustomListView.SelectAll;
 begin
   if not FMultiSelect then
   begin
@@ -3509,7 +3512,7 @@ begin
   Invalidate;
 end;
 
-function TListView.SelectedCount: Integer;
+function TCustomListView.SelectedCount: Integer;
 begin
   Result := 0;
 
@@ -3522,7 +3525,7 @@ begin
   end;
 end;
 
-function TListView.SelectedIndices: TArray<Integer>;
+function TCustomListView.SelectedIndices: TArray<Integer>;
 begin
   // 한 번에 잡아 두고 채운다 — 하나씩 이어 붙이면 고른 수의 제곱만큼 복사한다.
   SetLength(Result, FItems.Count);
@@ -3540,7 +3543,7 @@ begin
   SetLength(Result, LCount);
 end;
 
-function TListView.GetSelected: TListItem;
+function TCustomListView.GetSelected: TListItem;
 begin
   Result := nil;
   if (FSelectedIndex >= 0) and (FSelectedIndex < FItems.Count) then
@@ -3549,7 +3552,7 @@ begin
   end;
 end;
 
-procedure TListView.SetSelected(AValue: TListItem);
+procedure TCustomListView.SetSelected(AValue: TListItem);
 begin
   if not Assigned(AValue) then
   begin
@@ -3561,7 +3564,7 @@ begin
   SetSelectedIndex(AValue.Index);
 end;
 
-procedure TListView.SetSelectedIndex(AValue: Integer);
+procedure TCustomListView.SetSelectedIndex(AValue: Integer);
 begin
   { 범위 밖 인덱스를 그대로 저장하면 이후 DblClick/EnsureVisible/페인트가 무효 인덱스로 FItems 를
     접근해 EListError/AV. [-1, Count-1] 로 클램프한다. }
@@ -3600,7 +3603,7 @@ begin
   Invalidate;
 end;
 
-procedure TListView.SetViewStyle(AValue: TListViewStyle);
+procedure TCustomListView.SetViewStyle(AValue: TListViewStyle);
 begin
   if FViewStyle = AValue then
   begin
@@ -3613,7 +3616,7 @@ begin
   UpdateLayout;
 end;
 
-function TListView.GetSortColumn: Integer;
+function TCustomListView.GetSortColumn: Integer;
 begin
   if Length(FSortLevels) = 0 then
   begin
@@ -3623,7 +3626,7 @@ begin
   Result := FSortLevels[0].Col;
 end;
 
-function TListView.GetSortDirection: TListSortDirection;
+function TCustomListView.GetSortDirection: TListSortDirection;
 begin
   if Length(FSortLevels) = 0 then
   begin
@@ -3633,12 +3636,12 @@ begin
   Result := FSortLevels[0].Dir;
 end;
 
-function TListView.SortLevels: TArray<TListSortLevel>;
+function TCustomListView.SortLevels: TArray<TListSortLevel>;
 begin
   Result := Copy(FSortLevels);
 end;
 
-procedure TListView.SetSortLevels(const ALevels: TArray<TListSortLevel>);
+procedure TCustomListView.SetSortLevels(const ALevels: TArray<TListSortLevel>);
 begin
   FSortLevels := Copy(ALevels);
   SortItems;
@@ -3646,7 +3649,7 @@ begin
 end;
 
 { ACol 이 몇 번째 정렬 순위인지(0 = 1순위). 정렬 중이 아니면 -1. }
-function TListView.SortLevelOf(ACol: Integer): Integer;
+function TCustomListView.SortLevelOf(ACol: Integer): Integer;
 begin
   for var I := 0 to High(FSortLevels) do
   begin
@@ -3701,7 +3704,7 @@ begin
   end;
 end;
 
-procedure TListView.SortItems;
+procedure TCustomListView.SortItems;
 var
   LLevels: TArray<TListSortLevel>;
   LSelected: TListItem;
@@ -3770,7 +3773,7 @@ begin
   end;
 end;
 
-procedure TListView.ItemsChanged(AStructure: Boolean);
+procedure TCustomListView.ItemsChanged(AStructure: Boolean);
 begin
   if csDestroying in ComponentState then
   begin
@@ -3822,7 +3825,7 @@ begin
   end;
 end;
 
-procedure TListView.UpdateLayout;
+procedure TCustomListView.UpdateLayout;
 begin
   if csDestroying in ComponentState then
   begin
@@ -3891,7 +3894,7 @@ begin
   Invalidate;
 end;
 
-procedure TListView.VisibleRange(out AFirst, ALast: Integer);
+procedure TCustomListView.VisibleRange(out AFirst, ALast: Integer);
 begin
   AFirst := 0;
   ALast := FItems.Count - 1;
@@ -3970,12 +3973,12 @@ begin
   end;
 end;
 
-procedure TListView.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TCustomListView.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   AMsg.Result := DLGC_WANTARROWS;
 end;
 
-function TListView.ItemClientRect(AIndex: Integer): TRect;
+function TCustomListView.ItemClientRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   if (AIndex < 0) or (AIndex >= FItems.Count) then
@@ -4025,12 +4028,12 @@ begin
   end;
 end;
 
-function TListView.UIARole: TUIARole;
+function TCustomListView.UIARole: TUIARole;
 begin
   Result := urList;
 end;
 
-function TListView.UIAName: string;
+function TCustomListView.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -4039,53 +4042,53 @@ begin
   end;
 end;
 
-function TListView.UIAValue: string;
+function TCustomListView.UIAValue: string;
 begin
   // 리스트 자체는 단일 Value 를 갖지 않는다.
   Result := '';
 end;
 
-function TListView.UIASelectionKey: NativeInt;
+function TCustomListView.UIASelectionKey: NativeInt;
 begin
   Result := FSelectedIndex;
 end;
 
-function TListView.UIAPatterns: TUIAPatterns;
+function TCustomListView.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
 
-function TListView.UIAEnabled: Boolean;
+function TCustomListView.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TListView.UIAInvoke;
+procedure TCustomListView.UIAInvoke;
 begin
   // 리스트 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TListView.UIAToggleState: TUIAToggle;
+function TCustomListView.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TListView.UIAToggle;
+procedure TCustomListView.UIAToggle;
 begin
   // no-op.
 end;
 
-function TListView.UIAReadOnly: Boolean;
+function TCustomListView.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TListView.UIASetValue(const AValue: string);
+procedure TCustomListView.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TListView.UIASelectedElements: TUIAElements;
+function TCustomListView.UIASelectedElements: TUIAElements;
 begin
   { 주의: UIAElements 는 뷰포트에 걸치는 항목만 담는다 — 선택 항목이 스크롤 밖이면
     GetSelection 이 "선택 없음"으로 읽힌다. 여기서는 화면 여부와 무관하게 낸다.
@@ -4127,7 +4130,7 @@ begin
   end;
 end;
 
-function TListView.UIAElements: TUIAElements;
+function TCustomListView.UIAElements: TUIAElements;
 var
   LList: TList<TUIAElement>;
   LFirst: Integer;
@@ -4191,7 +4194,7 @@ begin
   end;
 end;
 
-procedure TListView.UIAElementInvoke(const AId: Integer);
+procedure TCustomListView.UIAElementInvoke(const AId: Integer);
 begin
   // 항목 활성화: 선택 후 더블클릭 이벤트 경로를 발생시킨다.
   if (AId < 0) or (AId >= FItems.Count) then
@@ -4206,7 +4209,7 @@ begin
   end;
 end;
 
-procedure TListView.UIAElementSelect(const AId: Integer);
+procedure TCustomListView.UIAElementSelect(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FItems.Count) then
   begin
@@ -4216,45 +4219,45 @@ begin
   SetSelectedIndex(AId);
 end;
 
-procedure TListView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomListView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 리스트 항목은 확장/축소 개념 없음(no-op).
 end;
 
-function TListView.UIASelected: Boolean;
+function TCustomListView.UIASelected: Boolean;
 begin
   // 리스트 루트는 선택 항목형 컨트롤 아님(Selection 컨테이너).
   Result := False;
 end;
 
-procedure TListView.UIASelectSelf;
+procedure TCustomListView.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TListView.UIAElementToggle(const AId: Integer);
+procedure TCustomListView.UIAElementToggle(const AId: Integer);
 begin
   // 리스트 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TListView.UIARange: TUIARange;
+function TCustomListView.UIARange: TUIARange;
 begin
   // 리스트뷰는 RangeValue 패턴 미지원(Selection 패턴 사용) — 기본값(전부 0) 반환.
   Result := Default(TUIARange);
 end;
 
-procedure TListView.UIARangeSetValue(const AValue: Double);
+procedure TCustomListView.UIARangeSetValue(const AValue: Double);
 begin
   // 리스트뷰는 RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TListView.UIAExpanded: Boolean;
+function TCustomListView.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TListView.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomListView.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -4263,7 +4266,7 @@ end;
 
 
 {$REGION 'TListView (복사)'}
-procedure TListView.CopyToClipboard;
+procedure TCustomListView.CopyToClipboard;
 begin
   var LIndices := SelectedIndices;
   if Length(LIndices) = 0 then
@@ -4310,64 +4313,64 @@ end;
 {$ENDREGION}
 
 {$REGION 'TListView (IEditTarget)'}
-function TListView.CanCut: Boolean;
+function TCustomListView.CanCut: Boolean;
 begin
   Result := False;
 end;
 
-function TListView.CanCopy: Boolean;
+function TCustomListView.CanCopy: Boolean;
 begin
   Result := SelectedCount > 0;
 end;
 
-function TListView.CanPaste: Boolean;
+function TCustomListView.CanPaste: Boolean;
 begin
   Result := False;
 end;
 
-function TListView.CanDelete: Boolean;
+function TCustomListView.CanDelete: Boolean;
 begin
   Result := False;
 end;
 
-function TListView.CanSelectAll: Boolean;
+function TCustomListView.CanSelectAll: Boolean;
 begin
   Result := FItems.Count > 0;
 end;
 
-procedure TListView.EditCut;
+procedure TCustomListView.EditCut;
 begin
   { 읽기 전용 — CanCut 이 이미 False 다. }
 end;
 
-procedure TListView.EditCopy;
+procedure TCustomListView.EditCopy;
 begin
   CopyToClipboard;
 end;
 
-procedure TListView.EditPaste;
+procedure TCustomListView.EditPaste;
 begin
   { 읽기 전용. }
 end;
 
-procedure TListView.EditDelete;
+procedure TCustomListView.EditDelete;
 begin
   { 읽기 전용. }
 end;
 
-procedure TListView.EditSelectAll;
+procedure TCustomListView.EditSelectAll;
 begin
   SelectAll;
 end;
 {$ENDREGION}
 
 {$REGION 'TListView (IExportTarget)'}
-function TListView.CanExport(AFormat: TExportFormat): Boolean;
+function TCustomListView.CanExport(AFormat: TExportFormat): Boolean;
 begin
   Result := AFormat in [exCsv, exHtml];
 end;
 
-procedure TListView.ExportFile(AFormat: TExportFormat; const AFileName: string);
+procedure TCustomListView.ExportFile(AFormat: TExportFormat; const AFileName: string);
 begin
   case AFormat of
     exCsv:

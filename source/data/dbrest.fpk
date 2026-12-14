@@ -1,0 +1,20 @@
+﻿package dbrest;
+
+{ The REST data components (Data.Rest.*): TRestConnection (a backend's address, its sign-in, its headers and error code)
+  and TRestDataSet (a data set opened by a method and a path, saved a row at a time; or by the service contract's
+  calls). A JSON data set (Data.JsonDataSet, in dbrtl) under it. Over the network package. Run-only. }
+{$RUNONLY}
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl,
+  dbrtl,
+  net;
+
+contains
+  Data.Rest.Connection,
+  Data.Rest.Schema,
+  Data.Rest.DataSet;
+
+end.

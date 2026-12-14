@@ -64,6 +64,9 @@ foreach ($pilot in $pilots) {
   # SC's shell library (not in third_party): into bin with the others, once
   if ((Test-Path $shellDll) -and -not (Test-Path (Join-Path $Root 'bin\lumishell.dll'))) { Copy-Item $shellDll (Join-Path $Root 'bin') }
   $bitmap = Join-Path $out 'screen.bmp'
+  # the IDE finds the platform's sources beside the lumi.exe it names (LUMI): the copy run from here sits in out\, where
+  # ..\source is none - Ctrl-click on a platform class found nothing there
+  $env:LUMI = Join-Path $Root 'bin\lumi.exe'
   $gui = (Get-Content $pilot.FullName -Raw) -match '\{\$APPTYPE GUI\}'
   if ($gui) {
     # a GUI pilot writes its checks to <bitmap>.txt

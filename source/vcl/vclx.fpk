@@ -58,6 +58,7 @@ contains
   Vcl.ModuleManager,
   Vcl.ModuleResidents,
   Vcl.NavView,
+  Vcl.OleControl,
   Vcl.SettingsModel,
   Vcl.Shell.ShellCtrls,
   Vcl.Shell.DragFiles,

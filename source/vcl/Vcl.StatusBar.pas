@@ -36,7 +36,7 @@ uses
 {$ENDREGION}
 
 type
-  TStatusBar = class;
+  TCustomStatusBar = class;
 
   /// <summary>
   ///   상태표시줄 표준(범용) 서비스 인터페이스. TStatusBar 가 구현하며 전역 접근자(예: SC.Status)로 노출한다.
@@ -178,7 +178,7 @@ type
     procedure SetShowSeparator(AValue: Boolean);
     procedure SetContentOffsetY(AValue: Integer);
 
-    function  GetBar: TStatusBar;
+    function  GetBar: TCustomStatusBar;
     function  GetText: string;
     function  ItemPPI: Integer;
     procedure SetActive(AValue: Boolean);
@@ -357,7 +357,7 @@ type
   private
     function GetItem(AIndex: Integer): TStatusPanel;
   public
-    constructor Create(AOwner: TStatusBar);
+    constructor Create(AOwner: TCustomStatusBar);
 
     /// <summary>새 패널을 추가하고 Name 을 지정합니다.</summary>
     /// <param name="AName">패널 식별 이름. Find() 검색에 사용됩니다.</param>
@@ -393,8 +393,7 @@ type
   ///   상태표시줄 컨트롤. 좌/우 정렬 패널, AutoWidth 채움, 사이즈그립, 블링크,
   ///   키보드 상태 패널, IStatusService 를 제공합니다.
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TStatusBar = class(TCustomBar, IStatusService, IAccessibleControl)
+  TCustomStatusBar = class(TCustomBar, IStatusService, IAccessibleControl)
   private
     const TIMER_KEYBOARD = 100;
   private
@@ -634,6 +633,10 @@ type
     property Panels: TStatusPanels read GetPanels write SetPanels;
   end;
 
+  [ComponentPlatforms(pfidWindows)]
+  TStatusBar = class(TCustomStatusBar)
+  end;
+
 resourcestring
   SStatusBarZoomResetToFormat = '확대 비율을 %d%% 로 되돌립니다';
   SStatusBarZoomResetTo100 = '확대 비율을 100% 로 되돌립니다';
@@ -784,11 +787,11 @@ begin
   inherited;
 end;
 
-function TStatusPanel.GetBar: TStatusBar;
+function TStatusPanel.GetBar: TCustomStatusBar;
 begin
-  if (Collection <> nil) and (Collection.Owner is TStatusBar) then
+  if (Collection <> nil) and (Collection.Owner is TCustomStatusBar) then
   begin
-    Result := TStatusBar(Collection.Owner);
+    Result := TCustomStatusBar(Collection.Owner);
   end
   else
   begin
@@ -1225,7 +1228,7 @@ end;
 
 procedure TStatusPanel.PaintTo(AD2D: TD2DCanvas);
 var
-  LBar: TStatusBar;
+  LBar: TCustomStatusBar;
   LBaseColor: TColor;
   LTextColor: TColor;
   LRect: TRect;
@@ -1416,7 +1419,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TStatusPanels'}
-constructor TStatusPanels.Create(AOwner: TStatusBar);
+constructor TStatusPanels.Create(AOwner: TCustomStatusBar);
 begin
   inherited Create(AOwner, TStatusPanel);
 end;
@@ -1443,7 +1446,7 @@ const
   // 화면에 올리기를 기다리는 로그의 상한 — 메시지 이력의 기본 길이와 같다.
   LOG_PENDING_MAX = 100;
 
-procedure TStatusBar.HandleLogEntry(const AEntry: TLogEntry);
+procedure TCustomStatusBar.HandleLogEntry(const AEntry: TLogEntry);
 begin
   if not (AEntry.Level in FLogFollowLevels) then
   begin
@@ -1521,7 +1524,7 @@ begin
     end);
 end;
 
-procedure TStatusBar.SetLogFollow(AValue: Boolean);
+procedure TCustomStatusBar.SetLogFollow(AValue: Boolean);
 begin
   if FLogFollow = AValue then
   begin
@@ -1547,7 +1550,7 @@ begin
   end;
 end;
 
-constructor TStatusBar.Create(AOwner: TComponent);
+constructor TCustomStatusBar.Create(AOwner: TComponent);
 begin
   FAlive := TAsync.NewAliveToken;
   FLogPendingLock := TObject.Create;
@@ -1580,7 +1583,7 @@ begin
   ThemeChanged;
 end;
 
-procedure TStatusBar.CreateDefaultPanels;
+procedure TCustomStatusBar.CreateDefaultPanels;
 begin
   var LPanels := GetPanels;
   if LPanels.Count > 0 then
@@ -1602,7 +1605,7 @@ begin
   LApp.PanelAlign := spaRight;
 end;
 
-function TStatusBar.GetIdleText: string;
+function TCustomStatusBar.GetIdleText: string;
 begin
   Result := FIdleText;
   if Result = '' then
@@ -1611,12 +1614,12 @@ begin
   end;
 end;
 
-function TStatusBar.IsIdleTextStored: Boolean;
+function TCustomStatusBar.IsIdleTextStored: Boolean;
 begin
   Result := FIdleText <> '';
 end;
 
-function TStatusBar.IsFontStored: Boolean;
+function TCustomStatusBar.IsFontStored: Boolean;
 begin
   if ParentFont then
   begin
@@ -1628,7 +1631,7 @@ begin
     and (Font.Charset = DEFAULT_CHARSET) and (Font.Pitch = TFontPitch.fpDefault));
 end;
 
-procedure TStatusBar.Loaded;
+procedure TCustomStatusBar.Loaded;
 begin
   inherited;
 
@@ -1655,7 +1658,7 @@ type
   end;
 
 var
-  GHintBars: TList<TStatusBar> = nil;
+  GHintBars: TList<TCustomStatusBar> = nil;
   GHintRouter: THintRouter = nil;
   GOrigAppHint: TNotifyEvent = nil;
   GOrigBarHint: TBarLongHintNotify = nil;
@@ -1732,7 +1735,7 @@ begin
   GOrigAppHint := nil;
 end;
 
-procedure TStatusBar.HookHints(AHook: Boolean);
+procedure TCustomStatusBar.HookHints(AHook: Boolean);
 begin
   if AHook = FHintHooked then
   begin
@@ -1743,7 +1746,7 @@ begin
   begin
     if not Assigned(GHintBars) then
     begin
-      GHintBars := TList<TStatusBar>.Create;
+      GHintBars := TList<TCustomStatusBar>.Create;
     end;
 
     if GHintBars.Count = 0 then
@@ -1766,7 +1769,7 @@ begin
   FHintHooked := AHook;
 end;
 
-procedure TStatusBar.ApplyLongHint(const AText: string);
+procedure TCustomStatusBar.ApplyLongHint(const AText: string);
 begin
   if not FAutoHint or (csDestroying in ComponentState) then
   begin
@@ -1807,7 +1810,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.SetAutoHint(AValue: Boolean);
+procedure TCustomStatusBar.SetAutoHint(AValue: Boolean);
 begin
   if FAutoHint = AValue then
   begin
@@ -1821,7 +1824,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.SetIdleText(const AValue: string);
+procedure TCustomStatusBar.SetIdleText(const AValue: string);
 begin
   if FIdleText = AValue then
   begin
@@ -1844,7 +1847,7 @@ begin
   end;
 end;
 
-destructor TStatusBar.Destroy;
+destructor TCustomStatusBar.Destroy;
 begin
   { 주의: 가장 먼저 표식을 내린다 — 워커가 방금 예약한 표시 작업이 이 뒤에 실행되더라도
     PostAlive 가 걸러 준다.
@@ -1895,29 +1898,29 @@ begin
   inherited;
 end;
 
-function TStatusBar.CreateItems: TBarItems;
+function TCustomStatusBar.CreateItems: TBarItems;
 begin
   Result := TStatusPanels.Create(Self);
 end;
 
-function TStatusBar.GetPanels: TStatusPanels;
+function TCustomStatusBar.GetPanels: TStatusPanels;
 begin
   // 베이스 FItems 는 CreateItems 가 TStatusPanels 를 생성하므로 안전한 다운캐스트
   Result := TStatusPanels(inherited Items);
 end;
 
-procedure TStatusBar.SetPanels(const AValue: TStatusPanels);
+procedure TCustomStatusBar.SetPanels(const AValue: TStatusPanels);
 begin
   // DFM 스트리밍 시 IDE가 세터를 통해 컬렉션을 복사합니다
   GetPanels.Assign(AValue);
 end;
 
-function TStatusBar.ItemAutoWidth(const AItem: TBarItem): Boolean;
+function TCustomStatusBar.ItemAutoWidth(const AItem: TBarItem): Boolean;
 begin
   Result := (AItem is TStatusPanel) and TStatusPanel(AItem).AutoWidth;
 end;
 
-procedure TStatusBar.LayoutPanels;
+procedure TCustomStatusBar.LayoutPanels;
 { 좌/우 정렬 패널 + AutoWidth 잔여 채움 + 그립 예약을 반영해 각 패널 Bounds 를 계산.
   베이스 DoItemLayout 은 LeftPadding/그립/PanelAlign 을 모르므로 상태바가 자체 수행한다. }
 var
@@ -2083,7 +2086,7 @@ end;
 ///   <c>Control</c> 이 지정된 패널의 자식 컨트롤을 패널 영역에 배치한다.
 ///   주의: 패널 사각이 정해진 <b>뒤에</b> 불러야 한다 — 그래서 LayoutPanels 끝에 있다.
 /// </summary>
-procedure TStatusBar.LayoutPanelControls;
+procedure TCustomStatusBar.LayoutPanelControls;
 begin
   var LPanels := GetPanels;
   var LPad := MulDiv(4, CurrentPPI, 96);
@@ -2117,7 +2120,7 @@ begin
 end;
 
 
-procedure TStatusBar.CreateWnd;
+procedure TCustomStatusBar.CreateWnd;
 begin
   inherited;
 
@@ -2131,7 +2134,7 @@ begin
   RefreshKeyboardTimer;
 end;
 
-procedure TStatusBar.DestroyWnd;
+procedure TCustomStatusBar.DestroyWnd;
 begin
   if HandleAllocated then
   begin
@@ -2141,20 +2144,20 @@ begin
   inherited;
 end;
 
-procedure TStatusBar.SetColors(const AValue: TStatusBarColors);
+procedure TCustomStatusBar.SetColors(const AValue: TStatusBarColors);
 begin
   FColors := AValue;
   Invalidate;
 end;
 
-procedure TStatusBar.ApplyLanguage;
+procedure TCustomStatusBar.ApplyLanguage;
 begin
   inherited;
   // 표준 베이스는 앱 패널 텍스트를 알지 못한다 — 하위 클래스가 override 하여 자체 패널을 지역화한다.
   Invalidate;
 end;
 
-procedure TStatusBar.ThemeChanged;
+procedure TCustomStatusBar.ThemeChanged;
 begin
   { 상태바는 폼 최하단 고정 밴드 — 3~4파에서 세운 ::bar 부분(탭바/도구영역 배경)과
     같은 개념이라 재사용. 3파 Vcl.Grid.InitThemeColors 와 같은 관용구(폴백에 기존
@@ -2182,7 +2185,7 @@ begin
   inherited;
 end;
 
-procedure TStatusBar.DispatchClick(const AItem: TBarItem);
+procedure TCustomStatusBar.DispatchClick(const AItem: TBarItem);
 begin
   var LPanel := AItem as TStatusPanel;
 
@@ -2221,7 +2224,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure TCustomStatusBar.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
   { 사이즈 그립 → 부모 폼 리사이즈. 베이스 MouseDown 의 press 처리보다 우선 가로챈다. }
   if (Button = mbLeft) and IsInGripArea(X, Y) then
@@ -2255,7 +2258,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.DblClick;
+procedure TCustomStatusBar.DblClick;
 begin
   inherited;
 
@@ -2280,7 +2283,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCustomStatusBar.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LPanels: TStatusPanels;
 begin
@@ -2369,13 +2372,13 @@ begin
   end;
 end;
 
-function TStatusBar.IsInGripArea(AX, AY: Integer): Boolean;
+function TCustomStatusBar.IsInGripArea(AX, AY: Integer): Boolean;
 begin
   var LHit := MulDiv(GRIP_HIT, CurrentPPI, 96);
   Result := FSizeGrip and (AX >= ClientWidth - LHit) and (AY >= ClientHeight - LHit);
 end;
 
-procedure TStatusBar.WMSetCursor(var AMsg: TWMSetCursor);
+procedure TCustomStatusBar.WMSetCursor(var AMsg: TWMSetCursor);
 begin
   if FSizeGrip then
   begin
@@ -2392,7 +2395,7 @@ begin
   inherited;
 end;
 
-procedure TStatusBar.DoMessageClick;
+procedure TCustomStatusBar.DoMessageClick;
 begin
   if Assigned(FOnMessageClick) then
   begin
@@ -2400,7 +2403,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.SetLeftPadding(AValue: Integer);
+procedure TCustomStatusBar.SetLeftPadding(AValue: Integer);
 begin
   if FLeftPadding <> AValue then
   begin
@@ -2409,7 +2412,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.SetSizeGrip(AValue: Boolean);
+procedure TCustomStatusBar.SetSizeGrip(AValue: Boolean);
 begin
   if FSizeGrip <> AValue then
   begin
@@ -2418,7 +2421,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.SetKeyboardState(AValue: Boolean);
+procedure TCustomStatusBar.SetKeyboardState(AValue: Boolean);
 begin
   if FKeyboardState = AValue then
   begin
@@ -2460,7 +2463,7 @@ end;
 
 { 키보드 상태 종류(Kind)로 지정된 패널들을 훑어 상태를 갱신한다.
   이름이 아닌 Kind 로 판별하므로 소비자가 임의 이름으로 추가한 패널도 자동 처리된다. }
-procedure TStatusBar.UpdateKeyboardState;
+procedure TCustomStatusBar.UpdateKeyboardState;
 begin
   var LPanels := GetPanels;
   for var I := 0 to LPanels.Count - 1 do
@@ -2495,7 +2498,7 @@ begin
 end;
 
 { 키보드 상태 종류 패널이 하나라도 있는지 검사. }
-function TStatusBar.HasKeyboardPanel: Boolean;
+function TCustomStatusBar.HasKeyboardPanel: Boolean;
 begin
   Result := False;
   var LPanels := GetPanels;
@@ -2510,7 +2513,7 @@ begin
 end;
 
 { 키보드 상태 패널 유무에 따라 갱신 타이머를 켜거나 끈다. }
-procedure TStatusBar.RefreshKeyboardTimer;
+procedure TCustomStatusBar.RefreshKeyboardTimer;
 begin
   if not HandleAllocated then
   begin
@@ -2528,7 +2531,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.WMTimer(var AMsg: TWMTimer);
+procedure TCustomStatusBar.WMTimer(var AMsg: TWMTimer);
 begin
   if AMsg.TimerID = TIMER_KEYBOARD then
   begin
@@ -2543,7 +2546,7 @@ end;
 { ---- IStatusService ---- }
 
 { 이름으로 패널을 찾거나(없으면) 생성한다 — 범용 SetPanel/SetMessage 의 공통 헬퍼. }
-function TStatusBar.EnsurePanel(const AName: string): TStatusPanel;
+function TCustomStatusBar.EnsurePanel(const AName: string): TStatusPanel;
 begin
   Result := GetPanels.Find(AName);
   if Result = nil then
@@ -2552,7 +2555,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.SetPanel(const AName, AText: string);
+procedure TCustomStatusBar.SetPanel(const AName, AText: string);
 begin
   // 커서 위치·진행 상황처럼 같은 글자를 자주 다시 넣는 호출자가 많다 — 그때마다 다시 그리면
   // 바 전체 페인트(수 ms)를 헛되이 치른다.
@@ -2566,7 +2569,7 @@ begin
   Invalidate;
 end;
 
-procedure TStatusBar.SetPanelColor(const AName: string; AColor: TColor);
+procedure TCustomStatusBar.SetPanelColor(const AName: string; AColor: TColor);
 begin
   var LPanel := GetPanels.Find(AName);
   if LPanel <> nil then
@@ -2576,7 +2579,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.SetPanelVisible(const AName: string; AVisible: Boolean);
+procedure TCustomStatusBar.SetPanelVisible(const AName: string; AVisible: Boolean);
 begin
   var LPanel := GetPanels.Find(AName);
   if LPanel <> nil then
@@ -2587,7 +2590,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.RemovePanel(const AName: string);
+procedure TCustomStatusBar.RemovePanel(const AName: string);
 begin
   var LPanel := GetPanels.Find(AName);
   if LPanel <> nil then
@@ -2599,7 +2602,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.StartBlink(const AName: string; AColor: TColor; const AText: string);
+procedure TCustomStatusBar.StartBlink(const AName: string; AColor: TColor; const AText: string);
 begin
   var LPanel := EnsurePanel(AName);
   if AText <> '' then
@@ -2621,7 +2624,7 @@ begin
   Invalidate;
 end;
 
-procedure TStatusBar.StopBlink(const AName: string);
+procedure TCustomStatusBar.StopBlink(const AName: string);
 begin
   var LPanel := GetPanels.Find(AName);
   if LPanel = nil then
@@ -2638,7 +2641,7 @@ begin
   Invalidate;
 end;
 
-procedure TStatusBar.SetMessage(const AText: string; AForceFlush: Boolean);
+procedure TCustomStatusBar.SetMessage(const AText: string; AForceFlush: Boolean);
 begin
   var LPanel := FindMessagePanel;
 
@@ -2662,7 +2665,7 @@ begin
   end;
 end;
 
-function TStatusBar.FindMessagePanel: TStatusPanel;
+function TCustomStatusBar.FindMessagePanel: TStatusPanel;
 begin
   var LPanels := GetPanels;
 
@@ -2679,7 +2682,7 @@ begin
   Result := LPanels.Find('message');
 end;
 
-function TStatusBar.GetMessageCount: Integer;
+function TCustomStatusBar.GetMessageCount: Integer;
 begin
   if not Assigned(FMessageHistory) then
   begin
@@ -2689,7 +2692,7 @@ begin
   Result := FMessageHistory.Count;
 end;
 
-procedure TStatusBar.SetMessageHistoryMax(AValue: Integer);
+procedure TCustomStatusBar.SetMessageHistoryMax(AValue: Integer);
 begin
   var LValue := AValue;
   if LValue < 1 then
@@ -2713,7 +2716,7 @@ begin
   end;
 end;
 
-function TStatusBar.MessageHistory: TArray<TStatusMessage>;
+function TCustomStatusBar.MessageHistory: TArray<TStatusMessage>;
 begin
   if not Assigned(FMessageHistory) then
   begin
@@ -2723,7 +2726,7 @@ begin
   Result := FMessageHistory.ToArray;
 end;
 
-procedure TStatusBar.ClearMessageHistory;
+procedure TCustomStatusBar.ClearMessageHistory;
 begin
   if Assigned(FMessageHistory) then
   begin
@@ -2731,7 +2734,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.DoMessageTimer(ASender: TObject);
+procedure TCustomStatusBar.DoMessageTimer(ASender: TObject);
 begin
   FMessageTimer.Enabled := False;
   ClearMessage(False);
@@ -2753,7 +2756,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.ShowMessage(const AText: string; AKind: TStatusMessageKind;
+procedure TCustomStatusBar.ShowMessage(const AText: string; AKind: TStatusMessageKind;
   AAutoHideMs: Integer; ABlink: Boolean);
 const
   { 성격별 아이콘 — 전역 SVG 레지스트리 이름. 메뉴/힌트가 쓰는 것과 같은 세트다. }
@@ -2841,7 +2844,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.ClearMessage(AForceFlush: Boolean);
+procedure TCustomStatusBar.ClearMessage(AForceFlush: Boolean);
 begin
   { 주의: <c>ShowMessage</c> 와 <b>같은 길로</b> 찾는다 — 그쪽은 <c>Kind = spkMessage</c> 로 찾고
     이름은 폴백일 뿐이라, 여기서 이름만 보면 <b>채운 칸과 지우는 칸이 갈린다</b>(이름이
@@ -2883,12 +2886,12 @@ end;
 {$ENDREGION}
 
 {$REGION 'TStatusBar UIA'}
-function TStatusBar.UIARole: TUIARole;
+function TCustomStatusBar.UIARole: TUIARole;
 begin
   Result := urStatusBar;
 end;
 
-function TStatusBar.UIAName: string;
+function TCustomStatusBar.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -2897,49 +2900,49 @@ begin
   end;
 end;
 
-function TStatusBar.UIAValue: string;
+function TCustomStatusBar.UIAValue: string;
 begin
   // 상태표시줄 자체는 단일 Value 를 갖지 않는다.
   Result := '';
 end;
 
-function TStatusBar.UIAPatterns: TUIAPatterns;
+function TCustomStatusBar.UIAPatterns: TUIAPatterns;
 begin
   // 패널은 텍스트 표시만 — 상호작용 패턴 없음.
   Result := [];
 end;
 
-function TStatusBar.UIAEnabled: Boolean;
+function TCustomStatusBar.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TStatusBar.UIAInvoke;
+procedure TCustomStatusBar.UIAInvoke;
 begin
   // 상태표시줄 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TStatusBar.UIAToggleState: TUIAToggle;
+function TCustomStatusBar.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TStatusBar.UIAToggle;
+procedure TCustomStatusBar.UIAToggle;
 begin
   // no-op.
 end;
 
-function TStatusBar.UIAReadOnly: Boolean;
+function TCustomStatusBar.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TStatusBar.UIASetValue(const AValue: string);
+procedure TCustomStatusBar.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TStatusBar.UIAElements: TUIAElements;
+function TCustomStatusBar.UIAElements: TUIAElements;
 var
   LList: TList<TUIAElement>;
   LPanels: TStatusPanels;
@@ -2999,7 +3002,7 @@ begin
   end;
 end;
 
-procedure TStatusBar.UIAElementInvoke(const AId: Integer);
+procedure TCustomStatusBar.UIAElementInvoke(const AId: Integer);
 begin
   // 마우스 클릭과 <b>같은 경로</b>로 보낸다 — 패널 OnClick·OnPanelClick·OnMessageClick 이
   // 모두 DispatchClick 에서 발생하므로, 따로 부르면 어느 하나가 빠진다.
@@ -3012,50 +3015,50 @@ begin
   DispatchClick(LPanels[AId]);
 end;
 
-procedure TStatusBar.UIAElementSelect(const AId: Integer);
+procedure TCustomStatusBar.UIAElementSelect(const AId: Integer);
 begin
   // 패널은 선택 개념 없음(no-op).
 end;
 
-procedure TStatusBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomStatusBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // no-op.
 end;
 
-function TStatusBar.UIASelected: Boolean;
+function TCustomStatusBar.UIASelected: Boolean;
 begin
   // 상태표시줄 루트는 선택 항목형 컨트롤 아님.
   Result := False;
 end;
 
-procedure TStatusBar.UIASelectSelf;
+procedure TCustomStatusBar.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TStatusBar.UIAElementToggle(const AId: Integer);
+procedure TCustomStatusBar.UIAElementToggle(const AId: Integer);
 begin
   // no-op.
 end;
 
-function TStatusBar.UIARange: TUIARange;
+function TCustomStatusBar.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값 반환.
   Result := Default(TUIARange);
 end;
 
-procedure TStatusBar.UIARangeSetValue(const AValue: Double);
+procedure TCustomStatusBar.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TStatusBar.UIAExpanded: Boolean;
+function TCustomStatusBar.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원.
   Result := False;
 end;
 
-procedure TStatusBar.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomStatusBar.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

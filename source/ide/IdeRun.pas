@@ -459,7 +459,7 @@ procedure TIdeRun.RunProgram;
 begin
   if Assigned(Running) and Running.Running then
   begin
-    Shell.Log(SRes(@SLogRunBusy, [ExtractFileName(Shell.LastOutput)]));
+    Shell.Log(SRes(@SLogRunBusy, [ExtractFileName(Shell.LastOutput)]), okWarning);
     Exit;
   end;
   FreeAndNil(Running);
@@ -469,7 +469,7 @@ begin
   var Target := RunTarget;
   if not FileExists(Target) then
   begin
-    Shell.Log(SRes(@SLogRunHostMissing, [Target]));
+    Shell.Log(SRes(@SLogRunHostMissing, [Target]), okError);
     Exit;
   end;
   Shell.StartLeakReport(Target);
@@ -518,7 +518,8 @@ begin
   if Assigned(Running) and not Running.Running then
   begin
     LastRunExitCode := Running.ExitCode;
-    Shell.Log(SRes(@SLogRunEnded, [ExtractFileName(Shell.LastOutput), LastRunExitCode]));
+    Shell.Log(SRes(@SLogRunEnded, [ExtractFileName(Shell.LastOutput), LastRunExitCode]),
+      if LastRunExitCode = 0 then okInfo else okError);
     EmitEvent('run.ended', ['program', Shell.LastOutput, 'exitCode', LastRunExitCode]);
     FreeAndNil(Running);
     Shell.ShowLeaks;

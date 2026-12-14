@@ -16,6 +16,7 @@ requires
   designide;
 
 contains
+  Vcl.Grid.Design,
   Vcl.GridReg;
 
 end.

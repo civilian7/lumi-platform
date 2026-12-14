@@ -168,6 +168,7 @@ type
     FAttributes : TFieldAttributes;
     FCodePage : TSystemCodePage;
     FDataType : TFieldType;
+    FDescription : string;
     FFieldNo : Longint;
     FChildDefs : TFieldDefs;
     FInternalCalcField : Boolean;
@@ -180,6 +181,7 @@ type
     function GetParentDef: TFieldDef;
     function GetSize: Integer;
     procedure SetAttributes(AValue: TFieldAttributes);
+    procedure SetDescription(const AValue: string);
     procedure SetDataType(AValue: TFieldType);
     procedure SetChildDefs(AValue: TFieldDefs);
     procedure SetPrecision(const AValue: Longint);
@@ -205,6 +207,8 @@ type
   Published
     property Attributes: TFieldAttributes read FAttributes write SetAttributes default [];
     property DataType: TFieldType read FDataType write SetDataType;
+    { what the field is for: the person's words (a column's comment, a field's meaning), kept with the definition }
+    property Description: string read FDescription write SetDescription;
     property ChildDefs: TFieldDefs read GetChildDefs write SetChildDefs stored HasChildDefs;
     property Precision: Longint read FPrecision write SetPrecision default 0;
     property Size: Integer read GetSize write SetSize default 0;
@@ -292,6 +296,7 @@ type
 //    FDataSize : Word;
     FDataType : TFieldType;
     FDefaultExpression : String;
+    FDescription : String;
     FDisplayLabel : String;
     FDisplayWidth : Longint;
     FEditMask: TEditMask;
@@ -470,6 +475,7 @@ type
     property CustomConstraint: string read FCustomConstraint write FCustomConstraint;
     property ConstraintErrorMessage: string read FConstraintErrorMessage write FConstraintErrorMessage;
     property DefaultExpression: string read FDefaultExpression write FDefaultExpression;
+    property Description: string read FDescription write FDescription;
     property DisplayLabel : string read GetDisplayName write SetDisplayLabel stored IsDisplayLabelStored;
     property DisplayWidth: Longint read GetDisplayWidth write SetDisplayWidth stored IsDisplayWidthStored;
     property FieldKind: TFieldKind read FFieldKind write FFieldKind;
@@ -2001,7 +2007,9 @@ type
     property Filter: string read FFilterText write SetFilterText;
     property Filtered: Boolean read FFiltered write SetFiltered default False;
     property FilterOptions: TFilterOptions read FFilterOptions write SetFilterOptions;
-    property Active: Boolean read GetActive write SetActive default False;
+    { not kept in the form file (as a database's Connected): a data set is opened by the program, or in the designer to
+      look at its data, and that is not part of what the form is }
+    property Active: Boolean read GetActive write SetActive stored False default False;
     property AutoCalcFields: Boolean read FAutoCalcFields write FAutoCalcFields default true;
     property BeforeOpen: TDataSetNotifyEvent read FBeforeOpen write FBeforeOpen;
     property AfterOpen: TDataSetNotifyEvent read FAfterOpen write FAfterOpen;
@@ -3865,6 +3873,7 @@ begin
           FFieldDef:=FieldDefs.FieldDefClass.Create(FieldDefs,FieldName,DataType,Size,Required,FieldDefs.Count+1);
           with FFieldDef do
             begin
+            Description := Fields[i].Description;
             if Required then Attributes := Attributes + [faRequired];
             if ReadOnly then Attributes := Attributes + [faReadOnly];
             if DataType = ftBCD then Precision := (Fields[i] as TBCDField).Precision
@@ -5680,6 +5689,7 @@ begin
       DataType := fd.DataType;
       Size := fd.Size;
       Precision := fd.Precision;
+      FDescription := fd.Description;
       FRequired := fd.Required;
       FCodePage := fd.FCodePage;
     finally
@@ -5708,6 +5718,7 @@ begin
     Result.Required:=FRequired;
     Result.FFieldName:=FName;
     Result.FDisplayLabel:=DisplayName;
+    Result.FDescription:=FDescription;
     Result.FFieldNo:=Self.FieldNo;
     Result.SetFieldType(DataType);
     Result.FReadOnly:=(faReadOnly in Attributes);
@@ -5730,6 +5741,14 @@ begin
     Result.Free;
     Raise;
   end;
+end;
+
+procedure TFieldDef.SetDescription(const AValue: string);
+begin
+  if FDescription = AValue then
+    Exit;
+  FDescription := AValue;
+  Changed(False);
 end;
 
 procedure TFieldDef.SetAttributes(AValue: TFieldAttributes);

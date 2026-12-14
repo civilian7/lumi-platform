@@ -44,10 +44,28 @@ type
     procedure MouseWheel(ADelta: Integer); override;
   end;
 
+  TDesignNavigator = class(Vcl.Base.Controls.TControl)
+  private
+    FBackdrop: TDesignBackdrop;
+    FDragging, FClosePressed: Boolean;
+    FGrabX, FGrabY: Single;
+    function CloseAt(X, Y: Single): Boolean;
+    procedure MapGeometry(out AScale, ALeft, ATop: Single);
+  protected
+    procedure Paint(ACanvas: Vcl.Base.Graphics.TCanvas); override;
+    procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
+  end;
+
   { Delphi's design area behind the form: the workspace, and the form's frame and title bar drawn
     around it (the form itself is the surface window, at its own size) }
   TDesignBackdrop = class(Vcl.Base.Controls.TControl)
+  private
+    FShowNavigator: Boolean;
+    procedure SetShowNavigator(AValue: Boolean);
   public
+    OnNavigatorClose: TNotifyEvent;
     Surface: Vcl.Base.Forms.TForm;
     Designer: TFormDesigner;
     { the form's size handle being dragged: 0 none, 1 right edge, 2 bottom edge, 3 the corner }
@@ -56,6 +74,7 @@ type
     NoCaption: Boolean;
     { how far the design area is scrolled (a form larger than the tab) }
     ScrollX, ScrollY: Single;
+    property ShowNavigator: Boolean read FShowNavigator write SetShowNavigator;
     { the handle at X, Y (0: none) }
     function CaptionHeight: Single;
     function GripAt(X, Y: Single): Integer;
@@ -83,6 +102,7 @@ type
     function ShownHeight: Single;
   protected
     VerticalBar, HorizontalBar: TDesignScrollBar;
+    Navigator: TDesignNavigator;
     procedure Paint(ACanvas: Vcl.Base.Graphics.TCanvas); override;
     procedure Resize; override;
     procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
@@ -99,6 +119,9 @@ const
   FormGripSize = 6;
   ScrollBarThickness = 12;
   MinThumb = 24;
+  NavigatorGap = 8;
+  NavigatorInset = 5;
+  NavigatorHeader = 19;
 
 {$REGION 'TDesignScrollBar'}
 
@@ -211,6 +234,116 @@ end;
 
 {$ENDREGION}
 
+procedure TDesignNavigator.MapGeometry(out AScale, ALeft, ATop: Single);
+begin
+  var ContentWidth := FBackdrop.ContentWidth;
+  var ContentHeight := FBackdrop.ContentHeight;
+  var MapHeight := Height - NavigatorHeader;
+  AScale := Min((Width - 2 * NavigatorInset) / ContentWidth,
+    (MapHeight - 2 * NavigatorInset) / ContentHeight);
+  ALeft := (Width - ContentWidth * AScale) / 2;
+  ATop := NavigatorHeader + (MapHeight - ContentHeight * AScale) / 2;
+end;
+
+function TDesignNavigator.CloseAt(X, Y: Single): Boolean;
+begin
+  Result := (X >= Width - NavigatorHeader) and (X < Width) and (Y >= 0) and (Y < NavigatorHeader);
+end;
+
+procedure TDesignNavigator.Paint(ACanvas: Vcl.Base.Graphics.TCanvas);
+begin
+  var Scale, Left, Top: Single;
+  MapGeometry(Scale, Left, Top);
+  var Background := CssColor('Canvas');
+  var Outline := CssColor('CanvasText');
+  var Accent := CssColor('AccentColor');
+  ACanvas.FillRect(0, 0, Width, Height, Background, 4);
+  var Muted := Outline;
+  Muted.A := 0.3;
+  ACanvas.FrameRect(0.5, 0.5, Width - 1, Height - 1, Muted, 1, 4);
+  ACanvas.DrawLine(Width - 13, 6, Width - 6, 13, Outline);
+  ACanvas.DrawLine(Width - 13, 13, Width - 6, 6, Outline);
+
+  var FormLeft := Left + DesignMargin * Scale;
+  var FormTop := Top + DesignMargin * Scale;
+  ACanvas.FrameRect(FormLeft, FormTop, (FBackdrop.ShownWidth + 2) * Scale,
+    (FBackdrop.ShownHeight + FBackdrop.CaptionHeight + 2) * Scale, Muted);
+  var ClientLeft := FormLeft + Scale;
+  var ClientTop := FormTop + (FBackdrop.CaptionHeight + 1) * Scale;
+  var ControlScale := FBackdrop.Surface.Zoom * Scale;
+  ACanvas.PushClip(ClientLeft, ClientTop, FBackdrop.ShownWidth * Scale, FBackdrop.ShownHeight * Scale);
+  try
+    for var Index := 0 to FBackdrop.Surface.ChildCount - 1 do
+    begin
+      var Child := FBackdrop.Surface.Children[Index];
+      if Child.Visible and (Child.Width > 0) and (Child.Height > 0) then
+        ACanvas.FillRect(ClientLeft + Child.Left * ControlScale, ClientTop + Child.Top * ControlScale,
+          Child.Width * ControlScale, Child.Height * ControlScale, Muted);
+    end;
+  finally
+    ACanvas.PopClip;
+  end;
+  var ViewWidth := Min(FBackdrop.Width, FBackdrop.ContentWidth) * Scale;
+  var ViewHeight := Min(FBackdrop.Height, FBackdrop.ContentHeight) * Scale;
+  var ViewLeft := Left + FBackdrop.ScrollX * Scale;
+  var ViewTop := Top + FBackdrop.ScrollY * Scale;
+  var Fill := Accent;
+  Fill.A := 0.18;
+  ACanvas.FillRect(ViewLeft, ViewTop, ViewWidth, ViewHeight, Fill);
+  ACanvas.FrameRect(ViewLeft, ViewTop, ViewWidth, ViewHeight, Accent, 1.5);
+end;
+
+procedure TDesignNavigator.MouseDown(X, Y: Single; AShift: TShiftState);
+begin
+  FClosePressed := CloseAt(X, Y);
+  if FClosePressed then
+    Exit;
+  var Scale, Left, Top: Single;
+  MapGeometry(Scale, Left, Top);
+  var LocalX := (X - Left) / Scale - FBackdrop.ScrollX;
+  var LocalY := (Y - Top) / Scale - FBackdrop.ScrollY;
+  if (LocalX >= 0) and (LocalX <= FBackdrop.Width) and
+    (LocalY >= 0) and (LocalY <= FBackdrop.Height) then
+  begin
+    FGrabX := LocalX;
+    FGrabY := LocalY;
+  end
+  else
+  begin
+    FGrabX := FBackdrop.Width / 2;
+    FGrabY := FBackdrop.Height / 2;
+  end;
+  FDragging := True;
+  MouseMove(X, Y, AShift);
+end;
+
+procedure TDesignNavigator.MouseMove(X, Y: Single; AShift: TShiftState);
+begin
+  if not FDragging then
+    Exit;
+  var Scale, Left, Top: Single;
+  MapGeometry(Scale, Left, Top);
+  FBackdrop.ScrollBy((X - Left) / Scale - FGrabX - FBackdrop.ScrollX,
+    (Y - Top) / Scale - FGrabY - FBackdrop.ScrollY);
+end;
+
+procedure TDesignNavigator.MouseUp(X, Y: Single; AShift: TShiftState);
+begin
+  var CloseClicked := FClosePressed and CloseAt(X, Y);
+  FClosePressed := False;
+  FDragging := False;
+  if CloseClicked and Assigned(FBackdrop.OnNavigatorClose) then
+    FBackdrop.OnNavigatorClose(FBackdrop);
+end;
+
+procedure TDesignBackdrop.SetShowNavigator(AValue: Boolean);
+begin
+  if FShowNavigator = AValue then
+    Exit;
+  FShowNavigator := AValue;
+  PlaceScrollBars;
+end;
+
 function TDesignBackdrop.FrameLeft: Single;
 begin
   Result := DesignMargin - ScrollX;
@@ -233,7 +366,7 @@ end;
 
 procedure TDesignBackdrop.Redraw;
 begin
-  PlaceScrollBars;
+  PlaceSurface;
   Changed;
 end;
 
@@ -266,6 +399,8 @@ procedure TDesignBackdrop.PlaceSurface;
 begin
   if Surface = nil then
     Exit;
+  ScrollX := EnsureRange(ScrollX, 0, MaxScrollX);
+  ScrollY := EnsureRange(ScrollY, 0, MaxScrollY);
   { where it is drawn; its Left and Top stay the typed ones }
   Surface.PlaceInDesign(FrameLeft + 1, FrameTop + CaptionHeight + 1);
   PlaceScrollBars;
@@ -295,7 +430,7 @@ end;
 procedure TDesignBackdrop.Resize;
 begin
   inherited;
-  PlaceScrollBars;
+  PlaceSurface;
 end;
 
 procedure TDesignBackdrop.PlaceScrollBars;
@@ -314,6 +449,9 @@ begin
     HorizontalBar := TDesignScrollBar.Create(Self);
     HorizontalBar.Backdrop := Self;
     HorizontalBar.Parent := Self;
+    Navigator := TDesignNavigator.Create(Self);
+    Navigator.FBackdrop := Self;
+    Navigator.Parent := Self;
   end;
   var ShowVertical := MaxScrollY > 0;
   var ShowHorizontal := MaxScrollX > 0;
@@ -326,6 +464,22 @@ begin
     HorizontalBar.SetBounds(0, Height - ScrollBarThickness, Width - Corner, ScrollBarThickness);
   VerticalBar.Changed;
   HorizontalBar.Changed;
+  var Right := Width - NavigatorGap - (if ShowVertical then ScrollBarThickness else 0);
+  var Bottom := Height - NavigatorGap - (if ShowHorizontal then ScrollBarThickness else 0);
+  var MapWidth := Min(152, Right - NavigatorGap);
+  var MapHeight := Min(94, Bottom - NavigatorGap);
+  Navigator.Visible := FShowNavigator and (ShowVertical or ShowHorizontal) and
+    (MapWidth >= 48) and (MapHeight >= NavigatorHeader + 22);
+  if Navigator.Visible then
+  begin
+    Navigator.SetBounds(Right - MapWidth, Bottom - MapHeight, MapWidth, MapHeight);
+    Navigator.Changed;
+  end
+  else
+  begin
+    Navigator.FDragging := False;
+    Navigator.FClosePressed := False;
+  end;
 end;
 
 procedure TDesignBackdrop.ScrollBy(ADeltaX, ADeltaY: Single);
@@ -418,7 +572,7 @@ begin
   begin
     Surface.Width := NewWidth;
     Surface.Height := NewHeight;
-    PlaceScrollBars;
+    PlaceSurface;
     Changed;
   end;
 end;

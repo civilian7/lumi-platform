@@ -89,7 +89,7 @@ type
     RemakingDesign: Boolean;
     { the designs open now }
     Designs: TArray<TDesign>;
-    { the design the palette adds to and the structure shows: the last one used }
+    { the last design used by the structure and inspector }
     LastDesign: TDesign;
     { the designer menu shown last: freed when the next one is made (it was made at every right click and only
       went with the IDE) }
@@ -116,6 +116,8 @@ type
     { a .form file in the designer (its base forms' files from the same folder) }
     function OpenDesign(const AFileName: string): TDesign;
     function ActiveDesign: TDesign;
+    function CanPlaceComponent(ADesign: TDesign; AClass: TClass): Boolean;
+    function IsNonVisualTemplate(const AName: string): Boolean;
     { the components of the data modules beside AEdited's form (an open one as its design is now): what its
       properties may name as DataModule1.DataSource1 }
     function ModuleMembers(AEdited: TComponent): TArray<TFormModuleMember>;
@@ -185,6 +187,12 @@ type
     procedure CheckFormFiles;
     procedure DesignSelected(Sender: TObject);
     procedure DesignChanged(Sender: TObject);
+    procedure DesignNavigatorClose(Sender: TObject);
+    { a toolbar's button is selected by itself on a click, as Delphi's TToolButton: the inspector shows it }
+    function ScaleOfDesigner(ASender: TObject): Single;
+    function DesignItemAt(ASender: TObject; AControl: Vcl.Base.Controls.TControl; AX, AY: Single): TObject;
+    function DesignItemRect(ASender: TObject; AControl: Vcl.Base.Controls.TControl; AItem: TObject; out ALeft, ATop,
+      AWidth, AHeight: Single): Boolean;
     { double click on a component: its default event's handler (Delphi) - declared in the
       form class, an empty body in the unit, the event in the form file, the caret in the body }
     procedure DesignDefaultAction(Sender: TObject);
@@ -243,12 +251,14 @@ implementation
 uses
   System.IOUtils, System.StrUtils, System.UITypes, System.TypInfo, System.Async, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, System.Lang,
   Vcl.ListBox, Vcl.Commands, Vcl.ComboBox, System.RegularExpressions, System.JsonDataObjects, IdeShell, IdeStrings,
-  IdeMenus, IdeDesignApi;
+  IdeMenus, IdeDesignApi, IdeFormSearch, Vcl.Controls, Vcl.BarBase;
 {$ENDREGION}
 
 type
   { SetDesigning is protected }
   TDesigningComponent = class(TComponent);
+  { DesignItemAt is protected: a control's inner element (a toolbar's button) at a point }
+  TItemControl = class(Vcl.Controls.TCustomControl);
 
 type
   { a verb's menu item: runs the selected component's verb (an editor made for the click) }
@@ -288,7 +298,8 @@ end;
 
 procedure TVerbHolder.Click(Sender: TObject);
 begin
-  var Editor := GetComponentEditor(Design.Selected, Design);
+  { a non-visual component is selected as its tile: its editor is the component's (the menu's verbs came from it) }
+  var Editor := GetComponentEditor(Design.ComponentOf(Design.Selected), Design);
   if Assigned(Editor) then
     try
       if Length(Path) = 0 then
@@ -1365,8 +1376,11 @@ begin
   var Backdrop := TDesignBackdrop.Create(nil);
   Backdrop.Surface := Result.Surface;
   Result.Backdrop := Backdrop;
+  Backdrop.ShowNavigator := Shell.Options.ShowDesignNavigator;
+  Backdrop.OnNavigatorClose := DesignNavigatorClose;
   Backdrop.Visible := False;
   Backdrop.Parent := Page;
+  Backdrop.Align := alClient;
   Result.Surface.Parent := Backdrop;
   { the sheet before the form's controls are made: they are drawn with it from the start }
   ApplyDesignStyles(Result);
@@ -1386,6 +1400,8 @@ begin
   Result.Designer.OnCreateEvent := DesignCreateEvent;
   Result.Designer.OnEditProperty := DesignEditProperty;
   Result.Designer.OnQuickEdit := DesignQuickEdit;
+  Result.Designer.OnItemAt := DesignItemAt;
+  Result.Designer.OnItemRect := DesignItemRect;
   { relative file names of the design (a database's): from the project, else the form's folder }
   Result.Designer.BaseFolder := if Shell.FFolder <> '' then Shell.FFolder else ExtractFilePath(AFileName);
   Result.Backdrop.Designer := Result.Designer;
@@ -1522,10 +1538,12 @@ begin
   ADesign.ActionBar := Vcl.Panel.TPanel.Create(nil);
   ADesign.ActionBar.Visible := False;
   ADesign.ActionBar.Caption := '';
-  ADesign.ActionBar.Parent := ADesign.Page;
+  ADesign.ActionBar.Parent := Shell.ContextTools;
+  ADesign.ActionBar.Align := alClient;
 
   ADesign.Actions := Vcl.Bar.TToolBar.Create(ADesign.ActionBar);
   ADesign.Actions.Parent := ADesign.ActionBar;
+  ADesign.Actions.Align := alClient;
   if ADesign.IsDataModule then
   begin
     { made here, put in the bar's row by BuildActions: its first items, on the bar's own background }
@@ -1541,7 +1559,6 @@ begin
     ADesign.FindStatus.Caption := '';
   end;
 
-  ADesign.Actions.SetBounds(0, 0, MulDiv(2000, Dpi, 96), MulDiv(34, Dpi, 96));
 end;
 
 { after the click or the selection that asked for it has ended: a button is not freed under its own click }
@@ -1653,10 +1670,11 @@ end;
 
 procedure TIdeFormDesigner.BuildActions(ADesign: TDesign);
 const
-  AlignButtons: array[0..7] of array[0..1] of string = (
+  AlignButtons: array[0..9] of array[0..1] of string = (
     ('designer.align.lefts', 'align-left'), ('designer.align.centers', 'align-center-h'),
     ('designer.align.rights', 'align-right'), ('designer.align.tops', 'align-top'),
     ('designer.align.middles', 'align-center-v'), ('designer.align.bottoms', 'align-bottom'),
+    ('designer.align.centerAcross', 'center-horizontal'), ('designer.align.centerDown', 'center-vertical'),
     ('designer.align.spaceAcross', 'space-horizontal'), ('designer.align.spaceDown', 'space-vertical'));
 begin
   if (ADesign.Actions = nil) or (ADesign.Designer = nil) then
@@ -1669,7 +1687,7 @@ begin
   var IsControl := Component is Vcl.Base.Controls.TControl;
 
   { the same selection with the same verbs: the bar as it is }
-  var State := IntToStr(Designer.SelectionCount) + ';';
+  var State := IntToStr(Designer.SelectionCount) + ';' + Shell.Options.HiddenTools + ';';
   if Assigned(Component) then
   begin
     State := State + IntToStr(NativeUInt(Component)) + ';' + Component.Name;
@@ -1687,13 +1705,13 @@ begin
   ADesign.Actions.Items.Clear;
   if Designer.SelectionCount > 1 then
   begin
-    for var I := 0 to High(AlignButtons) do
-    begin
-      if I in [3, 6] then
-        ADesign.Actions.AddSeparator;
-      AddCommandButton(ADesign, AlignButtons[I][0], AlignButtons[I][1]);
-    end;
-    ADesign.Actions.AddSeparator;
+    var Hidden := ',' + LowerCase(Shell.Options.HiddenTools) + ',';
+    if Pos(',bar:align,', Hidden) = 0 then
+      for var Pair in AlignButtons do
+        if Pos(',' + LowerCase(Pair[0]) + ',', Hidden) = 0 then
+          AddCommandButton(ADesign, Pair[0], Pair[1]);
+    if ADesign.Actions.Items.Count > 0 then
+      ADesign.Actions.AddSeparator;
     AddCommandButton(ADesign, 'edit.size', 'same-width');
   end
   else if Assigned(Component) then
@@ -1736,6 +1754,13 @@ begin
       AddCommandButton(ADesign, 'edit.tabOrder', 'list-ordered');
     AddCommandButton(ADesign, 'edit.creationOrder', 'sequence');
     AddCommandButton(ADesign, 'designer.viewAsText', 'code');
+  end;
+  var Hidden := ',' + LowerCase(Shell.Options.HiddenTools) + ',';
+  if Assigned(Shell.EditorOnPage(ADesign.Page)) and (Pos(',bar:view,', Hidden) = 0) and
+    (Pos(',view.toggleformunit,', Hidden) = 0) then
+  begin
+    ADesign.Actions.AddSeparator;
+    AddCommandButton(ADesign, 'view.toggleFormUnit', 'tab-next');
   end;
   { a data module's find box at the bar's right end }
   if ADesign.IsDataModule then
@@ -1802,36 +1827,90 @@ begin
   end;
 end;
 
+{ the pixels of a design's form for each of its units }
+function TIdeFormDesigner.ScaleOfDesigner(ASender: TObject): Single;
+begin
+  Result := 1;
+  for var Open in Designs do
+    if Open.Designer = ASender then
+      Exit(Open.Surface.Scale);
+end;
+
+function TIdeFormDesigner.DesignItemAt(ASender: TObject; AControl: Vcl.Base.Controls.TControl; AX, AY: Single): TObject;
+begin
+  Result := nil;
+  if not (AControl is TCustomBar) then
+    Exit;
+  var Scale := ScaleOfDesigner(ASender);
+  Result := TItemControl(AControl).DesignItemAt(Round(AX * Scale), Round(AY * Scale));
+end;
+
+function TIdeFormDesigner.DesignItemRect(ASender: TObject; AControl: Vcl.Base.Controls.TControl; AItem: TObject;
+  out ALeft, ATop, AWidth, AHeight: Single): Boolean;
+begin
+  Result := False;
+  if not (AControl is TCustomBar) then
+    Exit;
+  { the pointer is looked up in the bar's own items: nothing is read from an item that may be gone }
+  var Items := TCustomBar(AControl).Items;
+  for var I := 0 to Items.Count - 1 do
+    if TObject(Items[I]) = AItem then
+    begin
+      var Scale := ScaleOfDesigner(ASender);
+      var Bounds := Items[I].Bounds;
+      ALeft := Bounds.Left / Scale;
+      ATop := Bounds.Top / Scale;
+      AWidth := Bounds.Width / Scale;
+      AHeight := Bounds.Height / Scale;
+      Exit(True);
+    end;
+end;
+
+procedure TIdeFormDesigner.DesignNavigatorClose(Sender: TObject);
+begin
+  Shell.Options.ShowDesignNavigator := False;
+  for var Open in Designs do
+    Open.Backdrop.ShowNavigator := False;
+  Shell.Settings.SaveOptions;
+end;
+
 { each design's window over its tab's area when that tab shows, hidden otherwise }
 procedure TIdeFormDesigner.PlaceDesigns;
 begin
-  { the positioner shows the form in front }
+  var Current := ActiveDesign;
+  if Assigned(Shell.Palette) then
+  begin
+    Shell.Palette.Enabled := Assigned(Current);
+    Shell.Palette.NonVisualOnly := Assigned(Current) and Current.IsDataModule;
+  end;
+  if Assigned(Shell.PaletteFilter) then
+    Shell.PaletteFilter.Enabled := Assigned(Current);
+  var ShowCode := (Current = nil) and Assigned(Shell.ActiveEditor) and not FormTextShowing;
+  Shell.CodeTools.Visible := ShowCode;
+  var ShowTools := Assigned(Current) or ShowCode;
+  var ToolPage := if ShowTools then Shell.Tabs.ActivePage else nil;
+  { alTop reserves its row while the page's editor stays at Controls[0]. }
+  if Shell.ContextTools.Parent <> ToolPage then
+    Shell.ContextTools.Parent := ToolPage;
+  Shell.ContextTools.Visible := ShowTools;
   if Assigned(Shell.Positioner) then
-    Shell.Positioner.Form := if Assigned(ActiveDesign) then ActiveDesign.Surface else nil;
+    Shell.Positioner.Form := if Assigned(Current) then Current.Surface else nil;
   for var Open in Designs do
   begin
-    if (Open.Page <> Shell.Tabs.ActivePage) or not Open.Page.Visible or not Open.Showing then
+    if (Open <> Current) or not Open.Page.Visible then
     begin
       Open.Backdrop.Visible := False;
+      Open.Designer.PlaceClass := nil;
       if Assigned(Open.ActionBar) then
         Open.ActionBar.Visible := False;
       Continue;
     end;
-    { over the whole tab, in front of its code; the actions along its top }
-    var BarHeight := 0;
     if Assigned(Open.ActionBar) then
     begin
-      BarHeight := MulDiv(34, Open.Page.CurrentPPI, 96);
-      Open.ActionBar.SetBounds(0, 0, Open.Page.Width, BarHeight);
-      { the bar fills the width: its spacer pushes the find box to the right end }
-      Open.Actions.SetBounds(0, 0, Open.Page.Width, BarHeight);
       Open.ActionBar.Visible := True;
       BuildActions(Open);
     end;
-    Open.Backdrop.SetBounds(0, BarHeight, Open.Page.Width, Open.Page.Height - BarHeight);
     Open.Backdrop.BringToFront;
-    if Assigned(Open.ActionBar) then
-      Open.ActionBar.BringToFront;
     Open.Backdrop.Visible := True;
     Open.Backdrop.PlaceSurface;
   end;
@@ -2008,18 +2087,24 @@ begin
     function(AClass: TClass): string begin Result := FormClassIcon(AClass); end);
 end;
 
+function TIdeFormDesigner.CanPlaceComponent(ADesign: TDesign; AClass: TClass): Boolean;
+begin
+  Result := Assigned(ADesign) and Assigned(AClass) and AClass.InheritsFrom(TComponent) and
+    not AClass.InheritsFrom(Vcl.Base.Forms.TForm) and not AClass.InheritsFrom(Vcl.Base.ExtCtrls.TDataModule) and
+    (AClass <> Vcl.Base.ExtCtrls.TFrame) and
+    (not ADesign.IsDataModule or not AClass.InheritsFrom(Vcl.Base.Controls.TControl));
+end;
+
 procedure TIdeFormDesigner.PalettePlace(ASender: TObject; AClass: TClass);
 begin
-  if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
+  var Design := ActiveDesign;
+  if not CanPlaceComponent(Design, AClass) then
     Exit;
-  { a data module holds non-visual components only (Delphi's) }
-  if LastDesign.IsDataModule and AClass.InheritsFrom(Vcl.Base.Controls.TControl) then
-    Exit;
-  LastDesign.Designer.PlaceClass := nil;
+  Design.Designer.PlaceClass := nil;
   if AClass.InheritsFrom(Vcl.Base.Controls.TControl) then
-    LastDesign.Designer.AddControl(Vcl.Base.Controls.TControlClass(AClass), nil, 16, 16)
+    Design.Designer.AddControl(Vcl.Base.Controls.TControlClass(AClass), nil, 16, 16)
   else
-    LastDesign.Designer.AddComponent(TComponentClass(AClass), 16, 16);
+    Design.Designer.AddComponent(TComponentClass(AClass), 16, 16);
 end;
 
 procedure TIdeFormDesigner.DesignSelected(Sender: TObject);
@@ -2040,6 +2125,11 @@ begin
       Objects := Objects + [TObject(Designer.ComponentOf(Designer.Selection[Index]))];
     Shell.Inspector.SetObjects(Objects);
     Shell.InspectedCount := Length(Objects);
+  end
+  else if Assigned(Designer.SelectedItem) then
+  begin
+    Shell.Inspector.Component := Designer.SelectedItem;
+    Shell.InspectedCount := 1;
   end
   else
   begin
@@ -2277,7 +2367,8 @@ procedure TIdeFormDesigner.InspectorValueChanged(Sender: TObject);
 begin
   var Shown := Shell.Inspector.Component;
   for var Open in Designs do
-    if Assigned(Shown) and (Open.Designer.ComponentOf(Open.Designer.Selected) = Shown) then
+    if Assigned(Shown) and ((Open.Designer.ComponentOf(Open.Designer.Selected) = Shown) or
+      (Open.Designer.SelectedItem = Shown)) then
     begin
       Open.Designer.Modified;
       Exit;
@@ -2369,44 +2460,51 @@ begin
   Result := True;
 end;
 
+function TIdeFormDesigner.IsNonVisualTemplate(const AName: string): Boolean;
+begin
+  Result := False;
+  var FileName := TPath.Combine(Shell.TemplatesFolder, AName + '.form');
+  if not FileExists(FileName) then
+    Exit;
+  var Objects := ParseFormObjects(TFile.ReadAllText(FileName, TEncoding.UTF8).Split([#10]));
+  if Length(Objects) < 2 then
+    Exit;
+  { The first object is the clipboard wrapper. }
+  for var Index := 1 to High(Objects) do
+  begin
+    var ItemClass := GetClass(Objects[Index].ClassName);
+    if not Assigned(ItemClass) or ItemClass.InheritsFrom(Vcl.Base.Controls.TControl) or
+      ItemClass.InheritsFrom(Vcl.Base.ExtCtrls.TDataModule) then
+      Exit;
+  end;
+  Result := True;
+end;
+
 function TIdeFormDesigner.PlaceComponentTemplate(ADesign: TDesign; const AName: string): Boolean;
 begin
   Result := False;
   var FileName := TPath.Combine(Shell.TemplatesFolder, AName + '.form');
-  if (ADesign = nil) or not FileExists(FileName) then
+  if (ADesign = nil) or not FileExists(FileName) or (ADesign.IsDataModule and not IsNonVisualTemplate(AName)) then
     Exit;
   Result := ADesign.Designer.PasteText(TFile.ReadAllText(FileName, TEncoding.UTF8));
 end;
 
 procedure TIdeFormDesigner.PaletteTemplate(ASender: TObject; const AName: string);
 begin
-  PlaceComponentTemplate(LastDesign, AName);
+  PlaceComponentTemplate(ActiveDesign, AName);
 end;
 
 procedure TIdeFormDesigner.PaletteDrop(ASender: TObject; AClass: TClass; const AScreenPoint: TPoint);
 begin
-  if not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
-    Exit;
-  { the shown design the point is on }
-  var Design: TDesign := nil;
-  var X, Y: Single;
-  for var Open in Designs do
-  begin
-    { the design in front: its page the shown one, its form (not its code) showing }
-    if not Open.Showing or (Open.Page <> Shell.Tabs.ActivePage) then
-      Continue;
-    var At := Open.Surface.ScreenToPixels(AScreenPoint);
-    X := At.X / Open.Surface.Scale / Open.Surface.Zoom;
-    Y := At.Y / Open.Surface.Scale / Open.Surface.Zoom;
-    if (X >= 0) and (Y >= 0) and (X < Open.Surface.Width) and (Y < Open.Surface.Height) then
-    begin
-      Design := Open;
-      Break;
-    end;
-  end;
-  if (Design = nil) or (Design.IsDataModule and AClass.InheritsFrom(Vcl.Base.Controls.TControl)) then
+  var Design := ActiveDesign;
+  if not CanPlaceComponent(Design, AClass) then
     Exit;
   Design.Designer.PlaceClass := nil;
+  var At := Design.Surface.ScreenToPixels(AScreenPoint);
+  var X := At.X / Design.Surface.Scale / Design.Surface.Zoom;
+  var Y := At.Y / Design.Surface.Scale / Design.Surface.Zoom;
+  if (X < 0) or (Y < 0) or (X >= Design.Surface.Width) or (Y >= Design.Surface.Height) then
+    Exit;
   if AClass.InheritsFrom(Vcl.Base.Controls.TControl) then
   begin
     { the innermost control there that takes children (a panel, a group box), else the form }
@@ -2445,12 +2543,10 @@ end;
 
 procedure TIdeFormDesigner.PalettePick(ASender: TObject; AClass: TClass);
 begin
-  if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
+  var Design := ActiveDesign;
+  if not CanPlaceComponent(Design, AClass) then
     Exit;
-  if LastDesign.IsDataModule and AClass.InheritsFrom(Vcl.Base.Controls.TControl) then
-    Exit;
-  { a control, or a non-visual component (a tile on the form) }
-  LastDesign.Designer.PlaceClass := TComponentClass(AClass);
+  Design.Designer.PlaceClass := TComponentClass(AClass);
   Shell.Palette.Used(AClass);
 end;
 
@@ -2490,10 +2586,11 @@ end;
 function TIdeFormDesigner.NewForm: string;
 begin
   var Name := Shell.FreeFormName('Form');
-  var UnitName := Shell.FreeName('Unit', '.pas');
+  var UnitName := Shell.FreeName('Unit', '.pas', '.form');
   Result := Name;
-  var Folder := IncludeTrailingPathDelimiter(Shell.FFolder);
-  Shell.WriteSourceFile(Folder + UnitName + '.pas',
+  var UnitFile := IncludeTrailingPathDelimiter(Shell.FFolder) + UnitName + '.pas';
+  var FormFile := ChangeFileExt(UnitFile, '.form');
+  Shell.WriteSourceFile(UnitFile,
     'unit ' + UnitName + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
     UsesClause(['Classes', 'Vcl.Base.Forms', 'Vcl.Labels', 'Vcl.Edit', 'Vcl.Buttons']) + sLineBreak + sLineBreak +
@@ -2502,13 +2599,13 @@ begin
     'implementation' + sLineBreak + sLineBreak +
     '{$R *.form}' + sLineBreak + sLineBreak +
     'end.' + sLineBreak);
-  TFile.WriteAllText(Folder + UnitName + '.form',
+  TFile.WriteAllText(FormFile,
     'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 + '  Caption = "' + Name + '"' + #10 +
     '  Width = 640' + #10 + '  Height = 480' + #10 + '}' + #10, TEncoding.UTF8);
   Shell.AddToProgram(UnitName);
-  Shell.OpenFolder(Shell.FFolder);
-  Shell.OpenFile(Folder + UnitName + '.pas');
-  OpenDesign(Folder + UnitName + '.form');
+  if Shell.ProjectArea.AddFilesToProject([UnitFile]) = 0 then
+    Shell.OpenFolder(Shell.FFolder);
+  OpenDesign(FormFile);
 end;
 
 end.

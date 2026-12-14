@@ -873,6 +873,12 @@ begin
     Exit;
   end;
 
+  // 클래스에 거는 등록 — 조상이 내놓은 것을 이 클래스에서만 뺀다(RegisterPropertyHidden)
+  if Assigned(AInstance) and RegisteredPropertyHidden(AInstance.ClassType, AProp.Name) then
+  begin
+    Exit;
+  end;
+
   if AInstance is TPersistent then
   begin
     Result := AProp.Visibility = mvPublished;

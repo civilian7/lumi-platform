@@ -125,6 +125,7 @@ contains
   Vcl.ThumbView,
   Vcl.TimeLine,
   Vcl.TitleBarCtrls,
+  Vcl.ToolButton,
   Vcl.ToolWin,
   Vcl.TopMostGuard,
   Vcl.TrayIcon,

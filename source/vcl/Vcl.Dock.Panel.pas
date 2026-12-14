@@ -1082,24 +1082,9 @@ procedure TDockPanel.DoPaintD2D(ACanvas: TD2DCanvas);
   // 핀 글리프 — 꽂힌 상태는 세로, 풀린 상태는 눕힌 모양으로 구분한다.
   procedure DrawPinGlyph(const ARect: TRect; AColor: TColor);
   begin
-    var LCX := (ARect.Left + ARect.Right) div 2;
-    var LCY := (ARect.Top + ARect.Bottom) div 2;
-    var LR := Scaled(3);
-    if LR < 2 then
-    begin
-      LR := 2;
-    end;
-
-    if FPinned then
-    begin
-      D2D.FillCircle(LCX, LCY - LR, LR, AColor);
-      D2D.DrawLine(LCX, LCY, LCX, LCY + Scaled(5), AColor, 1.0, SC_STROKE_THIN);
-    end
-    else
-    begin
-      D2D.FillCircle(LCX - LR, LCY, LR, AColor);
-      D2D.DrawLine(LCX, LCY, LCX + Scaled(5), LCY, AColor, 1.0, SC_STROKE_THIN);
-    end;
+    { 탭의 고정 표시·메뉴의 pin 아이콘과 같은 압정이다 — 꽂힌 상태는 세로, 풀린 상태는 눕힌다. }
+    D2D.DrawPin((ARect.Left + ARect.Right) div 2, (ARect.Top + ARect.Bottom) div 2, AColor, 1.0, Scaled(11),
+      not FPinned);
   end;
 
 

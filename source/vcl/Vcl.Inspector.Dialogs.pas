@@ -86,6 +86,8 @@ type
     /// </param>
     /// <returns>확인을 눌러 내용이 실제로 반영되면 True</returns>
     class function Execute(AStrings: TStrings; const ACanApply: TInspectorApplyCheck = nil): Boolean;
+    /// <summary>the text area (for tests)</summary>
+    property Memo: TMemo read FMemo;
   end;
 
   /// <summary>
@@ -149,13 +151,15 @@ type
     FOnChange: TNotifyEvent;
     FPanelBody: TPanel;
     FPanelFooter: TPanel;
+    FUseEmbeddedInspector: Boolean;
+    FInspectedItem: TObject;
+    FOnInspectItem: TProc<TObject>;
 
     procedure CMRefreshItems(var AMessage: TMessage); message CM_INSPECTOR_COLLECTION_REFRESH;
     procedure DoBtnClick(ASender: TObject);
     procedure DoListKeyUp(ASender: TObject; var AKey: Word; AShift: TShiftState);
     function  InspectorSetValue(ASender: TObject; AItem: TInspectorItem; var AValue: TValue): Boolean;
     function  SelectedIndex: Integer;
-    procedure SetInspectorTarget(AIndex: Integer);
   protected
     // 파생(트리 노드 편집기)이 목록 대신 다른 보기를 놓고 같은 단추·인스펙터를 쓴다.
     FBtnAdd: TButton;
@@ -167,6 +171,8 @@ type
     FPanelButtons: TPanel;
     FPanelLeft: TPanel;
 
+    procedure SetInspectorTarget(AIndex: Integer);
+    procedure InspectItem(AItem: TObject);
     procedure CreateControls; override;
     procedure InitializeNewForm; override;
 
@@ -200,6 +206,9 @@ type
     ///   바뀔 때마다 설계를 고쳐졌다고 알린다(닫을 때 한 번이 아니라).
     /// </summary>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
+    property InspectedItem: TObject read FInspectedItem;
+    property OnInspectItem: TProc<TObject> read FOnInspectItem write FOnInspectItem;
+    procedure RefreshEditedItem;
     /// <summary>
     ///   새로 여는 컬렉션 다이얼로그마다 중첩 인스펙터(실제 타입 TObjectInspector)를 받아 꾸미는 훅 — 호스트(IDE)가
     ///   이벤트 칸의 두 번 누르기·편집기를 건다. 항목의 하위 컬렉션을 열 때 생기는 다이얼로그에도 걸린다.
@@ -207,9 +216,9 @@ type
     /// </summary>
     class var OnConfigure: TProc<TComponent>;
     /// <summary>컬렉션 편집 다이얼로그를 만든다. ACollection 은 참조만 보관한다.</summary>
-    constructor CreateFor(ACollection: TCollection); reintroduce;
+    constructor CreateFor(ACollection: TCollection; AUseEmbeddedInspector: Boolean = True); reintroduce;
     /// <summary>ACollection 에 맞는 편집 다이얼로그 — 트리 노드는 트리 편집기, 그 밖은 목록 편집기.</summary>
-    class function NewFor(ACollection: TCollection): TInspectorCollectionDialog;
+    class function NewFor(ACollection: TCollection; AUseEmbeddedInspector: Boolean = True): TInspectorCollectionDialog;
 
     /// <summary>
     ///   컬렉션 편집 다이얼로그를 띄웁니다. 편집은 대상 컬렉션에 즉시(live) 반영되므로 취소가
@@ -382,6 +391,8 @@ begin
   begin
     FMemo.Lines.Assign(FStrings);
   end;
+  { the keys go to the text from the start }
+  ActiveSCControl := FMemo;
 end;
 
 procedure TInspectorStringsDialog.DoBtnClick(ASender: TObject);
@@ -719,27 +730,28 @@ procedure TInspectorCollectionDialog.InitializeNewForm;
 begin
   inherited;
 
-  Width := 720;
+  Width := if FUseEmbeddedInspector then 720 else 420;
   Height := 480;
   ContentPadding := 0;
 end;
 
-class function TInspectorCollectionDialog.NewFor(ACollection: TCollection): TInspectorCollectionDialog;
+class function TInspectorCollectionDialog.NewFor(ACollection: TCollection; AUseEmbeddedInspector: Boolean): TInspectorCollectionDialog;
 begin
   if ACollection is TTreeNodes then
   begin
-    Result := TInspectorTreeNodesDialog.CreateFor(ACollection);
+    Result := TInspectorTreeNodesDialog.CreateFor(ACollection, AUseEmbeddedInspector);
     Result.Caption := SRes(@SInspectorTreeTitle);
     Result.SetTitle(SRes(@SInspectorTreeTitle));
   end
   else
   begin
-    Result := TInspectorCollectionDialog.CreateFor(ACollection);
+    Result := TInspectorCollectionDialog.CreateFor(ACollection, AUseEmbeddedInspector);
   end;
 end;
 
-constructor TInspectorCollectionDialog.CreateFor(ACollection: TCollection);
+constructor TInspectorCollectionDialog.CreateFor(ACollection: TCollection; AUseEmbeddedInspector: Boolean);
 begin
+  FUseEmbeddedInspector := AUseEmbeddedInspector;
   inherited CreateNew(Application);
 
   FCollection := ACollection;
@@ -853,21 +865,26 @@ begin
   FList.OnKeyUp := DoListKeyUp;
 
   { 우측 — 중첩 인스펙터 }
-  var LInspector := TObjectInspector.Create(Self);
-  LInspector.Parent := FPanelBody;
-  LInspector.AlignWithMargins := True;
-  LInspector.Margins.SetBounds(Sc(PAD), Sc(PAD), Sc(PAD), Sc(PAD));
-  LInspector.Align := alClient;
-  LInspector.TabStop := True;
-  LInspector.TabOrder := 1;
-  // 주의: veto 훅이지만 여기서는 거부하지 않는다(항상 True) — 값이 바뀌었음을 알고 목록 캡션을
-  //   갱신하기 위한 통지 용도로만 쓴다.
-  LInspector.OnItemSetValue := InspectorSetValue;
-  FInspector := LInspector;
-  if Assigned(OnConfigure) then
+  if FUseEmbeddedInspector then
   begin
-    OnConfigure(LInspector);
-  end;
+    var LInspector := TObjectInspector.Create(Self);
+    LInspector.Parent := FPanelBody;
+    LInspector.AlignWithMargins := True;
+    LInspector.Margins.SetBounds(Sc(PAD), Sc(PAD), Sc(PAD), Sc(PAD));
+    LInspector.Align := alClient;
+    LInspector.TabStop := True;
+    LInspector.TabOrder := 1;
+    // 주의: veto 훅이지만 여기서는 거부하지 않는다(항상 True) — 값이 바뀌었음을 알고 목록 캡션을
+    //   갱신하기 위한 통지 용도로만 쓴다.
+    LInspector.OnItemSetValue := InspectorSetValue;
+    FInspector := LInspector;
+    if Assigned(OnConfigure) then
+    begin
+      OnConfigure(LInspector);
+    end;
+  end
+  else
+    FPanelLeft.Align := alClient;
 
   RebuildList(0);
 end;
@@ -957,7 +974,7 @@ begin
 
   // 주의: UAF 방지 — 곧 해제될 항목을 중첩 인스펙터가 붙들고 있으면 dangling 이 된다.
   //   반드시 Free 보다 먼저 떼어낸다.
-  TObjectInspector(FInspector).Component := nil;
+  SetInspectorTarget(-1);
 
   try
     DeleteItem(LIndex);
@@ -1103,16 +1120,24 @@ begin
   FCollection.Items[AIndex].Index := ANewIndex;
 end;
 
+procedure TInspectorCollectionDialog.RefreshEditedItem;
+begin
+  Changed;
+  RebuildList(FList.SelectedIndex);
+end;
+
+procedure TInspectorCollectionDialog.InspectItem(AItem: TObject);
+begin
+  FInspectedItem := AItem;
+  if Assigned(FInspector) then
+    TObjectInspector(FInspector).Component := AItem;
+  if Assigned(FOnInspectItem) then
+    FOnInspectItem(AItem);
+end;
+
 procedure TInspectorCollectionDialog.SetInspectorTarget(AIndex: Integer);
 begin
-  var LTarget: TObject := nil;
-  if (AIndex >= 0) and (AIndex < ItemCount) then
-  begin
-    LTarget := ItemAt(AIndex);
-  end;
-
-  // 같은 객체면 SetComponent 가 즉시 Exit 한다(불필요한 트리 재구축 없음).
-  TObjectInspector(FInspector).Component := LTarget;
+  InspectItem(if (AIndex >= 0) and (AIndex < ItemCount) then ItemAt(AIndex) else nil);
 end;
 
 procedure TInspectorCollectionDialog.UpdateButtons;
@@ -1247,14 +1272,14 @@ begin
   end;
 
   FTree.Invalidate;
-  TObjectInspector(FInspector).Component := ANode;
+  InspectItem(ANode);
   UpdateButtons;
 end;
 
 procedure TInspectorTreeNodesDialog.TreeNodeSelected(ANode: TTreeNode);
 begin
   FCurrent := if ANode = nil then nil else TTreeNode(ANode.Data);
-  TObjectInspector(FInspector).Component := FCurrent;
+  InspectItem(FCurrent);
   UpdateButtons;
 end;
 
@@ -1320,7 +1345,7 @@ begin
   end;
 
   // 주의: 곧 해제될 노드를 인스펙터가 붙들지 않게 먼저 뗀다.
-  TObjectInspector(FInspector).Component := nil;
+  InspectItem(nil);
   FCurrent := LNext;
   LGone.Free;
   Changed;

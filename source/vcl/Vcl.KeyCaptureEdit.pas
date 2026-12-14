@@ -702,7 +702,7 @@ begin
   if Font.Size <> LPt then
   begin
     Font.Size := LPt;
-    BaseFontSize := Font.Size;
+    AdoptFontSizeAsDefault;
   end;
 end;
 

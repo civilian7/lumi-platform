@@ -1,0 +1,17 @@
+program RestDataSetTest;
+
+{ The REST data components (Data.Rest.*): the connection and the data set against an in-process HTTP server that
+  stands for a backend of customers. }
+
+{$APPTYPE CONSOLE}
+
+{$REGION 'uses'}
+uses
+  LumiTests,
+  RestDataSetTests,
+  RestSchemaTests;
+{$ENDREGION}
+
+begin
+  RunTests;
+end.

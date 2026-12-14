@@ -58,7 +58,7 @@ type
     property Value: Double read FValue write SetValue;
   end;
 
-  TGridPanel = class;
+  TCustomGridPanel = class;
 
   /// <summary>
   ///   그리드 열/행 컬렉션.
@@ -340,8 +340,7 @@ type
   ///   자식을 <b>행·열 격자</b>에 배치하는 컨테이너. 각 칸의 크기는 절대값·비율·자동 중
   ///   하나로 지정합니다.
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TGridPanel = class(TCustomContainer)
+  TCustomGridPanel = class(TCustomContainer)
   private
     FCellPadding: Integer;
     FColumnCollection: TGridBands;
@@ -616,6 +615,10 @@ type
     property UnitWidth: Integer read FUnitWidth write SetUnitWidth default 0;
   end;
 
+  [ComponentPlatforms(pfidWindows)]
+  TGridPanel = class(TCustomGridPanel)
+  end;
+
 implementation
 
 {$REGION 'uses'}
@@ -670,9 +673,9 @@ procedure TGridBands.Update(AItem: TCollectionItem);
 begin
   inherited;
 
-  if Owner is TGridPanel then
+  if Owner is TCustomGridPanel then
   begin
-    (Owner as TGridPanel).BandChanged;
+    (Owner as TCustomGridPanel).BandChanged;
   end;
 end;
 
@@ -1087,9 +1090,9 @@ procedure TGridPlacements.Update(AItem: TCollectionItem);
 begin
   inherited;
 
-  if Owner is TGridPanel then
+  if Owner is TCustomGridPanel then
   begin
-    TGridPanel(Owner).BandChanged;
+    TCustomGridPanel(Owner).BandChanged;
   end;
 end;
 
@@ -1097,12 +1100,12 @@ end;
 
 {$REGION 'TGridPanel'}
 
-function TGridPanel.IsControlCollectionStored: Boolean;
+function TCustomGridPanel.IsControlCollectionStored: Boolean;
 begin
   Result := ControlCollection.Count > 0;
 end;
 
-constructor TGridPanel.Create(AOwner: TComponent);
+constructor TCustomGridPanel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1124,7 +1127,7 @@ begin
   Height := 105;
 end;
 
-destructor TGridPanel.Destroy;
+destructor TCustomGridPanel.Destroy;
 begin
   FreeAndNil(FDesignPlaced);
   FreeAndNil(FControlCollection);
@@ -1133,13 +1136,13 @@ begin
   inherited;
 end;
 
-procedure TGridPanel.BandChanged;
+procedure TCustomGridPanel.BandChanged;
 begin
   Realign;
   Invalidate;
 end;
 
-function TGridPanel.CalcBandSizes(ABands: TGridBands; ATotal: Integer): TArray<Integer>;
+function TCustomGridPanel.CalcBandSizes(ABands: TGridBands; ATotal: Integer): TArray<Integer>;
 var
   LN: Integer;
   LFixed: Integer;
@@ -1247,7 +1250,7 @@ begin
   end;
 end;
 
-function TGridPanel.PlacementOf(AControl: TControl): TGridPlacement;
+function TCustomGridPanel.PlacementOf(AControl: TControl): TGridPlacement;
 begin
   { 지정이 없으면 한 칸짜리로 순서대로 흘러 들어간다. }
   Result := Default(TGridPlacement);
@@ -1269,7 +1272,7 @@ begin
   Result.RowSpan := LItem.RowSpan;
 end;
 
-procedure TGridPanel.SetPlacement(const AValue: TGridPlacement);
+procedure TCustomGridPanel.SetPlacement(const AValue: TGridPlacement);
 begin
   if AValue.Control = nil then
   begin
@@ -1290,12 +1293,12 @@ begin
   LItem.RowSpan := AValue.RowSpan;
 end;
 
-procedure TGridPanel.SetControlCollection(AValue: TGridPlacements);
+procedure TCustomGridPanel.SetControlCollection(AValue: TGridPlacements);
 begin
   FControlCollection.Assign(AValue);
 end;
 
-procedure TGridPanel.SetCellPadding(AValue: Integer);
+procedure TCustomGridPanel.SetCellPadding(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1309,7 +1312,7 @@ begin
   end;
 end;
 
-procedure TGridPanel.SetFlatCellControls(AValue: Boolean);
+procedure TCustomGridPanel.SetFlatCellControls(AValue: Boolean);
 begin
   if FFlatCellControls <> AValue then
   begin
@@ -1318,7 +1321,7 @@ begin
   end;
 end;
 
-procedure TGridPanel.SetGridLineColor(AValue: TColor);
+procedure TCustomGridPanel.SetGridLineColor(AValue: TColor);
 begin
   if FGridLineColor <> AValue then
   begin
@@ -1327,7 +1330,7 @@ begin
   end;
 end;
 
-procedure TGridPanel.SetGridLines(AValue: Boolean);
+procedure TCustomGridPanel.SetGridLines(AValue: Boolean);
 begin
   if FGridLines <> AValue then
   begin
@@ -1336,7 +1339,7 @@ begin
   end;
 end;
 
-procedure TGridPanel.SetUnitWidth(AValue: Integer);
+procedure TCustomGridPanel.SetUnitWidth(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1350,14 +1353,14 @@ begin
   end;
 end;
 
-procedure TGridPanel.CMControlChange(var AMsg: TCMControlChange);
+procedure TCustomGridPanel.CMControlChange(var AMsg: TCMControlChange);
 begin
   inherited;
 
   ChangeChild(AMsg.Control, AMsg.Inserting);
 end;
 
-procedure TGridPanel.ChangeChild(AControl: TControl; AInserting: Boolean);
+procedure TCustomGridPanel.ChangeChild(AControl: TControl; AInserting: Boolean);
 begin
   if not (csDesigning in ComponentState) or (csDestroying in ComponentState) then
   begin
@@ -1381,7 +1384,7 @@ begin
   end;
 end;
 
-procedure TGridPanel.Loaded;
+procedure TCustomGridPanel.Loaded;
 begin
   inherited;
 
@@ -1389,7 +1392,7 @@ begin
   BandChanged;
 end;
 
-procedure TGridPanel.CreateWnd;
+procedure TCustomGridPanel.CreateWnd;
 begin
   inherited;
 
@@ -1398,7 +1401,7 @@ begin
   Realign;
 end;
 
-procedure TGridPanel.ResolvePlacements;
+procedure TCustomGridPanel.ResolvePlacements;
 begin
   for var I := 0 to FControlCollection.Count - 1 do
   begin
@@ -1421,7 +1424,7 @@ begin
   end;
 end;
 
-procedure TGridPanel.SetSpan(AControl: TControl; AColSpan, ARowSpan: Integer);
+procedure TCustomGridPanel.SetSpan(AControl: TControl; AColSpan, ARowSpan: Integer);
 begin
   if AControl = nil then
   begin
@@ -1434,7 +1437,7 @@ begin
   SetPlacement(LPlace);
 end;
 
-function TGridPanel.SetLabel(ACol, ARow: Integer; const AText: string): TGridPlacementItem;
+function TCustomGridPanel.SetLabel(ACol, ARow: Integer; const AText: string): TGridPlacementItem;
 begin
   Result := FControlCollection.FindByCell(ACol, ARow);
   if Assigned(Result) then
@@ -1446,13 +1449,13 @@ begin
   Result := FControlCollection.AddText(ACol, ARow, AText);
 end;
 
-function TGridPanel.SetLabel(ACol, ARow: Integer; const AFormat: string;
+function TCustomGridPanel.SetLabel(ACol, ARow: Integer; const AFormat: string;
   const AArgs: array of const): TGridPlacementItem;
 begin
   Result := SetLabel(ACol, ARow, Format(AFormat, AArgs));
 end;
 
-function TGridPanel.SetValue(ACol, ARow: Integer; const AValue, AUnits: string): TGridPlacementItem;
+function TCustomGridPanel.SetValue(ACol, ARow: Integer; const AValue, AUnits: string): TGridPlacementItem;
 begin
   Result := FControlCollection.FindByCell(ACol, ARow);
   if not Assigned(Result) then
@@ -1467,7 +1470,7 @@ begin
   Result.Units := AUnits;
 end;
 
-procedure TGridPanel.SetCell(AControl: TControl; ACol, ARow: Integer;
+procedure TCustomGridPanel.SetCell(AControl: TControl; ACol, ARow: Integer;
   AColSpan, ARowSpan: Integer);
 begin
   if AControl = nil then
@@ -1483,7 +1486,7 @@ begin
   SetPlacement(LPlace);
 end;
 
-procedure TGridPanel.ClearPlacements;
+procedure TCustomGridPanel.ClearPlacements;
 begin
   if FControlCollection.Count = 0 then
   begin
@@ -1494,7 +1497,7 @@ begin
   BandChanged;
 end;
 
-procedure TGridPanel.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TCustomGridPanel.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1516,7 +1519,7 @@ begin
   end;
 end;
 
-procedure TGridPanel.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCustomGridPanel.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 주의: <b><c>inherited</c> 를 부르면 안 된다</b> — 베이스의 <c>Paint</c> 는
     <c>BeginD2DPaint</c> 로 열고 <b><c>EndDraw</c> 로 닫는다</b>. 그 뒤에 그린 것은
@@ -1531,7 +1534,7 @@ begin
   PaintGridLines;
 end;
 
-procedure TGridPanel.PaintGridLines;
+procedure TCustomGridPanel.PaintGridLines;
 begin
   if not FGridLines then
   begin
@@ -1634,7 +1637,7 @@ begin
   end;
 end;
 
-function TGridPanel.PaintedBgColorFor(AChild: TControl): TColor;
+function TCustomGridPanel.PaintedBgColorFor(AChild: TControl): TColor;
 begin
   var LItem := FControlCollection.FindByControl(AChild);
   if Assigned(LItem) and (LItem.BackColor <> clNone) then
@@ -1645,7 +1648,7 @@ begin
   Result := inherited PaintedBgColorFor(AChild);
 end;
 
-procedure TGridPanel.PaintCellBackgrounds;
+procedure TCustomGridPanel.PaintCellBackgrounds;
 begin
   for var I := 0 to FControlCollection.Count - 1 do
   begin
@@ -1665,7 +1668,7 @@ begin
   end;
 end;
 
-procedure TGridPanel.ApplyItemFont(AItem: TGridPlacementItem);
+procedure TCustomGridPanel.ApplyItemFont(AItem: TGridPlacementItem);
 begin
   var LName := AItem.FontName;
   if LName = '' then
@@ -1682,7 +1685,7 @@ begin
   D2D.SetFont(LName, LSize, fsBold in AItem.FontStyle, fsItalic in AItem.FontStyle);
 end;
 
-function TGridPanel.MeasureUnitGutters: TArray<Integer>;
+function TCustomGridPanel.MeasureUnitGutters: TArray<Integer>;
 begin
   SetLength(Result, FColumnCollection.Count);
   if Length(Result) = 0 then
@@ -1730,7 +1733,7 @@ begin
   end;
 end;
 
-procedure TGridPanel.PaintCaptions;
+procedure TCustomGridPanel.PaintCaptions;
 begin
   if FControlCollection.Count = 0 then
   begin
@@ -1830,12 +1833,12 @@ begin
   end;
 end;
 
-function TGridPanel.CellRect(ACol, ARow: Integer): TRect;
+function TCustomGridPanel.CellRect(ACol, ARow: Integer): TRect;
 begin
   Result := CellRect(ACol, ARow, 1, 1);
 end;
 
-function TGridPanel.CellRect(ACol, ARow, AColSpan, ARowSpan: Integer): TRect;
+function TCustomGridPanel.CellRect(ACol, ARow, AColSpan, ARowSpan: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -1878,7 +1881,7 @@ begin
   Result := Rect(LX, LY, LX + LW, LY + LH);
 end;
 
-procedure TGridPanel.AlignControls(AControl: TControl; var ARect: TRect);
+procedure TCustomGridPanel.AlignControls(AControl: TControl; var ARect: TRect);
 var
   LColWidths: TArray<Integer>;
   LRowHeights: TArray<Integer>;
@@ -2129,7 +2132,7 @@ begin
   Result := -1;
 end;
 
-procedure TGridPanel.DesignDropChild(AControl: TControl; const AColX, ARowY: TArray<Integer>);
+procedure TCustomGridPanel.DesignDropChild(AControl: TControl; const AColX, ARowY: TArray<Integer>);
 begin
   if not Assigned(AControl) or (AControl.Parent <> Self) or not Assigned(FDesignPlaced) then
   begin
@@ -2175,7 +2178,7 @@ begin
   SCDesignModified(Self);
 end;
 
-function TGridPanel.DesignCellAt(AX, AY: Integer; out ACol, ARow: Integer): Boolean;
+function TCustomGridPanel.DesignCellAt(AX, AY: Integer; out ACol, ARow: Integer): Boolean;
 begin
   ACol := -1;
   ARow := -1;
@@ -2195,7 +2198,7 @@ begin
   Result := False;
 end;
 
-function TGridPanel.DesignItemAt(AX, AY: Integer): TPersistent;
+function TCustomGridPanel.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   Result := nil;
   for var I := 0 to FControlCollection.Count - 1 do
@@ -2213,7 +2216,7 @@ begin
   end;
 end;
 
-procedure TGridPanel.DesignDropItem(AItem: TPersistent; AX, AY: Integer);
+procedure TCustomGridPanel.DesignDropItem(AItem: TPersistent; AX, AY: Integer);
 begin
   if not (AItem is TGridPlacementItem) then
   begin
@@ -2245,12 +2248,12 @@ begin
   SCDesignSelect(Self, LItem);
 end;
 
-procedure TGridPanel.SetColumnCollection(AValue: TGridBands);
+procedure TCustomGridPanel.SetColumnCollection(AValue: TGridBands);
 begin
   FColumnCollection.Assign(AValue);
 end;
 
-procedure TGridPanel.SetRowCollection(AValue: TGridBands);
+procedure TCustomGridPanel.SetRowCollection(AValue: TGridBands);
 begin
   FRowCollection.Assign(AValue);
 end;

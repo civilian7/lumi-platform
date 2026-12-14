@@ -145,7 +145,7 @@ db_env = dict(os.environ, PATH=str(ROOT / 'third_party' / 'win64') + os.pathsep 
 run = subprocess.run([str(ROOT / 'tests' / 'dbsql' / 'out' / 'DbSqlTest.exe')], capture_output=True, timeout=120,
                      creationflags=FLAGS, env=db_env)
 db_lines = run.stdout.decode('utf-8', 'replace').splitlines()
-check(run.returncode == 0 and len(db_lines) == 16 and all(line.startswith('ok ') for line in db_lines),
+check(run.returncode == 0 and len(db_lines) == 22 and all(line.startswith('ok ') for line in db_lines),
       'dbsql: database, query and table on SQLite', '\n'.join(line for line in db_lines if not line.startswith('ok ')))
 # 2e''''. the native ports from SC: hash (NIST/RFC vectors, CPU paths), crypt (Ed25519, SecretBox, Argon2,
 #       PBKDF2), compress (every codec and archive format over lumicompress.dll), the XLSX engine and the XLSX

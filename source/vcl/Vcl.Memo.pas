@@ -58,14 +58,14 @@ type
   end;
 
   { 전방 선언 }
-  TMemo = class;
+  TCustomMemo = class;
 
   /// <summary>TMemo 의 TStrings 저장소. 내부 TStringList 를 백킹으로 사용하며
   ///   변경 시 소유 메모의 LinesChanged 를 호출합니다.</summary>
   TMemoStrings = class(TStrings)
   private
     FList: TStringList;
-    FMemo: TMemo;
+    FMemo: TCustomMemo;
     /// <summary>줄바꿈이 든 문자열을 줄 배열로 가른다. 없으면 원문 한 개.</summary>
     /// <remarks>
     ///   주의: <b>한 항목 = 한 줄</b>이 이 목록의 불변식이다. 깨지면 <b>화면이 겹쳐 그려진다</b> —
@@ -84,7 +84,7 @@ type
     procedure PutObject(AIndex: Integer; AObject: TObject); override;
     procedure SetUpdateState(AUpdating: Boolean); override;
   public
-    constructor Create(AMemo: TMemo);
+    constructor Create(AMemo: TCustomMemo);
     destructor Destroy; override;
     /// <summary>모든 줄을 지웁니다.</summary>
     procedure Clear; override;
@@ -99,8 +99,7 @@ type
   ///   Task 1 범위: TStrings 저장소, 읽기전용 표시, 수직 스크롤, 가시행 가상화.
   ///   Task 2 범위: 캐럿/선택 필드, 좌표 변환, 키보드 내비, 마우스 hit-test, 깜빡임.
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TMemo = class(TScrollControl, IAccessibleControl, IErrorState, IEditTarget, IUndoTarget, IValidatable)
+  TCustomMemo = class(TScrollControl, IAccessibleControl, IErrorState, IEditTarget, IUndoTarget, IValidatable)
   private
     FLines: TMemoStrings;
     FPlaceholder: string;
@@ -633,6 +632,10 @@ type
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   end;
 
+  [ComponentPlatforms(pfidWindows)]
+  TMemo = class(TCustomMemo)
+  end;
+
 implementation
 
 {$REGION 'uses'}
@@ -653,7 +656,7 @@ const
 
 {$REGION 'TMemoStrings'}
 
-constructor TMemoStrings.Create(AMemo: TMemo);
+constructor TMemoStrings.Create(AMemo: TCustomMemo);
 begin
   inherited Create;
   FMemo := AMemo;
@@ -761,7 +764,7 @@ end;
 
 {$REGION 'TMemo'}
 
-constructor TMemo.Create(AOwner: TComponent);
+constructor TCustomMemo.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -780,6 +783,7 @@ begin
   FRedo := TList<TMemoUndoRec>.Create;
   FWordWrap := True;
   FMaxLength := 0;
+  FImeMode := imDontCare;
   FAutoPopupMenu := True;
   FScrollStyle := ssNone;
   TabStop := True;
@@ -797,7 +801,7 @@ begin
   RebuildLayout;
 end;
 
-destructor TMemo.Destroy;
+destructor TCustomMemo.Destroy;
 begin
   if HandleAllocated then
   begin
@@ -816,7 +820,7 @@ begin
   inherited;
 end;
 
-procedure TMemo.Clear;
+procedure TCustomMemo.Clear;
 begin
   FCaret.Line := 0;
   FCaret.Col := 0;
@@ -824,13 +828,13 @@ begin
   FLines.Clear;   // LinesChanged 가 불변식 복원 + 재레이아웃
 end;
 
-procedure TMemo.CreateParams(var AParams: TCreateParams);
+procedure TCustomMemo.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
   AParams.Style := AParams.Style or WS_TABSTOP;
 end;
 
-procedure TMemo.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TCustomMemo.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   // 방향키·문자·Enter 등을 직접 받는다. DLGC_WANTALLKEYS 가 없으면 다이얼로그 매니저가
   // Enter 를 가로채(기본 버튼) KeyDown 까지 오지 않는다.
@@ -843,33 +847,33 @@ begin
   end;
 end;
 
-function TMemo.GetLines: TStrings;
+function TCustomMemo.GetLines: TStrings;
 begin
   Result := FLines;
 end;
 
-function TMemo.GetText: string;
+function TCustomMemo.GetText: string;
 begin
   Result := FLines.Text;
 end;
 
-function TMemo.SetDisplayText(const AValue: string): Boolean;
+function TCustomMemo.SetDisplayText(const AValue: string): Boolean;
 begin
   Text := AValue;
   Result := True;
 end;
 
-procedure TMemo.SetText(const AValue: string);
+procedure TCustomMemo.SetText(const AValue: string);
 begin
   FLines.Text := AValue;
 end;
 
-procedure TMemo.SetLines(const AValue: TStrings);
+procedure TCustomMemo.SetLines(const AValue: TStrings);
 begin
   FLines.Assign(AValue);
 end;
 
-function TMemo.TextBaseline: Single;
+function TCustomMemo.TextBaseline: Single;
 begin
   { 주의: 재기 전용 캔버스로 잰다 — 설계 중에는 핸들·D2D 가 아직 없을 수 있다(TCustomEdit.TextBaseline 과 같음). }
   var LD2D := TD2DCanvas.Create;
@@ -890,7 +894,7 @@ begin
   end;
 end;
 
-function TMemo.LineHeight: Integer;
+function TCustomMemo.LineHeight: Integer;
 begin
   if D2D <> nil then
   begin
@@ -911,12 +915,12 @@ begin
   end;
 end;
 
-function TMemo.RowCount: Integer;
+function TCustomMemo.RowCount: Integer;
 begin
   Result := FRows.Count;
 end;
 
-procedure TMemo.RebuildLayout;
+procedure TCustomMemo.RebuildLayout;
 begin
   { 주의: 재는 캔버스를 여기서 준비한다 — 줄바꿈(WrapLine)과 줄 폭이 그것으로 잰다. 없으면 줄바꿈이 한 줄로 물러나고,
     캔버스를 만들던 내용 폭 계산을 건너뛰는 줄바꿈 모드에서는 그리기까지 캔버스 없이 들어갔다. }
@@ -970,7 +974,7 @@ begin
   SetContentSize(LContentW, FRows.Count * LineHeight);
 end;
 
-function TMemo.LineWidth(const AText: string): Integer;
+function TCustomMemo.LineWidth(const AText: string): Integer;
 begin
   { 주의: 글자 하나를 칠 때마다 모든 줄을 다시 배치한다 — 그때마다 줄 폭을 DirectWrite 로 다시 재면 2만 줄 문서에서 키 하나에
     0.7초(줄바꿈이면 1.4초)가 걸렸다. 바뀐 줄의 글만 새로 재고, 나머지는 기억한 폭을 쓴다. 글꼴·배율이 바뀌면 통째로 버리고,
@@ -997,7 +1001,7 @@ begin
   FWidthCache.Add(AText, Result);
 end;
 
-function TMemo.WrapLine(ALineIdx: Integer): TArray<TMemoRow>;
+function TCustomMemo.WrapLine(ALineIdx: Integer): TArray<TMemoRow>;
 begin
   var LLine := FLines[ALineIdx];
 
@@ -1105,7 +1109,7 @@ begin
   end;
 end;
 
-function TMemo.ContentTextWidth: Integer;
+function TCustomMemo.ContentTextWidth: Integer;
 begin
   Result := 0;
 
@@ -1137,12 +1141,12 @@ begin
   end;
 end;
 
-function TMemo.IsEmptyText: Boolean;
+function TCustomMemo.IsEmptyText: Boolean;
 begin
   Result := (FLines.Count = 0) or ((FLines.Count = 1) and (FLines[0] = ''));
 end;
 
-function TMemo.LineStr(AIndex: Integer): string;
+function TCustomMemo.LineStr(AIndex: Integer): string;
 begin
   if (AIndex >= 0) and (AIndex < FLines.Count) then
   begin
@@ -1154,7 +1158,7 @@ begin
   end;
 end;
 
-procedure TMemo.LinesChanged;
+procedure TCustomMemo.LinesChanged;
 begin
   // 재진입 방지 — OnChange 핸들러의 Lines 변경이 무한 재귀를 일으키지 않도록 가드.
   // 가드 중 들어온 호출은 즉시 종료한다.
@@ -1211,7 +1215,7 @@ begin
   end;
 end;
 
-procedure TMemo.DoChange;
+procedure TCustomMemo.DoChange;
 begin
   FModified := True;
 
@@ -1221,7 +1225,7 @@ begin
   end;
 end;
 
-procedure TMemo.ApplyScrollBars;
+procedure TCustomMemo.ApplyScrollBars;
 begin
   case FScrollStyle of
     ssVertical:
@@ -1256,7 +1260,7 @@ begin
   end;
 end;
 
-procedure TMemo.SetScrollStyle(AValue: System.UITypes.TScrollStyle);
+procedure TCustomMemo.SetScrollStyle(AValue: System.UITypes.TScrollStyle);
 begin
   if FScrollStyle <> AValue then
   begin
@@ -1266,12 +1270,12 @@ begin
   end;
 end;
 
-function TMemo.LineSpacingPx: Integer;
+function TCustomMemo.LineSpacingPx: Integer;
 begin
   Result := MulDiv(FLineSpacing, CurrentPPI, 96);
 end;
 
-procedure TMemo.SetLineSpacing(AValue: Integer);
+procedure TCustomMemo.SetLineSpacing(AValue: Integer);
 begin
   AValue := Max(0, AValue);
 
@@ -1286,7 +1290,7 @@ begin
   end;
 end;
 
-procedure TMemo.SetWordWrap(AValue: Boolean);
+procedure TCustomMemo.SetWordWrap(AValue: Boolean);
 begin
   if FWordWrap <> AValue then
   begin
@@ -1297,7 +1301,7 @@ begin
   end;
 end;
 
-procedure TMemo.SetAlignment(AValue: TAlignment);
+procedure TCustomMemo.SetAlignment(AValue: TAlignment);
 begin
   if FAlignment <> AValue then
   begin
@@ -1308,7 +1312,7 @@ begin
   end;
 end;
 
-function TMemo.AlignOffsetX(const AText: string): Integer;
+function TCustomMemo.AlignOffsetX(const AText: string): Integer;
 begin
   Result := 0;
 
@@ -1341,7 +1345,7 @@ begin
   end;
 end;
 
-function TMemo.RowOriginX(ARowIdx: Integer): Integer;
+function TCustomMemo.RowOriginX(ARowIdx: Integer): Integer;
 begin
   Result := ScrollViewportRect.Left - ScrollLeft;
 
@@ -1354,7 +1358,7 @@ begin
   Inc(Result, AlignOffsetX(Copy(LineStr(LRow.Line), LRow.StartCol + 1, LRow.Len)));
 end;
 
-procedure TMemo.SetReadOnly(AValue: Boolean);
+procedure TCustomMemo.SetReadOnly(AValue: Boolean);
 begin
   if FReadOnly <> AValue then
   begin
@@ -1363,7 +1367,7 @@ begin
   end;
 end;
 
-function TMemo.ScrollViewportRect: TRect;
+function TCustomMemo.ScrollViewportRect: TRect;
 begin
   // 핸들 생성 전(생성자/스트리밍 중)에 ClientRect 를 읽으면 TWinControl.GetClientRect 가
   // Handle 을 강제 생성하고, Parent 가 아직 없으면 "Control has no parent window"(EInvalidOperation)
@@ -1382,7 +1386,7 @@ begin
   InflateRect(Result, -LPadX, -LPadY);
 end;
 
-function TMemo.ScrollBarBoundsRect: TRect;
+function TCustomMemo.ScrollBarBoundsRect: TRect;
 begin
   // 스크롤바는 텍스트 패딩과 무관하게 컨트롤 안쪽 가장자리(테두리 바로 안쪽)에 붙인다.
   if HandleAllocated then
@@ -1398,14 +1402,14 @@ begin
   InflateRect(Result, -LInset, -LInset);
 end;
 
-procedure TMemo.Resize;
+procedure TCustomMemo.Resize;
 begin
   inherited;
   RebuildLayout;
   Invalidate;
 end;
 
-procedure TMemo.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TCustomMemo.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
   RebuildLayout;
@@ -1414,12 +1418,12 @@ end;
 
 // ---- Task 2: 좌표 변환 ----
 
-function TMemo.RowToY(ARow: Integer): Integer;
+function TCustomMemo.RowToY(ARow: Integer): Integer;
 begin
   Result := ARow * LineHeight;
 end;
 
-function TMemo.CaretToRow(const APos: TMemoPos): Integer;
+function TCustomMemo.CaretToRow(const APos: TMemoPos): Integer;
 begin
   Result := 0;
   for var I := 0 to FRows.Count - 1 do
@@ -1440,7 +1444,7 @@ begin
   end;
 end;
 
-function TMemo.CaretToPixel(const APos: TMemoPos): TPoint;
+function TCustomMemo.CaretToPixel(const APos: TMemoPos): TPoint;
 begin
   // 빈 모델 — 뷰포트 좌상단 반환
   if FLines.Count = 0 then
@@ -1463,7 +1467,7 @@ begin
   Result.Y := LVP.Top - ScrollTop + LRowIdx * LineHeight;
 end;
 
-function TMemo.PixelToCaret(AX, AY: Integer): TMemoPos;
+function TCustomMemo.PixelToCaret(AX, AY: Integer): TMemoPos;
 begin
   var LVP := ScrollViewportRect;
 
@@ -1501,13 +1505,13 @@ end;
 
 // ---- Task 2: 선택 정규화 ----
 
-function TMemo.HasSel: Boolean;
+function TCustomMemo.HasSel: Boolean;
 begin
   Result := (FSelAnchor.Line >= 0) and
             ((FSelAnchor.Line <> FCaret.Line) or (FSelAnchor.Col <> FCaret.Col));
 end;
 
-function TMemo.PosToAbsolute(const APos: TMemoPos): Integer;
+function TCustomMemo.PosToAbsolute(const APos: TMemoPos): Integer;
 begin
   // 줄 길이 합 + 줄당 개행 1. 선택 비교/정렬용 단조 증가 값.
   Result := 0;
@@ -1519,7 +1523,7 @@ begin
   Inc(Result, APos.Col);
 end;
 
-function TMemo.NormSelLo: TMemoPos;
+function TCustomMemo.NormSelLo: TMemoPos;
 begin
   if PosToAbsolute(FSelAnchor) <= PosToAbsolute(FCaret) then
   begin
@@ -1531,7 +1535,7 @@ begin
   end;
 end;
 
-function TMemo.NormSelHi: TMemoPos;
+function TCustomMemo.NormSelHi: TMemoPos;
 begin
   if PosToAbsolute(FSelAnchor) <= PosToAbsolute(FCaret) then
   begin
@@ -1543,7 +1547,7 @@ begin
   end;
 end;
 
-function TMemo.AbsoluteToPos(AAbs: Integer): TMemoPos;
+function TCustomMemo.AbsoluteToPos(AAbs: Integer): TMemoPos;
 begin
   Result.Line := 0;
   Result.Col := 0;
@@ -1571,7 +1575,7 @@ end;
 
 // ---- Task 2: 캐럿 이동 ----
 
-function TMemo.ClampPos(const APos: TMemoPos): TMemoPos;
+function TCustomMemo.ClampPos(const APos: TMemoPos): TMemoPos;
 begin
   Result := APos;
 
@@ -1604,7 +1608,7 @@ begin
   end;
 end;
 
-procedure TMemo.MoveCaret(const ANew: TMemoPos; AExtend: Boolean);
+procedure TCustomMemo.MoveCaret(const ANew: TMemoPos; AExtend: Boolean);
 begin
   if AExtend then
   begin
@@ -1624,7 +1628,7 @@ begin
   Invalidate;
 end;
 
-procedure TMemo.EnsureCaretVisible;
+procedure TCustomMemo.EnsureCaretVisible;
 begin
   // 배치 업데이트 중이면 레이아웃이 아직 갱신되지 않았으므로 스킵 — EndUpdate 후 호출부가 재실행
   if FLines.UpdateCount > 0 then
@@ -1670,7 +1674,7 @@ end;
 
 // ---- Task 2: 키보드 내비 ----
 
-procedure TMemo.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TCustomMemo.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
   var LExtend := ssShift in Shift;
@@ -1873,7 +1877,7 @@ end;
 
 // ---- Task 2: 마우스 hit-test/드래그 선택 + 포커스/캐럿 깜빡임 ----
 
-procedure TMemo.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomMemo.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;   // 스크롤바 처리
   if IsScrollDragging or IsScrollBarHit(AX, AY) then
@@ -1916,7 +1920,7 @@ begin
   FMouseSel := True;
 end;
 
-procedure TMemo.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCustomMemo.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if IsScrollDragging then
@@ -1930,7 +1934,7 @@ begin
   end;
 end;
 
-procedure TMemo.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomMemo.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if AButton = mbLeft then
@@ -1939,7 +1943,7 @@ begin
   end;
 end;
 
-procedure TMemo.DoEnter;
+procedure TCustomMemo.DoEnter;
 begin
   inherited;
 
@@ -1950,7 +1954,7 @@ begin
   Invalidate;
 end;
 
-procedure TMemo.DoExit;
+procedure TCustomMemo.DoExit;
 begin
   inherited;
 
@@ -1969,7 +1973,7 @@ begin
   Invalidate;
 end;
 
-procedure TMemo.WMTimer(var AMsg: TWMTimer);
+procedure TCustomMemo.WMTimer(var AMsg: TWMTimer);
 begin
   if AMsg.TimerID = CARET_TIMER_ID then
   begin
@@ -1984,13 +1988,13 @@ end;
 
 // ---- Paint (Task 1 확장 — Task 2 선택 배경 + 캐럿) ----
 
-procedure TMemo.DrawRowText(const AText: string; AX, AY: Integer;
+procedure TCustomMemo.DrawRowText(const AText: string; AX, AY: Integer;
   AColor: TColor; ALine, AStartCol: Integer);
 begin
   D2D.DrawText(AText, AX, AY, AColor);
 end;
 
-procedure TMemo.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCustomMemo.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태 산정 — 비활성 > 포커스 > 일반 }
   var LState := ssNormal;
@@ -2208,7 +2212,7 @@ begin
   PaintScrollBars(D2D);
 end;
 
-function TMemo.ImeHighlightColor(AState: TControlStyleState; ABg: TColor): TColor;
+function TCustomMemo.ImeHighlightColor(AState: TControlStyleState; ABg: TColor): TColor;
 begin
   SCResolveColor(ResolvedPartStyle('selection', AState).Bg, Theme('input.border.focus'), Result);
 
@@ -2222,7 +2226,7 @@ begin
   end;
 end;
 
-procedure TMemo.PaintImeComposition(ALineTop, ATextY, ALineH: Integer;
+procedure TCustomMemo.PaintImeComposition(ALineTop, ATextY, ALineH: Integer;
   AHighlight, AFg: TColor);
 begin
   var LCaretPix := CaretToPixel(FCaret);
@@ -2243,7 +2247,7 @@ begin
     AFg);
 end;
 
-procedure TMemo.SetPlaceholder(const AValue: string);
+procedure TCustomMemo.SetPlaceholder(const AValue: string);
 begin
   if FPlaceholder = AValue then
   begin
@@ -2261,7 +2265,7 @@ end;
 
 // ---- Task 3: 내부 편집 헬퍼 ----
 
-procedure TMemo.DeleteRange(const ALo, AHi: TMemoPos);
+procedure TCustomMemo.DeleteRange(const ALo, AHi: TMemoPos);
 begin
   // ALo..AHi 구간 삭제. 모델만 수정(undo 기록은 호출부). 캐럿=ALo, 선택 해제.
   if (ALo.Line = AHi.Line) and (ALo.Col = AHi.Col) then
@@ -2290,7 +2294,7 @@ begin
   FSelAnchor.Line := -1;
 end;
 
-procedure TMemo.InsertRaw(const APos: TMemoPos; const AStr: string; out AEnd: TMemoPos);
+procedure TCustomMemo.InsertRaw(const APos: TMemoPos; const AStr: string; out AEnd: TMemoPos);
 begin
   // APos 에 AStr(CRLF/CR/LF 포함 가능) 삽입. AEnd = 삽입 후 캐럿 위치.
   // undo 기록 없음 — 호출부가 BeginUpdate/EndUpdate 로 감싼다.
@@ -2320,7 +2324,7 @@ begin
   end;
 end;
 
-function TMemo.PosAfter(const AStart: TMemoPos; const AStr: string): TMemoPos;
+function TCustomMemo.PosAfter(const AStart: TMemoPos; const AStr: string): TMemoPos;
 begin
   // AStart 에 AStr 을 삽입했을 때의 끝 위치(순수 함수 — 모델 불변).
   if AStr = '' then
@@ -2346,12 +2350,12 @@ end;
 
 // ---- Task 3: SelStart / SelLength / SelText 접근자 ----
 
-function TMemo.GetCaretPos: TPoint;
+function TCustomMemo.GetCaretPos: TPoint;
 begin
   Result := Point(FCaret.Col, FCaret.Line);
 end;
 
-procedure TMemo.SetCaretPos(const AValue: TPoint);
+procedure TCustomMemo.SetCaretPos(const AValue: TPoint);
 begin
   var LPos: TMemoPos;
   LPos.Line := AValue.Y;
@@ -2367,7 +2371,7 @@ begin
   Invalidate;
 end;
 
-function TMemo.GetSelStart: Integer;
+function TCustomMemo.GetSelStart: Integer;
 begin
   if HasSel then
   begin
@@ -2379,7 +2383,7 @@ begin
   end;
 end;
 
-procedure TMemo.SetSelStart(AValue: Integer);
+procedure TCustomMemo.SetSelStart(AValue: Integer);
 begin
   FCaret := ClampPos(AbsoluteToPos(AValue));
   FSelAnchor.Line := -1;
@@ -2387,7 +2391,7 @@ begin
   Invalidate;
 end;
 
-function TMemo.GetSelLength: Integer;
+function TCustomMemo.GetSelLength: Integer;
 begin
   if not HasSel then
   begin
@@ -2398,7 +2402,7 @@ begin
   Result := PosToAbsolute(NormSelHi) - PosToAbsolute(NormSelLo);
 end;
 
-procedure TMemo.SetSelLength(AValue: Integer);
+procedure TCustomMemo.SetSelLength(AValue: Integer);
 begin
   var LStart := GetSelStart;
   if AValue <= 0 then
@@ -2414,7 +2418,7 @@ begin
   Invalidate;
 end;
 
-function TMemo.GetSelText: string;
+function TCustomMemo.GetSelText: string;
 begin
   if not HasSel then
   begin
@@ -2445,7 +2449,7 @@ begin
   end;
 end;
 
-procedure TMemo.SetSelText(const AStr: string);
+procedure TCustomMemo.SetSelText(const AStr: string);
 begin
   if FReadOnly then
   begin
@@ -2457,7 +2461,7 @@ end;
 
 // ---- Task 3: 사용자 편집 진입점 (undo 기록 포함) ----
 
-procedure TMemo.DeleteSelection;
+procedure TCustomMemo.DeleteSelection;
 begin
   if FReadOnly then
   begin
@@ -2492,7 +2496,7 @@ begin
   EnsureCaretVisible;
 end;
 
-procedure TMemo.InsertText(const AStr: string);
+procedure TCustomMemo.InsertText(const AStr: string);
 begin
   if FReadOnly then
   begin
@@ -2578,7 +2582,7 @@ begin
   EnsureCaretVisible;   // UpdateCount=0 → 갱신된 레이아웃 기준으로 실행
 end;
 
-procedure TMemo.DeleteBackward;
+procedure TCustomMemo.DeleteBackward;
 begin
   if FReadOnly then
   begin
@@ -2646,7 +2650,7 @@ begin
   EnsureCaretVisible;
 end;
 
-procedure TMemo.DeleteForward;
+procedure TCustomMemo.DeleteForward;
 begin
   if FReadOnly then
   begin
@@ -2711,12 +2715,12 @@ begin
   EnsureCaretVisible;
 end;
 
-function TMemo.GetErrorText: string;
+function TCustomMemo.GetErrorText: string;
 begin
   Result := FErrorText;
 end;
 
-procedure TMemo.SetErrorText(const AValue: string);
+procedure TCustomMemo.SetErrorText(const AValue: string);
 begin
   if FErrorText = AValue then
   begin
@@ -2750,7 +2754,7 @@ begin
   Invalidate;
 end;
 
-function TMemo.ValidateInput(out AError: string): Boolean;
+function TCustomMemo.ValidateInput(out AError: string): Boolean;
 begin
   AError := '';
 
@@ -2778,7 +2782,7 @@ begin
   Result := AError = '';
 end;
 
-procedure TMemo.SelectAll;
+procedure TCustomMemo.SelectAll;
 begin
   if FLines.Count = 0 then
   begin
@@ -2794,7 +2798,7 @@ end;
 
 // ---- Task 3: 클립보드 ----
 
-procedure TMemo.CopyToClipboard;
+procedure TCustomMemo.CopyToClipboard;
 begin
   if HasSel then
   begin
@@ -2802,7 +2806,7 @@ begin
   end;
 end;
 
-procedure TMemo.CutToClipboard;
+procedure TCustomMemo.CutToClipboard;
 begin
   if FReadOnly then
   begin
@@ -2816,7 +2820,7 @@ begin
   end;
 end;
 
-procedure TMemo.PasteFromClipboard;
+procedure TCustomMemo.PasteFromClipboard;
 begin
   if FReadOnly then
   begin
@@ -2826,7 +2830,7 @@ begin
   InsertText(Clipboard.AsText);
 end;
 
-function TMemo.EditMenuCommands: TEditMenuCommands;
+function TCustomMemo.EditMenuCommands: TEditMenuCommands;
 begin
   Result := [];
 
@@ -2859,7 +2863,7 @@ begin
   end;
 end;
 
-procedure TMemo.ExecEditMenuCommand(ACommand: TEditMenuCommand);
+procedure TCustomMemo.ExecEditMenuCommand(ACommand: TEditMenuCommand);
 begin
   { 메뉴가 떠 있는 동안 포커스를 잃었으므로 되찾는다 — 사용자는 메뉴를 고른 뒤
     이어서 입력하려 한다. }
@@ -2898,12 +2902,12 @@ begin
   end;
 end;
 
-procedure TMemo.ShowEditMenu(const AScreenPos: TPoint);
+procedure TCustomMemo.ShowEditMenu(const AScreenPos: TPoint);
 begin
   SCShowEditMenu(AScreenPos, EditMenuCommands, ExecEditMenuCommand);
 end;
 
-procedure TMemo.WMContextMenu(var AMsg: TWMContextMenu);
+procedure TCustomMemo.WMContextMenu(var AMsg: TWMContextMenu);
 begin
   { 앱이 지정한 PopupMenu·OnContextPopup 이 먼저다. 처리했으면 Result 가 0 이 아니다. }
   inherited;
@@ -2932,27 +2936,27 @@ end;
 
 // ---- Task 3: Undo / Redo ----
 
-function TMemo.CanUndo: Boolean;
+function TCustomMemo.CanUndo: Boolean;
 begin
   Result := FUndo.Count > 0;
 end;
 
-function TMemo.CanRedo: Boolean;
+function TCustomMemo.CanRedo: Boolean;
 begin
   Result := FRedo.Count > 0;
 end;
 
-procedure TMemo.EditUndo;
+procedure TCustomMemo.EditUndo;
 begin
   Undo;
 end;
 
-procedure TMemo.EditRedo;
+procedure TCustomMemo.EditRedo;
 begin
   Redo;
 end;
 
-procedure TMemo.Undo;
+procedure TCustomMemo.Undo;
 begin
   if FUndo.Count = 0 then
   begin
@@ -2989,7 +2993,7 @@ begin
   Invalidate;
 end;
 
-procedure TMemo.Redo;
+procedure TCustomMemo.Redo;
 begin
   if FRedo.Count = 0 then
   begin
@@ -3028,7 +3032,7 @@ end;
 
 // ---- Task 3: KeyPress ----
 
-procedure TMemo.KeyPress(var Key: Char);
+procedure TCustomMemo.KeyPress(var Key: Char);
 begin
   inherited;
   if FReadOnly then
@@ -3058,19 +3062,19 @@ end;
 // ---- Task 5: IME 헬퍼 ----
 
 /// <summary>IME 컨텍스트에서 AType 문자열(GCS_COMPSTR/GCS_RESULTSTR)을 읽어 반환합니다.</summary>
-function TMemo.GetImeStr(AType: DWORD): string;
+function TCustomMemo.GetImeStr(AType: DWORD): string;
 begin
   Result := SCImeGetString(Handle, AType);
 end;
 
 /// <summary>조합창·후보창 위치를 현재 캐럿 픽셀 좌표로 갱신합니다.</summary>
-procedure TMemo.UpdateImePosition;
+procedure TCustomMemo.UpdateImePosition;
 begin
   var LPix := CaretToPixel(FCaret);
   SCImeSetCompositionPos(Handle, Point(LPix.X, LPix.Y), LineHeight, ClientRect);
 end;
 
-procedure TMemo.ApplyImeMode;
+procedure TCustomMemo.ApplyImeMode;
 begin
   if not HandleAllocated or (FImeMode = imDontCare) then
   begin
@@ -3080,7 +3084,7 @@ begin
   SCImeApply(Handle, FImeMode, FImeSavedContext);
 end;
 
-procedure TMemo.SetImeMode(AValue: TImeMode);
+procedure TCustomMemo.SetImeMode(AValue: TImeMode);
 begin
   if FImeMode = AValue then
   begin
@@ -3100,7 +3104,7 @@ begin
   end;
 end;
 
-procedure TMemo.WMInputLangChange(var AMsg: TMessage);
+procedure TCustomMemo.WMInputLangChange(var AMsg: TMessage);
 begin
   inherited;
 
@@ -3112,7 +3116,7 @@ end;
 
 // ---- Task 5: IME 메시지 핸들러 ----
 
-procedure TMemo.WMImeStartComposition(var AMsg: TMessage);
+procedure TCustomMemo.WMImeStartComposition(var AMsg: TMessage);
 begin
   FImeComp := '';
   if HasSel then
@@ -3124,7 +3128,7 @@ begin
   AMsg.Result := 0;   // 기본 IME 조합 창 억제(인라인 직접 렌더링)
 end;
 
-procedure TMemo.WMImeComposition(var AMsg: TMessage);
+procedure TCustomMemo.WMImeComposition(var AMsg: TMessage);
 begin
   if (AMsg.LParam and GCS_RESULTSTR) <> 0 then   // 확정 문자열 삽입
   begin
@@ -3147,7 +3151,7 @@ begin
   AMsg.Result := 0;
 end;
 
-procedure TMemo.WMImeEndComposition(var AMsg: TMessage);
+procedure TCustomMemo.WMImeEndComposition(var AMsg: TMessage);
 begin
   { 주의: <b>END 를 RESULTSTR 보다 먼저 보내는 입력기가 있다.</b> 그런 입력기에서
     <c>TCustomTextEditor</c> 는 여기서 미확정 임시 텍스트를 지워야 한다(그쪽은 조합 글자를
@@ -3161,7 +3165,7 @@ begin
   AMsg.Result := 0;
 end;
 
-procedure TMemo.WMImeChar(var AMsg: TMessage);
+procedure TCustomMemo.WMImeChar(var AMsg: TMessage);
 begin
   // 확정 문자는 GCS_RESULTSTR 에서 이미 삽입 → WM_CHAR 중복 삽입 방지를 위해 소거
   AMsg.Result := 0;
@@ -3173,7 +3177,7 @@ end;
 ///   소비처의 raw EM_* 메시지를 자체 스크롤/레이아웃 API 로 변환합니다.
 ///   EM_LINESCROLL, EM_SCROLLCARET, EM_GETLINECOUNT 를 흡수하고 나머지는 inherited 에 위임합니다.
 /// </summary>
-procedure TMemo.WndProc(var AMessage: TMessage);
+procedure TCustomMemo.WndProc(var AMessage: TMessage);
 begin
   case AMessage.Msg of
     EM_LINESCROLL:
@@ -3201,12 +3205,12 @@ begin
   inherited;
 end;
 
-function TMemo.UIARole: TUIARole;
+function TCustomMemo.UIARole: TUIARole;
 begin
   Result := urEdit;
 end;
 
-function TMemo.UIAName: string;
+function TCustomMemo.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -3215,42 +3219,42 @@ begin
   end;
 end;
 
-function TMemo.UIAValue: string;
+function TCustomMemo.UIAValue: string;
 begin
   Result := GetText;
 end;
 
-function TMemo.UIAPatterns: TUIAPatterns;
+function TCustomMemo.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue, upScroll];
 end;
 
-function TMemo.UIAEnabled: Boolean;
+function TCustomMemo.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TMemo.UIAInvoke;
+procedure TCustomMemo.UIAInvoke;
 begin
   // Invoke 패턴 미지원(Value 로 노출) — 무동작.
 end;
 
-function TMemo.UIAToggleState: TUIAToggle;
+function TCustomMemo.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TMemo.UIAToggle;
+procedure TCustomMemo.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TMemo.UIAReadOnly: Boolean;
+function TCustomMemo.UIAReadOnly: Boolean;
 begin
   Result := FReadOnly;
 end;
 
-procedure TMemo.UIASetValue(const AValue: string);
+procedure TCustomMemo.UIASetValue(const AValue: string);
 begin
   if not FReadOnly then
   begin
@@ -3258,57 +3262,57 @@ begin
   end;
 end;
 
-function TMemo.UIAElements: TUIAElements;
+function TCustomMemo.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TMemo.UIAElementInvoke(const AId: Integer);
+procedure TCustomMemo.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TMemo.UIAElementSelect(const AId: Integer);
+procedure TCustomMemo.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TMemo.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomMemo.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TMemo.UIASelected: Boolean;
+function TCustomMemo.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TMemo.UIASelectSelf;
+procedure TCustomMemo.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TMemo.UIAElementToggle(const AId: Integer);
+procedure TCustomMemo.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TMemo.UIARange: TUIARange;
+function TCustomMemo.UIARange: TUIARange;
 begin
   Result := Default(TUIARange);
 end;
 
-procedure TMemo.UIARangeSetValue(const AValue: Double);
+procedure TCustomMemo.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TMemo.UIAExpanded: Boolean;
+function TCustomMemo.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TMemo.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomMemo.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -3316,53 +3320,53 @@ end;
 {$ENDREGION}
 
 {$REGION 'TMemo (IEditTarget)'}
-function TMemo.CanCut: Boolean;
+function TCustomMemo.CanCut: Boolean;
 begin
   Result := CanCopy and not FReadOnly;
 end;
 
-function TMemo.CanCopy: Boolean;
+function TCustomMemo.CanCopy: Boolean;
 begin
   Result := SelText <> '';
 end;
 
-function TMemo.CanPaste: Boolean;
+function TCustomMemo.CanPaste: Boolean;
 begin
   { 클립보드에 글자가 있는지까지 본다 — 없는데 단추가 켜져 있으면 눌러도 아무 일이 없다. }
   Result := not FReadOnly and Clipboard.HasFormat(CF_UNICODETEXT);
 end;
 
-function TMemo.CanDelete: Boolean;
+function TCustomMemo.CanDelete: Boolean;
 begin
   Result := (SelText <> '') and not FReadOnly;
 end;
 
-function TMemo.CanSelectAll: Boolean;
+function TCustomMemo.CanSelectAll: Boolean;
 begin
   Result := Text <> '';
 end;
 
-procedure TMemo.EditCut;
+procedure TCustomMemo.EditCut;
 begin
   CutToClipboard;
 end;
 
-procedure TMemo.EditCopy;
+procedure TCustomMemo.EditCopy;
 begin
   CopyToClipboard;
 end;
 
-procedure TMemo.EditPaste;
+procedure TCustomMemo.EditPaste;
 begin
   PasteFromClipboard;
 end;
 
-procedure TMemo.EditDelete;
+procedure TCustomMemo.EditDelete;
 begin
   DeleteSelection;
 end;
 
-procedure TMemo.EditSelectAll;
+procedure TCustomMemo.EditSelectAll;
 begin
   SelectAll;
 end;

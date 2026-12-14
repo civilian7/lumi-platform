@@ -2026,6 +2026,7 @@ begin
   FreeAndNil(FFooterItems);
   FreeAndNil(FItems);
   FreeAndNil(FHeader);
+  FreeAndNil(FImagesLink);
 
   // 참조만 nil — inherited(TComponent.Destroy)가 Owner=Self 인 자식 컨트롤(FSearchBox)을 파괴한다.
   FSearchBox := nil;

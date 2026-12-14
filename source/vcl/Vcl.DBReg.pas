@@ -24,7 +24,10 @@ uses
   Vcl.DataControls,
   Vcl.DbLookupCombo,
   Vcl.DataWindow,
-  Vcl.Designer.Editors;
+  Vcl.Db.Design,
+  Vcl.MemTable.Design,
+  Vcl.DbGrid.Design,
+  Data.DB;
 {$ENDREGION}
 
 resourcestring
@@ -104,7 +107,9 @@ begin
   RegisterFormClassIcon(Vcl.DataControls.TDbColorButton, DecodeEmbedded(ButtonIcon));
   RegisterFormClassIcon(Vcl.DataWindow.TDataWindow, DecodeEmbedded(GridIcon));
 
-  RegisterComponentEditor(Vcl.MemTable.TMemTable, Vcl.Designer.Editors.TFieldDefsEditor);
+  RegisterComponentEditor(Data.DB.TDataSource, Vcl.Db.Design.TDataSourceEditor);
+  RegisterComponentEditor(Vcl.MemTable.TMemTable, Vcl.MemTable.Design.TMemTableEditor);
+  RegisterComponentEditor(Vcl.DBGrids.TCustomDBGrid, Vcl.DbGrid.Design.TDbGridEditor);
 
   RegisterComponentDescription(Vcl.MemTable.TMemTable, @SMemTableDescription);
   RegisterComponentDescription(Vcl.DBGrids.TDbGrid, @SDbGridDescription);

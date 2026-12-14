@@ -30,8 +30,7 @@ type
   /// <summary>
   ///   테마 적용 체크박스. TCustomControl 기반 D2D 렌더링.
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TCheckBox = class(TButtonControl, IAccessibleControl, IErrorState, IValidatable)
+  TCustomCheckBox = class(TButtonControl, IAccessibleControl, IErrorState, IValidatable)
   private
     FAllowGrayed: Boolean;
     { 주의: <c>Caption</c> 의 <b>캐시</b>다 — 여기에 직접 쓰지 마라. 값의 주인은
@@ -188,6 +187,10 @@ type
     property TabStop;
   end;
 
+  [ComponentPlatforms(pfidWindows)]
+  TCheckBox = class(TCustomCheckBox)
+  end;
+
   /// <summary>
   ///   D2D 라디오버튼. 그룹 내 단일 선택.
   /// </summary>
@@ -324,7 +327,7 @@ type
     property Bottom default 10;
   end;
 
-  TGroupBox = class(TCustomControl, IAccessibleControl)
+  TCustomGroupBox = class(TCustomControl, IAccessibleControl)
   private
     FBorder: TBorder;
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
@@ -461,6 +464,9 @@ type
     property Border: TBorder read FBorder write SetBorder;
   end;
 
+  TGroupBox = class(TCustomGroupBox)
+  end;
+
   /// <summary>
   ///   라디오 그룹. <see cref="TGroupBox"/> 안에 실제 <see cref="TRadioButton"/> 자식
   ///   컨트롤을 만들어 배치·관리합니다. 항목은 아이콘을 가질 수 있는 컬렉션(<c>TItems</c>)이고,
@@ -576,7 +582,7 @@ const
   CHK_BOX_SIZE = 14;
   CHK_TEXT_GAP = 6;
 
-function TCheckBox.TextBaseline: Single;
+function TCustomCheckBox.TextBaseline: Single;
 begin
   if FCaption = '' then
   begin
@@ -586,7 +592,7 @@ begin
   Result := SCCenteredTextBaseline(Font.Name, Font.Size, fsBold in Font.Style, fsItalic in Font.Style, CurrentPPI, Height);
 end;
 
-constructor TCheckBox.Create(AOwner: TComponent);
+constructor TCustomCheckBox.Create(AOwner: TComponent);
 begin
   inherited;
   TabStop := True;
@@ -607,7 +613,7 @@ begin
   Height := 20;
 end;
 
-destructor TCheckBox.Destroy;
+destructor TCustomCheckBox.Destroy;
 begin
   inherited;
 
@@ -616,27 +622,27 @@ begin
   FreeAndNil(FFocusBorder);
 end;
 
-procedure TCheckBox.FocusBorderChanged(ASender: TObject);
+procedure TCustomCheckBox.FocusBorderChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TCheckBox.SetFocusBorder(const AValue: TBorder);
+procedure TCustomCheckBox.SetFocusBorder(const AValue: TBorder);
 begin
   FFocusBorder.Assign(AValue);
 end;
 
-function TCheckBox.GetShowFocusRect: Boolean;
+function TCustomCheckBox.GetShowFocusRect: Boolean;
 begin
   Result := FFocusBorder.Visible;
 end;
 
-procedure TCheckBox.SetShowFocusRect(AValue: Boolean);
+procedure TCustomCheckBox.SetShowFocusRect(AValue: Boolean);
 begin
   FFocusBorder.Visible := AValue;
 end;
 
-procedure TCheckBox.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+procedure TCustomCheckBox.ActionChange(Sender: TObject; CheckDefaults: Boolean);
 begin
   inherited;
 
@@ -654,7 +660,7 @@ begin
   end;
 end;
 
-procedure TCheckBox.CMTextChanged(var AMsg: TMessage);
+procedure TCustomCheckBox.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -662,12 +668,12 @@ begin
   Invalidate;
 end;
 
-function TCheckBox.GetChecked: Boolean;
+function TCustomCheckBox.GetChecked: Boolean;
 begin
   Result := FState = cbChecked;
 end;
 
-procedure TCheckBox.SetChecked(AValue: Boolean);
+procedure TCustomCheckBox.SetChecked(AValue: Boolean);
 begin
   if AValue then
   begin
@@ -679,7 +685,7 @@ begin
   end;
 end;
 
-procedure TCheckBox.SetState(AValue: TCheckBoxState);
+procedure TCustomCheckBox.SetState(AValue: TCheckBoxState);
 begin
   if FState <> AValue then
   begin
@@ -696,7 +702,7 @@ begin
   end;
 end;
 
-procedure TCheckBox.ToggleState;
+procedure TCustomCheckBox.ToggleState;
 begin
   { AllowGrayed 면 해제 -> 체크 -> 부분 -> 해제 로 순환한다(표준 TCheckBox 와 같은 차례).
     꺼져 있으면 부분 선택을 건너뛴다 — 코드로 세운 cbGrayed 는 클릭 한 번에 해제로 간다. }
@@ -717,24 +723,24 @@ begin
   end;
 end;
 
-procedure TCheckBox.SetLangKey(const AValue: string);
+procedure TCustomCheckBox.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   ApplyLanguage;
 end;
 
-procedure TCheckBox.ApplyLanguage;
+procedure TCustomCheckBox.ApplyLanguage;
 begin
   if FLangKey <> '' then
     Caption := SLang(FLangKey);
 end;
 
-procedure TCheckBox.ThemeChanged;
+procedure TCustomCheckBox.ThemeChanged;
 begin
   Invalidate;
 end;
 
-procedure TCheckBox.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCustomCheckBox.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBoxX, LBoxY: Integer;
   LBoxRect, LTextRect: TRect;
@@ -871,7 +877,7 @@ begin
   end;
 end;
 
-procedure TCheckBox.SetErrorText(const AValue: string);
+procedure TCustomCheckBox.SetErrorText(const AValue: string);
 begin
   if FErrorText = AValue then
   begin
@@ -883,12 +889,12 @@ begin
   Invalidate;
 end;
 
-function TCheckBox.GetErrorText: string;
+function TCustomCheckBox.GetErrorText: string;
 begin
   Result := FErrorText;
 end;
 
-function TCheckBox.ValidateInput(out AError: string): Boolean;
+function TCustomCheckBox.ValidateInput(out AError: string): Boolean;
 begin
   AError := '';
 
@@ -911,7 +917,7 @@ begin
   Result := AError = '';
 end;
 
-procedure TCheckBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomCheckBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -923,7 +929,7 @@ begin
   end;
 end;
 
-procedure TCheckBox.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TCustomCheckBox.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -934,37 +940,37 @@ begin
   end;
 end;
 
-function TCheckBox.UIARole: TUIARole;
+function TCustomCheckBox.UIARole: TUIARole;
 begin
   Result := urCheckBox;
 end;
 
-function TCheckBox.UIAName: string;
+function TCustomCheckBox.UIAName: string;
 begin
   Result := SCUIACaptionName(FCaption);
 end;
 
-function TCheckBox.UIAValue: string;
+function TCustomCheckBox.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TCheckBox.UIAPatterns: TUIAPatterns;
+function TCustomCheckBox.UIAPatterns: TUIAPatterns;
 begin
   Result := [upToggle];
 end;
 
-function TCheckBox.UIAEnabled: Boolean;
+function TCustomCheckBox.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TCheckBox.UIAInvoke;
+procedure TCustomCheckBox.UIAInvoke;
 begin
   // 체크박스는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TCheckBox.UIAToggleState: TUIAToggle;
+function TCustomCheckBox.UIAToggleState: TUIAToggle;
 begin
   { 부분 선택은 UIA 에도 그대로 전한다 — 스크린리더가 "일부 선택"으로 읽는다. }
   if FState = cbGrayed then
@@ -982,7 +988,7 @@ begin
   end;
 end;
 
-procedure TCheckBox.UIAToggle;
+procedure TCustomCheckBox.UIAToggle;
 begin
   // 실제 클릭 경로(MouseDown/KeyDown)와 동일하게 Enabled 가드 + OnClick 발화.
   if Enabled then
@@ -992,70 +998,70 @@ begin
   end;
 end;
 
-function TCheckBox.UIAReadOnly: Boolean;
+function TCustomCheckBox.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TCheckBox.UIASetValue(const AValue: string);
+procedure TCustomCheckBox.UIASetValue(const AValue: string);
 begin
   // 체크박스는 Value 패턴 미지원 — 무동작.
 end;
 
-function TCheckBox.UIAElements: TUIAElements;
+function TCustomCheckBox.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TCheckBox.UIAElementInvoke(const AId: Integer);
+procedure TCustomCheckBox.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TCheckBox.UIAElementSelect(const AId: Integer);
+procedure TCustomCheckBox.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TCheckBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomCheckBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TCheckBox.UIASelected: Boolean;
+function TCustomCheckBox.UIASelected: Boolean;
 begin
   // 체크박스는 선택 항목형 컨트롤 아님(Toggle 패턴으로 노출).
   Result := False;
 end;
 
-procedure TCheckBox.UIASelectSelf;
+procedure TCustomCheckBox.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TCheckBox.UIAElementToggle(const AId: Integer);
+procedure TCustomCheckBox.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TCheckBox.UIARange: TUIARange;
+function TCustomCheckBox.UIARange: TUIARange;
 begin
   // 체크박스는 RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
   Result := Default(TUIARange);
 end;
 
-procedure TCheckBox.UIARangeSetValue(const AValue: Double);
+procedure TCustomCheckBox.UIARangeSetValue(const AValue: Double);
 begin
   // 체크박스는 RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TCheckBox.UIAExpanded: Boolean;
+function TCustomCheckBox.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TCheckBox.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomCheckBox.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -1470,7 +1476,7 @@ begin
 end;
 
 {$REGION 'TGroupBox'}
-constructor TGroupBox.Create(AOwner: TComponent);
+constructor TCustomGroupBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1496,13 +1502,13 @@ begin
   Height := 100;
 end;
 
-procedure TGroupBox.ApplyLanguage;
+procedure TCustomGroupBox.ApplyLanguage;
 begin
   if FLangKey <> '' then
     Caption := SLang(FLangKey);
 end;
 
-destructor TGroupBox.Destroy;
+destructor TCustomGroupBox.Destroy;
 begin
   FreeAndNil(FContentPadding);
   FreeAndNil(FHeaderFont);
@@ -1513,7 +1519,7 @@ begin
   FreeAndNil(FBorder);
 end;
 
-procedure TGroupBox.AdjustClientRect(var Rect: TRect);
+procedure TCustomGroupBox.AdjustClientRect(var Rect: TRect);
 var
   LInset: Integer;
 begin
@@ -1554,7 +1560,7 @@ begin
   Dec(Rect.Bottom, PaddingOf(3));
 end;
 
-function TGroupBox.PaintedBgColor: TColor;
+function TCustomGroupBox.PaintedBgColor: TColor;
 begin
   { Paint 와 <b>같은 규칙</b>이어야 한다 — 여기가 어긋나면 자식의 둥근 모서리가 깨진다. }
   var LState := ssNormal;
@@ -1570,7 +1576,7 @@ begin
   end;
 end;
 
-procedure TGroupBox.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCustomGroupBox.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태 산정 — 비활성 > 일반 }
   var LState := ssNormal;
@@ -1649,7 +1655,7 @@ begin
   end;
 end;
 
-function TGroupBox.TitleParams: TGroupTitleParams;
+function TCustomGroupBox.TitleParams: TGroupTitleParams;
 begin
   Result := Default(TGroupTitleParams);
   Result.Text := FCaption;
@@ -1677,7 +1683,7 @@ begin
   end;
 end;
 
-function TGroupBox.PaddingOf(AIndex: Integer): Integer;
+function TCustomGroupBox.PaddingOf(AIndex: Integer): Integer;
 begin
   { 값은 96DPI 논리라 여기서 스케일. }
   var LValue := case AIndex of
@@ -1688,18 +1694,18 @@ begin
   Result := MulDiv(LValue, FCurrentPPI, 96);
 end;
 
-procedure TGroupBox.HeaderFontChanged(ASender: TObject);
+procedure TCustomGroupBox.HeaderFontChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TGroupBox.ContentPaddingChanged(ASender: TObject);
+procedure TCustomGroupBox.ContentPaddingChanged(ASender: TObject);
 begin
   Realign;      // 자식 배치 영역이 바뀌므로 재배치
   Invalidate;
 end;
 
-procedure TGroupBox.SetHeaderColor(AValue: TColor);
+procedure TCustomGroupBox.SetHeaderColor(AValue: TColor);
 begin
   if FHeaderColor <> AValue then
   begin
@@ -1708,17 +1714,17 @@ begin
   end;
 end;
 
-function TGroupBox.IsHeaderFontStored: Boolean;
+function TCustomGroupBox.IsHeaderFontStored: Boolean;
 begin
   Result := not FontIsFresh(FHeaderFont);
 end;
 
-procedure TGroupBox.SetHeaderFont(AValue: TFont);
+procedure TCustomGroupBox.SetHeaderFont(AValue: TFont);
 begin
   FHeaderFont.Assign(AValue);
 end;
 
-procedure TGroupBox.SetHeaderHeight(AValue: Integer);
+procedure TCustomGroupBox.SetHeaderHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1734,7 +1740,7 @@ begin
   end;
 end;
 
-procedure TGroupBox.SetCaptionAlignment(AValue: TAlignment);
+procedure TCustomGroupBox.SetCaptionAlignment(AValue: TAlignment);
 begin
   if FCaptionAlignment <> AValue then
   begin
@@ -1743,18 +1749,18 @@ begin
   end;
 end;
 
-procedure TGroupBox.BorderChanged(ASender: TObject);
+procedure TCustomGroupBox.BorderChanged(ASender: TObject);
 begin
   { 굵기·표시가 바뀌어도 자식 배치 영역은 ContentPadding 이 정한다 — 다시 그리기만 한다. }
   Invalidate;
 end;
 
-procedure TGroupBox.SetBorder(const AValue: TBorder);
+procedure TCustomGroupBox.SetBorder(const AValue: TBorder);
 begin
   FBorder.Assign(AValue);
 end;
 
-procedure TGroupBox.SetTitleStyle(AValue: TGroupTitleStyle);
+procedure TCustomGroupBox.SetTitleStyle(AValue: TGroupTitleStyle);
 begin
   if FTitleStyle <> AValue then
   begin
@@ -1766,13 +1772,13 @@ begin
   end;
 end;
 
-function TGroupBox.SetDisplayText(const AValue: string): Boolean;
+function TCustomGroupBox.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TGroupBox.CMTextChanged(var AMsg: TMessage);
+procedure TCustomGroupBox.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1780,23 +1786,23 @@ begin
   Invalidate;
 end;
 
-procedure TGroupBox.SetContentPadding(const AValue: TPadding);
+procedure TCustomGroupBox.SetContentPadding(const AValue: TPadding);
 begin
   FContentPadding.Assign(AValue);
 end;
 
-procedure TGroupBox.SetLangKey(const AValue: string);
+procedure TCustomGroupBox.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   ApplyLanguage;
 end;
 
-procedure TGroupBox.ThemeChanged;
+procedure TCustomGroupBox.ThemeChanged;
 begin
   Invalidate;
 end;
 
-procedure TGroupBox.RecalcCaptionHeight;
+procedure TCustomGroupBox.RecalcCaptionHeight;
 begin
   { 주의: HeaderHeight 를 정했으면 그것이 캡션 높이다 — 그리는 띠(TitleParams.BandHeightPx)와
     자리를 비우는 높이(AdjustClientRect)가 <b>같은 값을 봐야</b> 한다. HeaderHeight 가
@@ -1832,30 +1838,30 @@ begin
   end;
 end;
 
-procedure TGroupBox.CMFontChanged(var AMsg: TMessage);
+procedure TCustomGroupBox.CMFontChanged(var AMsg: TMessage);
 begin
   inherited;
   RecalcCaptionHeight;
 end;
 
-procedure TGroupBox.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TCustomGroupBox.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
   RecalcCaptionHeight;
 end;
 
-procedure TGroupBox.Resize;
+procedure TCustomGroupBox.Resize;
 begin
   inherited;
   RecalcCaptionHeight;
 end;
 
-function TGroupBox.UIARole: TUIARole;
+function TCustomGroupBox.UIARole: TUIARole;
 begin
   Result := urGroup;
 end;
 
-function TGroupBox.UIAName: string;
+function TCustomGroupBox.UIAName: string;
 begin
   Result := SCUIACaptionName(Caption);
   if Result = '' then
@@ -1868,97 +1874,97 @@ begin
   end;
 end;
 
-function TGroupBox.UIAValue: string;
+function TCustomGroupBox.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TGroupBox.UIAPatterns: TUIAPatterns;
+function TCustomGroupBox.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
 
-function TGroupBox.UIAEnabled: Boolean;
+function TCustomGroupBox.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TGroupBox.UIAInvoke;
+procedure TCustomGroupBox.UIAInvoke;
 begin
   // 그룹박스는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TGroupBox.UIAToggleState: TUIAToggle;
+function TCustomGroupBox.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TGroupBox.UIAToggle;
+procedure TCustomGroupBox.UIAToggle;
 begin
   // 그룹박스는 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TGroupBox.UIAReadOnly: Boolean;
+function TCustomGroupBox.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TGroupBox.UIASetValue(const AValue: string);
+procedure TCustomGroupBox.UIASetValue(const AValue: string);
 begin
   // 그룹박스는 Value 패턴 미지원 — 무동작.
 end;
 
-function TGroupBox.UIAElements: TUIAElements;
+function TCustomGroupBox.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TGroupBox.UIAElementInvoke(const AId: Integer);
+procedure TCustomGroupBox.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TGroupBox.UIAElementSelect(const AId: Integer);
+procedure TCustomGroupBox.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TGroupBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomGroupBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TGroupBox.UIASelected: Boolean;
+function TCustomGroupBox.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TGroupBox.UIASelectSelf;
+procedure TCustomGroupBox.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TGroupBox.UIAElementToggle(const AId: Integer);
+procedure TCustomGroupBox.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TGroupBox.UIARange: TUIARange;
+function TCustomGroupBox.UIARange: TUIARange;
 begin
   Result := Default(TUIARange);
 end;
 
-procedure TGroupBox.UIARangeSetValue(const AValue: Double);
+procedure TCustomGroupBox.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TGroupBox.UIAExpanded: Boolean;
+function TCustomGroupBox.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TGroupBox.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomGroupBox.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

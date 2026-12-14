@@ -26,8 +26,7 @@ type
   ///   테마 지원 라디오 버튼 그룹. VCL TRadioGroup 대응.
   ///   TRadioButton 자식 없이 D2D로 직접 렌더링합니다.
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TRadioGroup = class(TCustomItemGroup)
+  TCustomRadioGroup = class(TCustomItemGroup)
   protected
     /// <summary>동그란 라디오 글리프. 공용 렌더러(TGlyphs)에 위임한다.</summary>
     procedure DrawItemGlyph(const AGlyphRect: TRect; AIndex: Integer); override;
@@ -43,6 +42,10 @@ type
     constructor Create(AOwner: TComponent); override;
   end;
 
+  [ComponentPlatforms(pfidWindows)]
+  TRadioGroup = class(TCustomRadioGroup)
+  end;
+
 implementation
 
 {$REGION 'uses'}
@@ -51,7 +54,7 @@ uses
 {$ENDREGION}
 
 {$REGION 'TRadioGroup'}
-constructor TRadioGroup.Create(AOwner: TComponent);
+constructor TCustomRadioGroup.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -59,7 +62,7 @@ begin
   FocusIndex := -1;
 end;
 
-procedure TRadioGroup.DrawItemGlyph(const AGlyphRect: TRect; AIndex: Integer);
+procedure TCustomRadioGroup.DrawItemGlyph(const AGlyphRect: TRect; AIndex: Integer);
 begin
   { 주의: 공용 글리프에 맡긴다 — 여기서 원과 점을 직접 그리면 TRadioButton 과
     모양이 달라지고 선 굵기가 DPI 로 스케일되지 않는다. }
@@ -67,12 +70,12 @@ begin
     IsItemOn(AIndex), AIndex = HoverIndex, Enabled, CurrentPPI);
 end;
 
-function TRadioGroup.IsItemOn(AIndex: Integer): Boolean;
+function TCustomRadioGroup.IsItemOn(AIndex: Integer): Boolean;
 begin
   Result := AIndex = FocusIndex;
 end;
 
-procedure TRadioGroup.ActivateItem(AIndex: Integer);
+procedure TCustomRadioGroup.ActivateItem(AIndex: Integer);
 begin
   { FocusIndex 는 베이스가 이미 옮겨 두었다. 라디오는 그것이 곧 선택이므로 통지만 한다.
     이미 선택된 항목을 다시 누른 것은 바뀐 것이 없다 — 알리지 않는다(VCL TRadioGroup 과 같다). }
@@ -84,17 +87,17 @@ begin
   DoItemClick;
 end;
 
-procedure TRadioGroup.FocusItemChanged;
+procedure TCustomRadioGroup.FocusItemChanged;
 begin
   DoItemClick;
 end;
 
-function TRadioGroup.ItemUIARole: TUIARole;
+function TCustomRadioGroup.ItemUIARole: TUIARole;
 begin
   Result := urRadioButton;
 end;
 
-function TRadioGroup.ItemUIAPatterns: TUIAPatterns;
+function TCustomRadioGroup.ItemUIAPatterns: TUIAPatterns;
 begin
   Result := [upSelectionItem, upInvoke];
 end;

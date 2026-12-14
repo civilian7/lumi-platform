@@ -9,7 +9,7 @@ interface
 uses
   System.SysUtils, System.Classes, System.UITypes, System.RegularExpressions, Winapi.Windows, Winapi.Messages,
   Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Graphics,
-  Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.Designer, Vcl.Timers, System.JsonDataObjects, Vcl.TreeView, Vcl.Memo, Vcl.ListBox,
+  Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.Designer, Vcl.Timers, System.JsonDataObjects, Vcl.TreeView, Vcl.Memo, Vcl.ListBox, Vcl.ListView,
   Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Vcl.Labels, Insight.Outline, Vcl.Tabs,
   Vcl.Inspector, Vcl.Inspector.Editors, Vcl.Inspector.Types, Vcl.Bar, Vcl.Terminal, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.SharedEditors, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.StatusBar, Vcl.ImageBox,
@@ -18,14 +18,27 @@ uses
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeFormSearch, IdeStructSearch, IdeSpell, IdeDiagTools, IdeHeapSnapshots, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeProgramLog, IdeElevation, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight, IdeXmlDoc,
-  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeComponentWizards, IdeMinimapPreview,
+  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeApiClient, IdeMacros, IdePackageEditor, IdeComponentWizards, IdeMinimapPreview,
   IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi, IdeDesignApi;
 {$ENDREGION}
+
+function MenuTemplateToJson(AItems: TMenuItems): string;
+procedure AppendMenuTemplate(AItems: TMenuItems; const AJson: string);
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
 function IsStringListValue(const AText: string): Boolean;
 
 type
+
+  TOutputKind = (okInfo, okWarning, okError);
+
+  TOutputList = class(TListView)
+  protected
+    procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+  public
+    function MessageText: string;
+    procedure CopyRows(AAll: Boolean);
+  end;
 
   { the dialogs' sizes, four and no other (Small: as high as what it holds) }
   TDialogSize = (
@@ -75,15 +88,23 @@ type
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
-  { TPopupMenu's and TMenuBar's editor (Vcl.Bar): the items, in the collection editor - the left list the items
-    of one level, the right their properties, an item's Items the level under it (Delphi's Menu Designer, its
-    first verb: a double click too) }
+  { Menu Designer is the shared verb for double-click and the designer context menu. }
   TMenuEditor = class(TComponentEditor)
   public
     function GetVerbCount: Integer; override;
     function GetVerb(AIndex: Integer): string; override;
     function GetVerbIcon(AIndex: Integer): string; override;
     procedure ExecuteVerb(AIndex: Integer); override;
+  end;
+
+  TDesignCollectionEditor = class(TCollectionInspectorEditor)
+  public
+    function Edit: Boolean; override;
+  end;
+
+  TMenuBarItemsEditor = class(TCollectionInspectorEditor)
+  public
+    function Edit: Boolean; override;
   end;
 
   { TActionList's editor: Action List Editor... (its first verb, a double click too) - the list's actions on the
@@ -226,6 +247,8 @@ type
   public
     { the welcome page: its tab shown, its items filled from the specification and the user's own file, customized }
     StartPage: TIdeStartPage;
+    { Tools > API Client: its tab, its collection opened and saved }
+    ApiClient: TIdeApiClient;
     { View > Tool Windows > Macro Library }
     MacroLibrary: TIdeMacros;
     { Component > Package Editor }
@@ -406,9 +429,11 @@ type
     Tree: TTreeView;
     Tabs: TPageControl;
     Inspector: TObjectInspector;
-    Output: TMemo;
+    Output: TOutputList;
     Menu: TMenuBar;
     Tools: TToolBar;
+    ContextTools: TPanel;
+    CodeTools: TToolBar;
     Terminal: TTerminal;
     Structure: TTreeView;
     Palette: TIdeToolPalette;
@@ -598,6 +623,10 @@ type
     function ClassAtCaret(AEditor: TCodeEditor; AOutline: TOutline): TOutlineNode;
     function RoutineParamsAt(AEditor: TCodeEditor): string;
     { File: close (asking to save a changed file), save as, a new unit or form }
+    function EditorOnPage(APage: TPageTabSheet): TCodeEditor;
+    procedure SavePage(APage: TPageTabSheet);
+    function ConfirmSavePage(APage: TPageTabSheet): Boolean;
+    procedure ShellCloseQuery(ASender: TObject; var ACanClose: Boolean);
     function CloseActive: Boolean;
     procedure CloseAll;
     procedure SaveActiveAs;
@@ -618,7 +647,7 @@ type
     procedure FavoritesDialog;
     { File > New > Frame: a TFrame unit and its .form file, opened in the designer }
     procedure NewFrame;
-    function FreeName(const APrefix, AExtension: string): string;
+    function FreeName(const APrefix, AExtension: string; const APairedExtension: string = ''): string;
     { a form's, a data module's or a frame's name (Delphi: Form2 in Unit3.pas): the first APrefix<n> no form file
       in the folder names and no unit is called }
     function FreeFormName(const APrefix: string): string;
@@ -774,7 +803,10 @@ type
     procedure SearchResultDblClick(ASender: TObject; AIndex: Integer);
     { a menu's items from a layout (DesignMenuLayout's form): command ids (a command it does not have is left
       out; one that cannot run now is grey), '-' a separator, '>Name' a submenu until '<' }
-    procedure AddCommandItems(APopup: TPopupMenu; const ALayout: TArray<string>);
+    { AGate: a command that is available in general but not where the menu is opened (nil: none are held back) }
+    procedure AddCommandItems(APopup: TPopupMenu; const ALayout: TArray<string>; const AGate: TFunc<string, Boolean> = nil);
+    { the editor's context menu: what the caret is on decides which commands can do something }
+    function EditorContextGate(AEditor: TCodeEditor): TFunc<string, Boolean>;
     { the code editor's menu (Delphi's, d7studio's EditorLocalMenu): the debugger's items first while a program
       is debugged }
     function EditorMenuLayout: TArray<string>;
@@ -851,6 +883,7 @@ type
     procedure CreateEventHandler(ADesign: TDesign; AInstance: TPersistent; const AEventName: string;
       const AMethodName: string = '');
     procedure InspectorEventDblClick(ASender: TObject; const AEventName: string);
+    procedure InspectorValueChanged(ASender: TObject);
     procedure InspectorEditorClass(ASender: TObject; AItem: TInspectorItem; var AClass: TInspectorEditorClass);
     procedure BuildPaletteMenu(APopup: TPopupMenu);
     { View > AI Assistant: the claude CLI in the terminal, the IDE its MCP server (lumi mcp --pid) }
@@ -1031,6 +1064,8 @@ type
     procedure ShowTerminal;
     procedure Build;
     procedure OpenFolder(const AFolder: string);
+    { no project open: its files closed, its desktop kept, the project manager empty }
+    procedure CloseProject;
     function OpenFile(const AFileName: string): TCodeEditor;
     function ActiveEditor: TCodeEditor;
     procedure SaveActive;
@@ -1043,7 +1078,7 @@ type
     { a bottom panel brought forward - the dock shown first if it was hidden }
     procedure ShowBottomPanel(const AId: string);
     procedure GoToDiagnostic(AIndex: Integer);
-    procedure Log(const AText: string);
+    procedure Log(const AText: string; AKind: TOutputKind = okInfo);
     { the screen text in the current language (and again on each change) }
     procedure ApplyLanguage;
     procedure SetLanguage(const ACode: string);
@@ -1281,6 +1316,7 @@ end;
 
 type
   TSplitterAccess = class(TDockSplitter);
+  TPageTabAccess = class(TPageTabSheet);
 
 function TIdeShell.NewPanel(const AId: string; AContent: TControl; AHost: TDockHost): TDockPanel;
 begin
@@ -1419,14 +1455,13 @@ end;
 procedure TIdeShell.Build;
 begin
   DesignShell := Self;
+  OnCloseQuery := ShellCloseQuery;
   { the proxy git and curl take (HTTPS_PROXY, HTTP_PROXY, ALL_PROXY, NO_PROXY), else the one written in Windows'
     settings: update checks, downloads }
   var StartProxy: THttpProxy;
   if THttpProxy.FromEnvironment(StartProxy) or THttpProxy.FromWindows(StartProxy) then
     THttpClient.DefaultProxy := StartProxy;
-  { every collection editor's inspector (the menu designer's, the action list editor's, a collection property's):
-    an item's events as the IDE's inspector has them - a double click writes the handler, the drop-down lists the
-    form's methods }
+  { Keep design event support on collection dialogs that use an embedded inspector. }
   TInspectorCollectionDialog.OnConfigure :=
     procedure(AInspector: TComponent)
     begin
@@ -1434,6 +1469,7 @@ begin
       TObjectInspector(AInspector).OnGetEditorClass := DesignShell.InspectorEditorClass;
     end;
   StartPage := TIdeStartPage.Create(Self);
+  ApiClient := TIdeApiClient.Create(Self);
   { files dropped from Explorer open }
   OnDropFiles := FilesDropped;
   MacroLibrary := TIdeMacros.Create(Self);
@@ -1539,10 +1575,18 @@ begin
   EditorArea := TPanel.Create(Self);
   EditorArea.Parent := Self;
   EditorArea.Align := alClient;
+  ContextTools := TPanel.Create(Self);
+  ContextTools.Align := alTop;
+  ContextTools.Height := 34;
+  ContextTools.Visible := False;
+  CodeTools := TToolBar.Create(Self);
+  CodeTools.Parent := ContextTools;
+  CodeTools.Align := alClient;
   BottomDock := TDockHost.Create(Self);
   BottomDock.Name := 'BottomDock';
   BottomDock.Parent := EditorArea;
   BottomDock.DockEdge := deBottom;
+  BottomDock.Docking.CompactTabs := True;
   BottomDock.Align := alBottom;
   BottomDock.Height := 160;
   { the editor window's own line, over the messages }
@@ -1627,8 +1671,14 @@ begin
   Inspector.ShowPages := True;
   { Delphi 13's property search }
   Inspector.ShowSearch := True;
-  Output := TMemo.Create(Self);
-  Output.ReadOnly := True;
+  Output := TOutputList.Create(Self);
+  Output.ViewStyle := lvsReport;
+  Output.HeaderSort := False;
+  Output.MultiSelect := True;
+  Output.TabStop := True;
+  Output.Columns.Add(SRes(@SOutputTime), 88);
+  Output.Columns.Add(SRes(@SOutputType), 92);
+  Output.Columns.Add(SRes(@SOutputMessage), 800);
   MessageArea.Errors := TListBox.Create(Self);
   MessageArea.Errors.OnDblClickItem := MessageArea.ErrorDblClick;
   MessageArea.Errors.OnSelect := MessageArea.ErrorSelected;
@@ -1638,6 +1688,22 @@ begin
   NewPanel('project', Tree, RightDock);
   NewPanel('inspector', InspectorHost, LeftDock);
   NewPanel('output', Output, BottomDock);
+  SetPanelMenu('output', procedure(APopup: TPopupMenu)
+    begin
+      APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
+        begin
+          Output.CopyRows(False);
+        end).Enabled := Output.SelectedCount > 0;
+      APopup.AddItem(SRes(@SMenuCopyAll), procedure(ASender: TObject)
+        begin
+          Output.CopyRows(True);
+        end).Enabled := Output.Items.Count > 0;
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@SOutputClearAll), procedure(ASender: TObject)
+        begin
+          Output.ClearItems;
+        end).Enabled := Output.Items.Count > 0;
+    end);
   NewPanel('errors', MessageArea.Errors, BottomDock);
   NewPanel('terminal', Terminal, BottomDock);
   SearchResults := TListBox.Create(Self);
@@ -2008,6 +2074,9 @@ begin
   Palette.OnMenu := FormDesigner.PaletteMenu;
   Palette.OnDrop := FormDesigner.PaletteDrop;
   Palette.OnTemplate := FormDesigner.PaletteTemplate;
+  Palette.IsNonVisualTemplate := FormDesigner.IsNonVisualTemplate;
+  Palette.Enabled := False;
+  PaletteFilter.Enabled := False;
   SetListPanelMenus;
   SetPanelMenu('palette', procedure(APopup: TPopupMenu)
     begin
@@ -2015,7 +2084,7 @@ begin
     end);
   Inspector.OnEventDblClick := InspectorEventDblClick;
   Inspector.OnGetEditorClass := InspectorEditorClass;
-  Inspector.OnValueChanged := FormDesigner.InspectorValueChanged;
+  Inspector.OnValueChanged := InspectorValueChanged;
   Structure.OnSelectionChange := StructureSelected;
   LoadPlatformDesignPackages;
   StartupStep(SRes(@SSplashPalette));
@@ -2122,7 +2191,7 @@ begin
       LoadIdePlugin(Plugin);
     except
       on E: Exception do
-        Log(E.Message);
+        Log(E.Message, okError);
     end;
 end;
 
@@ -3127,7 +3196,9 @@ begin
       var Name := ACall.ArgText('name');
       if (Name = '') and not SCInputQuery(SRes(@SFileSetSave), SRes(@SPromptFileSetName), Name) then
         Exit;
-      ACall.ResultDoc := JsonObjectOf(['name', Trim(Name), 'count', Desktops.SaveFileSet(Name)]);
+      var Saved := Desktops.SaveFileSet(Name);
+      Log(SRes(@SLogFileSetSaved, [Trim(Name), Saved]));
+      ACall.ResultDoc := JsonObjectOf(['name', Trim(Name), 'count', Saved]);
     end, 'window', '', '', '', Self);
   RegisterCommand('window.openFileSet', function: string begin Result := SRes(@SFileSetOpen); end,
     procedure(ACall: TCommandCall)
@@ -3136,6 +3207,11 @@ begin
       if Name = '' then
       begin
         var Names := Desktops.FileSetNames;
+        if Length(Names) = 0 then
+        begin
+          Log(SRes(@SLogFileSetNone));
+          Exit;
+        end;
         var Chosen := if Vcl.Base.Forms.Application.Unattended then -1 else ChooseFrom(SRes(@SFileSetOpen), Names);
         if (Chosen < 0) or (Chosen > High(Names)) then
           Exit;
@@ -3143,7 +3219,7 @@ begin
       end;
       var Count := Desktops.OpenFileSet(Name, SameText(ACall.ArgText('close', 'false'), 'true'));
       if Count < 0 then
-        raise Exception.CreateFmt('no file set %s', [Name]);
+        raise Exception.Create(SRes(@SFileSetUnknown, [Name]));
       ACall.ResultDoc := JsonObjectOf(['name', Name, 'count', Count]);
     end, 'window', '', '', '', Self);
   RegisterCommand('window.fileSets', function: string begin Result := 'File sets'; end,
@@ -3470,6 +3546,12 @@ begin
   { Delphi's: an IDE running elevated says so in its title }
   Caption := SRes(@SShellCaption) + (if IdeIsElevated then SRes(@SShellCaptionAdmin) else '');
   UpdateTitleBar;
+  if Assigned(Output) then
+  begin
+    Output.Columns[0].Caption := SRes(@SOutputTime);
+    Output.Columns[1].Caption := SRes(@SOutputType);
+    Output.Columns[2].Caption := SRes(@SOutputMessage);
+  end;
   if Assigned(StartPage.WelcomeTab) then
   begin
     StartPage.WelcomeTab.Caption := SRes(@SWelcomeTab);
@@ -3571,10 +3653,31 @@ begin
 end;
 
 procedure TIdeShell.BuildToolBar;
+
+  procedure AddCodeTool(const ACommand, AIcon: string);
+  begin
+    var Item := CodeTools.AddCommandItem(ACommand);
+    Item.IconName := AIcon;
+    var Command := FindCommand(ACommand);
+    if Assigned(Command) then
+      Item.Hint := PlainCaption(Command.Caption) +
+        (if Command.Shortcut <> '' then ' (' + Command.Shortcut + ')' else '');
+  end;
+
 begin
-  BuildIdeToolBar(Tools, Options.HiddenTools);
+  BuildIdeToolBar(Tools, Options.HiddenTools + ',bar:align,view.toggleFormUnit');
   if Assigned(UiApi) then
     UiApi.AddToolButtons;
+
+  CodeTools.Items.Clear;
+  AddCodeTool('edit.undo', 'undo');
+  AddCodeTool('edit.redo', 'redo');
+  CodeTools.AddSeparator;
+  AddCodeTool('search.find', 'search');
+  AddCodeTool('edit.formatSource', 'code');
+  var Hidden := ',' + LowerCase(Options.HiddenTools) + ',';
+  if (Pos(',bar:view,', Hidden) = 0) and (Pos(',view.toggleformunit,', Hidden) = 0) then
+    AddCodeTool('view.toggleFormUnit', 'tab-next');
 
   { Show Captions: the button's command title (its hint without the shortcut) beside the icon }
   if not Options.ToolCaptions then
@@ -3768,14 +3871,17 @@ begin
       SaveAll;
       var Active := FFolder;
       var Projects := if Length(ProjectArea.GroupProjects) > 0 then ProjectArea.BuildOrder(ProjectArea.GroupProjects) else [FFolder];
-      for var Project in Projects do
-      begin
-        FFolder := Project;
-        ProjectArea.BuildProject(if AId = 'project.buildAll' then 'rebuild' else 'build');
-        if not LastBuildOk then
-          Break;
+      try
+        for var Project in Projects do
+        begin
+          FFolder := Project;
+          ProjectArea.BuildProject(if AId = 'project.buildAll' then 'rebuild' else 'build');
+          if not LastBuildOk then
+            Break;
+        end;
+      finally
+        FFolder := Active;
       end;
-      FFolder := Active;
     end);
 
   { Delphi's Find References (Shift+Ctrl+Enter): the name at the caret as a whole word in the project's sources and
@@ -3797,7 +3903,6 @@ begin
 
   { the project's program file (the project file's main) }
   { Delphi's New Items (File > New > Other): the kinds of new item the IDE makes, to pick from }
-  { Print: the text in front through Windows' own (Notepad prints a text file to the default printer: /p) }
   Router.Route('view.debug.diagnosticTools', procedure begin ShowDockPanel('diagnostics'); end);
   Router.Route('view.debug.heapSnapshots', procedure begin ShowDockPanel('heapSnapshots'); end);
   Router.Route('view.debug.cpu', procedure
@@ -3812,12 +3917,7 @@ begin
       var Editor := ActiveEditor;
       if (Editor = nil) or (Tabs.ActivePage = nil) then
         Exit;
-      var PrintFile := TPath.Combine(TPath.GetTempPath, ExtractFileName(Tabs.ActivePage.Hint) + '.txt');
-      TFile.WriteAllText(PrintFile, Editor.Text, TEncoding.UTF8);
-      var Printing := TProcOptions.Create;
-      Printing.ShowWindow := True;
-      Printing.KillOnParentExit := False;
-      TProcess.Run('notepad.exe', ['/p', PrintFile], Printing);
+      Editor.Print(ExtractFileName(Tabs.ActivePage.Hint));
     end);
 
   Router.Route('file.new.other', procedure
@@ -3884,8 +3984,16 @@ begin
         Exit;
       end;
 
+      { no group (one project open): removing it closes it }
+      if ProjectArea.GroupFile = '' then
+      begin
+        if FFolder <> '' then
+          CloseProject;
+        Exit;
+      end;
+
       var Folder := SelectedProjectFolder;
-      if (Node = nil) and (ProjectArea.GroupFile <> '') then
+      if Node = nil then
         Folder := FFolder;
       if Folder <> '' then
         ProjectArea.RemoveProjectFromGroup(Folder);
@@ -4229,10 +4337,14 @@ begin
   Router.Route('file.new.customize', procedure begin CustomizeNewMenu; end);
   Router.Route('tools.templateLibraries', procedure begin TemplateLibrariesDialog; end);
   Router.Route('tools.repository', procedure begin RepositoryDialog; end);
+  Router.Route('tools.apiClient.show', procedure begin ApiClient.Show; end);
+  Router.Route('tools.apiClient.new', procedure begin ApiClient.NewCollection; end);
+  Router.Route('tools.apiClient.open', procedure begin ApiClient.OpenCollection; end);
+  Router.Route('tools.apiClient.importCurl', procedure begin ApiClient.ImportCurl; end);
   Router.Route('view.dataExplorer', procedure begin RefreshDataExplorer; ShowDockPanel('dataExplorer'); end);
   Router.Route('view.testExplorer', procedure begin ShowDockPanel('tests'); if Length(Testing.TestsFound) = 0 then Testing.RefreshTests; end);
   Router.Route('run.profile', procedure begin Runner.ProfileRun; end);
-  Router.Route('run.runTests', procedure begin ShowDockPanel('tests'); Testing.RunTests(''); end);
+  Router.Route('run.runTests', procedure begin ShowDockPanel('tests'); SaveAll; Testing.RunTests(''); end);
   Router.Route('run.debugTests', procedure begin ShowDockPanel('tests'); Testing.DebugTest(''); end);
   Router.Route('view.modelView', procedure begin ShowBottomPanel('modelView'); RefreshModelView; end);
 
@@ -4264,7 +4376,7 @@ begin
             begin
               if Failure <> '' then
               begin
-                Shell.Log(Failure);
+                Shell.Log(Failure, okError);
                 Vcl.Base.Dialogs.ShowMessageBox(Failure, mkError);
               end
               else
@@ -4348,7 +4460,8 @@ begin
 
   Router.Route('edit.xmlDoc', procedure
   begin
-    XmlDoc.DocumentAtCaret(ActiveEditor);
+    if not XmlDoc.DocumentAtCaret(ActiveEditor) then
+      Log(SRes(@SLogXmlDocNoDeclaration));
   end);
   Router.Route('view.classExplorer', procedure
   begin
@@ -4494,12 +4607,15 @@ begin
   { Delphi 7's Component List (d7studio's): the palette's components by name, the chosen one put on the form }
   Router.Route('view.componentList', procedure
     begin
+      var Design := FormDesigner.ActiveDesign;
+      if Design = nil then
+        Exit;
       var Classes_: TArray<TClass> := nil;
       var Names := TStringList.Create;
       try
         Names.Sorted := True;
         for var PaletteClass in Palette.AllClasses do
-          if not Palette.IsHidden(PaletteClass) then
+          if Palette.AllowsClass(PaletteClass) and FormDesigner.CanPlaceComponent(Design, PaletteClass) then
             Names.AddObject(PaletteClass.ClassName, TObject(PaletteClass));
         var Shown: TArray<string> := nil;
         var Icons: TArray<string> := nil;
@@ -4570,14 +4686,18 @@ begin
 
   Router.Route('run.showExecutionPoint', procedure
   begin
-    if Debugging.DebugPaused and FileExists(Debugging.ExecutionFile) then
+    if not Debugging.DebugPaused then
+      Exit;
+    if not FileExists(Debugging.ExecutionFile) then
     begin
-      var Place: TCodePlace;
-      Place.FileName := Debugging.ExecutionFile;
-      Place.Line := Debugging.ExecutionLine;
-      Place.Column := 1;
-      GoToPlace(Place);
+      Log(SRes(@SLogNoExecutionSource, [Format('%s(%d)', [Debugging.ExecutionFile, Debugging.ExecutionLine])]));
+      Exit;
     end;
+    var Place: TCodePlace;
+    Place.FileName := Debugging.ExecutionFile;
+    Place.Line := Debugging.ExecutionLine;
+    Place.Column := 1;
+    GoToPlace(Place);
   end);
 
   Router.Route('run.addWatch', procedure
@@ -5126,20 +5246,22 @@ end;
 procedure TIdeShell.SaveAll;
 begin
   for var Index := 0 to Tabs.PageCount - 1 do
-    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TCodeEditor) then
+    { only what changed: a file written again for nothing moves its time (the build, a watcher) and may be formatted }
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TCodeEditor) and
+      TCodeEditor(Tabs.Pages[Index].Controls[0]).Modified then
     begin
       RemoveEmptyHandlers(TCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
       FormatOnSave(TCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
-    begin
       SaveEditorFile(TCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
       EmitEvent('module.saved', ['path', Tabs.Pages[Index].Hint]);
       FormDesigner.FileSaved(Tabs.Pages[Index].Hint);
-    end;
       Log(SRes(@SLogSave, [ExtractFileName(Tabs.Pages[Index].Hint)]));
     end;
   for var Open in FormDesigner.Designs do
     if Open.Modified then
       FormDesigner.SaveDesign(Open);
+  if ApiClient.Modified then
+    ApiClient.Save;
   Git.GitRefresh;
 end;
 
@@ -5945,7 +6067,7 @@ begin
     Terminal.Start;
   except
     on E: Exception do
-      Log(SRes(@SLogTerminalMissing));
+      Log(SRes(@SLogTerminalMissing), okWarning);
   end;
 end;
 
@@ -5958,11 +6080,70 @@ begin
   Log(SRes(@SLogLanguage, [ACode]));
 end;
 
-procedure TIdeShell.Log(const AText: string);
+procedure TOutputList.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  inherited;
+  if AButton = mbRight then
+  begin
+    var Index := IndexAt(AX, AY);
+    if (Index >= 0) and not Items[Index].Selected then
+      SelectedIndex := Index;
+  end;
+end;
+
+function TOutputList.MessageText: string;
+begin
+  var Lines: TArray<string>;
+  SetLength(Lines, Items.Count);
+  for var Index := 0 to High(Lines) do
+    Lines[Index] := Items[Index].SubItems[1];
+  Result := string.Join(sLineBreak, Lines);
+end;
+
+procedure TOutputList.CopyRows(AAll: Boolean);
+begin
+  var Lines := TStringList.Create;
+  try
+    for var Index := 0 to Items.Count - 1 do
+    begin
+      var Item := Items[Index];
+      if AAll or Item.Selected then
+        Lines.Add(Item.Caption + #9 + Item.SubItems[0] + #9 + Item.SubItems[1]);
+    end;
+    if Lines.Count > 0 then
+      Vcl.Clipbrd.Clipboard.AsText := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure TIdeShell.Log(const AText: string; AKind: TOutputKind);
 begin
   if Assigned(StatusBar) then
     StatusBar.Panels[0].Text := AText;
-  Output.Text := Output.Text + AText + sLineBreak;
+  if (Output = nil) or (AText = '') then
+    Exit;
+  var Kind: string;
+  case AKind of
+    okInfo: Kind := SRes(@SOutputInfo);
+    okWarning: Kind := SRes(@SOutputWarning);
+    okError: Kind := SRes(@SOutputError);
+  end;
+  var Stamp := FormatDateTime('hh:nn:ss', Now);
+  Output.BeginUpdate;
+  try
+    for var Line in AText.Replace(#13#10, #10).Replace(#13, #10).Split([#10]) do
+    begin
+      var Item := Output.Items.Add;
+      Item.Caption := Stamp;
+      Item.SubItems.Add(Kind);
+      Item.SubItems.Add(Line);
+    end;
+  finally
+    Output.EndUpdate;
+  end;
+  if Output.SelectedIndex < 0 then
+    Output.EnsureVisible(Output.Items.Count - 1);
 end;
 
 function TIdeShell.RecentFile: string;
@@ -6028,7 +6209,8 @@ end;
 procedure TIdeShell.UpdateChrome;
 begin
   if Assigned(EditorBar) then
-    EditorBar.Visible := Assigned(Tabs.ActivePage) and (Tabs.ActivePage <> StartPage.WelcomeTab);
+    EditorBar.Visible := Assigned(Tabs.ActivePage) and (Tabs.ActivePage <> StartPage.WelcomeTab) and
+      not ApiClient.Owns(Tabs.ActivePage);
   if Assigned(BottomDock) and not Desktops.ZenOn and (BottomDock.Visible <> ProjectArea.HasProject) then
   begin
     BottomDock.Visible := ProjectArea.HasProject;
@@ -6086,6 +6268,16 @@ begin
   Log(SRes(@SLogFolder, [FFolder]));
   UpdateChrome;
   EmitEvent('project.opened', ['folder', FFolder]);
+end;
+
+procedure TIdeShell.CloseProject;
+begin
+  CloseAll;
+  if FFolder <> '' then
+    Desktops.SaveProjectDesktop;
+  FFolder := '';
+  FillProjectTree;
+  UpdateChrome;
 end;
 
 { a file's icon in the project manager: by its kind }
@@ -6317,6 +6509,7 @@ begin
   Runner.Free;
   FormDesigner.Free;
   StartPage.Free;
+  ApiClient.Free;
   MacroLibrary.Free;
   PackageEditor.Free;
   ComponentWizards.Free;
@@ -6607,7 +6800,7 @@ end;
 
 type
   { a label's style (NamesWidth measures a name in the font it is drawn with) }
-  TStyledLabel = class(TLabel);
+  TStyledLabel = class(TCustomLabel);
 
 function NamesWidth(AArea: TWinControl): Integer;
 begin
@@ -6616,9 +6809,10 @@ begin
   begin
     var Item := AArea.Controls[Index];
     var Next := AArea.Controls[Index + 1];
-    if not (Item is TLabel) or not Item.Visible or not ((Next is TCustomEdit) or (Next is TComboBox)) or (Next is TMemo) then
+    if not (Item is TCustomLabel) or not Item.Visible or
+      not ((Next is TCustomEdit) or (Next is TCustomComboBox)) or (Next is TCustomMemo) then
       Continue;
-    var Name := TLabel(Item);
+    var Name := TCustomLabel(Item);
     Name.WordWrap := False;
     var Measure := TD2DCanvas.Create;
     try
@@ -6659,7 +6853,7 @@ begin
 
   var IsField := function(AControl: TControl): Boolean
     begin
-      Result := ((AControl is TCustomEdit) or (AControl is TComboBox)) and not (AControl is TMemo);
+      Result := ((AControl is TCustomEdit) or (AControl is TCustomComboBox)) and not (AControl is TCustomMemo);
     end;
   var IsBrowse := function(AControl: TControl): Boolean
     begin
@@ -6667,7 +6861,7 @@ begin
     end;
   var IsName := function(AIndex: Integer): Boolean
     begin
-      Result := (Items[AIndex] is TLabel) and (AIndex < High(Items)) and IsField(Items[AIndex + 1]);
+      Result := (Items[AIndex] is TCustomLabel) and (AIndex < High(Items)) and IsField(Items[AIndex + 1]);
     end;
 
   { the names' column: as wide as the widest name (half the area at most) }
@@ -6690,7 +6884,7 @@ begin
   while Index <= High(Items) do
   begin
     var Item := Items[Index];
-    if not (Item is TLabel) and not (Item is TCheckBox) and not (Item is TButton) and not (Item is TRadioGroup) and
+    if not (Item is TCustomLabel) and not (Item is TCustomCheckBox) and not (Item is TButton) and not (Item is TRadioGroup) and
       not IsField(Item) then
     begin
       Grown := Item;
@@ -6723,11 +6917,11 @@ begin
       Item.SetBounds(Left, Top, Wide, RowHeight);
       Inc(Top, RowStep);
     end
-    else if Item is TLabel then
+    else if Item is TCustomLabel then
     begin
       { a name over a box of several lines, or a text of its own: as wide as the area }
-      var Text := TLabel(Item);
-      var Over := (Index < High(Items)) and not (Items[Index + 1] is TLabel) and not (Items[Index + 1] is TCheckBox)
+      var Text := TCustomLabel(Item);
+      var Over := (Index < High(Items)) and not (Items[Index + 1] is TCustomLabel) and not (Items[Index + 1] is TCustomCheckBox)
         and not (Items[Index + 1] is TButton) and not (Items[Index + 1] is TRadioGroup);
       if Over then
       begin
@@ -6741,11 +6935,11 @@ begin
         Inc(Top, Max(Text.Height, 20) + 12);
       end;
     end
-    else if Item is TCheckBox then
+    else if Item is TCustomCheckBox then
     begin
       Item.SetBounds(ALeft, Top, AWide, 24);
       Inc(Top, CheckStep);
-      if (Index < High(Items)) and not (Items[Index + 1] is TCheckBox) then
+      if (Index < High(Items)) and not (Items[Index + 1] is TCustomCheckBox) then
         Inc(Top, RowStep - CheckStep);
     end
     else if Item is TRadioGroup then
@@ -6861,7 +7055,7 @@ begin
   end;
 end;
 
-procedure TIdeShell.AddCommandItems(APopup: TPopupMenu; const ALayout: TArray<string>);
+procedure TIdeShell.AddCommandItems(APopup: TPopupMenu; const ALayout: TArray<string>; const AGate: TFunc<string, Boolean>);
 begin
   var Parent: TMenuItem := nil;
   for var Entry in ALayout do
@@ -6881,7 +7075,66 @@ begin
       var Item := if Assigned(Parent) then Parent.AddItem(Command.Caption, MenuClickOf(Command.Name), Command.Shortcut,
         IconOfCommand(Command.Name))
         else APopup.AddItem(Command.Caption, MenuClickOf(Command.Name), Command.Shortcut, IconOfCommand(Command.Name));
-      Item.Enabled := Command.IsAvailable;
+      Item.Enabled := Command.IsAvailable and (not Assigned(AGate) or AGate(Entry));
+    end;
+end;
+
+function TIdeShell.EditorContextGate(AEditor: TCodeEditor): TFunc<string, Boolean>;
+begin
+  var Selected := Assigned(AEditor) and AEditor.SelectionAvailable;
+  var Word := '';
+  var Literal := False;
+  var InClass := False;
+  var OnDeclaration := False;
+  var HasFix := False;
+  var OnFileName := False;
+  if Assigned(AEditor) then
+  begin
+    Word := AEditor.WordAtTextPosition(AEditor.TextPosition);
+    var LiteralStart, LiteralStop: Integer;
+    Literal := StringLiteralAt(AEditor, LiteralStart, LiteralStop) <> '';
+    var Outline := ParseOutline(AEditor.Text);
+    try
+      InClass := Assigned(ClassAtCaret(AEditor, Outline));
+      OnDeclaration := Assigned(XmlDoc.DeclarationAt(Outline, AEditor.TextPosition.Line));
+    finally
+      Outline.Free;
+    end;
+    HasFix := Length(Diagnostics.QuickFixes(AEditor)) > 0;
+    var Caret := AEditor.TextPosition;
+    var LineText := if Caret.Line < AEditor.Lines.Count then AEditor.Lines[Caret.Line] else '';
+    OnFileName := TRegEx.IsMatch(LineText, '\{\$(I|INCLUDE)\s', [roIgnoreCase]) or (Word <> '');
+  end;
+  var OnSymbol := Word <> '';
+  Result := function(ACommand: string): Boolean
+    begin
+      Result := True;
+      { a name at the caret (or a selection that names it) }
+      if (ACommand = 'editor.findDeclaration') or (ACommand = 'editor.peekDefinition') or
+        (ACommand = 'search.findReferences') or (ACommand = 'search.findLocalReferences') or
+        (ACommand = 'search.callHierarchy') or (ACommand = 'search.typeHierarchy') or (ACommand = 'search.browseSymbol') or
+        (ACommand = 'refactor.rename') or (ACommand = 'refactor.safeDelete') or (ACommand = 'refactor.changeParams') then
+        Result := OnSymbol
+      else if ACommand = 'edit.quickFix' then
+        Result := HasFix
+      else if ACommand = 'editor.openFileAtCursor' then
+        Result := OnFileName
+      else if ACommand = 'editor.completeClass' then
+        Result := InClass
+      else if ACommand = 'edit.xmlDoc' then
+        Result := OnDeclaration
+      { what the command works on: the selection (a string literal for the constant and the resource string) }
+      else if (ACommand = 'refactor.extractMethod') or (ACommand = 'refactor.introduceVariable') or
+        (ACommand = 'refactor.introduceField') or (ACommand = 'edit.shrinkSelection') or
+        (ACommand = 'refactor.syncEdit') or ACommand.StartsWith('edit.surround.') then
+        Result := Selected
+      else if ACommand = 'refactor.extractConstant' then
+        Result := Selected or Literal
+      else if ACommand = 'refactor.extractResourceString' then
+        Result := Literal
+      else if (ACommand = 'edit.selectNextOccurrence') or (ACommand = 'edit.selectAllOccurrences') or
+        (ACommand = 'editor.toggleCase') then
+        Result := Selected or OnSymbol;
     end;
 end;
 
@@ -7575,7 +7828,7 @@ begin
     At := TControl(Sender).ClientToScreen(Point(8, 8));
   FreeAndNil(EditorPopup);
   EditorPopup := TPopupMenu.Create(Self);
-  AddCommandItems(EditorPopup, EditorMenuLayout);
+  AddCommandItems(EditorPopup, EditorMenuLayout, EditorContextGate(ActiveEditor));
   if Assigned(ActiveEditor) then
     UiApi.AddContextItems(EditorPopup, 'editor', ActiveEditor.Lines[ActiveEditor.TextPosition.Line],
       ModuleApi.PathOf(ActiveEditor),
@@ -7734,6 +7987,8 @@ begin
     Caret.Line := Caret.Line + Length(After) - Length(Before);
   if (Caret.Line >= 0) and (Caret.Line < AEditor.Lines.Count) then
     AEditor.TextPosition := Caret;
+  { the replaced text was the selection: left selected, the whole file is drawn in the selection's colors }
+  AEditor.ClearSelection;
 end;
 
 function TIdeShell.ReplaceInFiles(const AText, AReplacement, AMasks, AFolder: string; ACaseSensitive, ARegex: Boolean): Integer;
@@ -8232,7 +8487,7 @@ begin
   except
     on E: EStructPattern do
     begin
-      Log(SRes(@SStructBadPattern, [E.Message]));
+      Log(SRes(@SStructBadPattern, [E.Message]), okWarning);
       Exit(-1);
     end;
   end;
@@ -8269,7 +8524,7 @@ begin
   except
     on E: EStructPattern do
     begin
-      Log(SRes(@SStructBadPattern, [E.Message]));
+      Log(SRes(@SStructBadPattern, [E.Message]), okWarning);
       Exit(-1);
     end;
   end;
@@ -8740,7 +8995,7 @@ begin
     TFile.WriteAllText(RecoverFile, Text, TEncoding.UTF8);
   except
     on E: Exception do
-      Log(E.Message);
+      Log(E.Message, okError);
   end;
 end;
 
@@ -9354,7 +9609,7 @@ begin
       if PinnedRoot then
       begin
         var Unpinned := Selected.Hint;
-        APopup.AddItem(SRes(@SFilesUnpin), procedure(ASender: TObject) begin FilesUnpin(Unpinned); end);
+        APopup.AddItem(SRes(@SFilesUnpin), procedure(ASender: TObject) begin FilesUnpin(Unpinned); end, '', 'pin');
       end
       else
         APopup.AddItem(SRes(@SFilesPin), procedure(ASender: TObject)
@@ -9367,7 +9622,7 @@ begin
             finally
               FolderDialog.Free;
             end;
-          end);
+          end, '', 'pin');
       var ShowMenu := APopup.AddSubmenu(SRes(@SFilesShow));
       ShowMenu.AddItem(SRes(@SFilesSourceOnly), procedure(ASender: TObject)
         begin
@@ -9831,6 +10086,8 @@ begin
   var Chosen := '';
   if (APanel.Content is TListBox) and (TListBox(APanel.Content).SelectedIndex >= 0) then
     Chosen := TListBox(APanel.Content).Items[TListBox(APanel.Content).SelectedIndex].Caption
+  else if (APanel.Content = Output) and Assigned(Output.Selected) then
+    Chosen := Output.Selected.SubItems[1]
   else if (APanel.Content is TTreeView) and Assigned(TTreeView(APanel.Content).SelectedNode) then
     Chosen := TTreeView(APanel.Content).SelectedNode.Text;
   UiApi.AddContextItems(Popup, APanel.PanelId, Chosen);
@@ -10086,7 +10343,13 @@ begin
       Text := TrimRight(Lines[0]);
       for var Index := 1 to Lines.Count - 1 do
         if Trim(Lines[Index]) <> '' then
-          Text := Text + (if Text = '' then '' else ' ') + Trim(Lines[Index]);
+        begin
+          { a line comment at the end would swallow what follows it: the lines stay apart there }
+          if Text.Contains('//') then
+            Text := Text + sLineBreak + Lines[Index]
+          else
+            Text := Text + (if Text = '' then '' else ' ') + Trim(Lines[Index]);
+        end;
     end
     else
     begin
@@ -10378,11 +10641,16 @@ begin
     Exit;
   if AItem.Kind = iikEvent then
     AClass := TDesignEventEditor
+  else if (Component is TMenuBar) and SameText(AItem.Name, 'Items') and
+    ((AItem.Instance = Component) or (AItem.Instance is TMenuItem)) then
+    AClass := TMenuBarItemsEditor
   { the platform's CSS: a class from the project's sheet, the control's own declarations }
   else if (AItem.Instance is Vcl.Base.Controls.TControl) and SameText(AItem.Name, 'StyleClass') then
     AClass := TStyleClassEditor
   else if (AItem.Instance is Vcl.Base.Controls.TControl) and SameText(AItem.Name, 'Style') then
-    AClass := TStyleTextEditor;
+    AClass := TStyleTextEditor
+  else if Assigned(AClass) and AClass.InheritsFrom(TCollectionInspectorEditor) then
+    AClass := TDesignCollectionEditor;
 end;
 
 type
@@ -10431,7 +10699,7 @@ begin
   APopup.AddItem(SRes(@SMenuAddToForm), procedure(ASender: TObject)
     begin
       FormDesigner.PalettePlace(Palette, Palette.SelectedClass);
-    end).Enabled := Assigned(Palette.SelectedClass) and Assigned(FormDesigner.LastDesign);
+    end).Enabled := FormDesigner.CanPlaceComponent(FormDesigner.ActiveDesign, Palette.SelectedClass);
   { Jump to Category >: the pages }
   var Jump := APopup.AddSubmenu(SRes(@SMenuJumpToCategory));
   for var PageName in Palette.PageNames do
@@ -10464,8 +10732,8 @@ begin
   begin
     APopup.AddItem(SRes(@SMenuAddToForm), procedure(ASender: TObject)
       begin
-        FormDesigner.PlaceComponentTemplate(FormDesigner.LastDesign, Template);
-      end).Enabled := Assigned(FormDesigner.LastDesign);
+        FormDesigner.PaletteTemplate(Palette, Template);
+      end).Enabled := Assigned(FormDesigner.ActiveDesign);
     APopup.AddItem(SRes(@SMenuDeleteItem), procedure(ASender: TObject)
       begin
         System.SysUtils.DeleteFile(TPath.Combine(TemplatesFolder, Template + '.form'));
@@ -10983,7 +11251,7 @@ begin
   begin
     var Failure := InstallDesignPackage(Taken.FileName);
     if Failure <> '' then
-      Log(ExtractFileName(Taken.FileName) + ': ' + Failure);
+      Log(ExtractFileName(Taken.FileName) + ': ' + Failure, okError);
     for var Design in Taken.Designs do
       FormDesigner.BringBackDesign(Design);
   end;
@@ -11441,32 +11709,46 @@ end;
 
 function TIdeShell.ActiveEditor: TCodeEditor;
 begin
-  var Page := Tabs.ActivePage;
-  Result := if Assigned(Page) and (Page.ControlCount > 0) and (Page.Controls[0] is TCodeEditor) then
-    TCodeEditor(Page.Controls[0]) else nil;
+  Result := EditorOnPage(Tabs.ActivePage);
+end;
+
+function TIdeShell.EditorOnPage(APage: TPageTabSheet): TCodeEditor;
+begin
+  Result := if Assigned(APage) and (APage.ControlCount > 0) and (APage.Controls[0] is TCodeEditor) then
+    TCodeEditor(APage.Controls[0]) else nil;
 end;
 
 procedure TIdeShell.SaveActive;
 begin
+  SavePage(Tabs.ActivePage);
+end;
+
+procedure TIdeShell.SavePage(APage: TPageTabSheet);
+begin
+  if ApiClient.Owns(APage) then
+  begin
+    ApiClient.Save;
+    Exit;
+  end;
   { the unit and its form together, as Delphi saves them }
-  var Design := FormDesigner.DesignOnPage(Tabs.ActivePage);
-  var Editor := ActiveEditor;
+  var Design := FormDesigner.DesignOnPage(APage);
+  var Editor := EditorOnPage(APage);
   if Assigned(Editor) then
-    RemoveEmptyHandlers(Editor, Tabs.ActivePage.Hint);
+    RemoveEmptyHandlers(Editor, APage.Hint);
   if Assigned(Design) and Design.Modified then
     FormDesigner.SaveDesign(Design);
   if not Assigned(Editor) then
     Exit;
-  FormatOnSave(Editor, Tabs.ActivePage.Hint);
-  SaveEditorFile(Editor, Tabs.ActivePage.Hint);
-  EmitEvent('module.saved', ['path', Tabs.ActivePage.Hint]);
-  FormDesigner.FileSaved(Tabs.ActivePage.Hint);
+  FormatOnSave(Editor, APage.Hint);
+  SaveEditorFile(Editor, APage.Hint);
+  EmitEvent('module.saved', ['path', APage.Hint]);
+  FormDesigner.FileSaved(APage.Hint);
   { the counts again (the saved code is what they count) }
-  CodeInsight.RefreshCodeLens(Editor, Tabs.ActivePage.Hint);
-  CodeInsight.RefreshParameterHints(Editor, Tabs.ActivePage.Hint);
-  Log(SRes(@SLogSave, [ExtractFileName(Tabs.ActivePage.Hint)]));
+  CodeInsight.RefreshCodeLens(Editor, APage.Hint);
+  CodeInsight.RefreshParameterHints(Editor, APage.Hint);
+  Log(SRes(@SLogSave, [ExtractFileName(APage.Hint)]));
   Git.GitRefresh;
-  if SameText(Tabs.ActivePage.Hint, StartPage.WelcomeUserFile) then
+  if SameText(APage.Hint, StartPage.WelcomeUserFile) then
     StartPage.FillWelcome;
 end;
 
@@ -11507,6 +11789,37 @@ begin
   end;
 end;
 
+function TIdeShell.ConfirmSavePage(APage: TPageTabSheet): Boolean;
+begin
+  Result := True;
+  if ApiClient.Owns(APage) then
+    Exit(ApiClient.ConfirmSave);
+  if Vcl.Base.Forms.Application.Unattended then
+    Exit;
+  var Design := FormDesigner.DesignOnPage(APage);
+  var Editor := EditorOnPage(APage);
+  var Changed := (Assigned(Design) and Design.Modified) or (Assigned(Editor) and Editor.Modified);
+  if not Changed then
+    Exit;
+  case MessageBoxW(Handle, PWideChar(UnicodeString(SRes(@SAskSave, [ExtractFileName(APage.Hint)]))),
+    PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNOCANCEL or MB_ICONQUESTION) of
+    IDYES: SavePage(APage);
+    IDNO: ;
+  else
+    Result := False;
+  end;
+end;
+
+procedure TIdeShell.ShellCloseQuery(ASender: TObject; var ACanClose: Boolean);
+begin
+  ACanClose := False;
+  { Keep the tabs open for session saving and for a cancelled exit. }
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if not ConfirmSavePage(Tabs.Pages[Index]) then
+      Exit;
+  ACanClose := True;
+end;
+
 { the active tab closed - a changed file asked about first; False when cancelled }
 function TIdeShell.CloseActive: Boolean;
 begin
@@ -11514,15 +11827,12 @@ begin
   var Page := Tabs.ActivePage;
   if Page = nil then
     Exit;
+  if (Page.Pinned and (Page <> StartPage.WelcomeTab)) or not TPageTabAccess(Page).CanClose then
+    Exit(False);
+  if not ConfirmSavePage(Page) then
+    Exit(False);
   var Design := FormDesigner.DesignOnPage(Page);
-  var Editor := ActiveEditor;
-  var Changed := (Assigned(Design) and Design.Modified) or (Assigned(Editor) and Editor.Modified);
-  if Changed and not Vcl.Base.Forms.Application.Unattended then
-    case MessageBoxW(Handle, PWideChar(UnicodeString(SRes(@SAskSave, [ExtractFileName(Page.Hint)]))),
-      PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNOCANCEL or MB_ICONQUESTION) of
-      IDYES: SaveActive;
-      IDCANCEL: Exit(False);
-    end;
+  var Editor := EditorOnPage(Page);
   if Assigned(Design) then
   begin
     Inspector.Component := nil;
@@ -11545,7 +11855,15 @@ begin
     StartPage.WelcomeTab := nil;
     StartPage.Welcome := nil;
   end;
-  Tabs.CloseTab(Tabs.TabIndex);
+  if ApiClient.Owns(Page) then
+    ApiClient.Closed;
+  var WasClosing := ClosingTab;
+  ClosingTab := True;
+  try
+    Tabs.CloseTab(Tabs.IndexOfTab(Page));
+  finally
+    ClosingTab := WasClosing;
+  end;
   StructureSignature := '';
   FormDesigner.PlaceDesigns;
   if Assigned(FormDesigner.ActiveDesign) then
@@ -11561,13 +11879,24 @@ end;
 
 procedure TIdeShell.CloseAll;
 begin
-  while Tabs.PageCount > 0 do
+  for var Index := Tabs.PageCount - 1 downto 0 do
+  begin
+    var Page := Tabs.Pages[Index];
+    if (Page.Pinned and (Page <> StartPage.WelcomeTab)) or not TPageTabAccess(Page).CanClose then
+      Continue;
+    Tabs.ActivePage := Page;
     if not CloseActive then
       Exit;
+  end;
 end;
 
 procedure TIdeShell.SaveActiveAs;
 begin
+  if ApiClient.Owns(Tabs.ActivePage) then
+  begin
+    ApiClient.SaveAs;
+    Exit;
+  end;
   var Editor := ActiveEditor;
   if Editor = nil then
     Exit;
@@ -11588,12 +11917,15 @@ begin
 end;
 
 { Unit1.pas, Unit2.pas, ...: the first name free in the project folder }
-function TIdeShell.FreeName(const APrefix, AExtension: string): string;
+function TIdeShell.FreeName(const APrefix, AExtension, APairedExtension: string): string;
 begin
-  var Number := 1;
-  while FileExists(IncludeTrailingPathDelimiter(FFolder) + APrefix + IntToStr(Number) + AExtension) do
+  var Folder := IncludeTrailingPathDelimiter(FFolder);
+  var Number := 0;
+  repeat
     Inc(Number);
-  Result := APrefix + IntToStr(Number);
+    Result := APrefix + IntToStr(Number);
+  until not FileExists(Folder + Result + AExtension) and
+    ((APairedExtension = '') or not FileExists(Folder + Result + APairedExtension));
 end;
 
 function TIdeShell.FreeFormName(const APrefix: string): string;
@@ -13665,19 +13997,15 @@ begin
   if (Button <> mbLeft) or (Shift * [ssShift, ssCtrl, ssAlt] <> [ssCtrl]) or (Sender <> ActiveEditor) then
     Exit;
 
-  { after the click is done with: the editor that took it may be left behind by the file opened }
+  var Editor := TCodeEditor(Sender);
+  var Position := Editor.PixelsToTextPosition(X, Y);
+  { open after the editor has finished handling the mouse release }
   Queue(
     procedure
     begin
-      var Editor := ActiveEditor;
-      if (Editor = nil) or (Tabs.ActivePage = nil) then
+      if Editor <> ActiveEditor then
         Exit;
-
-      var Target: string;
-      var Line, Column: Integer;
-      if CodeInsight.FindDeclaration(Editor, Tabs.ActivePage.Hint, Target, Line, Column) then
-        CodeInsight.GoToDeclaration
-      else
+      if not CodeInsight.OpenDeclarationAt(Editor, Position) then
         OpenFileAtCursor;
     end);
 end;
@@ -13768,6 +14096,10 @@ type
     FKey: TObject;
     FWindow: TInspectorCollectionDialog;
     FDesigner: TFormDesigner;
+    FInspectedItem: TObject;
+    procedure InspectItem(AItem: TObject);
+    procedure ReleaseInspector(ARemoved: TComponent = nil);
+    procedure WindowActivate(ASender: TObject);
     procedure WindowChange(ASender: TObject);
     procedure WindowClose(ASender: TObject; var AAction: TCloseAction);
   protected
@@ -13776,6 +14108,7 @@ type
 
 var
   DesignWindowLinks: TList;
+  InspectorDesignWindow: TDesignWindowLink;
 
 procedure TDesignWindowLink.WindowChange(ASender: TObject);
 begin
@@ -13785,6 +14118,7 @@ end;
 
 procedure TDesignWindowLink.WindowClose(ASender: TObject; var AAction: TCloseAction);
 begin
+  ReleaseInspector;
   AAction := caFree;
 end;
 
@@ -13796,6 +14130,7 @@ begin
   if AComponent = FTarget then
   begin
     { the component deleted (or its design closed): its window goes too }
+    ReleaseInspector(AComponent);
     FTarget := nil;
     FDesigner := nil;
     if Assigned(FWindow) then
@@ -13803,9 +14138,54 @@ begin
   end
   else if AComponent = FWindow then
   begin
+    ReleaseInspector;
     FWindow := nil;
     DesignWindowLinks.Remove(Self);
   end;
+end;
+
+procedure TDesignWindowLink.InspectItem(AItem: TObject);
+begin
+  if not Assigned(FTarget) or not Assigned(DesignShell) or (csDestroying in DesignShell.ComponentState) then
+    Exit;
+  var Target: TObject := if Assigned(AItem) then AItem else FTarget;
+  if DesignShell.Inspector.Component <> Target then
+    TInspectorAccess(DesignShell.Inspector).CommitEdit;
+  InspectorDesignWindow := Self;
+  FInspectedItem := Target;
+  DesignShell.InspectedCount := 1;
+  DesignShell.Inspector.Component := Target;
+end;
+
+procedure TDesignWindowLink.ReleaseInspector(ARemoved: TComponent);
+begin
+  if InspectorDesignWindow <> Self then
+    Exit;
+  InspectorDesignWindow := nil;
+  if not Assigned(DesignShell) or (csDestroying in DesignShell.ComponentState) or
+    (DesignShell.Inspector.Component <> FInspectedItem) then
+    Exit;
+  var Design := DesignShell.FormDesigner.ActiveDesign;
+  if not Assigned(Design) then
+    DesignShell.Inspector.Component := nil
+  else if Assigned(ARemoved) and (Design.Designer.ComponentOf(Design.Designer.Selected) = ARemoved) then
+    DesignShell.Inspector.Component := Design.Surface
+  else
+    DesignShell.FormDesigner.DesignSelected(Design.Designer);
+end;
+
+procedure TDesignWindowLink.WindowActivate(ASender: TObject);
+begin
+  InspectItem(FWindow.InspectedItem);
+end;
+
+procedure TIdeShell.InspectorValueChanged(ASender: TObject);
+begin
+  if Assigned(InspectorDesignWindow) and
+    (InspectorDesignWindow.FInspectedItem = Inspector.Component) and Assigned(InspectorDesignWindow.FWindow) then
+    InspectorDesignWindow.FWindow.RefreshEditedItem
+  else
+    FormDesigner.InspectorValueChanged(ASender);
 end;
 
 function DesignWindowOf(AComponent: TComponent): TComponent;
@@ -13829,6 +14209,7 @@ begin
     begin
       Open.FWindow.Show;
       Open.FWindow.BringToFront;
+      Open.WindowActivate(Open.FWindow);
       Exit;
     end;
   end;
@@ -13840,29 +14221,511 @@ begin
   Link.FWindow := ACreate();
   ATarget.FreeNotification(Link);
   Link.FWindow.FreeNotification(Link);
+  Link.FWindow.OnInspectItem := procedure(AItem: TObject) begin Link.InspectItem(AItem); end;
+  Link.FWindow.OnActivate := Link.WindowActivate;
   Link.FWindow.OnChange := Link.WindowChange;
   Link.FWindow.OnClose := Link.WindowClose;
   DesignWindowLinks.Add(Link);
+
+  { TDialog positions itself in ShowModal. The design editors use Show. }
+  Link.FWindow.HostForm := DesignShell;
+  Link.FWindow.Position := poDesigned;
+  Link.FWindow.AlignToHostDpi;
+  Link.FWindow.CenterOnHostForm;
+  DesignShell.ShowDockPanel('inspector');
   Link.FWindow.Show;
+  Link.WindowActivate(Link.FWindow);
+  if Assigned(DesignShell) then
+  begin
+    var WindowRect: TRect;
+    var Monitor := Winapi.Windows.MonitorFromWindow(DesignShell.Handle, MONITOR_DEFAULTTONEAREST);
+    var Info: MONITORINFO;
+    Info.cbSize := SizeOf(Info);
+    if Winapi.Windows.GetWindowRect(Link.FWindow.Handle, @WindowRect) and
+      Winapi.Windows.GetMonitorInfo(Monitor, @Info) then
+    begin
+      var Work := Info.rcWork;
+      var X := EnsureRange(WindowRect.Left, Work.Left, Max(Work.Left, Work.Right - WindowRect.Width));
+      var Y := EnsureRange(WindowRect.Top, Work.Top, Max(Work.Top, Work.Bottom - WindowRect.Height));
+      if (X <> WindowRect.Left) or (Y <> WindowRect.Top) then
+        Winapi.Windows.SetWindowPos(Link.FWindow.Handle, 0, X, Y, 0, 0,
+          SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+    end;
+  end;
+end;
+
+procedure OpenMenuBarEditor(ABar: TMenuBar; ADesigner: TFormDesigner); forward;
+
+procedure OpenCollectionDesignWindow(AComponent: TComponent; ADesigner: TFormDesigner; ACollection: TCollection);
+begin
+  ShowDesignWindow(AComponent, ADesigner,
+    function: TInspectorCollectionDialog
+    begin
+      Result := TInspectorCollectionDialog.NewFor(ACollection, False);
+    end, ACollection);
+end;
+
+function TDesignCollectionEditor.Edit: Boolean;
+begin
+  Result := False;
+  var OwnerPath: string;
+  var Owner := EventOwner(Item.Instance, OwnerPath);
+  var Design := DesignShell.FormDesigner.DesignOf(Owner);
+  var Collection := CurrentCollection;
+  if Assigned(Design) and Assigned(Collection) and AllowDialogChange then
+    OpenCollectionDesignWindow(Owner, Design.Designer, Collection);
 end;
 
 procedure EditDesignProperty(ADesigner: TFormDesigner; AComponent: TComponent; const APropertyName: string);
 begin
+  if (AComponent is TMenuBar) and SameText(APropertyName, 'Items') then
+  begin
+    OpenMenuBarEditor(TMenuBar(AComponent), ADesigner);
+    Exit;
+  end;
+
   var Info := GetPropInfo(AComponent, APropertyName);
   if (Info = nil) or (Info^.PropType^.Kind <> tkClass) then
     Exit;
+  { a design package's own window for this property (TQuery's SQL: its four statements) }
+  var Changed := False;
+  if ShowPropertyDialog(AComponent, APropertyName, Changed) then
+  begin
+    if Changed then
+      ADesigner.Modified;
+    Exit;
+  end;
   var Value := GetObjectProp(AComponent, Info);
   if Value is TCollection then
-  begin
-    var Collection := TCollection(Value);
-    ShowDesignWindow(AComponent, ADesigner,
-      function: TInspectorCollectionDialog
-      begin
-        Result := TInspectorCollectionDialog.NewFor(Collection);
-      end, Collection);
-  end
+    OpenCollectionDesignWindow(AComponent, ADesigner, TCollection(Value))
   else if (Value is TStrings) and TInspectorStringsDialog.Execute(TStrings(Value)) then
     ADesigner.Modified;
+end;
+
+type
+  TMenuBarEventBinding = record
+    Item: TMenuItem;
+    Key, EventName, Handler: string;
+  end;
+
+  TMenuBarEditorDialog = class(TInspectorCollectionDialog)
+  private
+    FMenu: TMenuBar;
+    FEvents: TStringList;
+    FEntries: TArray<TMenuItem>;
+    FIndents: TArray<Integer>;
+    FAddChild, FAddSeparator, FDeleteTool, FUpTool, FDownTool: TToolItem;
+    procedure ExchangeTemplate(ASave: Boolean);
+    procedure ReadItems(AItems: TMenuItems; ADepth: Integer);
+    procedure RefreshItems;
+    function EntryIndex(AItem: TMenuItem): Integer;
+    function SelectedEntry: TMenuItem;
+    function AppendEntry(AItems: TMenuItems; const ACaption: string): Integer;
+    procedure AddChildClick(ASender: TObject);
+    procedure AddSeparatorClick(ASender: TObject);
+    function EventBindings: TArray<TMenuBarEventBinding>;
+    procedure RestoreBindings(const ABindings: TArray<TMenuBarEventBinding>);
+  protected
+    procedure CreateControls; override;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    procedure RebuildList(ASelectIndex: Integer); override;
+    procedure UpdateButtons; override;
+    function ItemCount: Integer; override;
+    function ItemAt(AIndex: Integer): TPersistent; override;
+    function ItemText(AIndex: Integer): string; override;
+    function AddItem: Integer; override;
+    procedure DeleteItem(AIndex: Integer); override;
+    procedure DoMove(ADelta: Integer); override;
+  public
+    constructor CreateForMenu(AMenu: TMenuBar; AEvents: TStringList);
+  end;
+
+function MenuTemplateToJson(AItems: TMenuItems): string;
+
+  procedure WriteItems(Items: TMenuItems; Rows: TJsonArray);
+  begin
+    for var Index := 0 to Items.Count - 1 do
+    begin
+      var Item := Items[Index];
+      var Row := Rows.AddObject;
+      Row.S['caption'] := Item.Caption;
+      Row.S['subCaption'] := Item.SubCaption;
+      Row.S['name'] := Item.Name;
+      Row.S['shortcut'] := Item.Shortcut;
+      Row.S['hint'] := Item.Hint;
+      Row.S['icon'] := Item.IconName;
+      Row.S['langKey'] := Item.LangKey;
+      Row.S['commandName'] := Item.CommandName;
+      Row.I['groupIndex'] := Item.GroupIndex;
+      Row.I['controlHeight'] := Item.ControlHeight;
+      Row.I['color'] := Integer(Item.Color);
+      Row.L['tag'] := Item.Tag;
+      Row.B['checked'] := Item.Checked;
+      Row.B['enabled'] := Item.Enabled;
+      Row.B['visible'] := Item.Visible;
+      Row.B['default'] := Item.Default;
+      Row.B['rightAligned'] := Item.RightAligned;
+      Row.B['closeOnClick'] := Item.CloseOnClick;
+      if Item.Items.Count > 0 then
+        WriteItems(Item.Items, Row.A['items']);
+    end;
+  end;
+
+begin
+  var Doc := TJsonObject.Create;
+  try
+    Doc.S['format'] := 'lumi-menu';
+    Doc.I['version'] := 1;
+    WriteItems(AItems, Doc.A['items']);
+    Result := Doc.ToJSON(False);
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure AppendMenuTemplate(AItems: TMenuItems; const AJson: string);
+
+  procedure ReadItems(Items: TMenuItems; Rows: TJsonArray; Depth: Integer);
+  begin
+    if Depth > 64 then
+      raise EConvertError.Create(SRes(@SMenuBarTemplateInvalid));
+    for var Index := 0 to Rows.Count - 1 do
+    begin
+      if Rows.Types[Index] <> jdtObject then
+        raise EConvertError.Create(SRes(@SMenuBarTemplateInvalid));
+      var Row := Rows.O[Index];
+      if Row.Types['caption'] <> jdtString then
+        raise EConvertError.Create(SRes(@SMenuBarTemplateInvalid));
+      var Item := Items.Add;
+      Item.Caption := Row.S['caption'];
+      Item.SubCaption := Row.S['subCaption'];
+      Item.Name := Row.S['name'];
+      Item.Shortcut := Row.S['shortcut'];
+      Item.Hint := Row.S['hint'];
+      Item.IconName := Row.S['icon'];
+      Item.LangKey := Row.S['langKey'];
+      Item.CommandName := Row.S['commandName'];
+      Item.GroupIndex := Row.I['groupIndex'];
+      Item.ControlHeight := Row.I['controlHeight'];
+      if Row.Contains('color') then
+        Item.Color := TColor(Row.I['color']);
+      Item.Tag := Row.L['tag'];
+      Item.Checked := Row.B['checked'];
+      Item.Enabled := not Row.Contains('enabled') or Row.B['enabled'];
+      Item.Visible := not Row.Contains('visible') or Row.B['visible'];
+      Item.Default := Row.B['default'];
+      Item.RightAligned := Row.B['rightAligned'];
+      Item.CloseOnClick := not Row.Contains('closeOnClick') or Row.B['closeOnClick'];
+      if Row.Contains('items') then
+      begin
+        if Row.Types['items'] <> jdtArray then
+          raise EConvertError.Create(SRes(@SMenuBarTemplateInvalid));
+        ReadItems(Item.Items, Row.A['items'], Depth + 1);
+      end;
+    end;
+  end;
+
+begin
+  var Data := TJsonObject.Parse(AJson);
+  try
+    if not (Data is TJsonObject) then
+      raise EConvertError.Create(SRes(@SMenuBarTemplateInvalid));
+    var Doc := TJsonObject(Data);
+    if (Doc.S['format'] <> 'lumi-menu') or (Doc.I['version'] <> 1) or (Doc.Types['items'] <> jdtArray) then
+      raise EConvertError.Create(SRes(@SMenuBarTemplateInvalid));
+    var Template := TMenuBar.Create(nil);
+    try
+      ReadItems(Template.Items, Doc.A['items'], 1);
+      var First := AItems.Count;
+      AItems.BeginUpdate;
+      try
+        try
+          for var Index := 0 to Template.Items.Count - 1 do
+            AItems.Add.Assign(Template.Items[Index]);
+        except
+          while AItems.Count > First do
+            AItems[AItems.Count - 1].Free;
+          raise;
+        end;
+      finally
+        AItems.EndUpdate;
+      end;
+    finally
+      Template.Free;
+    end;
+  finally
+    Data.Free;
+  end;
+end;
+
+procedure TMenuBarEditorDialog.ExchangeTemplate(ASave: Boolean);
+begin
+  if FMenu = nil then
+    Exit;
+  var Dialog: Vcl.Base.Dialogs.TFileDialog;
+  if ASave then
+    Dialog := Vcl.Base.Dialogs.TFileSaveDialog.Create(nil)
+  else
+    Dialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
+  try
+    Dialog.Filter := SRes(@SMenuBarTemplateFilter);
+    Dialog.DefaultExt := 'json';
+    if Assigned(DesignShell) and DirectoryExists(DesignShell.TemplatesFolder) then
+      Dialog.InitialDir := DesignShell.TemplatesFolder;
+    if ASave then
+      Dialog.FileName := FMenu.Name + '.json';
+    if not Dialog.Execute(Handle) then
+      Exit;
+    try
+      if ASave then
+        TFile.WriteAllText(Dialog.FileName, MenuTemplateToJson(FMenu.Items), TEncoding.UTF8)
+      else
+      begin
+        var First := FMenu.Items.Count;
+        AppendMenuTemplate(FMenu.Items, TFile.ReadAllText(Dialog.FileName, TEncoding.UTF8));
+        if First < FMenu.Items.Count then
+        begin
+          RefreshItems;
+          RebuildList(EntryIndex(FMenu.Items[First]));
+          Changed;
+        end;
+      end;
+    except
+      on E: Exception do
+        Vcl.Base.Dialogs.ShowMessageBox(E.Message, mkError);
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+constructor TMenuBarEditorDialog.CreateForMenu(AMenu: TMenuBar; AEvents: TStringList);
+begin
+  FMenu := AMenu;
+  FEvents := AEvents;
+  inherited CreateFor(AMenu.Items, False);
+  AMenu.FreeNotification(Self);
+  Caption := PlainCaption(SRes(@SVerbMenuDesigner)).TrimRight(['.']) + ' - ' + AMenu.Name;
+  SetTitle(Caption);
+end;
+
+procedure TMenuBarEditorDialog.CreateControls;
+begin
+  inherited;
+  for var Button in [FBtnAdd, FBtnDelete, FBtnUp, FBtnDown] do
+    Button.Visible := False;
+  FPanelButtons.Parent := ContentPanel;
+  FPanelButtons.Align := alTop;
+  FPanelButtons.Height := MulDiv(30, CurrentPPI, 96);
+
+  var Tools := TToolBar.Create(Self);
+  Tools.Name := 'MenuDesignerTools';
+  Tools.Parent := FPanelButtons;
+  Tools.Align := alClient;
+  Tools.ShowHint := True;
+  Tools.AddButton('add', procedure begin DoAdd; end).Hint := FBtnAdd.Hint;
+  FAddChild := Tools.AddButton('tab-next', procedure begin AddChildClick(nil); end);
+  FAddChild.Hint := SRes(@SMenuBarAddChild);
+  FAddSeparator := Tools.AddButton('line', procedure begin AddSeparatorClick(nil); end);
+  FAddSeparator.Hint := SRes(@SMenuBarAddSeparator);
+  FDeleteTool := Tools.AddButton('trash', procedure begin DoDelete; end);
+  FDeleteTool.Hint := FBtnDelete.Hint;
+  Tools.AddSeparator;
+  FUpTool := Tools.AddButton('arrow-up', procedure begin DoMove(-1); end);
+  FUpTool.Hint := FBtnUp.Hint;
+  FDownTool := Tools.AddButton('arrow-down', procedure begin DoMove(1); end);
+  FDownTool.Hint := FBtnDown.Hint;
+  Tools.AddSeparator;
+  Tools.AddButton('folder-open', procedure begin ExchangeTemplate(False); end).Hint := SRes(@SMenuBarTemplateOpen);
+  Tools.AddButton('file-save', procedure begin ExchangeTemplate(True); end).Hint := SRes(@SMenuBarTemplateSave);
+  UpdateButtons;
+end;
+
+procedure TMenuBarEditorDialog.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited;
+  if (Operation = opRemove) and (AComponent = FMenu) then
+  begin
+    FMenu := nil;
+    FEvents := nil;
+    FEntries := nil;
+    FIndents := nil;
+  end;
+end;
+
+procedure TMenuBarEditorDialog.ReadItems(AItems: TMenuItems; ADepth: Integer);
+begin
+  for var Item in AItems do
+  begin
+    FEntries := FEntries + [Item];
+    FIndents := FIndents + [ADepth];
+    ReadItems(Item.Items, ADepth + 1);
+  end;
+end;
+
+procedure TMenuBarEditorDialog.RefreshItems;
+begin
+  FEntries := nil;
+  FIndents := nil;
+  if Assigned(FMenu) then
+    ReadItems(FMenu.Items, 0);
+end;
+
+function TMenuBarEditorDialog.EntryIndex(AItem: TMenuItem): Integer;
+begin
+  for var Index := 0 to High(FEntries) do
+    if FEntries[Index] = AItem then
+      Exit(Index);
+  Result := -1;
+end;
+
+function TMenuBarEditorDialog.SelectedEntry: TMenuItem;
+begin
+  var Index := FList.SelectedIndex;
+  Result := if (Index >= 0) and (Index < Length(FEntries)) then FEntries[Index] else nil;
+end;
+
+procedure TMenuBarEditorDialog.RebuildList(ASelectIndex: Integer);
+begin
+  RefreshItems;
+  inherited RebuildList(ASelectIndex);
+end;
+
+procedure TMenuBarEditorDialog.UpdateButtons;
+begin
+  inherited;
+  var Item := SelectedEntry;
+  FBtnUp.Enabled := Assigned(Item) and (Item.Index > 0);
+  FBtnDown.Enabled := Assigned(Item) and (Item.Index < Item.Collection.Count - 1);
+  if Assigned(FAddChild) then
+    FAddChild.Enabled := Assigned(Item) and not Item.IsSeparator;
+  if Assigned(FAddSeparator) then
+    FAddSeparator.Enabled := Assigned(Item) and (Item.Collection <> FMenu.Items);
+  if Assigned(FDownTool) then
+  begin
+    FDeleteTool.Enabled := FBtnDelete.Enabled;
+    FUpTool.Enabled := FBtnUp.Enabled;
+    FDownTool.Enabled := FBtnDown.Enabled;
+  end;
+end;
+
+function TMenuBarEditorDialog.ItemCount: Integer;
+begin
+  Result := Length(FEntries);
+end;
+
+function TMenuBarEditorDialog.ItemAt(AIndex: Integer): TPersistent;
+begin
+  Result := FEntries[AIndex];
+end;
+
+function TMenuBarEditorDialog.ItemText(AIndex: Integer): string;
+begin
+  var Item := FEntries[AIndex];
+  var Text := if Item.IsSeparator then '────' else PlainCaption(Item.DisplayName);
+  if Item.Shortcut <> '' then
+    Text := Text + '   ' + Item.Shortcut;
+  Result := StringOfChar(#$2002, 2 * FIndents[AIndex]) + Text;
+end;
+
+function TMenuBarEditorDialog.AppendEntry(AItems: TMenuItems; const ACaption: string): Integer;
+begin
+  var Item := AItems.Add;
+  Item.Caption := ACaption;
+  RefreshItems;
+  Result := EntryIndex(Item);
+end;
+
+function TMenuBarEditorDialog.AddItem: Integer;
+begin
+  if FMenu = nil then
+    Exit(-1);
+  var Item := SelectedEntry;
+  var Items := if Assigned(Item) then TMenuItems(Item.Collection) else FMenu.Items;
+  Result := AppendEntry(Items, SRes(@SMenuBarNewItem));
+end;
+
+procedure TMenuBarEditorDialog.AddChildClick(ASender: TObject);
+begin
+  var Item := SelectedEntry;
+  if (Item = nil) or Item.IsSeparator then
+    Exit;
+  var Index := AppendEntry(Item.Items, SRes(@SMenuBarNewItem));
+  Changed;
+  RebuildList(Index);
+end;
+
+procedure TMenuBarEditorDialog.AddSeparatorClick(ASender: TObject);
+begin
+  var Item := SelectedEntry;
+  if (Item = nil) or (Item.Collection = FMenu.Items) then
+    Exit;
+  var Index := AppendEntry(TMenuItems(Item.Collection), '-');
+  Changed;
+  RebuildList(Index);
+end;
+
+function TMenuBarEditorDialog.EventBindings: TArray<TMenuBarEventBinding>;
+begin
+  Result := nil;
+  if FEvents = nil then
+    Exit;
+  for var Item in FEntries do
+  begin
+    var Path := DesignEventPath(Item);
+    for var Index := 0 to FEvents.Count - 1 do
+    begin
+      var Key := FEvents.Names[Index];
+      var Dot := LastDelimiter('.', Key);
+      if (Dot > 0) and SameText(Copy(Key, 1, Dot - 1), Path) then
+      begin
+        var Binding: TMenuBarEventBinding;
+        Binding.Item := Item;
+        Binding.Key := Key;
+        Binding.EventName := Copy(Key, Dot + 1, MaxInt);
+        Binding.Handler := FEvents.ValueFromIndex[Index];
+        Result := Result + [Binding];
+      end;
+    end;
+  end;
+end;
+
+procedure TMenuBarEditorDialog.RestoreBindings(const ABindings: TArray<TMenuBarEventBinding>);
+begin
+  { The design stores event handlers by menu-item index. Rebuild paths after moving or deleting an item. }
+  for var Binding in ABindings do
+  begin
+    var Index := FEvents.IndexOfName(Binding.Key);
+    if Index >= 0 then
+      FEvents.Delete(Index);
+  end;
+  for var Binding in ABindings do
+    if EntryIndex(Binding.Item) >= 0 then
+      FEvents.Values[DesignEventPath(Binding.Item) + '.' + Binding.EventName] := Binding.Handler;
+end;
+
+procedure TMenuBarEditorDialog.DeleteItem(AIndex: Integer);
+begin
+  var Bindings := EventBindings;
+  FEntries[AIndex].Free;
+  RefreshItems;
+  RestoreBindings(Bindings);
+end;
+
+procedure TMenuBarEditorDialog.DoMove(ADelta: Integer);
+begin
+  var Item := SelectedEntry;
+  if Item = nil then
+    Exit;
+  var Index := Item.Index + ADelta;
+  if (Index < 0) or (Index >= Item.Collection.Count) then
+    Exit;
+  var Bindings := EventBindings;
+  Item.Index := Index;
+  RefreshItems;
+  RestoreBindings(Bindings);
+  Changed;
+  RebuildList(EntryIndex(Item));
 end;
 
 function TMenuEditor.GetVerbCount: Integer;
@@ -13880,21 +14743,43 @@ begin
   Result := 'menu';
 end;
 
-procedure TMenuEditor.ExecuteVerb(AIndex: Integer);
+procedure OpenMenuBarEditor(ABar: TMenuBar; ADesigner: TFormDesigner);
 begin
-  var Items: TMenuItems := nil;
-  if Component is Vcl.Bar.TPopupMenu then
-    Items := Vcl.Bar.TPopupMenu(Component).Items
-  else if Component is TMenuBar then
-    Items := TMenuBar(Component).Items;
-  if Items = nil then
-    Exit;
-  var MenuItems := Items;
-  ShowDesignWindow(Component, Designer,
+  var Design := DesignShell.FormDesigner.DesignOf(ABar);
+  var Bindings := if Assigned(Design) then Design.Designed.Events else nil;
+  ShowDesignWindow(ABar, ADesigner,
     function: TInspectorCollectionDialog
     begin
-      Result := TInspectorCollectionDialog.CreateFor(MenuItems);
+      Result := TMenuBarEditorDialog.CreateForMenu(ABar, Bindings);
     end);
+end;
+
+function TMenuBarItemsEditor.Edit: Boolean;
+begin
+  Result := False;
+  var OwnerPath: string;
+  var Owner := EventOwner(Item.Instance, OwnerPath);
+  if not (Owner is TMenuBar) then
+    Exit;
+  var Design := DesignShell.FormDesigner.DesignOf(Owner);
+  if Assigned(Design) and AllowDialogChange then
+    OpenMenuBarEditor(TMenuBar(Owner), Design.Designer);
+  { The modeless editor reports changes to the designer as they happen. }
+end;
+
+procedure TMenuEditor.ExecuteVerb(AIndex: Integer);
+begin
+  if Component is TMenuBar then
+  begin
+    OpenMenuBarEditor(TMenuBar(Component), Designer);
+    Exit;
+  end;
+  var Items: TMenuItems := nil;
+  if Component is Vcl.Bar.TPopupMenu then
+    Items := Vcl.Bar.TPopupMenu(Component).Items;
+  if Items = nil then
+    Exit;
+  OpenCollectionDesignWindow(Component, Designer, Items);
 end;
 
 type
@@ -13916,7 +14801,7 @@ type
 constructor TActionListDialog.CreateForList(AList: TCustomActionList);
 begin
   FList := AList;
-  inherited CreateFor(nil);
+  inherited CreateFor(nil, False);
   { Delphi's: the form and the list }
   var Title := AList.Name;
   if Assigned(AList.Owner) then
@@ -15378,6 +16263,17 @@ procedure TIdeShell.ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftSt
 begin
   { the command whose shortcut the key is }
   var Text := ShortcutText(Key, Shift * [ssShift, ssCtrl, ssAlt]);
+  if (Vcl.Base.Controls.TWinControl(Self).FocusedControl = Output) and (Shift = [ssCtrl]) then
+  begin
+    if Key = Ord('C') then
+    begin
+      Output.CopyRows(False);
+      Key := 0;
+      Exit;
+    end;
+    if Key = Ord('A') then
+      Exit;
+  end;
   if TextBoxFocused and IsTextEditingKey(Text) then
     Exit;
   if Vcl.Base.Controls.InputTracing and (Text <> '') then
@@ -15392,7 +16288,7 @@ end;
 function TIdeShell.TextBoxFocused: Boolean;
 begin
   var Focused := Vcl.Base.Controls.TWinControl(Self).FocusedControl;
-  Result := (Focused is Vcl.Edit.TCustomEdit) or (Focused is Vcl.Memo.TMemo) or (Focused is TTerminal);
+  Result := (Focused is Vcl.Edit.TCustomEdit) or (Focused is Vcl.Memo.TCustomMemo) or (Focused is TTerminal);
 end;
 
 procedure TIdeShell.ShellShortCut(var Msg: TWMKey; var Handled: Boolean);
@@ -15405,6 +16301,22 @@ begin
   if (Msg.Msg = WM_SYSKEYDOWN) or (GetKeyState(VK_MENU) < 0) then
     Include(Shift, ssAlt);
   var Text := ShortcutText(Msg.CharCode, Shift);
+
+  if (Vcl.Base.Controls.TWinControl(Self).FocusedControl = Output) and (Shift = [ssCtrl]) then
+  begin
+    if Msg.CharCode = Ord('C') then
+    begin
+      Output.CopyRows(False);
+      Handled := True;
+      Exit;
+    end;
+    if Msg.CharCode = Ord('A') then
+    begin
+      Output.SelectAll;
+      Handled := True;
+      Exit;
+    end;
+  end;
 
   { a text box focused (the inspector's value, a search box, a dialog's field, the terminal) keeps its editing
     keys: Del and Ctrl+Z/X/C/V/A are its own there, not Edit > Delete's and the rest (the menu bar takes a

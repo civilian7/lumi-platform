@@ -2833,10 +2833,15 @@ begin
     // 자식의 GetHoverInfo 가 평문을 주면 표준 툴팁과 동일하게 표시된다.
     FHoverHint := THintWindow.Create(Self);
   end;
+  THintWindow(FHoverHint).WrapContent := True;
 
   // 마우스 살짝 아래 표시(겹치지 않게). ClientToScreen 으로 화면 좌표 변환.
   var LScreen := ClientToScreen(Point(FHoverPoint.X + 12, FHoverPoint.Y + 18));
-  var LRect := FHoverHint.CalcHintRect(520, LInfo, nil);
+  var LMaxWidth := MulDiv(440, CurrentPPI, 96);
+  var LMonitor := Screen.MonitorFromPoint(LScreen);
+  if Assigned(LMonitor) then
+    LMaxWidth := Min(LMaxWidth, LMonitor.WorkareaRect.Width);
+  var LRect := FHoverHint.CalcHintRect(LMaxWidth, LInfo, nil);
   OffsetRect(LRect, LScreen.X, LScreen.Y);
   FHoverHint.ActivateHint(LRect, LInfo);
 end;
@@ -13166,6 +13171,16 @@ begin
     FUndoList.EndBlock;
     FSelection.Mode := LSelectionMode;
   end;
+
+  { 주의: <b>블록이 끝난 뒤에 강조 범위를 다시 훑는다.</b> 갱신(Lines.Updating)이 undo 블록 안에서 끝나면
+    EndUpdate·줄 삭제 알림이 다시 훑기를 건너뛴다(블록이 끝나면 하겠거니 하고) — 그런데 이 자리가 그 블록의
+    끝이라, 글 전체를 바꾸는 포맷·리팩터링 뒤에 <c>unit</c> 만 색이 남고 접기 표시도 사라졌다. }
+  if not FUndoList.InsideUndoBlock and FHighlighter.Loaded then
+  begin
+    RescanHighlighterRanges;
+    InitCodeFolding(True);
+    Invalidate;
+  end;
 end;
 
 // SC: 픽셀 스크롤 — TopLine 은 ScrollY 의 파생이다. 행 번호로 옮기면 그 행 위 뷰 존까지 보이는 자리로 간다.
@@ -22394,9 +22409,6 @@ begin
 
     Exit;
   end;
-
-  if csDesigning in ComponentState then
-    Exit;
 
   // OS 캐럿을 paint 전에 숨김(GDI 의 BeginPaint 자동 숨김과 동일 역할).
   // 안 숨기면 Windows 가 캐럿 아래 "이전 프레임" 저장 픽셀을 새 프레임 위에 복원 → 편집 후 잔상(틈) 발생.

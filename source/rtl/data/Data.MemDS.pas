@@ -60,11 +60,14 @@ type
       FCurrRecNo: integer;
       FIsOpen: boolean;
       FTableIsCreated: boolean;
+      FLayoutKey: string;
       FFilterBuffer: TRecordBuffer;
       ffieldoffsets: PInteger;
       ffieldsizes: PInteger;
       FBlobs: TMDSBlobList;
 
+    function LayoutKeyOfDefs: string;
+    procedure DropUnusableDefs;
     function GetRecordBufferPointer(p:TRecordBuffer; Pos:Integer):TRecordBuffer;
     function GetIntegerPointer(p:PInteger; Pos:Integer):PInteger;
 
@@ -656,6 +659,10 @@ begin
     FOpenStream:=TFileStream.Create(FFileName,fmOpenRead);
   Try
     InternalInitFieldDefs;
+    DropUnusableDefs;
+    // the definitions changed since the table was laid out (the designer's FieldDefs, then Active): lay it out again
+    if FTableIsCreated and (FLayoutKey<>LayoutKeyOfDefs) then
+      FTableIsCreated:=False;
     if DefaultFields then
       CreateFields;
     BindFields(True); // BindFields computes CalcFieldsSize
@@ -1034,6 +1041,28 @@ begin
     end;
 end;
 
+// a definition the table cannot hold (no type, a type it has no storage for) is left out, so Active never fails on it
+procedure TMemDataset.DropUnusableDefs;
+var
+  i : integer;
+begin
+  for i:=FieldDefs.Count-1 downto 0 do
+    if not (FieldDefs[i].DataType in [ftString, ftGuid, ftFixedChar, ftBoolean, ftCurrency, ftFloat, ftBCD, ftLargeInt,
+      ftSmallInt, ftWord, ftAutoInc, ftInteger, ftDateTime, ftTime, ftDate, ftFmtBCD, ftWideString, ftFixedWideChar,
+      ftBytes, ftVarBytes, ftBlob, ftMemo, ftWideMemo, ftLongWord, ftShortInt, ftByte, ftExtended, ftSingle]) then
+      FieldDefs[i].Free;
+end;
+
+function TMemDataset.LayoutKeyOfDefs: string;
+var
+  i : integer;
+begin
+  Result:='';
+  for i:=0 to FieldDefs.Count-1 do
+    with FieldDefs[i] do
+      Result:=Result+Name+'|'+IntToStr(Ord(DataType))+'|'+IntToStr(Size)+'|'+IntToStr(Precision)+';';
+end;
+
 procedure TMemDataset.calcrecordlayout;
 var
   i,Count,aSize : integer;
@@ -1065,6 +1094,7 @@ begin
   CheckInactive;
   Clear(False);
   calcrecordlayout;
+  FLayoutKey:=LayoutKeyOfDefs;
   FTableIsCreated:=True;
 end;
 

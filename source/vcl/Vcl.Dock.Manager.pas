@@ -133,6 +133,7 @@ type
     FSplitters: TObjectList<TDockSplitter>;    // 소유
     FSplitterSize: Integer;
     FTabPosition: TTabPosition;
+    FCompactTabs: Boolean;
     FUpdating: Boolean;
 
     FDockGroup: string;
@@ -366,6 +367,7 @@ type
     function  AxisExtent(const ARect: TRect; AOrientation: TDockOrientation): Integer;
     procedure SetLayoutLocked(AValue: Boolean);
     procedure SetTabPosition(AValue: TTabPosition);
+    procedure SetCompactTabs(AValue: Boolean);
     procedure SetShowAutoHideStrips(AValue: Boolean);
     /// <summary>등록된 모든 판의 핀 단추를 지금의 움직임 허용 상태에 맞춘다.</summary>
     /// <remarks>
@@ -664,6 +666,7 @@ type
     /// </summary>
     /// <remarks>바꾸면 지금 있는 모든 사이트에 즉시 내려 주고, 나중에 생기는 사이트도 이 값으로 만든다.</remarks>
     property TabPosition: TTabPosition read FTabPosition write SetTabPosition default tpTop;
+    property CompactTabs: Boolean read FCompactTabs write SetCompactTabs default False;
 
     /// <summary>드롭 허용 여부를 앱이 최종 결정한다(패널·호스트 규칙 통과 후).</summary>
     property OnCanDock: TDockCanDockEvent read FOnCanDock write FOnCanDock;
@@ -1364,6 +1367,7 @@ begin
   Result.Parent := FHost;
   Result.Align := alNone;   // 배치 권위는 레이아웃 트리다
   Result.TabPosition := FTabPosition;
+  Result.CompactTabs := FCompactTabs;
   // 탭 드래그 → T4 캡션 드래그와 동일한 드래그 세션(가이드 오버레이 + 도킹/플로팅 결정)으로 중계.
   Result.OnPanelDragStart := HandleSiteDragStart;
   Result.OnPanelDragMove := HandleSiteDragMove;
@@ -2646,6 +2650,15 @@ begin
   end;
 end;
 
+procedure TDockManager.SetCompactTabs(AValue: Boolean);
+begin
+  if FCompactTabs = AValue then
+    Exit;
+  FCompactTabs := AValue;
+  for var Site in FSites do
+    Site.CompactTabs := AValue;
+end;
+
 procedure TDockManager.SyncPinButtons;
 begin
   for var LPanel in FPanels do
@@ -2659,6 +2672,8 @@ begin
       LPanel.ShowPinButton := IsMovable(LPanel) or FHiddenEdge.ContainsKey(LPanel.PanelId);
     end;
   end;
+  for var Site in FSites do
+    Site.RefreshTabActions;
 end;
 
 procedure TDockManager.HandlePopTimer(ASender: TObject);

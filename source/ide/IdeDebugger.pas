@@ -333,8 +333,13 @@ begin
   finally
     Shell.BuildForDebugging := False;
   end;
-  if not Shell.LastBuildOk or (Shell.LastOutput = '') then
+  if not Shell.LastBuildOk then
     Exit;
+  if Shell.LastOutput = '' then
+  begin
+    Shell.Log(SRes(@SLogRunNoOutput));
+    Exit;
+  end;
   { the program's own arguments after it (lumidbg run <program> <arguments>); the host program in its place when
     the project has one (Project Options > Debugger) }
   var Target := Shell.Runner.RunTarget;

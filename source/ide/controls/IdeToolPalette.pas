@@ -16,7 +16,7 @@
 interface
 
 uses
-  System.UITypes, System.SysUtils, System.Classes, System.Types, System.Math, Winapi.Windows, Winapi.Messages,
+  Vcl.Base.Controls, System.UITypes, System.SysUtils, System.Classes, System.Types, System.Math, Winapi.Windows, Winapi.Messages,
   System.Generics.Collections, Vcl.WinControls, Vcl.Controls, Vcl.Direct2D, Vcl.ScrollControl, Vcl.Themes, Vcl.Svg;
 
 type
@@ -28,6 +28,7 @@ type
   TIdePaletteDropEvent = procedure(ASender: TObject; AClass: TClass; const AScreenPoint: TPoint) of object;
   { a component template chosen to be placed (Delphi's Templates page) }
   TIdePaletteTemplateEvent = procedure(ASender: TObject; const AName: string) of object;
+  TIdePaletteTemplatePredicate = function(const AName: string): Boolean of object;
 
   TIdeToolPalette = class(TScrollControl)
   public const
@@ -65,6 +66,8 @@ type
     FSelected: Integer;
     FFilter: string;
     FFilterLine: Boolean;
+    FNonVisualOnly: Boolean;
+    FIsNonVisualTemplate: TIdePaletteTemplatePredicate;
     FOnFilterChange: TNotifyEvent;
     FSort: TIdePaletteSort;
     FOnPick: TIdePaletteClassEvent;
@@ -83,6 +86,8 @@ type
     procedure SetHiddenText(const AValue: string);
     procedure SetFilter(const AValue: string);
     procedure SetSort(AValue: TIdePaletteSort);
+    procedure SetNonVisualOnly(AValue: Boolean);
+    function TemplateAllowed(const AName: string): Boolean;
     function RowHeight: Integer;
     function FilterHeight: Integer;
     function RowAt(AY: Integer): Integer;
@@ -98,6 +103,7 @@ type
     procedure SetTemplateNames(const AValue: TArray<string>);
   protected
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
+    procedure EnabledChanged; override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -147,6 +153,9 @@ type
       the list took it }
     function HandleNavigationKey(AKey: Word): Boolean;
     property Sort: TIdePaletteSort read FSort write SetSort;
+    property NonVisualOnly: Boolean read FNonVisualOnly write SetNonVisualOnly;
+    property IsNonVisualTemplate: TIdePaletteTemplatePredicate read FIsNonVisualTemplate write FIsNonVisualTemplate;
+    function AllowsClass(AClass: TClass): Boolean;
     property SelectedClass: TClass read GetSelectedClass;
     { a component's description (Vcl.FormFile.ComponentDescription): its row's tooltip, under its name }
     property DescriptionOf: TFunc<TClass, string> read FDescriptionOf write FDescriptionOf;
@@ -297,7 +306,7 @@ end;
 
 function TIdeToolPalette.HandleNavigationKey(AKey: Word): Boolean;
 begin
-  Result := AKey in [VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT, VK_RETURN, VK_ESCAPE];
+  Result := Enabled and (AKey in [VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT, VK_RETURN, VK_ESCAPE]);
   if not Result then
     Exit;
   case AKey of
@@ -384,11 +393,45 @@ begin
   Result := APrefix or (Pos(FFilter.ToLower, Name.ToLower) > 0);
 end;
 
+function TIdeToolPalette.AllowsClass(AClass: TClass): Boolean;
+begin
+  Result := Assigned(AClass) and not IsHidden(AClass) and
+    (not FNonVisualOnly or not AClass.InheritsFrom(Vcl.Base.Controls.TControl));
+end;
+
+function TIdeToolPalette.TemplateAllowed(const AName: string): Boolean;
+begin
+  Result := not FNonVisualOnly or (Assigned(FIsNonVisualTemplate) and FIsNonVisualTemplate(AName));
+end;
+
+procedure TIdeToolPalette.SetNonVisualOnly(AValue: Boolean);
+begin
+  if FNonVisualOnly = AValue then
+    Exit;
+  FNonVisualOnly := AValue;
+  FPressedRow := -1;
+  FDragging := False;
+  Cursor := crDefault;
+  Rebuild;
+end;
+
+procedure TIdeToolPalette.EnabledChanged;
+begin
+  inherited;
+  if not Enabled then
+  begin
+    FPressedRow := -1;
+    FDragging := False;
+    Cursor := crDefault;
+  end;
+  Invalidate;
+end;
+
 procedure TIdeToolPalette.Rebuild;
 
   procedure AddClass(AClass: TClass);
   begin
-    if FHidden.IndexOf(AClass.ClassName) >= 0 then
+    if not AllowsClass(AClass) then
       Exit;
     var Row := Default(TRow);
     Row.ItemClass := AClass;
@@ -447,7 +490,7 @@ begin
     for var ItemClass in Ordered(Containing) do
       AddClass(ItemClass);
     for var Name in FTemplates do
-      if Pos(LowerCase(FFilter), LowerCase(Name)) > 0 then
+      if TemplateAllowed(Name) and (Pos(LowerCase(FFilter), LowerCase(Name)) > 0) then
       begin
         var TemplateRow := Default(TRow);
         TemplateRow.Template := Name;
@@ -457,65 +500,32 @@ begin
   end
   else
   begin
-    { Favorites first (Delphi's), the components in the order they were marked }
-    if FFavorites.Count > 0 then
+    for var Page in PageNames do
     begin
-      var Row := Default(TRow);
-      Row.IsPage := True;
-      Row.Page := FavoritesPage;
-      FRows := FRows + [Row];
-      if FFolded.IndexOf(FavoritesPage) < 0 then
-        for var ItemClass in FClasses do
-          if FFavorites.IndexOf(ItemClass.ClassName) >= 0 then
-          begin
-            var Favorite := Default(TRow);
-            Favorite.ItemClass := ItemClass;
-            Favorite.Page := FavoritesPage;
-            FRows := FRows + [Favorite];
-          end;
-    end;
-    for var Page in FPages do
-    begin
-      if Page.StartsWith(#1) then
-        Continue;
       var Row := Default(TRow);
       Row.IsPage := True;
       Row.Page := Page;
       FRows := FRows + [Row];
       if FFolded.IndexOf(Page) >= 0 then
         Continue;
-      var OnPage: TArray<TClass>;
-      for var ItemClass in FClasses do
-        if PageOfIn(FPages, ItemClass) = Page then
-          OnPage := OnPage + [ItemClass];
-      for var ItemClass in Ordered(OnPage) do
-        AddClass(ItemClass);
-      { the templates put on this page }
+      var OnPage := PageClasses(Page);
+      if Page <> FavoritesPage then
+        OnPage := Ordered(OnPage);
+      for var ItemClass in OnPage do
+      begin
+        var ComponentRow := Default(TRow);
+        ComponentRow.ItemClass := ItemClass;
+        ComponentRow.Page := Page;
+        FRows := FRows + [ComponentRow];
+      end;
       for var Name in FTemplates do
-        if SameText(TemplatePage(Name), Page) then
+        if SameText(TemplatePage(Name), Page) and TemplateAllowed(Name) then
         begin
           var TemplateRow := Default(TRow);
           TemplateRow.Template := Name;
           TemplateRow.Page := Page;
           FRows := FRows + [TemplateRow];
         end;
-    end;
-    { the templates' own pages (Templates when none was given), after the components' }
-    for var Page in TemplateOnlyPages do
-    begin
-      var Row := Default(TRow);
-      Row.IsPage := True;
-      Row.Page := Page;
-      FRows := FRows + [Row];
-      if FFolded.IndexOf(Page) < 0 then
-        for var Name in FTemplates do
-          if SameText(TemplatePage(Name), Page) then
-          begin
-            var TemplateRow := Default(TRow);
-            TemplateRow.Template := Name;
-            TemplateRow.Page := Page;
-            FRows := FRows + [TemplateRow];
-          end;
     end;
   end;
   { the same component stays selected; else the first component }
@@ -537,7 +547,7 @@ begin
   Result := nil;
   for var ItemClass in FClasses do
   begin
-    if FHidden.IndexOf(ItemClass.ClassName) >= 0 then
+    if not AllowsClass(ItemClass) then
       Continue;
     if APage = FavoritesPage then
     begin
@@ -552,11 +562,23 @@ end;
 function TIdeToolPalette.PageNames: TArray<string>;
 begin
   Result := nil;
-  if FFavorites.Count > 0 then
+  if (FFavorites.Count > 0) and (not FNonVisualOnly or (Length(PageClasses(FavoritesPage)) > 0)) then
     Result := [FavoritesPage];
   for var Page in FPages do
-    if not Page.StartsWith(#1) then
+  begin
+    if Page.StartsWith(#1) then
+      Continue;
+    var Available := not FNonVisualOnly or (Length(PageClasses(Page)) > 0);
+    if not Available then
+      for var Name in FTemplates do
+        if SameText(TemplatePage(Name), Page) and TemplateAllowed(Name) then
+        begin
+          Available := True;
+          Break;
+        end;
+    if Available then
       Result := Result + [Page];
+  end;
   Result := Result + TemplateOnlyPages;
 end;
 
@@ -565,6 +587,8 @@ begin
   Result := nil;
   for var Name in FTemplates do
   begin
+    if not TemplateAllowed(Name) then
+      Continue;
     var Page := TemplatePage(Name);
     var Known := False;
     for var Have in FPages do
@@ -946,8 +970,8 @@ begin
   var Pad := MulDiv(6, CurrentPPI, 96);
   var Tile := MulDiv(18, CurrentPPI, 96);
   var Right := ScrollViewportRect.Right;
-  var TextColor := Theme('text');
   var Muted := Theme('text.secondary');
+  var TextColor := if Enabled then Theme('text') else Muted;
   var Accent := Theme('accent');
   var FontName := Font.Name;
   var FontSize := Font.Size;
@@ -963,7 +987,7 @@ begin
       if Top > ClientHeight then
         Break;
       var RowRect := Rect(0, Top, Right, Top + Row);
-      if Index = FSelected then
+      if Enabled and (Index = FSelected) then
         ACanvas.FillRect(RowRect, Accent, if Focused then 0.22 else 0.12);
       if FRows[Index].IsPage then
       begin

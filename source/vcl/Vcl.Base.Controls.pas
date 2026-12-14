@@ -191,6 +191,9 @@ type
     procedure FocusChanged(AFocused: Boolean); virtual;
     procedure Tick; virtual;
     procedure LayoutChildren; virtual;
+    { a child was moved or resized by hand (a designer drag): its container that lays them out by itself may take
+      the new place as an order }
+    procedure ChildBoundsChanged(AChild: TControl); virtual;
     { After the size changed (SetBounds or the parent's layout); UI thread. }
     procedure Resize; virtual;
     { SetBounds changed the place or the size: a form moves or sizes its window }
@@ -227,7 +230,7 @@ type
     property AutomationProvider: IInterface read FAutomationProvider write FAutomationProvider;
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    procedure SetBounds(ALeft, ATop, AWidth, AHeight: Single);
+    procedure SetBounds(ALeft, ATop, AWidth, AHeight: Single); virtual;
     { Draw over (BringToFront) or under (SendToBack) the parent's other children. }
     procedure BringToFront;
     procedure SendToBack;
@@ -658,11 +661,19 @@ begin
   if Resized and Assigned(FParent) then
     SizeChanged;
   if WasMoved or Resized then
+  begin
     BoundsChanged(WasMoved, Resized);
+    if Assigned(FParent) then
+      FParent.ChildBoundsChanged(Self);
+  end;
   Changed;
 end;
 
 procedure TControl.BoundsChanged(AMoved, AResized: Boolean);
+begin
+end;
+
+procedure TControl.ChildBoundsChanged(AChild: TControl);
 begin
 end;
 

@@ -71,8 +71,11 @@ type
     class constructor Create;
   private
     FGhost: TGhostWindow;
+    FWrapContent: Boolean;
+    FContentMaxWidth: Integer;
     /// <summary>폼 안 오버레이로 뜰 때 폼 프레임에 얹어 그리는 캔버스.</summary>
     FOverlayCanvas: TD2DCanvas;
+    function RichContent(const AHint: string): string;
     /// <summary>현재 캡션을 레이어드 표면에 그리고 화면에 올린다.</summary>
     procedure RenderSurface;
     /// <summary>그림자·본문·내용을 그린다 — 레이어드 표면(창)과 폼 프레임(오버레이)이 함께 쓴다.</summary>
@@ -140,8 +143,9 @@ type
     /// <summary>그림자 여백과 모니터 경계에 맞춰 위치를 보정하고, 포커스를 옮기지 않고 힌트를 최상위에 표시한다.</summary>
     procedure ActivateHint(ARect: TRect; const AHint: string); override;
     /// <summary>힌트 내용을 재고 안쪽 여백과 그림자 여백을 포함한 창 크기를 원점 기준 사각형으로 반환한다.</summary>
-    /// <remarks>주의: <paramref name="AMaxWidth"/>를 적용하지 않으므로 긴 줄은 화면 너비를 넘을 수 있다.</remarks>
     function  CalcHintRect(AMaxWidth: Integer; const AHint: string; AData: TCustomData): TRect; override;
+    /// <summary>Wraps the hint to the maximum width passed to CalcHintRect.</summary>
+    property WrapContent: Boolean read FWrapContent write FWrapContent;
 
     /// <summary>
     ///   전역 HTML 힌트 스위치 (기본 <c>True</c>). True 이면 프레임워크 힌트가
@@ -855,14 +859,25 @@ var
   LLeftTop: Integer;
   LRightBottom: Integer;
 begin
-  { 주의: <b>AMaxWidth 는 쓰지 않는다</b> — 자동 줄바꿈을 하지 않으므로 폭은 가장 긴 줄이 정한다. }
+  ShadowInsets(LLeftTop, LRightBottom);
+  FContentMaxWidth := 0;
+  if FWrapContent and (AMaxWidth > 0) then
+    FContentMaxWidth := Max(1, AMaxWidth - LLeftTop - LRightBottom - Round(ScaleF(HINT_PAD_H)) * 2);
   var LContent := MeasureContent(AHint);
   Result := Rect(0, 0, LContent.cx, LContent.cy);
 
   { 주의: 그림자가 먹을 자리를 창 크기에 더한다 — 레이어드 표면이라 창 밖으로는 못 그린다. }
-  ShadowInsets(LLeftTop, LRightBottom);
   Inc(Result.Right, LLeftTop + LRightBottom);
   Inc(Result.Bottom, LLeftTop + LRightBottom);
+end;
+
+function THintWindow.RichContent(const AHint: string): string;
+begin
+  if IsHtmlHint(AHint) then
+    Exit(AHint);
+  Result := '';
+  if FWrapContent and (AHint <> '') then
+    Result := '<html>' + EscapeHintText(AHint).Replace(#13#10, #10).Replace(#13, #10).Replace(#10, '<br>');
 end;
 
 function THintWindow.MeasureContent(const AHint: string): TSize;
@@ -870,7 +885,8 @@ var
   LSize: TSize;
   LResult: TRect;
 begin
-  if IsHtmlHint(AHint) then
+  var LHtml := RichContent(AHint);
+  if LHtml <> '' then
   begin
     { 렌더(Paint→DrawHtmlSpans)와 동일한 D2D(DirectWrite) 엔진으로 측정한다.
       과거 GDI 측정은 DirectWrite 대비 라인 높이가 작고 한글 폭을 좁게 재어, D2D
@@ -886,15 +902,19 @@ begin
     var LFontSize: Integer;
     ResolveHintFont(LFontName, LFontSize);
 
-    LSize := SCRichTextSize(AHint, 0,
-      SCRichTextStyle(LMeasureFg, LFontName, LFontSize, SLang('system.font.mono')), CurrentPPI);
+    var LStyle := SCRichTextStyle(LMeasureFg, LFontName, LFontSize, SLang('system.font.mono'));
+    LSize := SCRichTextSize(LHtml, 0, LStyle, CurrentPPI);
+    if (FContentMaxWidth > 0) and (LSize.cx > FContentMaxWidth) then
+    begin
+      LSize := SCRichTextSize(LHtml, FContentMaxWidth, LStyle, CurrentPPI);
+      LSize.cx := FContentMaxWidth;
+    end;
     LResult := Rect(0, 0, LSize.cx + Round(ScaleF(HINT_PAD_H)) * 2, LSize.cy + Round(ScaleF(HINT_PAD_V)) * 2);
   end
   else
   begin
     { 폭·높이 측정 — 렌더(Paint)와 같은 D2D(DirectWrite) 엔진으로 잰다. GDI 측정은
-      DirectWrite 보다 한글 폭을 좁게 재어 박스가 작아지고 오른쪽이 잘렸다.
-      주의: AMaxWidth 는 쓰지 않는다 — 자동 줄바꿈을 하지 않으므로 폭은 가장 긴 줄이 정한다. }
+      DirectWrite 보다 한글 폭을 좁게 재어 박스가 작아지고 오른쪽이 잘렸다. }
     var LLines := SplitHintLines(AHint);
     var LD2D := TD2DCanvas.Create;
     LD2D.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }
@@ -1055,12 +1075,13 @@ begin
   var LContent := Rect(ABody.Left + LPadH, ABody.Top + LPadV,
     ABody.Right - LPadH, ABody.Bottom - LPadV);
 
-  if IsHtmlHint(Caption) then
+  var LHtml := RichContent(Caption);
+  if LHtml <> '' then
   begin
     var LRich := SCRichTextRenderer;
     if LRich <> nil then
     begin
-      LRich.Draw(AD2D, Caption, LContent,
+      LRich.Draw(AD2D, LHtml, LContent,
         SCRichTextStyle(AFg, LFontName, LFontSize, SLang('system.font.mono')));
     end;
 

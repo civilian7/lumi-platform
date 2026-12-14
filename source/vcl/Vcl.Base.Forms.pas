@@ -1111,6 +1111,8 @@ begin
     if H > 0 then
       TitleBar.Height := H;
   end;
+  { Modeless dialogs start hidden. Their children need the visible form state to take focus. }
+  Visible := True;
   FClosed := False;
   if FHandle = 0 then
     CreateHandle;
@@ -1511,11 +1513,16 @@ begin
       EnableWindow(Window, False);
     FModal := True;
     FModalResult := 0;
+    { shown, it is visible: a dialog starts with Visible off, and a control on a form that is not visible takes no
+      focus (its first focus and a click on it were refused: no typing in a dialog's text) }
+    var WasVisible := Visible;
+    Visible := True;
     try
       Show;
       while (FModalResult = 0) and not FClosed and Assigned(Application) and not Application.Terminated do
         Application.HandleMessage;
     finally
+      Visible := WasVisible;
       FModal := False;
       { enabled again before this one hides: Windows activates the next window }
       for var Window in Windows.Disabled do

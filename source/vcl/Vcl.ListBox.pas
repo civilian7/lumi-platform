@@ -276,7 +276,7 @@ type
   ///   D2D 기반 리스트박스. 아이템 선택, 스크롤, 키보드 네비게이션을 지원합니다.
   ///   스크롤 인프라(오버레이 스크롤바 + PPI 인식)는 TScrollControl 베이스가 제공합니다.
   /// </summary>
-  TListBox = class;
+  TCustomListBox = class;
 
   /// <summary>
   ///   <see cref="TListBox.Items"/> 를 <c>TStrings</c> 처럼 다루게 해 주는 창.
@@ -291,7 +291,7 @@ type
   /// </remarks>
   TListBoxStrings = class(TStrings)
   private
-    FOwner: TListBox;
+    FOwner: TCustomListBox;
   protected
     function  Get(AIndex: Integer): string; override;
     function  GetCount: Integer; override;
@@ -300,7 +300,7 @@ type
     procedure PutObject(AIndex: Integer; AValue: TObject); override;
     procedure SetUpdateState(AUpdating: Boolean); override;
   public
-    constructor Create(AOwner: TListBox);
+    constructor Create(AOwner: TCustomListBox);
     /// <summary>모든 항목을 지웁니다. 항목에 딸린 부가 정보(아이콘·구분선 표시 등)도 함께 사라집니다.</summary>
     procedure Clear; override;
     /// <summary>항목 하나를 지웁니다.</summary>
@@ -322,8 +322,7 @@ type
   ///   <para>주의: 대량 항목을 넣을 때는 <c>Items.BeginUpdate</c>/<c>EndUpdate</c> 로 감싸십시오 —
   ///   항목마다 배치를 다시 재면 O(N²) 가 됩니다.</para>
   /// </remarks>
-  [ComponentPlatforms(pfidWindows)]
-  TListBox = class(TScrollControl, IAccessibleControl, IAccessibleSelectionState, IPrintable, IEditTarget)
+  TCustomListBox = class(TScrollControl, IAccessibleControl, IAccessibleSelectionState, IPrintable, IEditTarget)
   private
     { 구분선 논리 높이(96DPI 기준) — 일반 항목보다 얇게, 24px 통째 차지 방지 }
     const CSeparatorHLogical = 9;
@@ -1057,6 +1056,10 @@ type
     property OnItemMoved: TListBoxItemEvent read FOnItemMoved write FOnItemMoved;
   end;
 
+  [ComponentPlatforms(pfidWindows)]
+  TListBox = class(TCustomListBox)
+  end;
+
 implementation
 
 {$REGION 'uses'}
@@ -1254,11 +1257,11 @@ begin
 
   { 소유자는 목록 컨트롤이다 — 배치(높이·구분선)까지 달라질 수 있으므로 다시 재고 그린다. }
   var LOwner := GetOwner;
-  if LOwner is TListBox then
+  if LOwner is TCustomListBox then
   begin
     { 주의: Items.Clear·Delete 는 TListBox.Clear 를 거치지 않는다 — 없어진 줄을 가리키는 선택·호버는 여기서 푼다
       (남겨 두면 SelectedIndex 가 빈 목록의 0 번을 가리켜, 그 줄을 읽는 곳이 범위 밖으로 나간다). }
-    var LList := TListBox(LOwner);
+    var LList := TCustomListBox(LOwner);
     if LList.FSelectedIndex >= LList.FItems.Count then
       LList.FSelectedIndex := -1;
     if LList.FHoverIndex >= LList.FItems.Count then
@@ -1300,22 +1303,22 @@ end;
 
 {$REGION 'TListBox'}
 
-function TListBox.IsItemsStored: Boolean;
+function TCustomListBox.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-function TListBox.IsItemHeightStored: Boolean;
+function TCustomListBox.IsItemHeightStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FItemHeight = MulDiv(CItemHeightLogical, CurrentPPI, 96));
 end;
 
-function TListBox.IsIconSizeStored: Boolean;
+function TCustomListBox.IsIconSizeStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FIconSize = MulDiv(CIconSizeLogical, CurrentPPI, 96));
 end;
 
-procedure TListBox.SetIconSize(AValue: Integer);
+procedure TCustomListBox.SetIconSize(AValue: Integer);
 begin
   if FIconSize <> AValue then
   begin
@@ -1325,7 +1328,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetItemHeight(AValue: Integer);
+procedure TCustomListBox.SetItemHeight(AValue: Integer);
 begin
   if FItemHeight <> AValue then
   begin
@@ -1335,7 +1338,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetHeaderCaption(const AValue: string);
+procedure TCustomListBox.SetHeaderCaption(const AValue: string);
 begin
   if FHeaderCaption <> AValue then
   begin
@@ -1345,7 +1348,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetFooterCaption(const AValue: string);
+procedure TCustomListBox.SetFooterCaption(const AValue: string);
 begin
   if FFooterCaption <> AValue then
   begin
@@ -1355,7 +1358,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetShowDeleteButton(AValue: Boolean);
+procedure TCustomListBox.SetShowDeleteButton(AValue: Boolean);
 begin
   if FShowDeleteButton <> AValue then
   begin
@@ -1365,7 +1368,7 @@ begin
   end;
 end;
 
-constructor TListBox.Create(AOwner: TComponent);
+constructor TCustomListBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1409,7 +1412,7 @@ begin
   Height := 100;
 end;
 
-destructor TListBox.Destroy;
+destructor TCustomListBox.Destroy;
 begin
   { 주의: 파사드를 아이템보다 먼저 지운다 — 반대로 하면 TStrings 소멸자가 이미 없는
     컬렉션을 만진다. }
@@ -1423,12 +1426,12 @@ begin
   inherited;
 end;
 
-function TListBox.GetImages: TImageList;
+function TCustomListBox.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TListBox.SetHoverColor(AValue: TColor);
+procedure TCustomListBox.SetHoverColor(AValue: TColor);
 begin
   if FHoverColor <> AValue then
   begin
@@ -1437,7 +1440,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetSelectionColor(AValue: TColor);
+procedure TCustomListBox.SetSelectionColor(AValue: TColor);
 begin
   if FSelectionColor <> AValue then
   begin
@@ -1446,12 +1449,12 @@ begin
   end;
 end;
 
-procedure TListBox.SetImages(AValue: TImageList);
+procedure TCustomListBox.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
 end;
 
-procedure TListBox.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TCustomListBox.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
   if Assigned(FImagesLink) then
@@ -1460,7 +1463,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetSeparatorMode(const AValue: TListSeparatorMode);
+procedure TCustomListBox.SetSeparatorMode(const AValue: TListSeparatorMode);
 begin
   if FSeparatorMode <> AValue then
   begin
@@ -1469,7 +1472,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetSeparatorEvery(const AValue: Integer);
+procedure TCustomListBox.SetSeparatorEvery(const AValue: Integer);
 begin
   if FSeparatorEvery <> AValue then
   begin
@@ -1478,7 +1481,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetSeparatorColor(const AValue: TColor);
+procedure TCustomListBox.SetSeparatorColor(const AValue: TColor);
 begin
   if FSeparatorColor <> AValue then
   begin
@@ -1488,7 +1491,7 @@ begin
 end;
 
 { AIndex 항목 <b>아래</b>에 구분선을 그을지. }
-function TListBox.NeedsSeparatorAfter(AIndex: Integer): Boolean;
+function TCustomListBox.NeedsSeparatorAfter(AIndex: Integer): Boolean;
 begin
   Result := False;
 
@@ -1523,7 +1526,7 @@ begin
   Result := ((AIndex + 1) mod FSeparatorEvery) = 0;
 end;
 
-procedure TListBox.DoCancel;
+procedure TCustomListBox.DoCancel;
 begin
   if Assigned(FOnCancel) then
   begin
@@ -1531,7 +1534,7 @@ begin
   end;
 end;
 
-procedure TListBox.DoDblClickItem(AIndex: Integer);
+procedure TCustomListBox.DoDblClickItem(AIndex: Integer);
 begin
   if Assigned(FOnDblClickItem) then
   begin
@@ -1539,7 +1542,7 @@ begin
   end;
 end;
 
-procedure TListBox.DoSelect(AIndex: Integer);
+procedure TCustomListBox.DoSelect(AIndex: Integer);
 begin
   { 주의: 선택이 바뀐 것을 보조기술에 알린다 — 올리지 않으면 이전 항목을 계속 읽는다. }
   NotifyUIAEvent(UIA_SelectionItem_ElementSelectedEventId);
@@ -1550,7 +1553,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetSelectedIndex(AValue: Integer);
+procedure TCustomListBox.SetSelectedIndex(AValue: Integer);
 begin
   { 주의: 범위 밖은 <b>선택 없음(-1)</b> 으로 떨어뜨린다. 빈 목록에 0 이 남으면 뒤이어
     Objects[0] 을 읽는 코드가 터진다. }
@@ -1584,39 +1587,39 @@ begin
   Invalidate;
 end;
 
-procedure TListBox.SetItems(AValue: TListItems);
+procedure TCustomListBox.SetItems(AValue: TListItems);
 begin
   FItems.Assign(AValue);
 end;
 
-function TListBox.Add(const ACaption: string; const AIconName: string): TListItem;
+function TCustomListBox.Add(const ACaption: string; const AIconName: string): TListItem;
 begin
   Result := FItems.Add(ACaption, AIconName);
   UpdateContentSize;
 end;
 
-function TListBox.AddGroupHeader(const ACaption: string): TListItem;
+function TCustomListBox.AddGroupHeader(const ACaption: string): TListItem;
 begin
   Result := Add(ACaption);
   Result.IsGroupHeader := True;
   Result.Enabled := False;   { 키보드 이동에서도 건너뛴다 }
 end;
 
-function TListBox.AddSeparator: TListItem;
+function TCustomListBox.AddSeparator: TListItem;
 begin
   Result := FItems.Add;
   Result.IsSeparator := True;
   UpdateContentSize;
 end;
 
-function TListBox.AddItem(const ACaption, AValue: string; const AIconName: string): TListItem;
+function TCustomListBox.AddItem(const ACaption, AValue: string; const AIconName: string): TListItem;
 begin
   Result := Add(ACaption, AIconName);
   Result.Value := AValue;
 end;
 
 {$REGION 'TListBoxStrings'}
-constructor TListBoxStrings.Create(AOwner: TListBox);
+constructor TListBoxStrings.Create(AOwner: TCustomListBox);
 begin
   inherited Create;
 
@@ -1682,7 +1685,7 @@ begin
 end;
 {$ENDREGION}
 
-function TListBox.Strings: TStrings;
+function TCustomListBox.Strings: TStrings;
 begin
   if not Assigned(FStrings) then
   begin
@@ -1692,7 +1695,7 @@ begin
   Result := FStrings;
 end;
 
-function TListBox.GetSelected(AIndex: Integer): Boolean;
+function TCustomListBox.GetSelected(AIndex: Integer): Boolean;
 begin
   if (AIndex < 0) or (AIndex >= ItemCount) then
   begin
@@ -1708,7 +1711,7 @@ begin
   Result := ItemAt(AIndex).Selected;
 end;
 
-function TListBox.ItemCount: Integer;
+function TCustomListBox.ItemCount: Integer;
 begin
   if FVirtualCount > 0 then
   begin
@@ -1720,7 +1723,7 @@ begin
   end;
 end;
 
-function TListBox.ItemAt(AIndex: Integer): TListItem;
+function TCustomListBox.ItemAt(AIndex: Integer): TListItem;
 begin
   if FVirtualCount <= 0 then
   begin
@@ -1766,7 +1769,7 @@ begin
   Result := FScratchItem;
 end;
 
-procedure TListBox.SetItemSelected(AIndex: Integer; AValue: Boolean);
+procedure TCustomListBox.SetItemSelected(AIndex: Integer; AValue: Boolean);
 begin
   if FVirtualCount > 0 then
   begin
@@ -1784,7 +1787,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetItemChecked(AIndex: Integer; AValue: Boolean);
+procedure TCustomListBox.SetItemChecked(AIndex: Integer; AValue: Boolean);
 begin
   if FVirtualCount > 0 then
   begin
@@ -1802,14 +1805,14 @@ begin
   end;
 end;
 
-procedure TListBox.VirtualItemsChanged;
+procedure TCustomListBox.VirtualItemsChanged;
 begin
   FItemTopsValid := False;
   UpdateContentSize;
   Invalidate;
 end;
 
-procedure TListBox.SetVirtualCount(AValue: Integer);
+procedure TCustomListBox.SetVirtualCount(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1833,7 +1836,7 @@ begin
   Invalidate;
 end;
 
-function TListBox.PreparePrint(const APage: TPrintPageInfo): Integer;
+function TCustomListBox.PreparePrint(const APage: TPrintPageInfo): Integer;
 const
   PRINT_ROW_H = 18;   { 인쇄 줄 높이(논리 단위) — 화면 DPI 와 무관하게 종이 기준 }
 begin
@@ -1853,7 +1856,7 @@ begin
   Result := (ItemCount + FPrintRowsPerPage - 1) div FPrintRowsPerPage;
 end;
 
-procedure TListBox.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
+procedure TCustomListBox.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 const
   PRINT_ROW_H = 18;
   PRINT_FONT_PT = 9;
@@ -1905,13 +1908,13 @@ begin
   end;
 end;
 
-function TListBox.CanModifyItems: Boolean;
+function TCustomListBox.CanModifyItems: Boolean;
 begin
   { 가상 모드는 항목을 앱이 들고 있다 — 컨트롤이 지우거나 옮길 수 없다. }
   Result := FVirtualCount = 0;
 end;
 
-procedure TListBox.SelectAll;
+procedure TCustomListBox.SelectAll;
 begin
   if not FMultiSelect then
   begin
@@ -1930,7 +1933,7 @@ begin
   Invalidate;
 end;
 
-procedure TListBox.ClearSelection;
+procedure TCustomListBox.ClearSelection;
 begin
   for var I := 0 to ItemCount - 1 do
   begin
@@ -1940,7 +1943,7 @@ begin
   Invalidate;
 end;
 
-procedure TListBox.SetSelected(AIndex: Integer; AValue: Boolean);
+procedure TCustomListBox.SetSelected(AIndex: Integer; AValue: Boolean);
 begin
   if (AIndex < 0) or (AIndex >= ItemCount) then
   begin
@@ -1978,7 +1981,7 @@ begin
   Invalidate;
 end;
 
-procedure TListBox.SetMultiSelect(AValue: Boolean);
+procedure TCustomListBox.SetMultiSelect(AValue: Boolean);
 begin
   if FMultiSelect = AValue then
   begin
@@ -1999,12 +2002,12 @@ begin
   Invalidate;
 end;
 
-function TListBox.Count: Integer;
+function TCustomListBox.Count: Integer;
 begin
   Result := ItemCount;
 end;
 
-function TListBox.SelectedCount: Integer;
+function TCustomListBox.SelectedCount: Integer;
 begin
   if not FMultiSelect then
   begin
@@ -2026,7 +2029,7 @@ begin
   end;
 end;
 
-function TListBox.DeleteSelected: Integer;
+function TCustomListBox.DeleteSelected: Integer;
 begin
   Result := 0;
 
@@ -2053,7 +2056,7 @@ begin
   end;
 end;
 
-function TListBox.GetSelectedValue: string;
+function TCustomListBox.GetSelectedValue: string;
 begin
   Result := '';
   if (FSelectedIndex >= 0) and (FSelectedIndex < ItemCount) then
@@ -2062,13 +2065,13 @@ begin
   end;
 end;
 
-procedure TListBox.SetSelectedValue(const AValue: string);
+procedure TCustomListBox.SetSelectedValue(const AValue: string);
 begin
   { 없는 값을 주면 선택을 푼다 — 엉뚱한 항목이 선택된 채로 남는 것보다 낫다. }
   SelectedIndex := IndexOfValue(AValue);
 end;
 
-function TListBox.IndexOfValue(const AValue: string): Integer;
+function TCustomListBox.IndexOfValue(const AValue: string): Integer;
 begin
   for var I := 0 to ItemCount - 1 do
   begin
@@ -2079,7 +2082,7 @@ begin
   Result := -1;
 end;
 
-procedure TListBox.AutoSize;
+procedure TCustomListBox.AutoSize;
 const
   MAX_ITEMS = 15;
 begin
@@ -2105,7 +2108,7 @@ begin
   Height := LH + EffectiveHeaderHeight + EffectiveFooterHeight + MulDiv(2, CurrentPPI, 96);
 end;
 
-procedure TListBox.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TCustomListBox.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   { 물리 픽셀로 보관하는 행 높이/아이콘 크기를 새 배율에 맞게 재계산 }
   FIconSize := MulDiv(FIconSize, M, D);
@@ -2113,7 +2116,7 @@ begin
   inherited;
 end;
 
-procedure TListBox.Clear;
+procedure TCustomListBox.Clear;
 begin
   FItems.Clear;
   FHoverIndex := -1;
@@ -2124,7 +2127,7 @@ begin
   Invalidate;
 end;
 
-procedure TListBox.CMMouseLeave(var AMsg: TMessage);
+procedure TCustomListBox.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -2144,7 +2147,7 @@ begin
   end;
 end;
 
-procedure TListBox.EnsureItemVisible(AIndex: Integer);
+procedure TCustomListBox.EnsureItemVisible(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= ItemCount) then
   begin
@@ -2181,7 +2184,7 @@ begin
   end;
 end;
 
-function TListBox.DeleteButtonRect(AIndex: Integer): TRect;
+function TCustomListBox.DeleteButtonRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -2209,7 +2212,7 @@ begin
     LRight, LTop + (FItemHeight + LSize) div 2);
 end;
 
-function TListBox.GetContentHeight: Integer;
+function TCustomListBox.GetContentHeight: Integer;
 begin
   { 주의: 항목 높이만 센다 — 머리글·바닥글은 ScrollViewportRect 가 이미 뷰포트에서 덜어 냈다.
     여기서 또 더하면 두 번 세는 셈이라 끝까지 내려도 빈 자리가 남는다. }
@@ -2226,7 +2229,7 @@ begin
   end;
 end;
 
-function TListBox.EffectiveHeaderHeight: Integer;
+function TCustomListBox.EffectiveHeaderHeight: Integer;
 begin
   if FShowHeader then
   begin
@@ -2239,7 +2242,7 @@ begin
   end;
 end;
 
-function TListBox.EffectiveFooterHeight: Integer;
+function TCustomListBox.EffectiveFooterHeight: Integer;
 begin
   if FShowFooter then
   begin
@@ -2251,17 +2254,17 @@ begin
   end;
 end;
 
-function TListBox.ContentTop: Integer;
+function TCustomListBox.ContentTop: Integer;
 begin
   Result := EffectiveHeaderHeight - ScrollTop;
 end;
 
-function TListBox.ContentBottom: Integer;
+function TCustomListBox.ContentBottom: Integer;
 begin
   Result := ClientHeight - EffectiveFooterHeight;
 end;
 
-function TListBox.ScrollViewportRect: TRect;
+function TCustomListBox.ScrollViewportRect: TRect;
 begin
   Result := Rect(0, EffectiveHeaderHeight, ClientWidth, ContentBottom);
 
@@ -2274,14 +2277,14 @@ begin
   end;
 end;
 
-function TListBox.ScrollBarBoundsRect: TRect;
+function TCustomListBox.ScrollBarBoundsRect: TRect;
 begin
   { 바는 늘 가장자리에 붙는다(머리글·바닥글 사이). 뷰포트를 좁히는 것과 바를 어디에
     그리는지는 별개다 — 베이스가 두 사각형을 따로 두는 이유가 이것이다. }
   Result := Rect(0, EffectiveHeaderHeight, ClientWidth, ContentBottom);
 end;
 
-procedure TListBox.SetScrollBarOverlay(const AValue: Boolean);
+procedure TCustomListBox.SetScrollBarOverlay(const AValue: Boolean);
 begin
   if FScrollBarOverlay = AValue then
   begin
@@ -2296,7 +2299,7 @@ begin
   Invalidate;
 end;
 
-procedure TListBox.SetShowFooter(const AValue: Boolean);
+procedure TCustomListBox.SetShowFooter(const AValue: Boolean);
 begin
   if FShowFooter = AValue then
   begin
@@ -2308,7 +2311,7 @@ begin
   Invalidate;
 end;
 
-function TListBox.CheckableCount: Integer;
+function TCustomListBox.CheckableCount: Integer;
 begin
   // 보통 모드는 컬렉션이 유지하는 값. 가상 모드는 구분선 여부를 이벤트가 정하므로 센다.
   if FVirtualCount <= 0 then
@@ -2337,7 +2340,7 @@ begin
   FVirtCheckableValid := True;
 end;
 
-function TListBox.FooterCountText: string;
+function TCustomListBox.FooterCountText: string;
 begin
   { 체크를 쓰는 목록이면 고른 수가 궁금하고, 아니면 몇 개인지가 궁금하다. }
   if FShowCheckBoxes then
@@ -2351,12 +2354,12 @@ begin
   end;
 end;
 
-function TListBox.HeaderRect: TRect;
+function TCustomListBox.HeaderRect: TRect;
 begin
   Result := Rect(0, 0, ClientWidth, EffectiveHeaderHeight);
 end;
 
-procedure TListBox.SetHeaderButtons(AValue: TStringList);
+procedure TCustomListBox.SetHeaderButtons(AValue: TStringList);
 begin
   { 주의: 컬렉션 프로퍼티는 참조를 갈아끼우지 않고 Assign 한다 — 대입하면 소유자가 둘이 되어
     이중 해제가 난다. }
@@ -2364,7 +2367,7 @@ begin
   Invalidate;
 end;
 
-procedure TListBox.SetShowHeader(const AValue: Boolean);
+procedure TCustomListBox.SetShowHeader(const AValue: Boolean);
 begin
   if FShowHeader = AValue then
   begin
@@ -2377,7 +2380,7 @@ begin
 end;
 
 { 머리글 오른쪽 사용자 버튼의 사각형. 오른쪽 끝에서부터 역순으로 배치한다. }
-function TListBox.HeaderButtonRect(AIndex: Integer): TRect;
+function TCustomListBox.HeaderButtonRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -2408,7 +2411,7 @@ begin
   Result := Rect(LRight - LW, LVPad, LRight, LH - LVPad);
 end;
 
-function TListBox.HeaderButtonAt(AX, AY: Integer): Integer;
+function TCustomListBox.HeaderButtonAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -2429,7 +2432,7 @@ end;
 { 전부 / 일부 / 없음 을 3-상태 글리프로 옮긴다.
   주의: 셈의 분모는 <b>체크할 수 있는 항목</b>이다 — CheckAll 이 구분선·그룹 머리글을 건너뛰므로
   전체 개수로 재면 그 둘이 섞인 목록에서는 영영 '전부'에 닿지 못해 토글이 한쪽으로만 돈다. }
-function TListBox.HeaderCheckState: TCheckGlyphState;
+function TCustomListBox.HeaderCheckState: TCheckGlyphState;
 begin
   var LTotal := CheckableCount;
   var LChecked := CheckedCount;
@@ -2449,7 +2452,7 @@ begin
   end;
 end;
 
-procedure TListBox.ToggleAllFromHeader;
+procedure TCustomListBox.ToggleAllFromHeader;
 begin
   CheckAll(HeaderCheckState <> cgsChecked);
 
@@ -2460,7 +2463,7 @@ begin
   end;
 end;
 
-function TListBox.CheckBoxWidth: Integer;
+function TCustomListBox.CheckBoxWidth: Integer;
 begin
   // 상자든 체크 표시든 왼쪽에 같은 폭의 자리를 낸다 — 둘은 그림만 다르다.
   // 스위치는 오른쪽에 놓이므로 왼쪽 자리를 내지 않는다(체크 표시를 함께 쓰는 경우만 뺀다).
@@ -2473,7 +2476,7 @@ begin
   Result := MulDiv(16 + CIconGapLogical, CurrentPPI, 96);
 end;
 
-function TListBox.CheckedCount: Integer;
+function TCustomListBox.CheckedCount: Integer;
 begin
   if FVirtualCount <= 0 then
   begin
@@ -2490,7 +2493,7 @@ begin
   end;
 end;
 
-procedure TListBox.CheckAll(AChecked: Boolean);
+procedure TCustomListBox.CheckAll(AChecked: Boolean);
 begin
   for var I := 0 to ItemCount - 1 do
   begin
@@ -2503,7 +2506,7 @@ begin
   Invalidate;
 end;
 
-procedure TListBox.ClearChecks;
+procedure TCustomListBox.ClearChecks;
 begin
   for var I := 0 to ItemCount - 1 do
   begin
@@ -2513,7 +2516,7 @@ begin
   Invalidate;
 end;
 
-procedure TListBox.SetShowCheckMarks(const AValue: Boolean);
+procedure TCustomListBox.SetShowCheckMarks(const AValue: Boolean);
 begin
   if FShowCheckMarks <> AValue then
   begin
@@ -2523,7 +2526,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetShowCheckBoxes(const AValue: Boolean);
+procedure TCustomListBox.SetShowCheckBoxes(const AValue: Boolean);
 begin
   if FShowCheckBoxes <> AValue then
   begin
@@ -2532,7 +2535,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetCheckStyle(const AValue: TListCheckStyle);
+procedure TCustomListBox.SetCheckStyle(const AValue: TListCheckStyle);
 begin
   if FCheckStyle <> AValue then
   begin
@@ -2542,7 +2545,7 @@ begin
   end;
 end;
 
-function TListBox.SwitchReserveWidth: Integer;
+function TCustomListBox.SwitchReserveWidth: Integer;
 begin
   if not (FShowCheckBoxes and (FCheckStyle = lcsSwitch)) then
   begin
@@ -2557,7 +2560,7 @@ begin
   end;
 end;
 
-function TListBox.SwitchRect(AIndex: Integer): TRect;
+function TCustomListBox.SwitchRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -2586,7 +2589,7 @@ begin
   Result := Rect(LRight - LW, LTop + (FItemHeight - LH) div 2, LRight, LTop + (FItemHeight - LH) div 2 + LH);
 end;
 
-function TListBox.GetTextLeft: Integer;
+function TCustomListBox.GetTextLeft: Integer;
 begin
   { 주의: 체크 상자 폭을 여기 한 곳에서 더한다 — 아이콘·텍스트·설명이 모두 이 값을 쓰므로
     한 줄만 고치면 셋이 함께 밀린다. }
@@ -2598,7 +2601,7 @@ begin
   end;
 end;
 
-function TListBox.HasAnyIcon: Boolean;
+function TCustomListBox.HasAnyIcon: Boolean;
 begin
   { 주의: Paint 가 매번 부른다 — 보통 모드는 결과를 캐시한다. 아이콘 없는 목록이면 매 그리기가
     전체 항목을 훑었다(호버 한 번에도). 항목이 바뀌면 UpdateContentSize, 이미지 리스트가
@@ -2632,12 +2635,12 @@ begin
   FHasIconValid := True;
 end;
 
-procedure TListBox.ImagesLinkChanged(ASender: TObject);
+procedure TCustomListBox.ImagesLinkChanged(ASender: TObject);
 begin
   FHasIconValid := False;
 end;
 
-function TListBox.ItemHeightAt(AIndex: Integer): Integer;
+function TCustomListBox.ItemHeightAt(AIndex: Integer): Integer;
 begin
   if (AIndex < 0) or (AIndex >= ItemCount) then
   begin
@@ -2666,7 +2669,7 @@ begin
   end;
 end;
 
-function TListBox.DescLineCount(const ADesc: string): Integer;
+function TCustomListBox.DescLineCount(const ADesc: string): Integer;
 begin
   if ADesc = '' then
   begin
@@ -2710,7 +2713,7 @@ begin
   end;
 end;
 
-function TListBox.ItemAtY(AY: Integer): Integer;
+function TCustomListBox.ItemAtY(AY: Integer): Integer;
 begin
   { 주의: 머리글 위·바닥글 아래는 항목이 아니다 — 먼저 잘라내지 않으면 음수 콘텐츠 Y 가
     0번 항목으로 읽혀, 머리글을 눌렀을 때 첫 항목이 선택된다. }
@@ -2739,12 +2742,12 @@ begin
   Result := -1;
 end;
 
-function TListBox.ArrowKeysMoveSelection: Boolean;
+function TCustomListBox.ArrowKeysMoveSelection: Boolean;
 begin
   Result := True;
 end;
 
-procedure TListBox.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TCustomListBox.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -2838,7 +2841,7 @@ begin
   end;
 end;
 
-procedure TListBox.DblClick;
+procedure TCustomListBox.DblClick;
 begin
   inherited;
 
@@ -2849,7 +2852,7 @@ begin
   end;
 end;
 
-procedure TListBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomListBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -3007,7 +3010,7 @@ begin
   end;
 end;
 
-procedure TListBox.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCustomListBox.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -3088,7 +3091,7 @@ begin
   end;
 end;
 
-procedure TListBox.CancelPointerTracking;
+procedure TCustomListBox.CancelPointerTracking;
 begin
   inherited;
 
@@ -3100,7 +3103,7 @@ begin
   end;
 end;
 
-procedure TListBox.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomListBox.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if FIsDragging and (FDragIndex >= 0) and (FDropIndex >= 0) and (FDragIndex <> FDropIndex) then
   begin
@@ -3132,7 +3135,7 @@ begin
   inherited;
 end;
 
-procedure TListBox.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCustomListBox.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 콘텐츠 크기 갱신 — 베이스가 뷰포트/PPI 동기화 }
   SetContentSize(ClientWidth, GetContentHeight);
@@ -3623,18 +3626,18 @@ begin
   PaintScrollBars(D2D);
 end;
 
-procedure TListBox.DrawOverlay;
+procedure TCustomListBox.DrawOverlay;
 begin
 end;
 
-procedure TListBox.Resize;
+procedure TCustomListBox.Resize;
 begin
   inherited;
 
   UpdateContentSize;
 end;
 
-function TListBox.EnsureItemTops: Boolean;
+function TCustomListBox.EnsureItemTops: Boolean;
 begin
   { 주의: 가상 모드에서도 누적 높이를 든다. 들지 않으면 그리기·마우스 이동·내용 높이가 매번 0번부터 전 항목을
     이벤트로 물어, 항목이 많을수록 마우스를 움직이는 것만으로 멈춘다. 가상 항목의 높이가 달라지면(설명·구분선)
@@ -3666,7 +3669,7 @@ begin
   Result := True;
 end;
 
-function TListBox.ItemIndexAtContentY(AContentY: Integer): Integer;
+function TCustomListBox.ItemIndexAtContentY(AContentY: Integer): Integer;
 begin
   var LCount := Length(FItemTops) - 1;
   if (AContentY < 0) or (LCount <= 0) or (AContentY >= FItemTops[LCount]) then
@@ -3693,7 +3696,7 @@ begin
   Result := LLo;
 end;
 
-procedure TListBox.SyncContentSize;
+procedure TCustomListBox.SyncContentSize;
 begin
   if csDestroying in ComponentState then
   begin
@@ -3709,7 +3712,7 @@ begin
   SetContentSize(LWidth, GetContentHeight);
 end;
 
-procedure TListBox.UpdateContentSize;
+procedure TCustomListBox.UpdateContentSize;
 begin
   if csDestroying in ComponentState then
   begin
@@ -3732,12 +3735,12 @@ begin
   SetContentSize(LWidth, GetContentHeight);
 end;
 
-procedure TListBox.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TCustomListBox.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   AMsg.Result := DLGC_WANTARROWS or DLGC_WANTCHARS or DLGC_WANTALLKEYS;
 end;
 
-function TListBox.ItemClientRect(AIndex: Integer): TRect;
+function TCustomListBox.ItemClientRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   if (AIndex < 0) or (AIndex >= ItemCount) then
@@ -3761,7 +3764,7 @@ begin
   Result := Rect(0, LTop, ClientWidth, LTop + ItemHeightAt(AIndex));
 end;
 
-procedure TListBox.SelectByKey(AIndex: Integer);
+procedure TCustomListBox.SelectByKey(AIndex: Integer);
 begin
   FSelectedIndex := AIndex;
   EnsureItemVisible(FSelectedIndex);
@@ -3770,7 +3773,7 @@ begin
   DoSelect(FSelectedIndex);
 end;
 
-procedure TListBox.SelectItemByUIA(AIndex: Integer);
+procedure TCustomListBox.SelectItemByUIA(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= ItemCount) then
   begin
@@ -3791,12 +3794,12 @@ begin
   DoSelect(FSelectedIndex);
 end;
 
-function TListBox.UIARole: TUIARole;
+function TCustomListBox.UIARole: TUIARole;
 begin
   Result := urList;
 end;
 
-function TListBox.AgentOptions: TArray<string>;
+function TCustomListBox.AgentOptions: TArray<string>;
 begin
   Result := nil;
 
@@ -3814,7 +3817,7 @@ begin
   end;
 end;
 
-function TListBox.UIAName: string;
+function TCustomListBox.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -3823,47 +3826,47 @@ begin
   end;
 end;
 
-function TListBox.UIAValue: string;
+function TCustomListBox.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TListBox.UIAPatterns: TUIAPatterns;
+function TCustomListBox.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
 
-function TListBox.UIAEnabled: Boolean;
+function TCustomListBox.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TListBox.UIAInvoke;
+procedure TCustomListBox.UIAInvoke;
 begin
   // 리스트 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TListBox.UIAToggleState: TUIAToggle;
+function TCustomListBox.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TListBox.UIAToggle;
+procedure TCustomListBox.UIAToggle;
 begin
   // no-op.
 end;
 
-function TListBox.UIAReadOnly: Boolean;
+function TCustomListBox.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TListBox.UIASetValue(const AValue: string);
+procedure TCustomListBox.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TListBox.UIASelectedElements: TUIAElements;
+function TCustomListBox.UIASelectedElements: TUIAElements;
 begin
   { 주의: UIAElements 는 뷰포트에 걸치는 항목만 담는다(관례). 선택 항목이 스크롤 밖이면
     GetSelection 이 "선택 없음"으로 읽히므로, 여기서는 화면 여부와 무관하게 낸다.
@@ -3906,7 +3909,7 @@ begin
   Result[0].Level := -1;
 end;
 
-function TListBox.UIAElements: TUIAElements;
+function TCustomListBox.UIAElements: TUIAElements;
 var
   LList: TList<TUIAElement>;
 begin
@@ -3978,56 +3981,56 @@ begin
   end;
 end;
 
-procedure TListBox.UIAElementInvoke(const AId: Integer);
+procedure TCustomListBox.UIAElementInvoke(const AId: Integer);
 begin
   // 항목 활성화 = 선택 경로(리스트박스는 선택이 곧 활성화).
   SelectItemByUIA(AId);
 end;
 
-procedure TListBox.UIAElementSelect(const AId: Integer);
+procedure TCustomListBox.UIAElementSelect(const AId: Integer);
 begin
   SelectItemByUIA(AId);
 end;
 
-procedure TListBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomListBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 리스트 항목은 확장/축소 개념 없음(no-op).
 end;
 
-function TListBox.UIASelected: Boolean;
+function TCustomListBox.UIASelected: Boolean;
 begin
   // 리스트 루트는 선택 항목형 컨트롤 아님(Selection 컨테이너).
   Result := False;
 end;
 
-procedure TListBox.UIASelectSelf;
+procedure TCustomListBox.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TListBox.UIAElementToggle(const AId: Integer);
+procedure TCustomListBox.UIAElementToggle(const AId: Integer);
 begin
   // 리스트 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TListBox.UIARange: TUIARange;
+function TCustomListBox.UIARange: TUIARange;
 begin
   // 리스트박스는 RangeValue 패턴 미지원(Selection 패턴 사용) — 기본값(전부 0) 반환.
   Result := Default(TUIARange);
 end;
 
-procedure TListBox.UIARangeSetValue(const AValue: Double);
+procedure TCustomListBox.UIARangeSetValue(const AValue: Double);
 begin
   // 리스트박스는 RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TListBox.UIAExpanded: Boolean;
+function TCustomListBox.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TListBox.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomListBox.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -4035,49 +4038,49 @@ end;
 {$ENDREGION}
 
 {$REGION 'TListBox (IEditTarget)'}
-function TListBox.CanCut: Boolean;
+function TCustomListBox.CanCut: Boolean;
 begin
   Result := False;
 end;
 
-function TListBox.CanCopy: Boolean;
+function TCustomListBox.CanCopy: Boolean;
 begin
   Result := False;
 end;
 
-function TListBox.CanPaste: Boolean;
+function TCustomListBox.CanPaste: Boolean;
 begin
   Result := False;
 end;
 
-function TListBox.CanDelete: Boolean;
+function TCustomListBox.CanDelete: Boolean;
 begin
   Result := SelectedCount > 0;
 end;
 
-function TListBox.CanSelectAll: Boolean;
+function TCustomListBox.CanSelectAll: Boolean;
 begin
   Result := MultiSelect and (Count > 0);
 end;
 
-procedure TListBox.EditCut;
+procedure TCustomListBox.EditCut;
 begin
 end;
 
-procedure TListBox.EditCopy;
+procedure TCustomListBox.EditCopy;
 begin
 end;
 
-procedure TListBox.EditPaste;
+procedure TCustomListBox.EditPaste;
 begin
 end;
 
-procedure TListBox.EditDelete;
+procedure TCustomListBox.EditDelete;
 begin
   DeleteSelected;
 end;
 
-procedure TListBox.EditSelectAll;
+procedure TCustomListBox.EditSelectAll;
 begin
   SelectAll;
 end;

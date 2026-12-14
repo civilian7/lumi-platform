@@ -1,0 +1,16 @@
+package axpkg;
+
+{ The Web Browser control's imported unit (SHDocVw_TLB) as a package: its Register puts TWebBrowser on the ActiveX page
+  when the IDE installs the package. }
+{$I package.inc}
+
+requires
+  rtl,
+  rtlwin,
+  vcl,
+  vclx;
+
+contains
+  SHDocVw_TLB;
+
+end.

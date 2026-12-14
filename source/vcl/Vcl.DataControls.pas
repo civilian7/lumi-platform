@@ -95,7 +95,7 @@ type
   ///   읽고 쓰며, 편집하면 데이터셋이 <c>Edit</c> 상태로 들어갑니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDbCheckBox = class(TCheckBox)
+  TDbCheckBox = class(TCustomCheckBox)
   strict private
     FLink: TDbFieldLink;
     FValueChecked: string;
@@ -268,7 +268,7 @@ type
   ///   일관성을 깬다</b>.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TDbText = class(TLabel)
+  TDbText = class(TCustomLabel)
   strict private
     FLink: TDbFieldLink;
     procedure DataChange(ASender: TObject);
@@ -362,7 +362,7 @@ type
   ///   읽고 쓰며, 편집하면 데이터셋이 <c>Edit</c> 상태로 들어갑니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDbMemo = class(TMemo)
+  TDbMemo = class(TCustomMemo)
   strict private
     FLink: TDbFieldLink;
     FReverting: Boolean;   // 편집 불가라 화면을 필드 값으로 되돌리는 중(되돌리기가 다시 변경 통지를 낸다)
@@ -414,7 +414,7 @@ type
   ///   읽고 쓰며, 편집하면 데이터셋이 <c>Edit</c> 상태로 들어갑니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDbComboBox = class(TComboBox)
+  TDbComboBox = class(TCustomComboBox)
   strict private
     FLink: TDbFieldLink;
     FReverting: Boolean;   // 편집 불가라 화면을 필드 값으로 되돌리는 중(되돌리기가 다시 변경 통지를 낸다)
@@ -516,7 +516,7 @@ type
   ///   읽고 쓰며, 편집하면 데이터셋이 <c>Edit</c> 상태로 들어갑니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDbListBox = class(TListBox)
+  TDbListBox = class(TCustomListBox)
   strict private
     FLink: TDbFieldLink;
     FReverting: Boolean;   // 편집 불가라 화면을 필드 값으로 되돌리는 중(되돌리기가 다시 변경 통지를 낸다)

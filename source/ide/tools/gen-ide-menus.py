@@ -134,7 +134,7 @@ view|보기(&V)|&View|
   view.objectInspector|객체 인스펙터(&O)|&Object Inspector|F11
   view.structure|구조(&S)|&Structure|Shift+Alt+F11
   view.toolPalette|도구 팔레트(&T)|&Tool Palette|Ctrl+Alt+P
-  view.componentList|컴포넌트 목록(&N)...|Compo&nent List...|
+  view.componentList|컴포넌트 목록(&N)...|Compo&nent List...||design
   view.messages|메시지(&M)|&Messages|
   -
   view.codeWindows|코드 창(&C)|&Code Windows|
@@ -325,6 +325,13 @@ tools|도구(&T)|&Tools|
   tools.repository|저장소(&Y)...|Repositor&y...|
   tools.templateLibraries|템플릿 라이브러리(&T)...|&Template Libraries...|
   -
+  tools.apiClient|API 클라이언트(&I)|AP&I Client|
+    tools.apiClient.show|열기(&S)|&Show|
+    -
+    tools.apiClient.new|새 컬렉션(&N)|&New Collection|
+    tools.apiClient.open|컬렉션 열기(&O)...|&Open Collection...|
+    tools.apiClient.importCurl|클립보드의 curl 가져오기(&C)|Import &curl from Clipboard|
+  -
   tools.settings|설정 옮기기(&S)|&Settings Transfer|
     tools.importDelphiSettings|델파이 설정 가져오기(&D)...|Import &Delphi Settings...|
     -
@@ -408,6 +415,75 @@ desktop|view.desktops.default:layout|view.desktops.debug:bug|view.desktops.save:
 align|designer.align.lefts:align-left|designer.align.centers:align-center-h|designer.align.rights:align-right|-|designer.align.tops:align-top|designer.align.middles:align-center-v|designer.align.bottoms:align-bottom|-|designer.align.centerAcross:center-horizontal|designer.align.centerDown:center-vertical|-|designer.align.spaceAcross:align-distribute|designer.align.spaceDown:align-distribute
 """
 
+# the icons beside the menu items (a name of Vcl.Svg's registry; main() checks each): the tool bars' own buttons keep theirs
+MENU_ICONS = {
+    'file.new.vclApp': 'layout', 'file.new.consoleApp': 'terminal', 'file.new.package': 'plugin', 'file.new.unit': 'file-new',
+    'file.new.form': 'file-template', 'file.new.frame': 'rect', 'file.new.dataModule': 'database', 'file.new.other': 'file-new',
+    'file.new.customize': 'settings', 'file.openFromVersionControl': 'commit', 'file.openFavorite.properties': 'settings',
+    'file.save': 'file-save', 'file.saveAs': 'file-saveas', 'file.saveProjectAs': 'file-saveas', 'file.saveAll': 'save-all',
+    'file.close': 'close', 'file.closeAll': 'close-all', 'file.compare': 'diff', 'file.compareWith': 'diff',
+    'file.print': 'printer', 'file.exit': 'window-close',
+    'edit.undo': 'edit-undo', 'edit.redo': 'edit-redo', 'edit.cut': 'edit-cut', 'edit.copy': 'edit-copy',
+    'edit.paste': 'edit-paste', 'edit.delete': 'trash', 'edit.selectAll': 'select-all', 'edit.formatSource': 'format',
+    'edit.xmlDoc': 'comment', 'editor.alignLines': 'align-justify', 'editor.sortLines': 'sort', 'editor.joinLines': 'link',
+    'editor.copyAsHtml': 'code', 'editor.insertGuid': 'key', 'editor.pasteAsStrings': 'quote', 'editor.copyStringsText': 'quote',
+    'edit.alignToGrid': 'grid', 'edit.bringToFront': 'arrow-up', 'edit.sendToBack': 'arrow-down', 'edit.align': 'align-left',
+    'edit.size': 'same-width', 'edit.scale': 'zoom-actual', 'edit.tabOrder': 'tab-next', 'edit.creationOrder': 'list-ordered',
+    'form.check': 'check', 'edit.lockControls': 'lock',
+    'search.find': 'search', 'search.again': 'refresh', 'search.incremental': 'search', 'search.replace': 'replace',
+    'search.findInFiles': 'file-search', 'search.findInForms': 'file-search', 'search.replaceInForms': 'replace-all',
+    'search.structuralSearch': 'filter', 'search.structuralReplace': 'replace-all', 'search.goToLine': 'goto-line',
+    'search.goToDefinition': 'link', 'search.goToImplementation': 'code', 'messages.next': 'chevron-down',
+    'messages.previous': 'chevron-up', 'search.findError': 'msg-error', 'editor.nextChange': 'arrow-down',
+    'editor.previousChange': 'arrow-up', 'editor.goToUses': 'list-bullet', 'editor.goToVar': 'field-label',
+    'search.findClass': 'search', 'search.findSymbol': 'search', 'search.browseSymbol': 'book',
+    'search.findOriginalSymbol': 'link', 'search.findReferences': 'link', 'search.findLocalReferences': 'link',
+    'search.callHierarchy': 'sequence', 'search.typeHierarchy': 'tree',
+    'view.projects': 'folder', 'view.objectInspector': 'view', 'view.structure': 'tree', 'view.toolPalette': 'sidebar',
+    'view.componentList': 'list-bullet', 'view.messages': 'message', 'view.classExplorer': 'procedure',
+    'view.fileExplorer': 'folder-open', 'view.modelView': 'erd', 'view.unitDependencies': 'flowchart',
+    'view.codeMetrics': 'chart', 'view.toDoList': 'check-outline', 'view.bookmarks': 'bookmark', 'view.findResults': 'search',
+    'view.dataExplorer': 'database', 'view.testExplorer': 'check', 'view.macroLibrary': 'record', 'view.gitHistory': 'history',
+    'view.assistant': 'sparkles', 'view.debug.breakpoints': 'record', 'view.debug.callStack': 'sequence',
+    'view.debug.watches': 'eye', 'view.debug.localVariables': 'field-label', 'view.debug.threads': 'users',
+    'view.debug.modules': 'plugin', 'view.debug.eventLog': 'history', 'view.debug.programLog': 'terminal',
+    'view.debug.memoryLeaks': 'alert', 'view.debug.cpu': 'chart-outline', 'view.debug.diagnosticTools': 'chart',
+    'view.debug.heapSnapshots': 'database', 'view.zoomIn': 'zoom-in', 'view.zoomOut': 'zoom-out', 'view.zoomReset': 'zoom-actual',
+    'view.zoomFit': 'expand', 'view.toolbars.customize': 'settings', 'view.zenMode': 'expand', 'view.desktops.inspector': 'layout',
+    'view.desktops.delete': 'trash', 'view.desktops.startup': 'home', 'view.desktops.setDebug': 'bug', 'view.welcomePage': 'home',
+    'refactor.rename': 'pen', 'refactor.renameUnit': 'pen', 'refactor.move': 'next', 'refactor.declareVariable': 'add',
+    'refactor.declareField': 'add', 'refactor.introduceVariable': 'field-label', 'refactor.introduceField': 'field-label',
+    'refactor.inlineVariable': 'collapse', 'refactor.extractMethod': 'function', 'refactor.extractConstant': 'lock-outline',
+    'refactor.extractResourceString': 'quote', 'editor.extractAllStrings': 'quote', 'refactor.changeParams': 'settings',
+    'refactor.constParameters': 'lock-outline', 'refactor.encapsulateField': 'shield', 'refactor.safeDelete': 'trash',
+    'refactor.convertToFormat': 'format', 'refactor.completeCase': 'check', 'refactor.removeWith': 'eraser',
+    'refactor.syncEdit': 'link', 'refactor.pullMembersUp': 'arrow-double-up', 'refactor.pushMembersDown': 'arrow-double-down',
+    'refactor.extractSuperclass': 'arrow-up', 'refactor.extractInterface': 'plugin', 'refactor.cleanUses': 'eraser',
+    'refactor.findUnit': 'file-search', 'refactor.useUnit': 'add',
+    'project.viewSource': 'code', 'project.addNewProject': 'folder-new', 'project.group.add': 'add', 'project.group.open': 'folder-open',
+    'project.group.activate': 'check', 'project.dependencies': 'flowchart', 'project.compileAll': 'play-all',
+    'project.buildAll': 'play-all', 'project.compile': 'play', 'project.build': 'play', 'project.syntaxCheck': 'check',
+    'project.clean': 'eraser', 'project.information': 'info', 'project.peInfo': 'info', 'project.formatSources': 'format',
+    'project.checkSpelling': 'check', 'project.clearUnitCache': 'trash', 'project.archive': 'export',
+    'project.resources': 'image', 'project.languages.add': 'add', 'project.languages.remove': 'trash',
+    'project.languages.update': 'update', 'project.deployment': 'export', 'project.addToRepository': 'add',
+    'project.options': 'settings',
+    'run.runTests': 'check', 'run.debugTests': 'bug', 'run.profile': 'chart', 'run.attach': 'link', 'run.detach': 'close',
+    'run.traceToNextLine': 'arrow-down', 'run.toCursor': 'cursor', 'run.untilReturn': 'arrow-up',
+    'run.showExecutionPoint': 'crosshair', 'run.inspect': 'search', 'run.evaluate': 'function', 'run.addWatch': 'eye',
+    'run.addBreakpoint.source': 'record', 'run.addBreakpoint.address': 'record', 'run.addBreakpoint.data': 'record',
+    'run.addBreakpoint.module': 'record', 'run.toggleBreakpoint': 'record',
+    'component.new': 'add', 'component.install': 'plugin', 'component.import': 'file-open', 'component.createTemplate': 'file-template',
+    'component.installPackages': 'plugin', 'component.packageEditor': 'plugin',
+    'tools.options': 'settings', 'tools.packageManager': 'plugin', 'tools.repository': 'database', 'tools.templateLibraries': 'file-template',
+    'tools.importDelphiSettings': 'file-open', 'options.export': 'export', 'options.import': 'file-open',
+    'tools.configureTools': 'settings', 'tools.apiClient.show': 'globe', 'tools.apiClient.new': 'file-new', 'tools.apiClient.open': 'file-open', 'tools.apiClient.importCurl': 'terminal', 'tools.restartElevated': 'shield',
+    'view.newEditWindow': 'file-new', 'window.next': 'tab-next', 'window.list': 'list-bullet', 'window.saveFileSet': 'file-save',
+    'window.openFileSet': 'folder-open',
+    'help.contents': 'help', 'help.gettingStarted': 'book', 'help.whatsNew': 'sparkles', 'help.bugReport': 'bug',
+    'help.checkUpdates': 'update', 'help.about': 'about',
+}
+
 # the unit around the tables, as it is
 HEADER = r"""unit IdeMenus;
 
@@ -443,6 +519,11 @@ TYPES = r"""type
 
   TToolEntry = record
     Bar, Id, Icon: string;
+  end;
+
+  { a menu item's icon: the commands the tool bars do not hold }
+  TMenuIcon = record
+    Id, Icon: string;
   end;
 
 const
@@ -541,6 +622,9 @@ begin
   for var Tool in ToolEntries do
     if Tool.Id = AId then
       Exit(Tool.Icon);
+  for var Menu in MenuIcons do
+    if Menu.Id = AId then
+      Exit(Menu.Icon);
 end;
 
 procedure BuildIdeMenu(AMenu: TMenuBar);
@@ -774,6 +858,16 @@ def main():
     out.append(f'  ToolEntries: array[0..{len(tools) - 1}] of TToolEntry = (')
     out.append(',\n'.join(f"    (Bar: {pascal_string(bar)}; Id: {pascal_string(command_id)}; Icon: {pascal_string(icon)})"
                           for bar, command_id, icon in tools) + ');')
+    svg = (here.parent / 'vcl' / 'Vcl.Svg.pas').read_text(encoding='utf-8-sig')
+    known = set(re.findall(r"TSvgIconRegistry\.Add\('([a-z0-9-]+)'", svg))
+    tooled = {c for _b, c, _i in tools}
+    for command_id, icon in MENU_ICONS.items():
+        assert command_id in commands, f'MENU_ICONS {command_id}: not a menu command'
+        assert icon in known, f'MENU_ICONS {command_id}: no icon {icon}'
+    menu_icons = [(c, i) for c, i in MENU_ICONS.items() if c not in tooled]
+    out.append('')
+    out.append(f'  MenuIcons: array[0..{len(menu_icons) - 1}] of TMenuIcon = (')
+    out.append(',\n'.join(f"    (Id: {pascal_string(c)}; Icon: {pascal_string(i)})" for c, i in menu_icons) + ');')
     out.append(CODE + 'const')
     out.append(f'  IdeMenuItems: array[0..{len(names) - 1}] of TResStringItem = (')
     out.append(',\n'.join(f"    (Res: @{n}; Name: '{n}')" for n in names) + ');')

@@ -18,6 +18,7 @@ type
   TIdeOptions = record
     GridSize: Integer;
     ShowGrid: Boolean;
+    ShowDesignNavigator: Boolean;
     SnapLines: Boolean;
     { the Compiling window closes by itself when the build succeeded (Delphi's option) }
     CloseOnSuccess: Boolean;
@@ -179,6 +180,7 @@ begin
   Result := Default(TIdeOptions);
   Result.GridSize := 4;
   Result.ShowGrid := True;
+  Result.ShowDesignNavigator := True;
   Result.SnapLines := True;
   Result.ShowNonVisual := True;
   Result.LinkMode := 1;
@@ -241,7 +243,8 @@ end;
 
 function TIdeOptions.ToJson: string;
 begin
-  var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
+  var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'showDesignNavigator', ShowDesignNavigator,
+    'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'linkMode', LinkMode, 'designTabFirst', DesignTabFirst, 'designStyleSheet', DesignStyleSheet, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'toolCaptions', ToolCaptions, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
     'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'spelling', Spelling, 'spellLanguages', SpellLanguages, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'structPatterns', StructPatterns, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'debugChildren', DebugChildren, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop, 'debugDesktop', DebugDesktop,
@@ -279,6 +282,8 @@ begin
       Result.GridSize := EnsureRange(Doc.I['gridSize'], 2, 32);
     if Doc.Contains('showGrid') then
       Result.ShowGrid := Doc.B['showGrid'];
+    if Doc.Contains('showDesignNavigator') then
+      Result.ShowDesignNavigator := Doc.B['showDesignNavigator'];
     if Doc.Contains('snapLines') then
       Result.SnapLines := Doc.B['snapLines'];
     if Doc.Contains('closeOnSuccess') then

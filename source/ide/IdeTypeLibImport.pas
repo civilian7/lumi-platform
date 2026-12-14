@@ -5,8 +5,10 @@
 ///   dialog's list.
 /// </summary>
 /// <remarks>
-///   No ActiveX control wrappers (Delphi's TOleControl): the platform's controls are windowless, a control of another
-///   process's window cannot be one of them. A class's interfaces are reached through CoX.Create.
+///   An ActiveX control (a class flagged control) also gets a class of Vcl.OleControl's TOleControl (TX): its default
+///   interface as DefaultInterface and the events of its default source interface as On... properties. The
+///   control's window is a child window the host puts over the control's place (see Vcl.OleControl). A class's
+///   interfaces are also reached through CoX.Create.
 ///   A type of another library: an interface as IUnknown or IDispatch (an inherited one's methods written into the
 ///   interface, so its table stays right), an enumeration as TOleEnum.
 /// </remarks>
@@ -176,6 +178,9 @@ type
     FLateAliases: TStringBuilder;
     FCoClasses: TStringBuilder;
     FCoBodies: TStringBuilder;
+    FControls: TStringBuilder;   // the control classes (a class of TOleControl each), after the creators
+    FControlBodies: TStringBuilder;
+    FControlNames: TArray<string>;
     FEmitted: TDictionary<string, Boolean>;
     FVisiting: TDictionary<string, Boolean>;
     FAutomatable: TDictionary<string, Boolean>;
@@ -203,6 +208,8 @@ type
     procedure AddInterface(const AInfo: ITypeInfo; const AName: string);
     procedure AddDispInterface(const AInfo: ITypeInfo; const AName: string);
     procedure AddCoClass(const AInfo: ITypeInfo);
+    { an ActiveX control's class: TOleControl's, its default interface and its events typed }
+    procedure AddControl(const AInfo: ITypeInfo; const AName, ADefault: string; AIsDispatch: Boolean);
     procedure WriteMethods(const AInfo: ITypeInfo; ASafecall: Boolean; AOut: TStringBuilder; AMembers: TStrings);
     function ParamsText(const AInfo: ITypeInfo; const AFunc: FUNCDESC; const ANames: TArray<string>;
       ASafecall, ADispatch: Boolean; AMembers: TStrings; out AResult: string; out AIndexParams: string): string;
@@ -264,6 +271,8 @@ begin
   FRecords := TStringBuilder.Create;
   FInterfaces := TStringBuilder.Create;
   FLateAliases := TStringBuilder.Create;
+  FControls := TStringBuilder.Create;
+  FControlBodies := TStringBuilder.Create;
   FCoClasses := TStringBuilder.Create;
   FCoBodies := TStringBuilder.Create;
 end;
@@ -285,6 +294,8 @@ begin
   FInterfaces.Free;
   FLateAliases.Free;
   FCoClasses.Free;
+  FControls.Free;
+  FControlBodies.Free;
   FCoBodies.Free;
   inherited;
 end;
@@ -1038,6 +1049,176 @@ begin
   FCoBodies.AppendLine('  Result := ' + Format(Cast, ['CreateRemoteComObject(AMachineName, CLASS_' + Name + ')']) + ';');
   FCoBodies.AppendLine('end;');
   FCoBodies.AppendLine;
+  if FlagsOf(AInfo) and TYPEFLAG_FCONTROL <> 0 then
+    AddControl(AInfo, Name, Default_, IsDispatch);
+end;
+
+procedure TImporter.AddControl(const AInfo: ITypeInfo; const AName, ADefault: string; AIsDispatch: Boolean);
+type
+  TEventArg = record
+    Name: string;
+    TypeName: string;
+    IsVar: Boolean;
+  end;
+begin
+  var Class_ := 'T' + AName;
+  { the default source interface: the events }
+  var Source: ITypeInfo := nil;
+  var Attr: PTYPEATTR := nil;
+  if Succeeded(AInfo.GetTypeAttr(@Attr)) and (Attr <> nil) then
+  begin
+    var Count := Attr^.cImplTypes;
+    AInfo.ReleaseTypeAttr(Attr^);
+    for var Index := 0 to Count - 1 do
+    begin
+      var Flags: IMPLTYPEFLAGS := 0;
+      var Href: Cardinal := 0;
+      var Ref: ITypeInfo := nil;
+      if Succeeded(AInfo.GetImplTypeFlags(Index, Flags)) and (Flags and IMPLTYPEFLAG_FSOURCE <> 0) and
+        Succeeded(AInfo.GetRefTypeOfImplType(Index, Href)) and Succeeded(AInfo.GetRefTypeInfo(Href, Ref)) then
+        if (Source = nil) or (Flags and IMPLTYPEFLAG_FDEFAULT <> 0) then
+          Source := Ref;
+    end;
+  end;
+
+  var Types := TStringBuilder.Create;
+  var Fields := TStringBuilder.Create;
+  var Properties := TStringBuilder.Create;
+  var Cases := TStringBuilder.Create;
+  try
+    if Source <> nil then
+    begin
+      var Members := TStringList.Create;
+      try
+        var SourceAttr: PTYPEATTR := nil;
+        if Succeeded(Source.GetTypeAttr(@SourceAttr)) and (SourceAttr <> nil) then
+        begin
+          var Funcs := SourceAttr^.cFuncs;
+          Source.ReleaseTypeAttr(SourceAttr^);
+          for var Index := 0 to Funcs - 1 do
+          begin
+            var Func: PFUNCDESC := nil;
+            if Failed(Source.GetFuncDesc(Index, @Func)) or (Func = nil) then
+              Continue;
+            try
+              if Func^.invkind <> INVOKE_FUNC then
+                Continue;
+              var Names: TArray<string>;
+              SetLength(Names, Func^.cParams + 1);
+              var Raw: array of BSTR;
+              SetLength(Raw, Func^.cParams + 1);
+              var Got: Cardinal := 0;
+              Source.GetNames(Func^.memid, @Raw[0], Length(Raw), Got);
+              for var At := 0 to Integer(Got) - 1 do
+                Names[At] := TakeBStr(Raw[At]);
+              if Names[0] = '' then
+                Continue;
+              var EventName := SafeName(Names[0]);
+              var ResultType, IndexParams: string;
+              var Params := ParamsText(Source, Func^, Names, False, True, Members, ResultType, IndexParams);
+              { the arguments: [var] Name: Type }
+              var Args: TArray<TEventArg> := nil;
+              if Params <> '' then
+                for var Part in Copy(Params, 2, Length(Params) - 2).Split([';']) do
+                begin
+                  var Text := Part.Trim;
+                  var Arg := Default(TEventArg);
+                  if Text.StartsWith('var ') then
+                  begin
+                    Arg.IsVar := True;
+                    Text := Copy(Text, 5, MaxInt);
+                  end
+                  else if Text.StartsWith('const ') then
+                    Text := Copy(Text, 7, MaxInt);
+                  var Colon := Text.IndexOf(':');
+                  Arg.Name := Text.Substring(0, Colon).Trim;
+                  Arg.TypeName := Text.Substring(Colon + 1).Trim;
+                  Args := Args + [Arg];
+                end;
+              var EventType := Class_ + EventName + 'Event';
+              Types.AppendLine('  ' + EventType + ' = procedure(ASender: TObject' +
+                (if Params = '' then '' else '; ' + Copy(Params, 2, Length(Params) - 2)) + ') of object;');
+              Fields.AppendLine('    FOn' + EventName + ': ' + EventType + ';');
+              Properties.AppendLine('    property On' + EventName + ': ' + EventType + ' read FOn' + EventName +
+                ' write FOn' + EventName + ';');
+              { the call: the arguments in the event's order, from the variants }
+              Cases.AppendLine('    ' + IntToStr(Func^.memid) + ':');
+              Cases.AppendLine('      if Assigned(FOn' + EventName + ') then');
+              Cases.AppendLine('      begin');
+              for var At := 0 to High(Args) do
+                Cases.AppendLine('        var A' + IntToStr(At) + ': ' + Args[At].TypeName + ' := AArguments[' + IntToStr(At) + '];');
+              var Call := 'FOn' + EventName + '(Self';
+              for var At := 0 to High(Args) do
+                Call := Call + ', A' + IntToStr(At);
+              Cases.AppendLine('        ' + Call + ');');
+              for var At := 0 to High(Args) do
+                if Args[At].IsVar then
+                  Cases.AppendLine('        OleSetByRef(AArguments[' + IntToStr(At) + '], A' + IntToStr(At) + ');');
+              Cases.AppendLine('      end;');
+            finally
+              Source.ReleaseFuncDesc(Func^);
+            end;
+          end;
+        end;
+      finally
+        Members.Free;
+      end;
+    end;
+
+    var Id := '''' + GuidText(GuidOf(AInfo)) + '''';
+    var Interface_ := ADefault;
+    FControls.Append(Types.ToString);
+    if Types.Length > 0 then
+      FControls.AppendLine;
+    FControls.AppendLine('  { ' + AName + ', an ActiveX control: its default interface (DefaultInterface), its events }');
+    FControls.AppendLine('  ' + Class_ + ' = class(TOleControl)');
+    FControls.AppendLine('  private');
+    FControls.Append(Fields.ToString);
+    FControls.AppendLine('    function GetDefaultInterface: ' + Interface_ + ';');
+    FControls.AppendLine('  protected');
+    if Cases.Length > 0 then
+      FControls.AppendLine('    procedure DoEvent(ADispId: Integer; const AArguments: TArray<OleVariant>; var AResult: OleVariant); override;');
+    FControls.AppendLine('  public');
+    FControls.AppendLine('    constructor Create(AOwner: TComponent); override;');
+    FControls.AppendLine('    property DefaultInterface: ' + Interface_ + ' read GetDefaultInterface;');
+    if Properties.Length > 0 then
+    begin
+      FControls.AppendLine('  published');
+      FControls.Append(Properties.ToString);
+    end;
+    FControls.AppendLine('  end;');
+    FControls.AppendLine;
+
+    FControlBodies.AppendLine('constructor ' + Class_ + '.Create(AOwner: TComponent);');
+    FControlBodies.AppendLine('begin');
+    FControlBodies.AppendLine('  inherited Create(AOwner);');
+    FControlBodies.AppendLine('  ClassId := ' + GuidText(GuidOf(AInfo)).QuotedString + ';');
+    FControlBodies.AppendLine('end;');
+    FControlBodies.AppendLine;
+    FControlBodies.AppendLine('function ' + Class_ + '.GetDefaultInterface: ' + Interface_ + ';');
+    FControlBodies.AppendLine('begin');
+    FControlBodies.AppendLine('  Result := ' + (if AIsDispatch then Interface_ + '(Dispatch)' else 'Unknown as ' + Interface_) + ';');
+    FControlBodies.AppendLine('end;');
+    FControlBodies.AppendLine;
+    if Cases.Length > 0 then
+    begin
+      FControlBodies.AppendLine('procedure ' + Class_ + '.DoEvent(ADispId: Integer; const AArguments: TArray<OleVariant>; var AResult: OleVariant);');
+      FControlBodies.AppendLine('begin');
+      FControlBodies.AppendLine('  inherited DoEvent(ADispId, AArguments, AResult);');
+      FControlBodies.AppendLine('  case ADispId of');
+      FControlBodies.Append(Cases.ToString);
+      FControlBodies.AppendLine('  end;');
+      FControlBodies.AppendLine('end;');
+      FControlBodies.AppendLine;
+    end;
+    FControlNames := FControlNames + [Class_];
+    Id := '';
+  finally
+    Types.Free;
+    Fields.Free;
+    Properties.Free;
+    Cases.Free;
+  end;
 end;
 
 procedure TImporter.EmitBefore(const AInfo: ITypeInfo; const ADesc: TYPEDESC);
@@ -1154,7 +1335,7 @@ begin
     Text.AppendLine;
     Text.AppendLine('{ The type library ' + FLibName + ' ' + IntToStr(FMajor) + '.' + IntToStr(FMinor) + ' (' +
       ExtractFileName(FPath) + '), imported by Component > Import Component: its interfaces, dispinterfaces,');
-    Text.AppendLine('  enumerations, records and the creators of its classes (CoX.Create). Import it again rather than');
+    Text.AppendLine('  enumerations, records, the creators of its classes (CoX.Create) and the classes of its controls. Import it again rather than');
     Text.AppendLine('  changing it. }');
     Text.AppendLine;
     Text.AppendLine('interface');
@@ -1163,6 +1344,11 @@ begin
     Text.AppendLine('uses');
     Text.AppendLine('  Winapi.Windows,');
     Text.AppendLine('  Winapi.ActiveX,');
+    if FControlNames <> nil then
+    begin
+      Text.AppendLine('  System.Classes,');
+      Text.AppendLine('  Vcl.OleControl,');
+    end;
     Text.AppendLine('  System.Win.ComObj;');
     Text.AppendLine('{$ENDREGION}');
     Text.AppendLine;
@@ -1180,7 +1366,7 @@ begin
       Text.AppendLine;
     end;
     if FForwards.Length + FIntfAliases.Length + FEnums.Length + FRecords.Length + FInterfaces.Length +
-      FLateAliases.Length + FCoClasses.Length > 0 then
+      FLateAliases.Length + FCoClasses.Length + FControls.Length > 0 then
       Text.AppendLine('type');
     if FForwards.Length > 0 then
     begin
@@ -1205,9 +1391,28 @@ begin
       Text.AppendLine;
     end;
     Text.Append(FCoClasses.ToString);
+    Text.Append(FControls.ToString);
+    if FControlNames <> nil then
+    begin
+      Text.AppendLine('procedure Register;');
+      Text.AppendLine;
+    end;
     Text.AppendLine('implementation');
     Text.AppendLine;
     Text.Append(FCoBodies.ToString);
+    Text.Append(FControlBodies.ToString);
+    if FControlNames <> nil then
+    begin
+      Text.AppendLine('procedure Register;');
+      Text.AppendLine('begin');
+      Text.AppendLine('  RegisterComponents(''ActiveX'', [' + string.Join(', ', FControlNames) + ']);');
+      Text.AppendLine('end;');
+      Text.AppendLine;
+      Text.AppendLine('initialization');
+      for var Name in FControlNames do
+        Text.AppendLine('  RegisterClass(' + Name + ');');
+      Text.AppendLine;
+    end;
     Text.AppendLine('end.');
     Result := Text.ToString;
   finally

@@ -18,6 +18,8 @@ uses
   Vcl.FormFile,
   Vcl.FormFile.Design,
   Vcl.Designer,
+  System.TypInfo,
+  Vcl.Inspector.Editors,
   Data.Sql.Components,
   Vcl.Sql.Design,
   Vcl.Designer.Editors;
@@ -45,6 +47,8 @@ begin
 
   RegisterComponentEditor(Data.Sql.Components.TQuery, Vcl.Sql.Design.TQueryPreviewEditor);
   RegisterComponentEditor(Data.Sql.Components.TDatabase, Vcl.Designer.Editors.TDatabaseEditor);
+
+  RegisterPropertyEditor(TypeInfo(string), Data.Sql.Components.TMapper, 'StatementId', Vcl.Sql.Design.TStatementIdEditor);
 
   RegisterComponentDescription(Data.Sql.Components.TTable, @STableDescription);
   RegisterComponentDescription(Data.Sql.Components.TQuery, @SQueryDescription);

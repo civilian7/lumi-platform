@@ -20,7 +20,8 @@ uses
   Vcl.Designer,
   Vcl.Chart,
   Vcl.MapView,
-  Vcl.Chart.Design;
+  Vcl.Chart.Design,
+  Vcl.Designer.Editors;
 {$ENDREGION}
 
 resourcestring
@@ -41,6 +42,7 @@ begin
   RegisterFormClassIcon(Vcl.MapView.TMapView, DecodeEmbedded(MapViewIcon));
 
   RegisterComponentEditor(Vcl.Chart.TChart, Vcl.Chart.Design.TChartComponentEditor);
+  RegisterComponentEditor(Vcl.MapView.TMapView, Vcl.Designer.Editors.TMarkersEditor);
 
   RegisterComponentDescription(Vcl.Chart.TChart, @SChartDescription);
   RegisterComponentDescription(Vcl.MapView.TMapView, @SMapViewDescription);

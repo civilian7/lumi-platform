@@ -176,8 +176,7 @@ type
   ///   에디트+드롭다운 콤보 컨트롤.
   ///   TDropdownEdit 를 기반으로 하며, 내장 TListBox 를 DropdownControl 로 호스팅합니다.
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TComboBox = class(TDropdownEdit)
+  TCustomComboBox = class(TDropdownEdit)
   private
     FAutoFilter: Boolean;
     { cbsDropDownList 타입어헤드 — 누른 글자를 모아 두는 버퍼와 마지막 입력 시각.
@@ -502,6 +501,10 @@ type
     property OnClick;
   end;
 
+  [ComponentPlatforms(pfidWindows)]
+  TComboBox = class(TCustomComboBox)
+  end;
+
 /// <summary>람다를 <see cref="TComboDropDownEvent"/>(<c>OnDropDown</c>) 로 바꾼다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 콤보 자신. 주인이 해제될 때 람다도 풀린다.</param>
 /// <param name="AProc">부를 람다.</param>
@@ -629,7 +632,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TComboBox'}
-constructor TComboBox.Create(AOwner: TComponent);
+constructor TCustomComboBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -659,7 +662,7 @@ begin
   FListBox.OnDrawItem := ListDrawItem;
 end;
 
-destructor TComboBox.Destroy;
+destructor TCustomComboBox.Destroy;
 begin
   { 소멸자 진입 시 클로저가 freed Self 를 참조하지 않도록 콜백 먼저 해제 }
   if Assigned(FListBox) then
@@ -676,32 +679,33 @@ begin
   FreeAndNil(FListBox);
   FreeAndNil(FItems);
   FreeAndNil(FDropDownColumns);
+  FreeAndNil(FImagesLink);
   inherited;
 end;
 
-procedure TComboBox.SetDropDownColumns(AValue: TStringList);
+procedure TCustomComboBox.SetDropDownColumns(AValue: TStringList);
 begin
   FDropDownColumns.Assign(AValue);
 end;
 
 { DFM 스트리밍용 Items 세터 — Assign 으로 문자열 목록을 복사한다. }
 
-procedure TComboBox.SetItems(AValue: TComboStrings);
+procedure TCustomComboBox.SetItems(AValue: TComboStrings);
 begin
   FItems.Assign(AValue);
 end;
 
-function TComboBox.IsItemsStored: Boolean;
+function TCustomComboBox.IsItemsStored: Boolean;
 begin
   Result := True;
 end;
 
-function TComboBox.IsItemIndexStored: Boolean;
+function TCustomComboBox.IsItemIndexStored: Boolean;
 begin
   Result := True;
 end;
 
-procedure TComboBox.SetStyle(AValue: TComboStyle);
+procedure TCustomComboBox.SetStyle(AValue: TComboStyle);
 begin
   if FStyle = AValue then
   begin
@@ -714,23 +718,23 @@ begin
   Invalidate;
 end;
 
-function TComboBox.IsReadOnly: Boolean;
+function TCustomComboBox.IsReadOnly: Boolean;
 begin
   Result := inherited IsReadOnly or (FStyle = cbsDropDownList);
 end;
 
-function TComboBox.GetImages: TImageList;
+function TCustomComboBox.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TComboBox.SetImages(AValue: TImageList);
+procedure TCustomComboBox.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
   Invalidate;
 end;
 
-procedure TComboBox.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TCustomComboBox.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited;
 
@@ -742,12 +746,12 @@ begin
   end;
 end;
 
-function TComboBox.GetCount: Integer;
+function TCustomComboBox.GetCount: Integer;
 begin
   Result := FItems.Count;
 end;
 
-function TComboBox.GetItem(AIndex: Integer): TComboItemInfo;
+function TCustomComboBox.GetItem(AIndex: Integer): TComboItemInfo;
 begin
   Result.Name := '';
   Result.Value := '';
@@ -776,7 +780,7 @@ begin
   end;
 end;
 
-function TComboBox.GetItemEnabled(AIndex: Integer): Boolean;
+function TCustomComboBox.GetItemEnabled(AIndex: Integer): Boolean;
 begin
   { 주의: <b>모르면 「고를 수 있다」</b> — <c>.dfm</c> 이나 <c>Items.Add</c> 로 들어온 항목은
     부가 정보가 없다. 그것을 「못 고른다」로 보면 <b>기존 목록이 통째로 잠긴다</b>. }
@@ -793,7 +797,7 @@ begin
   end;
 end;
 
-procedure TComboBox.SetItemEnabled(AIndex: Integer; AValue: Boolean);
+procedure TCustomComboBox.SetItemEnabled(AIndex: Integer; AValue: Boolean);
 begin
   if (AIndex < 0) or (AIndex >= FItems.Count) then
   begin
@@ -818,27 +822,27 @@ begin
   { 목록은 열 때마다 다시 채우므로(<c>ShowDropdown</c>) 여기서 손댈 것이 없다. }
 end;
 
-function TComboBox.AddItem(const AName, AValue: string): Integer;
+function TCustomComboBox.AddItem(const AName, AValue: string): Integer;
 begin
   Result := AddItem(AName, AValue, -1);
 end;
 
-function TComboBox.AddItem(const AName, AValue: string; AImageIndex: Integer): Integer;
+function TCustomComboBox.AddItem(const AName, AValue: string; AImageIndex: Integer): Integer;
 begin
   Result := FItems.AddOwnData(AName, TComboItemData.Create(AValue, AImageIndex));
 end;
 
-function TComboBox.AddItem(const AName, AValue, AIconName: string): Integer;
+function TCustomComboBox.AddItem(const AName, AValue, AIconName: string): Integer;
 begin
   Result := FItems.AddOwnData(AName, TComboItemData.Create(AValue, -1, AIconName));
 end;
 
-function TComboBox.GetItemIndex: Integer;
+function TCustomComboBox.GetItemIndex: Integer;
 begin
   Result := CurrentItemIndex;
 end;
 
-procedure TComboBox.SetItemIndex(AValue: Integer);
+procedure TCustomComboBox.SetItemIndex(AValue: Integer);
 begin
   if (AValue < 0) or (AValue >= FItems.Count) then
   begin
@@ -852,24 +856,24 @@ begin
   Text := FItems[AValue];
 end;
 
-function TComboBox.GetSelectedName: string;
+function TCustomComboBox.GetSelectedName: string;
 begin
   Result := Item[CurrentItemIndex].Name;
 end;
 
-function TComboBox.GetSelectedValue: string;
+function TCustomComboBox.GetSelectedValue: string;
 begin
   Result := Item[CurrentItemIndex].Value;
 end;
 
-procedure TComboBox.ClearItems;
+procedure TCustomComboBox.ClearItems;
 begin
   FItems.Clear;
   FPickedIndex := -1;
   Text := '';
 end;
 
-function TComboBox.SelectByValue(const AValue: string): Boolean;
+function TCustomComboBox.SelectByValue(const AValue: string): Boolean;
 begin
   Result := False;
 
@@ -885,7 +889,7 @@ begin
   end;
 end;
 
-function TComboBox.CurrentItemIndex: Integer;
+function TCustomComboBox.CurrentItemIndex: Integer;
 begin
   // 고른 번호가 아직 맞으면(그 항목의 글자가 지금 글자와 같으면) 그것이 답이다 — 이름이 같은 항목을 가른다.
   if (FPickedIndex >= 0) and (FPickedIndex < FItems.Count) and (FItems[FPickedIndex] = Text) then
@@ -896,7 +900,7 @@ begin
   Result := FItems.IndexOf(Text);
 end;
 
-procedure TComboBox.StepItem(ADelta: Integer);
+procedure TCustomComboBox.StepItem(ADelta: Integer);
 begin
   if FItems.Count = 0 then
   begin
@@ -938,12 +942,12 @@ end;
 { 주의: <b>목록 전용에서는 선택 강조를 그리지 않는다.</b> 값을 바꿀 때마다 <c>SelectAll</c> 을
   하므로 그대로 두면 <b>고른 값이 늘 파랗게</b> 보인다 — 고칠 수 없는 칸에서 그것은
   「글자를 골라 놓았다」는 <b>거짓 신호</b>다. 편집 가능한 콤보는 그대로 둔다. }
-function TComboBox.ShowsSelectionBg: Boolean;
+function TCustomComboBox.ShowsSelectionBg: Boolean;
 begin
   Result := FStyle <> cbsDropDownList;
 end;
 
-function TComboBox.SelectionFillsField: Boolean;
+function TCustomComboBox.SelectionFillsField: Boolean;
 begin
   { 주의: <b>칸 전체를 칠하지 않는다</b>. 윈도우 목록 콤보처럼 「이 칸이 지금 대상이다」를
     <b>반전</b>으로 보이면 <b>너무 무겁다</b> — 포커스를 옮겼을 뿐인데 칸이 통째로 물들어 <b>고른 값보다
@@ -957,7 +961,7 @@ begin
   Result := False;
 end;
 
-function TComboBox.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+function TCustomComboBox.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
   AMousePos: TPoint): Boolean;
 begin
   { 목록이 열려 있으면 목록이 굴러야 한다 — 뒤에 있는 콤보가 값을 바꾸면 안 된다. }
@@ -986,19 +990,19 @@ begin
   Result := True;
 end;
 
-function TComboBox.ListOpen: Boolean;
+function TCustomComboBox.ListOpen: Boolean;
 begin
   Result := Assigned(FListBox) and Assigned(FListBox.Parent);
 end;
 
-procedure TComboBox.CMWantSpecialKey(var AMsg: TWMKey);
+procedure TCustomComboBox.CMWantSpecialKey(var AMsg: TWMKey);
 begin
   inherited;
   if ListOpen and ((AMsg.CharCode = VK_RETURN) or (AMsg.CharCode = VK_ESCAPE)) then
     AMsg.Result := 1;
 end;
 
-procedure TComboBox.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TCustomComboBox.KeyDown(var Key: Word; Shift: TShiftState);
 
   { the line AFrom + AStep on, past the lines not to be chosen (a separator, a heading, one turned off); -1 when
     none is left that way }
@@ -1094,7 +1098,7 @@ begin
   inherited;
 end;
 
-procedure TComboBox.KeyPress(var Key: Char);
+procedure TCustomComboBox.KeyPress(var Key: Char);
 const
   { 이 시간(ms) 이 지나면 모아 둔 글자를 버린다 — 윈도우 탐색기·콤보의 관용값. }
   TYPEAHEAD_RESET_MS = 1000;
@@ -1165,7 +1169,7 @@ begin
   Key := #0;
 end;
 
-procedure TComboBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomComboBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   { 주의: 고르기 전용이면 <b>어디를 눌러도</b> 목록이 열린다 — 글자 위를 눌렀을 때 캐럿도
     안 서고 목록도 안 열리면 "죽은 칸"으로 보인다. 윈도우 콤보도 같다. }
@@ -1184,12 +1188,12 @@ begin
   inherited;
 end;
 
-procedure TComboBox.NotifyPicked;
+procedure TCustomComboBox.NotifyPicked;
 begin
   inherited DoChange;
 end;
 
-procedure TComboBox.DoChange;
+procedure TCustomComboBox.DoChange;
 begin
   { 앱의 OnChange 를 먼저 살린다 — 우리 필터는 그 뒤의 부가 동작이다. }
   inherited;
@@ -1237,7 +1241,7 @@ begin
   end;
 end;
 
-procedure TComboBox.DoCompositionChange;
+procedure TCustomComboBox.DoCompositionChange;
 begin
   inherited;   { 앱이 지정한 OnCompositionChange 도 살린다 }
 
@@ -1257,12 +1261,12 @@ begin
   end;
 end;
 
-procedure TComboBox.InitDropItem(AItem: TListItem; AIndex: Integer);
+procedure TCustomComboBox.InitDropItem(AItem: TListItem; AIndex: Integer);
 begin
   // 기본 no-op. 서브클래스가 override.
 end;
 
-procedure TComboBox.DrawComboItem(AD2D: TD2DCanvas; AIndex: Integer;
+procedure TCustomComboBox.DrawComboItem(AD2D: TD2DCanvas; AIndex: Integer;
   const ARect: TRect; ASelected, AHover: Boolean; var AHandled: Boolean);
 begin
   { 다중 컬럼 — 항목 이름을 구분자로 잘라 컬럼 폭만큼 띄워 그린다.
@@ -1319,7 +1323,7 @@ begin
   end;
 end;
 
-procedure TComboBox.ListDrawItem(ASender: TObject; AD2D: TD2DCanvas;
+procedure TCustomComboBox.ListDrawItem(ASender: TObject; AD2D: TD2DCanvas;
   AIndex: Integer; const ARect: TRect; ASelected, AHover: Boolean;
   var AHandled: Boolean);
 begin
@@ -1345,7 +1349,7 @@ begin
   DrawComboItem(AD2D, LSource, ARect, ASelected, AHover, AHandled);
 end;
 
-function TComboBox.SelectedIcon: TSvgIcon;
+function TCustomComboBox.SelectedIcon: TSvgIcon;
 begin
   Result := nil;
 
@@ -1366,7 +1370,7 @@ begin
   Result := SCItemIcon(Images, LInfo.ImageIndex, LInfo.IconName);
 end;
 
-function TComboBox.GetEditContentRect: TRect;
+function TCustomComboBox.GetEditContentRect: TRect;
 begin
   Result := inherited;
 
@@ -1378,12 +1382,12 @@ begin
   end;
 end;
 
-function TComboBox.PaintsText: Boolean;
+function TCustomComboBox.PaintsText: Boolean;
 begin
   Result := not FOwnerDraw;
 end;
 
-procedure TComboBox.PaintOverlay(AD2D: TD2DCanvas);
+procedure TCustomComboBox.PaintOverlay(AD2D: TD2DCanvas);
 begin
   { 베이스가 드롭다운 버튼을 그린다 — 칸 <b>내용</b>만 우리가 대신 그린다. }
   inherited PaintOverlay(AD2D);
@@ -1407,7 +1411,7 @@ begin
   DrawComboItem(AD2D, ItemIndex, GetEditContentRect, False, False, LHandled);
 end;
 
-procedure TComboBox.SetOwnerDraw(AValue: Boolean);
+procedure TCustomComboBox.SetOwnerDraw(AValue: Boolean);
 begin
   if FOwnerDraw = AValue then
   begin
@@ -1418,22 +1422,22 @@ begin
   Invalidate;
 end;
 
-procedure TComboBox.DoConfirm;
+procedure TCustomComboBox.DoConfirm;
 begin
   // 기본 no-op. 서브클래스가 override.
 end;
 
-function TComboBox.UIARole: TUIARole;
+function TCustomComboBox.UIARole: TUIARole;
 begin
   Result := urComboBox;
 end;
 
-function TComboBox.AgentOptions: TArray<string>;
+function TCustomComboBox.AgentOptions: TArray<string>;
 begin
   Result := FItems.ToStringArray;
 end;
 
-function TComboBox.PopulateList: Boolean;
+function TCustomComboBox.PopulateList: Boolean;
 begin
   Result := False;
 
@@ -1506,7 +1510,7 @@ begin
   Result := True;
 end;
 
-procedure TComboBox.ListSelect(ASender: TObject; AIndex: Integer);
+procedure TCustomComboBox.ListSelect(ASender: TObject; AIndex: Integer);
 begin
   if (FListBox = nil) or (AIndex < 0) or (AIndex >= FListBox.Items.Count) then
   begin
@@ -1547,7 +1551,7 @@ begin
   DoConfirm;
 end;
 
-procedure TComboBox.ListCancel(ASender: TObject);
+procedure TCustomComboBox.ListCancel(ASender: TObject);
 begin
   CloseDropdown;
   if CanFocus then
@@ -1556,7 +1560,7 @@ begin
   end;
 end;
 
-procedure TComboBox.ShowDropdown;
+procedure TCustomComboBox.ShowDropdown;
 begin
   if not PopulateList then
   begin
@@ -1572,7 +1576,7 @@ begin
   inherited ShowDropdown;
 end;
 
-function TComboBox.DropdownContentWidth: Integer;
+function TCustomComboBox.DropdownContentWidth: Integer;
 begin
   Result := 0;
 
@@ -1621,7 +1625,7 @@ begin
   end;
 end;
 
-procedure TComboBox.CloseDropdown;
+procedure TCustomComboBox.CloseDropdown;
 begin
   { 팝업 닫기 전 클로저 콜백 해제 — 팝업 닫히는 도중 fired Self 접근 방지 }
   if Assigned(FListBox) then

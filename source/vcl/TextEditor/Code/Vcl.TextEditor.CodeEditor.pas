@@ -3370,6 +3370,14 @@ begin
     end;
   end;
 
+  { 주의: <b>줄 높이를 따라 키운다 — <c>CurrentPPI</c> 만으로는 모자란다.</b> 앱의 글자 확대는
+    <c>ScaleBy</c> 로 오므로 <c>CurrentPPI</c> 를 <b>바꾸지 않는다</b>(Vcl.Controls 의 그 주석).
+    DPI 만 보면 크게 키운 글자 사이에 <b>점만 옛 크기로</b> 남아 티끌이 된다. }
+  var LX := ARect.Left + MulDiv(DOT_X_96, CurrentPPI, 96);
+  var LD := Min(Max(MulDiv(DOT_D_96, CurrentPPI, 96), ARect.Height div 3), ARect.Right - LX);
+  var LCenterX := LX + LD div 2;
+  var LCenterY := ARect.Top + ARect.Height div 2;
+
   { 줄 표식(재정의): 문제 점이 없는 줄에 — 위 삼각형은 조상 것을 재정의, 아래는 후손이 재정의 }
   var LGlyph := LineGlyphIndex(ALine - 1);
   if LGlyph >= 0 then
@@ -3379,20 +3387,29 @@ begin
     var LDotted: TEditorMarkerSeverity;
     if not (FGutterIssueIcons and (FMarkers.Count > 0) and LineWorstSeverity(ALine, LDotted)) then
     begin
-      var LSize := Min(ARect.Height - 2, Max(ARect.Width - 2, MulDiv(8, CurrentPPI, 96)));
-      var LMid := ARect.Left + 1 + LSize div 2;
-      var LTop := ARect.Top + (ARect.Height - LSize) div 2;
-      var LHalf := LSize div 2;
+      if LD < DOT_MIN then
+        Exit;
+      var LHalf := LD div 2;
       var LBoth := FLineGlyphs[LGlyph].Overrides and FLineGlyphs[LGlyph].Overridden;
+      var LGap := Max(1, MulDiv(1, CurrentPPI, 96));
+      var LHeight := Min(ARect.Height, Max(2, LD * 3 div 4));
+      if LBoth then
+        LHeight := Min(LHeight, (ARect.Height - LGap) div 2);
+      if LHeight < 2 then
+        Exit;
+      var LRadius := Min(CurrentPPI / 192, LHeight / 6);
+      var LTop := LCenterY - LHeight div 2;
+      if LBoth then
+        LTop := LCenterY - LHeight - LGap div 2;
       if FLineGlyphs[LGlyph].Overrides then
-      begin
-        var LBottom := if LBoth then LTop + LHalf else LTop + LSize;
-        D2D.FillPolygon([Point(LMid, LTop), Point(LMid + LHalf, LBottom), Point(LMid - LHalf, LBottom)], TColor($C07830));
-      end;
+        D2D.FillTriangleSoft(Point(LCenterX, LTop), Point(LCenterX + LHalf, LTop + LHeight),
+          Point(LCenterX - LHalf, LTop + LHeight), TColor($C07830), LRadius);
       if FLineGlyphs[LGlyph].Overridden then
       begin
-        var LUpper := if LBoth then LTop + LHalf + 1 else LTop;
-        D2D.FillPolygon([Point(LMid - LHalf, LUpper), Point(LMid + LHalf, LUpper), Point(LMid, LTop + LSize)], TColor($3C9A3C));
+        if LBoth then
+          Inc(LTop, LHeight + LGap);
+        D2D.FillTriangleSoft(Point(LCenterX - LHalf, LTop), Point(LCenterX + LHalf, LTop),
+          Point(LCenterX, LTop + LHeight), TColor($3C9A3C), LRadius);
       end;
       Exit;
     end;
@@ -3410,23 +3427,12 @@ begin
     Exit;
   end;
 
-  { 주의: <b>줄 높이를 따라 키운다 — <c>CurrentPPI</c> 만으로는 모자란다.</b> 앱의 글자 확대는
-    <c>ScaleBy</c> 로 오므로 <c>CurrentPPI</c> 를 <b>바꾸지 않는다</b>(Vcl.Controls 의 그 주석).
-    DPI 만 보면 크게 키운 글자 사이에 <b>점만 옛 크기로</b> 남아 티끌이 된다. }
-  var LD := Max(MulDiv(DOT_D_96, CurrentPPI, 96), ARect.Height div 3);
-  var LX := ARect.Left + MulDiv(DOT_X_96, CurrentPPI, 96);
-
-  { 주의: <b>넘치면 <u>줄여서라도 그린다</u></b> — 표시 칸 너비는 소비자가 정하는 고정값이라
-    확대하면 금세 모자란다. 「넘치면 안 그린다」로 두면 <b>확대하는 순간 표식이 통째로
-    사라져</b>, 문제가 있다는 사실 자체를 잃는다(북마크 캡에서 겪은 것과 같은 함정). }
-  LD := Min(LD, ARect.Right - LX);
-
   if LD < DOT_MIN then
   begin
     Exit;
   end;
 
-  D2D.FillCircle(LX + LD div 2, ARect.Top + ARect.Height div 2, LD div 2,
+  D2D.FillCircle(LCenterX, LCenterY, LD div 2,
     MarkerSeverityColor(LSeverity));
 end;
 

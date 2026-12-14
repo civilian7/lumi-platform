@@ -145,8 +145,7 @@ type
   /// <summary>
   ///   입력 서식을 강제하는 편집기(전화번호·주민번호·날짜 등).
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TMaskEdit = class(TCustomEdit)
+  TCustomMaskEdit = class(TCustomEdit)
   private
     FEditMask: string;
     FMaskKind: TMaskEditKind;
@@ -210,6 +209,10 @@ type
     property EditMask: string read FEditMask write SetEditMask;
     /// <summary>리터럴/채움문자를 제외한 순수 입력값.</summary>
     property EditText: string read GetEditText;
+  end;
+
+  [ComponentPlatforms(pfidWindows)]
+  TMaskEdit = class(TCustomMaskEdit)
   end;
 
 
@@ -1007,20 +1010,20 @@ const
   DEFAULT_BLANK_CHAR = '_';
 
 {$REGION 'TMaskEdit'}
-constructor TMaskEdit.Create(AOwner: TComponent);
+constructor TCustomMaskEdit.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
   FBlankChar := DEFAULT_BLANK_CHAR;
 end;
 
-destructor TMaskEdit.Destroy;
+destructor TCustomMaskEdit.Destroy;
 begin
   FreeAndNil(FRegex);
   inherited;
 end;
 
-procedure TMaskEdit.SetMaskKind(AValue: TMaskEditKind);
+procedure TCustomMaskEdit.SetMaskKind(AValue: TMaskEditKind);
 begin
   if FMaskKind = AValue then
   begin
@@ -1041,17 +1044,17 @@ begin
   SetEditMask(LMask);
 end;
 
-function TMaskEdit.IsRegexMasked: Boolean;
+function TCustomMaskEdit.IsRegexMasked: Boolean;
 begin
   Result := (FMaskKind = mekRegex) and Assigned(FRegex);
 end;
 
-function TMaskEdit.IsRegexComplete: Boolean;
+function TCustomMaskEdit.IsRegexComplete: Boolean;
 begin
   Result := not IsRegexMasked or (Text = '') or FRegex.IsComplete(Text);
 end;
 
-function TMaskEdit.ValidateInput(out AError: string): Boolean;
+function TCustomMaskEdit.ValidateInput(out AError: string): Boolean;
 begin
   Result := inherited ValidateInput(AError);
   if not Result or (FMaskKind <> mekRegex) or (FEditMask = '') then
@@ -1078,7 +1081,7 @@ begin
   end;
 end;
 
-procedure TMaskEdit.SetEditMask(const AValue: string);
+procedure TCustomMaskEdit.SetEditMask(const AValue: string);
 begin
   if FEditMask = AValue then
   begin
@@ -1216,7 +1219,7 @@ begin
   BuildTemplate;
 end;
 
-procedure TMaskEdit.BuildTemplate;
+procedure TCustomMaskEdit.BuildTemplate;
 begin
   var LSb := TStringBuilder.Create;
   try
@@ -1255,12 +1258,12 @@ begin
   SelStart := LFirst;
 end;
 
-function TMaskEdit.IsInputSlot(AIndex: Integer): Boolean;
+function TCustomMaskEdit.IsInputSlot(AIndex: Integer): Boolean;
 begin
   Result := (AIndex >= 0) and (AIndex <= High(FSlots)) and (FSlots[AIndex].FKind <> mkLiteral);
 end;
 
-function TMaskEdit.NextInputSlot(AFrom: Integer): Integer;
+function TCustomMaskEdit.NextInputSlot(AFrom: Integer): Integer;
 begin
   // 범위 가드: 음수 또는 배열 초과 시 안전 반환
   if (AFrom < 0) or (AFrom > High(FSlots)) then
@@ -1285,7 +1288,7 @@ begin
   end;
 end;
 
-function TMaskEdit.PrevInputSlot(AFrom: Integer): Integer;
+function TCustomMaskEdit.PrevInputSlot(AFrom: Integer): Integer;
 begin
   // 범위 가드: 배열 초과 시 High(FSlots) 로 클램프, 음수는 즉시 -1 반환
   if AFrom < 0 then
@@ -1308,7 +1311,7 @@ begin
   Result := I;   // -1 이면 없음
 end;
 
-function TMaskEdit.ValidateForSlot(AChar: Char; AKind: TMaskKind): Boolean;
+function TCustomMaskEdit.ValidateForSlot(AChar: Char; AKind: TMaskKind): Boolean;
 begin
   case AKind of
     mkDigitReq,
@@ -1343,7 +1346,7 @@ begin
 end;
 
 // APos 는 베이스의 캐럿 위치가 아니라 슬롯 인덱스(0-based)로 재해석한다.
-function TMaskEdit.ProcessChar(var AChar: Char; APos: Integer): Boolean;
+function TCustomMaskEdit.ProcessChar(var AChar: Char; APos: Integer): Boolean;
 begin
   // 마스크 미설정 시 베이스 동작(NumbersOnly/CharCase) 그대로
   if not IsMasked then
@@ -1362,7 +1365,7 @@ begin
   Result := ValidateForSlot(AChar, FSlots[APos].FKind);
 end;
 
-procedure TMaskEdit.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TCustomMaskEdit.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   if not IsMasked then
   begin
@@ -1422,7 +1425,7 @@ begin
 end;
 
 { 캐럿이 놓인 <b>숫자 그룹</b>(연속된 숫자 슬롯)의 범위를 구한다. 숫자 슬롯이 아니면 False. }
-function TMaskEdit.CurrentDigitGroup(out AFrom, ATo: Integer): Boolean;
+function TCustomMaskEdit.CurrentDigitGroup(out AFrom, ATo: Integer): Boolean;
 begin
   Result := False;
 
@@ -1453,7 +1456,7 @@ begin
   Result := True;
 end;
 
-function TMaskEdit.IsDigitSlot(AIndex: Integer): Boolean;
+function TCustomMaskEdit.IsDigitSlot(AIndex: Integer): Boolean;
 begin
   Result := (AIndex >= 0) and (AIndex <= High(FSlots)) and
     (FSlots[AIndex].FKind in [mkDigitReq, mkDigitOpt]);
@@ -1464,7 +1467,7 @@ end;
 
   이렇게 하지 않으면 '099.099.099.099' 같은 자리 고정 마스크에서 IP 를 넣을 때
   1 을 001 로 <b>세 자리를 다 쳐야</b> 한다(리뷰 66). 이제 "1.2.3.4" 로 입력된다. }
-function TMaskEdit.CommitDigitGroup(ASep: Char): Boolean;
+function TCustomMaskEdit.CommitDigitGroup(ASep: Char): Boolean;
 begin
   Result := False;
 
@@ -1535,7 +1538,7 @@ begin
   Result := True;
 end;
 
-procedure TMaskEdit.KeyPress(var Key: Char);
+procedure TCustomMaskEdit.KeyPress(var Key: Char);
 begin
   { 구분자를 치면 현재 숫자 그룹을 오른쪽 정렬로 마감하고 다음 그룹으로 넘어간다. }
   if IsMasked and not ReadOnly and (Key >= ' ') and CommitDigitGroup(Key) then
@@ -1559,7 +1562,7 @@ begin
   inherited KeyPress(Key);
 end;
 
-procedure TMaskEdit.MaskBackspace;
+procedure TCustomMaskEdit.MaskBackspace;
 begin
   // 캐럿 이전 입력 슬롯을 찾아 채움문자로 되돌리고 캐럿을 그 슬롯으로 이동
   var LPrev := PrevInputSlot(SelStart - 1);
@@ -1578,7 +1581,7 @@ begin
   Invalidate;
 end;
 
-procedure TMaskEdit.InsertText(const AStr: string);
+procedure TCustomMaskEdit.InsertText(const AStr: string);
 begin
   if ReadOnly then
   begin
@@ -1737,7 +1740,7 @@ begin
   Invalidate;
 end;
 
-procedure TMaskEdit.ValidateEdit;
+procedure TCustomMaskEdit.ValidateEdit;
 begin
   if FMaskKind = mekRegex then
   begin
@@ -1763,13 +1766,13 @@ begin
   end;
 end;
 
-function TMaskEdit.IsMasked: Boolean;
+function TCustomMaskEdit.IsMasked: Boolean;
 begin
   { 자리 틀(슬롯) 마스크만 — 정규식은 보통 편집처럼 움직이고 InsertText 에서 거른다. }
   Result := (FEditMask <> '') and (FMaskKind = mekStandard);
 end;
 
-function TMaskEdit.GetEditText: string;
+function TCustomMaskEdit.GetEditText: string;
 begin
   if not IsMasked then
   begin

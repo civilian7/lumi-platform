@@ -88,7 +88,7 @@ begin
   ErrorRows := nil;
   Errors.Items.Clear;
   Shell.SearchResults.Items.Clear;
-  Shell.Output.Clear;
+  Shell.Output.ClearItems;
 end;
 
 procedure TIdeMessages.AddEventComment(const AText: string);

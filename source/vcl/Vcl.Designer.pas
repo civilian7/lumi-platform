@@ -28,6 +28,12 @@ uses
 
 type
   TDesignDrag = (ddNone, ddMove, ddResize, ddPlace, ddBand);
+  { the host's answer for an inner element (a toolbar's button) of AControl at X, Y (the control's own units): nil when
+    there is none }
+  TDesignItemAtEvent = function(ASender: TObject; AControl: TControl; AX, AY: Single): TObject of object;
+  { where an inner element is in its control (the control's own units) }
+  TDesignItemRectEvent = function(ASender: TObject; AControl: TControl; AItem: TObject; out ALeft, ATop, AWidth,
+    AHeight: Single): Boolean of object;
   { the wheel over the designed form: its host scrolls (Shift: across) }
   TDesignWheelEvent = procedure(ADelta: Integer; AShift: Boolean) of object;
   { the right button let go on the form: the host's menu at that screen point }
@@ -129,6 +135,8 @@ type
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
   public
     constructor CreateFor(AComponent: TComponent);
+    { its size is fixed (the icon's): only where it is can change - by the mouse, the keys, the inspector or the form file }
+    procedure SetBounds(ALeft, ATop, AWidth, AHeight: Single); override;
     destructor Destroy; override;
     procedure Paint(ACanvas: TCanvas); override;
     property Component: TComponent read FComponent;
@@ -171,6 +179,11 @@ type
     FOnCreateEvent: TCreateEventHandlerEvent;
     FOnQuickEdit: TNotifyEvent;
     FOnEditProperty: TEditDesignPropertyEvent;
+    FOnItemAt: TDesignItemAtEvent;
+    FOnItemRect: TDesignItemRectEvent;
+    { an inner element selected (a toolbar button): the inspector shows it, Delete takes it out }
+    FSelectedItem: TObject;
+    FItemOwner: TControl;
     FPlaceClass: TComponentClass;
     FTiles: TList;
     FShowNonVisual: Boolean;
@@ -206,6 +219,7 @@ type
     function HandleAt(X, Y: Single): Integer;
     procedure HandlePoint(AIndex: Integer; out X, Y: Single);
     procedure NotifyChange;
+    function ItemSelectedStillThere: Boolean;
   public
     { AOriginal: the form file text the form was loaded from (its comments are kept) }
     constructor Create(AForm: TWinControl; const AOriginal: string = '');
@@ -324,6 +338,12 @@ type
     { an editor's verb for a property: the host's collection or string list editor }
     procedure EditProperty(AComponent: TComponent; const APropertyName: string);
     property OnEditProperty: TEditDesignPropertyEvent read FOnEditProperty write FOnEditProperty;
+    { a click on an inner element of a control (a toolbar's button, as Delphi's TToolButton): selected by itself }
+    property OnItemAt: TDesignItemAtEvent read FOnItemAt write FOnItemAt;
+    property OnItemRect: TDesignItemRectEvent read FOnItemRect write FOnItemRect;
+    { the inner element selected now (nil: a control or the form is) }
+    property SelectedItem: TObject read FSelectedItem;
+    procedure SelectItem(AControl: TControl; AItem: TObject);
     { a class picked in a palette: the next click on the form places one there (and clears it) }
     { the palette's class to place on the next click: a control, or a non-visual component (a tile) }
     property PlaceClass: TComponentClass read FPlaceClass write FPlaceClass;
@@ -338,6 +358,20 @@ function QuickEditProperties(AComponent: TComponent): TArray<string>;
 procedure RegisterComponentEditor(AClass: TComponentClass; AEditor: TComponentEditorClass);
 { the editor of the closest registered class, or nil; the caller frees it }
 function GetComponentEditor(AComponent: TComponent; ADesigner: TFormDesigner): TComponentEditor;
+
+{ where the files of the design AComponent is on are (the designer it belongs to): '' when it is on none }
+function DesignBaseFolderOf(AComponent: TComponent): string;
+
+type
+  { a window for one property of a class, the editor verb's "edit this property" (EditProperty) opens: True when it
+    changed the component }
+  TPropertyDialogFunc = function(AComponent: TComponent): Boolean;
+
+{ the window for AClass's (and its descendants') property APropertyName; a design package's, while it is loaded }
+procedure RegisterPropertyDialog(AClass: TClass; const APropertyName: string; ADialog: TPropertyDialogFunc);
+procedure UnregisterPropertyDialog(ADialog: TPropertyDialogFunc);
+{ False: no window is registered for it; else it was shown, AChanged whether it changed the component }
+function ShowPropertyDialog(AComponent: TComponent; const APropertyName: string; out AChanged: Boolean): Boolean;
 
 var
   { who previews data (a design package, while it is loaded) and for which components }
@@ -360,9 +394,73 @@ const
   { MK_SHIFT in a mouse message's wParam }
   ShiftKeyFlag = $0004;
 
+type
+  TPropertyDialogEntry = record
+    ComponentClass: TClass;
+    PropertyName: string;
+    Dialog: TPropertyDialogFunc;
+  end;
+
+var
+  GDesigners: TList;
+  GPropertyDialogs: TArray<TPropertyDialogEntry>;
+
+procedure RegisterPropertyDialog(AClass: TClass; const APropertyName: string; ADialog: TPropertyDialogFunc);
+begin
+  var Entry := Default(TPropertyDialogEntry);
+  Entry.ComponentClass := AClass;
+  Entry.PropertyName := APropertyName;
+  Entry.Dialog := ADialog;
+  GPropertyDialogs := GPropertyDialogs + [Entry];
+end;
+
+procedure UnregisterPropertyDialog(ADialog: TPropertyDialogFunc);
+begin
+  for var I := High(GPropertyDialogs) downto 0 do
+    if @GPropertyDialogs[I].Dialog = @ADialog then
+      Delete(GPropertyDialogs, I, 1);
+end;
+
+function ShowPropertyDialog(AComponent: TComponent; const APropertyName: string; out AChanged: Boolean): Boolean;
+begin
+  AChanged := False;
+  Result := False;
+  for var I := High(GPropertyDialogs) downto 0 do
+    if AComponent.InheritsFrom(GPropertyDialogs[I].ComponentClass) and
+      SameText(GPropertyDialogs[I].PropertyName, APropertyName) then
+    begin
+      AChanged := GPropertyDialogs[I].Dialog(AComponent);
+      Exit(True);
+    end;
+end;
+
+function DesignBaseFolderOf(AComponent: TComponent): string;
+begin
+  Result := '';
+  if GDesigners = nil then
+    Exit;
+  for var I := 0 to GDesigners.Count - 1 do
+  begin
+    var Designer := TFormDesigner(GDesigners[I]);
+    var Owner := AComponent;
+    while Assigned(Owner) and (Owner <> Designer.FForm) do
+      Owner := Owner.Owner;
+    if Assigned(Owner) then
+      Exit(Designer.FBaseFolder);
+  end;
+end;
+
+procedure RegisterDesigner(ADesigner: TFormDesigner);
+begin
+  if GDesigners = nil then
+    GDesigners := TList.Create;
+  GDesigners.Add(ADesigner);
+end;
+
 constructor TFormDesigner.Create(AForm: TWinControl; const AOriginal: string);
 begin
   inherited Create;
+  RegisterDesigner(Self);
   FForm := AForm;
   FOriginal := AOriginal;
   FGrid := 4;
@@ -383,6 +481,7 @@ end;
 constructor TFormDesigner.CreateDesigned(ADesigned: TDesignedForm);
 begin
   inherited Create;
+  RegisterDesigner(Self);
   FForm := ADesigned.Root as TWinControl;
   FDesigned := ADesigned;
   FGrid := 4;
@@ -402,6 +501,8 @@ end;
 
 destructor TFormDesigner.Destroy;
 begin
+  if GDesigners <> nil then
+    GDesigners.Remove(Self);
   for var Index := 0 to FTiles.Count - 1 do
     TObject(FTiles[Index]).Free;
   FTiles.Free;
@@ -431,6 +532,11 @@ begin
   SetBounds(Place and $FFFF, (Place shr 16) and $FFFF, TileSize, TileSize);
   FIcon := SvgIconOf(FormClassIcon(AComponent.ClassType));
   AComponent.FreeNotification(Self);
+end;
+
+procedure TComponentTile.SetBounds(ALeft, ATop, AWidth, AHeight: Single);
+begin
+  inherited SetBounds(ALeft, ATop, TileSize, TileSize);
 end;
 
 procedure TComponentTile.Notification(AComponent: TComponent; AOperation: TOperation);
@@ -715,8 +821,7 @@ const
   LevelStep = 40;
   SourceLeft = 180;
   OtherPitch = 100;
-  BlockRows = 8;
-  BlockWidth = 400;
+  BlockGap = 20;
 type
   TKind = (kOther, kDatabase, kDataSet, kSource);
 begin
@@ -849,31 +954,51 @@ begin
       BottomEdge := Max(BottomEdge, ATop + TileSize + 30);
     end;
 
-  var Row := 0;
-  var RowTop := function: Integer begin Result := Margin + (Row mod BlockRows) * RowPitch; end;
-  var RowBase := function: Integer begin Result := (Row div BlockRows) * BlockWidth; end;
+  { the data module's width is the limit: what does not fit in a line goes under it - the databases, then the
+    chains of datasets and their sources (each chain a block, blocks side by side), then the others }
+  var Available := Max(Round(FForm.Width) - 2 * Margin, OtherPitch);
+  var Columns := Max(1, Available div OtherPitch);
+  var Top := Margin;
 
-  if Length(Databases) > 0 then
+  for var I := 0 to High(Databases) do
+    Place(Databases[I], Margin + (I mod Columns) * OtherPitch, Top + (I div Columns) * RowPitch);
+  Inc(Top, ((Length(Databases) + Columns - 1) div Columns) * RowPitch);
+
+  var LineTop := Top;
+  var LineBottom := Top;
+  var BlockLeft := Margin;
+  var First := 0;
+  while First <= High(Lefts) do
   begin
-    for var I := 0 to High(Databases) do
-      Place(Databases[I], Margin + I * OtherPitch, RowTop());
-    Inc(Row);
+    { a chain: from a first dataset (step 0) to the next one }
+    var Next := First + 1;
+    var DeepestStep := Steps[First];
+    while (Next <= High(Lefts)) and (Steps[Next] > 0) do
+    begin
+      DeepestStep := Max(DeepestStep, Steps[Next]);
+      Inc(Next);
+    end;
+    var BlockWidth := SourceLeft - Margin + DeepestStep * LevelStep + OtherPitch;
+    { it does not fit the rest of this line: the next line (a block alone in a line stays, the form grows) }
+    if (BlockLeft > Margin) and (BlockLeft + BlockWidth > Margin + Available) then
+    begin
+      BlockLeft := Margin;
+      LineTop := LineBottom;
+    end;
+    for var I := First to Next - 1 do
+    begin
+      var RowAt := LineTop + (I - First) * RowPitch;
+      Place(Lefts[I], BlockLeft + Steps[I] * LevelStep, RowAt);
+      Place(Rights[I], BlockLeft + SourceLeft - Margin + DeepestStep * LevelStep, RowAt);
+    end;
+    LineBottom := Max(LineBottom, LineTop + (Next - First) * RowPitch);
+    Inc(BlockLeft, BlockWidth + BlockGap);
+    First := Next;
   end;
-  for var I := 0 to High(Lefts) do
-  begin
-    Place(Lefts[I], RowBase() + Margin + Steps[I] * LevelStep, RowTop());
-    Place(Rights[I], RowBase() + SourceLeft, RowTop());
-    Inc(Row);
-  end;
-  var Taken := 0;
-  while Taken < Length(Others) do
-  begin
-    for var I := 0 to 2 do
-      if Taken + I < Length(Others) then
-        Place(Others[Taken + I], RowBase() + Margin + I * OtherPitch, RowTop());
-    Inc(Taken, 3);
-    Inc(Row);
-  end;
+  Top := LineBottom;
+
+  for var I := 0 to High(Others) do
+    Place(Others[I], Margin + (I mod Columns) * OtherPitch, Top + (I div Columns) * RowPitch);
 
   { the form holds them all }
   if Length(All) > 0 then
@@ -980,7 +1105,7 @@ function TFormDesigner.HandleAt(X, Y: Single): Integer;
 begin
   Result := -1;
   { handles only on one selected component (Delphi: several show corner marks, no handles) }
-  if (FSelected = nil) or (FSelected = FForm) or (FExtra.Count > 0) then
+  if (FSelected = nil) or (FSelected = FForm) or (FSelected is TComponentTile) or (FExtra.Count > 0) then
     Exit;
   for var Index := 0 to 7 do
   begin
@@ -1347,8 +1472,26 @@ begin
   end;
 end;
 
+{ the selected inner element is still in its control (an editor may have taken it out): the host knows, no
+  dereference here }
+function TFormDesigner.ItemSelectedStillThere: Boolean;
+begin
+  Result := False;
+  if (FSelectedItem = nil) or (FItemOwner = nil) or not Assigned(FOnItemRect) then
+    Exit;
+  var ItemLeft, ItemTop, ItemWidth, ItemHeight: Single;
+  Result := FOnItemRect(Self, FItemOwner, FSelectedItem, ItemLeft, ItemTop, ItemWidth, ItemHeight);
+end;
+
 procedure TFormDesigner.NotifyChange;
 begin
+  if Assigned(FSelectedItem) and not ItemSelectedStillThere then
+  begin
+    FSelectedItem := nil;
+    FItemOwner := nil;
+    if Assigned(FOnSelect) then
+      FOnSelect(Self);
+  end;
   for var Index := 0 to FTiles.Count - 1 do
   begin
     var Tile := TComponentTile(FTiles[Index]);
@@ -1417,6 +1560,16 @@ begin
   end;
 end;
 
+procedure TFormDesigner.SelectItem(AControl: TControl; AItem: TObject);
+begin
+  Select(AControl);
+  FSelectedItem := AItem;
+  FItemOwner := AControl;
+  FForm.RequestPaint;
+  if Assigned(FOnSelect) then
+    FOnSelect(Self);
+end;
+
 procedure TFormDesigner.SelectComponent(AComponent: TComponent);
 begin
   if AComponent is TControl then
@@ -1432,7 +1585,9 @@ end;
 procedure TFormDesigner.Select(AControl: TControl);
 begin
   FExtra.Clear;
-  var Changed := FSelected <> AControl;
+  var Changed := (FSelected <> AControl) or Assigned(FSelectedItem);
+  FSelectedItem := nil;
+  FItemOwner := nil;
   FSelected := AControl;
   FForm.RequestPaint;
   if Changed and Assigned(FOnSelect) then
@@ -1465,10 +1620,24 @@ begin
       end
       else
       begin
-        var Hit := DesignedControl(AForm.ControlAt(X, Y));
+        var Raw := AForm.ControlAt(X, Y);
+        var Hit := DesignedControl(Raw);
         FHandle := if FLocked then -1 else HandleAt(X, Y);
+        { an inner element (a toolbar's button) under the point: it is what is selected }
+        var Inner: TObject := nil;
+        if (FHandle < 0) and Assigned(FOnItemAt) and (Raw = Hit) and (Raw <> FForm) and ((AWParam and ShiftKeyFlag) = 0) then
+        begin
+          var RawLeft, RawTop: Single;
+          Raw.FormOrigin(RawLeft, RawTop);
+          Inner := FOnItemAt(Self, Raw, X - RawLeft, Y - RawTop);
+        end;
         if FHandle >= 0 then
           FDrag := ddResize
+        else if Assigned(Inner) then
+        begin
+          SelectItem(Hit, Inner);
+          FDrag := ddNone;
+        end
         else if (AWParam and ShiftKeyFlag) <> 0 then
         begin
           ToggleSelection(Hit);
@@ -1934,12 +2103,29 @@ begin
   end;
   Result.Parent := if Assigned(AParent) then AParent else FForm;
   Result.SetBounds(Snap(X), Snap(Y), Result.Width, Result.Height);
+  var MenuBarClass := GetClass('TMenuBar');
+  if Assigned(MenuBarClass) and Result.InheritsFrom(MenuBarClass) then
+    Result.Align := alTop;
   Select(Result);
   NotifyChange;
 end;
 
 function TFormDesigner.DeleteSelected: Boolean;
 begin
+  { an inner element selected: it goes out of its collection, its control stays selected }
+  if ItemSelectedStillThere and (FSelectedItem is TCollectionItem) then
+  begin
+    var Doomed := TCollectionItem(FSelectedItem);
+    var Owner := FItemOwner;
+    FSelectedItem := nil;
+    FItemOwner := nil;
+    Doomed.Free;
+    if Assigned(FOnSelect) then
+      FOnSelect(Self);
+    FForm.RequestPaint;
+    NotifyChange;
+    Exit(Assigned(Owner));
+  end;
   if (FSelected = nil) or (FSelected = FForm) then
     Exit(False);
   { an inherited component in the selection or inside it stays: then nothing goes }
@@ -2217,6 +2403,17 @@ begin
         ACanvas.FillRect(OtherLeft + (if Corner in [1, 2] then Other.Width else 0) - HandleSize / 2,
           OtherTop + (if Corner in [2, 3] then Other.Height else 0) - HandleSize / 2, HandleSize, HandleSize, MultiColor);
     end;
+  { the inner element selected: its frame }
+  if Assigned(FSelectedItem) and Assigned(FItemOwner) and (FItemOwner = FSelected) and Assigned(FOnItemRect) then
+  begin
+    var ItemLeft, ItemTop, ItemWidth, ItemHeight, OwnerLeft, OwnerTop: Single;
+    if FOnItemRect(Self, FItemOwner, FSelectedItem, ItemLeft, ItemTop, ItemWidth, ItemHeight) then
+    begin
+      FItemOwner.FormOrigin(OwnerLeft, OwnerTop);
+      ACanvas.FrameRect(OwnerLeft + ItemLeft - 1, OwnerTop + ItemTop - 1, ItemWidth + 2, ItemHeight + 2, SelectionColor);
+      ACanvas.FrameRect(OwnerLeft + ItemLeft, OwnerTop + ItemTop, ItemWidth, ItemHeight, SelectionColor);
+    end;
+  end;
   { placing by a drag: the rectangle it will get; a band: what it selects }
   if FDrag in [ddPlace, ddBand] then
   begin
@@ -2292,6 +2489,15 @@ begin
       ACanvas.FillRect(ButtonLeft + 3, LineTop, ButtonSize - 6, 1, TipText);
       ACanvas.FillRect(ButtonLeft + 5 + (I mod 2) * 4, LineTop - 1, 2, 3, TipText);
     end;
+  end;
+  { a non-visual component: no size handles (its size is fixed), a frame round it shows it is chosen }
+  if (FSelected is TComponentTile) and (FExtra.Count = 0) then
+  begin
+    var TileLeft, TileTop: Single;
+    FSelected.FormOrigin(TileLeft, TileTop);
+    ACanvas.FrameRect(TileLeft - 3, TileTop - 3, FSelected.Width + 6, FSelected.Height + 6,
+      if IsInherited(FSelected) then InheritedColor else HandleColor, 2, 3);
+    Exit;
   end;
   if (FSelected = nil) or (FSelected = FForm) or (FExtra.Count > 0) then
     Exit;

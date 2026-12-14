@@ -61,9 +61,10 @@ const
     diagrams (lumimermaid.dll); vclscript JavaScript (lumiquickjs.dll); vclchart charts (no JavaScript: ECharts'
     custom series and functionPlot are not drawn); vclx docking, the inspector, viewers (an
     application's too); designide the form designer (a design host's, an application's with a designer);
-    dbsql the database components (TDatabase, TQuery, TTable over the drivers' native libraries); compress the codecs
+    dbsql the database components (TDatabase, TQuery, TTable over the drivers' native libraries); dbrest the REST data
+    components (TRestConnection, TRestDataSet over net); compress the codecs
     and archives (lumicompress.dll) }
-  PlatformPackages: array[0..24] of string = ('rtlwin', 'rtl', 'dbrtl', 'dbsql', 'compress', 'net', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
+  PlatformPackages: array[0..25] of string = ('rtlwin', 'rtl', 'dbrtl', 'dbsql', 'compress', 'net', 'dbrest', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
     'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'vclwebview', 'vclterminal', 'vclmermaid', 'vclscript', 'vclchart', 'vclx', 'designide',
     'testing');
 
@@ -1587,8 +1588,39 @@ begin
     finally
       FindClose(SR);
     end;
-    for var Name in Names do
-      Result := Result + [Name];
+    { a design package another one requires (dclvcldb: the data sets' editors) goes before it: by name, then
+      each package after the design packages it requires }
+    var Pending := TStringList.Create;
+    try
+      Pending.AddStrings(Names);
+      while Pending.Count > 0 do
+      begin
+        var Placed := False;
+        for var I := 0 to Pending.Count - 1 do
+        begin
+          var Ready := True;
+          for var Needed in PackageRequires(PlatformDir + 'source\vcl\' + Pending[I] + '.fpk') do
+            if (Pending.IndexOf(Needed) >= 0) and not SameText(Needed, Pending[I]) then
+              Ready := False;
+          if Ready then
+          begin
+            Result := Result + [Pending[I]];
+            Pending.Delete(I);
+            Placed := True;
+            Break;
+          end;
+        end;
+        if not Placed then
+        begin
+          { a cycle: the rest as it is (the build reports it) }
+          for var Name in Pending do
+            Result := Result + [Name];
+          Break;
+        end;
+      end;
+    finally
+      Pending.Free;
+    end;
   finally
     Names.Free;
   end;
@@ -1737,7 +1769,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, dbsql, compress, net, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclwebview, vclterminal, vclmermaid, vclscript, vclchart, vclx, designide, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, dbsql, compress, net, dbrest, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclwebview, vclterminal, vclmermaid, vclscript, vclchart, vclx, designide, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then
@@ -1772,6 +1804,13 @@ begin
     Result := Compile(RtlDir + '\rtl.fpk', ['-WB110000000', '-Xg', '@' + NetDir + '\net.cfg'],
       LibDir, LibDir, [LibDir, NetDir, PlatformDir + 'source\system', RtlDir], False);
   { the database runtime (Delphi's dbrtl): the Data.* units of source\rtl\data, built with the RTL above }
+  { (the platform's own units beside dbrtl.fpk, Data.JsonDataSet: built first as the rtl.fpk's are, with SC's
+    naming of the RTL - net.cfg - a unit first built inside the package's compile ends in an internal error) }
+  if Result then
+    for U in PackageUnits(RtlDir + '\dbrtl.fpk') do
+      if Result and FileExists(RtlDir + '\' + U + '.pas') then
+        Result := Compile(RtlDir + '\' + U + '.pas', ['@' + NetDir + '\net.cfg'], LibDir, LibDir,
+          [NetDir, PlatformDir + 'source\system', RtlDir, LibDir], False);
   if Result then
     Result := Compile(RtlDir + '\dbrtl.fpk', ['-WB118000000', '-Xg'], LibDir, LibDir, [LibDir, RtlDir], False);
   { the database components (source\data's Data.Sql.*, SC's): their units in one run (a driver unit naming them all),
@@ -1837,6 +1876,33 @@ begin
       Result := Compile(NetDir + '\net.fpk', ['-WB11C000000', '-Xg', '@' + NetDir + '\net.cfg'], LibDir, LibDir,
         [LibDir, NetDir, PlatformDir + 'source\system', RtlDir], False);
   end;
+  { the REST data components (source\data's Data.Rest.*): over net and dbrtl, their units in one run as dbsql's, then the
+    package }
+  if Result then
+  begin
+    var RestDriver := LibDir + 'dbrest_all.pas';
+    with TStringList.Create do
+    try
+      Add('unit dbrest_all;');
+      Add('');
+      Add('interface');
+      Add('');
+      Add('uses');
+      Add('  ' + string.Join(','#13#10'  ', PackageUnits(DataDir + '\dbrest.fpk')) + ';');
+      Add('');
+      Add('implementation');
+      Add('');
+      Add('end.');
+      WriteBOM := False;
+      SaveToFile(RestDriver, TEncoding.UTF8);
+    finally
+      Free;
+    end;
+    Result := Compile(RestDriver, ['@' + NetDir + '\net.cfg'], LibDir, LibDir, [LibDir, DataDir, NetDir], False);
+    if Result then
+      Result := Compile(DataDir + '\dbrest.fpk', ['-WB11D000000', '-Xg', '@' + NetDir + '\net.cfg'], LibDir, LibDir,
+        [LibDir, DataDir, NetDir], False);
+  end;
   { the visual library: ui (the base), data, controls }
   if Result then
     Result := BuildControls;
@@ -1900,7 +1966,8 @@ begin
       PackageUnits(PlatformDir + 'source\vcl\vcleditor.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorcode.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditordiff.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorsql.fpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditormd.fpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditordb.fpk') +
-      PackageUnits(PlatformDir + 'source\data\dbsql.fpk') + PackageUnits(PlatformDir + 'source\rtl\compress.fpk') + NetUnits do
+      PackageUnits(PlatformDir + 'source\data\dbsql.fpk') + PackageUnits(PlatformDir + 'source\data\dbrest.fpk') +
+      PackageUnits(PlatformDir + 'source\rtl\compress.fpk') + NetUnits do
       for var ScDir in ScDirs do
         if FileExists(ScDir + '\' + ScUnit + '.pas') then
         begin

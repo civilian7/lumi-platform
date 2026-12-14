@@ -10,7 +10,9 @@
   # the program's hints shown too (with -Packages): a unit of its uses not used (5023) ...
   [switch]$Hints,
   # every unit compiled again: the output folder emptied first (otherwise only what changed, and what depends on it)
-  [switch]$Clean
+  [switch]$Clean,
+  # build lumiStudio without launching it
+  [switch]$NoLaunch
 )
 # Build lumiStudio (codename hanyang) - or another program on the SC components - statically:
 # the compiler profile source\vcl\vcl.cfg (the Vcl.* aliases), the platform's sources
@@ -25,6 +27,14 @@ $Studio = -not $Program
 if ($Studio) { $Packages = [switch]$true }
 if ($Studio) { $Program = Join-Path $Root 'source\ide\lumiStudio.fpr' }
 if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else { Join-Path $Root ('out\studio-' + [IO.Path]::GetFileNameWithoutExtension($Program)) } }
+
+if ($Studio) {
+  $Bin = Join-Path $Root 'bin'
+  $StudioExe = Join-Path $Bin 'lumiStudio.exe'
+  Get-Process -Name lumiStudio -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -eq $StudioExe } |
+    Stop-Process -Force -PassThru | Wait-Process
+}
 
 $roots = @('vcl', 'system', 'net', 'data', 'rtl', 'ToolsAPI', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
 # the tools' shared units the IDE uses too (LumiPe: a program's imports, for Project > Deployment)
@@ -193,10 +203,29 @@ function Install-RuntimeData([string]$Dir) {
   Copy-Changed (Join-Path $Root 'source\vcl\TextEditor\Highlighters') $highlighters
 }
 
+if ($Packages) {
+  # the self-test's ActiveX package (tests\ole\pkg, its SHDocVw_TLB made by tests\ole\run.ps1): <out>\axpkg beside the program, built against
+  # the packages of this build, on the same terms as the one above
+  $axSource = Join-Path $Root 'tests\ole\pkg'
+  if (Test-Path (Join-Path $axSource 'SHDocVw_TLB.pas')) {
+    $axPkg = Join-Path $Out 'axpkg'
+    $axFpl = Get-Item (Join-Path $axPkg 'axpkg.fpl') -ErrorAction SilentlyContinue
+    $axNewest = @(Get-ChildItem $axSource -File) + @(Get-ChildItem (Join-Path $lib '*.fpl')) + @(Get-ChildItem (Join-Path $Out '*.fpl')) + @($PpcFile) |
+      Sort-Object LastWriteTimeUtc | Select-Object -Last 1
+    if (-not $axFpl -or ($axNewest.LastWriteTimeUtc -gt $axFpl.LastWriteTimeUtc)) {
+      if (Test-Path $axPkg) { Remove-Item $axPkg -Recurse -Force }
+      New-Item -ItemType Directory -Force $axPkg | Out-Null
+      $axArgs = @('-n', "@$(Join-Path $lib 'base.cfg')", "@$(Join-Path $Root 'platform.cfg')", "@$(Join-Path $lib 'packages.cfg')",
+        "-Fu$axSource", "-Fu$lib", "-Fi$(Join-Path $Root 'source')", "-FU$axPkg", "-FE$axPkg", '-vq')
+      $axLog = @(& $Ppc @axArgs (Join-Path $axSource 'SHDocVw_TLB.pas') 2>&1) +
+        @(& $Ppc @axArgs '-WB171000000' '-Xg' (Join-Path $axSource 'axpkg.fpk') 2>&1)
+      if ($axLog | Select-String -Pattern '(Error|Fatal):') { $axLog | Select-String -Pattern '(Error|Fatal):' | Select-Object -First 5 | ForEach-Object { "axpkg: $($_.Line)" } }
+    }
+  }
+}
 if ($Studio) {
-  $Bin = Join-Path $Root 'bin'
   New-Item -ItemType Directory -Force $Bin | Out-Null
-  Copy-Item $exe (Join-Path $Bin 'lumiStudio.exe') -Force
+  Copy-Item $exe $StudioExe -Force
   # its line information (the error window's call stack): beside it, as its .gnu_debuglink names it
   $dbg = [IO.Path]::ChangeExtension($exe, '.dbg')
   if (Test-Path $dbg) { Copy-Item $dbg (Join-Path $Bin 'lumiStudio.dbg') -Force }
@@ -204,6 +233,7 @@ if ($Studio) {
   # packages load are put there by lumi lib)
   if ($Packages) {
     Copy-Item (Join-Path $Out '*.fpl') $Bin -Force
+    if (Test-Path (Join-Path $Out 'axpkg')) { Copy-Item (Join-Path $Out 'axpkg') $Bin -Recurse -Force }
     # the self-test's package for Component > Install Packages (tests\designpkg): built into out\designpkg,
     # never into bin (it is installed from there and removed again)
     $testPkg = Join-Path $Root 'out\designpkg'
@@ -224,7 +254,10 @@ if ($Studio) {
   }
   Copy-Item (Join-Path $Root 'third_party\win64\*.dll') $Bin -Force
   Install-RuntimeData $Bin
-  "built: $(Join-Path $Bin 'lumiStudio.exe')"
+  "built: $StudioExe"
+  if (-not $NoLaunch) {
+    Start-Process -FilePath $StudioExe -WorkingDirectory $Bin
+  }
 } else {
   # a sample runs on bin's packages and native libraries (bin first on its path): none are copied beside it,
   # that is for a distribution

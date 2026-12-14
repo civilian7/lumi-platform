@@ -8,6 +8,7 @@ interface
 {$REGION 'uses'}
 uses
   System.SysUtils,
+  System.Classes,
   Data.Sql.Provider,
   Data.Sql.BaseProvider,
   Data.Sql.SQLite.Connection,
@@ -111,11 +112,13 @@ type
     function CreateProvider(const AFilePath: string; const APassword: string = ''): IDatabaseProvider;
   end;
 
+{ Keep ordinary paths intact. Only explicit SQLite options require a file URI. }
+function SQLitePathWithOptions(const APath: string; AOptions: TStrings; AReadOnly: Boolean = False): string;
+
 implementation
 
 {$REGION 'uses'}
 uses
-  System.Classes,
   Data.Sql.Manager,
   System.Lang,
   System.Log,
@@ -677,6 +680,32 @@ end;
 {$ENDREGION}
 
 {$REGION 'TSQLiteProviderFactory'}
+
+function SQLitePathWithOptions(const APath: string; AOptions: TStrings; AReadOnly: Boolean): string;
+begin
+  Result := APath;
+  if (APath = '') or (APath = ':memory:') or APath.StartsWith('file:', True) then
+    Exit;
+  var Mode := LowerCase(Trim(AOptions.Values['mode']));
+  var Cache := LowerCase(Trim(AOptions.Values['cache']));
+  if (Mode = '') and (Cache = '') then
+    Exit;
+  if (Mode <> '') and (Mode <> 'ro') and (Mode <> 'rw') and (Mode <> 'rwc') then
+    raise EArgumentException.Create('SQLite mode: ro, rw, or rwc');
+  if (Cache <> '') and (Cache <> 'private') and (Cache <> 'shared') then
+    raise EArgumentException.Create('SQLite cache: private or shared');
+  if AReadOnly then
+    Mode := 'ro';
+
+  var Path := APath.Replace('%', '%25').Replace('#', '%23').Replace('?', '%3F').Replace('', '/');
+  if Path.StartsWith('//') then
+    Path := '//' + Path;
+  Result := 'file:' + Path;
+  if Mode <> '' then
+    Result := Result + '?mode=' + Mode;
+  if Cache <> '' then
+    Result := Result + (if Mode = '' then '?' else '&') + 'cache=' + Cache;
+end;
 
 function TSQLiteProviderFactory.CreateProvider(const AFilePath: string; const APassword: string): IDatabaseProvider;
 var

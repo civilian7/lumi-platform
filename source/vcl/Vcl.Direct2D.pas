@@ -939,7 +939,7 @@ type
     /// <param name="AAlpha">투명도.</param>
     /// <param name="ASize">한 변(px). 0 이면 96DPI 기준 12 — 호출측이 DPI 로 올려 넘긴다.</param>
     procedure DrawPin(ACX, ACY: Integer; AColor: TColor; AAlpha: Single = 1.0;
-      ASize: Integer = 0);
+      ASize: Integer = 0; AHorizontal: Boolean = False);
     /// <summary>
     ///   별표(*) 표시를 도형으로 그립니다(중심 좌표 기준, 3선 교차 = 6방향).
     ///   필수 입력 표시 등에 공용으로 사용합니다.
@@ -5555,7 +5555,7 @@ const
     (0.00, 0.00, 0.17, 0.17, 0.56, 0.56, 0.72, 0.72, 1.00, 0.72, 0.72, 0.56, 0.56, 0.17, 0.17);
 
 procedure TD2DCanvas.DrawPin(ACX, ACY: Integer; AColor: TColor; AAlpha: Single;
-  ASize: Integer);
+  ASize: Integer; AHorizontal: Boolean);
 begin
   var LSize := ASize;
 
@@ -5573,6 +5573,12 @@ begin
   begin
     var LX := LLeft + SC_PIN_X[I] * LSize;
     var LY := LTop + SC_PIN_Y[I] * LSize;
+    { 눕힌 압정(풀린 상태): 같은 실루엣을 대각선으로 접어 바늘이 오른쪽을 향하게 한다 }
+    if AHorizontal then
+    begin
+      LX := LLeft + SC_PIN_Y[I] * LSize;
+      LY := LTop + SC_PIN_X[I] * LSize;
+    end;
 
     if I = Low(SC_PIN_X) then
     begin

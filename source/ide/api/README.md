@@ -723,6 +723,10 @@ Arguments: `name: type`, `?` when optional.
 
 | Method | Description | Arguments | Result |
 |---|---|---|---|
+| `tools.apiClient.importCurl` | Import curl from Clipboard |  |  |
+| `tools.apiClient.new` | New API Collection |  |  |
+| `tools.apiClient.open` | Open API Collection |  |  |
+| `tools.apiClient.show` | Show API Client |  |  |
 | `tools.configureTools` | Configure Tools |  |  |
 | `tools.debuggerOptions` | Debugger Options |  |  |
 | `tools.editorOptions` | Editor Options |  |  |

@@ -198,8 +198,7 @@ type
   /// <summary>
   ///   테마 적용 버튼. TCustomControl 기반 D2D 렌더링. VCL 스타일 간섭 없음.
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TButton = class(TButtonControl, IAccessibleControl, IUIAAccessKey)
+  TCustomButton = class(TButtonControl, IAccessibleControl, IUIAAccessKey)
   private
     FCancel: Boolean;
     { 주의: <c>Caption</c> 의 <b>캐시</b>다 — 여기에 직접 쓰지 마라. 값의 주인은
@@ -391,11 +390,14 @@ type
     property Variant: TButtonVariant read FVariant write SetVariant default bvDefault;
   end;
 
+  [ComponentPlatforms(pfidWindows)]
+  TButton = class(TCustomButton)
+  end;
+
   /// <summary>
   ///   포커스를 받지 않는 플랫 버튼. 테마/다국어/SVG 아이콘 지원.
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TSpeedButton = class(TFlatButton)
+  TCustomSpeedButton = class(TFlatButton)
   private
     FAllowAllUp: Boolean;
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c> 이고 갱신은
@@ -500,6 +502,10 @@ type
     property IconName: string read FIconName write SetIconName;
     /// <summary>아이콘 한 변의 크기(96DPI 기준 논리 px, 기본 16). DPI 로 스케일됩니다.</summary>
     property IconSize: Integer read FIconSize write SetIconSize default 16;
+  end;
+
+  [ComponentPlatforms(pfidWindows)]
+  TSpeedButton = class(TCustomSpeedButton)
   end;
 
   /// <summary>
@@ -1244,7 +1250,7 @@ end;
 
 {$REGION 'TSpeedButton'}
 
-constructor TSpeedButton.Create(AOwner: TComponent);
+constructor TCustomSpeedButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1256,14 +1262,14 @@ begin
   Height := 24;
 end;
 
-destructor TSpeedButton.Destroy;
+destructor TCustomSpeedButton.Destroy;
 begin
   FreeAndNil(FGlyph);
 
   inherited;
 end;
 
-procedure TSpeedButton.ApplyLanguage;
+procedure TCustomSpeedButton.ApplyLanguage;
 begin
   if FLangKey <> '' then
   begin
@@ -1271,12 +1277,12 @@ begin
   end;
 end;
 
-function TSpeedButton.ButtonCaption: string;
+function TCustomSpeedButton.ButtonCaption: string;
 begin
   Result := FCaption;
 end;
 
-function TSpeedButton.PreferredWidth: Integer;
+function TCustomSpeedButton.PreferredWidth: Integer;
 const
   CPadH = 6;      { Paint 와 같은 값 — 여기서 어긋나면 잰 폭이 그리는 폭과 달라진다 }
   CIconGap = 4;
@@ -1330,7 +1336,7 @@ begin
   end;
 end;
 
-procedure TSpeedButton.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCustomSpeedButton.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBg, LFg: TColor;
   LX: Integer;
@@ -1440,7 +1446,7 @@ begin
   Checked := TCustomAction(Sender).Checked;
 end;
 
-procedure TSpeedButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+procedure TCustomSpeedButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
 begin
   inherited;
 
@@ -1462,7 +1468,7 @@ begin
   end;
 end;
 
-procedure TSpeedButton.DoClick;
+procedure TCustomSpeedButton.DoClick;
 begin
   { 토글 그룹이면 누를 때마다 상태를 뒤집는다 — 표준 TSpeedButton 과 같은 규칙:
     안 눌려 있으면 누르고, 눌려 있으면 AllowAllUp 일 때만 푼다. }
@@ -1482,13 +1488,13 @@ begin
   inherited;
 end;
 
-function TSpeedButton.GetPressed: Boolean;
+function TCustomSpeedButton.GetPressed: Boolean;
 begin
   { 토글로 눌린 상태도 "눌린 모습"이다 — 손을 떼도 유지된다. }
   Result := inherited or FDown;
 end;
 
-procedure TSpeedButton.SetDown(AValue: Boolean);
+procedure TCustomSpeedButton.SetDown(AValue: Boolean);
 begin
   if FDown = AValue then
   begin
@@ -1504,9 +1510,9 @@ begin
     for var I := 0 to Parent.ControlCount - 1 do
     begin
       var LCtrl := Parent.Controls[I];
-      if (LCtrl <> Self) and (LCtrl is TSpeedButton) then
+      if (LCtrl <> Self) and (LCtrl is TCustomSpeedButton) then
       begin
-        var LBtn := TSpeedButton(LCtrl);
+        var LBtn := TCustomSpeedButton(LCtrl);
         if LBtn.FGroupIndex = FGroupIndex then
         begin
           { 주의: 필드에 직접 대입 — 세터를 타면 서로를 풀며 재귀한다. }
@@ -1520,7 +1526,7 @@ begin
   Invalidate;
 end;
 
-procedure TSpeedButton.CMTextChanged(var AMsg: TMessage);
+procedure TCustomSpeedButton.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1528,20 +1534,20 @@ begin
   Invalidate;
 end;
 
-function TSpeedButton.SetDisplayText(const AValue: string): Boolean;
+function TCustomSpeedButton.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSpeedButton.SetGlyph(AValue: TBitmap);
+procedure TCustomSpeedButton.SetGlyph(AValue: TBitmap);
 begin
   { 값을 복사해 보관한다 — .dfm 스트리머가 넘겨 준 비트맵의 수명은 여기 있지 않다. }
   FGlyph.Assign(AValue);
   Invalidate;
 end;
 
-procedure TSpeedButton.SetIconName(const AValue: string);
+procedure TCustomSpeedButton.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -1550,7 +1556,7 @@ begin
   end;
 end;
 
-procedure TSpeedButton.SetIconSize(AValue: Integer);
+procedure TCustomSpeedButton.SetIconSize(AValue: Integer);
 begin
   if AValue < 8 then
     AValue := 8;
@@ -1562,7 +1568,7 @@ begin
   end;
 end;
 
-procedure TSpeedButton.SetLangKey(const AValue: string);
+procedure TCustomSpeedButton.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   ApplyLanguage;
@@ -4224,7 +4230,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TButton'}
-function TButton.TextBaseline: Single;
+function TCustomButton.TextBaseline: Single;
 begin
   if FCaption = '' then
   begin
@@ -4234,7 +4240,7 @@ begin
   Result := SCCenteredTextBaseline(Font.Name, Font.Size, fsBold in Font.Style, fsItalic in Font.Style, CurrentPPI, Height);
 end;
 
-constructor TButton.Create(AOwner: TComponent);
+constructor TCustomButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -4247,18 +4253,18 @@ begin
   Height := 26;
 end;
 
-destructor TButton.Destroy;
+destructor TCustomButton.Destroy;
 begin
   SetImages(nil);   // 리스너 해제 + free-notification 제거
   inherited;
 end;
 
-procedure TButton.ImagesChanged(ASender: TObject);
+procedure TCustomButton.ImagesChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TButton.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TCustomButton.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited;
   if (Operation = opRemove) and (AComponent = FImages) then
@@ -4271,7 +4277,7 @@ begin
   end;
 end;
 
-procedure TButton.SetImages(AValue: TImageList);
+procedure TCustomButton.SetImages(AValue: TImageList);
 begin
   if FImages = AValue then
   begin
@@ -4295,7 +4301,7 @@ begin
   Invalidate;
 end;
 
-procedure TButton.SetImageIndex(AValue: Integer);
+procedure TCustomButton.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -4306,7 +4312,7 @@ end;
 
 { 캡션이 넘치면 그만큼만 넓힌다. 줄이지 않는 것이 이 규칙의 핵심 — 줄이면 나란히 놓인
   버튼들의 폭이 캡션 길이에 따라 들쭉날쭉해진다. }
-procedure TButton.FitCaptionWidth;
+procedure TCustomButton.FitCaptionWidth;
 begin
   if not SCButtonAutoFitCaption then
   begin
@@ -4325,7 +4331,7 @@ begin
   end;
 end;
 
-procedure TButton.Loaded;
+procedure TCustomButton.Loaded;
 begin
   inherited;
 
@@ -4333,7 +4339,7 @@ begin
   FitCaptionWidth;
 end;
 
-procedure TButton.CMTextChanged(var AMsg: TMessage);
+procedure TCustomButton.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -4342,7 +4348,7 @@ begin
   Invalidate;
 end;
 
-procedure TButton.SetDefault(AValue: Boolean);
+procedure TCustomButton.SetDefault(AValue: Boolean);
 begin
   if FDefault <> AValue then
   begin
@@ -4355,7 +4361,7 @@ begin
   end;
 end;
 
-procedure TButton.SetDescription(const AValue: string);
+procedure TCustomButton.SetDescription(const AValue: string);
 begin
   if FDescription <> AValue then
   begin
@@ -4364,7 +4370,7 @@ begin
   end;
 end;
 
-procedure TButton.SetDisplay(AValue: TButtonDisplay);
+procedure TCustomButton.SetDisplay(AValue: TButtonDisplay);
 begin
   if FDisplay <> AValue then
   begin
@@ -4379,7 +4385,7 @@ end;
   '&' 해석은 <see cref="Vcl.Direct2D.TD2DCanvas"/> 의 몫이다(StripAccelerator +
   키보드 큐). 버튼은 원문을 그대로 넘긴다. }
 
-procedure TButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+procedure TCustomButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
 begin
   inherited;
 
@@ -4403,7 +4409,7 @@ begin
   end;
 end;
 
-procedure TButton.SetCommand(AValue: TCommand);
+procedure TCustomButton.SetCommand(AValue: TCommand);
 begin
   FCommand := AValue;
   if FCommand <> nil then
@@ -4412,7 +4418,7 @@ begin
   Invalidate;
 end;
 
-procedure TButton.SetLangKey(const AValue: string);
+procedure TCustomButton.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   ApplyLanguage;
@@ -4447,7 +4453,7 @@ const
     (Icon: 'info';      LangKey: 'btn.help';     Default: @SButtonKindHelpDefault;     DlgResult: mrNone)     // bkHelp
   );
 
-procedure TButton.ApplyLanguage;
+procedure TCustomButton.ApplyLanguage;
 begin
   { Kind 버튼: 앱이 LangKey 를 정의하면 그 값, 없으면 컴포넌트 내장 기본 캡션(SLangDef).
     이로써 .lang 키가 없는 앱에서도 동작하고, 앱이 키를 주면 오버라이드된다. }
@@ -4458,7 +4464,7 @@ begin
     Caption := SLang(FLangKey);
 end;
 
-function TButton.PreferredWidth: Integer;
+function TCustomButton.PreferredWidth: Integer;
 begin
   var LM := SCButtonMetrics(Size);
   var LPadH := MulDiv(LM.PadH, FCurrentPPI, 96);
@@ -4498,7 +4504,7 @@ begin
   end;
 end;
 
-procedure TButton.ThemeChanged;
+procedure TCustomButton.ThemeChanged;
 begin
   if FCommand <> nil then
     Enabled := FCommand.Enabled;
@@ -4506,7 +4512,7 @@ begin
   Invalidate;
 end;
 
-function TButton.ValidateBeforeClick: Boolean;
+function TCustomButton.ValidateBeforeClick: Boolean;
 begin
   var LForm := GetParentForm(Self);
   if LForm = nil then
@@ -4534,7 +4540,7 @@ begin
   Result := SCValidateInputs(LRoot, GButtonValidator);
 end;
 
-procedure TButton.DoClick;
+procedure TCustomButton.DoClick;
 var
   LForm: TCustomWinForm;
 begin
@@ -4581,7 +4587,7 @@ begin
   inherited;
 end;
 
-procedure TButton.SetIconName(const AValue: string);
+procedure TCustomButton.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -4590,7 +4596,7 @@ begin
   end;
 end;
 
-procedure TButton.SetIconPosition(AValue: TIconPosition);
+procedure TCustomButton.SetIconPosition(AValue: TIconPosition);
 begin
   if FIconPosition <> AValue then
   begin
@@ -4599,7 +4605,7 @@ begin
   end;
 end;
 
-procedure TButton.SetKind(AValue: TButtonKind);
+procedure TCustomButton.SetKind(AValue: TButtonKind);
 begin
   if FKind = AValue then
   begin
@@ -4631,7 +4637,7 @@ begin
   Invalidate;
 end;
 
-procedure TButton.SetRadius(AValue: Integer);
+procedure TCustomButton.SetRadius(AValue: Integer);
 begin
   if FRadius <> AValue then
   begin
@@ -4640,7 +4646,7 @@ begin
   end;
 end;
 
-procedure TButton.SetVariant(AValue: TButtonVariant);
+procedure TCustomButton.SetVariant(AValue: TButtonVariant);
 begin
   if FVariant <> AValue then
   begin
@@ -4649,7 +4655,7 @@ begin
   end;
 end;
 
-procedure TButton.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCustomButton.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 주의: <b>둥근 모서리 <u>바깥</u>을 먼저 부모색으로 지운다.</b>
     이 컨트롤은 윈도우드 + csOpaque 라 VCL 이 배경을 지워 주지 않고, 부모는
@@ -4795,7 +4801,7 @@ begin
   end;
 end;
 
-procedure TButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   { 주의: <b>포커스 이동은 베이스가 이미 한다</b> — <c>TCustomControl.MouseDown</c> 이
     <c>TabStop</c> 인 컨트롤에만 준다("툴바 플랫버튼·팝업 콘텐츠(TabStop=False)는 제외돼
@@ -4807,7 +4813,7 @@ begin
   inherited;
 end;
 
-procedure TButton.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TCustomButton.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   AMsg.Result := DLGC_BUTTON;
 
@@ -4815,7 +4821,7 @@ begin
     AMsg.Result := AMsg.Result or DLGC_DEFPUSHBUTTON;
 end;
 
-procedure TButton.CMDialogChar(var AMsg: TCMDialogChar);
+procedure TCustomButton.CMDialogChar(var AMsg: TCMDialogChar);
 begin
   if IsAccel(AMsg.CharCode, FCaption) and Enabled and Visible then
   begin
@@ -4826,7 +4832,7 @@ begin
     inherited;
 end;
 
-procedure TButton.CMDialogKey(var AMsg: TCMDialogKey);
+procedure TCustomButton.CMDialogKey(var AMsg: TCMDialogKey);
 begin
   { Enter → 포커스된 버튼 또는 Default 버튼, Escape → Cancel 버튼 }
   if (AMsg.CharCode = VK_RETURN) and (Focused or FDefault) then
@@ -4844,37 +4850,37 @@ begin
     inherited;
 end;
 
-function TButton.UIARole: TUIARole;
+function TCustomButton.UIARole: TUIARole;
 begin
   Result := urButton;
 end;
 
-function TButton.UIAAccessKey: string;
+function TCustomButton.UIAAccessKey: string;
 begin
   Result := SCUIACaptionAccessKey(FCaption);
 end;
 
-function TButton.UIAName: string;
+function TCustomButton.UIAName: string;
 begin
   Result := SCUIACaptionName(FCaption);
 end;
 
-function TButton.UIAValue: string;
+function TCustomButton.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TButton.UIAPatterns: TUIAPatterns;
+function TCustomButton.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke];
 end;
 
-function TButton.UIAEnabled: Boolean;
+function TCustomButton.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TButton.UIAInvoke;
+procedure TCustomButton.UIAInvoke;
 begin
   if Enabled then
   begin
@@ -4882,63 +4888,63 @@ begin
   end;
 end;
 
-function TButton.UIAToggleState: TUIAToggle;
+function TCustomButton.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TButton.UIAToggle;
+procedure TCustomButton.UIAToggle;
 begin
   // 버튼은 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TButton.UIAReadOnly: Boolean;
+function TCustomButton.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TButton.UIASetValue(const AValue: string);
+procedure TCustomButton.UIASetValue(const AValue: string);
 begin
   // 버튼은 Value 패턴 미지원 — 무동작.
 end;
 
-function TButton.UIAElements: TUIAElements;
+function TCustomButton.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TButton.UIAElementInvoke(const AId: Integer);
+procedure TCustomButton.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TButton.UIAElementSelect(const AId: Integer);
+procedure TCustomButton.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TButton.UIASelected: Boolean;
+function TCustomButton.UIASelected: Boolean;
 begin
   // 버튼은 선택 항목형 컨트롤 아님.
   Result := False;
 end;
 
-procedure TButton.UIASelectSelf;
+procedure TCustomButton.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TButton.UIAElementToggle(const AId: Integer);
+procedure TCustomButton.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TButton.UIARange: TUIARange;
+function TCustomButton.UIARange: TUIARange;
 begin
   // 버튼은 RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
   // 주의: 이 클래스에 Boolean 프로퍼티 Default(기본 버튼 여부)가 있어 전역 Default() 컴파일러
@@ -4951,18 +4957,18 @@ begin
   Result.ReadOnly := True;
 end;
 
-procedure TButton.UIARangeSetValue(const AValue: Double);
+procedure TCustomButton.UIARangeSetValue(const AValue: Double);
 begin
   // 버튼은 RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TButton.UIAExpanded: Boolean;
+function TCustomButton.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TButton.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomButton.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

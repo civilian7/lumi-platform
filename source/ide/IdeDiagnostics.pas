@@ -749,8 +749,12 @@ begin
     { every open text: what is in the editor is what is checked }
     if (Page.ControlCount > 0) and (Page.Controls[0] is TCodeEditor) and
       SameText(Copy(Page.Hint, 1, Length(Folder)), Folder) then
-      TFile.WriteAllText(Shadow + Copy(Page.Hint, Length(Folder) + 1, MaxInt), TCodeEditor(Page.Controls[0]).Text,
-        TEncoding.UTF8);
+    begin
+      { a file gone from the disk (its folder too) is still an open text: its folder in the copy is made }
+      var Target := Shadow + Copy(Page.Hint, Length(Folder) + 1, MaxInt);
+      ForceDirectories(ExtractFilePath(Target));
+      TFile.WriteAllText(Target, TCodeEditor(Page.Controls[0]).Text, TEncoding.UTF8);
+    end;
   end;
   var Lumi := GetEnvironmentVariable('LUMI');
   if Lumi = '' then

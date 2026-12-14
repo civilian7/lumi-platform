@@ -710,6 +710,9 @@ type
     function GetLeftAreaWidth: Integer;
     function GetRightAreaWidth: Integer;
     function GetToolbarAreaWidth: Integer;
+    function NavAreaWidth: Integer;
+    function ToolbarOrigin: Integer;
+    function ToolbarItemsLeft: Integer;
     /// <summary><see cref="HeaderControl"/> 이 탭 줄에서 <b>미리 차지하는</b> 폭(px, 배율 반영).
     ///   <c>HeaderControlWidth = 0</c>(자리 남는 만큼)이면 0 — 그때는 탭을 밀지 않는다.</summary>
     function GetHeaderControlAreaWidth: Integer;
@@ -3567,16 +3570,32 @@ begin
   end;
 end;
 
+function TPageControl.NavAreaWidth: Integer;
+begin
+  Result := 0;
+  if NavButtonsActive and (FTabs.Count > 1) then
+    Result := 2 * (Sc(BTN_DIAM) + Sc(BTN_GAP));
+end;
+
+function TPageControl.ToolbarOrigin: Integer;
+begin
+  if FTabOptions.FAlignment = taTabRight then
+    Exit(0);
+  Result := GetTabsAreaRight;
+  if HasAddButton then
+    Inc(Result, Sc(BTN_DIAM + 4));
+end;
+
+function TPageControl.ToolbarItemsLeft: Integer;
+begin
+  Result := ToolbarOrigin + NavAreaWidth + GetHeaderControlAreaWidth + Sc(DIVIDER_WIDTH) + Sc(BTN_MARGIN);
+end;
+
 function TPageControl.GetToolbarAreaWidth: Integer;
 var
   I, LCount: Integer;
 begin
-  Result := 0;
-
-  if NavButtonsActive and (FTabs.Count > 1) then
-    Result := Result + Sc(BTN_DIAM) + Sc(BTN_GAP) + Sc(BTN_DIAM) + Sc(BTN_GAP);
-
-  Result := Result + Sc(DIVIDER_WIDTH);
+  Result := NavAreaWidth + Sc(DIVIDER_WIDTH);
 
   { 주의: 탭 줄에 얹은 컨트롤도 <b>이 폭에 포함</b>한다 — 탭이 차지할 수 있는 자리를 정하는 것이
     이 함수 하나이므로, 여기 넣지 않으면 탭이 컨트롤 밑으로 들어간다. }
@@ -5860,11 +5879,7 @@ function TPageControl.HitTestScrollLeft(AX, AY: Integer): Boolean;
 var
   LNavX, LBtnCY, LR, LBase: Integer;
 begin
-  LBase := GetTabsAreaRight;
-  if HasAddButton then
-  begin
-    Inc(LBase, Sc(BTN_DIAM + 4));
-  end;
+  LBase := ToolbarOrigin;
 
   { ‹ 를 그리지 않았으면 그 자리는 › 의 것이다(HitTestScrollRight). }
   if (FScrollButtonMode = tsbAuto) and not CanScrollLeft then
@@ -5890,11 +5905,7 @@ function TPageControl.HitTestScrollRight(AX, AY: Integer): Boolean;
 var
   LNavX, LBtnCY, LR, LBase: Integer;
 begin
-  LBase := GetTabsAreaRight;
-  if HasAddButton then
-  begin
-    Inc(LBase, Sc(BTN_DIAM + 4));
-  end;
+  LBase := ToolbarOrigin;
 
   LNavX := LBase + Sc(BTN_GAP) + Sc(BTN_DIAM) + Sc(BTN_GAP) + Sc(BTN_DIAM) div 2;
 
@@ -6050,15 +6061,7 @@ begin
   if (AY < LBtnCY - LR) or (AY > LBtnCY + LR) then
     Exit;
 
-  if FTabOptions.FAlignment = taTabRight then
-    LX := Sc(BTN_MARGIN)
-  else
-  begin
-    LX := GetTabsAreaRight;
-    if HasAddButton then
-      Inc(LX, Sc(BTN_DIAM + 4));
-    Inc(LX, Sc(DIVIDER_WIDTH) + Sc(BTN_MARGIN));
-  end;
+  LX := ToolbarItemsLeft;
 
   for I := 0 to FToolbarItems.Count - 1 do
   begin
@@ -6186,11 +6189,17 @@ begin
         FCtxPin.Caption := SLangDef('tab.pin', '고정');
 
       { 고정 탭은 닫기 불가 }
-      var LIsPinned := FTabs[LTabIdx].Pinned;
-      FCtxClose.Enabled := (FTabs.Count > 1) and not LIsPinned;
-      FCtxCloseOthers.Enabled := FTabs.Count > 1;
-      FCtxCloseRight.Enabled := LTabIdx < FTabs.Count - 1;
-      FCtxCloseAll.Enabled := FTabs.Count > 1;
+      FCtxClose.Enabled := not FTabs[LTabIdx].Pinned and FTabs[LTabIdx].CanClose;
+      FCtxCloseOthers.Enabled := False;
+      FCtxCloseRight.Enabled := False;
+      for var Index := 0 to FTabs.Count - 1 do
+        if (Index <> LTabIdx) and not FTabs[Index].Pinned and FTabs[Index].CanClose then
+        begin
+          FCtxCloseOthers.Enabled := True;
+          if Index > LTabIdx then
+            FCtxCloseRight.Enabled := True;
+        end;
+      FCtxCloseAll.Enabled := FCtxClose.Enabled or FCtxCloseOthers.Enabled;
 
       LPt := ClientToScreen(Point(AX, AY));
       FContextMenu.Popup(LPt.X, LPt.Y);
@@ -6229,8 +6238,10 @@ begin
   end;
 
   { ← 스크롤 왼쪽 }
-  if NavButtonsActive and HitTestScrollLeft(LLocalX, LLocalY) then
+  if (NavAreaWidth > 0) and HitTestScrollLeft(LLocalX, LLocalY) then
   begin
+    if not CanScrollLeft then
+      Exit;
     FPressScrollLeft := True;
     DoScrollStep(-1);
     if FScrollAutoRepeat then
@@ -6239,8 +6250,10 @@ begin
   end;
 
   { → 스크롤 오른쪽 }
-  if NavButtonsActive and HitTestScrollRight(LLocalX, LLocalY) then
+  if (NavAreaWidth > 0) and HitTestScrollRight(LLocalX, LLocalY) then
   begin
+    if not CanScrollRight then
+      Exit;
     FPressScrollRight := True;
     DoScrollStep(1);
     if FScrollAutoRepeat then
@@ -6390,7 +6403,7 @@ begin
     { 스크롤 네비 버튼 호버 }
     var LNewScrollL := False;
     var LNewScrollR := False;
-    if NavButtonsActive and LInTabBar then
+    if (NavAreaWidth > 0) and LInTabBar then
     begin
       LNewScrollL := HitTestScrollLeft(LLocalX, LLocalY);
       LNewScrollR := HitTestScrollRight(LLocalX, LLocalY);
@@ -7146,15 +7159,7 @@ begin
   LD.PopClip;
 
   { ---- 도구 영역 배경 ---- }
-  var LToolStart: Integer;
-  if FTabOptions.FAlignment = taTabRight then
-    LToolStart := 0
-  else
-  begin
-    LToolStart := LAreaRight;
-    if HasAddButton then
-      Inc(LToolStart, Sc(BTN_DIAM + 4));
-  end;
+  var LToolStart := ToolbarOrigin;
 
   if FTabOptions.FAlignment = taTabRight then
     LD.FillRect(Rect(0, LTabBarTop, LAreaLeft, LTabBarTop + LBarH), LBarBg)
@@ -7202,14 +7207,14 @@ begin
   begin
     var LDividerColor: TColor;
     SCResolveColor(LBarStyle.BorderColor, Theme('border'), LDividerColor);
-    LD.DrawVLine(LToolStart + Sc(DIVIDER_WIDTH) div 2,
+    LD.DrawVLine(ToolbarItemsLeft - Sc(BTN_MARGIN) - Sc(DIVIDER_WIDTH) div 2,
       LTabBarTop + Sc(8), LTabBarTop + GetTabRowHeight - Sc(8), LDividerColor, 0.3);
   end;
 
   { 네비 버튼 (D2D) — 탭 영역 오른쪽.
     ScrollButtonMode 로 표시 방식을 고른다(B 축) — tsbNever 면 아예 그리지 않고,
     tsbAuto 면 스크롤 가능한 방향만 그린다. tsbAlways(기본)는 기존 동작. }
-  if NavButtonsActive and (FTabs.Count > 1) and (FScrollButtonMode <> tsbNever) then
+  if NavAreaWidth > 0 then
   begin
     var LNavY := LTabBarTop + GetTabRowHeight div 2;
     var LNavSize := Sc(16);
@@ -7293,11 +7298,7 @@ begin
   { 도구모음 아이템 (D2D) }
   if FToolbarItems.Count > 0 then
   begin
-    var LToolX: Integer;
-    if FTabOptions.FAlignment = taTabRight then
-      LToolX := Sc(BTN_MARGIN)
-    else
-      LToolX := LToolStart + Sc(DIVIDER_WIDTH) + Sc(BTN_MARGIN);
+    var LToolX := ToolbarItemsLeft;
     var LToolY := LTabBarTop + GetTabRowHeight div 2;
     var LToolIconSize := Sc(14);
     for var TI := 0 to FToolbarItems.Count - 1 do

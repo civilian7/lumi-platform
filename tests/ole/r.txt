@@ -1,0 +1,7 @@
+ok   create: the control is made and in place
+ok   active: active
+ok   dispatch: the automation interface
+ok   property: Silent put and read back
+ok   method: Navigate and LocationURL
+ok   events: DocumentComplete named: DocumentComplete
+ok   destroy: destroyed

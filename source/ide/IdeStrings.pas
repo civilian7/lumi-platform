@@ -297,6 +297,13 @@ resourcestring
   SPaletteSort = '정렬(&S)';
   SVerbLoadPicture = '그림 불러오기...';
   SQuickEdit = '빠른 편집';
+  SMenuBarAddChild = '하위 메뉴 추가';
+  SMenuBarAddSeparator = '구분선 추가';
+  SMenuBarTemplateOpen = '메뉴 템플릿 불러오기';
+  SMenuBarTemplateSave = '메뉴 템플릿 저장';
+  SMenuBarTemplateFilter = '메뉴 템플릿 (*.json)|*.json';
+  SMenuBarTemplateInvalid = '지원되는 메뉴 템플릿 JSON 파일이 아닙니다.';
+  SMenuBarNewItem = '새 메뉴 항목';
   SVerbMenuDesigner = '메뉴 디자이너...';
   SVerbActionListEditor = '액션 목록 편집기...';
   SAlignBarLefts = '왼쪽 가장자리 맞춤';
@@ -330,6 +337,7 @@ resourcestring
   SOptionsLanguage = '언어';
   SOptionsGridSize = '격자 크기(&G)';
   SOptionsShowGrid = '격자 표시(&D)';
+  SOptionsShowDesignNavigator = '네비게이터 표시(&N)';
   SOptionsSnapLines = '스냅 선 사용(&S)';
   SFindText = '찾을 문자열(&T)';
   SFindMask = '파일 마스크(&M)';
@@ -428,6 +436,13 @@ resourcestring
   SWelcomeOpen = '열기';
   SWelcomeRecent = '최근 프로젝트';
   SPanelInspector = '속성';
+  SOutputTime = '시간';
+  SOutputType = '유형';
+  SOutputMessage = '메시지';
+  SOutputInfo = '정보';
+  SOutputWarning = '경고';
+  SOutputError = '오류';
+  SOutputClearAll = '모두 지우기(&L)';
   SPanelOutput = '출력';
   SPanelErrors = '오류 목록';
   SLogFolder = '폴더: %s';
@@ -780,6 +795,20 @@ resourcestring
   SPanelProfiler = '프로파일러';
   SProfileRoutine = '%s — %.1f%%(표본 %d)';
   SLogNotYet = '%s: 아직 지원하지 않습니다';
+  SLogNoMessageToGo = '이동할 메시지가 없습니다';
+  SLogNoTargetHere = '갈 곳을 찾지 못했습니다';
+  SLogXmlDocNoDeclaration = '설명을 달 선언 위에서 실행하세요';
+  SApiClientTab = 'API 클라이언트';
+  SApiClientFilter = 'API 컬렉션 (*.lumiapi)|*.lumiapi';
+  SApiClientNoCurl = '클립보드에 curl 명령이 없습니다';
+  SProjectCleanFailed = '%s 을(를) 지우지 못했습니다: %s';
+  SLogRunNoOutput = '빌드는 됐지만 실행할 파일이 없습니다';
+  SLogNoExecutionSource = '실행 지점의 소스를 찾을 수 없습니다: %s';
+  SFileSetNoName = '파일 묶음에는 이름이 필요합니다';
+  SFileSetNoProject = '열린 프로젝트가 없습니다';
+  SFileSetUnknown = '그런 파일 묶음이 없습니다: %s';
+  SLogFileSetNone = '저장된 파일 묶음이 없습니다';
+  SLogFileSetSaved = '파일 묶음 %s: 파일 %d개를 저장했습니다 (저장하지 않은 새 파일은 빼고)';
   SStatusModified = '수정됨';
   SStatusInsert = '삽입';
   SStatusOverwrite = '겹쳐 쓰기';
@@ -864,7 +893,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..828] of TResStringItem = (
+  IdeStringItems: array[0..857] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
     (Res: @SArrangeComponents; Name: 'SArrangeComponents'),
@@ -1148,6 +1177,13 @@ const
     (Res: @SPaletteSort; Name: 'SPaletteSort'),
     (Res: @SVerbLoadPicture; Name: 'SVerbLoadPicture'),
     (Res: @SQuickEdit; Name: 'SQuickEdit'),
+    (Res: @SMenuBarAddChild; Name: 'SMenuBarAddChild'),
+    (Res: @SMenuBarAddSeparator; Name: 'SMenuBarAddSeparator'),
+    (Res: @SMenuBarTemplateOpen; Name: 'SMenuBarTemplateOpen'),
+    (Res: @SMenuBarTemplateSave; Name: 'SMenuBarTemplateSave'),
+    (Res: @SMenuBarTemplateFilter; Name: 'SMenuBarTemplateFilter'),
+    (Res: @SMenuBarTemplateInvalid; Name: 'SMenuBarTemplateInvalid'),
+    (Res: @SMenuBarNewItem; Name: 'SMenuBarNewItem'),
     (Res: @SVerbMenuDesigner; Name: 'SVerbMenuDesigner'),
     (Res: @SVerbActionListEditor; Name: 'SVerbActionListEditor'),
     (Res: @SAlignBarLefts; Name: 'SAlignBarLefts'),
@@ -1181,6 +1217,7 @@ const
     (Res: @SOptionsLanguage; Name: 'SOptionsLanguage'),
     (Res: @SOptionsGridSize; Name: 'SOptionsGridSize'),
     (Res: @SOptionsShowGrid; Name: 'SOptionsShowGrid'),
+    (Res: @SOptionsShowDesignNavigator; Name: 'SOptionsShowDesignNavigator'),
     (Res: @SOptionsSnapLines; Name: 'SOptionsSnapLines'),
     (Res: @SFindText; Name: 'SFindText'),
     (Res: @SFindMask; Name: 'SFindMask'),
@@ -1279,6 +1316,13 @@ const
     (Res: @SWelcomeOpen; Name: 'SWelcomeOpen'),
     (Res: @SWelcomeRecent; Name: 'SWelcomeRecent'),
     (Res: @SPanelInspector; Name: 'SPanelInspector'),
+    (Res: @SOutputTime; Name: 'SOutputTime'),
+    (Res: @SOutputType; Name: 'SOutputType'),
+    (Res: @SOutputMessage; Name: 'SOutputMessage'),
+    (Res: @SOutputInfo; Name: 'SOutputInfo'),
+    (Res: @SOutputWarning; Name: 'SOutputWarning'),
+    (Res: @SOutputError; Name: 'SOutputError'),
+    (Res: @SOutputClearAll; Name: 'SOutputClearAll'),
     (Res: @SPanelOutput; Name: 'SPanelOutput'),
     (Res: @SPanelErrors; Name: 'SPanelErrors'),
     (Res: @SLogFolder; Name: 'SLogFolder'),
@@ -1642,6 +1686,20 @@ const
     (Res: @SPanelProfiler; Name: 'SPanelProfiler'),
     (Res: @SProfileRoutine; Name: 'SProfileRoutine'),
     (Res: @SLogNotYet; Name: 'SLogNotYet'),
+    (Res: @SLogNoMessageToGo; Name: 'SLogNoMessageToGo'),
+    (Res: @SLogNoTargetHere; Name: 'SLogNoTargetHere'),
+    (Res: @SLogXmlDocNoDeclaration; Name: 'SLogXmlDocNoDeclaration'),
+    (Res: @SApiClientTab; Name: 'SApiClientTab'),
+    (Res: @SApiClientFilter; Name: 'SApiClientFilter'),
+    (Res: @SApiClientNoCurl; Name: 'SApiClientNoCurl'),
+    (Res: @SProjectCleanFailed; Name: 'SProjectCleanFailed'),
+    (Res: @SLogRunNoOutput; Name: 'SLogRunNoOutput'),
+    (Res: @SLogNoExecutionSource; Name: 'SLogNoExecutionSource'),
+    (Res: @SFileSetNoName; Name: 'SFileSetNoName'),
+    (Res: @SFileSetNoProject; Name: 'SFileSetNoProject'),
+    (Res: @SFileSetUnknown; Name: 'SFileSetUnknown'),
+    (Res: @SLogFileSetNone; Name: 'SLogFileSetNone'),
+    (Res: @SLogFileSetSaved; Name: 'SLogFileSetSaved'),
     (Res: @SStatusModified; Name: 'SStatusModified'),
     (Res: @SStatusInsert; Name: 'SStatusInsert'),
     (Res: @SStatusOverwrite; Name: 'SStatusOverwrite'),

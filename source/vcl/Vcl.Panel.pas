@@ -57,8 +57,7 @@ type
   ///   Caption/CaptionAlignment/UseThemeColor/OnPaint 는 패널 고유 기능으로 유지.
   ///   BorderEdges 프로퍼티는 TPanelBorderEdges 타입으로 재노출(하위 호환).
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TPanel = class(TCustomContainer)
+  TCustomPanel = class(TCustomContainer)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
     FCaption: string;
@@ -185,6 +184,10 @@ type
     property OnUnDock;
   end;
 
+  [ComponentPlatforms(pfidWindows)]
+  TPanel = class(TCustomPanel)
+  end;
+
 implementation
 
 {$REGION 'uses'}
@@ -196,7 +199,7 @@ uses
 
 {$REGION 'TPanel'}
 
-constructor TPanel.Create(AOwner: TComponent);
+constructor TCustomPanel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -211,7 +214,7 @@ begin
   Height := 41;
 end;
 
-procedure TPanel.CreateParams(var Params: TCreateParams);
+procedure TCustomPanel.CreateParams(var Params: TCreateParams);
 begin
   inherited;
 
@@ -221,7 +224,7 @@ begin
   Params.Style := Params.Style or WS_CLIPCHILDREN;
 end;
 
-procedure TPanel.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCustomPanel.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 배경 + 테두리 — base DrawContainerFrame 이 스타일시트 인식하여 처리 }
   DrawContainerFrame(D2D);
@@ -279,7 +282,7 @@ begin
   end;
 end;
 
-procedure TPanel.CMTextChanged(var AMsg: TMessage);
+procedure TCustomPanel.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -287,7 +290,7 @@ begin
   Invalidate;
 end;
 
-procedure TPanel.SetCaptionLayout(AValue: TPanelCaptionLayout);
+procedure TCustomPanel.SetCaptionLayout(AValue: TPanelCaptionLayout);
 begin
   if FCaptionLayout <> AValue then
   begin
@@ -299,7 +302,7 @@ begin
   end;
 end;
 
-procedure TPanel.SetCaptionAlignment(AValue: TAlignment);
+procedure TCustomPanel.SetCaptionAlignment(AValue: TAlignment);
 begin
   if FCaptionAlignment <> AValue then
   begin
@@ -311,17 +314,17 @@ begin
   end;
 end;
 
-function TPanel.IsColorStored: Boolean;
+function TCustomPanel.IsColorStored: Boolean;
 begin
   Result := not FUseThemeColor;
 end;
 
-function TPanel.IsDoubleBufferedStored: Boolean;
+function TCustomPanel.IsDoubleBufferedStored: Boolean;
 begin
   Result := DoubleBuffered;
 end;
 
-procedure TPanel.SetUseThemeColor(AValue: Boolean);
+procedure TCustomPanel.SetUseThemeColor(AValue: Boolean);
 begin
   if FUseThemeColor <> AValue then
   begin
@@ -333,7 +336,7 @@ begin
   end;
 end;
 
-procedure TPanel.ThemeChanged;
+procedure TCustomPanel.ThemeChanged;
 begin
   if FUseThemeColor then
   begin
@@ -345,7 +348,7 @@ begin
   inherited;
 end;
 
-function TPanel.UIAName: string;
+function TCustomPanel.UIAName: string;
 begin
   Result := SCUIACaptionName(Caption);
   if Result = '' then

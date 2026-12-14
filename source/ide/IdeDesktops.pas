@@ -416,9 +416,9 @@ end;
 function TIdeDesktops.SaveFileSet(const AName: string): Integer;
 begin
   if Trim(AName) = '' then
-    raise Exception.Create('a file set needs a name');
+    raise Exception.Create(SRes(@SFileSetNoName));
   if (Shell.FFolder = '') and (FileSetsFileOverride = '') then
-    raise Exception.Create('no project is open');
+    raise Exception.Create(SRes(@SFileSetNoProject));
   var Doc := if FileExists(FileSetsFile) then TJsonObject.Parse(TFile.ReadAllText(FileSetsFile, TEncoding.UTF8)) as TJsonObject
     else TJsonObject.Create;
   try

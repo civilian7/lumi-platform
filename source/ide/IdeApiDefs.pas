@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..620] of TApiMethod = (
+  Methods: array[0..624] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -806,6 +806,10 @@ const
     (Id: 'toolbar.addButton'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"icon":{"type":"string","description":"an' +
       ' icon name; none: the command''s"}},"required":["command"]}'),
     (Id: 'toolbar.buttons'; Schema: ''),
+    (Id: 'tools.apiClient.importCurl'; Schema: ''),
+    (Id: 'tools.apiClient.new'; Schema: ''),
+    (Id: 'tools.apiClient.open'; Schema: ''),
+    (Id: 'tools.apiClient.show'; Schema: ''),
     (Id: 'tools.configureTools'; Schema: ''),
     (Id: 'tools.debuggerOptions'; Schema: ''),
     (Id: 'tools.editorOptions'; Schema: ''),

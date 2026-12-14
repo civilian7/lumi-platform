@@ -14,6 +14,7 @@ uses
   System.Types,
   System.UITypes,
   System.Generics.Collections,
+  System.Async,
   Winapi.Windows,
   Winapi.Messages,
   Vcl.ActnList,   { TCustomAction — Action 프로퍼티가 캡션·활성·체크를 끌어온다 }
@@ -273,6 +274,8 @@ type
     FShowSubItemMarks: Boolean;
     FSubItems: TToolSubItems;
     FTextColor: TColor;
+    { 툴바가 자식 컨트롤을 맡아 만든 호스트 항목 — 폼 파일에 쓰지 않고(컨트롤이 파일에 있다), 컨트롤은 폼이 소유한다 }
+    FAuto: Boolean;
 
     FOnChanged: TProc<Boolean>;
     FOnClick: TNotifyEvent;
@@ -477,6 +480,12 @@ type
     /// </remarks>
     property OnUpdate: TNotifyEvent read FOnUpdate write FOnUpdate;
 
+    /// <summary>
+    ///   폼 파일 작성기가 이름으로 묻는 <b>저장 제외</b> 표시 — 툴바가 자식 컨트롤을 맡아 만든 호스트 항목이면 True.
+    ///   그 컨트롤은 폼 파일에 컨트롤로 들어 있으므로 항목까지 쓰면 읽을 때 둘로 불어난다.
+    /// </summary>
+    function IsTransientItem: Boolean;
+
     /// <summary>다른 항목의 값을 그대로 받습니다 — 하위 항목까지 재귀 복사합니다.</summary>
     /// <remarks>
     ///   주의: <c>published</c> 는 <see cref="SCCopyPublished"/> 가 옮기고, <c>public</c> 에만
@@ -488,7 +497,6 @@ type
   // 기존 5개 서브클래스 — DataChat 등 외부 코드 호환을 위한 별칭(모두 TToolItem)
   // 주의: 구 별칭 TDropDownButton 은 Vcl.Buttons/Vcl.DropDownButton 의 동명 타입과
   // 충돌(Delphi 식별자는 대소문자 무시)해 TBarDropdownItem 으로 개명했다.
-  TToolButton = TToolItem;
   TBarDropdownItem = TToolItem;
   TToolToggleButton = TToolItem;
   TToolSeparator = TToolItem;
@@ -536,7 +544,7 @@ type
   private
     FIdleHooked: Boolean;
     FPendingControlFree: TList<TControl>;   // 해제를 미뤄 둔 호스트 컨트롤(먼저 해제되면 Notification 이 뺀다)
-    FAliveToken: PBoolean;     // 지연 Free 클로저 생존 확인용. Destroy 시 False 전환(의도적 누수, SCWebBrowser 패턴과 동일)
+    FAliveToken: IAliveToken;  // 지연 Free 클로저 생존 확인용. Destroy 시 Alive 를 False 로 내린다(참조 계수로 해제)
     FBottomLine: Boolean;
     FIconSize: Integer;
     FInDestroy: Boolean;       // True = TToolBar.Destroy 진행 중(FreeAndNil(FItems) 경로) — ItemRemoved 가 동기 Free 로 분기
@@ -547,6 +555,9 @@ type
     FAutoOverflow: Boolean;
     FFocusIndex: Integer;   // 키보드 포커스 항목(-1 = 없음)
     FOverflowItem: TToolItem;   // 넘친 아이템을 담는 ⋯ 드롭다운(바가 소유·관리)
+    FArrangeChildren: Boolean;   // 자식 컨트롤을 호스트 항목으로 맡아 한 줄로 늘어놓는가(디자인 중·폼 파일에서 읽은 툴바)
+    FInHostLayout: Boolean;      // 호스트 자식을 놓는 중 — 그 SetBounds 가 되돌아와 배치를 또 무효화하지 않게
+    FHostSlots: string;          // 읽은 파일의 "컨트롤이름=항목번호" 목록 — 첫 배치에서 순서를 되살리고 비운다
     FInOverflowUpdate: Boolean;   // UpdateOverflow 재진입 방지   // True인 동안 Set메서드가 서식을 반영 중 — 자식 이벤트 재발화를 억제(재진입 방지)
 
     FOnColorChange: TFontColorEvent;
@@ -598,8 +609,20 @@ type
     /// <summary>자식 크기 콤보의 확정 변경을 OnFontSizeChange 로 전달합니다.</summary>
     procedure HandleChildFontSize(Sender: TObject; ASize: Double);
     function  IsItemsStored: Boolean;
+    function  GetArrangeChildren: Boolean;
+    function  GetHostSlots: string;
+    function  IsHostSlotsStored: Boolean;
+    procedure SetHostSlots(const AValue: string);
+    procedure SetArrangeChildren(AValue: Boolean);
+    { 자식 컨트롤을 호스트 항목으로 맡고(없어진 자식의 항목은 거두고), 끌어 옮긴 자식은 항목 순서에 반영한다 }
+    procedure AdoptChildren;
+    function  HostSlotOf(const AName: string): Integer;
   protected
     function  CreateItems: TBarItems; override;
+    procedure LayoutChildren; override;
+    function  DesignItemAt(AX, AY: Integer): TPersistent; override;
+    procedure ChildBoundsChanged(AChild: TControl); override;
+    procedure Loaded; override;
     procedure DispatchClick(const AItem: TBarItem); override;
     /// <summary>
     ///   키보드로 항목 사이를 옮기고 실행합니다.
@@ -617,6 +640,19 @@ type
   public
     { a click on it leaves the focus where it was (Windows' tool bars): Tab still brings it here }
     function FocusOnClick: Boolean; override;
+    /// <summary>
+    ///   자식 컨트롤(<c>TToolButton</c>·입력 칸·콤보 …)을 호스트 항목으로 맡아 한 줄로 늘어놓고 넘치면 접는가
+    ///   (Delphi 의 <c>TToolBar</c>). 디자인 중과 폼 파일에서 자식이 읽힌 툴바는 자동으로 켜진다.
+    /// </summary>
+    property ArrangeChildren: Boolean read GetArrangeChildren write SetArrangeChildren;
+  published
+    /// <summary>
+    ///   자식 컨트롤이 항목 줄에서 앉는 자리(<c>이름=번호,…</c>) — 폼 파일에 순서를 남긴다. 컨트롤의 <c>Left</c> 만으로는
+    ///   파일에 있는 일반 항목(<c>Items</c>)과의 앞뒤를 정할 수 없다(항목 폭은 디자인과 실행이 다르다).
+    ///   직접 고치지 않는다.
+    /// </summary>
+    property HostSlots: string read GetHostSlots write SetHostSlots stored IsHostSlotsStored;
+  public
   protected
     /// <summary>포커스를 받으면 첫 항목에 키보드 포커스를 놓습니다.</summary>
     procedure DoEnter; override;
@@ -705,11 +741,11 @@ type
     /// <summary>
     ///   아이콘 + 핸들러 버튼을 추가합니다.
     /// </summary>
-    function AddButton(const AIconName: string; AOnExecute: TProc): TToolButton; overload;
+    function AddButton(const AIconName: string; AOnExecute: TProc): TToolItem; overload;
     /// <summary>
     ///   Command 연동 SVG 아이콘 버튼을 추가합니다. Enabled 상태가 자동 반영됩니다.
     /// </summary>
-    function AddButton(ACommand: TCommand): TToolButton; overload;
+    function AddButton(ACommand: TCommand): TToolItem; overload;
     /// <summary>
     ///   <b>명령 이름만</b>으로 단추를 추가합니다. 캡션·아이콘·활성·표시·클릭이 모두
     ///   그 명령을 따라옵니다.
@@ -720,7 +756,7 @@ type
     ///   주의: 기존 <c>AddButton(ACommand)</c> 는 <b>명령 객체</b>를 요구해 호출부가 매니저를
     ///   먼저 뒤져야 했다. 이름만 아는 쪽(디자이너·설정 파일·스크립트)이 훨씬 흔하다.
     /// </remarks>
-    function AddCommandItem(const ACommandName: string): TToolButton;
+    function AddCommandItem(const ACommandName: string): TToolItem;
     /// <summary>드롭다운 목록을 가진 항목을 툴바에 추가합니다.</summary>
     /// <param name="ACaption">항목에 표시할 텍스트.</param>
     /// <returns>추가된 항목. 반환값의 <c>SubItems</c> 에 하위 항목을 채우십시오.</returns>
@@ -1605,7 +1641,7 @@ type
     { a click on it leaves the focus where it was (Windows' menus): F10 and Alt still bring the keys here }
     function FocusOnClick: Boolean; override;
   protected
-    /// <summary>탭으로 들어오면 첫 항목을 키보드 커서로 잡는다.</summary>
+    /// <summary>포커스가 들어오면(F10·Alt 이후, 코드로 준 포커스) 첫 항목을 키보드 커서로 잡는다.</summary>
     /// <remarks>
     ///   주의: <c>FHotIndex</c> 가 -1 로 시작하므로 이것이 없으면 <c>KeyDown</c> 의 ←→ 가
     ///   <b>곧바로 Exit</b> 한다 — 탭으로 들어와도 화살표가 아무 일도 하지 않는다.
@@ -3446,8 +3482,10 @@ begin
 
   Result := 2 * LPadding;
 
+  { 디자인 중 아이콘 없는 새 항목: 아이콘 전용이면 빈 칸이라 추가한 것이 안 보인다 — 캡션을 보인다 }
+  var LDesignBlank := (csDesigning in LBar.ComponentState) and (LIcon = '');
   var LShowIcon := (FDisplayStyle <> dsTextOnly) and (LIcon <> '');
-  var LShowText := (FDisplayStyle <> dsIconOnly) and (LCaption <> '');
+  var LShowText := ((FDisplayStyle <> dsIconOnly) or LDesignBlank) and (LCaption <> '');
 
   if LShowText then
     Result := Result + AD2D.TextWidth(LCaption);
@@ -3619,13 +3657,21 @@ begin
 
   { 좌측 패딩 적용 — 단, 아이콘 전용 버튼은 전체 영역 중앙 정렬을 위해 인셋하지 않는다
     (SCDrawSegmentContent 가 아이콘 전용일 때 ARect 중앙에 그리므로, 인셋하면 중앙이 어긋난다). }
-  var LShowIcon := (FDisplayStyle <> dsTextOnly) and (GetDisplayIcon <> '');
-  var LShowText := (FDisplayStyle <> dsIconOnly) and (GetDisplayCaption <> '');
+  var LDesignBlank := (csDesigning in LBar.ComponentState) and (GetDisplayIcon = '');
+  var LStyle := FDisplayStyle;
+  if LDesignBlank then
+  begin
+    { 디자인 중 아이콘 없는 항목: 자리가 보이게 옅은 판을 깔고 캡션을 보인다 }
+    AD2D.FillRoundRect(Bounds, MulDiv(3, ItemPPI, 96), LFg, 0.12);
+    LStyle := dsTextOnly;
+  end;
+  var LShowIcon := (LStyle <> dsTextOnly) and (GetDisplayIcon <> '');
+  var LShowText := (LStyle <> dsIconOnly) and (GetDisplayCaption <> '');
   if not (LShowIcon and not LShowText) then
     Inc(LRect.Left, MulDiv(LBar.ItemPadding, ItemPPI, 96) div 2);
 
   SCDrawSegmentContent(AD2D, LRect, GetDisplayCaption, GetDisplayIcon,
-    DisplayToButtonDisplay(FDisplayStyle), LBar.IconSize, LFg, ItemPPI, taLeftJustify);
+    DisplayToButtonDisplay(LStyle), LBar.IconSize, LFg, ItemPPI, taLeftJustify);
 end;
 
 {$ENDREGION}
@@ -4690,7 +4736,219 @@ end;
 
 function TToolBar.IsItemsStored: Boolean;
 begin
-  Result := Items.Count > 0;
+  { 자식 컨트롤을 맡아 만든 호스트 항목은 쓰지 않는다 — 폼 파일에는 컨트롤이 있다 }
+  Result := False;
+  for var I := 0 to Items.Count - 1 do
+    if not Items[I].IsTransientItem then
+      Exit(True);
+end;
+
+function TToolItem.IsTransientItem: Boolean;
+begin
+  { 호스트 항목과, 바가 스스로 만들어 관리하는 ⋯ 넘침 항목은 파일에 쓰지 않는다 — 읽을 때 바가 다시 만든다 }
+  Result := FAuto or ((GetBar <> nil) and (GetBar.FOverflowItem = Self));
+end;
+
+function TToolBar.GetHostSlots: string;
+begin
+  Result := '';
+  var LItems := GetToolItems;
+  if not Assigned(LItems) then
+    Exit(FHostSlots);
+  for var I := 0 to LItems.Count - 1 do
+    if LItems[I].FAuto and Assigned(LItems[I].FControl) and (LItems[I].FControl.Name <> '') then
+    begin
+      if Result <> '' then
+        Result := Result + ',';
+      Result := Result + LItems[I].FControl.Name + '=' + IntToStr(I);
+    end;
+  if (Result = '') and (FHostSlots <> '') then
+    Result := FHostSlots;
+end;
+
+function TToolBar.IsHostSlotsStored: Boolean;
+begin
+  Result := GetHostSlots <> '';
+end;
+
+procedure TToolBar.SetHostSlots(const AValue: string);
+begin
+  FHostSlots := AValue;
+end;
+
+function TToolBar.GetArrangeChildren: Boolean;
+begin
+  Result := FArrangeChildren or (csDesigning in ComponentState);
+end;
+
+procedure TToolBar.SetArrangeChildren(AValue: Boolean);
+begin
+  if FArrangeChildren = AValue then
+    Exit;
+  FArrangeChildren := AValue;
+  InvalidateLayout;
+end;
+
+procedure TToolBar.LayoutChildren;
+begin
+  inherited;
+  { 자식이 들어오거나 나가거나 옮겨졌다(또는 바의 크기가 바뀌었다) — 다음 그리기 전에 다시 놓는다 }
+  if not FInHostLayout and GetArrangeChildren and Assigned(GetToolItems) then
+    InvalidateLayout;
+end;
+
+function TToolBar.DesignItemAt(AX, AY: Integer): TPersistent;
+begin
+  Result := inherited DesignItemAt(AX, AY);
+  { a hosted child is a control of the form, picked and dragged as itself — not an inner item of the bar }
+  if (Result is TToolItem) and (TToolItem(Result).FControl <> nil) then
+    Result := nil;
+end;
+
+procedure TToolBar.ChildBoundsChanged(AChild: TControl);
+begin
+  inherited;
+  { 끌어 옮긴 자식 — 배치가 자기 손으로 놓는 SetBounds 는 제외하고, 다음 그리기에서 순서를 다시 본다 }
+  if not FInHostLayout and GetArrangeChildren and Assigned(GetToolItems) then
+    InvalidateLayout;
+end;
+
+procedure TToolBar.Loaded;
+begin
+  inherited;
+  { 옛 파일에 남은 ⋯ 넘침 항목 — 바가 필요할 때 스스로 만든다. 읽힌 것은 일반 항목처럼 줄 한가운데 끼어 순서를 흩는다 }
+  for var I := Items.Count - 1 downto 0 do
+  begin
+    var LStale := Items[I];
+    if (LStale <> FOverflowItem) and (LStale.FItemType = tisDropdown) and (LStale.Align = taRightJustify) and
+      (LStale.IconName = 'more-horizontal') then
+      Items.Delete(I);
+  end;
+  { 폼 파일에서 자식이 읽혔다: 코드로 만든 툴바가 아니라 컨트롤을 늘어놓는 툴바다 }
+  if ControlCount > 0 then
+    FArrangeChildren := True;
+  InvalidateLayout;
+end;
+
+procedure TToolBar.AdoptChildren;
+begin
+  if not GetArrangeChildren then
+    Exit;
+  var LItems := GetToolItems;
+  if not Assigned(LItems) then
+    Exit;
+
+  { 떠난(또는 해제된) 자식의 호스트 항목을 거둔다 — 컨트롤은 폼이 소유하므로 항목이 해제하지 않는다 }
+  for var I := LItems.Count - 1 downto 0 do
+  begin
+    var LGone := LItems[I];
+    if LGone.FAuto and ((LGone.FControl = nil) or (LGone.FControl.Parent <> Self)) then
+    begin
+      LGone.FControl := nil;
+      LItems.Delete(I);
+    end;
+  end;
+
+  { 끌어 옮긴 자식은 놓인 자리의 순서로 — 배치가 한 번 끝난 뒤 자리를 벗어난 것만 }
+  if Orientation = tboHorizontal then
+    for var I := 0 to LItems.Count - 1 do
+    begin
+      var LMoved := LItems[I];
+      if LMoved.FAuto and Assigned(LMoved.FControl) and not LMoved.Bounds.IsEmpty and
+        (Abs(Round(LMoved.FControl.Left) - LMoved.Bounds.Left) > MulDiv(3, CurrentPPI, 96)) then
+      begin
+        var LCenter := Round(LMoved.FControl.Left + LMoved.FControl.Width / 2);
+        var LAt := 0;
+        for var J := 0 to LItems.Count - 1 do
+          if (J <> I) and not LItems[J].Bounds.IsEmpty and
+            ((LItems[J].Bounds.Left + LItems[J].Bounds.Right) div 2 < LCenter) then
+            Inc(LAt);
+        LMoved.Index := LAt;
+        Break;
+      end;
+    end;
+
+  { 새 자식을 맡는다 — 놓인 자리(Left)의 순서에 끼운다 }
+  var LSlotted := TList<TToolItem>.Create;
+  var LSlotIndex := TList<Integer>.Create;
+  try
+  for var C := 0 to ControlCount - 1 do
+  begin
+    var LChild := Controls[C];
+    var LKnown := False;
+    for var J := 0 to LItems.Count - 1 do
+      if LItems[J].FControl = LChild then
+      begin
+        LKnown := True;
+        Break;
+      end;
+    if LKnown then
+      Continue;
+
+    { 주의: 호스트 항목이 자리의 유일한 주인이다 — Align 이 남으면 정렬이 자식을 가장자리로 끌고 간다 }
+    LChild.Align := alNone;
+    LChild.FreeNotification(Self);
+
+    var LNew := TToolItem(LItems.Add);
+    LNew.FItemType := tisControlHost;
+    LNew.FAuto := True;
+    LNew.FControl := LChild;
+
+    { 파일에 자리가 적힌 자식은 아래에서 한꺼번에 앉힌다 }
+    var LSlot := HostSlotOf(LChild.Name);
+    if LSlot >= 0 then
+    begin
+      LSlotted.Add(LNew);
+      LSlotIndex.Add(LSlot);
+      Continue;
+    end;
+
+    { 놓인 자리(왼쪽 가장자리)의 순서로, 같은 자리면 뒤에 — 한꺼번에 읽힌 자식(폼 파일)은 만든 차례대로 }
+    var LLeft := Round(LChild.Left);
+    var LAt := 0;
+    for var J := 0 to LItems.Count - 1 do
+      if LItems[J] <> LNew then
+      begin
+        var LOther := LItems[J];
+        var LOtherLeft := if Assigned(LOther.FControl) then Round(LOther.FControl.Left)
+          else if not LOther.Bounds.IsEmpty then LOther.Bounds.Left
+          else MaxInt;
+        if LOtherLeft <= LLeft then
+          Inc(LAt);
+      end;
+    LNew.Index := LAt;
+  end;
+
+  { 자리가 적힌 자식 — 번호가 작은 것부터 앉히면 큰 번호의 자리가 비지 않는다 }
+  while LSlotted.Count > 0 do
+  begin
+    var LFirst := 0;
+    for var J := 1 to LSlotted.Count - 1 do
+      if LSlotIndex[J] < LSlotIndex[LFirst] then
+        LFirst := J;
+    LSlotted[LFirst].Index := Min(LSlotIndex[LFirst], LItems.Count - 1);
+    LSlotted.Delete(LFirst);
+    LSlotIndex.Delete(LFirst);
+  end;
+  finally
+    LSlotted.Free;
+    LSlotIndex.Free;
+  end;
+  { 읽은 자리표는 한 번 쓰면 끝 — 이후는 항목 순서가 원천이다 }
+  FHostSlots := '';
+end;
+
+function TToolBar.HostSlotOf(const AName: string): Integer;
+begin
+  Result := -1;
+  if (AName = '') or (FHostSlots = '') then
+    Exit;
+  for var LPair in FHostSlots.Split([',']) do
+  begin
+    var LEq := Pos('=', LPair);
+    if (LEq > 1) and SameText(Copy(LPair, 1, LEq - 1), AName) then
+      Exit(StrToIntDef(Copy(LPair, LEq + 1, MaxInt), -1));
+  end;
 end;
 
 procedure TToolBar.HookIdle;
@@ -4877,8 +5135,7 @@ begin
   { ItemRemoved 의 지연 Free(TThread.Queue) 클로저가 참조하는 생존 토큰.
     Destroy 에서 False 로 전환해, 지연 Free 가 실행되기 전에 본체가 먼저 파괴되어
     호스팅 자식이 컴포넌트 소유권 자동 해제로 이미 사라진 경우 이중 해제를 막는다. }
-  New(FAliveToken);
-  FAliveToken^ := True;
+  FAliveToken := TAsync.NewAliveToken;
 end;
 
 destructor TToolBar.Destroy;
@@ -4894,13 +5151,13 @@ begin
     ② FAliveToken — 이 시점 이전에 이벤트 유발 삭제로 지연 큐잉된 Free 클로저가 아직
        남아있다면, 그 사이 본체가 파괴되어 호스팅 자식이 이미 컴포넌트 소유권 자동
        해제로 사라졌을 수 있으므로 False 로 전환해 뒤늦게 실행되는 클로저가 dangling
-       포인터를 다시 Free 하지 않게 막는다(SCWebBrowser 패턴과 동일하게 포인터는
-       의도적으로 누수 — 참조 중인 클로저가 여전히 있을 수 있음). }
+       포인터를 다시 Free 하지 않게 막는다(SCWebBrowser 패턴과 동일하게 토큰은
+       참조 계수라 클로저가 쥐고 있어도 마지막 참조가 사라질 때 해제된다). }
   FInDestroy := True;
 
   if FAliveToken <> nil then
   begin
-    FAliveToken^ := False;
+    FAliveToken.Alive := False;
     FAliveToken := nil;
   end;
 
@@ -5058,7 +5315,7 @@ begin
   end;
 end;
 
-function TToolBar.AddButton(const AIconName: string; AOnExecute: TProc): TToolButton;
+function TToolBar.AddButton(const AIconName: string; AOnExecute: TProc): TToolItem;
 begin
   Result := TToolItem(Items.Add);
   Result.ItemType := tisButton;
@@ -5068,7 +5325,7 @@ begin
   InvalidateLayout;
 end;
 
-function TToolBar.AddButton(ACommand: TCommand): TToolButton;
+function TToolBar.AddButton(ACommand: TCommand): TToolItem;
 begin
   Result := TToolItem(Items.Add);
   Result.ItemType := tisButton;
@@ -5078,7 +5335,7 @@ begin
   InvalidateLayout;
 end;
 
-function TToolBar.AddCommandItem(const ACommandName: string): TToolButton;
+function TToolBar.AddCommandItem(const ACommandName: string): TToolItem;
 begin
   Result := TToolItem(Items.Add);
   Result.ItemType := tisButton;
@@ -5183,6 +5440,9 @@ begin
     if LItems[I].Control = AComponent then
     begin
       LItems[I].Control := nil;
+      { 맡은 자식이 해제됐다: 다음 배치에서 그 항목을 거둔다 }
+      if LItems[I].FAuto then
+        InvalidateLayout;
     end;
   end;
 end;
@@ -5641,7 +5901,7 @@ end;
 procedure TToolBar.ItemRemoved(AItem: TBarItem);
 var
   LControl: TControl;
-  LAliveToken: PBoolean;
+  LAliveToken: IAliveToken;
 begin
   { 아이템이 컬렉션에서 제거되면(Items.Delete/Clear/소멸) 호스팅 자식 컨트롤도 함께 해제해
     수명을 동기화한다. Clear 는 Items.Clear → 항목별 cnDeleting → 본 훅으로 흐른다.
@@ -5654,13 +5914,19 @@ begin
     - 이벤트 유발 삭제(FInDestroy=False): 자식이 자신이 발화한 이벤트 콜스택 위에서
       Items.Delete/Clear 를 유발한 경우(예: 폰트콤보 OnChange → 소비자 → Items.Delete)
       동기 Free 하면 그 자식 자신의 메서드 프레임이 살아있는 채로 해제되어 복귀 시 AV.
-      → TThread.ForceQueue 로 다음 메시지 루프까지 지연한다(주의: Queue 는 메인 스레드에서 부르면
+      → TAsync.PostAlive 로 다음 메시지 루프까지 지연한다(주의: Queue 는 메인 스레드에서 부르면
       <b>그 자리에서 실행</b>되어 지연이 되지 않는다). 그 사이 Bar 자체가 먼저 파괴되면
       호스팅 자식은 컴포넌트 소유권 자동 해제로 이미 사라졌을 수 있으므로, FAliveToken
       으로 확인 후에만 Free 한다(이중 해제 방지). }
   { ⋯ 아이템이 지워지면(Items.Clear 로 다시 채울 때) 잊는다 — 다음 배치가 해제된 아이템을 쓰지 않게 }
   if AItem = FOverflowItem then
     FOverflowItem := nil;
+  if (AItem is TToolItem) and TToolItem(AItem).FAuto then
+  begin
+    { 맡은 자식은 폼(소유자)의 것이다 — 항목이 가면 컨트롤은 그대로 둔다 }
+    TToolItem(AItem).FControl := nil;
+  end
+  else
   if (AItem is TToolItem) and Assigned(TToolItem(AItem).FControl) then
   begin
     LControl := TToolItem(AItem).FControl;
@@ -5684,11 +5950,10 @@ begin
       FPendingControlFree.Add(LControl);
 
       LAliveToken := FAliveToken;
-      TThread.ForceQueue(nil,
+      TAsync.PostAlive(LAliveToken,
         procedure
         begin
-          if (LAliveToken <> nil) and LAliveToken^ and (FPendingControlFree <> nil) and
-             (FPendingControlFree.Remove(LControl) >= 0) then
+          if (FPendingControlFree <> nil) and (FPendingControlFree.Remove(LControl) >= 0) then
           begin
             LControl.Free;
           end;
@@ -5967,9 +6232,12 @@ end;
 
 procedure TToolBar.DoItemLayout(AD2D: TD2DCanvas);
 begin
+  AdoptChildren;
+
   { 주의: 배치 <b>전에</b> 접기를 정한다 — 베이스가 접힌 아이템을 빼고 자리를 잡아야
     ⋯ 단추가 오른쪽 끝에 정확히 붙는다. }
-  if FAutoOverflow and (Orientation = tboHorizontal) then
+  { 디자인 중에는 접지 않는다 — 접힌 항목은 숨겨져 고르지도 끌지도 못하고, 파일에 남는 자리도 어긋난다 }
+  if FAutoOverflow and (Orientation = tboHorizontal) and not (csDesigning in ComponentState) then
   begin
     UpdateOverflow(AD2D);
   end
@@ -5983,6 +6251,9 @@ begin
   { 베이스가 각 아이템 Bounds 를 계산한 뒤, 호스팅 자식 컨트롤을 아이템 사각형 안에
     수직 중앙으로 배치한다(폭은 자식 선호폭 = CalcWidth 가 반환한 FControl.Width). }
   var LItems := GetToolItems;
+  var LRelayout := False;
+  FInHostLayout := True;
+  try
   for var I := 0 to LItems.Count - 1 do
   begin
     var LItem := LItems[I];
@@ -6006,9 +6277,19 @@ begin
 
     var LRect := LItem.Bounds;
     var LTop := LRect.Top + (LRect.Height - LChild.Height) div 2;
+    var LWidthBefore := LChild.Width;
     LChild.SetBounds(LRect.Left, LTop, LChild.Width, LChild.Height);
     LChild.Visible := True;
+    { 글자에 맞춰 크기를 스스로 재는 자식(AutoSize 레이블)은 놓이는 순간 폭이 바뀐다 — 항목 폭은 옛 값으로 계산됐으니
+      다시 놓아야 뒤 항목과 겹치지 않는다(배치 중의 SetBounds 는 알림을 막아 두었다) }
+    if LChild.Width <> LWidthBefore then
+      LRelayout := True;
   end;
+  finally
+    FInHostLayout := False;
+  end;
+  if LRelayout then
+    InvalidateLayout;
 end;
 
 { 툴팁 표시 — VCL 이 힌트를 띄우기 직전 호출. 커서 위치의 아이템 힌트를 제공하고
@@ -6614,7 +6895,9 @@ begin
   Height := CMenuBarHeight_96;
   { 팔레트에서 끌지 않고 눌러 놓으면 생성자의 크기가 그대로 쓰인다 — 폭이 0 이면 폼에서 보이지 않는다. }
   Width := 300;
-  TabStop := True;
+  { 주의: 탭 순서에 넣지 않는다 — 윈도우의 메뉴바는 탭으로 들어가지 않고 F10·Alt 로 들어간다. 탭 정지이면 폼이
+    처음 포커스를 줄 때 첫 탭 정지인 메뉴바가 받아(DoEnter) 시작하자마자 「파일」이 눌린 듯 강조된다. }
+  TabStop := False;
   FKeyboardActivation := True;
   FShortCutKeys := True;
   MenuKeyAddBar(Self);

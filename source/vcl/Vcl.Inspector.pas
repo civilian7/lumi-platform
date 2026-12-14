@@ -19,7 +19,6 @@ uses
   Winapi.Messages,
   Vcl.WinControls,
   Vcl.Graphics,
-  Vcl.ButtonEdit,
   Vcl.ComboBox,
   Vcl.Direct2D,
   Vcl.Edit,
@@ -99,12 +98,12 @@ type
     FActivePage: TInspectorPage;
     FCombo: TInspectorComboEdit;
     FComponent: TObject;
-    FEdit: TButtonEdit;
-    FEditButton: TButtonEditItem;
+    FEdit: TEdit;
     FEditErrorHint: THintWindow;
     FEditingItem: TInspectorItem;
     FEditors: TObjectDictionary<TInspectorItem, TInspectorEditor>;
     FExpandState: TDictionary<string, Boolean>;
+    FBooleanCheckClicked: Boolean;
     // 현재 적용 중인 필터 문자열(소문자·Trim). ApplyFilter 가 설정하며, 지연 확장으로 뒤늦게
     // 만들어진 자식에도 같은 필터를 재적용하기 위해 보관한다('' 이면 필터 없음).
     FFilterText: string;
@@ -194,7 +193,6 @@ type
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
     procedure DiscardItemRefs(AItem: TInspectorItem);
     procedure DoSearchChange(ASender: TObject);
-    procedure EditButtonClick(ASender: TObject);
     procedure EditorExit(ASender: TObject);
     { a double-click on the open value: an event's handler made, as on the row (the first click opened the editor,
       so the second went to it and no handler was made) }
@@ -202,7 +200,7 @@ type
     procedure EditorKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
     function  EnsureComboEditor: TInspectorComboEdit;
     function  EnsureSearchEdit: TEdit;
-    function  EnsureTextEditor: TButtonEdit;
+    function  EnsureTextEditor: TEdit;
     function  InternalCollapse(AItem: TInspectorItem; AFireEvent: Boolean): Boolean;
     function  InternalExpand(AItem: TInspectorItem; AFireEvent: Boolean): Boolean;
     function  MarkFilter(AItem: TInspectorItem; const ALower: string): Boolean;
@@ -220,6 +218,7 @@ type
     function  IsHeaderPropTextStored: Boolean;
     function  IsHeaderValueTextStored: Boolean;
     function  IsItemHeightStored: Boolean;
+    function  IsSplitterHit(AX, AY: Integer): Boolean;
     function  IsSplitterPosStored: Boolean;
     procedure SetItemHeight(AValue: Integer);
     procedure SetObjectVisibility(AValue: TMemberVisibility);
@@ -259,12 +258,10 @@ type
     ///   힌트 버블(비모달)로 사용자에게 실패를 알린다(포커스 전환 경로에서 예외가 나가면 안 된다).
     /// </summary>
     procedure CommitEdit; virtual;
-    /// <summary>
-    ///   인플레이스 편집기가 없는(iekNone) ieaDialog 행의 값 셀 우측에 그리는 '...' 버튼 사각형.
-    ///   선택/호버 행에만 나타난다(Delphi OI 관례). 해당 없으면 빈 사각형.
-    ///   iekText 행은 편집기 자신이 '...' 버튼을 갖는다(EnsureTextEditor).
-    /// </summary>
+    /// <summary>Returns the separate dialog button for a selected, hovered, or edited row.</summary>
     function  DialogButtonRect(AIndex: Integer): TRect;
+    function  BooleanButtonRect(AIndex: Integer): TRect;
+    function  ValueButtonRect(AIndex: Integer): TRect;
     /// <summary>
     ///   값 설정 직전 veto 훅. 에디터에 주입되어 소스에 값을 쓰기 직전 OnItemSetValue 를 발화한다.
     ///   False 를 반환하면 설정이 취소된다.
@@ -344,7 +341,9 @@ type
 
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure DblClick; override;
+    function ImeMessage(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; out AResult: LRESULT): Boolean; override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
+    procedure KeyPress(var AKey: Char); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -989,7 +988,6 @@ begin
     begin
       var LEdit := EnsureTextEditor;
       LEdit.Font.Assign(Font);
-      FEditButton.Visible := ieaDialog in LAttrs;   // '...' 다이얼로그 버튼
       LEdit.Text := LEditor.GetValueText;
       LEdit.BoundsRect := LRect;
       LEdit.Visible := True;
@@ -1234,7 +1232,7 @@ begin
   begin
     if Assigned(FEdit) then
     begin
-      LText := FEdit.Text;
+      LText := FEdit.TextWithComposition;
     end;
   end
   else
@@ -1479,10 +1477,19 @@ begin
     Exit;
   end;
 
+  if LEditor.GetEditKind = iekText then
+  begin
+    if FEditingItem <> FSelected then
+      BeginEdit(FSelected);
+    Exit;
+  end;
+
   if not (ieaDialog in LEditor.GetAttributes) then
   begin
     // 목록에서 고르는 값: 다음 값으로(델파이 오브젝트 인스펙터의 두 번 누름).
-    CycleValue(FSelected);
+    if not ((LEditor is TBoolInspectorEditor) and FBooleanCheckClicked) then
+      CycleValue(FSelected);
+    FBooleanCheckClicked := False;
     Exit;
   end;
 
@@ -1506,11 +1513,8 @@ begin
 
   var LItem := FVisible[AIndex];
 
-  // 모든 행에 상시 그리면 시끄럽다 — 선택/호버 행에만 낸다(Delphi OI 와 동일).
-  if (LItem <> FSelected) and (LItem <> FHot) then
-  begin
+  if (LItem <> FSelected) and (LItem <> FHot) and (LItem <> FEditingItem) then
     Exit;
-  end;
 
   if IsItemReadOnly(LItem) then
   begin
@@ -1528,23 +1532,26 @@ begin
     Exit;
   end;
 
-  // iekText 행의 '...' 은 인플레이스 편집기(FEdit)가 갖는다 — 편집기가 뜨면 그 안의
-  // 단추가 같은 일을 하므로 여기서 또 그리면 둘이 겹친다.
-  //
-  // 주의: <b>다만 <c>[+]</c> 로 펼쳐지는 헤더는 예외다.</b> 그런 행의 값 칸은 하위 값들을
-  // 줄인 <b>요약</b>이라 거기에 글자를 치는 것이 뜻이 서지 않는다 — 실제 편집은
-  // 다이얼로그나 하위 칸에서 한다. 그래서 인플레이스 편집기가 있더라도 이 행에서는
-  // '...' 을 <b>상시</b> 낸다(행을 펼치지 않고도 한 번에 고칠 수 있어야 한다).
-  //
-  // 주의: 지금 이 저장소에는 그 조합(펼침 + 다이얼로그 + 인플레이스 편집기)이 없다.
-  // <c>TFontInspectorEditor</c> 는 펼침 + 다이얼로그지만 <c>iekNone</c> 이라 위 규칙만으로
-  // 이미 나온다. 이 갈래는 <b>앞으로 그런 속성을 더할 때를 위한 자리</b>다 — 넓혀 두지
-  // 않으면 그때 헤더에서 다이얼로그로 갈 길이 없어진다.
-  if (LEditor.GetEditKind <> iekNone) and not LItem.Expandable then
-  begin
+  if not (LEditor.GetEditKind in [iekNone, iekText]) and not LItem.Expandable then
     Exit;
-  end;
 
+  Result := ValueButtonRect(AIndex);
+end;
+
+function TCustomObjectInspector.BooleanButtonRect(AIndex: Integer): TRect;
+begin
+  Result := TRect.Empty;
+  if (AIndex < 0) or (AIndex >= FVisible.Count) then
+    Exit;
+  var LItem := FVisible[AIndex];
+  if (LItem = FSelected) or (LItem = FHot) then
+    if not IsItemReadOnly(LItem) and (EditorFor(LItem) is TBoolInspectorEditor) then
+      Result := ValueButtonRect(AIndex);
+end;
+
+function TCustomObjectInspector.ValueButtonRect(AIndex: Integer): TRect;
+begin
+  Result := TRect.Empty;
   var LValueRect := ValueRect(AIndex);
 
   // 값 셀의 우변은 클라이언트 우변이다. 세로 스크롤바(D2D 오버레이)는 그 위에 겹쳐 그려지고
@@ -1612,33 +1619,13 @@ begin
   ApplyFilter(FSearch.Text);
 end;
 
-procedure TCustomObjectInspector.EditButtonClick(ASender: TObject);
-begin
-  if not Assigned(FEditingItem) then
-  begin
-    Exit;
-  end;
-
-  var LItem := FEditingItem;
-  var LEditor := EditorFor(LItem);
-
-  // 다이얼로그(모달) 진입 전에 편집기를 닫는다 — 모달 도중의 포커스 이동이 OnExit → CommitEdit
-  // 로 재유입해 다이얼로그가 쓴 값을 낡은 텍스트로 덮어쓰는 것을 막는다.
-  CancelEdit;
-
-  if not Assigned(LEditor) then
-  begin
-    Exit;
-  end;
-
-  if LEditor.Edit then
-  begin
-    AfterValueChanged(LItem);
-  end;
-end;
-
 procedure TCustomObjectInspector.EditorDblClick(ASender: TObject);
 begin
+  if Assigned(FEditingItem) and (EditorFor(FEditingItem) is TBoolInspectorEditor) then
+  begin
+    CycleValue(FEditingItem);
+    Exit;
+  end;
   if not Assigned(FSelected) or (FActivePage <> ipEvents) or (FSelected.Kind <> iikEvent) then
   begin
     Exit;
@@ -1660,6 +1647,10 @@ begin
   begin
     Exit;
   end;
+
+  // The list inside the same window takes focus while the combo remains the active editor.
+  if (ASender = FCombo) and FCombo.IsDropdownOpen then
+    Exit;
 
   CommitEdit;
 end;
@@ -1730,7 +1721,7 @@ begin
 
   // 값 텍스트 시작점과 동일한 규칙(PaintRow 6번 블록) — 체크박스/색상칩이 있으면 그 우측부터.
   //
-  // 주의: <b>여기서 여백을 더하지 않는다.</b> 편집기(TButtonEdit·TComboBox)는
+  // 주의: <b>여기서 여백을 더하지 않는다.</b> 편집기(TEdit·TComboBox)는
   // <c>Standalone = False</c> 라 <b>자기 안에서</b> 논리 4px 을 들여 글자를 그린다
   // (TCustomEdit.GetEditContentRect). 그린 값과 같은 자리에서 시작하라고 여기에도
   // 4px 을 더하면 <b>두 번</b> 들여져, 편집기가 뜨는 순간 글자가 오른쪽으로 4px 튄다
@@ -1740,6 +1731,14 @@ begin
   if not LExtra.IsEmpty then
   begin
     Result.Left := LExtra.Right;
+  end;
+
+  var LEditor := EditorFor(FVisible[AIndex]);
+  if Assigned(LEditor) and (LEditor.GetEditKind = iekText) and (ieaDialog in LEditor.GetAttributes) then
+  begin
+    var LButton := ValueButtonRect(AIndex);
+    if not LButton.IsEmpty then
+      Result.Right := LButton.Left;
   end;
 
   // 행 구분선을 덮지 않도록 위아래 1px 을 비운다.
@@ -1819,22 +1818,18 @@ begin
   Result := FSearch;
 end;
 
-function TCustomObjectInspector.EnsureTextEditor: TButtonEdit;
+function TCustomObjectInspector.EnsureTextEditor: TEdit;
 begin
   if not Assigned(FEdit) then
   begin
-    FEdit := TButtonEdit.Create(Self);
+    FEdit := TEdit.Create(Self);
     FEdit.Parent := Self;               // 주의: Parent 를 가장 먼저(핸들 확보) — CLAUDE.md
     FEdit.Visible := False;
     FEdit.Standalone := False;
     FEdit.ShowClearButton := False;
+    FEdit.SpecialKeys := [eskReturn, eskEscape];
     FEdit.OnExit := EditorExit;
     FEdit.OnKeyDown := EditorKeyDown;
-
-    // '...' 다이얼로그 버튼. ieaDialog 항목에서만 보인다(BeginEdit 이 Visible 을 토글).
-    FEditButton := FEdit.Buttons.Add('', bpRight);
-    FEditButton.Visible := False;
-    FEditButton.OnClick := EditButtonClick;
   end;
 
   Result := FEdit;
@@ -1973,6 +1968,8 @@ begin
 
   if Assigned(FEdit) then
   begin
+    if FEdit.ImeComposing then
+      FEdit.CancelComposition;
     FEdit.Visible := False;
   end;
 
@@ -2126,6 +2123,48 @@ begin
   Result := FVisible.IndexOf(AItem);
 end;
 
+function TCustomObjectInspector.ImeMessage(AMsg: Cardinal; AWParam: WPARAM;
+  ALParam: LPARAM; out AResult: LRESULT): Boolean;
+begin
+  // The IME can start on a selected row before issuing any WM_CHAR.
+  if ((AMsg = WM_IME_STARTCOMPOSITION) or ((AMsg = WM_IME_COMPOSITION) and (ALParam <> 0))) and
+    not IsItemReadOnly(FSelected) then
+  begin
+    var Editor := EditorFor(FSelected);
+    if Assigned(Editor) and (Editor.GetEditKind = iekText) then
+    begin
+      BeginEdit(FSelected);
+      if Assigned(FEditingItem) and Assigned(FEdit) and FEdit.Focused then
+      begin
+        if AMsg = WM_IME_COMPOSITION then
+          FEdit.Perform(WM_IME_STARTCOMPOSITION, 0, 0);
+        AResult := FEdit.Perform(AMsg, AWParam, ALParam);
+        Exit(True);
+      end;
+    end;
+  end;
+  Result := inherited ImeMessage(AMsg, AWParam, ALParam, AResult);
+end;
+
+procedure TCustomObjectInspector.KeyPress(var AKey: Char);
+begin
+  inherited;
+  if (AKey < ' ') or (AKey = #127) or IsItemReadOnly(FSelected) then
+    Exit;
+
+  var Editor := EditorFor(FSelected);
+  if not Assigned(Editor) or (Editor.GetEditKind <> iekText) then
+    Exit;
+
+  BeginEdit(FSelected);
+  if Assigned(FEditingItem) and Assigned(FEdit) then
+  begin
+    FEdit.Text := AKey;
+    FEdit.SelStart := Length(FEdit.Text);
+    AKey := #0;
+  end;
+end;
+
 procedure TCustomObjectInspector.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
@@ -2263,6 +2302,7 @@ end;
 procedure TCustomObjectInspector.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
+  FBooleanCheckClicked := False;
   inherited;
 
   if IsScrollDragging or IsScrollBarHit(AX, AY) then
@@ -2313,7 +2353,7 @@ begin
     Exit;
   end;
 
-  if (not FFixedSplitter) and (Abs(AX - FSplitterPos) <= Scaled96(SPLITTER_GRAB_96)) then
+  if IsSplitterHit(AX, AY) then
   begin
     FSplitterDown := True;
     Exit;
@@ -2373,6 +2413,7 @@ begin
   if (not LExtra.IsEmpty) and LExtra.Contains(Point(AX, AY)) and
      (([ieaCheckBox, ieaColorChip] * LEditor.GetAttributes) <> []) then
   begin
+    FBooleanCheckClicked := LEditor is TBoolInspectorEditor;
     if LEditor.ExtraClick then
     begin
       AfterValueChanged(LItem);   // 주의: 이후 LItem 은 재구축으로 해제됐을 수 있다
@@ -2381,11 +2422,22 @@ begin
     Exit;
   end;
 
-  // '...' 버튼 히트(iekNone + ieaDialog 행) — 편집기를 열지 않고 다이얼로그를 띄운다.
+  if LEditor is TBoolInspectorEditor then
+  begin
+    if BooleanButtonRect(LIndex).Contains(Point(AX, AY)) then
+    begin
+      BeginEdit(LItem);
+      if (FEditingItem = LItem) and Assigned(FCombo) then
+        FCombo.ShowDropdown;
+    end;
+    Exit;
+  end;
+
+  // Only the ellipsis opens the dialog when the value can be edited inline.
   var LDlgBtn := DialogButtonRect(LIndex);
   if (not LDlgBtn.IsEmpty) and LDlgBtn.Contains(Point(AX, AY)) then
   begin
-    CancelEdit;   // 모달 진입 전 편집기를 닫는다(EditButtonClick 과 동일한 이유)
+    CancelEdit;
 
     if LEditor.Edit then
     begin
@@ -2418,8 +2470,7 @@ begin
 
   // hover 상태 전이에서만 Cursor 를 바꾼다 — 매 MouseMove 마다 무조건 대입하면
   // 스플리터 근처가 아닐 때도 소비자가 지정한 Cursor 를 crDefault 로 덮어써 버린다.
-  var LSplitterHot := (not FFixedSplitter) and
-    (Abs(AX - FSplitterPos) <= Scaled96(SPLITTER_GRAB_96)) and (AY >= ContentTop);
+  var LSplitterHot := IsSplitterHit(AX, AY);
   if LSplitterHot <> FSplitterHot then
   begin
     FSplitterHot := LSplitterHot;
@@ -2771,8 +2822,7 @@ begin
         LTextLeft := LExtra.Right + Scaled96(TEXT_PAD_96);
       end;
 
-      // 편집기가 뜨지 않는 다이얼로그 행(TFont/TStrings/TGraphic)의 '...' 버튼 — 값 텍스트가
-      // 버튼을 침범하지 않도록 우변을 깎는다.
+      // Keep the displayed value clear of the dialog button.
       var LTextRight := LValueRect.Right;
       var LDlgBtn := DialogButtonRect(AIndex);
       if not LDlgBtn.IsEmpty then
@@ -2782,6 +2832,16 @@ begin
         AD2D.DrawRect(LDlgBtn, LNameColor, 0.8);
         AD2D.DrawTextRect(LDlgBtn, '...', taCenter,
           ThemeColorOr('inspector.value', Theme('text')), 1.0, 0);
+      end;
+      var LBoolBtn := BooleanButtonRect(AIndex);
+      if not LBoolBtn.IsEmpty then
+      begin
+        LTextRight := LBoolBtn.Left;
+        var LX := (LBoolBtn.Left + LBoolBtn.Right) div 2;
+        var LY := (LBoolBtn.Top + LBoolBtn.Bottom) div 2;
+        var LArm := Scaled96(3);
+        AD2D.DrawLine(LX - LArm, LY - 1, LX, LY + LArm - 1, LNameColor);
+        AD2D.DrawLine(LX, LY + LArm - 1, LX + LArm, LY - 1, LNameColor);
       end;
 
       var LNonDefault := IsItemValueBold(LItem);
@@ -2805,7 +2865,7 @@ begin
       LEditor.DisplayText := LValueText;
 
       AD2D.DrawTextRect(Rect(LTextLeft, LValueRect.Top, LTextRight, LValueRect.Bottom),
-        LValueText, taLeftJustify, LValueColor, 1.0, 0);
+        StringReplace(LValueText, '&', '&&', [rfReplaceAll]), taLeftJustify, LValueColor, 1.0, 0);
 
       // 볼드로 바꿨으면 반드시 원래 폰트로 복원한다(이후 행이 볼드로 오염된다).
       if LNonDefault then
@@ -3647,6 +3707,13 @@ begin
   begin
     Result := 0;
   end;
+end;
+
+function TCustomObjectInspector.IsSplitterHit(AX, AY: Integer): Boolean;
+begin
+  // Keep the grab area on the name side so it cannot steal a click on the value text.
+  Result := not FFixedSplitter and (AY >= ContentTop) and (AX <= FSplitterPos) and
+    (AX >= FSplitterPos - Scaled96(SPLITTER_GRAB_96));
 end;
 
 procedure TCustomObjectInspector.TrackItemChange(AItem: TInspectorItem; AIndex: Integer);

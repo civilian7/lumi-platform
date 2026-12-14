@@ -727,6 +727,7 @@ begin
   var Found := (Index >= 0) and (Index < Count);
   if not Found then
   begin
+    Shell.Log(SRes(@SLogNoMessageToGo));
     ACall.ResultDoc := JsonObjectOf(['found', False, 'count', Count]);
     Exit;
   end;
@@ -766,6 +767,8 @@ begin
 
   var Doc := PositionDoc(PathOf(Editor), Editor.TextPosition);
   Doc.B['found'] := Found;
+  if not Found then
+    Shell.Log(SRes(@SLogNoTargetHere));
   ACall.ResultDoc := Doc;
 end;
 { the token index after the routine whose name is at AIndex (the word procedure ... passed): its heading, its
@@ -937,6 +940,8 @@ begin
 
   var Doc := PositionDoc(PathOf(Editor), Editor.TextPosition);
   Doc.B['found'] := Found;
+  if not Found then
+    Shell.Log(SRes(@SLogNoTargetHere));
   ACall.ResultDoc := Doc;
 end;
 
@@ -989,6 +994,8 @@ begin
 
   var Doc := PositionDoc(PathOf(Editor), Editor.TextPosition);
   Doc.B['found'] := Found;
+  if not Found then
+    Shell.Log(SRes(@SLogNoTargetHere));
   ACall.ResultDoc := Doc;
 end;
 
@@ -1163,7 +1170,8 @@ begin
   var Editor := EditorAt(ACall);
   var Text := StringsTextOf(Editor.SelectedText);
 
-  if not SameText(ACall.ArgText('clipboard', 'true'), 'false') then
+  { nothing selected: the clipboard keeps what it has }
+  if (Text <> '') and not SameText(ACall.ArgText('clipboard', 'true'), 'false') then
     Vcl.Clipbrd.Clipboard.AsText := Text;
 
   ACall.ResultDoc := JsonObjectOf(['text', Text]);
@@ -1357,6 +1365,12 @@ begin
       Viewer.Align := alClient;
       Viewer.LeftTitle := OldTitle;
       Viewer.RightTitle := NewTitle;
+      var LeftSyntax := SCFindHighlighterFile(HighlighterFor(Left));
+      var RightSyntax := if Right = '' then LeftSyntax else SCFindHighlighterFile(HighlighterFor(Right));
+      if LeftSyntax <> '' then
+        Viewer.LeftEditor.Highlighter.LoadFromFile(LeftSyntax);
+      if RightSyntax <> '' then
+        Viewer.RightEditor.Highlighter.LoadFromFile(RightSyntax);
       Viewer.SetTexts(OldText, NewText);
       Dialog.ShowModal;
     finally

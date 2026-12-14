@@ -440,6 +440,7 @@ type
     procedure DoExit; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>현재 <see cref="ImeMode"/> 를 창에 적용한다(포커스 진입·레이아웃 변경 시).</summary>
+    procedure CommitVisibleComposition;
     procedure ApplyImeMode;
     procedure SetImeMode(AValue: TImeMode);
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -805,6 +806,7 @@ implementation
 
 {$REGION 'uses'}
 uses
+  Vcl.Canvas,
   System.SysUtils,
   System.Math,
   System.RegularExpressions,
@@ -865,6 +867,7 @@ begin
   FLastUndoCaretAfter := -1;
   FHideSelection := True;
   FShowClearButton := True;
+  FImeMode := imDontCare;
   FAutoPopupMenu := True;
 
   { 가상 키보드 — 기본은 쓰지 않는다(기존 동작 유지). }
@@ -952,7 +955,7 @@ begin
   if Font.Size <> LPt then
   begin
     Font.Size := LPt;
-    BaseFontSize := Font.Size;
+    AdoptFontSizeAsDefault;
   end;
 end;
 
@@ -1036,15 +1039,8 @@ procedure TCustomEdit.DoExit;
 begin
   inherited;
 
-  { 주의: <b>떠나기 전에 조합을 확정한다.</b> 입력기는 창이 포커스를 잃어도 조합을 알아서
-    끝내 주지 않는다 — 조합 중이던 글자는 어디에도 들어가지 못한 채 <b>사라진다</b>.
-    탭으로 다음 칸에 갈 때 방금 친 글자가 증발하는 증상이 이것이다.
-    확정 문자열은 WM_IME_COMPOSITION 으로 <b>동기로</b> 되돌아오므로 이 줄이 끝난 시점에는
-    이미 본문에 들어가 있다. 주의: 컨텍스트를 돌려주기 <b>전</b>이어야 한다. }
-  if HandleAllocated and (FImeComp <> '') then
-  begin
-    SCImeComplete(Handle);
-  end;
+  // Logical focus has already moved. Keep the visible composition in this edit before releasing the IME.
+  CommitVisibleComposition;
 
   { 주의: 떼어낸 입력 컨텍스트를 반드시 돌려준다 — 안 그러면 이 창이 다시 쓰일 때
     입력기가 영영 죽어 있다(Vcl.Ime 의 remarks 참조). }
@@ -1763,6 +1759,10 @@ procedure TCustomEdit.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited KeyDown(Key, Shift);   // OnKeyDown 발생(호스트가 Enter/Esc 등 처리)
 
+  // If Windows delivers a normal editing key during composition, work on the text shown at the caret.
+  if (Key in [VK_LEFT, VK_RIGHT, VK_HOME, VK_END, VK_DELETE]) and not IsReadOnly then
+    CommitVisibleComposition;
+
   var LExtend := ssShift in Shift;
   { 주의: AltGr 은 Ctrl+Alt 로 온다. Alt 를 빼지 않으면 AltGr+A(ą) 같은 글자가 단축키로도 먹혀,
     전체 선택이 돈 뒤에 그 글자가 내용을 덮는다. }
@@ -1878,6 +1878,7 @@ begin
   begin
     if not IsReadOnly then
     begin
+      CommitVisibleComposition;
       if HasSel then
       begin
         PushUndo(0);
@@ -1976,6 +1977,9 @@ end;
 
 procedure TCustomEdit.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
+  if (AButton in [mbLeft, mbRight]) and not IsReadOnly then
+    CommitVisibleComposition;
+
   if (AButton = mbLeft) and CanShowClearButton then
   begin
     if System.Types.PtInRect(ClearButtonRect, Point(AX, AY)) then
@@ -2379,7 +2383,8 @@ begin
     var LFgColor: TColor;
     if SCResolveColor(LStyle.Fg, Theme('input.fg'), LFgColor) then
     begin
-      D2D.DrawText(LDisp, Round(TextLeft), LTextY, LFgColor);
+      // Draw the same literal text used for caret and selection positions, including ampersands.
+      D2D.DrawText(LDisp, TextLeft, Single(LTextY), TColorArgb.FromColor(LFgColor));
 
       { 캐럿 — 텍스트 높이만큼, 세로 중앙 }
       if Focused and FCaretOn and (not IsReadOnly) then
@@ -2659,6 +2664,15 @@ begin
   begin
     FOnCompositionChange(Self);
   end;
+end;
+
+procedure TCustomEdit.CommitVisibleComposition;
+begin
+  if FImeComp = '' then
+    Exit;
+  var Composition := FImeComp;
+  CancelComposition;
+  InsertText(Composition);
 end;
 
 procedure TCustomEdit.CancelComposition;

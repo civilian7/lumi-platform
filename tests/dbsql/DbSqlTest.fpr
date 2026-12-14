@@ -62,6 +62,32 @@ begin
   end;
 end;
 
+procedure CheckSQLiteReadOnly(const AFile: string);
+begin
+  var Database := TDatabase.Create(nil);
+  var Query := TQuery.Create(nil);
+  try
+    Database.DatabaseName := AFile;
+    Database.Params.Values['mode'] := 'ro';
+    Database.Params.Values['cache'] := 'private';
+    Database.Connected := True;
+    var CanRead := CountRows(Database, 'SELECT 1') = 1;
+    var WriteRefused := False;
+    Query.Database := Database;
+    Query.SQL.Text := 'CREATE TABLE ReadOnlyCheck (Id INTEGER)';
+    try
+      Query.ExecSQL;
+    except
+      on E: EDatabaseError do
+        WriteRefused := True;
+    end;
+    Check(CanRead and WriteRefused, 'sqlite: file options open an existing database read-only');
+  finally
+    Query.Free;
+    Database.Free;
+  end;
+end;
+
 procedure CheckSQLite(const AFile: string);
 begin
   var LDatabase := TDatabase.Create(nil);
@@ -98,6 +124,20 @@ begin
       LQuery.Open;
       Check((LQuery.RecordCount = 1) and (LQuery.FieldByName('Name').AsString = '고객2'),
         'query: opens with a parameter, Korean text comes back');
+      LQuery.Next;
+      var Visited := '';
+      LQuery.ForEach(procedure
+        begin
+          if LQuery.ControlsDisabled then
+            Visited := LQuery.FieldByName('Name').AsString;
+        end);
+      Check((Visited = '고객2') and LQuery.Bof and not LQuery.ControlsDisabled,
+        'query: ForEach starts at First and resets the cursor and controls');
+      LQuery.Close;
+      LQuery.ParamByName('Id').AsInteger := 0;
+      LQuery.Open;
+      LQuery.ForEach(procedure begin Visited := ''; end);
+      Check((Visited = '고객2') and not LQuery.ControlsDisabled, 'query: ForEach skips empty results');
     finally
       LQuery.Free;
     end;
@@ -109,6 +149,23 @@ begin
       LTable.KeyFields := 'Id';
       LTable.Open;
       Check(LTable.RecordCount = 3, 'table: opens the whole table');
+      var VisitedCount := 0;
+      LTable.ForEach(procedure begin Inc(VisitedCount); end);
+      Check((VisitedCount = 3) and LTable.Bof, 'table: ForEach visits every record');
+      var CallbackFailed := False;
+      LTable.DisableControls;
+      try
+        try
+          LTable.ForEach(procedure begin raise Exception.Create('stop iteration'); end);
+        except
+          on E: Exception do
+            CallbackFailed := E.Message = 'stop iteration';
+        end;
+        Check(CallbackFailed and LTable.ControlsDisabled, 'table: ForEach restores nested control state on failure');
+      finally
+        LTable.EnableControls;
+      end;
+      Check(not LTable.ControlsDisabled, 'table: ForEach balances DisableControls');
 
       LTable.First;
       LTable.Edit;
@@ -217,6 +274,7 @@ begin
       TFile.Delete(LFile);
 
     CheckSQLite(LFile);
+    CheckSQLiteReadOnly(LFile);
 
     var LFlowFile := TPath.Combine(TPath.GetDirectoryName(ParamStr(0)), 'dbsqlflow.db');
     if TFile.Exists(LFlowFile) then

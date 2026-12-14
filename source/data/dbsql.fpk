@@ -24,6 +24,7 @@ contains
   Data.Sql.Manager,
   Data.Sql.SchemaCache,
   Data.Sql.UpsertBuilder,
+  Data.Sql.ModifySql,
   Data.Sql.BlobLazy,
   Data.Sql.MemoryDataSet,
   Data.Sql.MyBatis,

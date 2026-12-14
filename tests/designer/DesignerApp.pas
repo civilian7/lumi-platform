@@ -8,8 +8,8 @@ program DesignerApp;
 {$APPTYPE GUI}
 
 uses
-  SysUtils, Classes, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse, Win32.System.SystemServices, Win32.Macros,
-  Vcl.Styles, Vcl.Base.Controls, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Labels, Vcl.Buttons, Vcl.Edit, Vcl.CheckControls, Vcl.Panel, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer, Vcl.Timers, DesignForms;
+  SysUtils, Classes, TypInfo, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse, Win32.System.SystemServices, Win32.Macros,
+  Vcl.Styles, Vcl.Base.Controls, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Labels, Vcl.Buttons, Vcl.Edit, Vcl.CheckControls, Vcl.Panel, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer, Vcl.Timers, Data.DB, Vcl.MemTable, Vcl.DBGrids, Vcl.DbNavigator, Vcl.ScrollBox, Vcl.Db.Design, Vcl.MemTable.Design, Vcl.DbGrid.Design, DesignForms;
 
 var
   Report: TStringList;
@@ -89,6 +89,8 @@ begin
   Application.CreateForm(TDesignForm, DesignFormInstance);
   Form := DesignFormInstance;
   Form.Show;
+  { where the system put the window is not the form's design: a form file keeps the place the designer holds }
+  Form.SetBounds(0, 0, Form.Width, Form.Height);
   Application.ProcessMessages;
   Designer := TFormDesigner.Create(Form, DesignFormDefTextForTest);
   var Counter := TChangeCounter.Create;
@@ -329,6 +331,95 @@ begin
   var PlainChange := ChangedLines(Saved, PlainDesigner.Save);
   var LabelDeleted := PlainDesigner.DeleteSelected;
   { the label sizes itself to its caption (AutoSize, as Delphi's): 34 x 15, not the file's 120 x 24 }
+  { the data source's screen wizard: a master-detail screen from a memory table's fields }
+  var Table := TMemTable.Create(Designer.Form);
+  Table.Name := 'Customers';
+  Table.FieldDefs.Add('CustomerId', ftInteger);
+  Table.FieldDefs.Add('FullName', ftString, 40);
+  Table.FieldDefs.Add('Active', ftBoolean);
+  Table.FieldDefs[1].Description := 'Full legal name';
+  var Source := TDataSource.Create(Designer.Form);
+  Source.Name := 'dsCustomers';
+  Source.DataSet := Table;
+  Table.CreateTable;
+  Table.Open;
+  Table.FieldByName('FullName').DisplayLabel := 'Customer name';
+  Check((Table.FieldDefs.Find('FullName') <> nil) and (Table.FieldDefs.Find('FullName').Description = 'Full legal name') and
+    (Table.FieldByName('FullName').Description = 'Full legal name') and (Table.FieldByName('Active').Description = ''),
+    'field def: the description is kept', Table.FieldByName('FullName').Description);
+  Vcl.Db.Design.MakeScreen(Designer, Source, stMasterDetail, ['FullName', 'Active'], True, 1);
+  var WizardGrid := Designer.Form.FindComponent('grdCustomers') as TDbGrid;
+  var WizardNavigator := Designer.Form.FindComponent('navCustomers') as TDbNavigator;
+  var NameInput := Designer.Form.FindComponent('fldFullName') as TControl;
+  var ActiveInput := Designer.Form.FindComponent('fldActive') as TControl;
+  var NameLabel := Designer.Form.FindComponent('lblFullName') as TLabel;
+  Check(Assigned(WizardGrid) and (WizardGrid.DataSource = Source) and Assigned(WizardNavigator) and
+    (WizardNavigator.DataSource = Source) and Assigned(NameInput) and Assigned(ActiveInput) and
+    (Designer.Form.FindComponent('fldCustomerId') = nil) and Assigned(NameLabel) and (NameLabel.Caption = 'Customer name') and
+    (NameLabel.FocusControl = NameInput) and (GetStrProp(NameInput, 'DataField') = 'FullName') and
+    (GetObjectProp(NameInput, 'DataSource') = Source) and (Designer.Form.FindComponent('lblActive') = nil),
+    'data source: the screen wizard', Format('grid %s nav %s name %s active %s id-none %s label %s focus %s', [
+      BoolToStr(Assigned(WizardGrid) and (WizardGrid.DataSource = Source), True), BoolToStr(Assigned(WizardNavigator), True),
+      BoolToStr(Assigned(NameInput), True), BoolToStr(Assigned(ActiveInput), True),
+      BoolToStr(Designer.Form.FindComponent('fldCustomerId') = nil, True), BoolToStr(Assigned(NameLabel) and (NameLabel.Caption = 'Customer name'), True),
+      BoolToStr(Assigned(NameLabel) and (NameLabel.FocusControl = NameInput), True)]));
+  { Active alone makes the table from the definitions (no CreateTable), again after the definitions change }
+  var Lazy := TMemTable.Create(Designer.Form);
+  Lazy.FieldDefs.Add('A', ftInteger);
+  Lazy.Active := True;
+  var FirstCount := Lazy.FieldCount;
+  Lazy.Append;
+  Lazy.Fields[0].AsInteger := 7;
+  Lazy.Post;
+  Lazy.Active := False;
+  Lazy.FieldDefs.Add('B', ftString, 10);
+  Lazy.Active := True;
+  Check((FirstCount = 1) and (Lazy.FieldCount = 2) and (Lazy.FieldByName('B') <> nil),
+    'data set: Active makes the table from the field definitions', Format('%d then %d', [FirstCount, Lazy.FieldCount]));
+  Lazy.Free;
+  { Active with nothing sensible to open: no error }
+  var Odd := TMemTable.Create(Designer.Form);
+  var OddResult := '';
+  try
+    Odd.Active := True;
+    OddResult := 'empty ' + BoolToStr(Odd.Active, True);
+    Odd.Active := False;
+    Odd.FieldDefs.Add('X', ftUnknown);
+    Odd.FieldDefs.Add('S', ftString, 0);
+    Odd.FieldDefs.Add('Y', ftInteger);
+    Odd.Active := True;
+    OddResult := OddResult + '; odd ' + IntToStr(Odd.FieldCount);
+  except
+    on E: Exception do
+      OddResult := OddResult + '; ' + E.ClassName + ': ' + E.Message;
+  end;
+  Check(Pos(':', OddResult) = 0, 'data set: Active with odd definitions does not fail', OddResult);
+  Odd.Free;
+  { an open data set is not an "Active = True" in the form file }
+  var FormText := Designer.Save;
+  Check(Table.Active and (Pos('Customers: TMemTable', FormText) > 0) and (Pos('Active = ', FormText) = 0),
+    'data set: Active is not kept in the form file', BoolToStr(Table.Active, True));
+  var TableEditor := TMemTableEditor.Create(Table, Designer);
+  Check((TableEditor.GetVerbCount = 3) and (TableEditor.GetVerbIcon(0) = 'field-text') and
+    (TableEditor.GetVerb(1) = DataSetVerbName(0)) and (TableEditor.GetVerbIcon(2) = 'field-text') and
+    (TableEditor.GetVerbIcon(1) = DataSetVerbIcon(0)), 'data set: the editor adds the wizard and the field list',
+    IntToStr(TableEditor.GetVerbCount));
+  TableEditor.Free;
+  { a grid on the data source: its columns from the fields (once), cleared again }
+  WizardGrid.Columns.Clear;
+  var GridEditor := TDbGridEditor.Create(WizardGrid, Designer);
+  GridEditor.ExecuteVerb(2);
+  var MadeColumns := WizardGrid.Columns.Count;
+  GridEditor.ExecuteVerb(2);
+  var MadeAgain := WizardGrid.Columns.Count;
+  var FirstField := if MadeColumns > 0 then WizardGrid.Columns[0].DataField else '';
+  var FirstTitle := if MadeColumns > 1 then WizardGrid.Columns[1].Title else '';
+  GridEditor.ExecuteVerb(1);
+  Check((GridEditor.GetVerbCount = 5) and (MadeColumns = Table.FieldCount) and (MadeAgain = MadeColumns) and
+    (FirstField = Table.Fields[0].FieldName) and (WizardGrid.Columns.Count = 0), 'data grid: columns from the fields',
+    Format('verbs %d columns %d/%d fields %d first %s second title %s', [GridEditor.GetVerbCount, MadeColumns, MadeAgain,
+    Table.FieldCount, FirstField, FirstTitle]));
+  GridEditor.Free;
   Check((PlainChange = '[Bounds = (16, 16, 34, 15) -> Bounds = (20, 16, 34, 15)]') and
     PlainDesigner.IsInherited(Plain.FindComponent('OkButton')) and LabelDeleted,
     'design load: the designer edits it, one line', PlainChange);

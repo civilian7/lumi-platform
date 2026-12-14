@@ -205,6 +205,8 @@ type
     DataType: TFieldType;
     /// <summary>문자열·바이트 필드의 길이. 그 외 타입에서는 무시됩니다.</summary>
     Size: Integer;
+    /// <summary>필드 설명 — <c>FieldDefs</c> 의 <c>Description</c> 으로 갑니다(비어도 됩니다).</summary>
+    Description: string;
     /// <summary>필드 정의 하나를 만듭니다.</summary>
     /// <param name="AName">필드명.</param>
     /// <param name="ADataType">필드 타입.</param>
@@ -1636,6 +1638,7 @@ type
   TSchemaItem = class(TCollectionItem)
   strict private
     FDataType: TFieldType;
+    FDescription: string;
     FFieldName: string;
     FSize: Integer;
     FKey: Boolean;
@@ -1649,6 +1652,8 @@ type
     property FieldName: string read FFieldName write FFieldName;
     /// <summary>필드 데이터 타입(기본 <c>ftWideString</c>).</summary>
     property DataType: TFieldType read FDataType write FDataType default ftWideString;
+    /// <summary>필드가 무엇인지에 대한 설명 — <c>FieldDefs</c> 의 <c>Description</c> 으로 간다.</summary>
+    property Description: string read FDescription write FDescription;
     /// <summary>문자열류 필드의 길이(기본 0 — 타입에 따라 무시될 수 있음).</summary>
     property Size: Integer read FSize write FSize default 0;
     /// <summary>키 필드 — 「영속 필드 만들기」가 ProviderFlags 에 pfInKey 를 켠다(저장 때 행을 가리킨다).</summary>
@@ -4146,6 +4151,7 @@ class function TMemoryFieldDef.Make(const AName: string;
   ADataType: TFieldType; ASize: Integer): TMemoryFieldDef;
 begin
   Result.Name := AName;
+  Result.Description := '';
   Result.DataType := ADataType;
   Result.Size := ASize;
 end;
@@ -4740,6 +4746,7 @@ begin
     LSize := FSchema[I].Size;
     NormalizeFieldDefType(LType, LSize);
     FieldDefs.Add(FSchema[I].Name, LType, LSize);
+    FieldDefs[FieldDefs.Count - 1].Description := FSchema[I].Description;
   end;
 end;
 
@@ -10447,6 +10454,7 @@ begin
     var LSrc := TSchemaItem(ASource);
     FFieldName := LSrc.FFieldName;
     FDataType := LSrc.FDataType;
+    FDescription := LSrc.FDescription;
     FSize := LSrc.FSize;
     FKey := LSrc.FKey;
   end
@@ -10524,6 +10532,7 @@ begin
   begin
     var LItem := FSchemaCollection.Items[I];
     LDefs[I] := TMemoryFieldDef.Make(LItem.FieldName, LItem.DataType, LItem.Size);
+    LDefs[I].Description := LItem.Description;
   end;
 
   SetSchema(LDefs);
@@ -10562,6 +10571,7 @@ begin
     var LSize := LItem.Size;
     NormalizeFieldDefType(LType, LSize);
     FieldDefs.Add(LItem.FieldName, LType, LSize);
+    FieldDefs[FieldDefs.Count - 1].Description := LItem.Description;
   end;
 end;
 

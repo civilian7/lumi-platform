@@ -1,0 +1,15 @@
+program JsonDataSetTest;
+
+{ Data.JsonDataSet: the JSON DOM as a TDataSet (attach, schema, sort, locate, filter, edit, changes). }
+
+{$APPTYPE CONSOLE}
+
+{$REGION 'uses'}
+uses
+  LumiTests,
+  JsonDataSetTests;
+{$ENDREGION}
+
+begin
+  RunTests;
+end.

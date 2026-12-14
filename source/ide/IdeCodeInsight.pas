@@ -101,6 +101,7 @@ type
     { the same for the editor's hover (the hint window's markup): the declaration coloured as code, its XML doc in its
       parts - the summary, the parameters, the result, the remarks - with the code in it coloured too }
     function DeclarationTipHtml(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
+    function OpenDeclarationAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): Boolean;
     procedure GoToDeclaration;
     { Delphi's parameter hint (Ctrl+Shift+Space, and after typing ( or ,): the routine or method the caret's
       call names, its parameters with the one the caret is in marked (in AMarked between ** **); False when
@@ -216,9 +217,14 @@ begin
     NameKinds.Clear;
     for var Outline in KnownOutlines(AEditor) do
     begin
+      { a library unit (not open, not the project's) gives its types only: its members' names (Text, Name ...) would
+        colour the same words everywhere }
+      var IsLibrary := Assigned(UnitOutlines) and UnitOutlines.ContainsValue(Outline);
       for var TypeNode in Outline.Types do
       begin
         NameKinds.Add(UpperCase(TypeNode.Name) + '=t');
+        if IsLibrary then
+          Continue;
         for var Index := 0 to TypeNode.Count - 1 do
         begin
           var Member := TypeNode[Index];
@@ -228,6 +234,8 @@ begin
             NameKinds.Add(UpperCase(Member.Name) + '=f');
         end;
       end;
+      if IsLibrary then
+        Continue;
       for var Index := 0 to Outline.Root.Count - 1 do
       begin
         var Node := Outline.Root[Index];
@@ -997,6 +1005,7 @@ end;
 function TIdeCodeInsight.KnownOutlines(AEditor: TCodeEditor): TArray<TOutline>;
 begin
   Result := nil;
+  var UsedNames: TArray<string> := nil;
   var Seen := TStringList.Create;
   try
     Seen.CaseSensitive := False;
@@ -1037,6 +1046,8 @@ begin
           Continue;
         Seen.Add(Page.Hint);
       end;
+      for var UnitName in Used do
+        UsedNames := UsedNames + [UnitName];
     finally
       Used.Free;
     end;
@@ -1045,6 +1056,17 @@ begin
       for var FileName in TDirectory.GetFiles(Shell.FFolder, '*.pas') do
         if Seen.IndexOf(FileName) < 0 then
           Result := Result + [Outlines.Outline(FileName, TFile.ReadAllText(FileName, TEncoding.UTF8))];
+    { the units this one uses, open or not (the platform's own among them): the names the colours and tips know do
+      not depend on which files happen to be open }
+    for var UnitName in UsedNames do
+    begin
+      var UsedOutline := UnitOutline(UnitName);
+      var Listed := not Assigned(UsedOutline);
+      for var Outline in Result do
+        Listed := Listed or (Outline = UsedOutline);
+      if not Listed then
+        Result := Result + [UsedOutline];
+    end;
   finally
     Seen.Free;
   end;
@@ -1659,6 +1681,11 @@ function TIdeCodeInsight.DeclarationAt(AEditor: TCodeEditor; const APosition: TT
       for var FileName in TDirectory.GetFiles(Shell.FFolder, '*.pas') do
         if Outlines.Contains(FileName) and (Outlines.Outline(FileName, TFile.ReadAllText(FileName, TEncoding.UTF8)) = AOutline) then
           Exit(FileName);
+    var SourceFile: string;
+    var SourceOutline: TOutline;
+    if Assigned(UnitFiles) and UnitFiles.TryGetValue(LowerCase(AOutline.UnitName), SourceFile) and
+      UnitOutlines.TryGetValue(LowerCase(SourceFile), SourceOutline) and (SourceOutline = AOutline) then
+      Exit(SourceFile);
   end;
 
   function Found(AOutline: TOutline; AFound: TOutlineNode; out ATarget: string; out ALineOut, AColumnOut: Integer): Boolean;
@@ -1699,23 +1726,19 @@ begin
   if Qualifier <> '' then
   begin
     var TypeName := Shell.ChainTypeOf(AEditor, Qualifier, Caret.Line + 1);
+    var Search := Known;
     var Steps := 0;
     while (TypeName <> '') and (Steps < 20) do
     begin
       Inc(Steps);
-      var Owner: TOutlineNode := nil;
-      var OwnerOutline: TOutline := nil;
-      for var Outline in Known do
-        if Owner = nil then
-        begin
-          Owner := Outline.FindType(TypeName);
-          OwnerOutline := Outline;
-        end;
+      var OwnerOutline: TOutline;
+      var Owner := FindTypeDeep(TypeName, Search, OwnerOutline);
       if Owner = nil then
         Break;
       for var Index := 0 to Owner.Count - 1 do
         if SameText(Owner[Index].Name, Name) then
           Exit(Found(OwnerOutline, Owner[Index], ATargetFile, ALine, AColumn));
+      Search := [OwnerOutline] + Known;
       TypeName := '';
       var Open := Pos('(', Owner.Detail);
       if Open > 0 then
@@ -1797,25 +1820,30 @@ begin
           Exit(Found(Outline, TypeNode[Index], ATargetFile, ALine, AColumn));
 end;
 
-procedure TIdeCodeInsight.GoToDeclaration;
+function TIdeCodeInsight.OpenDeclarationAt(AEditor: TCodeEditor;
+  const APosition: TTextEditorTextPosition): Boolean;
 begin
-  var Editor := Shell.ActiveEditor;
-  if Editor = nil then
-    Exit;
   var Target: string;
   var Line, Column: Integer;
-  if not FindDeclaration(Editor, Shell.Tabs.ActivePage.Hint, Target, Line, Column) then
-  begin
-    Shell.Log(SRes(@SDeclarationNotFound));
+  var Node: TOutlineNode;
+  Result := DeclarationAt(AEditor, APosition, Target, Line, Column, Node);
+  if not Result then
     Exit;
-  end;
   Shell.RecordPlace;
   var TargetEditor := Shell.OpenFile(Target);
-  if Assigned(TargetEditor) then
+  Result := Assigned(TargetEditor);
+  if Result then
   begin
     TargetEditor.TextPosition := GetPosition(Column, Line - 1);
     TargetEditor.SetFocus;
   end;
+end;
+
+procedure TIdeCodeInsight.GoToDeclaration;
+begin
+  var Editor := Shell.ActiveEditor;
+  if Assigned(Editor) and not OpenDeclarationAt(Editor, Editor.TextPosition) then
+    Shell.Log(SRes(@SDeclarationNotFound));
 end;
 
 function TIdeCodeInsight.ParameterHint(AEditor: TCodeEditor; out ASignature, AMarked: string; out AArgument: Integer): Boolean;

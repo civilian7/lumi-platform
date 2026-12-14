@@ -28,22 +28,22 @@ type
   /// <summary>단추를 누른 뒤(데이터셋 동작을 한 다음) 부른다.</summary>
   TNavClick = procedure(ASender: TObject; AButton: TNavigateBtn) of object;
 
-  TDbNavigator = class;
+  TBaseNavigator = class;
 
   /// <summary>데이터셋의 상태 변화를 내비게이터에 알리는 연결.</summary>
   TNavDataLink = class(TDataLink)
   private
-    FNavigator: TDbNavigator;
+    FNavigator: TBaseNavigator;
   protected
     procedure ActiveChanged; override;
     procedure DataSetChanged; override;
     procedure EditingChanged; override;
   public
-    constructor Create(ANavigator: TDbNavigator);
+    constructor Create(ANavigator: TBaseNavigator);
   end;
 
   /// <summary>데이터셋 이동·편집 단추 줄.</summary>
-  TDbNavigator = class(TPanel)
+  TBaseNavigator = class(TPanel)
   private
     FButtons: array[TNavigateBtn] of TButton;
     FDataLink: TNavDataLink;
@@ -77,6 +77,9 @@ type
     property OnClick: TNavClick read FOnClick write FOnClick;
   end;
 
+  TDbNavigator = class(TBaseNavigator)
+  end;
+
 implementation
 
 {$REGION 'uses'}
@@ -94,7 +97,7 @@ const
 
 {$REGION 'TNavDataLink'}
 
-constructor TNavDataLink.Create(ANavigator: TDbNavigator);
+constructor TNavDataLink.Create(ANavigator: TBaseNavigator);
 begin
   inherited Create;
   FNavigator := ANavigator;
@@ -119,7 +122,7 @@ end;
 
 {$REGION 'TDbNavigator'}
 
-constructor TDbNavigator.Create(AOwner: TComponent);
+constructor TBaseNavigator.Create(AOwner: TComponent);
 begin
   inherited;
   FDataLink := TNavDataLink.Create(Self);
@@ -147,19 +150,19 @@ begin
   UpdateButtons;
 end;
 
-destructor TDbNavigator.Destroy;
+destructor TBaseNavigator.Destroy;
 begin
   FDataLink.Free;
   FDataLink := nil;
   inherited;
 end;
 
-function TDbNavigator.GetDataSource: TDataSource;
+function TBaseNavigator.GetDataSource: TDataSource;
 begin
   Result := FDataLink.DataSource;
 end;
 
-procedure TDbNavigator.SetDataSource(AValue: TDataSource);
+procedure TBaseNavigator.SetDataSource(AValue: TDataSource);
 begin
   FDataLink.DataSource := AValue;
   if Assigned(AValue) then
@@ -169,13 +172,13 @@ begin
   UpdateButtons;
 end;
 
-procedure TDbNavigator.SetVisibleButtons(AValue: TNavButtonSet);
+procedure TBaseNavigator.SetVisibleButtons(AValue: TNavButtonSet);
 begin
   FVisibleButtons := AValue;
   LayoutButtons;
 end;
 
-procedure TDbNavigator.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TBaseNavigator.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
   if (AOperation = opRemove) and Assigned(FDataLink) and (AComponent = FDataLink.DataSource) then
@@ -185,13 +188,13 @@ begin
   end;
 end;
 
-procedure TDbNavigator.Resize;
+procedure TBaseNavigator.Resize;
 begin
   inherited;
   LayoutButtons;
 end;
 
-procedure TDbNavigator.LayoutButtons;
+procedure TBaseNavigator.LayoutButtons;
 begin
   if FButtons[nbFirst] = nil then
   begin
@@ -230,7 +233,7 @@ begin
   end;
 end;
 
-procedure TDbNavigator.UpdateButtons;
+procedure TBaseNavigator.UpdateButtons;
 begin
   if FButtons[nbFirst] = nil then
   begin
@@ -268,12 +271,12 @@ begin
   FButtons[nbRefresh].Enabled := not Editing;
 end;
 
-procedure TDbNavigator.ButtonClick(ASender: TObject);
+procedure TBaseNavigator.ButtonClick(ASender: TObject);
 begin
   BtnClick(TNavigateBtn(TComponent(ASender).Tag));
 end;
 
-procedure TDbNavigator.BtnClick(AButton: TNavigateBtn);
+procedure TBaseNavigator.BtnClick(AButton: TNavigateBtn);
 begin
   var DataSet: TDataSet := nil;
   if FDataLink.Active then

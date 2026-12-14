@@ -15,7 +15,11 @@ requires
   vcl,
   designide,
   vclctrls,
-  vclgrid;
+  vclgrid,
+  vcleditorsql,
+  vclx,
+  vcldb,
+  dclvcldb;
 
 contains
   Vcl.Sql.Design,

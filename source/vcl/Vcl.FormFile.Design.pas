@@ -278,12 +278,27 @@ begin
 end;
 
 { a collection, every item with the values that differ from a new item's }
+type
+  TTransientQuery = function: Boolean of object;
+
+{ an item its owner made for something that is in the file itself (a tool bar's host of a child control): the item
+  answers a published IsTransientItem }
+function IsTransientCollectionItem(AItem: TCollectionItem): Boolean;
+begin
+  var Query: TMethod;
+  Query.Code := AItem.MethodAddress('IsTransientItem');
+  Query.Data := AItem;
+  Result := Assigned(Query.Code) and TTransientQuery(Query)();
+end;
+
 function TFormWriter.CollectionText(ACollection: TCollection; AIndent: Integer): TArray<string>;
 begin
   Result := nil;
   for var Index := 0 to ACollection.Count - 1 do
   begin
     var Item := ACollection.Items[Index];
+    if IsTransientCollectionItem(Item) then
+      Continue;
     var Fresh := TCollectionItemClass(Item.ClassType).Create(nil);
     try
       Result := Result + [Pad(AIndent) + '{'] + ObjectLines(Item, Fresh, AIndent + 1) + [Pad(AIndent) + '}'];

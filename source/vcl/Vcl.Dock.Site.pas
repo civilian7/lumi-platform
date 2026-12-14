@@ -28,6 +28,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.Types,
+  System.Lang,
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
@@ -65,6 +66,8 @@ type
     FPanels: TObjectList<TDockPanel>;   // 소유하지 않음(OwnsObjects=False)
     FPendingCloseId: string;              // 탭 ✕ 로 닫을 판 — 메시지가 풀린 뒤 닫는다
     FTabPosition: TTabPosition;
+    FCompactTabs: Boolean;
+    FPendingPinId: string;
     FTabs: TDockTabControl;
     FUpdating: Boolean;
 
@@ -101,12 +104,17 @@ type
     procedure HandleSheetShow(ASender: TObject);
     /// <summary>탭 ✕ — 범용 컨트롤이 시트째(판까지) 해제하지 못하게 막고, 판의 닫기 경로로 넘긴다.</summary>
     procedure HandleTabBeforeClose(ASender: TObject; ATabIndex: Integer; var AAllow: Boolean);
+    procedure HandleTabContextPopup(ASender: TObject; AMousePos: TPoint; var AHandled: Boolean);
     procedure HandleTabDragStart(ASender: TDockTabControl; ATabIndex: Integer; const AScreenPos: TPoint);
     procedure HandleTabDragMove(ASender: TDockTabControl; ATabIndex: Integer; const AScreenPos: TPoint);
     procedure HandleTabDragEnd(ASender: TDockTabControl; ATabIndex: Integer; const AScreenPos: TPoint);
     procedure HandleTabReorder(ASender: TDockTabControl; AFromIndex, AToIndex: Integer);
     procedure SetActivePanel(AValue: TDockPanel);
     procedure SetTabPosition(AValue: TTabPosition);
+    procedure SetCompactTabs(AValue: Boolean);
+    procedure PinActiveTab(ASender: TObject);
+    procedure CloseActiveTab(ASender: TObject);
+    procedure WMDockTabPin(var AMessage: TMessage); message WM_USER + 312;
     /// <summary>미뤄 둔 탭 닫기를 실행한다(<see cref="HandleTabBeforeClose"/>).</summary>
     procedure WMDockTabClose(var AMessage: TMessage); message WM_USER + 311;
   protected
@@ -162,6 +170,8 @@ type
     ///   보통 매니저의 <c>TabPosition</c> 이 모든 사이트에 내려 준다.
     /// </remarks>
     property TabPosition: TTabPosition read FTabPosition write SetTabPosition default tpTop;
+    property CompactTabs: Boolean read FCompactTabs write SetCompactTabs default False;
+    procedure RefreshTabActions;
 
     /// <summary>활성 패널이 바뀌었을 때.</summary>
     property OnActivePanelChanged: TDockSiteEvent read FOnActivePanelChanged write FOnActivePanelChanged;
@@ -258,6 +268,8 @@ begin
       그만큼 넓어졌다 — 도크 탭이 불필요하게 넓어 보이던 까닭이다. }
   FTabs.ShowAddButton := False;
   FTabs.TabCloseStyle := tcsNone;
+  FTabs.TabOptions.ShowContextMenu := False;
+  FTabs.OnContextPopup := HandleTabContextPopup;
   // 탭 드래그 → 매니저 가이드/도킹 세션으로 중계.
   FTabs.OnTabDragStart := HandleTabDragStart;
   FTabs.OnTabDragMove := HandleTabDragMove;
@@ -506,7 +518,7 @@ begin
           LPanel.Parent := LSheet;
         end;
 
-        LPanel.ShowCaption := True;
+        LPanel.ShowCaption := not (FCompactTabs and (FTabPosition in [tpTop, tpBottom]));
         LPanel.Align := alClient;
       end;
     end
@@ -541,6 +553,7 @@ begin
   finally
     FUpdating := False;
   end;
+  RefreshTabActions;
 end;
 
 procedure TDockSite.RefreshTitles;
@@ -586,10 +599,79 @@ end;
 
 procedure TDockSite.SetTabPosition(AValue: TTabPosition);
 begin
+  if FTabPosition = AValue then
+    Exit;
   FTabPosition := AValue;
   if Assigned(FTabs) then
   begin
     FTabs.TabPosition := AValue;
+    if FCompactTabs then
+      Rebuild;
+  end;
+end;
+
+procedure TDockSite.SetCompactTabs(AValue: Boolean);
+begin
+  if FCompactTabs = AValue then
+    Exit;
+  FCompactTabs := AValue;
+  Rebuild;
+end;
+
+procedure TDockSite.RefreshTabActions;
+begin
+  if FTabs = nil then
+    Exit;
+  var Panel := ActivePanel;
+  if not FCompactTabs or not Assigned(Panel) or not (FTabPosition in [tpTop, tpBottom]) then
+  begin
+    FTabs.ScrollButtonMode := tsbAuto;
+    if FTabs.ToolbarItems.Count > 0 then
+      FTabs.ToolbarItems.Clear;
+    Exit;
+  end;
+  FTabs.ScrollButtonMode := tsbAlways;
+  if FTabs.ToolbarItems.Count = 0 then
+  begin
+    FTabs.AddToolbarItem('pin').OnClick := PinActiveTab;
+    FTabs.AddToolbarItem('close').OnClick := CloseActiveTab;
+  end;
+  var Pin := FTabs.ToolbarItems[0];
+  var Close := FTabs.ToolbarItems[1];
+  Pin.Visible := Panel.ShowPinButton;
+  Close.Visible := Panel.ShowCloseButton;
+  Pin.Hint := if Panel.Pinned then SLangDef('tab.unpin', '고정 해제') else SLangDef('tab.pin', '고정');
+  Close.Hint := SLangDef('tab.close', '닫기');
+end;
+
+procedure TDockSite.PinActiveTab(ASender: TObject);
+begin
+  var Panel := ActivePanel;
+  if Assigned(Panel) and Panel.ShowPinButton then
+  begin
+    FPendingPinId := Panel.PanelId;
+    PostMessage(Handle, WM_USER + 312, 0, 0);
+  end;
+end;
+
+procedure TDockSite.WMDockTabPin(var AMessage: TMessage);
+begin
+  var Panel := FindPanel(FPendingPinId);
+  FPendingPinId := '';
+  if Assigned(Panel) and Panel.ShowPinButton and Assigned(Panel.OnPinToggle) then
+  begin
+    Panel.Pinned := not Panel.Pinned;
+    Panel.OnPinToggle(Panel);
+  end;
+end;
+
+procedure TDockSite.CloseActiveTab(ASender: TObject);
+begin
+  var Panel := ActivePanel;
+  if Assigned(Panel) and Panel.ShowCloseButton then
+  begin
+    FPendingCloseId := Panel.PanelId;
+    PostMessage(Handle, WM_USER + 311, 0, 0);
   end;
 end;
 
@@ -601,6 +683,21 @@ begin
   end;
 
   DoActivePanelChanged;
+end;
+
+procedure TDockSite.HandleTabContextPopup(ASender: TObject; AMousePos: TPoint; var AHandled: Boolean);
+begin
+  var Keyboard := (AMousePos.X = -1) and (AMousePos.Y = -1);
+  var Index := if Keyboard then FTabs.ActiveTabIndex else FTabs.TabIndexAtPos(AMousePos.X, AMousePos.Y);
+  if (Index < 0) or (Index >= FPanels.Count) then
+    Exit;
+  var Panel := FPanels[Index];
+  if Assigned(Panel.OnCaptionMenu) then
+  begin
+    var At := if Keyboard then Panel.ClientToScreen(Point(8, 8)) else FTabs.ClientToScreen(AMousePos);
+    AHandled := True;
+    Panel.OnCaptionMenu(Panel, At);
+  end;
 end;
 
 procedure TDockSite.HandleTabDragStart(ASender: TDockTabControl; ATabIndex: Integer;
@@ -732,6 +829,7 @@ end;
 
 procedure TDockSite.DoActivePanelChanged;
 begin
+  RefreshTabActions;
   if Assigned(FOnActivePanelChanged) then
   begin
     FOnActivePanelChanged(Self);

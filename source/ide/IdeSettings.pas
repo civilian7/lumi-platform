@@ -1118,6 +1118,7 @@ begin
   begin
     Open.Designer.Grid := Shell.Options.GridSize;
     Open.Designer.GridVisible := Shell.Options.ShowGrid;
+    Open.Backdrop.ShowNavigator := Shell.Options.ShowDesignNavigator;
     Open.Designer.SnapLines := Shell.Options.SnapLines;
     Open.Designer.ShowNonVisual := Shell.Options.ShowNonVisual;
     Open.Designer.LinkMode := TLinkMode(Shell.Options.LinkMode);
@@ -1228,6 +1229,11 @@ begin
     ShowGrid.Caption := SRes(@SOptionsShowGrid);
     ShowGrid.Checked := Shell.Options.ShowGrid;
     ShowGrid.SetBounds(16, 78, 300, 24);
+    var ShowNavigator := TCheckBox.Create(Dialog);
+    ShowNavigator.Parent := Holder.Pages[0];
+    ShowNavigator.Caption := SRes(@SOptionsShowDesignNavigator);
+    ShowNavigator.Checked := Shell.Options.ShowDesignNavigator;
+    ShowNavigator.SetBounds(330, 78, 294, 24);
     var Snap := TCheckBox.Create(Dialog);
     Snap.Parent := Holder.Pages[0];
     Snap.Caption := SRes(@SOptionsSnapLines);
@@ -1944,6 +1950,7 @@ begin
     Shell.Options.DisabledInspections := if Disabled <> '' then Disabled + ',' else '';
     Shell.Options.GridSize := Round(Grid.Value);
     Shell.Options.ShowGrid := ShowGrid.Checked;
+    Shell.Options.ShowDesignNavigator := ShowNavigator.Checked;
     Shell.Options.SnapLines := Snap.Checked;
     Shell.Options.ShowNonVisual := NonVisualBox.Checked;
     Shell.Options.LinkMode := Max(LinksBox.ItemIndex, 0);

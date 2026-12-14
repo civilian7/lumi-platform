@@ -1693,6 +1693,12 @@ begin
   try
     CloseSubmenu;
 
+    { 펼치기 직전 콜백(OnPopup): 동적으로 채우는 하위 메뉴(다시 열기·즐겨찾기 열기)는 여기서 만들어진다.
+      최상위 메뉴는 메뉴바가 부르지만 중첩 하위 메뉴는 이 경로뿐이다. }
+    LItem.DoPopup;
+    if LItem.Items.Count = 0 then
+      Exit;
+
     LSub := TPopupWindow.CreatePopup(LItem.Items, FZoom);
     FSubWindow := LSub;
     { 서브메뉴를 아이템 상단보다 약간 위에 배치 — 마우스가 대각선으로

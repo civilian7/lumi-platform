@@ -180,6 +180,8 @@ type
     function  ExtraClick: Boolean; override;
     /// <summary>기본 특성에 체크박스(ieaCheckBox)를 더한다.</summary>
     function  GetAttributes: TInspectorEditorAttributes; override;
+    procedure GetValues(AList: TStrings); override;
+    function  SetValueText(const AText: string): Boolean; override;
   end;
 
   /// <summary>집합(set) 원소 한 개(iikSetElement)를 체크박스로 표시·토글하는 에디터.</summary>
@@ -384,7 +386,7 @@ type
   ///   모든 TCollection 파생이 이 에디터를 쓴다.
   /// </summary>
   TCollectionInspectorEditor = class(TInspectorEditor)
-  private
+  protected
     function  CurrentCollection: TCollection;
   public
     /// <summary>컬렉션 편집 다이얼로그를 연다. 다이얼로그가 직접 편집하며, 열기 전에 veto 훅을 한 번 태운다.</summary>
@@ -630,6 +632,8 @@ begin
   end;
 
   case AItem.PropTypeInfo.Kind of
+    tkBool:
+      Result := TBoolInspectorEditor;
     tkEnumeration:
       begin
         if AItem.PropTypeInfo = TypeInfo(Boolean) then
@@ -761,16 +765,20 @@ end;
 function TTextInspectorEditor.Edit: Boolean;
 begin
   Result := False;
-  var LValue := GetValue;
-  if LValue.IsEmpty or (not Assigned(Item.PropTypeInfo)) or (not (Item.PropTypeInfo.Kind in [tkUString, tkString])) then
+  if (not Assigned(Item.PropTypeInfo)) or (not (Item.PropTypeInfo.Kind in [tkUString, tkString])) then
   begin
     Exit;
   end;
 
   // 창은 줄 단위로 고친다. 값은 플랫폼의 줄바꿈과 무관하게 줄 사이를 LF 로 둔다(.form 과 같다).
+  // 값이 비어 있어도 연다(빈 문자열을 처음 채우는 경우).
+  var LValue := GetValue;
   var LLines := TStringList.Create;
   try
-    LLines.Text := LValue.AsString;
+    if not LValue.IsEmpty then
+    begin
+      LLines.Text := LValue.AsString;
+    end;
     if not TInspectorStringsDialog.Execute(LLines) then
     begin
       Exit;
@@ -902,12 +910,27 @@ end;
 
 function TBoolInspectorEditor.ExtraClick: Boolean;
 begin
-  Result := SetValueRaw(TValue.From<Boolean>(not Checked));
+  Result := SetValueRaw(TValue.FromOrdinal(Item.PropTypeInfo, Ord(not Checked)));
 end;
 
 function TBoolInspectorEditor.GetAttributes: TInspectorEditorAttributes;
 begin
   Result := inherited GetAttributes + [ieaCheckBox];
+end;
+
+procedure TBoolInspectorEditor.GetValues(AList: TStrings);
+begin
+  AList.Add('False');
+  AList.Add('True');
+end;
+
+function TBoolInspectorEditor.SetValueText(const AText: string): Boolean;
+begin
+  if SameText(AText, 'True') then
+    Exit(SetValueRaw(TValue.FromOrdinal(Item.PropTypeInfo, 1)));
+  if SameText(AText, 'False') then
+    Exit(SetValueRaw(TValue.FromOrdinal(Item.PropTypeInfo, 0)));
+  Result := False;
 end;
 {$ENDREGION}
 

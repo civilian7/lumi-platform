@@ -51,8 +51,7 @@ type
   ///   <see cref="OnClick"/> 이 온다. 값을 어디에 쓸지는 호출자가 정한다.</para>
   ///   <para>주의: 붙인 컨트롤이 먼저 파괴돼도 안전하다 — <c>FreeNotification</c> 으로 참조를 끊는다.</para>
   /// </remarks>
-  [ComponentPlatforms(pfidWindows)]
-  TUpDown = class(TCustomControl, IAccessibleControl)
+  TCustomUpDown = class(TCustomControl, IAccessibleControl)
   private
     FAssociate: TWinControl;
     FHotButton: TUpDownButton;
@@ -169,6 +168,10 @@ type
     property OnClick: TUpDownClickEvent read FOnClick write FOnClick;
   end;
 
+  [ComponentPlatforms(pfidWindows)]
+  TUpDown = class(TCustomUpDown)
+  end;
+
 implementation
 
 {$REGION 'uses'}
@@ -181,7 +184,7 @@ uses
 
 {$REGION 'TUpDown'}
 
-constructor TUpDown.Create(AOwner: TComponent);
+constructor TCustomUpDown.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -199,7 +202,7 @@ begin
   TabStop := True;
 end;
 
-function TUpDown.PrevRect: TRect;
+function TCustomUpDown.PrevRect: TRect;
 begin
   { VCL 과 같은 뜻으로 맞춘다 — 세로면 '아래' 단추가 감소, 가로면 '왼쪽'이 감소. }
   if FOrientation = udoVertical then
@@ -212,7 +215,7 @@ begin
   end;
 end;
 
-function TUpDown.NextRect: TRect;
+function TCustomUpDown.NextRect: TRect;
 begin
   if FOrientation = udoVertical then
   begin
@@ -224,7 +227,7 @@ begin
   end;
 end;
 
-function TUpDown.ButtonAt(AX, AY: Integer): TUpDownButton;
+function TCustomUpDown.ButtonAt(AX, AY: Integer): TUpDownButton;
 begin
   if PtInRect(NextRect, Point(AX, AY)) then
   begin
@@ -236,7 +239,7 @@ begin
   end;
 end;
 
-procedure TUpDown.SetAssociate(AValue: TWinControl);
+procedure TCustomUpDown.SetAssociate(AValue: TWinControl);
 begin
   if FAssociate = AValue then
   begin
@@ -259,7 +262,7 @@ begin
   end;
 end;
 
-procedure TUpDown.UpdateTabStop;
+procedure TCustomUpDown.UpdateTabStop;
 begin
   { 주의: <b>키보드 진입점이 둘이면 안 된다.</b> VCL TUpDown 관례대로 Associate 를 붙이면
     그 편집칸이 진입점이다 — 편집칸 다음에 스피너가 또 서면 Tab 이 한 번 더 걸린다.
@@ -268,7 +271,7 @@ begin
   TabStop := not Assigned(FAssociate);
 end;
 
-procedure TUpDown.Loaded;
+procedure TCustomUpDown.Loaded;
 begin
   inherited;
 
@@ -277,7 +280,7 @@ begin
   UpdateTabStop;
 end;
 
-procedure TUpDown.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TCustomUpDown.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -288,7 +291,7 @@ begin
   end;
 end;
 
-procedure TUpDown.PushAssociate;
+procedure TCustomUpDown.PushAssociate;
 begin
   if FAssociate = nil then
   begin
@@ -302,7 +305,7 @@ begin
   end;
 end;
 
-procedure TUpDown.SetPosition(AValue: Integer);
+procedure TCustomUpDown.SetPosition(AValue: Integer);
 begin
   { 주의: .dfm 을 읽는 동안은 맞추지 않는다 — Min·Max·Position 이 어떤 차례로 오든 중간 상태(기본 0..100)로 잘려
     값이 바뀌고 변경 이벤트가 헛되이 돌았다. Loaded 가 한 번 맞춘다. }
@@ -331,7 +334,7 @@ begin
   Invalidate;
 end;
 
-procedure TUpDown.SetMin(AValue: Integer);
+procedure TCustomUpDown.SetMin(AValue: Integer);
 begin
   if FMin <> AValue then
   begin
@@ -340,7 +343,7 @@ begin
   end;
 end;
 
-procedure TUpDown.SetMax(AValue: Integer);
+procedure TCustomUpDown.SetMax(AValue: Integer);
 begin
   if FMax <> AValue then
   begin
@@ -349,7 +352,7 @@ begin
   end;
 end;
 
-procedure TUpDown.SetOrientation(AValue: TUpDownOrientation);
+procedure TCustomUpDown.SetOrientation(AValue: TUpDownOrientation);
 begin
   if FOrientation <> AValue then
   begin
@@ -358,7 +361,7 @@ begin
   end;
 end;
 
-procedure TUpDown.Step(AButton: TUpDownButton);
+procedure TCustomUpDown.Step(AButton: TUpDownButton);
 var
   LNew: Integer;
 begin
@@ -412,12 +415,12 @@ begin
   end;
 end;
 
-function TUpDown.WantKeyDlgCode: Word;
+function TCustomUpDown.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TUpDown.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TCustomUpDown.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -454,7 +457,7 @@ begin
   end;
 end;
 
-procedure TUpDown.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure TCustomUpDown.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -467,7 +470,7 @@ begin
   Step(ButtonAt(AX, AY));
 end;
 
-procedure TUpDown.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCustomUpDown.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -480,7 +483,7 @@ begin
   end;
 end;
 
-procedure TUpDown.CMMouseLeave(var AMsg: TMessage);
+procedure TCustomUpDown.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -491,7 +494,7 @@ begin
   end;
 end;
 
-procedure TUpDown.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCustomUpDown.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.Clear(Theme('bg.input'));
 
@@ -536,33 +539,33 @@ end;
 
 {$REGION 'IAccessibleControl'}
 
-function TUpDown.UIARole: TUIARole;
+function TCustomUpDown.UIARole: TUIARole;
 begin
   { 전용 역할이 없다 — 값을 올리고 내리는 성격이 가장 가까운 것은 슬라이더다. }
   Result := urSlider;
 end;
 
-function TUpDown.UIAName: string;
+function TCustomUpDown.UIAName: string;
 begin
   Result := Name;
 end;
 
-function TUpDown.UIAValue: string;
+function TCustomUpDown.UIAValue: string;
 begin
   Result := IntToStr(FPosition);
 end;
 
-function TUpDown.UIAPatterns: TUIAPatterns;
+function TCustomUpDown.UIAPatterns: TUIAPatterns;
 begin
   Result := [upRangeValue];
 end;
 
-function TUpDown.UIAEnabled: Boolean;
+function TCustomUpDown.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-function TUpDown.UIARange: TUIARange;
+function TCustomUpDown.UIARange: TUIARange;
 begin
   Result.Min := FMin;
   Result.Max := FMax;
@@ -572,32 +575,32 @@ begin
   Result.ReadOnly := not Enabled;
 end;
 
-procedure TUpDown.UIARangeSetValue(const AValue: Double);
+procedure TCustomUpDown.UIARangeSetValue(const AValue: Double);
 begin
   SetPosition(Round(AValue));
 end;
 
 { 아래는 이 컨트롤에 해당 없는 패턴 — 계약만 채운다. }
 
-procedure TUpDown.UIAInvoke;
+procedure TCustomUpDown.UIAInvoke;
 begin
 end;
 
-function TUpDown.UIAToggleState: TUIAToggle;
+function TCustomUpDown.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TUpDown.UIAToggle;
+procedure TCustomUpDown.UIAToggle;
 begin
 end;
 
-function TUpDown.UIAReadOnly: Boolean;
+function TCustomUpDown.UIAReadOnly: Boolean;
 begin
   Result := not Enabled;
 end;
 
-procedure TUpDown.UIASetValue(const AValue: string);
+procedure TCustomUpDown.UIASetValue(const AValue: string);
 begin
   var LValue := 0;
   if TryStrToInt(AValue, LValue) then
@@ -606,42 +609,42 @@ begin
   end;
 end;
 
-function TUpDown.UIAElements: TUIAElements;
+function TCustomUpDown.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TUpDown.UIAElementInvoke(const AId: Integer);
+procedure TCustomUpDown.UIAElementInvoke(const AId: Integer);
 begin
 end;
 
-procedure TUpDown.UIAElementSelect(const AId: Integer);
+procedure TCustomUpDown.UIAElementSelect(const AId: Integer);
 begin
 end;
 
-procedure TUpDown.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomUpDown.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
 end;
 
-function TUpDown.UIASelected: Boolean;
-begin
-  Result := False;
-end;
-
-procedure TUpDown.UIASelectSelf;
-begin
-end;
-
-procedure TUpDown.UIAElementToggle(const AId: Integer);
-begin
-end;
-
-function TUpDown.UIAExpanded: Boolean;
+function TCustomUpDown.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TUpDown.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomUpDown.UIASelectSelf;
+begin
+end;
+
+procedure TCustomUpDown.UIAElementToggle(const AId: Integer);
+begin
+end;
+
+function TCustomUpDown.UIAExpanded: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TCustomUpDown.UIAExpandSelf(const AExpand: Boolean);
 begin
 end;
 

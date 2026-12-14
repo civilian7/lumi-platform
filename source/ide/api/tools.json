@@ -1,6 +1,18 @@
 {
   "service": "tools",
   "methods": {
+    "tools.apiClient.importCurl": {
+      "description": "Import curl from Clipboard"
+    },
+    "tools.apiClient.new": {
+      "description": "New API Collection"
+    },
+    "tools.apiClient.open": {
+      "description": "Open API Collection"
+    },
+    "tools.apiClient.show": {
+      "description": "Show API Client"
+    },
     "tools.configureTools": {
       "description": "Configure Tools"
     },

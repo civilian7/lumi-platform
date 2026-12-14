@@ -27,6 +27,10 @@ uses
 procedure MapFieldToEditor(const AField: TField; out AColumnType: TColumnType;
   out AEditorKind: TEditorKind);
 
+/// <summary>필드 <b>형</b>만으로 같은 매핑 — 필드 개체가 없는 데이터셋(FieldDefs 만 있는)을 위해.</summary>
+procedure MapFieldTypeToEditor(AFieldType: TFieldType; out AColumnType: TColumnType;
+  out AEditorKind: TEditorKind);
+
 /// <summary>
 ///   화면에서 받은 문자열을 컬럼 타입에 맞는 <b>타입별 접근자</b>로 바인딩에 씁니다.
 /// </summary>
@@ -48,7 +52,13 @@ implementation
 procedure MapFieldToEditor(const AField: TField; out AColumnType: TColumnType;
   out AEditorKind: TEditorKind);
 begin
-  case AField.DataType of
+  MapFieldTypeToEditor(AField.DataType, AColumnType, AEditorKind);
+end;
+
+procedure MapFieldTypeToEditor(AFieldType: TFieldType; out AColumnType: TColumnType;
+  out AEditorKind: TEditorKind);
+begin
+  case AFieldType of
     ftShortint, ftByte, ftSmallint, ftWord, ftInteger, ftLongWord, ftLargeint:
       begin
         AColumnType := ctNumber;

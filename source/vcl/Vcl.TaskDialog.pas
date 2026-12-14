@@ -134,7 +134,7 @@ type
   ///   커맨드 링크는 <c>SC_TD_LINK_BASE + 인덱스</c> 다.</para>
   ///   <para><c>TGlobal.AutoMode</c> 에서는 화면을 띄우지 않고 기본 버튼 값을 즉시 돌려준다.</para>
   /// </remarks>
-  TTaskDialog = class(TDialog)
+  TCustomTaskDialog = class(TDialog)
   private
     FButtons: TTaskDialogButtons;
     FCommandLinkNotes: TStringList;
@@ -353,6 +353,9 @@ type
     property VerificationChecked: Boolean read FVerificationChecked write FVerificationChecked;
     /// <summary>확인 체크박스 캡션(예: '다시 묻지 않음'). 비어 있으면 나오지 않습니다.</summary>
     property VerificationText: string read FVerificationText write FVerificationText;
+  end;
+
+  TTaskDialog = class(TCustomTaskDialog)
   end;
 
 const
@@ -995,7 +998,7 @@ end;
 
 {$REGION 'TTaskDialog'}
 
-constructor TTaskDialog.CreateNew(AOwner: TComponent; Dummy: Integer);
+constructor TCustomTaskDialog.CreateNew(AOwner: TComponent; Dummy: Integer);
 begin
   inherited;
 
@@ -1013,7 +1016,7 @@ begin
   FTimeoutResult := SC_TD_TIMEOUT;
 end;
 
-destructor TTaskDialog.Destroy;
+destructor TCustomTaskDialog.Destroy;
 begin
   FCommandLinkNotes.Free;
   FCommandLinks.Free;
@@ -1023,23 +1026,23 @@ begin
   inherited;
 end;
 
-procedure TTaskDialog.AddCommandLink(const ATitle, ANote: string);
+procedure TCustomTaskDialog.AddCommandLink(const ATitle, ANote: string);
 begin
   FCommandLinks.Add(ATitle);
   FCommandLinkNotes.Add(ANote);
 end;
 
-procedure TTaskDialog.AddCustomButton(const ACaption: string);
+procedure TCustomTaskDialog.AddCustomButton(const ACaption: string);
 begin
   FCustomButtons.Add(ACaption);
 end;
 
-procedure TTaskDialog.AddRadioButton(const ACaption: string);
+procedure TCustomTaskDialog.AddRadioButton(const ACaption: string);
 begin
   FRadioButtons.Add(ACaption);
 end;
 
-function TTaskDialog.BodyTextLeft: Integer;
+function TCustomTaskDialog.BodyTextLeft: Integer;
 begin
   Result := Sc(CPAD);
   if FIconName <> '' then
@@ -1048,7 +1051,7 @@ begin
   end;
 end;
 
-function TTaskDialog.BodyOuterPad: Integer;
+function TCustomTaskDialog.BodyOuterPad: Integer;
 begin
   Result := 0;
   if Assigned(ContentPanel) then
@@ -1057,7 +1060,7 @@ begin
   end;
 end;
 
-function TTaskDialog.BodyTextWidth: Integer;
+function TCustomTaskDialog.BodyTextWidth: Integer;
 begin
   { 본문 패널의 실제 폭에서 잰다 — 폼 ClientWidth 는 콘텐츠 패딩만큼 넓어 글자가 잘린다. }
   var LAvail := ClientWidth;
@@ -1073,7 +1076,7 @@ begin
   end;
 end;
 
-procedure TTaskDialog.Build;
+procedure TCustomTaskDialog.Build;
 begin
   ResolveIcon;
 
@@ -1237,7 +1240,7 @@ begin
   BuildButtons;
 end;
 
-procedure TTaskDialog.BuildButtons;
+procedure TCustomTaskDialog.BuildButtons;
 
   function MakeButton(const ACaption: string; AResult: Integer; ADefault: Boolean): TButton;
   begin
@@ -1330,7 +1333,7 @@ begin
   end;
 end;
 
-procedure TTaskDialog.EnsureWidth;
+procedure TCustomTaskDialog.EnsureWidth;
 begin
   if not Assigned(FPanelBand) then
   begin
@@ -1376,7 +1379,7 @@ begin
   end;
 end;
 
-procedure TTaskDialog.LayoutButtons;
+procedure TCustomTaskDialog.LayoutButtons;
 begin
   if not Assigned(FPanelBand) then
   begin
@@ -1424,12 +1427,12 @@ begin
   end;
 end;
 
-procedure TTaskDialog.DoButtonClick(ASender: TObject);
+procedure TCustomTaskDialog.DoButtonClick(ASender: TObject);
 begin
   ModalResult := TButton(ASender).Tag;
 end;
 
-procedure TTaskDialog.DoExpanderClick(ASender: TObject);
+procedure TCustomTaskDialog.DoExpanderClick(ASender: TObject);
 begin
   FExpanded := not FExpanded;
   FLblExpanded.Visible := FExpanded;
@@ -1437,22 +1440,22 @@ begin
   Relayout;
 end;
 
-procedure TTaskDialog.DoLinkClick(ASender: TObject);
+procedure TCustomTaskDialog.DoLinkClick(ASender: TObject);
 begin
   ModalResult := TCommandLink(ASender).Tag;
 end;
 
-procedure TTaskDialog.DoRadioClick(ASender: TObject);
+procedure TCustomTaskDialog.DoRadioClick(ASender: TObject);
 begin
   FRadioIndex := TRadioButton(ASender).Tag;
 end;
 
-procedure TTaskDialog.DoVerifyClick(ASender: TObject);
+procedure TCustomTaskDialog.DoVerifyClick(ASender: TObject);
 begin
   FVerificationChecked := FChkVerify.Checked;
 end;
 
-function TTaskDialog.Execute: Integer;
+function TCustomTaskDialog.Execute: Integer;
 begin
   { 자동화 모드 — 화면 없이 기본 버튼 값을 돌려준다(무인 실행에서 멈추지 않게). }
   if TGlobal.AutoMode then
@@ -1513,7 +1516,7 @@ begin
   Result := ModalResult;
 end;
 
-function TTaskDialog.CountdownText: string;
+function TCustomTaskDialog.CountdownText: string;
 begin
   { 올림 — 900ms 남았는데 '0초 후'라고 적어 두면 이미 지난 것처럼 읽힌다. }
   var LSec := (FRemainMs + 999) div 1000;
@@ -1525,7 +1528,7 @@ begin
   Result := Format(SLangDef('taskdialog.timeout', '%d초 후 닫힘'), [LSec]);
 end;
 
-procedure TTaskDialog.DoTimerTick(ASender: TObject);
+procedure TCustomTaskDialog.DoTimerTick(ASender: TObject);
 begin
   { 이미 닫히기로 정해졌으면(사용자가 눌렀다) 더 손대지 않는다 — 결과를 덮어쓰면
     사용자가 고른 값이 타임아웃 값으로 바뀐다. }
@@ -1555,7 +1558,7 @@ begin
   end;
 end;
 
-procedure TTaskDialog.Relayout;
+procedure TCustomTaskDialog.Relayout;
 begin
   if not Assigned(FPanelBody) then
   begin
@@ -1771,7 +1774,7 @@ begin
   end;
 end;
 
-procedure TTaskDialog.Resize;
+procedure TCustomTaskDialog.Resize;
 begin
   inherited;
 
@@ -1779,7 +1782,7 @@ begin
   LayoutButtons;
 end;
 
-procedure TTaskDialog.ResolveIcon;
+procedure TCustomTaskDialog.ResolveIcon;
 begin
   {
     주의: <b>앱이 채운 것을 덮지 않는다.</b> <c>tdiCustom</c> 은 호출부가 <c>IconName</c> 을
@@ -1829,29 +1832,29 @@ end;
    단추 줄은 내용이 아니라 <b>테두리</b>이므로 어느 창에서든 같은 두께여야 한다.
   주의: <c>Density</c> 는 <b>본문</b>(여백·글자)에 쓰인다 — 여기서만 보지 않는 것이다.
 }
-function TTaskDialog.BtnW: Integer;
+function TCustomTaskDialog.BtnW: Integer;
 begin
   Result := Sc(78);
 end;
 
-function TTaskDialog.BtnH: Integer;
+function TCustomTaskDialog.BtnH: Integer;
 begin
   Result := Sc(24);
 end;
 
-function TTaskDialog.BandH: Integer;
+function TCustomTaskDialog.BandH: Integer;
 begin
   { 주의: 밴드는 <b>단추 + 위아래 여백</b>이다 — 단추가 줄면 밴드도 같이 줄어야 아래 여백이
     남지 않는다(<c>CBAND_H</c> 주석 참조: 30 + 8*2 = 46). }
   Result := BtnH + Sc(CGAP) * 2;
 end;
 
-function TTaskDialog.Sc(AValue: Integer): Integer;
+function TCustomTaskDialog.Sc(AValue: Integer): Integer;
 begin
   Result := MulDiv(AValue, FCurrentPPI, 96);
 end;
 
-class function TTaskDialog.Show(const AInstruction, AContent: string;
+class function TCustomTaskDialog.Show(const AInstruction, AContent: string;
   AIcon: TTaskDialogIcon; AButtons: TTaskDialogButtons; ATimeout: Integer;
   const ACaption: string; AHost: TControl; ADefaultButtons: TTaskDialogButtons): Integer;
 begin

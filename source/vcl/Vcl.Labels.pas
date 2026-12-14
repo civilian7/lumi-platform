@@ -66,7 +66,7 @@ type
   ///   <para>필드를 <c>protected</c> 로 두는 것은 의도한 것이다. 자손(라벨 본체)이 렌더·측정에서
   ///   캡션을 자주 만지는데, 프로퍼티 경유로 바꾸면 얻는 것 없이 코드만 길어진다.</para>
   /// </remarks>
-  TCustomLabel = class(TCustomControl)
+  TCustomWindowedLabel = class(TCustomControl)
   protected
     FAlignment: TAlignment;
     FAutoSize: Boolean;
@@ -161,7 +161,7 @@ type
 
   /// <summary>
   ///   <b>창이 없는</b>(그래픽) 라벨 계열의 공통 조상. 멤버 구성은
-  ///   <see cref="TCustomLabel"/> 과 같다 — 갈라진 이유는 그쪽 설명을 참조.
+  ///   <see cref="TCustomWindowedLabel"/> 과 같다 — 갈라진 이유는 그쪽 설명을 참조.
   /// </summary>
   TCustomGraphicLabel = class(TGraphicControl)
   protected
@@ -184,9 +184,9 @@ type
     /// <summary>캡션이 바뀌면 캐시를 다시 뜨고 자동 크기·그림을 되맞춘다.</summary>
     procedure CMTextChanged(var AMsg: TMessage); message CM_TEXTCHANGED;
 
-    /// <summary><see cref="TCustomLabel.AdjustBounds"/> 와 같다.</summary>
+    /// <summary><see cref="TCustomWindowedLabel.AdjustBounds"/> 와 같다.</summary>
     procedure AdjustBounds; virtual;
-    /// <summary><see cref="TCustomLabel.AutoSizePadWidth"/> 와 같다.</summary>
+    /// <summary><see cref="TCustomWindowedLabel.AutoSizePadWidth"/> 와 같다.</summary>
     function  AutoSizePadWidth: Integer; virtual;
     /// <summary>부모가 붙은 뒤, 부모 없이 미뤄 둔 자동 크기 맞춤을 수행한다.</summary>
     procedure SetParent(AParent: TWinControl); override;
@@ -211,7 +211,7 @@ type
     ///   채우므로 버려도 잃는 것이 없다.
     /// </remarks>
     function  IsLabelCaptionStored: Boolean; virtual;
-    /// <summary><see cref="TCustomLabel.MeasureCaption"/> 와 같다.</summary>
+    /// <summary><see cref="TCustomWindowedLabel.MeasureCaption"/> 와 같다.</summary>
     function  MeasureCaption: string; virtual;
   public
     constructor Create(AOwner: TComponent); override;
@@ -246,8 +246,7 @@ type
   ///   대신 OS 가 스스로 발견하지 못하므로, UIA 에는 부모 SC 컨트롤의 <b>프래그먼트</b>로 노출된다
   ///   (<c>TUIAProvider.AppendGraphicChildren</c>) — 그리드 셀과 같은 방식이다.
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TLabel = class(TCustomGraphicLabel, IAccessibleControl, IBlinkable, IUIALabelFor)
+  TCustomLabel = class(TCustomGraphicLabel, IAccessibleControl, IBlinkable, IUIALabelFor)
   private
     FBlink: Boolean;
     FBlinkHidden: Boolean;
@@ -457,10 +456,14 @@ type
     ///   폭에 맞춰 여러 줄로 접을지(기본 False).
     /// </summary>
     /// <remarks>
-    ///   주의: 접으려면 <see cref="TCustomLabel.AutoSize"/> 를 <b>끄고</b> 폭을 고정해야 합니다 —
+    ///   주의: 접으려면 <see cref="TCustomWindowedLabel.AutoSize"/> 를 <b>끄고</b> 폭을 고정해야 합니다 —
     ///   AutoSize 가 켜져 있으면 컨트롤이 한 줄 길이로 늘어나 접힐 일이 없습니다.
     /// </remarks>
     property WordWrap: Boolean read FWordWrap write SetWordWrap default False;
+  end;
+
+  [ComponentPlatforms(pfidWindows)]
+  TLabel = class(TCustomLabel)
   end;
 
   /// <summary>
@@ -470,8 +473,7 @@ type
   ///   <see cref="IAccessibleControl"/> 로 버튼(urButton + Invoke)으로 노출한다. TUIARole 에
   ///   하이퍼링크 역할이 없어 urButton 을 사용한다.</para>
   /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TLinkLabel = class(TCustomLabel, IAccessibleControl)
+  TCustomLinkLabel = class(TCustomWindowedLabel, IAccessibleControl)
   private
     FHot: Boolean;
     FOnClick: TNotifyEvent;
@@ -515,7 +517,7 @@ type
   published
     /// <summary>연결할 표준 액션. 누르면 실행되고(주소가 있으면 그것도 연다) 캡션·활성·힌트가 액션을 따라간다.</summary>
     property Action;
-    { Alignment·AutoSize·Caption·LangKey 는 TCustomLabel 에서 온다.
+    { Alignment·AutoSize·Caption·LangKey 는 TCustomWindowedLabel 에서 온다.
       주의: AutoSize 는 이 컨트롤에서 특히 쓸모가 있다 — 기본 폭이 100 이라 켜지 않으면
       긴 캡션이 조용히 잘리는데, 링크는 문장에 끼워 넣느라 길이가 제각각이다. }
     /// <summary>
@@ -528,6 +530,10 @@ type
     ///   링크를 눌렀을 때 발생합니다. <see cref="URL"/> 을 여는 <b>기본 동작보다 먼저</b> 호출됩니다.
     /// </summary>
     property OnClick: TNotifyEvent read FOnClick write FOnClick;
+  end;
+
+  [ComponentPlatforms(pfidWindows)]
+  TLinkLabel = class(TCustomLinkLabel)
   end;
 
   /// <summary>도움말 라벨이 여는 대상의 종류.</summary>
@@ -716,9 +722,9 @@ begin
   end;
 end;
 
-{$REGION 'TCustomLabel'}
+{$REGION 'TCustomWindowedLabel'}
 
-constructor TCustomLabel.Create(AOwner: TComponent);
+constructor TCustomWindowedLabel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -730,7 +736,7 @@ begin
   FAutoSize := True;
 end;
 
-procedure TCustomLabel.ApplyLanguage;
+procedure TCustomWindowedLabel.ApplyLanguage;
 begin
   inherited;
 
@@ -740,12 +746,12 @@ begin
   end;
 end;
 
-function TCustomLabel.MeasureCaption: string;
+function TCustomWindowedLabel.MeasureCaption: string;
 begin
   Result := FCaption;
 end;
 
-procedure TCustomLabel.AdjustBounds;
+procedure TCustomWindowedLabel.AdjustBounds;
 begin
   if not FAutoSize or (FCaption = '') then
   begin
@@ -780,13 +786,13 @@ begin
   SetBounds(Left, Top, LWidth, LHeight);
 end;
 
-function TCustomLabel.AutoSizePadWidth: Integer;
+function TCustomWindowedLabel.AutoSizePadWidth: Integer;
 begin
   { DrawTextRect 기본 패딩(4)이 좌우 양쪽에 먹는다 + 반올림 여유 2. }
   Result := 2 * CLabelTextPad + 2;
 end;
 
-procedure TCustomLabel.CreateWnd;
+procedure TCustomWindowedLabel.CreateWnd;
 begin
   inherited;
 
@@ -794,7 +800,7 @@ begin
   AdjustBounds;
 end;
 
-procedure TCustomLabel.CMFontChanged(var AMsg: TMessage);
+procedure TCustomWindowedLabel.CMFontChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -802,7 +808,7 @@ begin
   Invalidate;
 end;
 
-procedure TCustomLabel.SetAlignment(AValue: TAlignment);
+procedure TCustomWindowedLabel.SetAlignment(AValue: TAlignment);
 begin
   if FAlignment <> AValue then
   begin
@@ -811,7 +817,7 @@ begin
   end;
 end;
 
-procedure TCustomLabel.SetAutoSz(AValue: Boolean);
+procedure TCustomWindowedLabel.SetAutoSz(AValue: Boolean);
 begin
   if FAutoSize <> AValue then
   begin
@@ -825,13 +831,13 @@ begin
   end;
 end;
 
-function TCustomLabel.SetDisplayText(const AValue: string): Boolean;
+function TCustomWindowedLabel.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TCustomLabel.CMTextChanged(var AMsg: TMessage);
+procedure TCustomWindowedLabel.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -844,7 +850,7 @@ begin
   Invalidate;
 end;
 
-procedure TCustomLabel.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
+procedure TCustomWindowedLabel.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
 begin
   inherited;
 
@@ -860,12 +866,12 @@ begin
   end;
 end;
 
-function TCustomLabel.IsLabelCaptionStored: Boolean;
+function TCustomWindowedLabel.IsLabelCaptionStored: Boolean;
 begin
   Result := (FLangKey = '') or (csAncestor in ComponentState);
 end;
 
-procedure TCustomLabel.SetLangKey(const AValue: string);
+procedure TCustomWindowedLabel.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   ApplyLanguage;
@@ -1040,7 +1046,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TLabel'}
-constructor TLabel.Create(AOwner: TComponent);
+constructor TCustomLabel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1057,7 +1063,7 @@ begin
   Height := 17;
 end;
 
-destructor TLabel.Destroy;
+destructor TCustomLabel.Destroy;
 begin
   { 매니저가 인터페이스를 계속 들고 있으면 이미 파괴된 객체의 BlinkTick 을 호출해 AV 가 난다 —
     TComponent 계열은 참조계수가 없으므로 반드시 여기서 직접 해제한다. }
@@ -1069,14 +1075,14 @@ begin
   inherited;
 end;
 
-procedure TLabel.Loaded;
+procedure TCustomLabel.Loaded;
 begin
   inherited;
 
   AdjustBounds;
 end;
 
-procedure TLabel.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TCustomLabel.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1086,7 +1092,7 @@ begin
   end;
 end;
 
-procedure TLabel.CMDialogChar(var AMsg: TCMDialogChar);
+procedure TCustomLabel.CMDialogChar(var AMsg: TCMDialogChar);
 begin
   { VCL TLabel 과 같은 계약 — 라벨 자신은 포커스를 받지 않고,
     캡션의 액셀러레이터가 눌리면 FocusControl 로 포커스를 넘긴다. }
@@ -1114,7 +1120,7 @@ begin
   AMsg.Result := 1;
 end;
 
-function TLabel.DisplayCaption: string;
+function TCustomLabel.DisplayCaption: string;
 begin
   if FShowAccelChar then
   begin
@@ -1126,13 +1132,13 @@ begin
   Result := StringReplace(FCaption, '&', '&&', [rfReplaceAll]);
 end;
 
-function TLabel.PathEllipsisText(const AText: string; AMaxWidth: Integer): string;
+function TCustomLabel.PathEllipsisText(const AText: string; AMaxWidth: Integer): string;
 begin
   { 로직은 Vcl.Controls 의 전역 함수에 있다 — 메뉴 부제(TMenuItem.SubCaption)도 같은 규칙으로
     경로를 줄여야 해서 올렸다. 두 벌을 두면 어느 날 한쪽만 고쳐진다. }
   Result := SCPathEllipsisText(D2D, AText, AMaxWidth);
 end;
-function TLabel.RenderedCaption: string;
+function TCustomLabel.RenderedCaption: string;
 begin
   if not FShowAccelChar then
   begin
@@ -1164,7 +1170,7 @@ begin
   end;
 end;
 
-class function TLabel.CaptionFor(AControl: TControl): string;
+class function TCustomLabel.CaptionFor(AControl: TControl): string;
 begin
   Result := '';
 
@@ -1177,9 +1183,9 @@ begin
   for var I := 0 to LOwner.ComponentCount - 1 do
   begin
     var LComp := LOwner.Components[I];
-    if (LComp is TLabel) and (TLabel(LComp).FocusControl = AControl) then
+    if (LComp is TCustomLabel) and (TCustomLabel(LComp).FocusControl = AControl) then
     begin
-      Result := TLabel(LComp).Caption;
+      Result := TCustomLabel(LComp).Caption;
 
       Break;
     end;
@@ -1195,7 +1201,7 @@ begin
   Result := Trim(Result).TrimRight([':', '：', '*', ' ']);
 end;
 
-procedure TLabel.SetFocusControl(AValue: TWinControl);
+procedure TCustomLabel.SetFocusControl(AValue: TWinControl);
 begin
   if FFocusControl = AValue then
     Exit;
@@ -1210,7 +1216,7 @@ begin
     FFocusControl.FreeNotification(Self);
 end;
 
-procedure TLabel.SetColor(AValue: TColor);
+procedure TCustomLabel.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -1219,7 +1225,7 @@ begin
   end;
 end;
 
-procedure TLabel.SetTextColor(AValue: TColor);
+procedure TCustomLabel.SetTextColor(AValue: TColor);
 begin
   if FTextColor <> AValue then
   begin
@@ -1228,7 +1234,7 @@ begin
   end;
 end;
 
-procedure TLabel.SetShowAccelChar(AValue: Boolean);
+procedure TCustomLabel.SetShowAccelChar(AValue: Boolean);
 begin
   if FShowAccelChar <> AValue then
   begin
@@ -1240,13 +1246,13 @@ begin
   end;
 end;
 
-function TLabel.MeasureCaption: string;
+function TCustomLabel.MeasureCaption: string;
 begin
   { 화면에 실제로 남는 글자로 잰다 — '&' 표식만큼 넓어지지 않게. }
   Result := RenderedCaption;
 end;
 
-procedure TLabel.Resize;
+procedure TCustomLabel.Resize;
 begin
   inherited;
 
@@ -1256,7 +1262,7 @@ begin
   end;
 end;
 
-function TLabel.TextBaseline: Single;
+function TCustomLabel.TextBaseline: Single;
 begin
   { HTML 은 렌더러가 줄을 놓는다 — 거기서는 기준선을 모른다. }
   if (FCaption = '') or FUseHtml then
@@ -1294,7 +1300,7 @@ begin
   end;
 end;
 
-procedure TLabel.AdjustBounds;
+procedure TCustomLabel.AdjustBounds;
 begin
   if not FAutoSize or (FCaption = '') then
   begin
@@ -1376,7 +1382,7 @@ begin
   SetBounds(Left, Top, LSize.cx + 2, LSize.cy);
 end;
 
-function TLabel.AutoSizePadWidth: Integer;
+function TCustomLabel.AutoSizePadWidth: Integer;
 begin
   { DoPaint 가 쓰는 좌우 패딩과 <b>같은 값</b>이어야 한다. 필수(*) 가 좌상단이면
     왼쪽 여백이 넓어지고, 우상단이면 글자 오른쪽에 별표 자리가 더 필요하다. }
@@ -1395,7 +1401,7 @@ begin
   end;
 end;
 
-procedure TLabel.SetBlink(AValue: Boolean);
+procedure TCustomLabel.SetBlink(AValue: Boolean);
 begin
   if FBlink <> AValue then
   begin
@@ -1427,7 +1433,7 @@ begin
   end;
 end;
 
-procedure TLabel.SetEllipsis(AValue: TLabelEllipsis);
+procedure TCustomLabel.SetEllipsis(AValue: TLabelEllipsis);
 begin
   if FEllipsis <> AValue then
   begin
@@ -1436,7 +1442,7 @@ begin
   end;
 end;
 
-procedure TLabel.SetLayout(AValue: TVertAlign);
+procedure TCustomLabel.SetLayout(AValue: TVertAlign);
 begin
   if FLayout <> AValue then
   begin
@@ -1445,7 +1451,7 @@ begin
   end;
 end;
 
-procedure TLabel.SetRequired(AValue: Boolean);
+procedure TCustomLabel.SetRequired(AValue: Boolean);
 begin
   if FRequired <> AValue then
   begin
@@ -1456,7 +1462,7 @@ begin
   end;
 end;
 
-procedure TLabel.SetRequiredPosition(AValue: TRequiredPosition);
+procedure TCustomLabel.SetRequiredPosition(AValue: TRequiredPosition);
 begin
   if FRequiredPosition <> AValue then
   begin
@@ -1467,7 +1473,7 @@ begin
   end;
 end;
 
-procedure TLabel.SetTransparent(AValue: Boolean);
+procedure TCustomLabel.SetTransparent(AValue: Boolean);
 begin
   if FTransparent <> AValue then
   begin
@@ -1480,7 +1486,7 @@ begin
   end;
 end;
 
-procedure TLabel.SetUseHtml(AValue: Boolean);
+procedure TCustomLabel.SetUseHtml(AValue: Boolean);
 begin
   if FUseHtml <> AValue then
   begin
@@ -1491,7 +1497,7 @@ begin
   end;
 end;
 
-procedure TLabel.SetWordWrap(AValue: Boolean);
+procedure TCustomLabel.SetWordWrap(AValue: Boolean);
 begin
   if FWordWrap <> AValue then
   begin
@@ -1502,7 +1508,7 @@ begin
   end;
 end;
 
-procedure TLabel.BlinkTick(AVisible: Boolean);
+procedure TCustomLabel.BlinkTick(AVisible: Boolean);
 begin
   { 광과민성 발작 예방 — "동작 줄이기"나 애니메이션 전역 스위치가 꺼져 있으면 매니저가
     틱을 보내도 실제로 숨기지 않고 항상 보이는 상태로 둔다. }
@@ -1518,12 +1524,12 @@ begin
   Invalidate;
 end;
 
-function TLabel.UIARole: TUIARole;
+function TCustomLabel.UIARole: TUIARole;
 begin
   Result := urText;
 end;
 
-function TLabel.UIALabelTarget: TWinControl;
+function TCustomLabel.UIALabelTarget: TWinControl;
 begin
   Result := FFocusControl;
 end;
@@ -1531,7 +1537,7 @@ end;
 { 주의: 액셀러레이터 <c>&</c> 는 뺀다 — 「출력 장치(&D)」를 그대로 주면 스크린리더가
   「출력 장치 앰퍼샌드 디」라고 읽는다. <c>ShowAccelChar</c> 가 꺼져 있으면 <c>&</c> 는
   문자 그대로 보이는 글자이므로 건드리지 않는다. }
-function TLabel.UIALabelText: string;
+function TCustomLabel.UIALabelText: string;
 begin
   Result := FCaption;
   if FShowAccelChar then
@@ -1540,7 +1546,7 @@ begin
   end;
 end;
 
-function TLabel.UIAName: string;
+function TCustomLabel.UIAName: string;
 begin
   // ShowAccelChar 가 꺼져 있으면 & 는 화면에 보이는 글자다(UIALabelText 와 같은 판단).
   Result := FCaption;
@@ -1560,103 +1566,103 @@ begin
   end;
 end;
 
-function TLabel.UIAValue: string;
+function TCustomLabel.UIAValue: string;
 begin
   Result := FCaption;
 end;
 
-function TLabel.UIAPatterns: TUIAPatterns;
+function TCustomLabel.UIAPatterns: TUIAPatterns;
 begin
   // 패턴 없음 — 라벨은 조작 대상이 아니다. 텍스트는 Name/Value 로 읽는다.
   Result := [];
 end;
 
-function TLabel.UIAEnabled: Boolean;
+function TCustomLabel.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TLabel.UIAInvoke;
+procedure TCustomLabel.UIAInvoke;
 begin
   // 라벨은 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TLabel.UIAToggleState: TUIAToggle;
+function TCustomLabel.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TLabel.UIAToggle;
+procedure TCustomLabel.UIAToggle;
 begin
   // 라벨은 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TLabel.UIAReadOnly: Boolean;
+function TCustomLabel.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TLabel.UIASetValue(const AValue: string);
+procedure TCustomLabel.UIASetValue(const AValue: string);
 begin
   // 라벨은 Value 패턴 쓰기 미지원 — 무동작.
 end;
 
-function TLabel.UIAElements: TUIAElements;
+function TCustomLabel.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TLabel.UIAElementInvoke(const AId: Integer);
+procedure TCustomLabel.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음 — 무동작.
 end;
 
-procedure TLabel.UIAElementSelect(const AId: Integer);
+procedure TCustomLabel.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음 — 무동작.
 end;
 
-procedure TLabel.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomLabel.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 내부 요소 없음 — 무동작.
 end;
 
-function TLabel.UIASelected: Boolean;
+function TCustomLabel.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TLabel.UIASelectSelf;
+procedure TCustomLabel.UIASelectSelf;
 begin
   // 라벨은 선택 항목이 아니다 — 무동작.
 end;
 
-procedure TLabel.UIAElementToggle(const AId: Integer);
+procedure TCustomLabel.UIAElementToggle(const AId: Integer);
 begin
   // 내부 요소 없음 — 무동작.
 end;
 
-function TLabel.UIARange: TUIARange;
+function TCustomLabel.UIARange: TUIARange;
 begin
   Result := Default(TUIARange);
 end;
 
-procedure TLabel.UIARangeSetValue(const AValue: Double);
+procedure TCustomLabel.UIARangeSetValue(const AValue: Double);
 begin
   // 라벨은 RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TLabel.UIAExpanded: Boolean;
+function TCustomLabel.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TLabel.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomLabel.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 라벨은 ExpandCollapse 패턴 미지원 — 무동작.
 end;
 
-procedure TLabel.DoPaint;
+procedure TCustomLabel.DoPaint;
 const
   LBL_LEFT_PAD = CLabelMarkPad;   { 좌상단 별표(*) 공간 확보용 기본 왼쪽 여백 }
   MARK_GAP = CLabelMarkGap;       { 텍스트와 별표 사이 여백 }
@@ -1848,7 +1854,7 @@ end;
 
 {$REGION 'TLinkLabel'}
 
-constructor TLinkLabel.Create(AOwner: TComponent);
+constructor TCustomLinkLabel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1862,7 +1868,7 @@ begin
   Height := 17;
 end;
 
-procedure TLinkLabel.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCustomLinkLabel.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LColor: TColor;
 begin
@@ -1914,7 +1920,7 @@ begin
   end;
 end;
 
-procedure TLinkLabel.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TCustomLinkLabel.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -1926,7 +1932,7 @@ begin
   end;
 end;
 
-procedure TLinkLabel.Click;
+procedure TCustomLinkLabel.Click;
 begin
   { 주의: 문서대로 OnClick 을 먼저 부르고 주소도 연다 — 둘 중 하나만 하면 기록용으로 OnClick 을 단 앱에서 링크가
     더는 열리지 않았다. 열지 않으려면 URL 을 비운다. }
@@ -1938,7 +1944,7 @@ begin
   end;
 end;
 
-procedure TLinkLabel.CMMouseEnter(var AMsg: TMessage);
+procedure TCustomLinkLabel.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1947,7 +1953,7 @@ begin
   Invalidate;
 end;
 
-procedure TLinkLabel.CMMouseLeave(var AMsg: TMessage);
+procedure TCustomLinkLabel.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1956,13 +1962,13 @@ begin
   Invalidate;
 end;
 
-function TLinkLabel.UIARole: TUIARole;
+function TCustomLinkLabel.UIARole: TUIARole;
 begin
   // TUIARole 에 하이퍼링크 역할이 없어 버튼으로 노출한다(클릭 가능 = Invoke).
   Result := urButton;
 end;
 
-function TLinkLabel.UIAName: string;
+function TCustomLinkLabel.UIAName: string;
 begin
   Result := FCaption;
 
@@ -1982,22 +1988,22 @@ begin
   end;
 end;
 
-function TLinkLabel.UIAValue: string;
+function TCustomLinkLabel.UIAValue: string;
 begin
   Result := FURL;
 end;
 
-function TLinkLabel.UIAPatterns: TUIAPatterns;
+function TCustomLinkLabel.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke];
 end;
 
-function TLinkLabel.UIAEnabled: Boolean;
+function TCustomLinkLabel.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TLinkLabel.UIAInvoke;
+procedure TCustomLinkLabel.UIAInvoke;
 begin
   // 실제 클릭 경로(TControl.Click override)와 동일하게 디스패치.
   if Enabled then
@@ -2006,78 +2012,78 @@ begin
   end;
 end;
 
-function TLinkLabel.UIAToggleState: TUIAToggle;
+function TCustomLinkLabel.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TLinkLabel.UIAToggle;
+procedure TCustomLinkLabel.UIAToggle;
 begin
   // 링크는 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TLinkLabel.UIAReadOnly: Boolean;
+function TCustomLinkLabel.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TLinkLabel.UIASetValue(const AValue: string);
+procedure TCustomLinkLabel.UIASetValue(const AValue: string);
 begin
   // 링크는 Value 패턴 쓰기 미지원 — 무동작.
 end;
 
-function TLinkLabel.UIAElements: TUIAElements;
+function TCustomLinkLabel.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TLinkLabel.UIAElementInvoke(const AId: Integer);
+procedure TCustomLinkLabel.UIAElementInvoke(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TLinkLabel.UIAElementSelect(const AId: Integer);
+procedure TCustomLinkLabel.UIAElementSelect(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TLinkLabel.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomLinkLabel.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TLinkLabel.UIASelected: Boolean;
+function TCustomLinkLabel.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TLinkLabel.UIASelectSelf;
+procedure TCustomLinkLabel.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TLinkLabel.UIAElementToggle(const AId: Integer);
+procedure TCustomLinkLabel.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TLinkLabel.UIARange: TUIARange;
+function TCustomLinkLabel.UIARange: TUIARange;
 begin
   Result := Default(TUIARange);
   Result.ReadOnly := True;
 end;
 
-procedure TLinkLabel.UIARangeSetValue(const AValue: Double);
+procedure TCustomLinkLabel.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TLinkLabel.UIAExpanded: Boolean;
+function TCustomLinkLabel.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TLinkLabel.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomLinkLabel.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

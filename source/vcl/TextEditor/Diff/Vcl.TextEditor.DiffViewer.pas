@@ -204,11 +204,11 @@ type
     FApplyTargets: TDiffSides;
     // 쪽마다 빈 칸(dpkBlank)이 붙은 줄과 그 행 수(X = 줄, Y = 행, 줄 순) — 줄 바꿈일 때만 찬다. TextTopY 가 쓴다.
     FBlankRows: array[TDiffSide] of TArray<TPoint>;
-    FBtnApplyLeft: TToolButton;
-    FBtnApplyRight: TToolButton;
+    FBtnApplyLeft: TToolItem;
+    FBtnApplyRight: TToolItem;
     FBtnHideUnchanged: TToolToggleButton;
-    FBtnNext: TToolButton;
-    FBtnPrev: TToolButton;
+    FBtnNext: TToolItem;
+    FBtnPrev: TToolItem;
     FCaretEditor: TTextEditor;
     FConnector: TDiffConnector;
     FContextLines: Integer;

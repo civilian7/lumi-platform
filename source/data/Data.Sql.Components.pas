@@ -322,7 +322,7 @@ type
     /// <summary>
     ///   True 로 만들면 연결을 엽니다. 실패하면 예외가 나고 값은 False 로 남습니다.
     /// </summary>
-    property Connected: Boolean read FActive write SetActive default False;
+    property Connected: Boolean read FActive write SetActive stored False default False;
     /// <summary>
     ///   데이터베이스. SQLite 는 파일 경로, Oracle 은 서비스 이름, 나머지는 데이터베이스 이름.
     /// </summary>
@@ -610,6 +610,9 @@ type
     FPreparedSql: string;
     FRowsAffected: Integer;
     FSQL: TStrings;
+    FSQLInsert: TStrings;
+    FSQLUpdate: TStrings;
+    FSQLDelete: TStrings;
     FTableName: string;
 
     FOnReconcileError: TReconcileErrorEvent;
@@ -619,6 +622,11 @@ type
     procedure SetConnection(AValue: TDatabase);
     procedure SetSQL(AValue: TStrings);
     procedure SetMasterSource(AValue: TDataSource);
+    procedure SetSQLInsert(AValue: TStrings);
+    procedure SetSQLUpdate(AValue: TStrings);
+    procedure SetSQLDelete(AValue: TStrings);
+    { the statement of ASQL for a changed row (a changed one's :Field and :OLD_Field bound): '' none given }
+    function CustomModifySQL(ASQL: TStrings; const ADelta: TDeltaRecord; var AParams: TArray<TParamValue>): string;
     procedure SetMacros(AValue: TMacros);
     procedure SetMapper(AValue: TMapper);
     // FMapper 프로퍼티 변경 구독. Unprepare + 로컬 매퍼 무효화 + 파라미터 재생성.
@@ -814,6 +822,13 @@ type
     /// </summary>
     /// <exception cref="EDatabaseError">Connection 이 지정되지 않았거나 SQL 실행이 실패한 경우 발생</exception>
     procedure ExecSQL;
+
+    /// <summary>
+    ///   Visits loaded records from First to Eof with data controls disabled. On success the cursor returns
+    ///   to First. A nil callback does nothing. The callback must leave the dataset open and not move its cursor.
+    ///   Use FetchMore explicitly to load additional pages.
+    /// </summary>
+    procedure ForEach(const AVisit: TProc);
     /// <summary>
     ///   <c>FetchAll=False</c> 로 열린 부분 로드 결과셋의 다음 배치를 서버 커서에서 추가로
     ///     가져와 현재 행 뒤에 append 한다. <c>AllFetched</c> 가 이미 True 면 아무 것도 하지
@@ -1043,6 +1058,22 @@ type
     /// </remarks>
     property SQL: TStrings read FSQL write SetSQL;
     /// <summary>
+    ///   추가된 행을 DB 에 넣는 문장(없으면 TableName 으로 만든다). 값은 <c>:필드이름</c> 으로 받는다.
+    ///   예: <c>INSERT INTO orders (id, total) VALUES (:id, :total)</c>
+    /// </summary>
+    property SQLInsert: TStrings read FSQLInsert write SetSQLInsert;
+    /// <summary>
+    ///   고친 행을 DB 에 반영하는 문장(없으면 TableName·KeyFields 로 만든다). 새 값은 <c>:필드이름</c>,
+    ///   고치기 전 값은 <c>:OLD_필드이름</c> 으로 받는다.
+    ///   예: <c>UPDATE orders SET total = :total WHERE id = :OLD_id</c>
+    /// </summary>
+    property SQLUpdate: TStrings read FSQLUpdate write SetSQLUpdate;
+    /// <summary>
+    ///   지운 행을 DB 에서 지우는 문장(없으면 TableName·KeyFields 로 만든다). 지운 행의 값은 <c>:OLD_필드이름</c>.
+    ///   예: <c>DELETE FROM orders WHERE id = :OLD_id</c>
+    /// </summary>
+    property SQLDelete: TStrings read FSQLDelete write SetSQLDelete;
+    /// <summary>
     ///   ApplyUpdates 가 사용할 테이블 이름. 미지정 시 ApplyUpdates 호출 시 예외.
     /// </summary>
     property TableName: string read FTableName write FTableName;
@@ -1081,6 +1112,9 @@ type
     property ParamCheck;
     property Params;
     property SQL;
+    property SQLInsert;
+    property SQLUpdate;
+    property SQLDelete;
     property TableName;
     property AfterCancel;
     property AfterClose;
@@ -1618,7 +1652,7 @@ begin
     Exit(FURI);
 
   if FDriver = dbSQLite then
-    Exit(FDatabaseName);
+    Exit(SQLitePathWithOptions(FDatabaseName, FParams));
 
   if (FServer = '') and (FDatabaseName = '') then
     Exit('');
@@ -2294,6 +2328,9 @@ begin
   FMasterLink := TQueryMasterLink.Create(Self);
   FSQL := TStringList.Create;
   TStringList(FSQL).OnChange := SQLChanged;
+  FSQLInsert := TStringList.Create;
+  FSQLUpdate := TStringList.Create;
+  FSQLDelete := TStringList.Create;
   FParams := TParams.Create(Self);
   FParamCheck := True;
   FParamLists := TDictionary<string, TArray<TParamValue>>.Create;
@@ -2340,6 +2377,9 @@ begin
   FreeAndNil(FMapper);
   FreeAndNil(FMapperLocal);
   FSQL.Free;
+  FSQLInsert.Free;
+  FSQLUpdate.Free;
+  FSQLDelete.Free;
 
   inherited;
 end;
@@ -2383,6 +2423,97 @@ end;
 procedure TCustomQuery.SetSQL(AValue: TStrings);
 begin
   FSQL.Assign(AValue);
+end;
+
+procedure TCustomQuery.SetSQLInsert(AValue: TStrings);
+begin
+  FSQLInsert.Assign(AValue);
+end;
+
+procedure TCustomQuery.SetSQLUpdate(AValue: TStrings);
+begin
+  FSQLUpdate.Assign(AValue);
+end;
+
+procedure TCustomQuery.SetSQLDelete(AValue: TStrings);
+begin
+  FSQLDelete.Assign(AValue);
+end;
+
+function TCustomQuery.CustomModifySQL(ASQL: TStrings; const ADelta: TDeltaRecord;
+  var AParams: TArray<TParamValue>): string;
+
+  function FieldTypeOf(const AName: string): TFieldType;
+  begin
+    var LField := FindField(AName);
+    Result := if LField <> nil then LField.DataType else ftString;
+  end;
+
+  function ValueOf(const AName: string; const AValues: TArray<Variant>; out AValue: Variant): Boolean;
+  begin
+    for var I := 0 to High(ADelta.FieldNames) do
+      if SameText(ADelta.FieldNames[I], AName) and (I < Length(AValues)) then
+      begin
+        AValue := AValues[I];
+        Exit(True);
+      end;
+    Result := False;
+  end;
+
+  procedure Bind(const AParamName: string; const AValue: Variant; AType: TFieldType);
+  begin
+    var LIndex := Length(AParams);
+    SetLength(AParams, LIndex + 1);
+    if VarIsNull(AValue) or VarIsEmpty(AValue) then
+      AParams[LIndex] := TParamValue.FromNull(AParamName)
+    else
+      case AType of
+        ftInteger, ftSmallint, ftLargeint, ftAutoInc:
+          AParams[LIndex] := TParamValue.FromInt(AParamName, Int64(VarAsType(AValue, varInt64)));
+        ftFloat, ftCurrency:
+          AParams[LIndex] := TParamValue.FromFloat(AParamName, Double(AValue));
+        ftBoolean:
+          AParams[LIndex] := TParamValue.FromBool(AParamName, Boolean(AValue));
+        ftDate, ftTime, ftDateTime, ftTimeStamp:
+          AParams[LIndex] := TParamValue.FromDateTime(AParamName, TDateTime(AValue));
+      else
+        AParams[LIndex] := TParamValue.FromText(AParamName, VarToStr(AValue));
+      end;
+  end;
+
+begin
+  Result := '';
+  if (ASQL = nil) or (Trim(ASQL.Text) = '') then
+    Exit;
+  Result := Trim(ASQL.Text);
+  { what the statement names: :Field the row's new value, :OLD_Field the one before }
+  var LBound: TArray<string> := nil;
+  for var LName in ExtractSqlNames(Result, ':') do
+  begin
+    var LValue: Variant;
+    var LKnown := False;
+    var LHas := False;
+    for var LDone in LBound do
+      if SameText(LDone, LName) then
+        LHas := True;
+    if LHas then
+      Continue;
+    if LName.StartsWith('OLD_', True) then
+    begin
+      var LField := LName.Substring(4);
+      LKnown := ValueOf(LField, ADelta.OriginalValues, LValue);
+      if LKnown then
+        Bind(LName, LValue, FieldTypeOf(LField));
+    end
+    else
+    begin
+      LKnown := ValueOf(LName, ADelta.CurrentValues, LValue);
+      if LKnown then
+        Bind(LName, LValue, FieldTypeOf(LName));
+    end;
+    if LKnown then
+      LBound := LBound + [LName];
+  end;
 end;
 
 procedure TCustomQuery.SetParamCheck(AValue: Boolean);
@@ -3050,6 +3181,24 @@ begin
   end;
 end;
 
+procedure TCustomQuery.ForEach(const AVisit: TProc);
+begin
+  if not Assigned(AVisit) then
+    Exit;
+  DisableControls;
+  try
+    First;
+    while not Eof do
+    begin
+      AVisit();
+      Next;
+    end;
+    First;
+  finally
+    EnableControls;
+  end;
+end;
+
 procedure TCustomQuery.ExecSQL;
 var
   LQR: TQueryResult;
@@ -3522,6 +3671,20 @@ begin
   if (not LHandled) and (ADelta.Status in [susModified, susDeleted]) and (Length(ADelta.OriginalValues) = 0) then
   begin
     Exit;
+  end;
+
+  // 지정한 SQLInsert/SQLUpdate/SQLDelete 가 있으면 그대로 쓴다(없는 것만 TableName·KeyFields 로 만든다).
+  if not LHandled then
+  begin
+    case ADelta.Status of
+      susInserted:
+        LSQL := CustomModifySQL(FSQLInsert, ADelta, LParams);
+      susModified:
+        LSQL := CustomModifySQL(FSQLUpdate, ADelta, LParams);
+      susDeleted:
+        LSQL := CustomModifySQL(FSQLDelete, ADelta, LParams);
+    end;
+    LHandled := LSQL <> '';
   end;
 
   if not LHandled then

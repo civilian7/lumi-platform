@@ -118,8 +118,7 @@ type
   ///   end;
   ///   </code>
   /// </example>
-  [ComponentPlatforms(pfidWindows)]
-  TDbGrid = class(TGrid)
+  TCustomDBGrid = class(TGrid)
   strict private
     FBinder: TGridDataBinder;
     function  GetDataSource: TDataSource;
@@ -174,6 +173,10 @@ type
       default [dgEditing, dgConfirmDelete];
     /// <summary>행을 데이터셋에서 읽으므로 기본이 가상 모드다.</summary>
     property DataMode default gdmVirtual;
+  end;
+
+  [ComponentPlatforms(pfidWindows)]
+  TDbGrid = class(TCustomDBGrid)
   end;
 
 
@@ -513,21 +516,21 @@ end;
 
 {$REGION 'TDbGrid'}
 
-constructor TDbGrid.Create(AOwner: TComponent);
+constructor TCustomDBGrid.Create(AOwner: TComponent);
 begin
   inherited;
 
   FBinder := TGridDataBinder.Create(Self);
 end;
 
-destructor TDbGrid.Destroy;
+destructor TCustomDBGrid.Destroy;
 begin
   FreeAndNil(FBinder);
 
   inherited;
 end;
 
-procedure TDbGrid.BindLookup(ACol: Integer; ADataSource: TDataSource;
+procedure TCustomDBGrid.BindLookup(ACol: Integer; ADataSource: TDataSource;
   const AKeyField: string; const ADisplayField: string);
 begin
   if (ACol < 0) or (ACol >= Columns.Count) then
@@ -568,17 +571,17 @@ begin
   end;
 end;
 
-function TDbGrid.GetDataSource: TDataSource;
+function TCustomDBGrid.GetDataSource: TDataSource;
 begin
   Result := FBinder.DataSource;
 end;
 
-function TDbGrid.GetDbOptions: TDbGridOptions;
+function TCustomDBGrid.GetDbOptions: TDbGridOptions;
 begin
   Result := FBinder.Options;
 end;
 
-procedure TDbGrid.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TCustomDBGrid.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   if FBinder.HandleKeyDown(Key, Shift) then
   begin
@@ -591,14 +594,14 @@ begin
   FBinder.SyncDataSetToRow;
 end;
 
-procedure TDbGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomDBGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
   FBinder.SyncDataSetToRow;
 end;
 
-procedure TDbGrid.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomDBGrid.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -606,7 +609,7 @@ begin
   FBinder.SyncDataSetToRow;
 end;
 
-procedure TDbGrid.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TCustomDBGrid.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -616,7 +619,7 @@ begin
   end;
 end;
 
-procedure TDbGrid.Paint;
+procedure TCustomDBGrid.Paint;
 begin
   var LWasReading: Boolean;
 
@@ -634,17 +637,17 @@ begin
   end;
 end;
 
-procedure TDbGrid.SetDataSource(AValue: TDataSource);
+procedure TCustomDBGrid.SetDataSource(AValue: TDataSource);
 begin
   FBinder.DataSource := AValue;
 end;
 
-procedure TDbGrid.SetDbOptions(AValue: TDbGridOptions);
+procedure TCustomDBGrid.SetDbOptions(AValue: TDbGridOptions);
 begin
   FBinder.Options := AValue;
 end;
 
-procedure TDbGrid.SetRow(AValue: Integer);
+procedure TCustomDBGrid.SetRow(AValue: Integer);
 begin
   FBinder.BeforeRowChange;
 
@@ -655,7 +658,7 @@ begin
   FBinder.SyncDataSetToRow;
 end;
 
-function TDbGrid.UIACellEditable(const ARow, ACol: Integer): Boolean;
+function TCustomDBGrid.UIACellEditable(const ARow, ACol: Integer): Boolean;
 begin
   // 그리드 공통 판정(goReadOnly·컬럼 ReadOnly·BLOB·삭제행 등)이 먼저.
   Result := inherited UIACellEditable(ARow, ACol);

@@ -1301,6 +1301,11 @@ type
     /// </remarks>
     procedure SyncBaseFontSize;
     /// <summary>
+    ///   지금 글꼴 크기를 「라이브러리가 정한 기본」으로 삼는다 — 밀도가 크기를 정했다면 그것은 개발자가 고른 글꼴이
+    ///   아니므로 <c>.form</c> 에 쓰지 않는다. <see cref="BaseFontSize"/> 를 재씨앗하는 밀도 처리가 함께 부른다.
+    /// </summary>
+    procedure AdoptFontSizeAsDefault;
+    /// <summary>
     ///   밀도를 3단 해석해 지정된 것이 있으면 <see cref="ApplyDensity"/> 를 호출한다.
     ///   지정이 없으면 <b>크기를 건드리지 않는다</b> — 기존 폼 무회귀를 위해서다.
     /// </summary>
@@ -5310,6 +5315,12 @@ begin
   begin
     UpdateDensity(True);
   end;
+end;
+
+procedure TCustomControl.AdoptFontSizeAsDefault;
+begin
+  FBaseFontSize := Font.Size;
+  FDefaultFontSize := Font.Size;
 end;
 
 procedure TCustomControl.SyncBaseFontSize;

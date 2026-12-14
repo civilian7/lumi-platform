@@ -1,0 +1,274 @@
+/// <summary>
+///   도구 모음 단추 — <c>TToolBar</c> 에 올리면 툴바가 호스트 항목으로 맡아 한 줄로 늘어놓는 <b>컨트롤</b>이다
+///   (Delphi 의 <c>TToolButton</c>). 이름이 있고, 팔레트에서 놓고, 인스펙터·이벤트·복사·실행 취소가 다른
+///   컨트롤과 같다. 단추·체크·드롭다운·구분선·세로줄을 <c>Kind</c> 하나로 고른다. 입력 칸·콤보 같은 다른 컨트롤도
+///   툴바에 그냥 올리면 된다.
+/// </summary>
+unit Vcl.ToolButton;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.Types,
+  System.UITypes,
+  Winapi.Windows,
+  Winapi.Messages,
+  Vcl.WinControls,
+  Vcl.Graphics,
+  Vcl.Controls,
+  Vcl.Direct2D,
+  Vcl.Bar,
+  Vcl.BarBase,
+  Vcl.ButtonRender,
+  Vcl.ButtonTypes,
+  Vcl.Buttons,
+  Vcl.Style,
+  Vcl.Svg,
+  Vcl.Themes;
+{$ENDREGION}
+
+type
+  /// <summary>
+  ///   단추의 종류: 누르면 <c>OnClick</c> 이 도는 단추, 눌린 채 남는 체크, 오른쪽 화살표로 메뉴를 여는 드롭다운,
+  ///   빈 간격 구분선, 세로줄 구분선.
+  /// </summary>
+  TToolButtonKind = (tbkButton, tbkCheck, tbkDropDown, tbkSeparator, tbkDivider);
+
+  [ComponentPlatforms(pfidWindows)]
+  TToolButton = class(TSpeedButton)
+  private
+    FAutoFit: Boolean;
+    FDropdownMenu: TPopupMenu;
+    FKind: TToolButtonKind;
+    FLastX: Integer;
+
+    procedure CMTextChanged(var AMsg: TMessage); message CM_TEXTCHANGED;
+    function  DropWidth: Integer;
+    function  GetToolIcon: string;
+    procedure SetAutoFit(AValue: Boolean);
+    procedure SetDropdownMenu(AValue: TPopupMenu);
+    procedure SetKind(AValue: TToolButtonKind);
+    procedure SetToolIcon(const AValue: string);
+    procedure ShowDropdown;
+  protected
+    procedure DoClick; override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
+    procedure Loaded; override;
+    procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+
+    /// <summary>캡션·아이콘·종류에 맞춰 폭을 다시 잡는다(<c>AutoFit</c> 일 때만).</summary>
+    procedure FitWidth;
+  published
+    /// <summary>캡션·아이콘이 바뀌면 폭을 맞춘다. 폭을 직접 정하려면 끈다.</summary>
+    property AutoFit: Boolean read FAutoFit write SetAutoFit default True;
+    /// <summary>드롭다운의 화살표를 누르면 펼칠 메뉴.</summary>
+    property DropdownMenu: TPopupMenu read FDropdownMenu write SetDropdownMenu;
+    /// <summary>아이콘의 SVG 레지스트리 이름 — 바꾸면 폭도 다시 맞춘다.</summary>
+    property IconName: string read GetToolIcon write SetToolIcon;
+    property Kind: TToolButtonKind read FKind write SetKind default tbkButton;
+  end;
+
+implementation
+
+const
+  CDropWidth = 14;     { 드롭다운 화살표 칸(96DPI 논리 px) }
+  CSeparatorWidth = 8;
+  CDividerWidth = 9;
+
+{ TToolButton }
+
+constructor TToolButton.Create(AOwner: TComponent);
+begin
+  inherited;
+
+  FAutoFit := True;
+  FKind := tbkButton;
+  Width := 28;
+  Height := 24;
+end;
+
+function TToolButton.DropWidth: Integer;
+begin
+  Result := Sc(CDropWidth);
+end;
+
+procedure TToolButton.FitWidth;
+begin
+  if not FAutoFit or (csLoading in ComponentState) then
+    Exit;
+
+  var LWidth: Integer;
+  case FKind of
+    tbkSeparator:
+      LWidth := Sc(CSeparatorWidth);
+    tbkDivider:
+      LWidth := Sc(CDividerWidth);
+  else
+    if Caption = '' then
+      LWidth := Height   { 아이콘만: 정사각 }
+    else
+      LWidth := PreferredWidth;
+    if FKind = tbkDropDown then
+      Inc(LWidth, DropWidth);
+  end;
+
+  if Width <> LWidth then
+    Width := LWidth;
+end;
+
+procedure TToolButton.CMTextChanged(var AMsg: TMessage);
+begin
+  inherited;
+  FitWidth;
+end;
+
+procedure TToolButton.Loaded;
+begin
+  inherited;
+  FitWidth;
+end;
+
+function TToolButton.GetToolIcon: string;
+begin
+  Result := inherited IconName;
+end;
+
+procedure TToolButton.SetToolIcon(const AValue: string);
+begin
+  inherited IconName := AValue;
+  FitWidth;
+end;
+
+procedure TToolButton.SetAutoFit(AValue: Boolean);
+begin
+  if FAutoFit = AValue then
+    Exit;
+  FAutoFit := AValue;
+  FitWidth;
+end;
+
+procedure TToolButton.SetKind(AValue: TToolButtonKind);
+begin
+  if FKind = AValue then
+    Exit;
+  FKind := AValue;
+  FitWidth;
+  Invalidate;
+end;
+
+procedure TToolButton.SetDropdownMenu(AValue: TPopupMenu);
+begin
+  if FDropdownMenu = AValue then
+    Exit;
+  if Assigned(FDropdownMenu) then
+    FDropdownMenu.RemoveFreeNotification(Self);
+  FDropdownMenu := AValue;
+  if Assigned(FDropdownMenu) then
+    FDropdownMenu.FreeNotification(Self);
+end;
+
+procedure TToolButton.Notification(AComponent: TComponent; AOperation: TOperation);
+begin
+  inherited;
+  { 메뉴가 먼저 해제되면 참조를 끊는다 }
+  if (AOperation = opRemove) and (AComponent = FDropdownMenu) then
+    FDropdownMenu := nil;
+end;
+
+procedure TToolButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  FLastX := AX;
+  inherited;
+end;
+
+procedure TToolButton.ShowDropdown;
+begin
+  var LPoint := ClientToScreen(Point(0, Height));
+  FDropdownMenu.Popup(LPoint.X, LPoint.Y);
+end;
+
+procedure TToolButton.DoClick;
+begin
+  if FKind in [tbkSeparator, tbkDivider] then
+    Exit;
+
+  { 드롭다운의 화살표 칸: 메뉴를 연다(본체는 OnClick) }
+  if (FKind = tbkDropDown) and Assigned(FDropdownMenu) and (FLastX >= Width - DropWidth) then
+  begin
+    FLastX := 0;
+    ShowDropdown;
+    Exit;
+  end;
+  FLastX := 0;
+
+  if FKind = tbkCheck then
+    Down := not Down;
+
+  inherited;
+end;
+
+procedure TToolButton.DoPaintD2D(ACanvas: TD2DCanvas);
+begin
+  { 바와 같은 바탕 — 평소에는 바가 비치고, 올리거나 누르면 툴바 항목과 같은 색이 깔린다 }
+  var LBarBg: TColor;
+  SCResolveColor(ResolvedStyle(ssNormal).Bg, Theme('tab.bar'), LBarBg);
+  D2D.Clear(LBarBg);
+
+  if FKind = tbkDivider then
+  begin
+    D2D.DrawVLine(Width div 2, Sc(4), Height - Sc(4), Theme('text.secondary'), 0.8);
+    Exit;
+  end;
+
+  var LState: TBarItemStates := [];
+  if not Enabled then
+    Include(LState, bisDisabled);
+  if Hot then
+    Include(LState, bisHot);
+  if (FKind = tbkCheck) and Down then
+    Include(LState, bisChecked)
+  else if Pressed then
+    Include(LState, bisPressed);
+
+  var LBg, LFg: TColor;
+  var LOpacity: Single;
+  SCBarSegmentColors(LState, LBg, LFg, LOpacity);
+
+  if FKind = tbkSeparator then
+  begin
+    { 실행 중에는 빈 간격, 디자인 중에는 자리가 보이게 옅은 판 }
+    if csDesigning in ComponentState then
+      D2D.FillRoundRect(Rect(Width div 2 - 1, Sc(2), Width div 2 + 1, Height - Sc(2)), 1, LFg, 0.25);
+    Exit;
+  end;
+
+  if LBg <> clNone then
+    D2D.FillRoundRect(Rect(0, 0, Width, Height), Sc(3), LBg, LOpacity);
+
+  var LContent := Rect(0, 0, Width, Height);
+  if FKind = tbkDropDown then
+    LContent.Right := Width - DropWidth;
+
+  var LDisplay := bdIconText;
+  if Caption = '' then
+    LDisplay := bdIcon
+  else if IconName = '' then
+    LDisplay := bdText;
+
+  SCDrawSegmentContent(D2D, LContent, Caption, IconName, LDisplay, IconSize, LFg, CurrentPPI, taCenter);
+
+  if FKind = tbkDropDown then
+    SCDrawDropChevron(D2D, Rect(Width - DropWidth, 0, Width, Height), LFg, CurrentPPI);
+end;
+
+initialization
+  { 폼 파일에서 클래스 이름으로 찾도록 등록한다 }
+  RegisterClass(TToolButton);
+
+end.

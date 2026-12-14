@@ -150,6 +150,16 @@ procedure RegisterPropertyInCategory(const ACategory: string; AClass: TClass; co
 /// <param name="APropertyName">속성 이름(대소문자 무관).</param>
 /// <param name="ACaption">인스펙터에 보일 이름.</param>
 procedure RegisterPropertyCaption(AClass: TClass; const APropertyName, ACaption: string);
+/// <summary>
+///   등록으로 속성·이벤트를 인스펙터에서 감춘다 — 조상이 <c>published</c> 한 것을 이 클래스에서만 빼고 싶을 때
+///   (예: 툴바 단추에는 마우스·키보드 이벤트가 필요 없다). 어트리뷰트 <c>InspectorHidden</c> 과 같은 뜻이지만
+///   선언을 고치지 않고 자손 클래스에 건다. 폼 파일의 읽기·쓰기에는 영향이 없다.
+/// </summary>
+/// <param name="AClass">이 클래스와 그 자손에 건다.</param>
+/// <param name="APropertyName">속성·이벤트 이름(대소문자 무관).</param>
+procedure RegisterPropertyHidden(AClass: TClass; const APropertyName: string);
+/// <summary>AClass(또는 조상)에 <see cref="RegisterPropertyHidden"/> 로 감추기로 등록된 속성인가.</summary>
+function RegisteredPropertyHidden(AClass: TClass; const APropertyName: string): Boolean;
 /// <summary>AClass(또는 조상)에 등록된 AProp 의 카테고리. 가까운 클래스의 등록이 이긴다.</summary>
 function RegisteredPropertyCategory(AClass: TClass; const APropertyName: string; out ACategory: string): Boolean;
 /// <summary>AClass(또는 조상)에 등록된 AProp 의 캡션. 가까운 클래스의 등록이 이긴다.</summary>
@@ -167,6 +177,7 @@ var
   { 클래스 주소 + '.' + 속성 이름(소문자) -> 카테고리 / 캡션 }
   GRegisteredCategories: TDictionary<string, string>;
   GRegisteredCaptions: TDictionary<string, string>;
+  GRegisteredHidden: TDictionary<string, string>;
 
 function RegistrationKey(AClass: TClass; const APropertyName: string): string;
 begin
@@ -191,6 +202,16 @@ begin
   end;
 
   GRegisteredCaptions.AddOrSetValue(RegistrationKey(AClass, APropertyName), ACaption);
+end;
+
+procedure RegisterPropertyHidden(AClass: TClass; const APropertyName: string);
+begin
+  if GRegisteredHidden = nil then
+  begin
+    GRegisteredHidden := TDictionary<string, string>.Create;
+  end;
+
+  GRegisteredHidden.AddOrSetValue(RegistrationKey(AClass, APropertyName), '');
 end;
 
 { the registration on AClass or its nearest ancestor that has one }
@@ -224,6 +245,12 @@ end;
 function RegisteredPropertyCaption(AClass: TClass; const APropertyName: string; out ACaption: string): Boolean;
 begin
   Result := FindRegistered(GRegisteredCaptions, AClass, APropertyName, ACaption);
+end;
+
+function RegisteredPropertyHidden(AClass: TClass; const APropertyName: string): Boolean;
+begin
+  var LIgnored: string;
+  Result := FindRegistered(GRegisteredHidden, AClass, APropertyName, LIgnored);
 end;
 
 {$REGION 'attributes'}

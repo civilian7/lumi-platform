@@ -1,0 +1,17 @@
+program ApiClientTest;
+
+{ The API client's engine (Net.ApiClient.*): collections, variables, environments, curl, history, and the runner
+  against an in-process HTTP server. }
+
+{$APPTYPE CONSOLE}
+
+{$REGION 'uses'}
+uses
+  LumiTests,
+  ApiClientOfflineTests,
+  ApiClientRunnerTests;
+{$ENDREGION}
+
+begin
+  RunTests;
+end.

@@ -812,6 +812,8 @@ type
     function EditorMenuLayout: TArray<string>;
     procedure EditorContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     function EditorStatusMenu: TPopupMenu;
+    { the form in front: the selected control's name, position and size (a count for several) }
+    function DesignSelectionStatus: string;
     function MainStatusMenu: TPopupMenu;
     procedure StatusContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     procedure TabMenuPopup(Sender: TObject);
@@ -1015,6 +1017,9 @@ type
     { Autorecover: recover.json there (the unsaved edits: file, text); gone when the IDE closes normally }
     AutoRecoverFolder: string;
     NextRecoverSave: UInt64;
+    { the status bar: when the message goes (0: an error stays), when the project cell is read again }
+    MessageClearAt, ProjectStatusAt: UInt64;
+    ProjectStatusFolder: string;
     { Tools > Template Libraries: more folders of repository items (a team's shared folder), after the user's own }
     TemplateLibraries: TArray<string>;
     { File > New > Customize: the repository items the File > New menu offers (commands file.new.item.1 .. 20);
@@ -1545,8 +1550,10 @@ begin
   var MessagePanel := StatusBar.Panels.Add('message');
   MessagePanel.Kind := spkMessage;
   MessagePanel.AutoWidth := True;
-  var GitBranchPanel := StatusBar.Panels.Add('git');
-  GitBranchPanel.MinWidth := 120;
+  var WorkPanel := StatusBar.Panels.Add('work');
+  WorkPanel.MinWidth := 140;
+  var ProjectPanel := StatusBar.Panels.Add('project');
+  ProjectPanel.MinWidth := 160;
   StatusBar.OnContextPopup := StatusContextPopup;
   CodeInsight.Outlines := TOutlineCache.Create;
   Diagnostics.InsightTimer := Vcl.Timers.TTimer.Create(Self);
@@ -1607,12 +1614,14 @@ begin
   EditorStatus.OnContextPopup := StatusContextPopup;
   var PositionPanel := EditorStatus.Panels.Add('position');
   PositionPanel.MinWidth := 90;
+  PositionPanel.AutoWidth := True;
   var InsertPanel := EditorStatus.Panels.Add('insert');
   InsertPanel.MinWidth := 70;
   var ModifiedPanel := EditorStatus.Panels.Add('modified');
   ModifiedPanel.MinWidth := 70;
   var ErrorsPanel := EditorStatus.Panels.Add('errors');
   ErrorsPanel.MinWidth := 70;
+  ErrorsPanel.AutoWidth := True;
   var EncodingPanel := EditorStatus.Panels.Add('encoding');
   EncodingPanel.MinWidth := 80;
   var LineEndingPanel := EditorStatus.Panels.Add('lineEnding');
@@ -3459,6 +3468,23 @@ begin
   end;
 end;
 
+function TIdeShell.DesignSelectionStatus: string;
+begin
+  Result := '';
+  var Design := FormDesigner.ActiveDesign;
+  if (Design = nil) or (Design.Designer.SelectionCount = 0) then
+    Exit;
+  if Design.Designer.SelectionCount > 1 then
+    Exit(Format(SRes(@SStatusSelected), [Design.Designer.SelectionCount]));
+  var Component := Design.Designer.ComponentOf(Design.Designer.Selection[0]);
+  if Component = nil then
+    Exit;
+  Result := Component.Name;
+  if (Component is TControl) and (Component <> Design.Surface) then
+    Result := Format('%s  %d, %d  %d × %d', [Component.Name, TControl(Component).Left, TControl(Component).Top,
+      TControl(Component).Width, TControl(Component).Height]);
+end;
+
 procedure TIdeShell.UpdateStatus(Sender: TObject);
 begin
   Runner.WatchProgram;
@@ -3503,7 +3529,12 @@ begin
     EditorStatus.Panels[0].Text := Format('%d: %d', [Editor.TextPosition.Line + 1, Editor.TextPosition.Char]);
     EditorStatus.Panels[1].Text := if Editor.OvertypeMode = omOverwrite then SRes(@SStatusOverwrite) else SRes(@SStatusInsert);
     EditorStatus.Panels[2].Text := if Editor.Modified then SRes(@SStatusModified) else '';
-    EditorStatus.Panels[3].Text := if Diagnostics.InsightErrors > 0 then Format(SRes(@SStatusErrors), [Diagnostics.InsightErrors]) else '';
+    var Problems: TArray<string> := nil;
+    if Diagnostics.InsightErrors > 0 then
+      Problems := Problems + [Format(SRes(@SStatusErrors), [Diagnostics.InsightErrors])];
+    if Diagnostics.InsightWarnings > 0 then
+      Problems := Problems + [Format(SRes(@SStatusWarnings), [Diagnostics.InsightWarnings])];
+    EditorStatus.Panels[3].Text := string.Join(' · ', Problems);
     EditorStatus.Panels[4].Text := EncodingName(Editor.Lines.Encoding);
     var Mixed, Any: Boolean;
     var Ending := LineEndingOf(Editor, Mixed, Any);
@@ -3512,10 +3543,35 @@ begin
   end
   else
   begin
-    EditorStatus.Panels[0].Text := '';
+    EditorStatus.Panels[0].Text := DesignSelectionStatus;
     EditorStatus.Panels[1].Text := '';
     EditorStatus.Panels[2].Text := if Assigned(FormDesigner.ActiveDesign) and FormDesigner.ActiveDesign.Modified then SRes(@SStatusModified) else '';
     EditorStatus.Panels[5].Text := '';
+  end;
+  { the message of a notice goes after a while }
+  if (MessageClearAt <> 0) and (GetTickCount64 >= MessageClearAt) then
+  begin
+    MessageClearAt := 0;
+    StatusBar.Panels[0].Text := '';
+  end;
+  StatusBar.Panels.Find('work').Text := if not Debugging.DebugRunning then
+    (if Assigned(Runner.Running) and Runner.Running.Running then SRes(@SStatusRunning) else '')
+  else if Debugging.DebugPaused then SRes(@SStatusDebugPaused)
+  else SRes(@SStatusDebugging);
+  { the project and its configuration: read from the project file, so every second or so }
+  if (FFolder <> ProjectStatusFolder) or (GetTickCount64 >= ProjectStatusAt) then
+  begin
+    ProjectStatusFolder := FFolder;
+    ProjectStatusAt := GetTickCount64 + 1500;
+    var ProjectText := '';
+    if FFolder <> '' then
+    begin
+      ProjectText := ExtractFileName(ExcludeTrailingPathDelimiter(FFolder));
+      var Configuration := ProjectArea.ActiveConfiguration(FFolder);
+      if Configuration <> '' then
+        ProjectText := ProjectText + ' · ' + Configuration;
+    end;
+    StatusBar.Panels.Find('project').Text := ProjectText;
   end;
   { each tab's modified mark: its unit or its form }
   for var Index := 0 to Tabs.PageCount - 1 do
@@ -6120,7 +6176,11 @@ end;
 procedure TIdeShell.Log(const AText: string; AKind: TOutputKind);
 begin
   if Assigned(StatusBar) then
+  begin
     StatusBar.Panels[0].Text := AText;
+    { a notice goes after a while; an error stays until the next message }
+    MessageClearAt := if (AText = '') or (AKind = okError) then 0 else GetTickCount64 + 8000;
+  end;
   if (Output = nil) or (AText = '') then
     Exit;
   var Kind: string;

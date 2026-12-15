@@ -32,7 +32,7 @@ type
     { Error Insight: the check after typing stops, one at a time; the errors it found }
     InsightTimer: Vcl.Timers.TTimer;
     InsightRunning: Boolean;
-    InsightErrors: Integer;
+    InsightErrors, InsightWarnings: Integer;
     { the last check's diagnostics (lumi check, a build) with the folder they name files in and where that
       is, and the quick syntax check's of the edited units (Insight.Syntax: at once, without the compiler) }
     CheckedDiagnostics: TArray<TDiagnostic>;
@@ -408,6 +408,7 @@ begin
   var AFrom := '';
   var ATo := '';
   InsightErrors := 0;
+  InsightWarnings := 0;
   for var Index := 0 to Shell.Tabs.PageCount - 1 do
   begin
     var Page := Shell.Tabs.Pages[Index];
@@ -431,7 +432,9 @@ begin
       if not IsError and not IsHint and not SameText(Diagnostic.Severity, 'warning') then
         Continue;
       if IsError then
-        Inc(InsightErrors);
+        Inc(InsightErrors)
+      else if not IsHint then
+        Inc(InsightWarnings);
       { the identifier at the column (columns from 0 here), at least one character }
       var Line0 := Diagnostic.Line - 1;
       if Line0 >= Editor.Lines.Count then

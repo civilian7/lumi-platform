@@ -432,8 +432,8 @@ begin
     procedure(ACall: TCommandCall)
     begin
       var Id := ACall.ArgText('id');
-      if (Id = '') or SameText(Id, 'message') or SameText(Id, 'git') then
-        raise Exception.Create('a cell of one''s own: not the IDE''s (message, git)');
+      if (Id = '') or SameText(Id, 'message') or SameText(Id, 'work') or SameText(Id, 'project') then
+        raise Exception.Create('a cell of one''s own: not the IDE''s (message, work, project)');
       var Cell := Shell.StatusBar.Panels.Find(Id);
       if ACall.ArgText('text') = '' then
       begin

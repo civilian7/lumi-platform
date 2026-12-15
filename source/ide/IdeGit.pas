@@ -227,9 +227,6 @@ begin
     end;
   if Shell.Tree.RootNodes.Count > 0 then
     MarkNodes(TTreeNode(Shell.Tree.RootNodes.Items[0]));
-  var Panel := Shell.StatusBar.Panels.Find('git');
-  if Assigned(Panel) then
-    Panel.Text := GitBranch;
   { the open units' margins }
   for var Index := 0 to Shell.Tabs.PageCount - 1 do
     if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TCodeEditor) then

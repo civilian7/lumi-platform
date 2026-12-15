@@ -50,6 +50,11 @@ resourcestring
   SInsightComponent = '컴포넌트';
   SCodeTemplates = '코드 템플릿';
   SStatusErrors = '오류 %d';
+  SStatusWarnings = '경고 %d';
+  SStatusRunning = '실행 중';
+  SStatusDebugging = '디버그 중';
+  SStatusDebugPaused = '디버그 중지됨';
+  SStatusSelected = '%d개 선택';
   SInsightSetting = '설정';
   SFindDeclaration = '선언 찾기';
   SPeekDefinition = '정의 엿보기';
@@ -893,7 +898,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..857] of TResStringItem = (
+  IdeStringItems: array[0..862] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
     (Res: @SArrangeComponents; Name: 'SArrangeComponents'),
@@ -930,6 +935,11 @@ const
     (Res: @SInsightComponent; Name: 'SInsightComponent'),
     (Res: @SCodeTemplates; Name: 'SCodeTemplates'),
     (Res: @SStatusErrors; Name: 'SStatusErrors'),
+    (Res: @SStatusWarnings; Name: 'SStatusWarnings'),
+    (Res: @SStatusRunning; Name: 'SStatusRunning'),
+    (Res: @SStatusDebugging; Name: 'SStatusDebugging'),
+    (Res: @SStatusDebugPaused; Name: 'SStatusDebugPaused'),
+    (Res: @SStatusSelected; Name: 'SStatusSelected'),
     (Res: @SInsightSetting; Name: 'SInsightSetting'),
     (Res: @SFindDeclaration; Name: 'SFindDeclaration'),
     (Res: @SPeekDefinition; Name: 'SPeekDefinition'),

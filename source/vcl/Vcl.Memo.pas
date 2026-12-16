@@ -145,6 +145,9 @@ type
     FCaretOn: Boolean;
     FModified: Boolean;
     FMouseSel: Boolean;
+    FWordDrag: Boolean;       // 더블클릭한 채 끄는 중 — 낱말 단위로 선택을 넓힌다
+    FWordLoCol, FWordHiCol: Integer;   // 더블클릭으로 고른 낱말의 열 범위(FWordClickLine 줄)
+    FLastMouseX, FLastMouseY: Integer;  // 끄는 중 마지막 마우스 위치 — 밖에 머물 때 자동 스크롤에 쓴다
     FDesiredX: Integer;   // 위·아래 이동 중 유지할 가로 위치(픽셀). -1 이면 아직 없음
     FKeepX: Boolean;      // MoveCaret 이 FDesiredX 를 지우지 않게 하는 표식
     FTypingRun: Boolean;  // 직전 편집이 이어 치는 글자 입력인가 — True 면 다음 글자를 같은 되돌리기 단계에 합친다
@@ -327,6 +330,13 @@ type
     function  NormSelHi: TMemoPos;
     /// <summary>절대 오프셋을 (Line, Col) 로 변환합니다.</summary>
     function  AbsoluteToPos(AAbs: Integer): TMemoPos;
+    /// <summary>위치를 <c>Text</c> 안의 글자 번호로 — 줄바꿈을 2글자(CR+LF)로 센다(윈도우 메모와 같다).</summary>
+    function  PosToTextOffset(const APos: TMemoPos): Integer;
+    /// <summary><c>Text</c> 안의 글자 번호를 위치로 — <see cref="PosToTextOffset"/> 의 반대.</summary>
+    function  TextOffsetToPos(AOffset: Integer): TMemoPos;
+    /// <summary>줄 안의 한 열이 속한 같은 종류(공백·낱말·기호) 구간을 구한다.</summary>
+    procedure WordBoundsAt(ALine, ACol: Integer; out AStart, AEnd: Integer);
+    procedure SelScrollTick;
 
     // Task 2 — 캐럿 이동
     /// <summary>(Line, Col) 경계를 FLines/FRows 범위로 보정합니다.</summary>
@@ -677,6 +687,9 @@ const
   MEMO_PAD_Y_96 = 4;
   // 캐럿 깜빡임 타이머 ID
   CARET_TIMER_ID = 1;
+  // 끌어서 고르는 중 컨트롤 밖에서 자동 스크롤하는 타이머 ID와 간격(ms)
+  SELSCROLL_TIMER_ID = 2;
+  SELSCROLL_INTERVAL = 50;
 
 {$REGION 'TMemoStrings'}
 
@@ -832,6 +845,7 @@ begin
   if HandleAllocated then
   begin
     KillTimer(Handle, CARET_TIMER_ID);
+    KillTimer(Handle, SELSCROLL_TIMER_ID);
   end;
 
   { 포커스를 쥔 채 파괴될 수 있다 — 그때도 컨텍스트는 돌려준다. }
@@ -2132,6 +2146,70 @@ begin
 
   MoveCaret(LPos, ssShift in AShift);
   FMouseSel := True;
+  FWordDrag := False;
+  FLastMouseX := AX;
+  FLastMouseY := AY;
+  SetTimer(Handle, SELSCROLL_TIMER_ID, SELSCROLL_INTERVAL, nil);
+end;
+
+procedure TCustomMemo.WordBoundsAt(ALine, ACol: Integer; out AStart, AEnd: Integer);
+begin
+  var LText := LineStr(ALine);
+  AStart := 0;
+  AEnd := 0;
+  if LText = '' then
+  begin
+    Exit;
+  end;
+
+  { 줄 끝을 눌렀으면 마지막 글자 쪽 }
+  var LAt := EnsureRange(ACol, 0, Length(LText) - 1);
+  var LKind := SCWordCharClass(LText[LAt + 1]);
+  AStart := LAt;
+  while (AStart > 0) and (SCWordCharClass(LText[AStart]) = LKind) do
+  begin
+    Dec(AStart);
+  end;
+
+  AEnd := LAt + 1;
+  while (AEnd < Length(LText)) and (SCWordCharClass(LText[AEnd + 1]) = LKind) do
+  begin
+    Inc(AEnd);
+  end;
+end;
+
+procedure TCustomMemo.SelScrollTick;
+begin
+  { 끌어서 고르는 중 마우스가 보이는 영역 밖에 머물면 그쪽으로 한 줄씩 넘기며 선택을 넓힌다 }
+  if not FMouseSel then
+  begin
+    KillTimer(Handle, SELSCROLL_TIMER_ID);
+
+    Exit;
+  end;
+
+  var LVP := ScrollViewportRect;
+  if (FLastMouseY < LVP.Top) or (FLastMouseY >= LVP.Bottom) then
+  begin
+    var LOutside := FLastMouseY - LVP.Top;
+    if FLastMouseY >= LVP.Bottom then
+    begin
+      LOutside := FLastMouseY - LVP.Bottom + 1;
+    end;
+
+    { 멀리 나갈수록 빨리 — 나간 거리만큼 줄을 더한다 }
+    var LRows := 1 + Abs(LOutside) div System.Math.Max(1, LineHeight * 2);
+    if LOutside < 0 then
+    begin
+      ScrollTop := System.Math.Max(0, ScrollTop - LRows * LineHeight);
+    end
+    else
+    begin
+      ScrollTop := ScrollTop + LRows * LineHeight;
+    end;
+
+    MoveCaret(PixelToCaret(FLastMouseX, FLastMouseY), True);
+  end;
 end;
 
 procedure TCustomMemo.DoubleClick(X, Y: Single);
@@ -2139,36 +2217,28 @@ begin
   inherited;
 
   var LPos := PixelToCaret(Round(X), Round(Y));
-  var LText := LineStr(LPos.Line);
-  if LText = '' then
+  if LineStr(LPos.Line) = '' then
   begin
     Exit;
   end;
 
   { 같은 종류(공백·낱말·기호)가 이어지는 구간을 고른다. 줄 끝을 눌렀으면 마지막 글자 쪽. }
-  var LAt := LPos.Col;
-  if LAt >= Length(LText) then
-  begin
-    LAt := Length(LText) - 1;
-  end;
+  var LStart := 0;
+  var LEnd := 0;
+  WordBoundsAt(LPos.Line, LPos.Col, LStart, LEnd);
 
-  var LKind := SCWordCharClass(LText[LAt + 1]);
-  var LStart := LAt;
-  while (LStart > 0) and (SCWordCharClass(LText[LStart]) = LKind) do
-  begin
-    Dec(LStart);
-  end;
-
-  var LEnd := LAt + 1;
-  while (LEnd < Length(LText)) and (SCWordCharClass(LText[LEnd + 1]) = LKind) do
-  begin
-    Inc(LEnd);
-  end;
-
-  FMouseSel := False;
   FSelAnchor.Line := LPos.Line;
   FSelAnchor.Col := LStart;
   MoveCaret(MakePos(LPos.Line, LEnd), True);
+
+  { 더블클릭한 채 끌면 낱말 단위로 넓힌다(MouseMove) }
+  FMouseSel := True;
+  FWordDrag := True;
+  FWordLoCol := LStart;
+  FWordHiCol := LEnd;
+  FLastMouseX := Round(X);
+  FLastMouseY := Round(Y);
+  SetTimer(Handle, SELSCROLL_TIMER_ID, SELSCROLL_INTERVAL, nil);
 
   FWordClickLine := LPos.Line;
   FWordClickTick := GetTickCount;
@@ -2184,7 +2254,30 @@ begin
 
   if FMouseSel and (ssLeft in AShift) then
   begin
-    MoveCaret(PixelToCaret(AX, AY), True);
+    FLastMouseX := AX;
+    FLastMouseY := AY;
+    var LHit := PixelToCaret(AX, AY);
+    if FWordDrag then
+    begin
+      { 고른 낱말을 기준으로 마우스가 앞에 있으면 앞 낱말 시작까지, 뒤에 있으면 뒤 낱말 끝까지 }
+      var LWordStart := 0;
+      var LWordEnd := 0;
+      WordBoundsAt(LHit.Line, LHit.Col, LWordStart, LWordEnd);
+      if (LHit.Line < FWordClickLine) or ((LHit.Line = FWordClickLine) and (LHit.Col < FWordLoCol)) then
+      begin
+        FSelAnchor := MakePos(FWordClickLine, FWordHiCol);
+        MoveCaret(MakePos(LHit.Line, LWordStart), True);
+      end
+      else
+      begin
+        FSelAnchor := MakePos(FWordClickLine, FWordLoCol);
+        MoveCaret(MakePos(LHit.Line, LWordEnd), True);
+      end;
+    end
+    else
+    begin
+      MoveCaret(LHit, True);
+    end;
   end;
 end;
 
@@ -2194,6 +2287,8 @@ begin
   if AButton = mbLeft then
   begin
     FMouseSel := False;
+    FWordDrag := False;
+    KillTimer(Handle, SELSCROLL_TIMER_ID);
   end;
 end;
 
@@ -2223,6 +2318,8 @@ begin
   SCImeRestore(WindowHandle, FImeSavedContext);
 
   KillTimer(Handle, CARET_TIMER_ID);
+  KillTimer(Handle, SELSCROLL_TIMER_ID);
+  FMouseSel := False;
   FCaretOn := False;
   Invalidate;
 end;
@@ -2233,6 +2330,11 @@ begin
   begin
     FCaretOn := not FCaretOn;
     Invalidate;
+  end
+  else
+  if AMsg.TimerID = SELSCROLL_TIMER_ID then
+  begin
+    SelScrollTick;
   end
   else
   begin
@@ -2625,21 +2727,53 @@ begin
   Invalidate;
 end;
 
+function TCustomMemo.PosToTextOffset(const APos: TMemoPos): Integer;
+begin
+  { 이전 줄마다 개행이 2글자(CR+LF)이므로 PosToAbsolute 에 줄 수만큼 더한다 }
+  Result := PosToAbsolute(APos) + APos.Line;
+end;
+
+function TCustomMemo.TextOffsetToPos(AOffset: Integer): TMemoPos;
+begin
+  Result.Line := 0;
+  Result.Col := 0;
+  var LRem := System.Math.Max(0, AOffset);
+  for var I := 0 to FLines.Count - 1 do
+  begin
+    var LLen := Length(FLines[I]);
+    if (LRem <= LLen) or (I = FLines.Count - 1) then
+    begin
+      Result.Line := I;
+      Result.Col := System.Math.Min(LRem, LLen);
+      Exit;
+    end;
+
+    { CR 과 LF 사이를 가리키면 다음 줄 머리로 본다 }
+    LRem := System.Math.Max(0, LRem - (LLen + 2));
+    if LRem = 0 then
+    begin
+      Result.Line := I + 1;
+      Result.Col := 0;
+      Exit;
+    end;
+  end;
+end;
+
 function TCustomMemo.GetSelStart: Integer;
 begin
   if HasSel then
   begin
-    Result := PosToAbsolute(NormSelLo);
+    Result := PosToTextOffset(NormSelLo);
   end
   else
   begin
-    Result := PosToAbsolute(FCaret);
+    Result := PosToTextOffset(FCaret);
   end;
 end;
 
 procedure TCustomMemo.SetSelStart(AValue: Integer);
 begin
-  FCaret := ClampPos(AbsoluteToPos(AValue));
+  FCaret := ClampPos(TextOffsetToPos(AValue));
   FSelAnchor.Line := -1;
   EnsureCaretVisible;
   Invalidate;
@@ -2653,7 +2787,7 @@ begin
     Exit;
   end;
 
-  Result := PosToAbsolute(NormSelHi) - PosToAbsolute(NormSelLo);
+  Result := PosToTextOffset(NormSelHi) - PosToTextOffset(NormSelLo);
 end;
 
 procedure TCustomMemo.SetSelLength(AValue: Integer);
@@ -2661,14 +2795,14 @@ begin
   var LStart := GetSelStart;
   if AValue <= 0 then
   begin
-    FCaret := ClampPos(AbsoluteToPos(LStart));
+    FCaret := ClampPos(TextOffsetToPos(LStart));
     FSelAnchor.Line := -1;
     Invalidate;
     Exit;
   end;
 
-  FSelAnchor := ClampPos(AbsoluteToPos(LStart));
-  FCaret := ClampPos(AbsoluteToPos(LStart + AValue));
+  FSelAnchor := ClampPos(TextOffsetToPos(LStart));
+  FCaret := ClampPos(TextOffsetToPos(LStart + AValue));
   Invalidate;
 end;
 

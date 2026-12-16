@@ -18,6 +18,7 @@ uses
   Winapi.Messages,
   Vcl.WinControls,
   Vcl.Controls,
+  Vcl.ScrollController,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.UIAProvider,
@@ -55,6 +56,8 @@ type
   private
     FAssociate: TWinControl;
     FHotButton: TUpDownButton;
+    FRepeater: TScrollRepeater;     // 누르고 있는 동안 되풀이
+    FRepeatButton: TUpDownButton;
     FHot: Boolean;
     FIncrement: Integer;
     FMax: Integer;
@@ -70,6 +73,7 @@ type
     function  NextRect: TRect;
     function  PrevRect: TRect;
     procedure PushAssociate;
+    procedure RepeatStep(ASender: TObject);
     procedure SetAssociate(AValue: TWinControl);
     procedure SetMax(AValue: Integer);
     procedure SetMin(AValue: Integer);
@@ -101,6 +105,7 @@ type
     function  WantKeyDlgCode: Word; override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
+    procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     /// <summary>붙인 컨트롤이 파괴되면 참조를 끊는다(허상 포인터 방지).</summary>
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
@@ -130,6 +135,7 @@ type
     procedure UIAExpandSelf(const AExpand: Boolean);
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
 
     /// <summary>값을 한 칸 올리거나 내립니다(범위·순환 규칙을 적용).</summary>
     /// <param name="AButton">올릴지 내릴지.</param>
@@ -193,6 +199,8 @@ begin
   FMin := 0;
   FOrientation := udoVertical;
   FPosition := 0;
+  FRepeater := TScrollRepeater.Create(Self);
+  FRepeater.OnRepeat := RepeatStep;
 
   Width := 17;
   Height := 22;
@@ -352,6 +360,26 @@ begin
   end;
 end;
 
+destructor TCustomUpDown.Destroy;
+begin
+  FreeAndNil(FRepeater);
+
+  inherited;
+end;
+
+procedure TCustomUpDown.RepeatStep(ASender: TObject);
+begin
+  Step(FRepeatButton);
+end;
+
+procedure TCustomUpDown.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  { 커서가 밖으로 나간 뒤 떼도 멈춰야 하므로 좌표를 보지 않는다 }
+  FRepeater.Stop;
+
+  inherited;
+end;
+
 procedure TCustomUpDown.SetOrientation(AValue: TUpDownOrientation);
 begin
   if FOrientation <> AValue then
@@ -467,7 +495,9 @@ begin
     Exit;
   end;
 
-  Step(ButtonAt(AX, AY));
+  FRepeatButton := ButtonAt(AX, AY);
+  Step(FRepeatButton);
+  FRepeater.Start;
 end;
 
 procedure TCustomUpDown.MouseMove(AShift: TShiftState; AX, AY: Integer);

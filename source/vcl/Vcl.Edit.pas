@@ -2227,22 +2227,23 @@ end;
 
 procedure TCustomEdit.WMLButtonDblClk(var AMsg: TWMLButtonDblClk);
 begin
-  // 단어 선택(공백 기준)
+  // 단어 선택 — 같은 종류(공백·낱말·기호)가 이어지는 구간(윈도우 에디트와 같다)
   var LLen := Length(FText);
   if LLen = 0 then
   begin
     Exit;
   end;
 
-  var LPos := EnsureRange(PosAtX(AMsg.XPos), 0, LLen);
-  var LStart := LPos;
-  while (LStart > 0) and (FText[LStart] > ' ') do
+  var LAt := EnsureRange(PosAtX(AMsg.XPos), 0, LLen - 1);
+  var LKind := SCWordCharClass(FText[LAt + 1]);
+  var LStart := LAt;
+  while (LStart > 0) and (SCWordCharClass(FText[LStart]) = LKind) do
   begin
     Dec(LStart);
   end;
 
-  var LEnd := LPos;
-  while (LEnd < LLen) and (FText[LEnd + 1] > ' ') do
+  var LEnd := LAt + 1;
+  while (LEnd < LLen) and (SCWordCharClass(FText[LEnd + 1]) = LKind) do
   begin
     Inc(LEnd);
   end;
@@ -2493,7 +2494,8 @@ begin
       D2D.DrawText(LDisp, TextLeft, Single(LTextY), TColorArgb.FromColor(LFgColor));
 
       { 캐럿 — 텍스트 높이만큼, 세로 중앙 }
-      if Focused and FCaretOn and (not IsReadOnly) then
+      { 읽기 전용이어도 캐럿은 보인다(윈도우 에디트) — 고르기 전용 콤보처럼 칸을 고칠 수 없는 쪽만 숨긴다 }
+      if Focused and FCaretOn and ((not IsReadOnly) or ReadOnly) then
       begin
         var LCx := Round(TextLeft + MeasureUpTo(LDisp, DisplayCaret));
         D2D.FillRect(Rect(LCx, LTextY, LCx + 2, LTextY + LTextH), LFgColor);

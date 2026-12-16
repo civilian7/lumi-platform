@@ -58,7 +58,7 @@ begin
   for var I := 0 to FEditor.Lines.Count - 1 do
   begin
     if I > 0 then
-      Result := Result + #10;
+      Result := Result + #13#10;
     Result := Result + FEditor.Lines[I];
   end;
 end;

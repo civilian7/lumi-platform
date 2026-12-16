@@ -1175,9 +1175,15 @@ begin
         begin
           var LRB := TRadioButton(LCtrl);
           if LRB.GroupIndex = FGroupIndex then
+          begin
             LRB.Checked := False;
+            { Tab 은 그룹에서 고른 라디오에만 선다 — 나머지는 방향키로 간다(윈도우 라디오 그룹) }
+            LRB.TabStop := False;
+          end;
         end;
       end;
+
+      TabStop := True;
     end;
 
     Invalidate;

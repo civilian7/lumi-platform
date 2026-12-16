@@ -315,6 +315,10 @@ type
     FDropIndex: Integer;      // 삽입 표시 위치(-1=없음)
     FDragStartY: Integer;
     FIsDragging: Boolean;
+    FBandActive: Boolean;          { 빈 자리에서 끌어 사각형으로 고르는 중 }
+    FBandStartX, FBandStartY: Integer;   { 사각형의 시작점(콘텐츠 좌표 — 스크롤해도 제자리) }
+    FBandCurX, FBandCurY: Integer;       { 사각형의 현재 끝점(콘텐츠 좌표) }
+    FBandBase: TArray<Boolean>;    { Ctrl 을 누르고 시작했으면 시작 때의 선택 상태 }
 
     FOnItemDblClick: TListItemEvent;
     FOnItemMoved: TListItemEvent;
@@ -355,6 +359,8 @@ type
     function  GetSelected: TListItem;
     procedure SetSelected(AValue: TListItem);
     procedure SetSelectedIndex(AValue: Integer);
+    procedure UpdateBandSelection;
+    function  BandRect: TRect;
     /// <summary>앵커부터 지정 항목까지를 선택 범위로 만든다(Shift 클릭·Shift 화살표).</summary>
     procedure ExtendSelectionTo(AIndex: Integer);
     procedure SetMultiSelect(AValue: Boolean);
@@ -2246,6 +2252,75 @@ begin
     end;
 
     SetSelectedIndex(LIdx);
+
+    Exit;
+  end;
+
+  { 빈 자리에서 끌기 — 사각형으로 여러 항목을 고른다(탐색기와 같다). Ctrl 을 누르고 시작하면 기존 선택에 보탠다. }
+  if FMultiSelect and (FItems.Count > 0) then
+  begin
+    SetFocus;
+    SetLength(FBandBase, FItems.Count);
+    for var I := 0 to FItems.Count - 1 do
+    begin
+      FBandBase[I] := (ssCtrl in AShift) and FItems[I].Selected;
+    end;
+
+    FBandStartX := AX + ScrollLeft;
+    FBandStartY := AY + ScrollTop;
+    FBandCurX := FBandStartX;
+    FBandCurY := FBandStartY;
+    FBandActive := True;
+    MouseCapture := True;
+  end;
+end;
+
+function TCustomListView.BandRect: TRect;
+begin
+  Result := Rect(System.Math.Min(FBandStartX, FBandCurX) - ScrollLeft,
+    System.Math.Min(FBandStartY, FBandCurY) - ScrollTop,
+    System.Math.Max(FBandStartX, FBandCurX) - ScrollLeft,
+    System.Math.Max(FBandStartY, FBandCurY) - ScrollTop);
+end;
+
+procedure TCustomListView.UpdateBandSelection;
+begin
+  { 사각형 안을 일정 간격으로 짚어 닿은 항목을 모은다 — 보기 방식마다 항목 모양이 달라 한 곳에서 풀기 위함이다 }
+  var LHit: TArray<Boolean> := nil;
+  SetLength(LHit, FItems.Count);
+  var LBand := BandRect;
+  var LStep := System.Math.Max(4, MulDiv(8, CurrentPPI, 96));
+  var LY := LBand.Top;
+  while True do
+  begin
+    var LX := LBand.Left;
+    while True do
+    begin
+      var LIdx := IndexAt(LX, LY);
+      if (LIdx >= 0) and (LIdx < FItems.Count) then
+      begin
+        LHit[LIdx] := True;
+      end;
+
+      if LX >= LBand.Right then
+      begin
+        Break;
+      end;
+
+      LX := System.Math.Min(LX + LStep, LBand.Right);
+    end;
+
+    if LY >= LBand.Bottom then
+    begin
+      Break;
+    end;
+
+    LY := System.Math.Min(LY + LStep, LBand.Bottom);
+  end;
+
+  for var I := 0 to FItems.Count - 1 do
+  begin
+    FItems[I].Selected := LHit[I] or ((I < Length(FBandBase)) and FBandBase[I]);
   end;
 end;
 
@@ -2260,6 +2335,16 @@ begin
 
   if IsScrollDragging then
   begin
+    Exit;
+  end;
+
+  if FBandActive then
+  begin
+    FBandCurX := AX + ScrollLeft;
+    FBandCurY := AY + ScrollTop;
+    UpdateBandSelection;
+    Invalidate;
+
     Exit;
   end;
 
@@ -2349,6 +2434,18 @@ end;
 procedure TCustomListView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
+
+  if FBandActive then
+  begin
+    FBandActive := False;
+    MouseCapture := False;
+    if Assigned(FOnSelect) then
+    begin
+      FOnSelect(Self);
+    end;
+
+    Invalidate;
+  end;
 
   if FResizingCol >= 0 then
   begin
@@ -3003,6 +3100,17 @@ begin
           FItems[I].Caption, taLeftJustify, LTextColor, 1.0, 0);
       end;
     end;
+  end;
+
+  { 사각형 고르기 — 반투명 채움과 테두리 }
+  if FBandActive then
+  begin
+    var LBand := BandRect;
+    D2D.FillRect(LBand, LSelBg, 0.2);
+    D2D.FillRect(Rect(LBand.Left, LBand.Top, LBand.Right, LBand.Top + 1), LSelBg, 0.8);
+    D2D.FillRect(Rect(LBand.Left, LBand.Bottom - 1, LBand.Right, LBand.Bottom), LSelBg, 0.8);
+    D2D.FillRect(Rect(LBand.Left, LBand.Top, LBand.Left + 1, LBand.Bottom), LSelBg, 0.8);
+    D2D.FillRect(Rect(LBand.Right - 1, LBand.Top, LBand.Right, LBand.Bottom), LSelBg, 0.8);
   end;
 
   PaintScrollBars(D2D);

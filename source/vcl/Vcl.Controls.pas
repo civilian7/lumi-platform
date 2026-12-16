@@ -2215,6 +2215,21 @@ function SCPrevTextPos(const AText: string; APos: Integer): Integer;
 /// <returns>새 위치. 이미 맨 뒤면 문자열 길이.</returns>
 function SCNextTextPos(const AText: string; APos: Integer): Integer;
 
+{ 글자의 종류: 0 공백, 1 낱말 글자, 2 그 밖의 기호 — 낱말 이동·더블클릭 선택이 함께 쓴다 }
+function SCWordCharClass(AChar: Char): Integer;
+
+/// <summary>Ctrl+← 가 가는 곳: 캐럿 앞 낱말의 시작(Windows 편집 상자와 같다).</summary>
+/// <param name="AText">대상 문자열.</param>
+/// <param name="APos">현재 위치(0-based).</param>
+/// <returns>새 위치. 앞의 공백을 건너뛴 뒤, 같은 종류의 글자(낱말 글자 또는 기호)가 이어지는 처음까지. 이미 맨 앞이면 0.</returns>
+function SCPrevWordPos(const AText: string; APos: Integer): Integer;
+
+/// <summary>Ctrl+→ 가 가는 곳: 다음 낱말의 시작(Windows 편집 상자와 같다).</summary>
+/// <param name="AText">대상 문자열.</param>
+/// <param name="APos">현재 위치(0-based).</param>
+/// <returns>새 위치. 지금 낱말을 지나 뒤따르는 공백까지 건너뛴 곳. 이미 맨 뒤면 문자열 길이.</returns>
+function SCNextWordPos(const AText: string; APos: Integer): Integer;
+
 const
   /// <summary>"hot 인 부분이 없음"을 뜻하는 부분 ID. <see cref="TCustomControl.ChangeHotPart"/> 참조.</summary>
   /// <remarks>
@@ -2448,6 +2463,68 @@ begin
   begin
     Result := 0;
   end;
+end;
+
+{ 글자의 종류: 0 공백, 1 낱말 글자(글자·숫자·밑줄, 한글 같은 비ASCII 글자), 2 그 밖의 기호 }
+function SCWordCharClass(AChar: Char): Integer;
+begin
+  if CharInSet(AChar, [' ', #9, #160, #$3000]) then
+  begin
+    Result := 0;
+  end
+  else
+  if CharInSet(AChar, ['0'..'9', 'A'..'Z', 'a'..'z', '_']) or (Ord(AChar) > 127) then
+  begin
+    Result := 1;
+  end
+  else
+  begin
+    Result := 2;
+  end;
+end;
+
+function SCPrevWordPos(const AText: string; APos: Integer): Integer;
+begin
+  Result := Min(APos, Length(AText));
+  while (Result > 0) and (SCWordCharClass(AText[Result]) = 0) do
+  begin
+    Dec(Result);
+  end;
+
+  if Result > 0 then
+  begin
+    var LKind := SCWordCharClass(AText[Result]);
+    while (Result > 0) and (SCWordCharClass(AText[Result]) = LKind) do
+    begin
+      Dec(Result);
+    end;
+  end;
+end;
+
+function SCNextWordPos(const AText: string; APos: Integer): Integer;
+begin
+  var LLength := Length(AText);
+  if APos >= LLength then
+  begin
+    Exit(LLength);
+  end;
+
+  var LIndex := Max(APos, 0) + 1;
+  var LKind := SCWordCharClass(AText[LIndex]);
+  if LKind <> 0 then
+  begin
+    while (LIndex <= LLength) and (SCWordCharClass(AText[LIndex]) = LKind) do
+    begin
+      Inc(LIndex);
+    end;
+  end;
+
+  while (LIndex <= LLength) and (SCWordCharClass(AText[LIndex]) = 0) do
+  begin
+    Inc(LIndex);
+  end;
+
+  Result := LIndex - 1;
 end;
 
 function SCNextTextPos(const AText: string; APos: Integer): Integer;

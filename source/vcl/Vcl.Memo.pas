@@ -145,6 +145,11 @@ type
     FCaretOn: Boolean;
     FModified: Boolean;
     FMouseSel: Boolean;
+    FDesiredX: Integer;   // 위·아래 이동 중 유지할 가로 위치(픽셀). -1 이면 아직 없음
+    FKeepX: Boolean;      // MoveCaret 이 FDesiredX 를 지우지 않게 하는 표식
+    FTypingRun: Boolean;  // 직전 편집이 이어 치는 글자 입력인가 — True 면 다음 글자를 같은 되돌리기 단계에 합친다
+    FWordClickTick: Cardinal;   // 마지막 더블클릭 시각 — 이어 한 번 더 누르면(트리플클릭) 줄을 고른다
+    FWordClickLine: Integer;
 
     // Task 5 — IME 조합 중 문자열 (GCS_COMPSTR)
     FImeComp: string;
@@ -284,9 +289,19 @@ type
     procedure ApplyImeMode;
     procedure DoEnter; override;
     procedure DoExit; override;
+    /// <summary>
+    ///   방향키·Home·End·PageUp·PageDown 이 <b>캐럿을 옮긴다</b> — 스크롤 컨트롤의 스크롤 처리로 내려보내지 않는다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: <c>TScrollControl.KeyDown</c> 은 이것이 False 면 방향키를 스크롤로 먹고 <c>Key := 0</c> 으로 만들어,
+    ///   아래 <c>KeyDown</c> 의 캐럿 이동(Ctrl+Home/End·Ctrl+←/→ 포함)이 한 번도 돌지 않는다.
+    /// </remarks>
+    function  ArrowKeysMoveSelection: Boolean; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure KeyPress(var Key: Char); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    /// <summary>더블클릭은 낱말을 고른다(공백 덩어리·기호 덩어리도 하나로). 이어 한 번 더 누르면 그 줄을 고른다.</summary>
+    procedure DoubleClick(X, Y: Single); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
 
@@ -320,6 +335,15 @@ type
     procedure MoveCaret(const ANew: TMemoPos; AExtend: Boolean);
     /// <summary>캐럿이 뷰포트 안에 들어오도록 스크롤을 조정합니다.</summary>
     procedure EnsureCaretVisible;
+    // 단어 단위 이동·삭제 (Ctrl+←/→, Ctrl+Backspace/Delete)
+    /// <summary>APos 의 앞 낱말 시작. 줄 맨 앞이면 앞 줄의 끝.</summary>
+    /// <summary>위·아래 이동이 맞출 가로 위치(픽셀) — 이어지는 이동 동안 처음 값을 유지해 짧은 줄을 지나도 돌아온다.</summary>
+    function  DesiredX: Integer;
+    function  PrevWordPos(const APos: TMemoPos): TMemoPos;
+    /// <summary>APos 의 다음 낱말 시작. 줄 끝이면 다음 줄의 시작.</summary>
+    function  NextWordPos(const APos: TMemoPos): TMemoPos;
+    /// <summary>선택이 없으면 캐럿에서 앞(뒤) 낱말 시작까지를 지웁니다. 선택이 있으면 선택을 지웁니다.</summary>
+    procedure DeleteWord(AForward: Boolean);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -798,6 +822,8 @@ begin
   FSelAnchor.Col := 0;
   FCaretOn := False;
   FMouseSel := False;
+  FDesiredX := -1;
+  FWordClickLine := -1;
   RebuildLayout;
 end;
 
@@ -1608,6 +1634,78 @@ begin
   end;
 end;
 
+function MakePos(ALine, ACol: Integer): TMemoPos;
+begin
+  Result.Line := ALine;
+  Result.Col := ACol;
+end;
+
+function TCustomMemo.DesiredX: Integer;
+begin
+  if FDesiredX < 0 then
+  begin
+    FDesiredX := CaretToPixel(FCaret).X;
+  end;
+
+  Result := FDesiredX;
+end;
+
+function TCustomMemo.PrevWordPos(const APos: TMemoPos): TMemoPos;
+begin
+  Result := APos;
+  if APos.Col = 0 then
+  begin
+    // 줄 맨 앞: 앞 줄의 끝
+    if APos.Line > 0 then
+    begin
+      Dec(Result.Line);
+      Result.Col := Length(LineStr(Result.Line));
+    end;
+    Exit;
+  end;
+
+  Result.Col := SCPrevWordPos(LineStr(APos.Line), APos.Col);
+end;
+
+function TCustomMemo.NextWordPos(const APos: TMemoPos): TMemoPos;
+begin
+  Result := APos;
+  if APos.Col >= Length(LineStr(APos.Line)) then
+  begin
+    // 줄 끝: 다음 줄의 시작
+    if APos.Line < FLines.Count - 1 then
+    begin
+      Inc(Result.Line);
+      Result.Col := 0;
+    end;
+    Exit;
+  end;
+
+  Result.Col := SCNextWordPos(LineStr(APos.Line), APos.Col);
+end;
+
+procedure TCustomMemo.DeleteWord(AForward: Boolean);
+begin
+  if FReadOnly then
+  begin
+    Exit;
+  end;
+
+  if not HasSel then
+  begin
+    var LTarget := if AForward then NextWordPos(FCaret) else PrevWordPos(FCaret);
+    if (LTarget.Line = FCaret.Line) and (LTarget.Col = FCaret.Col) then
+    begin
+      Exit;
+    end;
+
+    // 캐럿에서 낱말 시작까지를 고른 뒤 지운다 — 되돌리기 기록은 선택 삭제의 것을 쓴다.
+    MoveCaret(LTarget, True);
+  end;
+
+  DeleteSelection;
+end;
+
 procedure TCustomMemo.MoveCaret(const ANew: TMemoPos; AExtend: Boolean);
 begin
   if AExtend then
@@ -1624,6 +1722,11 @@ begin
 
   FCaret := ANew;
   FCaretOn := True;
+  FTypingRun := False;   // 캐럿을 옮겼으면 이어 치기가 끊긴다
+  if not FKeepX then
+  begin
+    FDesiredX := -1;   // 위·아래 이동이 아닌 이동은 기억한 가로 위치를 버린다
+  end;
   EnsureCaretVisible;
   Invalidate;
 end;
@@ -1674,11 +1777,17 @@ end;
 
 // ---- Task 2: 키보드 내비 ----
 
+function TCustomMemo.ArrowKeysMoveSelection: Boolean;
+begin
+  Result := True;
+end;
+
 procedure TCustomMemo.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
   var LExtend := ssShift in Shift;
   var LNew := FCaret;
+  var LKeepX := False;
 
   case Key of
     VK_RETURN:
@@ -1692,11 +1801,45 @@ begin
       end;
     VK_DELETE:
       begin
+        if (ssShift in Shift) and not (ssCtrl in Shift) then   // Shift+Delete: 잘라내기
+        begin
+          if not FReadOnly then
+          begin
+            CutToClipboard;
+          end;
+        end
+        else
         if not FReadOnly then
         begin
-          DeleteForward;
+          if ssCtrl in Shift then
+          begin
+            DeleteWord(True);   // Ctrl+Delete: 다음 낱말 시작까지
+          end
+          else
+          begin
+            DeleteForward;
+          end;
         end;
         Key := 0;
+        Exit;
+      end;
+    VK_INSERT:
+      begin
+        // 옛 클립보드 키: Ctrl+Insert 복사, Shift+Insert 붙여넣기
+        if (ssCtrl in Shift) and not (ssShift in Shift) then
+        begin
+          CopyToClipboard;
+          Key := 0;
+        end
+        else
+        if (ssShift in Shift) and not (ssCtrl in Shift) then
+        begin
+          if not FReadOnly then
+          begin
+            PasteFromClipboard;
+          end;
+          Key := 0;
+        end;
         Exit;
       end;
     VK_TAB:
@@ -1762,7 +1905,14 @@ begin
         begin
           if not FReadOnly then
           begin
-            Undo;
+            if ssShift in Shift then
+            begin
+              Redo;   // Ctrl+Shift+Z
+            end
+            else
+            begin
+              Undo;
+            end;
           end;
           Key := 0;
         end;
@@ -1782,6 +1932,16 @@ begin
       end;
     VK_LEFT:
       begin
+        if ssCtrl in Shift then
+        begin
+          LNew := PrevWordPos(FCaret);   // Ctrl+←: 앞 낱말 시작
+        end
+        else
+        if HasSel and (not (ssShift in Shift)) then
+        begin
+          LNew := NormSelLo;   // 선택이 있으면 시작으로 접는다
+        end
+        else
         if FCaret.Col > 0 then
         begin
           { 코드 유닛이 아니라 <b>글자 묶음</b> 단위로 옮긴다 — 이모지 한가운데에 서지 않는다. }
@@ -1796,6 +1956,16 @@ begin
       end;
     VK_RIGHT:
       begin
+        if ssCtrl in Shift then
+        begin
+          LNew := NextWordPos(FCaret);   // Ctrl+→: 다음 낱말 시작
+        end
+        else
+        if HasSel and (not (ssShift in Shift)) then
+        begin
+          LNew := NormSelHi;   // 선택이 있으면 끝으로 접는다
+        end
+        else
         if FCaret.Col < Length(LineStr(FCaret.Line)) then
         begin
           LNew.Col := SCNextTextPos(LineStr(FCaret.Line), FCaret.Col);
@@ -1813,9 +1983,10 @@ begin
         if LR > 0 then
         begin
           LNew := PixelToCaret(
-            CaretToPixel(FCaret).X,
+            DesiredX,
             ScrollViewportRect.Top + (LR - 1) * LineHeight - ScrollTop + LineHeight div 2
           );
+          LKeepX := True;
         end;
       end;
     VK_DOWN:
@@ -1824,18 +1995,36 @@ begin
         if LR < FRows.Count - 1 then
         begin
           LNew := PixelToCaret(
-            CaretToPixel(FCaret).X,
+            DesiredX,
             ScrollViewportRect.Top + (LR + 1) * LineHeight - ScrollTop + LineHeight div 2
           );
+          LKeepX := True;
         end;
       end;
     VK_HOME:
       begin
-        LNew.Col := 0;
+        if ssCtrl in Shift then
+        begin
+          LNew.Line := 0;   // Ctrl+Home: 문서 처음
+          LNew.Col := 0;
+        end
+        else
+        begin
+          LNew.Col := FRows[CaretToRow(FCaret)].StartCol;   // 줄바꿈된 행의 처음
+        end;
       end;
     VK_END:
       begin
-        LNew.Col := Length(LineStr(FCaret.Line));
+        if (ssCtrl in Shift) and (FLines.Count > 0) then
+        begin
+          LNew.Line := FLines.Count - 1;   // Ctrl+End: 문서 끝
+          LNew.Col := Length(LineStr(LNew.Line));
+        end
+        else
+        begin
+          var LEndRow := FRows[CaretToRow(FCaret)];
+          LNew.Col := LEndRow.StartCol + LEndRow.Len;   // 줄바꿈된 행의 끝
+        end;
       end;
     VK_PRIOR:
       begin
@@ -1847,9 +2036,10 @@ begin
         end;
 
         LNew := PixelToCaret(
-          CaretToPixel(FCaret).X,
+          DesiredX,
           ScrollViewportRect.Top + LR * LineHeight - ScrollTop + LineHeight div 2
         );
+        LKeepX := True;
       end;
     VK_NEXT:
       begin
@@ -1861,9 +2051,10 @@ begin
         end;
 
         LNew := PixelToCaret(
-          CaretToPixel(FCaret).X,
+          DesiredX,
           ScrollViewportRect.Top + LR * LineHeight - ScrollTop + LineHeight div 2
         );
+        LKeepX := True;
       end;
   else
     begin
@@ -1872,7 +2063,12 @@ begin
   end;
 
   Key := 0;
-  MoveCaret(ClampPos(LNew), LExtend);
+  FKeepX := LKeepX;
+  try
+    MoveCaret(ClampPos(LNew), LExtend);
+  finally
+    FKeepX := False;
+  end;
 end;
 
 // ---- Task 2: 마우스 hit-test/드래그 선택 + 포커스/캐럿 깜빡임 ----
@@ -1916,8 +2112,66 @@ begin
   end;
 
   var LPos := PixelToCaret(AX, AY);
+
+  { 트리플클릭: 더블클릭 직후(더블클릭 간격 안) 같은 줄을 다시 누르면 그 줄 전체(줄바꿈 포함)를 고른다. }
+  if (FWordClickLine = LPos.Line) and (GetTickCount - FWordClickTick <= GetDoubleClickTime) then
+  begin
+    FWordClickLine := -1;
+    FSelAnchor.Line := LPos.Line;
+    FSelAnchor.Col := 0;
+    if LPos.Line < FLines.Count - 1 then
+    begin
+      MoveCaret(MakePos(LPos.Line + 1, 0), True);
+    end
+    else
+    begin
+      MoveCaret(MakePos(LPos.Line, Length(LineStr(LPos.Line))), True);
+    end;
+    Exit;
+  end;
+
   MoveCaret(LPos, ssShift in AShift);
   FMouseSel := True;
+end;
+
+procedure TCustomMemo.DoubleClick(X, Y: Single);
+begin
+  inherited;
+
+  var LPos := PixelToCaret(Round(X), Round(Y));
+  var LText := LineStr(LPos.Line);
+  if LText = '' then
+  begin
+    Exit;
+  end;
+
+  { 같은 종류(공백·낱말·기호)가 이어지는 구간을 고른다. 줄 끝을 눌렀으면 마지막 글자 쪽. }
+  var LAt := LPos.Col;
+  if LAt >= Length(LText) then
+  begin
+    LAt := Length(LText) - 1;
+  end;
+
+  var LKind := SCWordCharClass(LText[LAt + 1]);
+  var LStart := LAt;
+  while (LStart > 0) and (SCWordCharClass(LText[LStart]) = LKind) do
+  begin
+    Dec(LStart);
+  end;
+
+  var LEnd := LAt + 1;
+  while (LEnd < Length(LText)) and (SCWordCharClass(LText[LEnd + 1]) = LKind) do
+  begin
+    Inc(LEnd);
+  end;
+
+  FMouseSel := False;
+  FSelAnchor.Line := LPos.Line;
+  FSelAnchor.Col := LStart;
+  MoveCaret(MakePos(LPos.Line, LEnd), True);
+
+  FWordClickLine := LPos.Line;
+  FWordClickTick := GetTickCount;
 end;
 
 procedure TCustomMemo.MouseMove(AShift: TShiftState; AX, AY: Integer);
@@ -2547,23 +2801,48 @@ begin
   end;
 
   var LEnd: TMemoPos;
+  var LHadSel := HasSel;
   FOwnEdit := True;
   FLines.BeginUpdate;
   try
-    if HasSel then
+    if LHadSel then
     begin
       // 내부 EndUpdate는 카운터를 1로 줄임 — LinesChanged 미발화; EnsureCaretVisible도 UpdateCount>0 이라 no-op
       DeleteSelection;
     end;
 
-    var LRec: TMemoUndoRec;
-    LRec.Caret := FCaret;
-    LRec.Anchor.Line := -1;
-    LRec.Anchor.Col := 0;
-    LRec.InsertedText := LToInsert;
-    LRec.DeletedText := '';
-    LRec.DeletedAt := FCaret;
-    FUndo.Add(LRec);
+    { 이어 치는 글자(줄바꿈 아님·선택 교체 아님)는 직전 입력 기록에 합친다 — Windows 는 한 번 되돌리면
+      이어 친 글자를 한꺼번에 걷어낸다(글자마다 한 단계가 아니다). 캐럿이 그 기록의 끝에 있을 때만 합친다. }
+    var LMerged := False;
+    if FTypingRun and (not LHadSel) and (FUndo.Count > 0) and (Length(LToInsert) = 1) and
+       (LToInsert <> #10) and (LToInsert <> #13) then
+    begin
+      var LLast := FUndo.Last;
+      if (LLast.DeletedText = '') and (LLast.InsertedText <> '') then
+      begin
+        var LAfter := PosAfter(LLast.DeletedAt, LLast.InsertedText);
+        if (LAfter.Line = FCaret.Line) and (LAfter.Col = FCaret.Col) then
+        begin
+          LLast.InsertedText := LLast.InsertedText + LToInsert;
+          FUndo[FUndo.Count - 1] := LLast;
+          LMerged := True;
+        end;
+      end;
+    end;
+
+    if not LMerged then
+    begin
+      var LRec: TMemoUndoRec;
+      LRec.Caret := FCaret;
+      LRec.Anchor.Line := -1;
+      LRec.Anchor.Col := 0;
+      LRec.InsertedText := LToInsert;
+      LRec.DeletedText := '';
+      LRec.DeletedAt := FCaret;
+      FUndo.Add(LRec);
+    end;
+
+    FTypingRun := (not LHadSel) and (Length(LToInsert) = 1) and (LToInsert <> #10) and (LToInsert <> #13);
     FRedo.Clear;
 
     // 빈 메모에 첫 입력 시 첫 줄 생성(UpdateCount>0 이라 LinesChanged 미발화)
@@ -2963,6 +3242,7 @@ begin
     Exit;
   end;
 
+  FTypingRun := False;
   var LRec := FUndo.Last;
   FUndo.Delete(FUndo.Count - 1);
 
@@ -3000,6 +3280,7 @@ begin
     Exit;
   end;
 
+  FTypingRun := False;
   var LRec := FRedo.Last;
   FRedo.Delete(FRedo.Count - 1);
 
@@ -3048,8 +3329,16 @@ begin
     Exit;
   end;
 
+  // Ctrl+Backspace (#127): 앞 낱말 시작까지 지운다
+  if Key = #127 then
+  begin
+    DeleteWord(False);
+    Key := #0;
+    Exit;
+  end;
+
   // 그 외 제어문자(Enter=#13, Tab=#9 등)는 KeyDown 에서 처리
-  if (Ord(Key) < 32) or (Key = #127) then   // #127 = Ctrl+Backspace
+  if Ord(Key) < 32 then
   begin
     Key := #0;
     Exit;

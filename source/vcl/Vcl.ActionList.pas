@@ -226,6 +226,12 @@ type
   end;
   TActionLinkClass = class of TActionLink;
 
+{ A key pressed on a form: the first action of the lists the form owns that has it as its shortcut
+  (or a secondary one) runs, if it is enabled. True: the key is taken. The application asks this for the
+  active form after its own OnShortCut; a menu item that has an action is not handled by the menu bar,
+  so this is how its key works. }
+function ActionShortCut(AForm: TComponent; AShortCut: TShortCut): Boolean;
+
 implementation
 
 {$REGION 'uses'}
@@ -775,6 +781,17 @@ end;
 
 procedure TActionLink.SetVisible(Value: Boolean);
 begin
+end;
+
+function ActionShortCut(AForm: TComponent; AShortCut: TShortCut): Boolean;
+begin
+  Result := False;
+  if (AForm = nil) or (AShortCut = 0) then
+    Exit;
+  for var I := 0 to AForm.ComponentCount - 1 do
+    if (AForm.Components[I] is TCustomActionList) and (TCustomActionList(AForm.Components[I]).State = asNormal) and
+      TCustomActionList(AForm.Components[I]).IsShortCut(AShortCut) then
+      Exit(True);
 end;
 
 initialization

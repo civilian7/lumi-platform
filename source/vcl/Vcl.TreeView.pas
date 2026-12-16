@@ -4116,6 +4116,80 @@ begin
           LNode.Expanded := True;
           DoNodeExpand(LNode);
           BuildFlatList;
+        end
+        else
+        if IsExpandable(LNode) and (FSelectedIndex < LNodes.Count - 1) then
+        begin
+          { 이미 펼쳐져 있으면 첫 자식으로 — Windows 트리와 같다(표시 목록에서 바로 다음 줄이 첫 자식). }
+          Inc(FSelectedIndex);
+          EnsureVisible(FSelectedIndex);
+        end;
+        InvalidateTree;
+      end;
+      AKey := 0;
+    end;
+
+    { 숫자패드: + 펼치기, - 접기, * 이 노드와 모든 하위 노드 펼치기 }
+    VK_ADD, VK_SUBTRACT, VK_MULTIPLY:
+    begin
+      if (FSelectedIndex >= 0) and (FSelectedIndex < LNodes.Count) then
+      begin
+        LNode := LNodes[FSelectedIndex];
+        if IsExpandable(LNode) then
+        begin
+          if AKey = VK_SUBTRACT then
+          begin
+            if LNode.Expanded then
+            begin
+              LNode.Expanded := False;
+              DoNodeCollapse(LNode);
+            end;
+          end
+          else
+          begin
+            if not LNode.Expanded then
+            begin
+              LNode.Expanded := True;
+              DoNodeExpand(LNode);
+            end;
+
+            if AKey = VK_MULTIPLY then
+            begin
+              Inc(FFlatRebuildLock);
+              try
+                var LPending := TList<TTreeNode>.Create;
+                try
+                  LPending.Add(LNode);
+                  while LPending.Count > 0 do
+                  begin
+                    var LCurrent := LPending.Last;
+                    LPending.Delete(LPending.Count - 1);
+                    for var I := 0 to LCurrent.Children.Count - 1 do
+                    begin
+                      var LChild := LCurrent.Children[I];
+                      if IsExpandable(LChild) then
+                      begin
+                        LChild.Expanded := True;
+                        LPending.Add(LChild);
+                      end;
+                    end;
+                  end;
+                finally
+                  LPending.Free;
+                end;
+              finally
+                Dec(FFlatRebuildLock);
+              end;
+            end;
+          end;
+
+          BuildFlatList;
+          LNodes := GetDisplayNodes;
+          if FSelectedIndex >= LNodes.Count then
+          begin
+            FSelectedIndex := LNodes.Count - 1;
+          end;
+          EnsureVisible(FSelectedIndex);
         end;
         InvalidateTree;
       end;

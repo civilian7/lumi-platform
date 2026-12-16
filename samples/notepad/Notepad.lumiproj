@@ -1,0 +1,32 @@
+﻿{
+	"paths": [
+		"src"
+	],
+	"configurations": {
+		"Debug": {
+			"defines": [
+				"DEBUG"
+			],
+			"optimization": 0,
+			"optimize": false,
+			"debugInfo": true,
+			"assertions": true,
+			"runtimePackages": true
+		},
+		"Release": {
+			"defines": [
+				"RELEASE"
+			],
+			"optimization": 2,
+			"optimize": true,
+			"debugInfo": false,
+			"assertions": false,
+			"runtimePackages": false
+		}
+	},
+	"configuration": "Debug",
+	"main": "src/Notepad.fpr",
+	"icon": "src/Notepad.ico",
+	"title": "메모장",
+	"outputDir": "bin"
+}

@@ -211,6 +211,8 @@ type
     procedure DoEnter; override;
     procedure DoExit; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    { 휠: 포커스를 가진 채로 굴리면 고른 칸의 값을 바꾼다(커서만 얹은 것으로는 바뀌지 않는다) }
+    function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
     procedure KeyPress(var Key: Char); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
@@ -1303,6 +1305,12 @@ begin
         Key := 0;
       end;
     end;
+    VK_F4:
+    begin
+      // F4: 드롭다운 달력 열기/닫기(날짜 포함 종류에서만)
+      ToggleDropdown;
+      Key := 0;
+    end;
     VK_PRIOR:
     begin
       { 큰 폭 증가 — 화살표가 1 이면 이쪽은 PageStep(기본 10). 스핀·슬라이더·스테퍼가
@@ -1350,6 +1358,26 @@ begin
       Key := 0;
     end;
   end;
+end;
+
+function TDateTimePicker.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+begin
+  if (not Focused) or FReadOnly or (not Enabled) then
+  begin
+    Exit(inherited DoMouseWheel(AShift, AWheelDelta, AMousePos));
+  end;
+
+  FTypeBuf := '';
+  if AWheelDelta > 0 then
+  begin
+    StepSegment(1);
+  end
+  else
+  begin
+    StepSegment(-1);
+  end;
+
+  Result := True;
 end;
 
 procedure TDateTimePicker.KeyPress(var Key: Char);

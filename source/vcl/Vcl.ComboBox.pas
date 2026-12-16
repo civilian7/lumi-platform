@@ -1017,6 +1017,26 @@ procedure TCustomComboBox.KeyDown(var Key: Word; Shift: TShiftState);
   end;
 
 begin
+  { F4, Alt+Down, Alt+Up: close the open list, taking the chosen line (Windows' combo) }
+  if ListOpen and ((Key = VK_F4) or ((Key in [VK_DOWN, VK_UP]) and (ssAlt in Shift))) then
+  begin
+    Key := 0;
+    if FListBox.SelectedIndex >= 0 then
+      ListSelect(FListBox, FListBox.SelectedIndex)
+    else
+      ListCancel(FListBox);
+
+    Exit;
+  end;
+
+  { a read-only combo takes no key that changes the value or opens the list to pick one }
+  if ReadOnly and (not ListOpen) and ((Key in [VK_UP, VK_DOWN, VK_F4]) or ((Key = VK_SPACE) and (FStyle = cbsDropDownList))) then
+  begin
+    Key := 0;
+
+    Exit;
+  end;
+
   { the list open: the keys move its chosen line and Enter picks it (Windows' combo: the value changes on Enter,
     not on each line passed - the list's own keys pick at once), Esc closes it }
   if ListOpen and not (ssAlt in Shift) then
@@ -1059,10 +1079,23 @@ begin
     end;
 
   { Alt+Down / F4 — 어느 스타일에서나 목록을 연다(윈도우 콤보의 관용). }
-  if ((Key = VK_DOWN) and (ssAlt in Shift)) or (Key = VK_F4) then
+  if ((Key in [VK_DOWN, VK_UP]) and (ssAlt in Shift)) or (Key = VK_F4) then
   begin
     Key := 0;
     ShowDropdown;
+
+    Exit;
+  end;
+
+  { 편집 가능한 스타일도 위/아래로 항목을 옮긴다(윈도우 콤보와 같다) — 좌우·Home/End 는 칸의 캐럿 몫이다. }
+  if (FStyle <> cbsDropDownList) and (not (ssAlt in Shift)) and (Key in [VK_UP, VK_DOWN]) then
+  begin
+    if Key = VK_DOWN then
+      StepItem(1)
+    else
+      StepItem(-1);
+
+    Key := 0;
 
     Exit;
   end;

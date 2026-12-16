@@ -143,6 +143,8 @@ type
     procedure DoExit; override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure KeyUp(var AKey: Word; AShift: TShiftState); override;
+    /// <summary>Enter 로도 눌리는가 — 단추는 True(기본 단추 동작), 체크박스·라디오는 Space 만이라 False.</summary>
+    function  PressesOnEnter: Boolean; virtual;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure WMGetDlgCode(var AMsg: TWMGetDlgCode); message WM_GETDLGCODE;
@@ -4145,7 +4147,7 @@ procedure TButtonControl.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
-  if (AKey = VK_SPACE) or (AKey = VK_RETURN) then
+  if (AKey = VK_SPACE) or ((AKey = VK_RETURN) and PressesOnEnter) then
   begin
     if Enabled then
     begin
@@ -4155,9 +4157,14 @@ begin
   end;
 end;
 
+function TButtonControl.PressesOnEnter: Boolean;
+begin
+  Result := True;
+end;
+
 procedure TButtonControl.KeyUp(var AKey: Word; AShift: TShiftState);
 begin
-  if FPressed and ((AKey = VK_SPACE) or (AKey = VK_RETURN)) then
+  if FPressed and ((AKey = VK_SPACE) or ((AKey = VK_RETURN) and PressesOnEnter)) then
   begin
     FPressed := False;
     ChangeVisualState(ButtonState);

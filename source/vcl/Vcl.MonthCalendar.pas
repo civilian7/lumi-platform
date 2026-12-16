@@ -366,6 +366,8 @@ type
     ///   키보드 입력을 처리합니다. 뷰별 날짜 탐색 및 드릴업/다운을 지원합니다.
     /// </summary>
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    { 휠: 월 보기에서 보이는 달을 넘긴다(윈도우 달력과 같다) }
+    function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
     procedure DoExit; override;
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
   public
@@ -2515,18 +2517,42 @@ begin
           end;
           Key := 0;
         end;
-        VK_PRIOR:
+        VK_PRIOR, VK_NEXT:
         begin
-          // PgUp: 이전 달로 페이지 이동
-          FPageDate := IncMonth(FPageDate, -1);
-          Invalidate;
+          // PgUp/PgDn: 선택한 날을 한 달(Ctrl 이면 한 해) 앞뒤로 — 윈도우 달력과 같다
+          var LStep := 1;
+          if Key = VK_PRIOR then
+          begin
+            LStep := -1;
+          end;
+
+          var LNew := IncMonth(FDate, LStep);
+          if ssCtrl in Shift then
+          begin
+            LNew := IncYear(FDate, LStep);
+          end;
+
+          if IsInRange(LNew) then
+          begin
+            SetDate(LNew);
+            NavSelect(Shift);
+          end;
           Key := 0;
         end;
-        VK_NEXT:
+        VK_HOME, VK_END:
         begin
-          // PgDn: 다음 달로 페이지 이동
-          FPageDate := IncMonth(FPageDate, 1);
-          Invalidate;
+          // Home/End: 그 달의 첫날/마지막 날
+          var LNew := StartOfTheMonth(FDate);
+          if Key = VK_END then
+          begin
+            LNew := Trunc(EndOfTheMonth(FDate));
+          end;
+
+          if IsInRange(LNew) then
+          begin
+            SetDate(LNew);
+            NavSelect(Shift);
+          end;
           Key := 0;
         end;
         VK_RETURN:
@@ -2623,6 +2649,27 @@ begin
       end;
     end;
   end;
+end;
+
+function TMonthCalendar.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+begin
+  if FView <> cvMonth then
+  begin
+    Exit(inherited DoMouseWheel(AShift, AWheelDelta, AMousePos));
+  end;
+
+  { 위로 굴리면(양수) 이전 달 }
+  if AWheelDelta > 0 then
+  begin
+    FPageDate := IncMonth(FPageDate, -1);
+  end
+  else
+  begin
+    FPageDate := IncMonth(FPageDate, 1);
+  end;
+
+  Invalidate;
+  Result := True;
 end;
 
 procedure TMonthCalendar.DoExit;

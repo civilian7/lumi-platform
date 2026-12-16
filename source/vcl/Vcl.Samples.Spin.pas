@@ -471,6 +471,15 @@ end;
 
 function TSpinEdit.ProcessChar(var AChar: Char; APos: Integer): Boolean;
 begin
+  { 선택이 있으면 입력이 그 선택을 대체한다 — 부호·소수점 검사는 선택을 뺀 글을 기준으로 한다(윈도우 에디트 동작) }
+  var LText := Text;
+  var LPos := APos;
+  if SelLength > 0 then
+  begin
+    LPos := SelStart + (APos - FCaret);
+    LText := Copy(LText, 1, SelStart) + Copy(LText, SelStart + SelLength + 1, MaxInt);
+  end;
+
   { 숫자 }
   if CharInSet(AChar, ['0'..'9']) then
   begin
@@ -479,14 +488,14 @@ begin
   end;
 
   { 소수점 — DecimalPlaces > 0 이고 텍스트에 아직 소수점 없을 때 }
-  if (AChar = '.') and (FDecimalPlaces > 0) and (Pos('.', Text) = 0) then
+  if (AChar = '.') and (FDecimalPlaces > 0) and (Pos('.', LText) = 0) then
   begin
     Result := True;
     Exit;
   end;
 
   { 부호 — Min < 0 이고 캐럿이 맨 앞(APos = 0)이며 부호가 아직 없을 때 }
-  if (AChar = '-') and (FMin < 0) and (APos = 0) and (Pos('-', Text) = 0) then
+  if (AChar = '-') and (FMin < 0) and (LPos = 0) and (Pos('-', LText) = 0) then
   begin
     Result := True;
     Exit;
@@ -566,9 +575,8 @@ var
   LVal: Double;
   LFS: TFormatSettings;
 begin
-  { 스핀 전용 키는 inherited 전에 처리한다.
-    베이스 TCustomEdit.KeyDown 이 VK_HOME/VK_END 를 Key:=0 으로 소비하므로
-    inherited 를 먼저 호출하면 Min/Max 점프가 죽는다. }
+  { 스핀 전용 키(위/아래·PageUp/PageDown)는 inherited 전에 처리한다. Home/End 는 윈도우 스핀처럼
+    캐럿 이동이라 베이스에 맡긴다. }
   // 읽기 전용이면 값을 바꾸는 키를 받지 않는다(휠·보조기술 경로와 같은 규칙).
   if ReadOnly and (Key in [VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT]) then
   begin
@@ -576,7 +584,7 @@ begin
     Exit;
   end;
 
-  if (Key in [VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT]) or ((Key in [VK_HOME, VK_END]) and not ReadOnly) then
+  if Key in [VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT] then
   begin
     { 편집 중 텍스트를 현재 값으로 반영 }
     LFS := FormatSettings;
@@ -595,10 +603,6 @@ begin
         Value := FValue + FPageIncrement;
       VK_NEXT:
         Value := FValue - FPageIncrement;
-      VK_HOME:
-        Value := FMin;
-      VK_END:
-        Value := FMax;
     end;
 
     Key := 0;

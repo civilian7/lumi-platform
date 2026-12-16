@@ -292,6 +292,8 @@ type
     FAnchorIndex: Integer;   { Shift 범위 선택의 기준점 }
     FMultiSelect: Boolean;
     FSelectedIndex: Integer;
+    FTypeAhead: string;         { 글자를 쳐서 찾는 중인 접두어 }
+    FTypeAheadTick: Cardinal;   { 마지막 글자를 친 시각(ms) }
     FShowCheckBoxes: Boolean;
     FHeaderSort: Boolean;
     FMultiSort: Boolean;
@@ -424,6 +426,7 @@ type
     procedure DblClick; override;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
+    procedure KeyPress(var AKey: Char); override;
 
     /// <summary>
     ///   행 번호 칸의 폭. <see cref="ShowRowNumbers"/> 가 꺼져 있으면 <c>0</c>.
@@ -1857,6 +1860,57 @@ begin
   Invalidate;
 end;
 
+procedure TCustomListView.KeyPress(var AKey: Char);
+const
+  TYPEAHEAD_RESET_MS = 1000;
+begin
+  inherited;
+
+  if (AKey < ' ') or (FItems.Count = 0) then
+  begin
+    Exit;
+  end;
+
+  var LNow := Winapi.Windows.GetTickCount;
+  if (FTypeAhead <> '') and (LNow - FTypeAheadTick > TYPEAHEAD_RESET_MS) then
+  begin
+    FTypeAhead := '';
+  end;
+
+  FTypeAheadTick := LNow;
+
+  { 같은 글자를 거듭 치면 그 글자로 시작하는 항목을 차례로 돈다(탐색기와 같다) }
+  var LPrefix := FTypeAhead + AKey;
+  var LStart := FSelectedIndex + 1;
+  if (Length(FTypeAhead) = 1) and SameText(FTypeAhead, string(AKey)) then
+  begin
+    LPrefix := string(AKey);
+  end
+  else
+  if FTypeAhead <> '' then
+  begin
+    LStart := Max(FSelectedIndex, 0);
+  end;
+
+  for var I := 0 to FItems.Count - 1 do
+  begin
+    var LIdx := (LStart + I) mod FItems.Count;
+    if SameText(Copy(FItems[LIdx].Caption, 1, Length(LPrefix)), LPrefix) then
+    begin
+      FTypeAhead := LPrefix;
+      SetSelectedIndex(LIdx);
+      AKey := #0;
+
+      Exit;
+    end;
+  end;
+
+  if Length(LPrefix) > 1 then
+  begin
+    FTypeAhead := '';
+  end;
+end;
+
 procedure TCustomListView.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
@@ -1868,6 +1922,18 @@ begin
 
   if FItems.Count = 0 then
   begin
+    Exit;
+  end;
+
+  { Enter: 고른 항목을 연다 — 더블클릭과 같은 활성화(OnItemDblClick). Windows 목록 보기와 같다. }
+  if (AKey = VK_RETURN) and (FSelectedIndex >= 0) and (FSelectedIndex < FItems.Count) then
+  begin
+    if Assigned(FOnItemDblClick) then
+    begin
+      FOnItemDblClick(Self, FSelectedIndex);
+    end;
+    AKey := 0;
+
     Exit;
   end;
 

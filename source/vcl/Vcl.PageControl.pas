@@ -6824,6 +6824,25 @@ begin
     Exit;
   end;
 
+  { Home/End: 첫/마지막으로 고를 수 있는 탭 }
+  if (AKey = VK_HOME) or (AKey = VK_END) then
+  begin
+    var LEdge := NextSelectableTab(0, -1);
+    if AKey = VK_HOME then
+    begin
+      LEdge := NextSelectableTab(FTabs.Count - 1, 1);
+    end;
+
+    if LEdge >= 0 then
+    begin
+      SetActiveTabIndex(LEdge);
+    end;
+
+    AKey := 0;
+
+    Exit;
+  end;
+
   var LDelta: Integer;
   if AKey = VK_LEFT then
   begin

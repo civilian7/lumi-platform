@@ -342,6 +342,8 @@ type
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure DblClick; override;
     function ImeMessage(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; out AResult: LRESULT): Boolean; override;
+    /// <summary>방향키·Home·End 가 선택을 옮긴다 — 스크롤 컨트롤이 먼저 스크롤로 삼키지 않게 한다.</summary>
+    function  ArrowKeysMoveSelection: Boolean; override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure KeyPress(var AKey: Char); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -2163,6 +2165,11 @@ begin
     FEdit.SelStart := Length(FEdit.Text);
     AKey := #0;
   end;
+end;
+
+function TCustomObjectInspector.ArrowKeysMoveSelection: Boolean;
+begin
+  Result := True;
 end;
 
 procedure TCustomObjectInspector.KeyDown(var AKey: Word; AShift: TShiftState);

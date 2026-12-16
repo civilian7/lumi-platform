@@ -391,6 +391,9 @@ type
     FScratchItem: TListItem;   // 가상 모드에서 이벤트가 채우는 재사용 객체
     FOnGetItem: TListBoxGetItemEvent;
     FSelectedIndex: Integer;
+    FSelAnchor: Integer;        // 여럿 고르기에서 Shift 범위의 시작 행(-1 이면 아직 없음)
+    FTypeAhead: string;         // 글자를 쳐서 찾는 중인 접두어
+    FTypeAheadTick: Cardinal;   // 마지막 글자를 친 시각(ms)
     FOnDblClickItem: TListBoxItemEvent;
     FConfirmDelete: Boolean;
     FConfirmDeleteText: string;
@@ -535,6 +538,11 @@ type
     ///   조용히 바뀌면 그것을 보고 버튼을 켜고 끄는 쪽(예: 듀얼 목록)이 영영 갱신되지 않는다.
     /// </remarks>
     procedure SelectByKey(AIndex: Integer);
+    { 여럿 고르기: 보통 = 그 행만, Ctrl = 그 행만 뒤집기, Shift = 기준 행부터 그 행까지(윈도우 확장 선택) }
+    procedure PickMulti(AIndex: Integer; AShift: TShiftState);
+    { 글쇠로 옮길 때의 고르기 — 여럿 고르기에서 Ctrl 만 누르면 선택은 두고 커서만 옮긴다 }
+    procedure PickByKey(AIndex: Integer; AShift: TShiftState);
+    function  IsPickable(AIndex: Integer): Boolean;
 
     /// <summary>
     ///   스크롤 뷰포트 — 머리글 아래, 바닥글 위까지. 베이스가 이 사각형으로 스크롤바를
@@ -560,6 +568,7 @@ type
 
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
+    procedure KeyPress(var AKey: Char); override;
     procedure DblClick; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -1400,6 +1409,7 @@ begin
   FSeparatorColor := clNone;
   FHoverIndex := -1;
   FSelectedIndex := -1;
+  FSelAnchor := -1;
   FAllowDragReorder := False;
   FConfirmDelete := False;
   FShowDeleteButton := False;
@@ -2770,6 +2780,28 @@ begin
     Exit;
   end;
 
+  { 여럿 고르기: Ctrl+A 전체, Space 는 그 행을 고르고 Ctrl+Space 는 뒤집는다 }
+  if FMultiSelect and not FShowCheckBoxes then
+  begin
+    if (AKey = Ord('A')) and (ssCtrl in AShift) then
+    begin
+      SelectAll;
+      AKey := 0;
+
+      Exit;
+    end;
+
+    if (AKey = VK_SPACE) and IsPickable(FSelectedIndex) then
+    begin
+      PickMulti(FSelectedIndex, AShift * [ssCtrl]);
+      Invalidate;
+      DoSelect(FSelectedIndex);
+      AKey := 0;
+
+      Exit;
+    end;
+  end;
+
   case AKey of
     VK_UP:
       begin
@@ -2781,7 +2813,7 @@ begin
 
         if LIdx >= 0 then
         begin
-          SelectByKey(LIdx);
+          PickByKey(LIdx, AShift);
         end;
       end;
     VK_DOWN:
@@ -2794,7 +2826,7 @@ begin
 
         if LIdx < ItemCount then
         begin
-          SelectByKey(LIdx);
+          PickByKey(LIdx, AShift);
         end;
       end;
     VK_RETURN:
@@ -2817,7 +2849,7 @@ begin
 
         if LIdx < ItemCount then
         begin
-          SelectByKey(LIdx);
+          PickByKey(LIdx, AShift);
         end;
       end;
     VK_END:
@@ -2831,7 +2863,36 @@ begin
 
         if LIdx >= 0 then
         begin
-          SelectByKey(LIdx);
+          PickByKey(LIdx, AShift);
+        end;
+      end;
+    VK_PRIOR, VK_NEXT:
+      if ItemCount > 0 then
+      begin
+        { 한 쪽(보이는 항목 수)만큼 옮긴다. 도착한 곳이 구분선·머리글·비활성이면 같은 방향으로 가까운 선택 가능 항목까지. }
+        var LRowHeight := ItemHeightAt(System.Math.Max(FSelectedIndex, 0));
+        var LPage := 1;
+        if LRowHeight > 0 then
+        begin
+          LPage := System.Math.Max(1, ScrollViewportRect.Height div LRowHeight - 1);
+        end;
+
+        var LDirection := 1;
+        if AKey = VK_PRIOR then
+        begin
+          LDirection := -1;
+        end;
+
+        var LIdx := System.Math.EnsureRange(FSelectedIndex + LDirection * LPage, 0, ItemCount - 1);
+        while (LIdx >= 0) and (LIdx < ItemCount) and
+              (ItemAt(LIdx).IsSeparator or ItemAt(LIdx).IsGroupHeader or not ItemAt(LIdx).Enabled) do
+        begin
+          Inc(LIdx, -LDirection);   // 끝 쪽으로 밀렸으면 안쪽으로 되돌아온다
+        end;
+
+        if (LIdx >= 0) and (LIdx < ItemCount) then
+        begin
+          PickByKey(LIdx, AShift);
         end;
       end;
     VK_ESCAPE:
@@ -2990,6 +3051,11 @@ begin
   if (LIndex >= 0) and (LIndex < ItemCount) and not ItemAt(LIndex).IsSeparator and not ItemAt(LIndex).IsGroupHeader
      and ItemAt(LIndex).Enabled then
   begin
+    if FMultiSelect then
+    begin
+      PickMulti(LIndex, AShift);
+    end;
+
     FSelectedIndex := LIndex;
 
     { 드래그 재배치 준비 — 실제 드래그는 MouseMove 에서 임계값을 넘겨야 시작된다.
@@ -3762,6 +3828,134 @@ begin
   end;
 
   Result := Rect(0, LTop, ClientWidth, LTop + ItemHeightAt(AIndex));
+end;
+
+function TCustomListBox.IsPickable(AIndex: Integer): Boolean;
+begin
+  Result := (AIndex >= 0) and (AIndex < ItemCount) and not ItemAt(AIndex).IsSeparator and
+    not ItemAt(AIndex).IsGroupHeader and ItemAt(AIndex).Enabled;
+end;
+
+procedure TCustomListBox.PickMulti(AIndex: Integer; AShift: TShiftState);
+begin
+  if not IsPickable(AIndex) then
+  begin
+    Exit;
+  end;
+
+  if (ssShift in AShift) then
+  begin
+    var LAnchor := FSelAnchor;
+    if (LAnchor < 0) or (LAnchor >= ItemCount) then
+    begin
+      LAnchor := FSelectedIndex;
+    end;
+
+    if LAnchor < 0 then
+    begin
+      LAnchor := AIndex;
+    end;
+
+    FSelAnchor := LAnchor;
+    if not (ssCtrl in AShift) then
+    begin
+      for var I := 0 to ItemCount - 1 do
+      begin
+        SetItemSelected(I, False);
+      end;
+    end;
+
+    for var I := System.Math.Min(LAnchor, AIndex) to System.Math.Max(LAnchor, AIndex) do
+    begin
+      if IsPickable(I) then
+      begin
+        SetItemSelected(I, True);
+      end;
+    end;
+  end
+  else
+  if ssCtrl in AShift then
+  begin
+    SetItemSelected(AIndex, not GetSelected(AIndex));
+    FSelAnchor := AIndex;
+  end
+  else
+  begin
+    for var I := 0 to ItemCount - 1 do
+    begin
+      SetItemSelected(I, False);
+    end;
+
+    SetItemSelected(AIndex, True);
+    FSelAnchor := AIndex;
+  end;
+end;
+
+procedure TCustomListBox.PickByKey(AIndex: Integer; AShift: TShiftState);
+begin
+  if FMultiSelect and not ((ssCtrl in AShift) and not (ssShift in AShift)) then
+  begin
+    PickMulti(AIndex, AShift);
+  end;
+
+  SelectByKey(AIndex);
+end;
+
+procedure TCustomListBox.KeyPress(var AKey: Char);
+const
+  TYPEAHEAD_RESET_MS = 1000;
+begin
+  inherited;
+
+  if (AKey < ' ') or (ItemCount = 0) then
+  begin
+    Exit;
+  end;
+
+  var LNow := Winapi.Windows.GetTickCount;
+  if (FTypeAhead <> '') and (LNow - FTypeAheadTick > TYPEAHEAD_RESET_MS) then
+  begin
+    FTypeAhead := '';
+  end;
+
+  FTypeAheadTick := LNow;
+
+  { 같은 글자를 거듭 치면 그 글자로 시작하는 항목을 차례로 돈다(윈도우 목록과 같다) }
+  var LPrefix := FTypeAhead + AKey;
+  var LStart := FSelectedIndex + 1;
+  if (Length(FTypeAhead) = 1) and SameText(FTypeAhead, string(AKey)) then
+  begin
+    LPrefix := string(AKey);
+  end
+  else
+  if FTypeAhead <> '' then
+  begin
+    { 접두어를 늘려 가는 중이면 지금 고른 행부터 본다 }
+    LStart := System.Math.Max(FSelectedIndex, 0);
+  end;
+
+  var LFound := -1;
+  for var I := 0 to ItemCount - 1 do
+  begin
+    var LIdx := (LStart + I) mod ItemCount;
+    if IsPickable(LIdx) and SameText(Copy(ItemAt(LIdx).Caption, 1, Length(LPrefix)), LPrefix) then
+    begin
+      LFound := LIdx;
+      Break;
+    end;
+  end;
+
+  if LFound >= 0 then
+  begin
+    FTypeAhead := LPrefix;
+    PickByKey(LFound, []);
+    AKey := #0;
+  end
+  else
+  if Length(LPrefix) > 1 then
+  begin
+    FTypeAhead := '';
+  end;
 end;
 
 procedure TCustomListBox.SelectByKey(AIndex: Integer);

@@ -277,6 +277,8 @@ type
   TSlider = class(TCustomControl, IAccessibleControl)
   private
     FDragging: Boolean;
+    /// <summary>끌기를 시작할 때의 값 — Esc 가 끌기를 취소하면 여기로 돌아간다.</summary>
+    FDragStartPosition: Integer;
     /// <summary>끄는 동안 뜨는 값 말풍선(<c>svpDrag</c>). 처음 쓸 때 만든다.</summary>
     FDragTip: TBalloonTip;
     /// <summary>커서가 손잡이 위에 있는지. 끌고 있지 않을 때만 갱신한다.</summary>
@@ -414,6 +416,8 @@ type
     /// </remarks>
     function  WantKeyDlgCode: Word; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    { 휠: 포커스를 가진 채로 굴릴 때만 값을 바꾼다 — 커서만 얹은 것으로는 바뀌지 않는다 }
+    function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -725,6 +729,9 @@ type
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
   protected
     function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
+    /// <summary>방향키·PageUp/PageDown·Home/End 를 이 컨트롤이 받는다(윈도우 스크롤바와 같다).</summary>
+    function  WantKeyDlgCode: Word; override;
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -2644,6 +2651,7 @@ begin
   end;
 
   FDragging := True;
+  FDragStartPosition := FPosition;
   UpdateVisualState;
   Position := PosFromPoint(AX, AY);
   UpdateDragTip;
@@ -2821,6 +2829,20 @@ var
   LStep: Integer;
 begin
   inherited;
+
+  { Esc: 끌고 있던 것을 취소하고 끌기 전 값으로 돌아간다(윈도우 슬라이더·스크롤바와 같다) }
+  if (Key = VK_ESCAPE) and FDragging then
+  begin
+    FDragging := False;
+    Position := FDragStartPosition;
+    UpdateVisualState;
+    UpdateDragTip;
+    Invalidate;
+    Key := 0;
+
+    Exit;
+  end;
+
   LStep := System.Math.Max(1, (FMax - FMin) div 20);
 
   case Key of
@@ -2839,6 +2861,26 @@ begin
     VK_NEXT:
       Position := FPosition - LStep * 5;
   end;
+end;
+
+function TSlider.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+begin
+  if (not Focused) or (not Enabled) then
+  begin
+    Exit(inherited DoMouseWheel(AShift, AWheelDelta, AMousePos));
+  end;
+
+  var LStep := System.Math.Max(1, (FMax - FMin) div 20);
+  if AWheelDelta > 0 then
+  begin
+    Position := FPosition + LStep;
+  end
+  else
+  begin
+    Position := FPosition - LStep;
+  end;
+
+  Result := True;
 end;
 
 procedure TSlider.ThemeChanged;
@@ -3501,6 +3543,62 @@ begin
   begin
     Position := FPosition + FPageSize;
   end;
+end;
+
+function TScrollBar.WantKeyDlgCode: Word;
+begin
+  Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
+end;
+
+procedure TScrollBar.KeyDown(var Key: Word; Shift: TShiftState);
+begin
+  inherited;
+
+  var LSmall := System.Math.Max(1, FSmallChange);
+  var LPage := FLargeChange;
+  if LPage <= 0 then
+  begin
+    LPage := System.Math.Max(1, FPageSize);
+  end;
+
+  var LNew := FPosition;
+  case Key of
+    VK_UP, VK_LEFT:
+      begin
+        FCause := sccArrow;
+        LNew := FPosition - LSmall;
+      end;
+    VK_DOWN, VK_RIGHT:
+      begin
+        FCause := sccArrow;
+        LNew := FPosition + LSmall;
+      end;
+    VK_PRIOR:
+      begin
+        FCause := sccTrackPage;
+        LNew := FPosition - LPage;
+      end;
+    VK_NEXT:
+      begin
+        FCause := sccTrackPage;
+        LNew := FPosition + LPage;
+      end;
+    VK_HOME:
+      begin
+        FCause := sccProgram;
+        LNew := FMin;
+      end;
+    VK_END:
+      begin
+        FCause := sccProgram;
+        LNew := FMax;
+      end;
+  else
+    Exit;
+  end;
+
+  Position := LNew;
+  Key := 0;
 end;
 
 procedure TScrollBar.ThemeChanged;

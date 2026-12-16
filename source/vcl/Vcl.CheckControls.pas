@@ -77,8 +77,9 @@ type
     ///   체크 상태만 액션 링크가 모르므로 여기서 옮긴다.
     /// </remarks>
     procedure ActionChange(Sender: TObject; CheckDefaults: Boolean); override;
-    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
-    procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    /// <summary>Windows 처럼 마우스를 <b>안에서 떼는</b> 때와 Space 의 KeyUp 에서 토글한다(끌어서 벗어나면 취소). Enter 는 토글하지 않는다.</summary>
+    procedure DoClick; override;
+    function  PressesOnEnter: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
   public
@@ -218,9 +219,13 @@ type
     /// <param name="CheckDefaults">True 면 이미 값이 설정된 프로퍼티는 건드리지 않습니다.</param>
     /// <remarks>캡션·활성·힌트·표시는 <c>TControl.ActionChange</c> 가 이미 처리한다.</remarks>
     procedure ActionChange(Sender: TObject; CheckDefaults: Boolean); override;
-    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
-    procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    /// <summary>Windows 처럼 마우스를 <b>안에서 떼는</b> 때와 Space 의 KeyUp 에서 토글한다(끌어서 벗어나면 취소). Enter 는 토글하지 않는다.</summary>
+    procedure DoClick; override;
+    function  PressesOnEnter: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
+    /// <summary>방향키로 같은 그룹의 이웃 라디오로 옮기며 <b>곧바로 선택</b>한다(끝에서 순환, 비활성·숨김은 건너뜀) — Windows 라디오 그룹과 같다.</summary>
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    function  WantKeyDlgCode: Word; override;
     procedure ThemeChanged; override;
   public
     /// <summary>글자 기준선(위에서 px) — 플랫폼 디자이너가 글자 줄을 맞출 때 쓴다. 캡션은 세로 가운데 한 줄이다.</summary>
@@ -917,27 +922,15 @@ begin
   Result := AError = '';
 end;
 
-procedure TCustomCheckBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomCheckBox.DoClick;
 begin
-  inherited;
-
-  if AButton = mbLeft then
-  begin
-    { 포커스 이동은 베이스(TButtonControl→Vcl.Controls.MouseDown)가 처리 }
-    ToggleState;
-    SCDispatchClick(Self, FOnClick);
-  end;
+  ToggleState;
+  SCDispatchClick(Self, FOnClick);
 end;
 
-procedure TCustomCheckBox.KeyDown(var Key: Word; Shift: TShiftState);
+function TCustomCheckBox.PressesOnEnter: Boolean;
 begin
-  inherited;
-
-  if Key in [VK_SPACE, VK_RETURN] then
-  begin
-    ToggleState;
-    SCDispatchClick(Self, FOnClick);
-  end;
+  Result := False;
 end;
 
 function TCustomCheckBox.UIARole: TUIARole;
@@ -1322,31 +1315,69 @@ begin
   end;
 end;
 
-procedure TRadioButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TRadioButton.DoClick;
 begin
-  inherited;
-  if AButton = mbLeft then
+  if not FChecked then
   begin
-    { 포커스 이동은 베이스(TButtonControl→Vcl.Controls.MouseDown)가 처리 }
-    if not FChecked then
-    begin
-      Checked := True;
-      SCDispatchClick(Self, FOnClick);
-    end;
+    Checked := True;
+    SCDispatchClick(Self, FOnClick);
   end;
+end;
+
+function TRadioButton.PressesOnEnter: Boolean;
+begin
+  Result := False;
+end;
+
+function TRadioButton.WantKeyDlgCode: Word;
+begin
+  Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
 procedure TRadioButton.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
-  if Key in [VK_SPACE, VK_RETURN] then
+  if (not (Key in [VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN])) or (Parent = nil) then
   begin
-    if not FChecked then
+    Exit;
+  end;
+
+  var LStep := 1;
+  if Key in [VK_LEFT, VK_UP] then
+  begin
+    LStep := -1;
+  end;
+
+  { 같은 부모·같은 그룹의 라디오를 자식 순서대로 모은다. }
+  var LGroup := TList<TRadioButton>.Create;
+  try
+    for var I := 0 to Parent.ControlCount - 1 do
     begin
-      Checked := True;
-      SCDispatchClick(Self, FOnClick);
+      if (Parent.Controls[I] is TRadioButton) and (TRadioButton(Parent.Controls[I]).GroupIndex = FGroupIndex) then
+      begin
+        LGroup.Add(TRadioButton(Parent.Controls[I]));
+      end;
     end;
+
+    var LAt := LGroup.IndexOf(Self);
+    for var I := 1 to LGroup.Count - 1 do
+    begin
+      var LNext := LGroup[(LAt + LStep * I + LGroup.Count * I) mod LGroup.Count];
+      if LNext.Enabled and LNext.Visible then
+      begin
+        if LNext.CanFocus then
+        begin
+          LNext.SetFocus;
+        end;
+        LNext.DoClick;
+        Key := 0;
+
+        Break;
+      end;
+    end;
+  finally
+    LGroup.Free;
   end;
 end;
 

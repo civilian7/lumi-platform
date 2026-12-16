@@ -532,7 +532,7 @@ implementation
 
 uses
   Win32.UI.Shell, Win32.Security, Win32.System.DataExchange, Win32.Graphics.Dwm, Win32.System.Console, Win32.Storage.FileSystem, Vcl.CommandLine,
-  Win32.UI.HiDpi, Win32.UI.Input, Win32.UI.Input.KeyboardAndMouse, Win32.UI.Accessibility, Win32.System.Com, Win32.System.Threading, Win32.Graphics.Gdi, Win32.Storage.Xps, Win32.System.LibraryLoader, Win32.System.Registry, Win32.Macros, Vcl.FormFile,
+  Win32.UI.HiDpi, Win32.UI.Input, Win32.UI.Input.KeyboardAndMouse, Win32.UI.Accessibility, Win32.System.Com, Win32.System.Threading, Win32.Graphics.Gdi, Win32.Storage.Xps, Win32.System.LibraryLoader, Win32.System.Registry, Win32.Macros, Vcl.FormFile, Vcl.ActionList,
   Vcl.Automation,  { linked with every form: answers UI Automation clients }
   Win32.UI.Controls, Win32.System.Diagnostics.Debug, Vcl.Clipbrd, System.ExceptionReport;
 
@@ -2937,6 +2937,18 @@ begin
   for var Events in ApplicationEventsSnapshot do
     if not Result and Assigned(Events.FOnShortCut) then
       Events.FOnShortCut(Key, Shift, Result);
+  { then the actions of the active form: the key that is the shortcut of one of them runs it }
+  if not Result then
+  begin
+    var Code: Integer := Key;
+    if ssShift in Shift then
+      Code := Code or scShift;
+    if ssCtrl in Shift then
+      Code := Code or scCtrl;
+    if ssAlt in Shift then
+      Code := Code or scAlt;
+    Result := ActionShortCut(FormOfWindow(GetActiveWindow), TShortCut(Code));
+  end;
 end;
 
 { ---- TApplicationEvents ---- }

@@ -247,6 +247,8 @@ type
     function  SelHi: Integer;
     function  HasSel: Boolean;
     procedure DeleteSelection;
+    /// <summary>선택이 없으면 캐럿에서 앞(뒤) 낱말 시작까지를 지웁니다. 선택이 있으면 선택을 지웁니다(Ctrl+Backspace/Delete).</summary>
+    procedure DeleteWord(AForward: Boolean);
     procedure InsertStr(const AStr: string);
     procedure PushUndo(ALenInserted: Integer);
     { 사용자 동작(지우기 단추, 떠날 때 공백 다듬기)으로 글 전체를 바꾼다 — 실행 취소에 남기고, 수정 표시를 켜고,
@@ -1755,6 +1757,42 @@ begin
   AMsg.Result := 1;
 end;
 
+procedure TCustomEdit.DeleteWord(AForward: Boolean);
+begin
+  if IsReadOnly then
+  begin
+    Exit;
+  end;
+
+  CommitVisibleComposition;
+  if not HasSel then
+  begin
+    // 암호 상자는 낱말 경계를 드러내지 않는다 — 한 글자씩(Windows 도 그렇다)
+    var LTarget: Integer;
+    if FPasswordChar <> #0 then
+    begin
+      LTarget := if AForward then NextCaretPos(FCaret) else PrevCaretPos(FCaret);
+    end
+    else
+    begin
+      LTarget := if AForward then SCNextWordPos(FText, FCaret) else SCPrevWordPos(FText, FCaret);
+    end;
+
+    if LTarget = FCaret then
+    begin
+      Exit;
+    end;
+
+    MoveCaret(LTarget, True);
+  end;
+
+  PushUndo(0);
+  DeleteSelection;
+  EnsureCaretVisible;
+  DoChange;
+  Invalidate;
+end;
+
 procedure TCustomEdit.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited KeyDown(Key, Shift);   // OnKeyDown 발생(호스트가 Enter/Esc 등 처리)
@@ -1795,7 +1833,14 @@ begin
         end;
       Ord('Z'):
         begin
-          Undo;
+          if ssShift in Shift then
+          begin
+            Redo;   // Ctrl+Shift+Z
+          end
+          else
+          begin
+            Undo;
+          end;
           Key := 0;
           Exit;
         end;
@@ -1811,13 +1856,38 @@ begin
   case Key of
     VK_LEFT:
       begin
-        { 코드 유닛이 아니라 <b>글자 묶음</b> 단위로 옮긴다 — 이모지 한가운데에 서지 않는다. }
-        MoveCaret(PrevCaretPos(FCaret), LExtend);
+        { 코드 유닛이 아니라 <b>글자 묶음</b> 단위로 옮긴다 — 이모지 한가운데에 서지 않는다.
+          Ctrl 이면 낱말 단위(암호 상자는 낱말 경계를 드러내지 않으니 한 글자씩). }
+        if (ssCtrl in Shift) and (FPasswordChar = #0) then
+        begin
+          MoveCaret(SCPrevWordPos(FText, FCaret), LExtend);
+        end
+        else
+        if HasSel and (not LExtend) then
+        begin
+          MoveCaret(SelLo, False);   // 선택이 있으면 시작으로 접는다
+        end
+        else
+        begin
+          MoveCaret(PrevCaretPos(FCaret), LExtend);
+        end;
         Key := 0;
       end;
     VK_RIGHT:
       begin
-        MoveCaret(NextCaretPos(FCaret), LExtend);
+        if (ssCtrl in Shift) and (FPasswordChar = #0) then
+        begin
+          MoveCaret(SCNextWordPos(FText, FCaret), LExtend);
+        end
+        else
+        if HasSel and (not LExtend) then
+        begin
+          MoveCaret(SelHi, False);   // 선택이 있으면 끝으로 접는다
+        end
+        else
+        begin
+          MoveCaret(NextCaretPos(FCaret), LExtend);
+        end;
         Key := 0;
       end;
     VK_HOME:
@@ -1830,10 +1900,39 @@ begin
         MoveCaret(Length(FText), LExtend);
         Key := 0;
       end;
+    VK_INSERT:
+      begin
+        // 옛 클립보드 키: Ctrl+Insert 복사, Shift+Insert 붙여넣기
+        if (ssCtrl in Shift) and not (ssShift in Shift) then
+        begin
+          CopyToClipboard;
+          Key := 0;
+        end
+        else
+        if (ssShift in Shift) and not (ssCtrl in Shift) then
+        begin
+          PasteFromClipboard;
+          Key := 0;
+        end;
+      end;
     VK_DELETE:
       begin
         if IsReadOnly then
         begin
+          Exit;
+        end;
+
+        if (ssShift in Shift) and not (ssCtrl in Shift) then
+        begin
+          CutToClipboard;   // Shift+Delete
+          Key := 0;
+          Exit;
+        end;
+
+        if ssCtrl in Shift then
+        begin
+          DeleteWord(True);   // Ctrl+Delete: 다음 낱말 시작까지
+          Key := 0;
           Exit;
         end;
 
@@ -1910,8 +2009,15 @@ begin
     Exit;
   end;
 
-  // #127 은 Ctrl+Backspace 가 보내는 제어 문자다 — 글자로 넣지 않는다.
-  if (Key >= #32) and (Key <> #127) then
+  // #127 은 Ctrl+Backspace 가 보내는 제어 문자다 — 앞 낱말 시작까지 지운다.
+  if Key = #127 then
+  begin
+    DeleteWord(False);
+    Key := #0;
+    Exit;
+  end;
+
+  if Key >= #32 then
   begin
     InsertText(Key);
     Key := #0;

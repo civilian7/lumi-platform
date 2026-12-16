@@ -188,6 +188,8 @@ type
     /// <summary>마스크 모드에서 캐럿 이전 입력 슬롯을 채움문자로 되돌리고 캐럿을 그 슬롯으로
     ///   이동합니다. 이전 입력 슬롯이 없으면 무동작. 마스크 미설정 시 베이스 Backspace 동작.</summary>
     procedure MaskBackspace;
+    { 고른 글자의 입력 칸을 채움문자로 되돌리고 캐럿을 선택 앞에 둔다. 지운 칸이 없으면 False. }
+    function  BlankSelection: Boolean;
 
     /// <summary>각 입력 슬롯의 필수(0/L/A/C/#) 충족 여부를 검사하고, 미충족 시
     ///   베이스 ShowRequiredWarning 으로 경고 말풍선을 표시합니다.</summary>
@@ -1373,14 +1375,28 @@ begin
     Exit;
   end;
 
-  // 마스크 모드: ←/→ 는 리터럴 슬롯을 자동 스킵, Delete 는 채움문자 되돌리기
+  { Ctrl 과 함께 누른 키(낱말 단위 이동 등)는 조상에 맡긴다 }
+  if ssCtrl in Shift then
+  begin
+    inherited KeyDown(Key, Shift);
+    Exit;
+  end;
+
+  // 마스크 모드: ←/→ 는 리터럴 슬롯을 자동 스킵(Shift 는 선택 넓히기), Delete 는 채움문자 되돌리기
   case Key of
     VK_LEFT:
       begin
-        var LPrev := PrevInputSlot(SelStart - 1);
-        if LPrev >= 0 then
+        if HasSel and not (ssShift in Shift) then
         begin
-          SelStart := LPrev;
+          MoveCaret(SelLo, False)
+        end
+        else
+        begin
+          var LPrev := PrevInputSlot(FCaret - 1);
+          if LPrev >= 0 then
+          begin
+            MoveCaret(LPrev, ssShift in Shift);
+          end;
         end;
 
         Key := 0;
@@ -1388,10 +1404,17 @@ begin
       end;
     VK_RIGHT:
       begin
-        var LNext := NextInputSlot(SelStart + 1);
-        if LNext >= 0 then
+        if HasSel and not (ssShift in Shift) then
         begin
-          SelStart := LNext;
+          MoveCaret(SelHi, False)
+        end
+        else
+        begin
+          var LNext := NextInputSlot(FCaret + 1);
+          if LNext >= 0 then
+          begin
+            MoveCaret(LNext, ssShift in Shift);
+          end;
         end;
 
         Key := 0;
@@ -1399,7 +1422,17 @@ begin
       end;
     VK_DELETE:
       begin
-        if not ReadOnly then
+        if (ssShift in Shift) and HasSel then
+        begin
+          { Shift+Delete = 잘라내기 — 글을 줄이지 않고 칸만 비운다 }
+          CopyToClipboard;
+          if not ReadOnly then
+          begin
+            BlankSelection;
+          end;
+        end
+        else
+        if not ReadOnly and not BlankSelection then
         begin
           // 현재 캐럿 위치의 입력 슬롯을 채움문자로 되돌림(캐럿 유지, FText 길이 불변)
           var LSlot := NextInputSlot(SelStart);
@@ -1562,8 +1595,50 @@ begin
   inherited KeyPress(Key);
 end;
 
+function TCustomMaskEdit.BlankSelection: Boolean;
+begin
+  Result := False;
+  if not HasSel then
+  begin
+    Exit;
+  end;
+
+  var LFrom := SelLo;
+  var LTo := SelHi;
+  var LFull := Text;
+  var LAny := False;
+  for var I := LFrom to Min(LTo - 1, Min(High(FSlots), Length(LFull) - 1)) do
+  begin
+    if (FSlots[I].FKind <> mkLiteral) and (LFull[I + 1] <> FBlankChar) then
+    begin
+      LFull[I + 1] := FBlankChar;
+      LAny := True;
+    end;
+  end;
+
+  if LAny then
+  begin
+    PushUndo(1);
+    FText := LFull;
+  end;
+
+  MoveCaret(LFrom, False);
+  if LAny then
+  begin
+    DoChange;
+  end;
+
+  Invalidate;
+  Result := True;
+end;
+
 procedure TCustomMaskEdit.MaskBackspace;
 begin
+  if BlankSelection then
+  begin
+    Exit;
+  end;
+
   // 캐럿 이전 입력 슬롯을 찾아 채움문자로 되돌리고 캐럿을 그 슬롯으로 이동
   var LPrev := PrevInputSlot(SelStart - 1);
   var LFull := Text;

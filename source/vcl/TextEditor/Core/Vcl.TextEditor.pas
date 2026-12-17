@@ -15253,10 +15253,15 @@ begin
     Exit(True);
   end;
 
-  { 휠(수정자 없음) = 페이지 스크롤(soHalfPage 면 반 페이지) }
+  { 휠(수정자 없음) = 시스템 설정 줄 수만큼 스크롤 }
   // SC: 픽셀 스크롤 — 한 칸의 양은 원본과 같게(줄 수 × 줄 높이), 120 미만 값은 비례 px.
   //   누산기는 쓰지 않는다 — 고해상도 휠의 작은 값을 버리지 않으려는 것이다.
-  var LLinesToScroll := FLineNumbers.VisibleCount shr Ord(soHalfPage in FScroll.Options);
+  // 한 칸의 양은 윈도우 마우스 설정(보통 3줄)을 따른다. 설정이 '한 화면'(-1)이거나
+  //   화면 줄 수보다 크면 한 화면(soHalfPage 면 반 화면)까지만 간다.
+  var LPageLines := FLineNumbers.VisibleCount shr Ord(soHalfPage in FScroll.Options);
+  var LLinesToScroll := Mouse.WheelScrollLines;
+  if (LLinesToScroll <= 0) or (LLinesToScroll > LPageLines) then
+    LLinesToScroll := LPageLines;
   if LLinesToScroll < 1 then
   begin
     LLinesToScroll := 1;

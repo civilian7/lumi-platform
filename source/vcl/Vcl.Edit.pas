@@ -241,6 +241,7 @@ type
     function  NextCaretPos(APos: Integer): Integer;
     function  DisplayText: string;       // 조합 문자열을 캐럿 위치에 끼운 표시용
     function  DisplayCaret: Integer;     // 표시용 문자열에서의 캐럿 위치
+    function  EffectiveAlignment: TAlignment;
     function  TextLeft: Single;          // 텍스트 시작 X(스크롤 반영)
     function  PosAtX(X: Single): Integer;
     function  SelLo: Integer;
@@ -1134,8 +1135,20 @@ begin
 
   var LClearW := MulDiv(CClearBtnW, CurrentPPI, 96);
   { 주의: LeftMargin·RightMargin 은 .dfm 에 저장되는 96DPI 논리값이다 — VCL 이 올려 주지 않으므로 여기서 올린다. }
-  Result := Rect(LPad + MulDiv(FLeftMargin, CurrentPPI, 96), 0,
-    Width - LPad - MulDiv(FRightMargin, CurrentPPI, 96) - RightReservedWidth, Height);
+  var LPadLeft := LPad;
+  var LPadRight := LPad;
+  if FStandalone then
+  begin
+    { 스타일시트의 padding 좌우 — 위아래는 글이 세로 가운데에 놓이므로 쓰지 않는다 }
+    var LSheet := ResolvedStyle(ssNormal);
+    if LSheet.PadLeft >= 0 then
+      LPadLeft := MulDiv(LSheet.PadLeft, CurrentPPI, 96);
+    if LSheet.PadRight >= 0 then
+      LPadRight := MulDiv(LSheet.PadRight, CurrentPPI, 96);
+  end;
+
+  Result := Rect(LPadLeft + MulDiv(FLeftMargin, CurrentPPI, 96), 0,
+    Width - LPadRight - MulDiv(FRightMargin, CurrentPPI, 96) - RightReservedWidth, Height);
 
   { the search icon's room at the left: the text starts after it }
   if FSearchIcon then
@@ -1288,11 +1301,27 @@ begin
   Result := SCNextTextPos(FText, APos);
 end;
 
+function TCustomEdit.EffectiveAlignment: TAlignment;
+begin
+  { text-align: 속성(Alignment)을 정하지 않았을 때(기본 왼쪽)만 스타일시트가 이긴다 }
+  Result := FAlignment;
+  if FAlignment <> taLeftJustify then
+  begin
+    Exit;
+  end;
+
+  case ResolvedStyle(ssNormal).TextAlign of
+    1: Result := taCenter;
+    2: Result := taRightJustify;
+  end;
+end;
+
 function TCustomEdit.TextLeft: Single;
 begin
   var LCR := GetEditContentRect;
+  var LAlign := EffectiveAlignment;
   // 좌정렬: 기존 식 그대로(회귀 0)
-  if FAlignment = taLeftJustify then
+  if LAlign = taLeftJustify then
   begin
     Result := LCR.Left - FScrollX;
     Exit;
@@ -1308,7 +1337,7 @@ begin
     Exit;
   end;
 
-  if FAlignment = taRightJustify then
+  if LAlign = taRightJustify then
   begin
     Result := LCR.Right - LTotalW - FScrollX;
   end

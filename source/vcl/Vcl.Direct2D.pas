@@ -319,6 +319,8 @@ type
     FStyleSize: Single;
     FStyleBold: Integer;
     FStyleItalic: Integer;
+    FStyleFontDepth: Integer;
+    FStyleFontSaved: array[0..3] of record Family: string; Size: Single; Bold, Italic: Integer; end;
     { FontKey 캐시 — 글자 호출마다 IntToStr·결합으로 키를 새로 짓지 않도록 SetFont 가 실제로
       바뀔 때만 비운다(''). PPI 는 PPI 프로퍼티가 필드 직접 쓰기라 SetFont 를 거치지 않으므로
       FontKey 가 매번 FFontKeyPPI 와 대조한다. }
@@ -1017,6 +1019,12 @@ type
     ///   font-* 가 모든 컨트롤에 닿는다.
     /// </summary>
     procedure SetStyleFont(const AFamily: string; ASize: Single; ABold, AItalic: Integer);
+    /// <summary>
+    ///   스타일 글꼴을 한 부분(머리글·셀 등)만 바꾼다: 비어 있지 않은 값만 지금 값을 덮고, PopStyleFont 가
+    ///   되돌린다(네 겹까지). 바꾼 뒤 컨트롤은 SetFont 를 다시 불러야 새 글꼴이 걸린다.
+    /// </summary>
+    procedure PushStyleFont(const AFamily: string; ASize: Single; ABold, AItalic: Integer);
+    procedure PopStyleFont;
     /// <summary>현재 캔버스에 설정된 글꼴 이름을 반환한다.</summary>
     function  FontFamily: string; override;
     /// <summary>현재 캔버스에 설정된 글꼴 크기를 포인트 단위로 반환한다.</summary>
@@ -5824,6 +5832,43 @@ begin
   FStyleSize := ASize;
   FStyleBold := ABold;
   FStyleItalic := AItalic;
+  FStyleFontDepth := 0;
+end;
+
+procedure TD2DCanvas.PushStyleFont(const AFamily: string; ASize: Single; ABold, AItalic: Integer);
+begin
+  if FStyleFontDepth > High(FStyleFontSaved) then
+    Exit;
+  with FStyleFontSaved[FStyleFontDepth] do
+  begin
+    Family := FStyleFamily;
+    Size := FStyleSize;
+    Bold := FStyleBold;
+    Italic := FStyleItalic;
+  end;
+  Inc(FStyleFontDepth);
+  if AFamily <> '' then
+    FStyleFamily := AFamily;
+  if ASize >= 0 then
+    FStyleSize := ASize;
+  if ABold >= 0 then
+    FStyleBold := ABold;
+  if AItalic >= 0 then
+    FStyleItalic := AItalic;
+end;
+
+procedure TD2DCanvas.PopStyleFont;
+begin
+  if FStyleFontDepth = 0 then
+    Exit;
+  Dec(FStyleFontDepth);
+  with FStyleFontSaved[FStyleFontDepth] do
+  begin
+    FStyleFamily := Family;
+    FStyleSize := Size;
+    FStyleBold := Bold;
+    FStyleItalic := Italic;
+  end;
 end;
 
 procedure TD2DCanvas.SetFont(const AFamily: string; ASize: Single; ABold: Boolean; AItalic: Boolean);

@@ -34,11 +34,14 @@ selector. `:root` rules are not rules either; the font of `:root` goes by `AppRo
   `caret-color`; every control is painted in a layer when `opacity` < 1; `cursor` is the pointer shape when `Cursor` is not set.
 - **Units**: `font-size` is px in both engines: engine B converts to points (px x 72 / 96; a bare number is px; `pt` is kept).
   `.text-sm` and the other utility classes now have their true size.
+- **Grid**: `TGrid::header` and `TGrid::item` set the part font (family, size, bold, italic) for the header and filter row, and the rows, group rows, footer and filter panel; `TGrid::line` `border-width` is the width of the cell lines.
+- **Edit**: `padding` (left/right) and `text-align` (when `Alignment` is the default) are drawn.
 
 ## Still open
 
 - The IDE sets `--sc-radius-*: 0` and `GD2DSquareCorners`: the look is flat by decision, so `border-radius` has no effect there.
-- The edit's `padding` and `text-align`, the button's `text-align` and underline are read but not drawn.
-- The complex controls (grid, tree, list, ...) read the font now; whether each one reads `opacity`/`padding`/`border` is not checked one by one.
+- The button's `text-align` and underline are read but not drawn (the icon and text share one layout).
+- The tree, list, tabs, scheduler and other complex controls: whether each one reads its part fonts is not checked one by one.
+- The chart takes its colors from the theme tokens (`--sc-chart-*`) and its fonts from `layout.Css`; the series palette stays out of the theme on purpose (see `TChart.ThemeColors`).
 - The `TGraphicControl` takes the normal state's font only (no hover/pressed font).
 - Tests: `IdeSelfTest` checks that the properties are parsed (`css reaches SC controls: ...`); nothing compares a picture.

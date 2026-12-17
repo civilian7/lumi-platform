@@ -5,6 +5,7 @@ interface
 {$REGION 'uses'}
 uses
   Vcl.ActionTargets,
+  Vcl.Style,
   Winapi.Windows,
   Winapi.Messages,
   Winapi.D2D1,
@@ -1508,6 +1509,10 @@ type
     { 마지막으로 테마·시트에서 계산한 값. 앱이 Colors 에 대입했을 때 '어느 멤버를
       일부러 바꿨는지' 를 이것과의 차이로 판별한다. }
     FThemeColors: TGridColors;
+    { 머리글·셀 부분 스타일(::header, ::item)의 글꼴 — InitThemeColors 가 채운다 }
+    FHeaderPartStyle: TResolvedStyle;
+    FItemPartStyle: TResolvedStyle;
+    FGridLineWidth: Single;
     FColorOverrides: TGridColors;
     FHasColorOverride: array[0..SC_GRID_COLOR_COUNT - 1] of Boolean;
     FEditTracking: Boolean;
@@ -2225,6 +2230,8 @@ type
     function RowTop(ARow: Integer): Integer;
     procedure SetActualRowHeight(ARow, AValue: Integer);
     procedure SetFooterHeight(AValue: Integer);
+    procedure PushPartFont(const APart: TResolvedStyle);
+    procedure PopPartFont;
     procedure SetHeaderHeight(AValue: Integer);
     procedure SetCell(ACol, ARow: Integer; const AValue: string);
     procedure SetCol(AValue: Integer);
@@ -4430,7 +4437,6 @@ uses
   System.Log,         { 필터·찾기 진단 로그 }
   Vcl.PopupControl,
   System.Settings,
-  Vcl.Style,
   Vcl.Themes,
   System.Utils,
   Data.Export.Manager,
@@ -12153,6 +12159,28 @@ begin
   Invalidate;
 end;
 
+procedure TCustomGrid.PushPartFont(const APart: TResolvedStyle);
+begin
+  var LBold := -1;
+  var LItalic := -1;
+  if APart.FontStyleSet then
+  begin
+    LBold := Ord(fsBold in APart.FontStyle);
+    LItalic := Ord(fsItalic in APart.FontStyle);
+  end;
+  var LSize := -1;
+  if APart.FontSize > 0 then
+    LSize := APart.FontSize;
+  D2D.PushStyleFont(APart.FontName, LSize, LBold, LItalic);
+  D2D.SetFont(Font.Name, Font.Size);
+end;
+
+procedure TCustomGrid.PopPartFont;
+begin
+  D2D.PopStyleFont;
+  D2D.SetFont(Font.Name, Font.Size);
+end;
+
 procedure TCustomGrid.InitThemeColors(ATheme: TGridTheme);
 begin
   { 각 색상은 캐스케이드(부분 스타일)가 명시 지정했으면 그 값을, 아니면 기존과 똑같이
@@ -12177,6 +12205,9 @@ begin
   var LLineStyle := ResolvedPartStyle('line', ssNormal);
   var LHeaderStyle := ResolvedPartStyle('header', ssNormal);
   var LFocusStyle := ResolvedPartStyle('focus', ssNormal);
+  FHeaderPartStyle := LHeaderStyle;
+  FItemPartStyle := LItemStyle;
+  FGridLineWidth := 1.0;
   var LModifiedStyle := ResolvedPartStyle('modified', ssNormal);
   var LInsertedStyle := ResolvedPartStyle('inserted', ssNormal);
   var LNavBarStyle := ResolvedPartStyle('navbar', ssNormal);
@@ -12193,6 +12224,9 @@ begin
       SCResolveColor(LFocusStyle.BorderColor, ThemeColorOr('grid.focus.border', $666666), FColors.FocusRect);
       SCResolveColor(LItemStyle.Fg, ThemeColorOr('grid.cell.fg', $CCCCCC), FColors.FontColor);
       SCResolveColor(LLineStyle.BorderColor, ThemeColorOr('grid.line', $333333), FColors.GridLine);
+      FGridLineWidth := 1.0;
+      if LLineStyle.BorderWidth > 0 then
+        FGridLineWidth := LLineStyle.BorderWidth;
       SCResolveColor(LHeaderStyle.Bg, ThemeColorOr('grid.header.bg', $333333), FColors.HeaderBg);
       SCResolveColor(LModifiedStyle.BorderColor, ThemeColorOr('grid.indicator.modified', $0088FF), FColors.IndicatorModified);
       SCResolveColor(LInsertedStyle.Bg, ThemeColorOr('grid.row.inserted.bg', $224400), FColors.InsertedBg);
@@ -12219,6 +12253,8 @@ begin
       SCResolveColor(LFocusStyle.BorderColor, ThemeColorOr('grid.focus.border', $999999), FColors.FocusRect);
       SCResolveColor(LItemStyle.Fg, ThemeColorOr('grid.cell.fg', $222222), FColors.FontColor);
       SCResolveColor(LLineStyle.BorderColor, ThemeColorOr('grid.line', $E0E0E0), FColors.GridLine);
+      if LLineStyle.BorderWidth > 0 then
+        FGridLineWidth := LLineStyle.BorderWidth;
       SCResolveColor(LHeaderStyle.Bg, ThemeColorOr('grid.header.bg', $F0F0F0), FColors.HeaderBg);
       SCResolveColor(LModifiedStyle.BorderColor, ThemeColorOr('grid.indicator.modified', $0066CC), FColors.IndicatorModified);
       SCResolveColor(LInsertedStyle.Bg, ThemeColorOr('grid.row.inserted.bg', $D0FFD0), FColors.InsertedBg);
@@ -18927,13 +18963,17 @@ begin
     PaintFindPanel;
   end;
 
-  { 헤더 }
+  { 헤더 — ::header 의 글꼴 }
+  PushPartFont(FHeaderPartStyle);
   PaintHeader;
+  PopPartFont;
 
   { 필터 조건 행 — 헤더 바로 아래 }
   if FShowFilterRow then
   begin
+    PushPartFont(FHeaderPartStyle);
     PaintFilterRow;
+    PopPartFont;
   end;
 
   { 행 그리기 }
@@ -18943,6 +18983,9 @@ begin
   { 자동 병합은 보이는 행에 대해 프레임마다 다시 셈한다 — PaintRow 가 병합된 칸을 건너뛰고
     PaintMergedCells 가 그리므로 행 루프보다 먼저 있어야 한다. }
   RebuildAutoMerges;
+
+  { 행은 ::item 의 글꼴 }
+  PushPartFont(FItemPartStyle);
 
   { 고정 행 — 머리글 바로 아래 띠. 세로 스크롤과 무관하게 언제나 같은 자리다. }
   var LFixedRows := EffectiveFixedRows;
@@ -18972,6 +19015,7 @@ begin
     PaintRow(LRow, LY);
     LY := LY + GetActualRowHeight(LRow);
   end;
+  PopPartFont;
 
   var LDataEndY := LY; { 마지막 데이터 행 아래 Y — 세로선 확장 시작점 }
 
@@ -19039,6 +19083,7 @@ begin
   PaintEditError;
 
   { 그룹 헤더 고정(스크롤 시 상단 고정) — 데이터 행 위에 오버레이 }
+  PushPartFont(FItemPartStyle);
   PaintStickyGroupHeaders;
 
   { 푸터 }
@@ -19050,6 +19095,7 @@ begin
   begin
     PaintFilterPanel;
   end;
+  PopPartFont;
 
   { 행 이동 중 — 놓을 자리에 굵은 선을 그어 어디로 가는지 보여 준다. }
   if (FRowMoveFrom >= 0) and (FRowMoveTo >= 0) and (FRowMoveTo <> FRowMoveFrom) then
@@ -20656,7 +20702,7 @@ begin
     D2D.SetFont(Font.Name, Font.Size);
 
   if goGridLines in FOptions then
-    LD.DrawVLine(AX + AWidth - 1, LY, LY + LH, FColors.GridLine);
+    LD.DrawVLine(AX + AWidth - 1, LY, LY + LH, FColors.GridLine, 1.0, FGridLineWidth);
 
   if ACtx.RowState = rsDeleted then
     LD.DrawHLine(AX + Sc96(PAD_XS_96), AX + AWidth - Sc96(PAD_XS_96), LY + LH div 2, FColors.DeletedFont);
@@ -21000,7 +21046,7 @@ begin
 
   { 행 하단 그리드라인 — 미리보기 밴드까지 <b>포함</b>한 아래에 긋는다(밴드는 그 행의 일부다). }
   if goGridLines in FOptions then
-    LD.DrawHLine(0, LDR, AY + LH + LPreviewH - 1, FColors.GridLine);
+    LD.DrawHLine(0, LDR, AY + LH + LPreviewH - 1, FColors.GridLine, 1.0, FGridLineWidth);
 end;
 
 procedure TCustomGrid.PaintSortIndicator(AX, AY: Integer; AOrder: TSortOrder);

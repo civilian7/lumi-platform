@@ -46,7 +46,7 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "addpath"; Description: "{cm:AddToPath}"; GroupDescription: "{cm:AdditionalTasks}"
+Name: "addpath"; Description: "{cm:AddToPath}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
@@ -59,6 +59,7 @@ Source: "{#StageDir}\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recurs
 Source: "{#StageDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\README.ko.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StageDir}\platform.cfg"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\lumiStudio"; Filename: "{app}\bin\lumiStudio.exe"; WorkingDir: "{app}"

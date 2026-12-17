@@ -22,7 +22,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
-  Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeSplash, IdeStrings, IdeApiDefs, IdeMenus, IdeShell, IdeSelfTest;
+  Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeSplash, IdeStrings, IdeApiDefs, IdeMenus, IdeShell, IdeSelfTest, LumiProjectFile;
 {$ENDREGION}
 
 var
@@ -96,7 +96,9 @@ begin
       Args := Args + [ParamStr(Index)];
     LineFile := Shell.OpenCommandLine(Args);
   end
-  else if not Shell.RestoreSession then
+  else if not Shell.RestoreSession and HasProjectFile(GetCurrentDir) then
+    { nothing to put back (a first start): only a folder that is a project opens; any other folder stays closed and the
+      Welcome Page is all there is }
     Shell.OpenFolder(GetCurrentDir);
   { the edits a crash left (Autorecover): offered back }
   Shell.OfferRecovery;

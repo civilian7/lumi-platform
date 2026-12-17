@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))   # renames.py beside i
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'source'
-CHART = Path(os.environ.get('SC_SOURCE', 'SmartWorks')) / 'Component' / 'chart'   # SC_SOURCE: SC's checkout
+CHART = Path(os.environ.get('SC_SOURCE', 'SC')) / 'Component' / 'chart'   # SC_SOURCE: SC's checkout
 OUT = SOURCE / 'vcl' / 'Chart'
 
 # SC's units the chart uses: the platform's

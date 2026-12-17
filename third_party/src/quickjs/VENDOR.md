@@ -189,7 +189,7 @@ cl 빌드에는 영향이 없다(`__clang__` 이 정의되지 않으므로 조�
    pwsh -File dll/quickjs/build.ps1 -Platform Win32 -Smoke
    ```
 
-   `E:\SmartWorks\LIB\dll\` · `E:\SmartWorks\LIB\dll\win32\` 로 배포된다(이름은 동일, 폴더로만 구분).
+   SC 체크아웃의 `LIB\dll\` · `LIB\dll\win32\` 로 배포된다(이름은 동일, 폴더로만 구분).
    컴파일러는 **clang-cl 고정**이다 — 없으면 설치 안내를 찍고 **멈춘다**(2026-09-20~).
    MSVC 로 지으려면 `-Compiler MSVC` 를 명시해야 하고, 그 산출물은 약 23% 느리다.
    성능 회귀는 `-Bench -NoDeploy` 로 본다(`bench/RESULTS.txt` 의 표와 비교).

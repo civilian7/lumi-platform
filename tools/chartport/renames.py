@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import port  # noqa: E402
 
-SC = Path(os.environ.get('SC_SOURCE', 'SmartWorks')) / 'Component'   # SC_SOURCE: SC's checkout
+SC = Path(os.environ.get('SC_SOURCE', 'SC')) / 'Component'   # SC_SOURCE: SC's checkout
 TOKEN = re.compile(r"[A-Za-z_]\w*|'(?:[^']|'')*'|\S")
 
 

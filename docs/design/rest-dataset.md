@@ -13,7 +13,7 @@
 
 `TDatabase` 의 REST 드라이버는 만들지 않는다. SQL 이 없는 호출을 SQL 계약으로 감쌀 이유가 없고, `IDatabaseProvider` 계약 100여 개가 REST 에는 대부분 의미가 없다.
 
-원본은 SmartWorks 의 `Component\db\src` 의 `SCJsonDataSet`(3,574줄), `SCRest.DataSet`(623줄), `SCRest.Connection`(522줄), `SCRest.Schema`(457줄)이다. 원본 폴더는 읽기만 한다.
+원본은 SC 의 `Component\db\src` 의 `SCJsonDataSet`(3,574줄), `SCRest.DataSet`(623줄), `SCRest.Connection`(522줄), `SCRest.Schema`(457줄)이다. 원본 폴더는 읽기만 한다.
 
 ## 2. 원본에서 일반 백엔드에 걸리는 곳
 
@@ -127,7 +127,7 @@ TRestDataSet ──엔드포인트──> TRestConnection ──> Net.RestClient
   - 일반: GET 목록(최상위 배열), 래퍼 `data.items`, 단일 오브젝트, 경로 `{id}`·쿼리·본문 배치, ApiKey·Basic·사용자 헤더, 오류 봉투와 HTTP 오류, 로그인 취소.
   - 저장: POST·PUT·PATCH·DELETE 행 단위, 응답 병합, 키 없음 오류, 실패 시 성공분만 지움.
   - 서비스 계약: 원본 `TestDb.JsonDataSet.pas` 와 같은 응답 계약.
-- 원본 시험 SmartWorks 의 `Component\db\test\TestDb.JsonDataSet.pas` 를 같이 이식해 `TJsonDataSet` 회귀를 막는다.
+- 원본 시험 SC 의 `Component\db\test\TestDb.JsonDataSet.pas` 를 같이 이식해 `TJsonDataSet` 회귀를 막는다.
 
 ## 8. 단계와 규모
 

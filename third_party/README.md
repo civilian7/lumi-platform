@@ -5,12 +5,12 @@ programs run from while they are developed). An application ships one only if a 
 
 | file | used by | package | origin |
 |---|---|---|---|
-| win64\lumishell.dll | Vcl.Shell (the terminal: TTerminal; alacritty_terminal) | vclterminal | E:\SmartWorks\LIB\dll (sc_shell.dll) |
+| win64\lumishell.dll | Vcl.Shell (the terminal: TTerminal; alacritty_terminal) | vclterminal | the SC checkout, LIB\dll (sc_shell.dll) |
 | win64\lumiwebview.dll | Vcl.Edge (TWebView: Edge WebView2, its loader linked in) - the Markdown viewer (the IDE's preview, Help, update notes) | vclwebview | third_party\src\webview (from SC's sc_webview), built by build.ps1 |
 | win64\lumicompress.dll | System.Compress (zstd, brotli, lz4, lzma/xz, zlib/gzip/deflate; archives: 7z, zip, tar, tar.gz/zst/xz - libarchive) | compress | third_party\src\compress (from SC's sc_compress), built by build.ps1 |
 | win64\lumiquickjs.dll | System.Script.QuickJS.* (TScriptPaintBox; quickjs-ng 0.18.0 - without its std/os modules: js_std_*, js_init_module_std/os are not in it) | vclscript | third_party\src\quickjs (from SC's sc_quickjs), built by build.ps1 |
-| win64\lumimermaid.dll | Vcl.Mermaid (View > Model View: class diagram, unit graph; merman) | vclmermaid | E:\SmartWorks\LIB\dll |
-| win64\lumithorvg.dll | Vcl.ThorVG (Lottie animations: TLottieViewer, TLottieButton) | vcllottie | E:\SmartWorks\LIB\dll |
+| win64\lumimermaid.dll | Vcl.Mermaid (View > Model View: class diagram, unit graph; merman) | vclmermaid | the SC checkout, LIB\dll |
+| win64\lumithorvg.dll | Vcl.ThorVG (Lottie animations: TLottieViewer, TLottieButton) | vcllottie | the SC checkout, LIB\dll |
 | win64\lumisqlite.dll | the Data.Sql driver for SQLite (SQLite3 Multiple Ciphers, sqlite-vec, FTS5 icu/mecab-ko) | dbsql | third_party\src\db\sqlite3, built by build.ps1 |
 | win64\lumipgsql.dll | the Data.Sql driver for PostgreSQL | dbsql | third_party\src\db\pgsql, built by build.ps1 |
 | win64\libpq.dll | lumipgsql.dll (PostgreSQL client library 18.4) | dbsql | vcpkg libpq:x64-windows, copied by build.ps1 |

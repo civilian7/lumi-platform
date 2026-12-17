@@ -2,7 +2,7 @@
 ///   lumi-api 보낸 기록 — 요청 스냅샷과 응답 요약을 JSON Lines 로 로컬에만 남긴다(git 에 넣지 않는다).
 /// </summary>
 /// <remarks>
-///   <para>위치는 기본 <c>%LOCALAPPDATA%\SmartWorks\ApiClient\history.jsonl</c>. 줄 하나가 보낸 요청 하나다.</para>
+///   <para>위치는 기본 <c>%LOCALAPPDATA%\Lumi\ApiClient\history.jsonl</c>. 줄 하나가 보낸 요청 하나다.</para>
 ///   <para>주의: 인증 헤더는 남기지 않는다 — 기록 파일이 곧 토큰 사본이 되지 않게. 본문 미리 보기는 앞 4KB 만.</para>
 /// </remarks>
 unit Net.ApiClient.History;
@@ -122,7 +122,7 @@ begin
   FFileName := AFileName;
   if FFileName = '' then
   begin
-    FFileName := TPath.Combine(TPath.Combine(TPath.Combine(GetEnvironmentVariable('LOCALAPPDATA'), 'SmartWorks'),
+    FFileName := TPath.Combine(TPath.Combine(TPath.Combine(GetEnvironmentVariable('LOCALAPPDATA'), 'Lumi'),
       'ApiClient'), 'history.jsonl');
   end;
 

@@ -7,6 +7,10 @@
 {       Homepage: https://github.com/winddriver/Delphi-Cross-Socket            }
 {                                                                              }
 {******************************************************************************}
+{
+  The certificate and key below are the public demo pair (www.ssldemo.com) shipped with the upstream project.
+  They protect nothing: use them for local tests only, never in a real deployment.
+}
 unit Net.SslDemoCert;
 
 interface

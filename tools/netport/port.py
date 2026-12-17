@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'source'
-SOCKET = Path(os.environ.get('SC_SOURCE', 'SmartWorks')) / 'Component' / 'Socket'   # SC_SOURCE: SC's checkout
+SOCKET = Path(os.environ.get('SC_SOURCE', 'SC')) / 'Component' / 'Socket'   # SC_SOURCE: SC's checkout
 OUT = SOURCE / 'net'
 PACKAGES = ['FBSocket', 'FBSocket.Http', 'FBSocket.WebSocket']
 

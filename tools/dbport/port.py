@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'source'
-SC = Path(os.environ.get('SC_SOURCE', 'SmartWorks')) / 'Component'   # SC_SOURCE: SC's checkout
+SC = Path(os.environ.get('SC_SOURCE', 'SC')) / 'Component'   # SC_SOURCE: SC's checkout
 SC_DB = SC / 'db' / 'src'
 OUT = SOURCE / 'data'
 

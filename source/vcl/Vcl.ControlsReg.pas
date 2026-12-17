@@ -46,6 +46,7 @@ uses
   Vcl.TreeView,
   Vcl.ListView,
   Vcl.StatusBar,
+  Vcl.StdActns,
   Vcl.ToolButton,
   Vcl.WinXCtrls,
   Vcl.PrintDialog,
@@ -141,6 +142,11 @@ var
 
 procedure Register;
 begin
+  // Actions are not palette components; a form file still names them, so the designer must find the classes.
+  RegisterClasses([Vcl.StdActns.TScrollHomeAction, Vcl.StdActns.TScrollEndAction, Vcl.StdActns.TScrollPageUpAction,
+    Vcl.StdActns.TScrollPageDownAction, Vcl.StdActns.TEditAction, Vcl.StdActns.TViewAction, Vcl.StdActns.TNavigateAction,
+    Vcl.StdActns.TFindAction, Vcl.StdActns.TMediaAction, Vcl.StdActns.TExportAction, Vcl.StdActns.TContentAction,
+    Vcl.StdActns.TPrintAction]);
   RegisterComponents('Standard', [Vcl.Bar.TMenuBar, Vcl.Bar.TPopupMenu, Vcl.Edit.TEdit, Vcl.Memo.TMemo, Vcl.Buttons.TButton, Vcl.CheckControls.TCheckBox, Vcl.CheckControls.TRadioButton, Vcl.ListBox.TListBox, Vcl.ComboBox.TComboBox, Vcl.RangeControls.TScrollBar, Vcl.CheckControls.TGroupBox, Vcl.RadioGroup.TRadioGroup]);
   RegisterComponents('Additional', [Vcl.Buttons.TSpeedButton, Vcl.Mask.TMaskEdit, Vcl.Shape.TShape, Vcl.Bevel.TBevel, Vcl.ScrollBox.TScrollBox, Vcl.Splitter.TSplitter, Vcl.FlowPanel.TFlowPanel, Vcl.GridPanel.TGridPanel, Vcl.ValEdit.TValueListEditor, Vcl.Samples.Spin.TSpinEdit, Vcl.PaintBox.TPaintBox]);
   RegisterComponents('Win32', [Vcl.TabControl.TTabControl, Vcl.PageControl.TPageControl, Vcl.RangeControls.TSlider, Vcl.RangeControls.TProgressBar, Vcl.UpDown.TUpDown, Vcl.DateTimePicker.TDateTimePicker, Vcl.MonthCalendar.TMonthCalendar, Vcl.TreeView.TTreeView, Vcl.ListView.TListView, Vcl.StatusBar.TStatusBar, Vcl.Bar.TToolBar, Vcl.ToolButton.TToolButton]);

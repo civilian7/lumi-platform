@@ -1254,11 +1254,6 @@ type
     /// </summary>
     property ResizeEdges: TResizeEdges read FResizeEdges write FResizeEdges;
     /// <summary>
-    ///   CSS 스타일 클래스(공백 구분 다중). 변경 시 다시 그립니다.
-    /// </summary>
-    property StyleClass: string read FStyleClass write SetStyleClass;
-
-    /// <summary>
     ///   IUIAAutomationId 구현 — UIA 프로바이더가 AutomationId 속성 값으로 조회한다.
     ///   빈 문자열을 반환하면 프로바이더가 컴포넌트 <c>Name</c> 으로 폴백한다.
     /// </summary>
@@ -1331,6 +1326,12 @@ type
     ///   컴포넌트명과 다른 식별자를 쓰고 싶을 때만 명시 지정한다.
     /// </summary>
     property AutomationId: string read FAutomationId write FAutomationId;
+
+    /// <summary>
+    ///   CSS 스타일 클래스(공백 구분 다중). 변경 시 다시 그립니다. 폼 파일(.form)이 읽을 수 있도록 published 다 —
+    ///   public 이면 파일의 <c>StyleClass = "..."</c> 가 조용히 무시된다.
+    /// </summary>
+    property StyleClass: string read FStyleClass write SetStyleClass;
 
     /// <summary>
     ///   이 칸이 담는 <b>업무상의 이름</b>(예: <c>'이름'</c>·<c>'생년월일'</c>).
@@ -1708,11 +1709,6 @@ type
     function SetDisplayText(const AValue: string): Boolean; virtual;
 
     /// <summary>
-    ///   CSS 스타일 클래스(공백 구분 다중). 변경 시 다시 그립니다.
-    /// </summary>
-    property StyleClass: string read FStyleClass write SetStyleClass;
-
-    /// <summary>
     ///   IUIAAutomationId 구현 — UIA 프로바이더가 AutomationId 속성 값으로 조회한다.
     ///   빈 문자열을 반환하면 프로바이더가 컴포넌트 <c>Name</c> 으로 폴백한다.
     /// </summary>
@@ -1728,6 +1724,12 @@ type
     ///   노출되지 않으므로, 자동화 대상이면 SC 패널·카드 등의 컨테이너 안에 둔다.
     /// </summary>
     property AutomationId: string read FAutomationId write FAutomationId;
+
+    /// <summary>
+    ///   CSS 스타일 클래스(공백 구분 다중). 변경 시 다시 그립니다. 폼 파일(.form)이 읽을 수 있도록 published 다 —
+    ///   public 이면 파일의 <c>StyleClass = "..."</c> 가 조용히 무시된다.
+    /// </summary>
+    property StyleClass: string read FStyleClass write SetStyleClass;
 
     /// <summary>True 면 csOpaque 를 제거해 부모가 비쳐 보인다(TLabel 식). 서브클래스가 배경 fill 시 확인.</summary>
     property Transparent: Boolean read FTransparent write SetTransparent default False;

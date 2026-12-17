@@ -1,0 +1,75 @@
+format 1
+
+form DemoForm: TDemoForm {
+  Caption = "CSS demo"
+  Width = 760
+  Height = 520
+
+  Title: TLabel {
+    AutoSize = false
+    Bounds = (20, 16, 400, 36)
+    Caption = "CSS demo"
+    StyleClass = "title"
+  }
+  Link: TLabel {
+    AutoSize = false
+    Bounds = (20, 56, 300, 22)
+    Caption = "underlined, accent color, hand cursor"
+    StyleClass = "link"
+  }
+  Note: TLabel {
+    AutoSize = false
+    Bounds = (340, 56, 400, 22)
+    Caption = "italic, 70% opacity"
+    StyleClass = "note"
+  }
+  NameLabel: TLabel {
+    AutoSize = false
+    Bounds = (20, 94, 80, 26)
+    Caption = "Name"
+    StyleClass = "right"
+  }
+  NameEdit: TEdit {
+    Bounds = (110, 92, 200, 28)
+    TabOrder = 0
+  }
+  AmountLabel: TLabel {
+    AutoSize = false
+    Bounds = (330, 94, 80, 26)
+    Caption = "Amount"
+    StyleClass = "right"
+  }
+  AmountEdit: TEdit {
+    Bounds = (420, 92, 140, 28)
+    Text = "1,250"
+    StyleClass = "number"
+    TabOrder = 1
+  }
+  SaveButton: TButton {
+    Bounds = (580, 92, 80, 28)
+    Caption = "Save"
+    StyleClass = "primary"
+    TabOrder = 2
+  }
+  CancelButton: TButton {
+    Bounds = (668, 92, 72, 28)
+    Caption = "Cancel"
+    StyleClass = "ghost"
+    TabOrder = 3
+  }
+  Grid: TGrid {
+    Bounds = (20, 140, 480, 320)
+    TabOrder = 4
+    DataSource = Orders
+  }
+  Picks: TListBox {
+    Bounds = (520, 140, 220, 320)
+    ShowHeader = true
+    HeaderCaption = "Regions"
+    ShowFooter = true
+    TabOrder = 5
+  }
+  Orders: TDataWindow {
+    Columns = "id:No:60:ro; customer:Customer:200:ro; total:Total:120:ro"
+  }
+}

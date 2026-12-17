@@ -4,6 +4,7 @@ The open-source software in lumiStudio and its licenses. The full texts are besi
 
 | Name | Version | License | Where | Text |
 |---|---|---|---|---|
+| [MoonCompiler](https://github.com/civilian7/MoonCompiler) (the compiler) | toolchain | GPL-2.0-or-later | toolchain\bin\*.exe | toolchain\share\doc\mooncompiler\COMPILER-GPL-2.0.txt |
 | [Free Pascal Run-Time Library](https://www.freepascal.org) | MoonCompiler toolchain | LGPL-2.1 with the static linking exception | lumiStudio.exe, *.fpl | fpc-rtl.txt |
 | [Free Pascal Run-Time Library (LGPL text)](https://www.freepascal.org) |  | LGPL-2.1 | lumiStudio.exe, *.fpl | fpc-rtl-lgpl.txt |
 | [JsonDataObjects](https://github.com/ahausladen/JsonDataObjects) | System.JsonDataObjects | MIT | rtl.fpl | jsondataobjects.txt |

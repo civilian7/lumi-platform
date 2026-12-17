@@ -26,7 +26,7 @@ if (-not $Notes) {
   $Notes = Join-Path $Root "out\installer\notes-$Version.md"
   $Hash = (Get-FileHash $Setup -Algorithm SHA256).Hash.ToLower()
   @("# lumi platform $Version", '', "Install: run ``lumi-setup-$Version.exe`` (per user, no administrator rights).", '',
-    "SHA-256: ``$Hash``") | Set-Content $Notes -Encoding UTF8
+    "SHA-256: ``$Hash``", '', "Compiler: $((Get-Content (Join-Path $Root 'toolchain.lock') | Where-Object { $_ -like 'commit=*' }) -replace 'commit=', '')") | Set-Content $Notes -Encoding UTF8
 }
 $Arguments = @('release', 'create', $Tag, $Setup, '--title', "lumi platform $Version", '--notes-file', $Notes, '--target', (& git -C $Root rev-parse HEAD))
 if (-not $Publish) { $Arguments += '--draft' }

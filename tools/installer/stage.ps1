@@ -7,10 +7,15 @@
 #   samples\    the samples as committed (not the working copy: nothing half-edited goes out)
 #   docs\       licenses; the README files and LICENSE sit at the top
 #
-#   .\tools\installer\stage.ps1 [-Out <folder>] [-Toolchain <MoonCompiler toolchain dir>]
+#   .\tools\installer\stage.ps1 [-Out <folder>] [-Toolchain <MoonCompiler toolchain dir>] [-UpdateLock]
+#
+# The compiler is the one toolchain.lock names (repository, branch, commit): the MoonCompiler checkout beside the platform's
+# must be at that commit with nothing uncommitted, or nothing is staged. -UpdateLock writes the checkout's commit into
+# toolchain.lock first (commit that file with the platform change that needs the new compiler).
 param(
   [string]$Out,
-  [string]$Toolchain
+  [string]$Toolchain,
+  [switch]$UpdateLock
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path (Split-Path $PSScriptRoot)
@@ -22,6 +27,27 @@ foreach ($Needed in @('bin\lumiStudio.exe', 'bin\lumi.exe', 'lib\win64', 'redist
   if (-not (Test-Path (Join-Path $Root $Needed))) { throw "missing ${Needed}: build first (build-tools.ps1, build-studio.ps1)" }
 }
 if (-not (Test-Path (Join-Path $Toolchain 'bin\x86_64-win64\fpc.exe'))) { throw "no toolchain at $Toolchain" }
+
+# which compiler: the one toolchain.lock names
+$LockFile = Join-Path $Root 'toolchain.lock'
+$CompilerRepo = Split-Path $Toolchain
+$Checkout = (& git -C $CompilerRepo rev-parse HEAD 2>$null)
+$CheckoutDirty = (& git -C $CompilerRepo status --porcelain 2>$null)
+if ($UpdateLock) {
+  if ($CheckoutDirty) { throw "the compiler checkout has uncommitted changes: commit (and push) them first:`n$CheckoutDirty" }
+  $Branch = (& git -C $CompilerRepo branch --show-current)
+  $Remote = (& git -C $CompilerRepo remote get-url fork 2>$null)
+  if (-not $Remote) { $Remote = (& git -C $CompilerRepo remote get-url origin) }
+  @("repository=$($Remote -replace '\.git$', '')", "branch=$Branch", "commit=$Checkout") | Set-Content $LockFile -Encoding ASCII
+}
+if (-not (Test-Path $LockFile)) { throw 'no toolchain.lock' }
+$Lock = @{}
+foreach ($Line in Get-Content $LockFile) { if ($Line -match '^\s*([a-z]+)\s*=\s*(.+?)\s*$') { $Lock[$Matches[1]] = $Matches[2] } }
+foreach ($Key in @('repository', 'branch', 'commit')) { if (-not $Lock[$Key]) { throw "toolchain.lock has no $Key" } }
+if ($Checkout -ne $Lock['commit']) {
+  throw "the compiler checkout is at $Checkout, toolchain.lock names $($Lock['commit']): check that commit out, or run with -UpdateLock"
+}
+if ($CheckoutDirty) { throw "the compiler checkout has uncommitted changes (the toolchain would not match its source):`n$CheckoutDirty" }
 
 if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
 New-Item -ItemType Directory $Out | Out-Null
@@ -43,6 +69,19 @@ Copy-Tree (Join-Path $Root 'redist\win64') (Join-Path $Out 'redist\win64') @('*.
 foreach ($Part in @('bin', 'msg', 'runtime', 'share', 'units', 'units-release')) {
   if (Test-Path (Join-Path $Toolchain $Part)) { Copy-Tree (Join-Path $Toolchain $Part) (Join-Path $Out "toolchain\$Part") }
 }
+# the compiler is GPL: its license texts travel in toolchain\share\doc\mooncompiler, and where its source is
+$CompilerBranch = $Lock['branch']
+$CompilerCommit = $Lock['commit']
+@('The compiler in this folder is MoonCompiler (a Free Pascal based Delphi-compatible compiler),',
+  'licensed under the GNU GPL v2 or later; its runtime library under the LGPL 2.1 with the static linking exception.',
+  'License texts: share\doc\mooncompiler\',
+  '',
+  'Source code of the version built here:',
+  "  $($Lock['repository'])",
+  "  branch: $CompilerBranch",
+  "  commit: $CompilerCommit",
+  '',
+  'Upstream: https://github.com/Moonbot-Tech/MoonCompiler') | Set-Content (Join-Path $Out 'toolchain\SOURCE.txt') -Encoding UTF8
 foreach ($File in @('profile.txt')) {
   if (Test-Path (Join-Path $Toolchain $File)) { Copy-Item (Join-Path $Toolchain $File) (Join-Path $Out "toolchain\$File") }
 }

@@ -20,7 +20,7 @@
 
 ## 설치
 
-[Releases](https://github.com/civilian7/lumi-platform/releases) 페이지에서 `lumi-setup-<버전>.exe` 를 받아 실행합니다. 관리자 권한 없이 현재 사용자에게 설치하며(대화상자에서 모든 사용자도 고를 수 있습니다), 컴파일러와 플랫폼 라이브러리, 샘플이 함께 들어 있고 `lumi` 를 PATH 에 추가할 수도 있습니다. 새 버전은 lumiStudio 가 직접 알려 줍니다. 도움말 > 업데이트 확인과 하루 한 번 시작할 때 확인하며, 도구 > 옵션 > IDE 환경에서 끌 수 있습니다.
+[Releases](https://github.com/civilian7/lumiStudio/releases) 페이지에서 `lumi-setup-<버전>.exe` 를 받아 실행합니다. 관리자 권한 없이 현재 사용자에게 설치하며(대화상자에서 모든 사용자도 고를 수 있습니다), 컴파일러와 플랫폼 라이브러리, 샘플이 함께 들어 있고 `lumi` 를 PATH 에 추가할 수도 있습니다. 새 버전은 lumiStudio 가 직접 알려 줍니다. 도움말 > 업데이트 확인과 하루 한 번 시작할 때 확인하며, 도구 > 옵션 > IDE 환경에서 끌 수 있습니다.
 
 소스에서 직접 빌드하려면 아래를 따르세요.
 

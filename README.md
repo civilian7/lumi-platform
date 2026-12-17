@@ -20,7 +20,7 @@ Version 0.3.0 · Windows 10 or later, x64 · [MIT license](LICENSE)
 
 ## Install
 
-Download `lumi-setup-<version>.exe` from the [Releases](https://github.com/civilian7/lumi-platform/releases) page and run it. It installs for the current user without administrator rights (the dialog also offers all users), with the compiler, the platform library and the samples included, and can add `lumi` to the PATH. Later versions are offered by lumiStudio itself: Help > Check for Updates, and once a day at startup (Tools > Options > IDE Environment turns that off).
+Download `lumi-setup-<version>.exe` from the [Releases](https://github.com/civilian7/lumiStudio/releases) page and run it. It installs for the current user without administrator rights (the dialog also offers all users), with the compiler, the platform library and the samples included, and can add `lumi` to the PATH. Later versions are offered by lumiStudio itself: Help > Check for Updates, and once a day at startup (Tools > Options > IDE Environment turns that off).
 
 To build from source instead, read on.
 

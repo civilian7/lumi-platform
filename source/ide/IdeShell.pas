@@ -142,11 +142,11 @@ const
     compares it with the latest GitHub release's tag (vX.Y.Z) }
   IdeVersion = '0.3.0';
   { the project's home (About links it) }
-  IdeHomeUrl = 'https://github.com/civilian7/lumi-platform';
+  IdeHomeUrl = 'https://github.com/civilian7/lumiStudio';
   { where its releases are }
-  IdeReleasesUrl = 'https://api.github.com/repos/civilian7/lumi-platform/releases/latest';
+  IdeReleasesUrl = 'https://api.github.com/repos/civilian7/lumiStudio/releases/latest';
   { Help > What's New: the releases' notes }
-  IdeReleaseNotesUrl = 'https://github.com/civilian7/lumi-platform/releases';
+  IdeReleaseNotesUrl = 'https://github.com/civilian7/lumiStudio/releases';
   { the project manager's nodes that are no file (their Tag): Build Configurations and one configuration, Target
     Platforms and one platform }
   ProjectNodeConfigurations = 1;

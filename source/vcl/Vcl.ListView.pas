@@ -2593,6 +2593,7 @@ begin
 
       { ---- 컬럼 헤더 (고정 상단 — 수평 스크롤만 반영) ---- }
       D2D.FillRect(Rect(0, 0, ClientWidth, LHeaderH), LHeaderBg);
+      SCPushPartFont(D2D, LHeaderStyle, Font.Name, Font.Size);
 
       var LHX := RowNumberGutter - ScrollLeft;
 
@@ -2665,6 +2666,8 @@ begin
           Break;
         end;
       end;
+
+      SCPopPartFont(D2D, Font.Name, Font.Size);
 
       { 헤더 하단 경계선 }
       D2D.FillRect(Rect(0, LHeaderH - 1, ClientWidth, LHeaderH), LHeaderLine);

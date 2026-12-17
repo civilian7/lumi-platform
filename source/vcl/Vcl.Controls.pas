@@ -2335,6 +2335,16 @@ procedure SCDesignModified(AControl: TControl);
 /// <param name="AHandler">컨트롤이 들고 있는 OnClick 처리기. 비어 있어도 된다.</param>
 procedure SCDispatchClick(AControl: TControl; const AHandler: TNotifyEvent);
 
+/// <summary>부분(part) 스타일의 글꼴(계열·크기·굵게·기울임)을 캔버스에 겹쳐 쓴다. 쓰고 나면 <c>SCPopPartFont</c> 로 되돌린다.</summary>
+/// <param name="ACanvas">그리는 캔버스.</param>
+/// <param name="APart">부분 스타일(<c>ResolvedPartStyle</c> 의 결과). 글꼴을 정하지 않은 항목은 컨트롤 글꼴을 따른다.</param>
+/// <param name="AFontName">컨트롤 글꼴 이름(되돌릴 때 쓴다).</param>
+/// <param name="AFontSize">컨트롤 글꼴 크기(pt).</param>
+procedure SCPushPartFont(ACanvas: TD2DCanvas; const APart: TResolvedStyle; const AFontName: string; AFontSize: Integer);
+
+/// <summary>SCPushPartFont 로 겹친 글꼴을 벗기고 컨트롤 글꼴로 되돌린다.</summary>
+procedure SCPopPartFont(ACanvas: TD2DCanvas; const AFontName: string; AFontSize: Integer);
+
 implementation
 
 {$REGION 'uses'}
@@ -5090,6 +5100,32 @@ begin
     SCPickInt(AStyle.FontSize, Font.Size),
     fsBold in LFontStyle,
     fsItalic in LFontStyle);
+end;
+
+procedure SCPushPartFont(ACanvas: TD2DCanvas; const APart: TResolvedStyle; const AFontName: string; AFontSize: Integer);
+begin
+  var LBold := -1;
+  var LItalic := -1;
+  if APart.FontStyleSet then
+  begin
+    LBold := Ord(fsBold in APart.FontStyle);
+    LItalic := Ord(fsItalic in APart.FontStyle);
+  end;
+
+  var LSize := -1;
+  if APart.FontSize > 0 then
+  begin
+    LSize := APart.FontSize;
+  end;
+
+  ACanvas.PushStyleFont(APart.FontName, LSize, LBold, LItalic);
+  ACanvas.SetFont(AFontName, AFontSize);
+end;
+
+procedure SCPopPartFont(ACanvas: TD2DCanvas; const AFontName: string; AFontSize: Integer);
+begin
+  ACanvas.PopStyleFont;
+  ACanvas.SetFont(AFontName, AFontSize);
 end;
 
 procedure TCustomControl.StyleDrawBorder(const ARect: TRect; const AStyle: TResolvedStyle; ADefColor: TColor; ADefWidth: Single; ADefRadius: Integer; ABorderStyle: TBorderLineStyle);

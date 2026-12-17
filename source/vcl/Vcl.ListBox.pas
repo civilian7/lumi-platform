@@ -3572,6 +3572,7 @@ begin
   if FShowHeader then
   begin
     var LHeaderStyle := ResolvedPartStyle('header', ssNormal);
+    SCPushPartFont(D2D, LHeaderStyle, Font.Name, Font.Size);
     var LHeaderBg: TColor;
     SCResolveColor(LHeaderStyle.Bg, Theme('grid.header.bg'), LHeaderBg);
 
@@ -3631,12 +3632,14 @@ begin
     { 주의: 캡션이 머리글의 남은 폭을 <b>전부</b> 쓴다 — 선택 개수는 바닥글에 둔다. 셋(캡션·
       개수·버튼)이 한 줄을 나눠 가지면 서로 폭을 빼앗아 전부 말줄임표가 된다. }
     D2D.DrawTextRect(Rect(LCapLeft, 0, LRightEdge, LHdrH), LCap, taLeftJustify, LHeaderFg);
+    SCPopPartFont(D2D, Font.Name, Font.Size);
   end;
 
   { 바닥글 — 선택 개수 등 상태 문구. 머리글과 같은 부분 스타일 어휘를 쓴다. }
   if FShowFooter then
   begin
     var LFooterStyle := ResolvedPartStyle('footer', ssNormal);
+    SCPushPartFont(D2D, LFooterStyle, Font.Name, Font.Size);
     var LFooterBg: TColor;
     SCResolveColor(LFooterStyle.Bg, Theme('grid.header.bg'), LFooterBg);
 
@@ -3662,6 +3665,7 @@ begin
 
     D2D.DrawTextRect(Rect(LFtrPad, LFtrTop, ClientWidth - LFtrPad, ClientHeight),
       FooterCountText, taRightJustify, LFooterFg);
+    SCPopPartFont(D2D, Font.Name, Font.Size);
   end;
 
   { 테두리 — Border.Color 를 정해 두면 그 색이 이긴다(스타일시트·Theme('border') 폴백보다

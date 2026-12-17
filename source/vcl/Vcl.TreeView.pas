@@ -4725,8 +4725,10 @@ begin
   if FStatusText <> '' then
   begin
     var LPad := MulDiv(TV_STATUS_PADDING, CurrentPPI, 96);
+    SCPushPartFont(AD2D, LStatusStyle, Font.Name, Font.Size);
     AD2D.DrawTextRect(Rect(ARect.Left + LPad, ARect.Top, ARect.Right - LPad, ARect.Bottom),
       FStatusText, taLeftJustify, FPaintAccessoryFg);
+    SCPopPartFont(AD2D, Font.Name, Font.Size);
   end;
 end;
 

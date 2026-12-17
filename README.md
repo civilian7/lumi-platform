@@ -18,6 +18,12 @@ Version 0.3.0 · Windows 10 or later, x64 · [MIT license](LICENSE)
 - **Runtime packages** (`.fpl`) that applications load, or that are linked in statically when a project is built without packages.
 - **Samples** in `samples/`, among them a Notepad clone built from a form and actions.
 
+## Install
+
+Download `lumi-setup-<version>.exe` from the [Releases](https://github.com/civilian7/lumi-platform/releases) page and run it. It installs for the current user without administrator rights (the dialog also offers all users), with the compiler, the platform library and the samples included, and can add `lumi` to the PATH. Later versions are offered by lumiStudio itself: Help > Check for Updates, and once a day at startup (Tools > Options > IDE Environment turns that off).
+
+To build from source instead, read on.
+
 ## Getting started
 
 You need the [MoonCompiler](https://github.com/civilian7/MoonCompiler) toolchain, a Delphi-compatible Pascal compiler based on Free Pascal. By default the build looks for it in `..\MoonCompiler\toolchain`; set `LUMI_TOOLCHAIN` to use another place.

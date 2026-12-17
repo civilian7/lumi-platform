@@ -18,6 +18,12 @@
 - **런타임 패키지(`.fpl`):** 앱이 불러다 쓰거나, 패키지 없이 빌드하면 실행 파일에 정적으로 묶입니다.
 - **샘플(`samples/`):** 폼과 액션으로 만든 메모장 복제본 같은 예제가 있습니다.
 
+## 설치
+
+[Releases](https://github.com/civilian7/lumi-platform/releases) 페이지에서 `lumi-setup-<버전>.exe` 를 받아 실행합니다. 관리자 권한 없이 현재 사용자에게 설치하며(대화상자에서 모든 사용자도 고를 수 있습니다), 컴파일러와 플랫폼 라이브러리, 샘플이 함께 들어 있고 `lumi` 를 PATH 에 추가할 수도 있습니다. 새 버전은 lumiStudio 가 직접 알려 줍니다. 도움말 > 업데이트 확인과 하루 한 번 시작할 때 확인하며, 도구 > 옵션 > IDE 환경에서 끌 수 있습니다.
+
+소스에서 직접 빌드하려면 아래를 따르세요.
+
 ## 시작하기
 
 Free Pascal 기반의 델파이 호환 컴파일러인 [MoonCompiler](https://github.com/civilian7/MoonCompiler) 툴체인이 필요합니다. 빌드는 기본으로 `..\MoonCompiler\toolchain` 을 찾고 다른 곳에 두었다면 환경 변수 `LUMI_TOOLCHAIN` 으로 알려 줍니다.

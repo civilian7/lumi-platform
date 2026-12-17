@@ -2482,6 +2482,11 @@ begin
     end;
     { the application's rules for SC types }
     var Rules := ForeignStyleText('SC');
+    { the application's :root font: SC controls whose Font is untouched follow it }
+    var RootFamily, RootSize: string;
+    AppRootFont(RootFamily, RootSize);
+    SCSetRootFont(RootFamily, RootSize);
+    Rules := Rules + '/*root-font ' + RootFamily + '|' + RootSize + '*/';
     { nothing to do when the values are what was set last }
     var Signature := Manager.GetCurrentName + '|' + Values.CommaText + '|' + Metrics.CommaText + '|' + Rules;
     if Signature = GLastApplied then

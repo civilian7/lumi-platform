@@ -143,6 +143,8 @@ procedure RegisterForeignStyleTypes(const APrefix: string);
   prefix tells them apart; AOwner is what ForeignStyleText is asked with. }
 procedure RegisterForeignStyleTypeNames(const AOwner: string; const ANames: array of string);
 function ForeignStyleText(const APrefix: string): string;
+{ The application's :root font (font-family, font-size as written; '' when it sets none) - not the built-in sheet's. }
+procedure AppRootFont(out AFamily, ASize: string);
 function ForeignStyleTextOf(const ASheets: array of string; const APrefix: string): string;
 
 { AFrom blended toward ATo: AProgress 0 is AFrom, 1 is ATo (channels and opacity). }
@@ -1868,6 +1870,32 @@ begin
   EnterCriticalSection(GLock);
   try
     Result := ForeignRulesOf(GApp, APrefix);
+  finally
+    LeaveCriticalSection(GLock);
+  end;
+end;
+
+procedure AppRootFont(out AFamily, ASize: string);
+begin
+  AFamily := '';
+  ASize := '';
+  EnterCriticalSection(GLock);
+  try
+    for var SheetIndex := 0 to GApp.Count - 1 do
+    begin
+      var Sheet := TSheet(GApp[SheetIndex]);
+      for var RuleIndex := 0 to Sheet.Rules.Count - 1 do
+      begin
+        var Rule := TRule(Sheet.Rules[RuleIndex]);
+        if (Length(Rule.Compounds) <> 1) or not Rule.Compounds[0].Root or not SchemeApplies(Rule) then
+          Continue;
+        for var Decl in Rule.Decls do
+          if SameText(Decl.Name, 'font-family') then
+            AFamily := Decl.Value
+          else if SameText(Decl.Name, 'font-size') then
+            ASize := Decl.Value;
+      end;
+    end;
   finally
     LeaveCriticalSection(GLock);
   end;

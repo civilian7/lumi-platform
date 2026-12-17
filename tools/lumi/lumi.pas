@@ -2791,8 +2791,7 @@ begin
   Result := ErrorCount = 0;
 end;
 
-{ AText as an .rc wide string: fpcres reads an .rc's bytes as ANSI ('?' for every byte of a Korean letter), so
-  every character past ASCII as \xHHHH }
+{ AText as an .rc wide string: every character past ASCII as \xHHHH (the script's text, in whatever encoding it is written, stays safe) }
 function RcWide(const AText: string): string;
 begin
   Result := 'L"';
@@ -2842,7 +2841,7 @@ end;
 function PrepareResourcesScript(AGenerated: TStringList): Boolean; forward;
 
 // the project file's "resources" (a list of file, name, type: Delphi's Resources and Images) into the program: a .rc
-// of them, fpcres makes it a .res, a unit of the build's own (LumiResources, in out\dcu) links it and the
+// of them, lumires makes it a .res, a unit of the build's own (LumiResources, in out\dcu) links it and the
 // compiler adds that unit to the program (--project-uses). TResourceStream reads them by name.
 // A program also gets what Delphi's Application and Version Info pages make: its manifest ("manifest": auto, the
 // default; none; or a file), its icon ("icon": MAINICON), its title ("title": the LUMITITLE string
@@ -2990,10 +2989,10 @@ begin
   finally
     Script.Free;
   end;
-  { the .rc -> .res: the toolchain's fpcres (windres would want gcc's preprocessor) }
+  { the .rc -> .res: lumires, beside this program (UTF-8 scripts) }
   var Output: string;
-  var Fpcres := IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\fpcres.exe';
-  if (RunTool(Fpcres, [DcuDir + 'resources.rc', '-of', 'res', '-o', DcuDir + 'resources.res'], '', Output) <> 0) or
+  var ResourceCompiler := ExtractFilePath(ParamStr(0)) + 'lumires.exe';
+  if (RunTool(ResourceCompiler, [DcuDir + 'resources.rc', '-o', DcuDir + 'resources.res'], '', Output) <> 0) or
     not FileExists(DcuDir + 'resources.res') then
   begin
     AddDiag(ProjectFileFor(ProjectDir), 0, 0, 'error', 'LUMI0013', 'resources did not compile: ' + Trim(Output));

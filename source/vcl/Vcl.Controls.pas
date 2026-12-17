@@ -692,6 +692,8 @@ type
     ///   약속이다. 같은 이름에 다른 약속을 얹으면 옮겨 적을 때 틀린다.</para>
     /// </remarks>
     procedure DoPaintD2D(ACanvas: TD2DCanvas); virtual;
+    /// <summary>cursor 가 스타일시트에 있고 Cursor 속성을 정하지 않았으면 그 모양(pointer, text, ...).</summary>
+    function CursorAt(X, Y: Single): TCursor; override;
     /// <summary>마우스 캡처를 잃었다 — 끌고 있던 것(항목·손잡이·경계)을 내린다.</summary>
     /// <remarks>
     ///   주의: 끌기 상태를 「버튼을 뗄 때」에만 풀면, 끄는 도중 Alt+Tab 하거나 처리기가 모달 창을 띄웠을 때 버튼 떼기가
@@ -3169,6 +3171,23 @@ begin
 
   { 줌은 치수에만 준다 — 글꼴은 Font.Size 가 이미 커져 있어 또 곱하면 두 배가 된다. }
   FD2DCanvas.Zoom := FZoomFactor;
+  { 스타일시트의 글꼴을 캔버스에 건다 — 이후 모든 SetFont 가 그것을 앞세운다 }
+  var LStyle := ResolvedStyle(FVisualState);
+  var LBold := -1;
+  var LItalic := -1;
+  if LStyle.FontStyleSet then
+  begin
+    LBold := Ord(fsBold in LStyle.FontStyle);
+    LItalic := Ord(fsItalic in LStyle.FontStyle);
+  end;
+  { :root 의 글꼴 — 스타일이 정하지 않았고 컨트롤도 글꼴을 직접 건드리지 않았을 때만 }
+  var LFamily := LStyle.FontName;
+  var LSize := LStyle.FontSize;
+  if (LFamily = '') and (SCRootFontName <> '') and SameText(Font.Name, SLang('system.font')) then
+    LFamily := SCRootFontName;
+  if (LSize < 0) and (SCRootFontSize > 0) and (Font.Size = FDefaultFontSize) then
+    LSize := SCRootFontSize;
+  FD2DCanvas.SetStyleFont(LFamily, LSize, LBold, LItalic);
   FD2DCanvas.SetFont(Font.Name, Font.Size);
 end;
 
@@ -3736,10 +3755,54 @@ begin
 
   { 주의: BeginD2DPaint 로 연 프레임은 반드시 EndDraw 로 닫는다 — 안 닫으면 아무것도 화면에 나오지 않는다. }
   try
-    DoPaintD2D(D2D);
+    { opacity: 스타일시트가 정하면 컨트롤 전체를 그 투명도의 레이어에 그린다 }
+    var LStyleOpacity := ResolvedStyle(FVisualState).Opacity;
+    if (LStyleOpacity >= 0) and (LStyleOpacity < 1) then
+    begin
+      D2D.PushLayer(ClientRect, 0, LStyleOpacity);
+      try
+        DoPaintD2D(D2D);
+      finally
+        D2D.PopClip;
+      end;
+    end
+    else
+    begin
+      DoPaintD2D(D2D);
+    end;
   finally
     D2D.EndDraw;
   end;
+end;
+
+{ CSS 의 cursor 이름을 커서로 }
+function CssCursor(const AName: string; out ACursor: TCursor): Boolean;
+begin
+  Result := True;
+  if (AName = 'pointer') or (AName = 'grab') then ACursor := crHandPoint
+  else if AName = 'text' then ACursor := crIBeam
+  else if (AName = 'default') or (AName = 'auto') then ACursor := crArrow
+  else if (AName = 'wait') or (AName = 'progress') then ACursor := crHourGlass
+  else if AName = 'not-allowed' then ACursor := crNo
+  else if (AName = 'move') or (AName = 'all-scroll') then ACursor := crSizeAll
+  else if (AName = 'ew-resize') or (AName = 'col-resize') then ACursor := crSizeWE
+  else if (AName = 'ns-resize') or (AName = 'row-resize') then ACursor := crSizeNS
+  else if AName = 'nesw-resize' then ACursor := crSizeNESW
+  else if AName = 'nwse-resize' then ACursor := crSizeNWSE
+  else if AName = 'crosshair' then ACursor := crCross
+  else if AName = 'help' then ACursor := crHelp
+  else Result := False;
+end;
+
+function TCustomControl.CursorAt(X, Y: Single): TCursor;
+begin
+  Result := inherited CursorAt(X, Y);
+  if Result <> crDefault then
+    Exit;
+  var LName := ResolvedStyle(FVisualState).CursorName;
+  var LCursor: TCursor;
+  if (LName <> '') and CssCursor(LName, LCursor) then
+    Result := LCursor;
 end;
 
 procedure TCustomControl.CreateParams(var Params: TCreateParams);
@@ -5493,6 +5556,23 @@ begin
 
   { 줌은 치수에만 준다 — 글꼴은 Font.Size 가 이미 커져 있어 또 곱하면 두 배가 된다. }
   FD2DCanvas.Zoom := FZoomFactor;
+  { 스타일시트의 글꼴을 캔버스에 건다 — 이후 모든 SetFont 가 그것을 앞세운다 }
+  var LStyle := ResolvedStyle(ssNormal);
+  var LBold := -1;
+  var LItalic := -1;
+  if LStyle.FontStyleSet then
+  begin
+    LBold := Ord(fsBold in LStyle.FontStyle);
+    LItalic := Ord(fsItalic in LStyle.FontStyle);
+  end;
+  { :root 의 글꼴 — 스타일이 정하지 않았고 컨트롤도 글꼴을 직접 건드리지 않았을 때만 }
+  var LFamily := LStyle.FontName;
+  var LSize := LStyle.FontSize;
+  if (LFamily = '') and (SCRootFontName <> '') and SameText(Font.Name, SLang('system.font')) then
+    LFamily := SCRootFontName;
+  if (LSize < 0) and (SCRootFontSize > 0) and (Font.Size = 9) then
+    LSize := SCRootFontSize;
+  FD2DCanvas.SetStyleFont(LFamily, LSize, LBold, LItalic);
   FD2DCanvas.SetFont(Font.Name, Font.Size);
 end;
 

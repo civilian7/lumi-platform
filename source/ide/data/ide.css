@@ -31,3 +31,27 @@ TitleBarButton.title-search {
 ListBox.about-packages {
   background-color: transparent;
 }
+
+/* the update dialog (IdeShell.UpdateDialog): one big button, the link to the notes, "later". The SC controls read these
+   through Vcl.Styles.ForeignStyleText */
+Button.update-now {
+  background-color: #4338ca;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+}
+Button.update-now:hover { background-color: #3730a3; }
+Button.update-now:active { background-color: #312e81; }
+Button.update-later {
+  background-color: transparent;
+  border-width: 0;
+  color: #6b7280;
+}
+Button.update-later:hover { color: #374151; }
+Label.update-link {
+  color: #4f46e5;
+  text-decoration: underline;
+}
+Label.update-heading {
+  color: #6b7280;
+}

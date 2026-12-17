@@ -21,7 +21,7 @@ uses
   Vcl.Style,
   System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils, System.UITypes, System.Async,
   Winapi.Windows, Winapi.Imm, Winapi.ActiveX, Winapi.ShellAPI, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
-  Vcl.Commands, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
+  Vcl.Commands, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
   System.JsonDataObjects, Net.HttpClient, Net.ApiClient.Model, Vcl.Shell.DragFiles, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.TabControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
   Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Editors, Vcl.Inspector.Dialogs, System.Lang, Vcl.Themes, Vcl.Bar, Vcl.ToolButton, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.DiffViewer,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands,
@@ -2690,17 +2690,51 @@ begin
     Shell.RightDock.Docking.SetCollapsed('project', True);
     ExecuteCommand('view.projects');
     Check('view: panels back', not Shell.RightDock.Docking.IsCollapsed('project'), '');
-    { Check for Updates: the release's notes shown as Markdown under the question (no network here: the dialog alone) }
-    var Updates := Shell.UpdateDialog('v9.9.9', '## Added' + sLineBreak + sLineBreak + '- [Notes](https://example.com/notes)', 'lumi-9.9.9.zip');
+    { Check for Updates: the dialog of a new version - the versions in its head, the release's notes as Markdown, the link
+      to all of them, the button that updates (no network here: the dialog alone) }
+    var Updates := Shell.UpdateDialog('v9.9.9', '## Added' + sLineBreak + sLineBreak + '- [Notes](https://example.com/notes)',
+      'lumi-9.9.9.zip', 'https://example.com/release');
     try
       var UpdateNotes := TMarkdownViewer(Updates.FindComponent('UpdateNotes'));
-      var UpdateQuestion := Vcl.Labels.TLabel(Updates.FindComponent('UpdateQuestion'));
+      var UpdateNow := TButton(Updates.FindComponent('UpdateNow'));
+      var UpdateFull := Vcl.Labels.TLabel(Updates.FindComponent('UpdateFullNotes'));
+      var UpdateLater := TButton(Updates.FindComponent('UpdateLater'));
       Check('updates: the release notes as Markdown', Assigned(UpdateNotes) and UpdateNotes.Markdown.StartsWith('## Added') and
-        Assigned(UpdateNotes.OnLinkClick) and Assigned(UpdateQuestion) and (Pos('v9.9.9', string(UpdateQuestion.Caption)) > 0) and
-        (Pos('lumi-9.9.9.zip', string(UpdateQuestion.Caption)) > 0), if Assigned(UpdateQuestion) then string(UpdateQuestion.Caption) else 'none');
+        Assigned(UpdateNotes.OnLinkClick), '');
+      Check('updates: update now, the release page, later', Assigned(UpdateNow) and (UpdateNow.ModalResult = mrOk) and
+        Assigned(UpdateFull) and UpdateFull.Visible and (UpdateFull.Hint = 'https://example.com/release') and
+        Assigned(UpdateLater) and (UpdateLater.ModalResult = mrCancel), '');
     finally
       Updates.Free;
     end;
+    { the IDE's sheet (data\ide.css) reaches the SC controls through the bridge (ForeignStyleText): color, size, weight and
+      underline of what the update dialog's classes say }
+    var UpdateButton := TStyleManager.Instance.Resolve('TButton', 'update-now', TControlStyleState.ssNormal);
+    var UpdateLink := TStyleManager.Instance.Resolve('TLabel', 'update-link', TControlStyleState.ssNormal);
+    Check('css reaches SC controls: button', (UpdateButton.Bg = TColor($CA3843)) and (UpdateButton.FontSize = 11) and
+      UpdateButton.FontStyleSet and (fsBold in UpdateButton.FontStyle),
+      IntToHex(UpdateButton.Bg, 8) + ' size ' + IntToStr(UpdateButton.FontSize));
+    { every property of the sheet language reaches the SC controls' resolved style }
+    TStyleManager.Instance.LoadFromText('TButton.css-probe { border: 2px solid #ff0000; opacity: 50%; text-align: center; ' +
+      'caret-color: #00ff00; cursor: pointer; padding: 1px 2px 3px 4px; font-weight: 600; font-family: "Consolas", monospace; font-style: italic; transition: color 1s; }' +
+      ' TButton.css-none { border: none; } TButton.css-style { border-style: none; }');
+    var CssProbe := TStyleManager.Instance.Resolve('TButton', 'css-probe', TControlStyleState.ssNormal);
+    var ProbeNone := TStyleManager.Instance.Resolve('TButton', 'css-none', TControlStyleState.ssNormal);
+    var ProbeStyle := TStyleManager.Instance.Resolve('TButton', 'css-style', TControlStyleState.ssNormal);
+    TStyleManager.Instance.LoadFromText(Vcl.Styles.ForeignStyleText('SC'));
+    Check('css reaches SC controls: every property', (CssProbe.BorderWidth = 2) and (CssProbe.BorderColor = TColor($0000FF)) and
+      (Abs(CssProbe.Opacity - 0.5) < 0.001) and (CssProbe.TextAlign = 1) and (CssProbe.CaretColor = TColor($00FF00)) and
+      (CssProbe.CursorName = 'pointer') and (CssProbe.PadTop = 1) and (CssProbe.PadRight = 2) and (CssProbe.PadBottom = 3) and
+      (CssProbe.PadLeft = 4) and CssProbe.FontStyleSet and (fsBold in CssProbe.FontStyle) and
+      (fsItalic in CssProbe.FontStyle) and (CssProbe.FontName = 'Consolas') and (ProbeNone.BorderWidth = 0) and
+      (ProbeStyle.BorderWidth = 0), 'border ' + FloatToStr(CssProbe.BorderWidth) + ' opacity ' + FloatToStr(CssProbe.Opacity) +
+      ' bc ' + IntToHex(CssProbe.BorderColor, 8) + ' caret ' + IntToHex(CssProbe.CaretColor, 8) + ' font [' + CssProbe.FontName + '] set ' + BoolToStr(CssProbe.FontStyleSet, True) + ' none ' + FloatToStr(ProbeNone.BorderWidth) + '/' + FloatToStr(ProbeStyle.BorderWidth) + ' pads ' + IntToStr(CssProbe.PadTop) + IntToStr(CssProbe.PadRight) + IntToStr(CssProbe.PadBottom) + ' align ' + IntToStr(CssProbe.TextAlign) + ' cursor ' + CssProbe.CursorName + ' pad ' + IntToStr(CssProbe.PadLeft));
+    { the application's :root font reaches the SC controls' defaults }
+    SCSetRootFont('"Consolas", monospace', '16px');
+    var RootFontOk := (SCRootFontName = 'Consolas') and (SCRootFontSize = 12);
+    SCSetRootFont('', '');
+    Check('css reaches SC controls: :root font', RootFontOk and (SCRootFontName = '') and (SCRootFontSize = -1), '');
+    Check('css reaches SC controls: label underline', UpdateLink.FontStyleSet and (fsUnderline in UpdateLink.FontStyle), '');
     { the file explorer drags its files out: the tree hands the node over, the shell's data object has the file
       (CF_HDROP, as Explorer takes it) }
     var DragOutFile := TPath.Combine(RunDir, 'drag-out.txt');
@@ -3905,6 +3939,16 @@ begin
       (Length(IconBytes) > 6) and (IconBytes[2] = 1) and (IconBytes[4] >= 8) and
       IconSettings.Contains('"icon":"P.ico"') and IconSettings.Contains('"main":"P.fpr"'),
       IntToStr(Length(IconBytes)) + ' bytes / ' + IconSettings);
+    { a new application's style sheet: bin\default.css (or the one built into the IDE) as app.css, a sheet that parses }
+    var StyleProject := TPath.Combine(Project, 'style-check');
+    ForceDirectories(StyleProject);
+    Shell.ProjectArea.AddDefaultStyle(StyleProject);
+    var StyleText := '';
+    if FileExists(TPath.Combine(StyleProject, 'app.css')) then
+      StyleText := TFile.ReadAllText(TPath.Combine(StyleProject, 'app.css'), TEncoding.UTF8);
+    TDirectory.Delete(StyleProject, True);
+    Check('new application style sheet', StyleText.Contains('--accent') and StyleText.Contains('Button'),
+      IntToStr(Length(StyleText)) + ' characters');
     { a file on the command line (Delphi's bds File.pas): opened in the project it belongs to (the nearest folder
       up with a project file), not taken for a folder }
     var LineProject := TPath.Combine(Project, 'cmdline-check');

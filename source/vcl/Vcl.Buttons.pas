@@ -4498,8 +4498,9 @@ begin
     Result := SCMeasureButtonContentWidth(LCanvas, FDisplay, FIconName, FCaption,
       MulDiv(LM.IconSize, FCurrentPPI, 96),
       MulDiv(LM.Gap, FCurrentPPI, 96),
-      Rect(LPadH, 0, LPadH, 0),
-      SCPickStr(LStyle.FontName, Font.Name), SCPickInt(LStyle.FontSize, Font.Size));
+      Rect(SCPickInt(MulDiv(LStyle.PadLeft, FCurrentPPI, 96), LPadH), 0, SCPickInt(MulDiv(LStyle.PadRight, FCurrentPPI, 96), LPadH), 0),
+      SCPickStr(LStyle.FontName, Font.Name), SCPickInt(LStyle.FontSize, Font.Size),
+      LStyle.FontStyleSet and (fsBold in LStyle.FontStyle));
 
     { 주의: 여유를 <b>한 글자분</b> 둔다. 딱 맞게 주면 트리밍이 마지막 글자를 먹는데, 실측값이
       실제 렌더 폭보다 좁게 나오는 경우가 있어 1~2px 여유로는 모자란다 — 폰트 이름이
@@ -4728,6 +4729,11 @@ begin
   begin
     LRadiusLogical := FRadius;
   end
+  else if LStyle.Radius >= 0 then
+  begin
+    { 스타일시트의 border-radius (속성으로 정한 Radius 다음) }
+    LRadiusLogical := LStyle.Radius;
+  end
   else
   begin
     LRadiusLogical := LM.Radius;
@@ -4776,6 +4782,11 @@ begin
     var LPadH := MulDiv(LM.PadH, FCurrentPPI, 96);
     var LPadV := MulDiv(LM.PadV, FCurrentPPI, 96);
     var LPad := Rect(LPadH, LPadV, LPadH, LPadV);
+    { 스타일시트의 padding(미지정인 쪽은 크기 프리셋의 값) }
+    if LStyle.PadLeft >= 0 then LPad.Left := MulDiv(LStyle.PadLeft, FCurrentPPI, 96);
+    if LStyle.PadTop >= 0 then LPad.Top := MulDiv(LStyle.PadTop, FCurrentPPI, 96);
+    if LStyle.PadRight >= 0 then LPad.Right := MulDiv(LStyle.PadRight, FCurrentPPI, 96);
+    if LStyle.PadBottom >= 0 then LPad.Bottom := MulDiv(LStyle.PadBottom, FCurrentPPI, 96);
 
     { Images/ImageIndex 우선 — 유효하면 해당 아이콘을 SCDrawButtonContent 에 직접 전달 }
     var LImgIcon: TSvgIcon := nil;
@@ -4792,7 +4803,8 @@ begin
     SCDrawButtonContent(D2D, LRect, FDisplay, FIconPosition,
       FIconName, FCaption, FDescription,
       LIconSz, LGap, LPad, LFg, LDescFg,
-      SCPickStr(LStyle.FontName, Font.Name), SCPickInt(LStyle.FontSize, Font.Size), LImgIcon);
+      SCPickStr(LStyle.FontName, Font.Name), SCPickInt(LStyle.FontSize, Font.Size), LImgIcon,
+      LStyle.FontStyleSet and (fsBold in LStyle.FontStyle));
   end;
 
   { 포커스 — Windows 관례대로 글자색 점선 사각형.

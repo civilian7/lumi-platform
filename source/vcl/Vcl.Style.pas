@@ -71,6 +71,14 @@ type
     PadRight: Integer;
     /// <summary>안쪽 여백 — 아래쪽. < 0 = 미설정.</summary>
     PadBottom: Integer;
+    /// <summary>text-align: 0 = start(left), 1 = center, 2 = end(right). < 0 = 미설정.</summary>
+    TextAlign: Integer;
+    /// <summary>opacity: 0.0 ~ 1.0. < 0 = 미설정.</summary>
+    Opacity: Single;
+    /// <summary>caret-color. clNone = 미설정.</summary>
+    CaretColor: TColor;
+    /// <summary>cursor: CSS 이름(pointer, text, ...). '' = 미설정.</summary>
+    CursorName: string;
   end;
 
   /// <summary>단순 셀렉터 — 타입명·클래스·부분·상태의 조합.</summary>
@@ -360,6 +368,14 @@ function ScOwningStyleForm(AControl: TControl): IStyleScope;
 /// <summary>모든 필드가 미설정인 빈 스타일을 반환한다.</summary>
 function SCEmptyStyle: TResolvedStyle;
 
+var
+  /// <summary>애플리케이션 시트의 :root 글꼴. 컨트롤이 글꼴을 직접 정하지 않았을 때 쓴다. '' / -1 = 없음.</summary>
+  SCRootFontName: string;
+  SCRootFontSize: Integer = -1;
+
+/// <summary>:root 의 font-family(목록 가능)와 font-size(px, pt)를 SCRootFontName/Size 로 바꾼다.</summary>
+procedure SCSetRootFont(const AFamily, ASize: string);
+
 /// <summary>
 ///   유틸리티 클래스 시트의 CSS 텍스트(Tailwind 이름·팔레트, SC 가 그리는 속성만).
 ///   모든 앱에 들어 있다 — StyleClass := 'bg-blue-600 text-white rounded-lg'.
@@ -445,6 +461,10 @@ resourcestring
   SStyleUnknownPaddingRightFormat = 'Vcl.Style: 알 수 없는 padding-right 값 "%s"';
   SStyleUnknownPaddingBottomFormat = 'Vcl.Style: 알 수 없는 padding-bottom 값 "%s"';
   SStyleUnknownPropertyFormat = 'Vcl.Style: 알 수 없는 속성 "%s"';
+  SStyleUnknownBorderFormat = 'Vcl.Style: 알 수 없는 border 값 "%s"';
+  SStyleUnknownOpacityFormat = 'Vcl.Style: 알 수 없는 opacity 값 "%s"';
+  SStyleUnknownTextAlignFormat = 'Vcl.Style: 알 수 없는 text-align 값 "%s"';
+  SStyleSizeNotForControlsFormat = 'Vcl.Style: 컨트롤의 %s 는 스타일이 아니라 속성(Width, Height)으로 정합니다.';
   SStyleCompoundSelectorUnsupportedFormat = 'Vcl.Style: 복합 셀렉터 미지원, skip: "%s"';
   SStyleCombinatorSelectorUnsupportedFormat = 'Vcl.Style: 결합자 셀렉터 미지원, skip: "%s"';
   SStyleEmptyPartNameFormat = 'Vcl.Style: 빈 부분 이름 "::", skip: "%s"';
@@ -699,6 +719,26 @@ begin
   Result := TryStrToInt(LVal, AInt);
 end;
 
+// font-size: CSS 의 px(접미어 없으면 px), 또는 pt. 컨트롤의 Font.Size 는 pt 라서 px 는 72/96 으로 환산한다
+// (Vcl.Styles 의 px 와 같은 글자 크기: 12px = 9pt). 실패 시 False.
+function TryParseFontSizePt(const AValue: string; out APoints: Integer): Boolean;
+begin
+  var LVal := Trim(AValue);
+  var LIsPoint := LVal.EndsWith('pt', True);
+  if LIsPoint or LVal.EndsWith('px', True) then
+    LVal := Trim(Copy(LVal, 1, Length(LVal) - 2));
+  var LNumber: Double;
+  Result := TryStrToFloat(LVal, LNumber, TFormatSettings.Invariant) and (LNumber > 0);
+  if Result then
+  begin
+    if not LIsPoint then
+      LNumber := LNumber * 72 / 96;
+    APoints := Round(LNumber);
+    if APoints < 1 then
+      APoints := 1;
+  end;
+end;
+
 // 'px' 접미어가 있으면 제거한 뒤 실수 변환. 실패 시 False.
 function TryParsePxFloat(const AValue: string; out AFloat: Single): Boolean;
 begin
@@ -781,6 +821,10 @@ begin
   Result.PadTop := -1;
   Result.PadRight := -1;
   Result.PadBottom := -1;
+  Result.TextAlign := -1;
+  Result.Opacity := -1;
+  Result.CaretColor := clNone;
+  Result.CursorName := '';
 end;
 
 // ---------------------------------------------------------------------------
@@ -1059,6 +1103,26 @@ begin
   begin
     ABase.PadBottom := AOver.PadBottom;
   end;
+
+  if AOver.TextAlign >= 0 then
+  begin
+    ABase.TextAlign := AOver.TextAlign;
+  end;
+
+  if AOver.Opacity >= 0 then
+  begin
+    ABase.Opacity := AOver.Opacity;
+  end;
+
+  if AOver.CaretColor <> clNone then
+  begin
+    ABase.CaretColor := AOver.CaretColor;
+  end;
+
+  if AOver.CursorName <> '' then
+  begin
+    ABase.CursorName := AOver.CursorName;
+  end;
 end;
 
 // ---------------------------------------------------------------------------
@@ -1107,6 +1171,85 @@ destructor TStyleSheet.Destroy;
 begin
   FRules.Free;
   inherited Destroy;
+end;
+
+// 공백으로 나누되 괄호 안(rgb(0 0 0 / 5%) 같은 값)은 가르지 않는다.
+function SplitCssWords(const AValue: string): TArray<string>;
+begin
+  Result := nil;
+  var LDepth := 0;
+  var LStart := 1;
+  for var I := 1 to Length(AValue) + 1 do
+  begin
+    var LEnd := I > Length(AValue);
+    if not LEnd then
+    begin
+      if AValue[I] = '(' then
+        Inc(LDepth)
+      else if AValue[I] = ')' then
+        Dec(LDepth);
+    end;
+    if LEnd or ((AValue[I] = ' ') and (LDepth = 0)) then
+    begin
+      var LWord := Trim(Copy(AValue, LStart, I - LStart));
+      if LWord <> '' then
+        Result := Result + [LWord];
+      LStart := I + 1;
+    end;
+  end;
+end;
+
+// font-family 목록("Segoe UI", sans-serif)의 첫 글꼴 이름. 따옴표를 벗기고, 일반 이름(sans-serif 등)은
+// 대표 글꼴로 옮긴다. 목록 전체가 일반 이름이면 그 대표 글꼴.
+function FirstFontFamily(const AValue: string): string;
+begin
+  Result := '';
+  var LFallback := '';
+  var LQuoted := False;
+  var LStart := 1;
+  for var I := 1 to Length(AValue) + 1 do
+  begin
+    var LEnd := I > Length(AValue);
+    if (not LEnd) and (AValue[I] = '"') then
+      LQuoted := not LQuoted;
+    if LEnd or ((AValue[I] = ',') and not LQuoted) then
+    begin
+      var LName := Trim(Copy(AValue, LStart, I - LStart));
+      LStart := I + 1;
+      if (Length(LName) >= 2) and ((LName[1] = '"') or (LName[1] = Chr(39))) and (LName[Length(LName)] = LName[1]) then
+        LName := Copy(LName, 2, Length(LName) - 2);
+      if LName = '' then
+        Continue;
+      var LGeneric := '';
+      if SameText(LName, 'sans-serif') or SameText(LName, 'system-ui') or SameText(LName, 'ui-sans-serif') then
+        LGeneric := 'Segoe UI'
+      else if SameText(LName, 'serif') then
+        LGeneric := 'Times New Roman'
+      else if SameText(LName, 'monospace') or SameText(LName, 'ui-monospace') then
+        LGeneric := 'Consolas'
+      else if SameText(LName, 'cursive') or SameText(LName, 'fantasy') then
+        LGeneric := 'Segoe UI';
+      if LGeneric = '' then
+      begin
+        Result := LName;
+        Exit;
+      end;
+      if LFallback = '' then
+        LFallback := LGeneric;
+    end;
+  end;
+  Result := LFallback;
+end;
+
+procedure SCSetRootFont(const AFamily, ASize: string);
+begin
+  SCRootFontName := '';
+  SCRootFontSize := -1;
+  if AFamily <> '' then
+    SCRootFontName := FirstFontFamily(AFamily);
+  var LPoints: Integer;
+  if (ASize <> '') and TryParseFontSizePt(ASize, LPoints) then
+    SCRootFontSize := LPoints;
 end;
 
 // 선언 블록 문자열을 파싱해 AStyle 에 반영한다.
@@ -1253,14 +1396,14 @@ begin
     else
     if SameText(LProp, 'font-family') then
     begin
-      AStyle.FontName := LVal;
+      AStyle.FontName := FirstFontFamily(LVal);
     end
     else
     if SameText(LProp, 'font-size') then
     begin
       var LInt: Integer;
 
-      if TryParsePxInt(LVal, LInt) then
+      if TryParseFontSizePt(LVal, LInt) then
       begin
         AStyle.FontSize := LInt;
       end
@@ -1272,14 +1415,52 @@ begin
     else
     if SameText(LProp, 'font-weight') then
     begin
-      if SameText(LVal, 'bold') then
+      { bold, normal, or a number (600 and over is bold: the weights between are not drawn apart) }
+      var LWeight: Integer;
+      if SameText(LVal, 'bold') or SameText(LVal, 'bolder') then
       begin
         AStyle.FontStyle := AStyle.FontStyle + [fsBold];
+        AStyle.FontStyleSet := True;
+      end
+      else if SameText(LVal, 'normal') or SameText(LVal, 'lighter') then
+      begin
+        AStyle.FontStyle := AStyle.FontStyle - [fsBold];
+        AStyle.FontStyleSet := True;
+      end
+      else if TryStrToInt(LVal, LWeight) and (LWeight >= 100) and (LWeight <= 900) then
+      begin
+        if LWeight >= 600 then
+          AStyle.FontStyle := AStyle.FontStyle + [fsBold]
+        else
+          AStyle.FontStyle := AStyle.FontStyle - [fsBold];
         AStyle.FontStyleSet := True;
       end
       else
       begin
         TLog.Instance.Warn(SRes(@SStyleUnsupportedFontWeightFormat, [LVal]), 'Vcl.Style');
+      end;
+    end
+    else
+    if SameText(LProp, 'text-decoration') then
+    begin
+      if SameText(LVal, 'underline') then
+      begin
+        AStyle.FontStyle := AStyle.FontStyle + [fsUnderline];
+        AStyle.FontStyleSet := True;
+      end
+      else if SameText(LVal, 'line-through') then
+      begin
+        AStyle.FontStyle := AStyle.FontStyle + [fsStrikeOut];
+        AStyle.FontStyleSet := True;
+      end
+      else if SameText(LVal, 'none') then
+      begin
+        AStyle.FontStyle := AStyle.FontStyle - [fsUnderline, fsStrikeOut];
+        AStyle.FontStyleSet := True;
+      end
+      else
+      begin
+        TLog.Instance.Warn(SRes(@SStyleUnsupportedFontStyleFormat, [LVal]), 'Vcl.Style');
       end;
     end
     else
@@ -1298,16 +1479,25 @@ begin
     else
     if SameText(LProp, 'padding') then
     begin
-      var LInt: Integer;
-
-      if TryParsePxInt(LVal, LInt) then
+      { one to four values: all, vertical + horizontal, top + horizontal + bottom, top right bottom left }
+      var LWords := SplitCssWords(LVal);
+      var LSides: array[0..3] of Integer;
+      var LOk := (Length(LWords) >= 1) and (Length(LWords) <= 4);
+      if LOk then
+        for var I := 0 to High(LWords) do
+          if not TryParsePxInt(LWords[I], LSides[I]) then
+            LOk := False;
+      if LOk then
       begin
-        AStyle.PadLeft   := LInt;
-        AStyle.PadTop    := LInt;
-        AStyle.PadRight  := LInt;
-        AStyle.PadBottom := LInt;
-        // 1차 범위 미적용: 값은 향후 호환을 위해 저장하되 렌더에는 미반영
-        TLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
+        case Length(LWords) of
+          1: begin LSides[1] := LSides[0]; LSides[2] := LSides[0]; LSides[3] := LSides[0]; end;
+          2: begin LSides[2] := LSides[0]; LSides[3] := LSides[1]; end;
+          3: LSides[3] := LSides[1];
+        end;
+        AStyle.PadTop    := LSides[0];
+        AStyle.PadRight  := LSides[1];
+        AStyle.PadBottom := LSides[2];
+        AStyle.PadLeft   := LSides[3];
       end
       else
       begin
@@ -1322,8 +1512,6 @@ begin
       if TryParsePxInt(LVal, LInt) then
       begin
         AStyle.PadLeft := LInt;
-        // 1차 범위 미적용: 값은 향후 호환을 위해 저장하되 렌더에는 미반영
-        TLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
       end
       else
       begin
@@ -1338,8 +1526,6 @@ begin
       if TryParsePxInt(LVal, LInt) then
       begin
         AStyle.PadTop := LInt;
-        // 1차 범위 미적용: 값은 향후 호환을 위해 저장하되 렌더에는 미반영
-        TLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
       end
       else
       begin
@@ -1354,8 +1540,6 @@ begin
       if TryParsePxInt(LVal, LInt) then
       begin
         AStyle.PadRight := LInt;
-        // 1차 범위 미적용: 값은 향후 호환을 위해 저장하되 렌더에는 미반영
-        TLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
       end
       else
       begin
@@ -1370,13 +1554,127 @@ begin
       if TryParsePxInt(LVal, LInt) then
       begin
         AStyle.PadBottom := LInt;
-        // 1차 범위 미적용: 값은 향후 호환을 위해 저장하되 렌더에는 미반영
-        TLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
       end
       else
       begin
         TLog.Instance.Warn(SRes(@SStyleUnknownPaddingBottomFormat, [LVal]), 'Vcl.Style');
       end;
+    end
+    else
+    if SameText(LProp, 'border') then
+    begin
+      { shorthand: width, style, color in any order ("none" or a width of 0 draws no border) }
+      var LBorderNone := False;
+      for var LToken in SplitCssWords(LVal) do
+      begin
+        var LWidth: Single;
+        var LColor: TColor;
+        var LTokenName: string;
+        if SameText(LToken, 'none') or SameText(LToken, 'hidden') then
+        begin
+          LBorderNone := True;
+        end
+        else if SameText(LToken, 'solid') or SameText(LToken, 'dashed') or SameText(LToken, 'dotted') or
+          SameText(LToken, 'double') then
+        begin
+          { the style: solid is what is drawn }
+        end
+        else if TryParsePxFloat(LToken, LWidth) then
+        begin
+          AStyle.BorderWidth := LWidth;
+        end
+        else if TryParseTokenValue(LToken, LTokenName) then
+        begin
+          AStyle.BorderColorToken := LTokenName;
+          AStyle.BorderColor := clNone;
+        end
+        else if SCParseColorValue(LToken, LColor) then
+        begin
+          AStyle.BorderColor := LColor;
+          AStyle.BorderColorToken := '';
+        end
+        else
+        begin
+          TLog.Instance.Warn(SRes(@SStyleUnknownBorderFormat, [LVal]), 'Vcl.Style');
+        end;
+      end;
+      if LBorderNone then
+      begin
+        AStyle.BorderWidth := 0;
+      end;
+    end
+    else
+    if SameText(LProp, 'border-style') then
+    begin
+      if SameText(LVal, 'none') or SameText(LVal, 'hidden') then
+      begin
+        AStyle.BorderWidth := 0;
+      end
+      else if not (SameText(LVal, 'solid') or SameText(LVal, 'dashed') or SameText(LVal, 'dotted') or
+        SameText(LVal, 'double')) then
+      begin
+        TLog.Instance.Warn(SRes(@SStyleUnknownBorderFormat, [LVal]), 'Vcl.Style');
+      end;
+    end
+    else
+    if SameText(LProp, 'opacity') then
+    begin
+      var LOpacity: Double;
+      var LText := LVal;
+      var LScale := 1.0;
+      if LText.EndsWith('%') then
+      begin
+        LText := Trim(Copy(LText, 1, Length(LText) - 1));
+        LScale := 0.01;
+      end;
+      if TryStrToFloat(LText, LOpacity, TFormatSettings.Invariant) and (LOpacity >= 0) and (LOpacity * LScale <= 1) then
+      begin
+        AStyle.Opacity := LOpacity * LScale;
+      end
+      else
+      begin
+        TLog.Instance.Warn(SRes(@SStyleUnknownOpacityFormat, [LVal]), 'Vcl.Style');
+      end;
+    end
+    else
+    if SameText(LProp, 'text-align') then
+    begin
+      if SameText(LVal, 'start') or SameText(LVal, 'left') then
+        AStyle.TextAlign := 0
+      else if SameText(LVal, 'center') then
+        AStyle.TextAlign := 1
+      else if SameText(LVal, 'end') or SameText(LVal, 'right') then
+        AStyle.TextAlign := 2
+      else
+        TLog.Instance.Warn(SRes(@SStyleUnknownTextAlignFormat, [LVal]), 'Vcl.Style');
+    end
+    else
+    if SameText(LProp, 'caret-color') then
+    begin
+      var LColor: TColor;
+      if SCParseColorValue(LVal, LColor) then
+      begin
+        AStyle.CaretColor := LColor;
+      end
+      else
+      begin
+        TLog.Instance.Warn(SRes(@SStyleUnknownColorFormat, [LVal]), 'Vcl.Style');
+      end;
+    end
+    else
+    if SameText(LProp, 'cursor') then
+    begin
+      AStyle.CursorName := LowerCase(LVal);
+    end
+    else
+    if SameText(LProp, 'transition') then
+    begin
+      { the controls fade between their states themselves (StateBlend) }
+    end
+    else
+    if SameText(LProp, 'height') or SameText(LProp, 'width') then
+    begin
+      TLog.Instance.Warn(SRes(@SStyleSizeNotForControlsFormat, [LProp]), 'Vcl.Style');
     end
     else
     begin

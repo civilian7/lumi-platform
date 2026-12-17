@@ -2498,7 +2498,7 @@ begin
       if Focused and FCaretOn and ((not IsReadOnly) or ReadOnly) then
       begin
         var LCx := Round(TextLeft + MeasureUpTo(LDisp, DisplayCaret));
-        D2D.FillRect(Rect(LCx, LTextY, LCx + 2, LTextY + LTextH), LFgColor);
+        D2D.FillRect(Rect(LCx, LTextY, LCx + 2, LTextY + LTextH), SCPickColor(LStyle.CaretColor, LFgColor));
       end;
     end;
   end;

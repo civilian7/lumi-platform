@@ -65,14 +65,16 @@ if ((Test-Path $Out) -and ($Clean -or -not (Test-Path $stampFile) -or ((Get-Cont
 New-Item -ItemType Directory -Force $Out | Out-Null
 Set-Content $stampFile $stamp -Encoding utf8
 # lumiStudio's icon (MAINICON, source\ide\lumiStudio.ico): its .rc made a .res by the
-# toolchain's fpcres beside it (the compiler finds a {$R} file only by its source; *.res is ignored by git)
+# lumires beside it (the compiler finds a {$R} file only by its source; *.res is ignored by git)
 if ([IO.Path]::GetFileNameWithoutExtension($Program) -eq 'lumiStudio') {
-  $fpcres = Join-Path $Toolchain 'bin\x86_64-win64\fpcres.exe'
-  & $fpcres (Join-Path $Root 'source\ide\lumiStudio.rc') -of res -o (Join-Path $Root 'source\ide\lumiStudio.res') | Out-Null
-  if (-not (Test-Path (Join-Path $Root 'source\ide\lumiStudio.res'))) { throw 'lumiStudio.res was not made' }
+  $lumires = Join-Path $Root 'bin\lumires.exe'
+  & $lumires (Join-Path $Root 'source\ide\lumiStudio.rc') -o (Join-Path $Root 'source\ide\lumiStudio.res')
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $Root 'source\ide\lumiStudio.res'))) { throw 'lumiStudio.res was not made' }
   # a new project's icon (IdeProject.AddDefaultIcon): there to be replaced, and a replaced one is kept
   $defaultIcon = Join-Path $Root 'bin\default.ico'
   if (-not (Test-Path $defaultIcon)) { Copy-Item (Join-Path $Root 'source\ide\res\default-app.ico') $defaultIcon }
+  $defaultStyle = Join-Path $Root 'bin\default.css'
+  if (-not (Test-Path $defaultStyle)) { Copy-Item (Join-Path $Root 'source\ide\res\default-app.css') $defaultStyle }
 }
 $paths = $dirs | ForEach-Object { "-Fu$_"; "-Fi$_" }
 $profile = Get-Content (Join-Path $Root 'source\vcl\vcl.cfg') | Where-Object { $_ -and -not $_.StartsWith('#') }

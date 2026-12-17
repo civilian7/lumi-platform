@@ -67,14 +67,27 @@ $cfg += '-dFPCMM_MS_ARENAS', '-dFPCMM_MS_TABLE', '-dFPCMM_MS_PERTHREAD'
 $cfg += "-Fu$Base", "-Fo$Base", "-Fl$Base", "-Fu$Rtl"
 Set-Content $toolsCfg -Encoding ASCII -Value $cfg
 
-# the tools' icon (MAINICON, the IDE's): tools\common\lumitool.rc made a .res beside each tool's source by the
-# toolchain's fpcres (the compiler finds a {$R} file only by its source; *.res is ignored by git)
-$fpcres = Join-Path $Bin 'fpcres.exe'
-foreach ($tool in 'lumi', 'lumilsp', 'lumidbg', 'lumidesign') {
-  $toolRes = Join-Path $Root "tools\$tool\$tool.res"
-  & $fpcres (Join-Path $Root 'tools\common\lumitool.rc') -of res -o $toolRes | Out-Null
-  if (-not (Test-Path $toolRes)) { throw "$tool.res was not made" }
+# lumires, the resource compiler (the platform's own, tools\lumires: UTF-8 scripts, no ANSI '?'), then the tools' icon
+# (MAINICON, the IDE's): tools\common\lumitool.rc made a .res beside each tool's source (the compiler finds a {$R} file
+# only by its source; *.res is ignored by git). lumires is built twice: the second time with its own icon.
+function Build-Tool([string]$src, [string[]]$extra) {
+  $log = & (Join-Path $Bin 'ppcx64.exe') -n "@$toolsCfg" "@$(Join-Path $Root 'platform.cfg')" `
+    -B "-FU$Out" "-FE$(Join-Path $Root 'bin')" "-Fu$(Join-Path $Root 'tools\common')" `
+    "-Fu$(Join-Path $Root 'source\net')" "-Fu$(Join-Path $Root 'source\system')" @extra $src 2>&1 | ForEach-Object { "$_" }
+  if ($LASTEXITCODE -ne 0) {
+    $log | Select-String 'Error|Fatal' | ForEach-Object { "  $_" }
+    throw "$src did not compile"
+  }
 }
+$lumires = Join-Path $Root 'bin\lumires.exe'
+Build-Tool (Join-Path $Root 'tools\lumires\lumires.pas') @()
+foreach ($tool in 'lumires', 'lumi', 'lumilsp', 'lumidbg', 'lumidesign') {
+  $toolRes = Join-Path $Root "tools\$tool\$tool.res"
+  & $lumires (Join-Path $Root 'tools\common\lumitool.rc') -o $toolRes
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path $toolRes)) { throw "$tool.res was not made" }
+}
+Build-Tool (Join-Path $Root 'tools\lumires\lumires.pas') @('-dLUMIRES_ICON')
+Write-Host '  [OK] bin\lumires.exe'
 
 foreach ($tool in 'lumi', 'lumilsp', 'lumidbg') {
   $src = Join-Path $Root "tools\$tool\$tool.pas"

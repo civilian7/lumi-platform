@@ -23,7 +23,7 @@ procedure SCDrawButtonContent(AD2D: TD2DCanvas; const ARect: TRect;
   ADisplay: TButtonDisplay; AIconPos: TIconPosition;
   const AIconName, ACaption, ADescription: string;
   AIconSize, AGap: Integer; const APad: TRect; AFg, ADescFg: TColor;
-  const AFontName: string; AFontSize: Integer; AIcon: TSvgIcon = nil);
+  const AFontName: string; AFontSize: Integer; AIcon: TSvgIcon = nil; ABold: Boolean = False);
 
 /// <summary>
 ///   <see cref="SCDrawButtonContent"/> 가 잘리지 않고 그리는 데 필요한 <b>최소 폭</b>을 잽니다.
@@ -46,7 +46,7 @@ procedure SCDrawButtonContent(AD2D: TD2DCanvas; const ARect: TRect;
 function SCMeasureButtonContentWidth(AD2D: TD2DCanvas;
   ADisplay: TButtonDisplay; const AIconName, ACaption: string;
   AIconSize, AGap: Integer; const APad: TRect;
-  const AFontName: string; AFontSize: Integer): Integer;
+  const AFontName: string; AFontSize: Integer; ABold: Boolean = False): Integer;
 
 /// <summary>드롭다운 ▼ 표시를 통일된 형태(chevron-down SVG)로 ARect 우측에 그립니다.
 ///   AIconSize/패딩은 96DPI 논리값을 ACurrentPPI 로 스케일합니다.</summary>
@@ -260,7 +260,7 @@ end;
 function SCMeasureButtonContentWidth(AD2D: TD2DCanvas;
   ADisplay: TButtonDisplay; const AIconName, ACaption: string;
   AIconSize, AGap: Integer; const APad: TRect;
-  const AFontName: string; AFontSize: Integer): Integer;
+  const AFontName: string; AFontSize: Integer; ABold: Boolean = False): Integer;
 begin
   if AD2D = nil then
   begin
@@ -283,7 +283,7 @@ begin
 
   if LHasText then
   begin
-    AD2D.SetFont(AFontName, AFontSize);
+    AD2D.SetFont(AFontName, AFontSize, ABold);
     Result := Result + AD2D.TextWidth(ACaption);
   end;
 end;
@@ -292,7 +292,7 @@ procedure SCDrawButtonContent(AD2D: TD2DCanvas; const ARect: TRect;
   ADisplay: TButtonDisplay; AIconPos: TIconPosition;
   const AIconName, ACaption, ADescription: string;
   AIconSize, AGap: Integer; const APad: TRect; AFg, ADescFg: TColor;
-  const AFontName: string; AFontSize: Integer; AIcon: TSvgIcon = nil);
+  const AFontName: string; AFontSize: Integer; AIcon: TSvgIcon = nil; ABold: Boolean = False);
 begin
   var LInner := Rect(ARect.Left + APad.Left, ARect.Top + APad.Top,
     ARect.Right - APad.Right, ARect.Bottom - APad.Bottom);
@@ -301,7 +301,7 @@ begin
   var LHasText := (ADisplay in [bdText, bdIconText, bdIconTextDesc]) and (ACaption <> '');
   var LHasDesc := (ADisplay = bdIconTextDesc) and (ADescription <> '');
 
-  AD2D.SetFont(AFontName, AFontSize);
+  AD2D.SetFont(AFontName, AFontSize, ABold);
 
   // AIcon(이미지리스트 등 직접 지정) 우선, 없으면 AIconName 을 레지스트리에서 해석.
   var LIcon: TSvgIcon := nil;
@@ -348,7 +348,7 @@ begin
     AD2D.DrawText(ACaption, LLeft, LTop, AFg);
     AD2D.SetFont(AFontName, AFontSize - 1);
     AD2D.DrawText(ADescription, LLeft, LTop + LCapH + 2, ADescFg);
-    AD2D.SetFont(AFontName, AFontSize);
+    AD2D.SetFont(AFontName, AFontSize, ABold);
 
     Exit;
   end;

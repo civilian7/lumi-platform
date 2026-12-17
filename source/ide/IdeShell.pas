@@ -859,7 +859,8 @@ type
     procedure ArrangeListBeside(ADialog: Vcl.WinForms.TWinForm; AList: TControl; const AButtons: array of TControl);
     { Check for Updates' answer: the question above the release's notes as the Markdown preview shows them (links in
       the browser), OK downloads (AAsset) or opens the release's page }
-    function UpdateDialog(const ATag, ANotes, AAsset: string): Vcl.WinForms.TWinForm;
+    function UpdateDialog(const ATag, ANotes, AAsset, APageUrl: string): Vcl.WinForms.TWinForm;
+    procedure UpdatePageClick(ASender: TObject);
     { Help > Check for Updates (AAutomatic False: every answer is shown) and the check at startup (True: only a newer
       version speaks, a failure is silent). GitHub is asked, and the installer fetched, on threads of their own }
     procedure CheckUpdates(AAutomatic: Boolean);
@@ -6771,7 +6772,7 @@ begin
       begin
         { asked first, with the release's notes: then into %TEMP%\lumi-update on a thread of its own; an installer runs
           (asked again), a zip's folder opens }
-        var Asked := UpdateDialog(Tag, Release.S['body'], AssetName);
+        var Asked := UpdateDialog(Tag, Release.S['body'], AssetName, Release.S['html_url']);
         try
           if Asked.ShowModal <> mrOk then
             Exit;
@@ -6812,7 +6813,7 @@ begin
       else if VersionNewer(Tag, IdeVersion) then
       begin
         { no download for this computer: the notes, OK the release's page }
-        var Shown := UpdateDialog(Tag, Release.S['body'], '');
+        var Shown := UpdateDialog(Tag, Release.S['body'], '', Release.S['html_url']);
         try
           if (Shown.ShowModal = mrOk) and (Release.S['html_url'] <> '') then
             Win32.UI.Shell.ShellExecuteW(0, 'open', PWideChar(UnicodeString(Release.S['html_url'])), nil, nil, SW_SHOWNORMAL);
@@ -6851,10 +6852,14 @@ begin
   if LowerCase(ExtractFileExt(ATarget)) = '.exe' then
   begin
     { the installer closes this IDE itself (its Restart Manager asks the window to close: unsaved files are asked
-      about) and starts it again when it is done }
-    if Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateRunInstaller), [AAssetName]), mkConfirmation, [mbnYes, mbnNo]) = IDYES then
-      ShellExecuteW(0, 'open', PWideChar(UnicodeString(ATarget)), '/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS', nil,
-        SW_SHOWNORMAL);
+      about) and starts it again when it is done. It installs where this copy is installed (the folder above bin, where
+      the uninstaller is): not the default folder, not another place; a copy run from a build folder has no uninstaller
+      there and the installer takes its own choice }
+    var Arguments := '/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS';
+    var Installed := ExcludeTrailingPathDelimiter(ExtractFilePath(ExcludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)))));
+    if FileExists(IncludeTrailingPathDelimiter(Installed) + 'unins000.exe') then
+      Arguments := Arguments + ' "/DIR=' + Installed + '"';
+    ShellExecuteW(0, 'open', PWideChar(UnicodeString(ATarget)), PWideChar(UnicodeString(Arguments)), nil, SW_SHOWNORMAL);
   end
   else
   begin
@@ -6863,25 +6868,67 @@ begin
   end;
 end;
 
-function TIdeShell.UpdateDialog(const ATag, ANotes, AAsset: string): Vcl.WinForms.TWinForm;
+function TIdeShell.UpdateDialog(const ATag, ANotes, AAsset, APageUrl: string): Vcl.WinForms.TWinForm;
+const
+  Side = 24;
 begin
-  Result := ModalDialog(PlainCaption(SRes(@SCmdHelpCheckUpdates)), dsView);
-  Result.BorderStyle := bsSizeable;
-  var Question := TLabel.Create(Result);
-  Question.Parent := Result;
-  Question.Name := 'UpdateQuestion';
-  Question.Align := alTop;
-  Question.Height := 36;
-  Question.WordWrap := True;
-  Question.Caption := if AAsset <> '' then Format(SRes(@SUpdateDownload), [ATag, IdeVersion, AAsset])
-    else Format(SRes(@SUpdateAvailable), [ATag, IdeVersion]);
-  DialogButtons(Result);
+  { the head (the program's icon, "a new version", the version now -> the new), the release's notes in a box, the link to
+    all of them on GitHub, one big button, and "later" under it }
+  Result := ModalDialog(PlainCaption(SRes(@SCmdHelpCheckUpdates)), dsSmall);
+  Result.SetBounds(0, 0, 416, 640);
+  Result.Tag := Ord(dsView);
+  var Width := Result.ClientWidth;
+  var Banner := TIdeUpdateBanner.Create(Result);
+  Banner.Parent := Result;
+  Banner.SetBounds(0, 0, Width, 188);
+  Banner.Title := SRes(@SUpdateTitle);
+  Banner.OldVersion := 'v' + IdeVersion;
+  Banner.NewVersion := if ATag.StartsWith('v', True) then ATag else 'v' + ATag;
+  var Heading := TLabel.Create(Result);
+  Heading.Parent := Result;
+  Heading.Caption := SRes(@SUpdateNotes);
+  Heading.StyleClass := 'update-heading';
+  Heading.SetBounds(Side, 204, Width - 2 * Side, 20);
   var Notes := TMarkdownViewer.Create(Result);
   Notes.Parent := Result;
   Notes.Name := 'UpdateNotes';
-  Notes.Align := alClient;
+  Notes.SetBounds(Side, 228, Width - 2 * Side, 232);
   Notes.Markdown := ANotes;
   Notes.OnLinkClick := MarkdownLinkClick;
+  var Full := TLabel.Create(Result);
+  Full.Parent := Result;
+  Full.Name := 'UpdateFullNotes';
+  Full.StyleClass := 'update-link';
+  Full.Cursor := crHandPoint;
+  Full.Caption := SRes(@SUpdateFullNotes);
+  Full.Hint := APageUrl;
+  Full.SetBounds(Side, 468, Width - 2 * Side, 20);
+  Full.OnClick := UpdatePageClick;
+  Full.Visible := APageUrl <> '';
+  var Now_ := TButton.Create(Result);
+  Now_.Parent := Result;
+  Now_.Name := 'UpdateNow';
+  Now_.StyleClass := 'update-now';
+  Now_.Caption := if AAsset <> '' then SRes(@SUpdateNow) else SRes(@SUpdateOpenPage);
+  Now_.ModalResult := mrOk;
+  Now_.Default := True;
+  Now_.SetBounds(Side, 504, Width - 2 * Side, 52);
+  var Later := TButton.Create(Result);
+  Later.Parent := Result;
+  Later.Name := 'UpdateLater';
+  Later.StyleClass := 'update-later';
+  Later.Caption := SRes(@SUpdateLater);
+  Later.ModalResult := mrCancel;
+  Later.Cancel := True;
+  Later.SetBounds((Width - 120) div 2, 568, 120, 28);
+  Result.ClientHeight := 608;
+end;
+
+procedure TIdeShell.UpdatePageClick(ASender: TObject);
+begin
+  var Address := TControl(ASender).Hint;
+  if Address <> '' then
+    Win32.UI.Shell.ShellExecuteW(0, 'open', PWideChar(UnicodeString(Address)), nil, nil, SW_SHOWNORMAL);
 end;
 
 { OK and Cancel at the bottom right (Delphi's dialogs) }
@@ -12294,10 +12341,14 @@ begin
   ForceDirectories(Folder);
   TFile.WriteAllText(NewProjectFileOf(Folder, Name), ProjectArea.NewProjectSettings(Name + ProgramFileExtension) + sLineBreak, TEncoding.UTF8);
   ProjectArea.AddDefaultIcon(Folder, Name);
+  ProjectArea.AddDefaultStyle(Folder);
+  { the application's look: app.css, built into the program and given to every form }
   WriteSourceFile(TPath.Combine(Folder, Name + ProgramFileExtension),
     'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE GUI}' + sLineBreak + sLineBreak +
-    'uses' + sLineBreak + '  Vcl.Base.Forms;' + sLineBreak + sLineBreak +
-    'begin' + sLineBreak + '  Application.Initialize;' + sLineBreak + '  Application.Run;' + sLineBreak + 'end.' + sLineBreak);
+    'uses' + sLineBreak + '  Vcl.Styles, Vcl.Base.Forms;' + sLineBreak + sLineBreak +
+    '{$embedstr AppStyle ''app.css''}' + sLineBreak + sLineBreak +
+    'begin' + sLineBreak + '  Application.Initialize;' + sLineBreak + '  RegisterAppStyle(AppStyle, ''app.css'');' + sLineBreak +
+    '  Application.Run;' + sLineBreak + 'end.' + sLineBreak);
   if FFolder <> '' then
     ProjectArea.AddProjectToGroup(Folder);
   OpenFolder(Folder);

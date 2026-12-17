@@ -39,6 +39,21 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   end;
 
+  { the update dialog's head: a blue field, the program's icon, "a new version", and the version now -> the new one
+    as two pills }
+  TIdeUpdateBanner = class(TCustomControl)
+  private
+    FTitle: string;
+    FOldVersion: string;
+    FNewVersion: string;
+  protected
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
+  public
+    property Title: string read FTitle write FTitle;
+    property OldVersion: string read FOldVersion write FOldVersion;
+    property NewVersion: string read FNewVersion write FNewVersion;
+  end;
+
   { About's backdrop: the splash's Namsan, its tower and the city, faint in one grey at the bottom right, under the
     text }
   TIdeSeoulBackdrop = class(TCustomControl)
@@ -121,6 +136,47 @@ begin
   finally
     DestroyIcon(Icon);
   end;
+end;
+
+procedure TIdeUpdateBanner.DoPaintD2D(ACanvas: TD2DCanvas);
+const
+  FieldTop = TColor($F6823B);
+  FieldBottom = TColor($D2501E);
+begin
+  var Unit_ := CurrentPPI / 96;
+  var FontName := Font.Name;
+  ACanvas.FillGradientRect(ClientRect, FieldTop, FieldBottom, True);
+  { the icon on a rounded tile, as the program's own }
+  var Side := Round(64 * Unit_);
+  var Left := (ClientWidth - Side) div 2;
+  var Top := Round(24 * Unit_);
+  var Icon := LoadImage(HInstance, 'MAINICON', IMAGE_ICON, Side, Side, LR_DEFAULTCOLOR);
+  if Icon <> 0 then
+    try
+      var Picture := ACanvas.CreateBitmapFromHIcon(Icon);
+      if Picture <> nil then
+        ACanvas.DrawBitmap(Picture, Rect(Left, Top, Left + Side, Top + Side), 1, bqHighCubic);
+    finally
+      DestroyIcon(Icon);
+    end;
+  { "a new version" }
+  ACanvas.SetFont(FontName, 15, True);
+  ACanvas.DrawTextRect(Rect(0, Top + Side + Round(16 * Unit_), ClientWidth, Top + Side + Round(44 * Unit_)), FTitle,
+    taCenter, TextWhite, 1, 0);
+  { the two pills and the arrow between them }
+  ACanvas.SetFont(FontName, 9.5, True);
+  var PillHeight := Round(24 * Unit_);
+  var PillWidth := Round(76 * Unit_);
+  var ArrowWidth := Round(28 * Unit_);
+  var PillTop := Top + Side + Round(54 * Unit_);
+  var Start := (ClientWidth - (2 * PillWidth + ArrowWidth)) div 2;
+  var OldPill := Rect(Start, PillTop, Start + PillWidth, PillTop + PillHeight);
+  var NewPill := Rect(Start + PillWidth + ArrowWidth, PillTop, Start + 2 * PillWidth + ArrowWidth, PillTop + PillHeight);
+  ACanvas.FillRoundRect(OldPill, PillHeight div 2, TextWhite, 0.22);
+  ACanvas.DrawTextRect(OldPill, FOldVersion, taCenter, TextWhite, 1, 0);
+  ACanvas.FillRoundRect(NewPill, PillHeight div 2, TextWhite, 1);
+  ACanvas.DrawTextRect(NewPill, FNewVersion, taCenter, TColor($D2501E), 1, 0);
+  ACanvas.DrawTextRect(Rect(OldPill.Right, PillTop, NewPill.Left, PillTop + PillHeight), #$2192, taCenter, TextWhite, 1, 0);
 end;
 
 procedure TIdeSeoulBackdrop.DoPaintD2D(ACanvas: TD2DCanvas);

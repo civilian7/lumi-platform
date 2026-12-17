@@ -1714,6 +1714,21 @@ begin
   if FRequired and (FRequiredPosition = rpLeftTop) then
   begin
     LLeftPad := Sc(LBL_LEFT_PAD);
+  end
+  else if LStyle.PadLeft >= 0 then
+  begin
+    { 스타일시트의 padding(좌우; 위아래는 글이 세로로 가운데에 놓이므로 쓰지 않는다) }
+    LLeftPad := Sc(LStyle.PadLeft);
+  end;
+
+  { text-align: 속성(Alignment)을 정하지 않았을 때(기본 왼쪽)만 스타일시트가 이긴다 }
+  var LAlignment := FAlignment;
+  if (LStyle.TextAlign >= 0) and (FAlignment = taLeftJustify) then
+  begin
+    case LStyle.TextAlign of
+      1: LAlignment := taCenter;
+      2: LAlignment := taRightJustify;
+    end;
   end;
 
   { 블링크로 숨김 상태여도 배경·테두리·필수(*) 표시는 그대로 두고 텍스트만 안 그린다 —
@@ -1800,7 +1815,8 @@ begin
           end;
         end;
 
-        D2D.DrawTextRect(LRect, LText, FAlignment, LColor, 1.0, LLeftPad, LTrim);
+        D2D.DrawTextRect(LRect, LText, LAlignment, LColor, 1.0, LLeftPad, LTrim, fsUnderline in LFontStyle,
+          fsStrikeOut in LFontStyle);
       end;
     end;
   end;
@@ -1831,7 +1847,7 @@ begin
       end;
 
       var LTextX := LLeftPad;
-      case FAlignment of
+      case LAlignment of
         taRightJustify:
           LTextX := ClientWidth - LLeftPad - LTextW;
         taCenter:

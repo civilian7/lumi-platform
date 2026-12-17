@@ -314,6 +314,11 @@ type
     FFontSize: Single;
     FFontBold: Boolean;
     FFontItalic: Boolean;
+    { 스타일시트가 정한 글꼴(font-family/size/weight/style) — 있으면 SetFont 가 컨트롤이 준 값을 이것으로 덮는다 }
+    FStyleFamily: string;
+    FStyleSize: Single;
+    FStyleBold: Integer;
+    FStyleItalic: Integer;
     { FontKey 캐시 — 글자 호출마다 IntToStr·결합으로 키를 새로 짓지 않도록 SetFont 가 실제로
       바뀔 때만 비운다(''). PPI 는 PPI 프로퍼티가 필드 직접 쓰기라 SetFont 를 거치지 않으므로
       FontKey 가 매번 FFontKeyPPI 와 대조한다. }
@@ -492,6 +497,7 @@ type
     procedure SetTextAntialiasMode(AValue: TTextAntialias);
     procedure ApplyAntialiasModes;
     function  DeviceContext: ID2D1DeviceContext;
+    procedure SetFontCore(const AFamily: string; ASize: Single; ABold: Boolean; AItalic: Boolean);
     procedure PushLayerInternal(AGeometry: ID2D1Geometry; AOpacity: Single);
     { 현재 FTarget 의 변환 행렬을 얻는다. FTarget 이 nil 이면 항등 행렬을 돌려준다. }
     function CurrentTransform: TD2D1Matrix3x2F;
@@ -1005,6 +1011,12 @@ type
     { ---- 텍스트 ---- }
     /// <summary>이후 텍스트 그리기와 측정에 쓸 글꼴 이름, 크기(pt), 굵게·기울임 여부를 설정한다.</summary>
     procedure SetFont(const AFamily: string; ASize: Single; ABold: Boolean = False; AItalic: Boolean = False); override;
+    /// <summary>
+    ///   스타일시트가 정한 글꼴을 건다. 이후 SetFont 는 여기 정해진 것(빈 글꼴·음수 크기·-1 는 미설정)을
+    ///   컨트롤이 준 값보다 앞세운다 — 컨트롤마다 스타일 글꼴을 읽는 코드를 따로 두지 않아도 CSS 의
+    ///   font-* 가 모든 컨트롤에 닿는다.
+    /// </summary>
+    procedure SetStyleFont(const AFamily: string; ASize: Single; ABold, AItalic: Integer);
     /// <summary>현재 캔버스에 설정된 글꼴 이름을 반환한다.</summary>
     function  FontFamily: string; override;
     /// <summary>현재 캔버스에 설정된 글꼴 크기를 포인트 단위로 반환한다.</summary>
@@ -2262,6 +2274,9 @@ constructor TD2DCanvas.Create;
 begin
   inherited Create;
   FGlobalAlpha := 1.0;
+  FStyleSize := -1;
+  FStyleBold := -1;
+  FStyleItalic := -1;
   FBrushCache := TDictionary<TBrushKey, ID2D1SolidColorBrush>.Create;
   FLinearGradCache := TDictionary<UInt64, ID2D1LinearGradientBrush>.Create;
   FRadialGradCache := TDictionary<UInt64, ID2D1RadialGradientBrush>.Create;
@@ -5803,7 +5818,32 @@ end;
 
 { ---- 텍스트 ---- }
 
+procedure TD2DCanvas.SetStyleFont(const AFamily: string; ASize: Single; ABold, AItalic: Integer);
+begin
+  FStyleFamily := AFamily;
+  FStyleSize := ASize;
+  FStyleBold := ABold;
+  FStyleItalic := AItalic;
+end;
+
 procedure TD2DCanvas.SetFont(const AFamily: string; ASize: Single; ABold: Boolean; AItalic: Boolean);
+begin
+  var LFamily := AFamily;
+  var LSize := ASize;
+  var LBold := ABold;
+  var LItalic := AItalic;
+  if FStyleFamily <> '' then
+    LFamily := FStyleFamily;
+  if FStyleSize >= 0 then
+    LSize := FStyleSize;
+  if FStyleBold >= 0 then
+    LBold := FStyleBold = 1;
+  if FStyleItalic >= 0 then
+    LItalic := FStyleItalic = 1;
+  SetFontCore(LFamily, LSize, LBold, LItalic);
+end;
+
+procedure TD2DCanvas.SetFontCore(const AFamily: string; ASize: Single; ABold: Boolean; AItalic: Boolean);
 begin
   // 컨트롤은 그릴 때마다 같은 값으로 부른다 — 바뀐 것이 없으면 폰트키를 그대로 둬야
   // 다음 글자 호출이 키를 다시 짓지 않는다. 크기는 정확 비교가 맞다(값이 조금이라도

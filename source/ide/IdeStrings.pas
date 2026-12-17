@@ -182,6 +182,12 @@ resourcestring
   SUpdateDownloading = '%s 을(를) 내려받는 중입니다...';
   SUpdateHashMismatch = '내려받은 %s 이(가) 릴리스에 적힌 해시와 다릅니다. 설치하지 않고 지웠습니다.';
   SUpdateDownloaded = '%s 을(를) 내려받았습니다.';
+  SUpdateTitle = '새 버전이 있습니다';
+  SUpdateNotes = '업데이트 내용';
+  SUpdateFullNotes = 'GitHub에서 전체 보기';
+  SUpdateNow = '지금 업데이트';
+  SUpdateOpenPage = '릴리스 페이지 열기';
+  SUpdateLater = '나중에';
   SGitMessage = '커밋 메시지';
   SGitCommitted = '커밋함: %s';
   SOptionsShowNonVisual = '비시각 컴포넌트 표시(&N)';
@@ -902,7 +908,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..866] of TResStringItem = (
+  IdeStringItems: array[0..872] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
     (Res: @SArrangeComponents; Name: 'SArrangeComponents'),
@@ -1071,6 +1077,12 @@ const
     (Res: @SUpdateDownload; Name: 'SUpdateDownload'),
     (Res: @SUpdateRunInstaller; Name: 'SUpdateRunInstaller'),
     (Res: @SUpdateDownloaded; Name: 'SUpdateDownloaded'),
+    (Res: @SUpdateTitle; Name: 'SUpdateTitle'),
+    (Res: @SUpdateNotes; Name: 'SUpdateNotes'),
+    (Res: @SUpdateFullNotes; Name: 'SUpdateFullNotes'),
+    (Res: @SUpdateNow; Name: 'SUpdateNow'),
+    (Res: @SUpdateOpenPage; Name: 'SUpdateOpenPage'),
+    (Res: @SUpdateLater; Name: 'SUpdateLater'),
     (Res: @SGitMessage; Name: 'SGitMessage'),
     (Res: @SGitCommitted; Name: 'SGitCommitted'),
     (Res: @SOptionsShowNonVisual; Name: 'SOptionsShowNonVisual'),

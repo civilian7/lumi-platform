@@ -57,6 +57,9 @@ type
       project's), or without it the one linked into the IDE (DEFAULTAPPICON, tools\icons\make_default_app_icon.py),
       as <AName>.ico in AFolder, named in its .lumiproj ("icon") }
     procedure AddDefaultIcon(const AFolder, AName: string);
+    { a new application's style sheet, app.css, as the icon: default.css beside the IDE (replaced there, it is every new
+      application's), or without it the one linked into the IDE (DEFAULTAPPCSS, res\default-app.css) }
+    procedure AddDefaultStyle(const AFolder: string);
     { the active project after the ones it needs (Compile, Build) }
     { ACommand build (Delphi's Compile: skipped when nothing changed) or rebuild (Build: everything again) }
     procedure BuildWithDependencies(const ACommand: string = 'build');
@@ -1249,6 +1252,22 @@ begin
     TFile.WriteAllText(ProjectFile, Doc.ToJSON(False) + sLineBreak, TEncoding.UTF8);
   finally
     Doc.Free;
+  end;
+end;
+
+procedure TIdeProject.AddDefaultStyle(const AFolder: string);
+begin
+  var Target := TPath.Combine(AFolder, 'app.css');
+  var Chosen := ExtractFilePath(ParamStr(0)) + 'default.css';
+  if FileExists(Chosen) then
+    TFile.Copy(Chosen, Target, True)
+  else
+  begin
+    if FindResource(HInstance, 'DEFAULTAPPCSS', RT_RCDATA) = 0 then
+      Exit;
+
+    var Resource := autofree TResourceStream.Create(HInstance, 'DEFAULTAPPCSS', RT_RCDATA);
+    Resource.SaveToFile(Target);
   end;
 end;
 

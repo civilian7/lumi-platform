@@ -118,8 +118,19 @@ begin
   StartCommandPipe(CommandPipeName('lumi-ide'));
   StartCommandHttp(0);
   RegisterCommandInstance('ide');
-  { the IDE is ready: the splash goes (the user: its look has been checked, it closes by itself now) and the
-    IDE's window gets the activation it held }
+  { the IDE is ready when its start's work is done: the splash stays through the project's first check (Error
+    Insight's, which begins a moment after the project opens and runs on a copy), at most half a minute; then it goes
+    and the IDE's window gets the activation it held }
+  if Assigned(SplashWindow) and Shell.ProjectArea.HasProject then
+  begin
+    SplashStep(Splash, SRes(@SSplashFinishing));
+    var WaitUntil := GetTickCount64 + 30000;
+    while (Shell.Diagnostics.InsightTimer.Enabled or Shell.Diagnostics.InsightRunning) and (GetTickCount64 < WaitUntil) do
+    begin
+      Application.ProcessMessages;
+      Sleep(10);
+    end;
+  end;
   StartupSplash := nil;
   if Assigned(SplashWindow) then
   begin

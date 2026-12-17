@@ -32,6 +32,7 @@
   Exit code: 0 success, 1 diagnostics/failed checks, 2 usage or tool error. *)
 
 {$APPTYPE CONSOLE}
+{$R lumi.res}
 
 uses
   Windows, Winsock2, SysUtils, Classes, Win32.UI.Shell, Win32.Foundation, System.JsonDataObjects, LumiUses, LumiPe, LumiDproj, LumiRun, LumiAbi, LumiProjectFile;
@@ -4131,7 +4132,7 @@ begin
       end
       else if Method = 'initialize' then
         Write(Output, '{"jsonrpc":"2.0","id":' + Id + ',"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},' +
-          '"serverInfo":{"name":"lumi","version":"0.3.0"}}}' + #10)
+          '"serverInfo":{"name":"lumi","version":"0.3.1"}}}' + #10)
       else if Method = 'ping' then
         Write(Output, '{"jsonrpc":"2.0","id":' + Id + ',"result":{}}' + #10)
       else if Method = 'tools/list' then

@@ -11,6 +11,7 @@ program lumilsp;
   diagnostics. }
 
 {$APPTYPE CONSOLE}
+{$R lumilsp.res}
 
 uses
   Windows, SysUtils, Classes, System.JsonDataObjects, LumiUses, LumiRun, LumiProjectFile;

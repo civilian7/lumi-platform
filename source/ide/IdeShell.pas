@@ -10,7 +10,7 @@ uses
   System.SysUtils, System.Classes, System.UITypes, System.RegularExpressions, Winapi.Windows, Winapi.Messages,
   Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Graphics,
   Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.Designer, Vcl.Timers, System.JsonDataObjects, Vcl.TreeView, Vcl.Memo, Vcl.ListBox, Vcl.ListView,
-  Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Vcl.Labels, Insight.Outline, Vcl.Tabs,
+  Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, Vcl.Splitter, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Vcl.Labels, Insight.Outline, Vcl.Tabs,
   Vcl.Inspector, Vcl.Inspector.Editors, Vcl.Inspector.Types, Vcl.Bar, Vcl.Terminal, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.SharedEditors, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.StatusBar, Vcl.ImageBox,
   LumiPe, LumiAbi, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.XmlDoc, Insight.Diagram, Vcl.Mermaid,
@@ -140,7 +140,7 @@ type
 const
   { the IDE's version (SemVer, from 0.1.0 - the user's decision 2026-12-02): About shows it, Check for Updates
     compares it with the latest GitHub release's tag (vX.Y.Z) }
-  IdeVersion = '0.3.0';
+  IdeVersion = '0.3.1';
   { the project's home (About links it) }
   IdeHomeUrl = 'https://github.com/civilian7/lumiStudio';
   { where its releases are }
@@ -6148,6 +6148,8 @@ begin
       Lines := Lines + [(if Tabs.Pages[Index] = Tabs.ActivePage then '>' else '') + Tabs.Pages[Index].Hint];
   ForceDirectories(ExtractFilePath(RecentFile));
   TFile.WriteAllLines(ExtractFilePath(RecentFile) + 'session.txt', Lines, TEncoding.UTF8);
+  { whose session it is: the IDE (its exe) that saved it }
+  TFile.WriteAllText(ExtractFilePath(RecentFile) + 'session.owner', ParamStr(0), TEncoding.UTF8);
 end;
 
 function TIdeShell.RestoreSession: Boolean;
@@ -6155,6 +6157,11 @@ begin
   Result := False;
   var SessionFile := ExtractFilePath(RecentFile) + 'session.txt';
   if Vcl.Base.Forms.Application.Unattended or not FileExists(SessionFile) then
+    Exit;
+  { a first start of this installation opens nothing: the session was left by another one (a build in a source
+    checkout, an earlier install elsewhere) that shares the user's folder with it }
+  var OwnerFile := ExtractFilePath(RecentFile) + 'session.owner';
+  if not FileExists(OwnerFile) or not SameText(Trim(TFile.ReadAllText(OwnerFile, TEncoding.UTF8)), ParamStr(0)) then
     Exit;
   var Lines := TFile.ReadAllLines(SessionFile, TEncoding.UTF8);
   if (Length(Lines) = 0) or not DirectoryExists(Lines[0]) then
@@ -11812,6 +11819,11 @@ begin
     Preview.OnLinkClick := MarkdownLinkClick;
     Preview.OnLinkHover := MarkdownLinkHover;
     Preview.OnContextMenu := MarkdownContextMenu;
+    { the width between the text and its preview is the user's to move }
+    var PreviewSplitter := TSplitter.Create(Page);
+    PreviewSplitter.Parent := Page;
+    PreviewSplitter.Align := alRight;
+    PreviewSplitter.Left := Preview.Left - 1;
   end;
   if SameText(ExtractFileExt(AFileName), '.pas') or IsProgramFileName(AFileName) then
     Result.OnCustomTokenAttribute := EditorTokenColor;

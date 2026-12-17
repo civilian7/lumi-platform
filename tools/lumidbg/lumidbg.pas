@@ -28,6 +28,7 @@
   a step over a call puts a breakpoint after it; the call stack follows the frame pointers. *)
 
 {$APPTYPE CONSOLE}
+{$R lumidbg.res}
 
 uses
   Windows, SysUtils, Classes, Math, SyncObjs, Generics.Collections, System.JsonDataObjects, DwarfLines, DwarfInfo;

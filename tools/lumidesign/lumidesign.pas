@@ -42,6 +42,7 @@ program lumidesign;
   Exit code: 0 success, 1 failed check, 2 usage. *)
 
 {$APPTYPE CONSOLE}
+{$R lumidesign.res}
 
 uses
   System.JsonDataObjects,

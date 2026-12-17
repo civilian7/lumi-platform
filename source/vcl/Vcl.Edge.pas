@@ -596,6 +596,10 @@ type
     FResponseStatusFilter: Integer;
     /// <summary>보관 직전 호스트 창의 DPI — 되붙일 때 다르면 래스터 배율을 새 창에 맞춘다. 0 = 모름.</summary>
     FParkedDpi: UINT;
+    /// <summary>폼 창 안에서 네이티브 웹뷰가 놓인 자리(폼 창 좌표) — 바뀔 때만 네이티브에 알린다.</summary>
+    FHostPlace: TRect;
+    /// <summary>네이티브 웹뷰가 지금 보이게 해 둔 상태(숨겨서 낳기가 끝난 뒤의 것).</summary>
+    FHostShown: Boolean;
 
     /// <summary>새로 만든 네이티브 웹뷰에 요청 필터·요청 콜백·응답 콜백을 건다.</summary>
     procedure ApplyRequestHooks;
@@ -647,6 +651,18 @@ type
     procedure SetAcceptHostFileDrop(AValue: Boolean);
     /// <summary>WebView2 의 자식 창들에서 드롭 대상을 걷어내고 우리 것을 건다.</summary>
     procedure InstallHostDropTarget;
+    /// <summary>
+    ///   네이티브 웹뷰를 올려 둘 실제 창 — 이 컨트롤을 그리는 폼 창.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 컨트롤은 창이 없고 <c>Handle</c> 은 메시지 전용 창이다 — 그 자식으로 만든 웹뷰는
+    ///   화면에 나오지 않는다. 폼 창의 자식으로 만들고 이 컨트롤의 자리를 따라가게 한다.
+    /// </remarks>
+    function HostWindow: HWND;
+    /// <summary>네이티브 웹뷰를 이 컨트롤의 자리(폼 창 좌표)와 보임에 맞춘다. 그릴 때마다 부른다.</summary>
+    procedure SyncHostWindow;
+    /// <summary>이 웹뷰의 네이티브 창들(폼 창의 자식 중 이 자리에 놓인 것)에 같은 일을 한다.</summary>
+    procedure ForEachNativeWindow(const AProc: TProc<HWND>);
     /// <summary>걸어 둔 드롭 대상을 거둔다.</summary>
     procedure RemoveHostDropTarget;
     /// <summary>호스트가 받은 외부 파일 드롭을 알린다.</summary>
@@ -3519,8 +3535,9 @@ begin
     if FParked then
     begin
       FParked := False;
-      WV_Reparent(FWebView, Handle);
-      WV_Resize(FWebView, 0, 0, ClientWidth, ClientHeight);
+      WV_Reparent(FWebView, HostWindow);
+      FHostPlace := Rect(0, 0, 0, 0);
+      SyncHostWindow;
 
       // 떼어 낸 창처럼 DPI 가 다른 창으로 되붙었으면 웹뷰는 옛 배율로 그린다 — 새 창에 맞춘다.
       if (FParkedDpi <> 0) and (GetDpiForWindow(Handle) <> FParkedDpi) then
@@ -3578,7 +3595,9 @@ begin
     // 주의: 색은 <b>인스턴스 인자</b>로 넘긴다 — 네이티브가 보관 창에서 낳아 색을 정한 뒤 이 창으로 옮긴다.
     //   숨겨서 낳는다 — 첫 문서가 칠해지기 전의 빈 흰 면이 보이지 않게 한다.
     FRevealPending := True;
-    FWebView := WV_CreateAsync(Handle, 0, 0, ClientWidth, ClientHeight,
+    FHostPlace := Rect(0, 0, 0, 0);
+    FHostShown := True;
+    FWebView := WV_CreateAsync(HostWindow, 0, 0, ClientWidth, ClientHeight,
       PWideChar(LUDF), SCWebViewColorToArgb(LColor), WV_CREATE_START_HIDDEN, WV_ReadyCB, Self);
   finally
     FCreating := False;
@@ -3722,7 +3741,7 @@ begin
   end;
 
   { 컨트롤러 준비 완료 — 현재 크기로 동기화(생성~준비 사이 리사이즈 대비) }
-  WV_Resize(FWebView, 0, 0, ClientWidth, ClientHeight);
+  SyncHostWindow;
 
   { 주의: 자식 창은 <b>지금</b>에야 있다 — 생성은 비동기라 CreateWnd 시점에는 아직 없다. }
   InstallHostDropTarget;
@@ -3840,7 +3859,9 @@ begin
 
   if FWebView <> nil then
   begin
-    WV_SetVisible(FWebView, 1);
+    // 숨겨진 탭 안에서 드러나면 보이게 하지 않는다 — 그릴 때 SyncHostWindow 가 보일 때 켠다.
+    FHostShown := Showing and Visible;
+    WV_SetVisible(FWebView, Ord(FHostShown));
   end;
 end;
 
@@ -4752,6 +4773,9 @@ end;
 
 procedure TWebView.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
+  { 폼이 그린 뒤에 네이티브 웹뷰가 따라온다 — 자리가 바뀌는 모든 변경은 그림을 부른다. }
+  SyncHostWindow;
+
   { 둥근 모서리 바깥을 부모색으로 먼저 덮는다 — 안 덮으면 네 귀퉁이에 직전 내용이 남는다
     (스타일이 Radius 를 주지 않으면 각진 사각이라 아무 일도 없다). }
   D2D.Clear(ParentBgColor);
@@ -4888,9 +4912,56 @@ procedure TWebView.Resize;
 begin
   inherited;
 
-  if FWebView <> nil then
+  SyncHostWindow;
+end;
+
+function TWebView.HostWindow: HWND;
+begin
+  var LWindow := WindowControl;
+
+  if Assigned(LWindow) then
   begin
-    WV_Resize(FWebView, 0, 0, ClientWidth, ClientHeight);
+    Result := LWindow.Handle;
+  end
+  else
+  begin
+    Result := Handle;
+  end;
+end;
+
+procedure TWebView.SyncHostWindow;
+begin
+  if (FWebView = nil) or (csDesigning in ComponentState) then
+  begin
+    Exit;
+  end;
+
+  var LHost := HostWindow;
+  var LShown := Showing and Visible;
+
+  if LShown and (LHost <> 0) then
+  begin
+    var LOrigin := ClientToScreen(Point(0, 0));
+    var LCorner := ClientToScreen(Point(ClientWidth, ClientHeight));
+
+    Winapi.Windows.ScreenToClient(LHost, LOrigin);
+    Winapi.Windows.ScreenToClient(LHost, LCorner);
+
+    var LPlace := Rect(LOrigin.X, LOrigin.Y, LCorner.X, LCorner.Y);
+
+    if not EqualRect(LPlace, FHostPlace) then
+    begin
+      FHostPlace := LPlace;
+      WV_Resize(FWebView, LPlace.Left, LPlace.Top, Max(1, LPlace.Right - LPlace.Left),
+        Max(1, LPlace.Bottom - LPlace.Top));
+    end;
+  end;
+
+  // 숨겨서 낳기가 끝나기 전에는 보임을 건드리지 않는다 — 드러내는 일은 RevealWebView 몫이다.
+  if (LShown <> FHostShown) and not FRevealPending then
+  begin
+    FHostShown := LShown;
+    WV_SetVisible(FWebView, Ord(LShown));
   end;
 end;
 
@@ -4924,6 +4995,36 @@ begin
   end;
 end;
 
+procedure TWebView.ForEachNativeWindow(const AProc: TProc<HWND>);
+begin
+  var LHost := HostWindow;
+
+  if (LHost = 0) or EqualRect(FHostPlace, Rect(0, 0, 0, 0)) then
+  begin
+    Exit;
+  end;
+
+  // 폼 창의 직계 자식 중 우리 자리에 놓인 것이 이 웹뷰의 최상위 창이다(같은 폼의 다른 웹뷰와 가른다).
+  var LChild := GetWindow(LHost, GW_CHILD);
+
+  while LChild <> 0 do
+  begin
+    var LRect: TRect;
+
+    GetWindowRect(LChild, LRect);
+    Winapi.Windows.ScreenToClient(LHost, LRect.TopLeft);
+    Winapi.Windows.ScreenToClient(LHost, LRect.BottomRight);
+
+    if EqualRect(LRect, FHostPlace) then
+    begin
+      AProc(LChild);
+      ForEachDescendant(LChild, AProc);
+    end;
+
+    LChild := GetWindow(LChild, GW_HWNDNEXT);
+  end;
+end;
+
 procedure TWebView.InstallHostDropTarget;
 begin
   if not FAcceptHostFileDrop or not HandleAllocated then
@@ -4942,7 +5043,7 @@ begin
 
   var LTarget := FDropTarget as IDropTarget;
 
-  ForEachDescendant(Handle,
+  ForEachNativeWindow(
     procedure(AWnd: HWND)
     begin
       { 이미 걸려 있던 것(WebView2 의 것이든 우리 것이든)을 걷어내고 다시 건다 —
@@ -4956,7 +5057,7 @@ procedure TWebView.RemoveHostDropTarget;
 begin
   if HandleAllocated then
   begin
-    ForEachDescendant(Handle,
+    ForEachNativeWindow(
       procedure(AWnd: HWND)
       begin
         RevokeDragDrop(AWnd);

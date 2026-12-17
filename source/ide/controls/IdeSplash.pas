@@ -1,9 +1,9 @@
 ﻿unit IdeSplash;
 
-{ lumiStudio's splash (Delphi's): the product's name and codename on a dark field, Seoul at the right -
-  Namsan with its tower over the city at dusk, for the codename - the version and build under the name,
-  and a status line at the bottom that says what the start is doing. Painted, no images: sharp at any
-  DPI. }
+{ lumiStudio's splash (Delphi's): the product's name and codename on a picture - Seoul at the right: Namsan with its
+  tower over the city at dusk, for the codename (res\splash-<scale>.png, tools\gen-splash.py: one of the splash's own size for each scale of the screen) - the
+  version and build under the name, and a status line at the bottom that says what the start is doing. The texts are
+  painted over the picture: they change with the language and the start's steps. }
 
 interface
 
@@ -55,13 +55,6 @@ const
   AccentBlue = TColor($E0A040);
   TextWhite = TColor($FFFFFF);
   TextMuted = TColor($D8C8B8);
-  { the hill a shade over the sky, the city darker in front, the lit tower pale, its lights warm }
-  HillColor = TColor($6A5240);
-  CityColor = TColor($24190F);
-  TowerColor = TColor($E8DDD2);
-  WarmLight = TColor($60C8FF);
-  { the ground line: just over the status rule }
-  Ground = 262;
 
 constructor TIdeSplash.Create(AOwner: TComponent);
 begin
@@ -78,69 +71,24 @@ begin
     UpdateWindow(Handle);
 end;
 
-{ Namsan, its tower and the city, in the 560 x 320 frame scaled by AUnit, its corner at AOriginX, AOriginY; AFade
-  times each part's opacity, AMono (not clNone) every part in that one colour }
-procedure PaintSeoul(ACanvas: TD2DCanvas; AUnit: Single; AOriginX: Single = 0; AOriginY: Single = 0; AFade: Single = 1;
-  AMono: TColor = clNone);
-
-  function At(AX, AY: Single): TPoint;
-  begin
-    Result := Point(Round(AOriginX + AX * AUnit), Round(AOriginY + AY * AUnit));
-  end;
-
-  function Box(ALeft, ATop, ARight, ABottom: Single): TRect;
-  begin
-    Result := Rect(Round(AOriginX + ALeft * AUnit), Round(AOriginY + ATop * AUnit), Round(AOriginX + ARight * AUnit),
-      Round(AOriginY + ABottom * AUnit));
-  end;
-
-  function Tint(AColor: TColor): TColor;
-  begin
-    Result := if AMono <> clNone then AMono else AColor;
-  end;
-
-const
-  { the city's blocks: left, width, height }
-  Blocks: array[0..15, 0..2] of Single = ((300, 14, 18), (316, 10, 30), (328, 16, 22), (346, 12, 38), (360, 18, 26),
-    (380, 10, 44), (392, 14, 30), (408, 20, 20), (430, 12, 34), (470, 16, 28), (488, 10, 40), (500, 18, 24),
-    (520, 12, 36), (534, 14, 22), (548, 12, 30), (452, 16, 16));
-begin
-  { Namsan: a long ridge, its top under the tower }
-  ACanvas.FillPolygon([At(318, Ground), At(360, 236), At(398, 214), At(430, 203), At(450, 199), At(470, 203),
-    At(502, 216), At(536, 230), At(560, 236), At(560, Ground)], Tint(HillColor), 0.75 * AFade);
-  { the tower: a base, the tapering shaft, the two decks, the mast and its light }
-  ACanvas.FillPolygon([At(443, 201), At(457, 201), At(454, 188), At(446, 188)], Tint(TowerColor), 0.9 * AFade);
-  ACanvas.FillPolygon([At(447, 188), At(453, 188), At(451.6, 124), At(448.4, 124)], Tint(TowerColor), 0.9 * AFade);
-  ACanvas.FillRoundRect(Box(439, 115, 461, 124), Round(3 * AUnit), Tint(TowerColor), 0.95 * AFade);
-  ACanvas.FillRoundRect(Box(442, 106, 458, 115), Round(3 * AUnit), Tint(TowerColor), 0.95 * AFade);
-  ACanvas.FillRect(Box(447.5, 92, 452.5, 106), Tint(TowerColor), 0.9 * AFade);
-  ACanvas.FillRect(Box(449.3, 58, 450.7, 92), Tint(TowerColor), 0.9 * AFade);
-  { the decks' windows lit }
-  ACanvas.FillRect(Box(441, 118.5, 459, 120.5), Tint(WarmLight), 0.85 * AFade);
-  ACanvas.FillRect(Box(444, 109.5, 456, 111), Tint(WarmLight), 0.7 * AFade);
-  ACanvas.FillGlow(At(450, 58).X, At(450, 58).Y, Round(7 * AUnit), Tint(TColor($5050FF)), 0.9 * AFade);
-  { the city in front, a few windows lit }
-  for var Index := 0 to High(Blocks) do
-  begin
-    var Left := Blocks[Index, 0];
-    var Width := Blocks[Index, 1];
-    var Height := Blocks[Index, 2];
-    ACanvas.FillRect(Box(Left, Ground - Height, Left + Width, Ground), Tint(CityColor), 0.92 * AFade);
-    if Index mod 3 = 0 then
-      ACanvas.FillRect(Box(Left + 3, Ground - Height + 5, Left + 6, Ground - Height + 8), Tint(WarmLight), 0.7 * AFade);
-    if Index mod 4 = 1 then
-      ACanvas.FillRect(Box(Left + Width - 6, Ground - Height + 11, Left + Width - 3, Ground - Height + 14), Tint(WarmLight), 0.55 * AFade);
-  end;
-end;
-
 procedure TIdeSplash.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var Unit_ := CurrentPPI / 96;
   var Margin := Round(40 * Unit_);
   var FontName := Font.Name;
-  ACanvas.FillGradientRect(ClientRect, FieldTop, FieldBottom, True);
-  PaintSeoul(ACanvas, Unit_);
-  { the name, the codename }
+  { the picture (the field's gradient is its fallback) }
+  { the picture of the screen's scale: the smallest that is not under it (300 at most) }
+  var Scale := CurrentPPI * 100 div 96;
+  var Percent := 300;
+  for var Candidate in [300, 200, 150, 125, 100] do
+    if Candidate >= Scale then
+      Percent := Candidate;
+  var Picture := ACanvas.CreateBitmapFromResource('SPLASHIMAGE' + IntToStr(Percent));
+  if Picture <> nil then
+    ACanvas.DrawBitmap(Picture, ClientRect, 1, bqHighCubic)
+  else
+    ACanvas.FillGradientRect(ClientRect, FieldTop, FieldBottom, True);
+  { the name and the codename }
   ACanvas.SetFont(FontName, 34, True);
   ACanvas.DrawTextRect(Rect(Margin, Round(64 * Unit_), ClientWidth - Margin, Round(124 * Unit_)), FTitle,
     taLeftJustify, TextWhite, 1, 0);

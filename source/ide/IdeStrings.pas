@@ -44,6 +44,7 @@ resourcestring
   SSplashFile = '파일 여는 중: %s';
   SSplashPlugin = '플러그인 불러오는 중: %s';
   SSplashServices = '외부 연결 준비하는 중...';
+  SSplashFinishing = '프로젝트 검사하는 중...';
   SInsightTitle = 'IDE 인사이트';
   SInsightCommand = '명령';
   SInsightFile = '파일';
@@ -901,7 +902,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..865] of TResStringItem = (
+  IdeStringItems: array[0..866] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
     (Res: @SArrangeComponents; Name: 'SArrangeComponents'),
@@ -932,6 +933,7 @@ const
     (Res: @SSplashFile; Name: 'SSplashFile'),
     (Res: @SSplashPlugin; Name: 'SSplashPlugin'),
     (Res: @SSplashServices; Name: 'SSplashServices'),
+    (Res: @SSplashFinishing; Name: 'SSplashFinishing'),
     (Res: @SInsightTitle; Name: 'SInsightTitle'),
     (Res: @SInsightCommand; Name: 'SInsightCommand'),
     (Res: @SInsightFile; Name: 'SInsightFile'),

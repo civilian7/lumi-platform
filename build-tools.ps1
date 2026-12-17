@@ -67,6 +67,15 @@ $cfg += '-dFPCMM_MS_ARENAS', '-dFPCMM_MS_TABLE', '-dFPCMM_MS_PERTHREAD'
 $cfg += "-Fu$Base", "-Fo$Base", "-Fl$Base", "-Fu$Rtl"
 Set-Content $toolsCfg -Encoding ASCII -Value $cfg
 
+# the tools' icon (MAINICON, the IDE's): tools\common\lumitool.rc made a .res beside each tool's source by the
+# toolchain's fpcres (the compiler finds a {$R} file only by its source; *.res is ignored by git)
+$fpcres = Join-Path $Bin 'fpcres.exe'
+foreach ($tool in 'lumi', 'lumilsp', 'lumidbg', 'lumidesign') {
+  $toolRes = Join-Path $Root "tools\$tool\$tool.res"
+  & $fpcres (Join-Path $Root 'tools\common\lumitool.rc') -of res -o $toolRes | Out-Null
+  if (-not (Test-Path $toolRes)) { throw "$tool.res was not made" }
+}
+
 foreach ($tool in 'lumi', 'lumilsp', 'lumidbg') {
   $src = Join-Path $Root "tools\$tool\$tool.pas"
   $log = & (Join-Path $Bin 'ppcx64.exe') -n "@$toolsCfg" "@$(Join-Path $Root 'platform.cfg')" `

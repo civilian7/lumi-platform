@@ -860,6 +860,13 @@ type
     { Check for Updates' answer: the question above the release's notes as the Markdown preview shows them (links in
       the browser), OK downloads (AAsset) or opens the release's page }
     function UpdateDialog(const ATag, ANotes, AAsset: string): Vcl.WinForms.TWinForm;
+    { Help > Check for Updates (AAutomatic False: every answer is shown) and the check at startup (True: only a newer
+      version speaks, a failure is silent). GitHub is asked, and the installer fetched, on threads of their own }
+    procedure CheckUpdates(AAutomatic: Boolean);
+    procedure OfferUpdate(AStatus: Integer; const ABody: string; AAutomatic: Boolean);
+    procedure FinishUpdate(const ATarget, AAssetName, ADigest: string; AStatus: Integer);
+    { at startup, when Tools > Options > IDE Environment allows it and a day has gone since the last answer }
+    procedure CheckUpdatesAtStart;
     { a Markdown preview's link: a web address in the browser, a file or a wiki page (beside the document) in the
       editor }
     procedure MarkdownLinkClick(ASender: TObject; const AHref, AKind: string; ACtrl: Boolean);
@@ -1238,7 +1245,7 @@ uses
   Vcl.Themes, Vcl.Direct2D, Vcl.InputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
   Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, Vcl.ActionList, Insight.Format,
   Vcl.MarkdownViewer, Vcl.LogViewer, System.Process, Vcl.Svg, Vcl.Glyphs,
-  Net.HttpClient, Net.HttpRequest, Vcl.Shell.DragFiles, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
+  System.Async, System.Hash, Net.HttpClient, Net.HttpRequest, Vcl.Shell.DragFiles, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
   IdeDesignArea, LumiProjectFile, Vcl.Bevel, IdeToolPaths;
 {$ENDREGION}
 
@@ -4148,88 +4155,8 @@ begin
     end);
 
   { About: the program, its file and when it was built (no version scheme yet) }
-  { Check for Updates: the latest GitHub release's tag against IdeVersion (the user asks: the one time it goes out) }
-  Router.Route('help.checkUpdates', procedure
-    begin
-      try
-        { (GitHub's API answers no request without a User-Agent) }
-        var Response := THttpRequest.New('GET', IdeReleasesUrl).UserAgent('lumiStudio/' + IdeVersion).Send;
-        if not Response.IsSuccess then
-        begin
-          Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Response.StatusCode)]));
-          Exit;
-        end;
-        var Release := ParseJsonObject(Response.Body);
-        if Release = nil then
-        begin
-          Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['JSON']));
-          Exit;
-        end;
-        try
-          var Tag := Release.S['tag_name'];
-          var AssetName, AssetUrl: string;
-          if VersionNewer(Tag, IdeVersion) and PickUpdateAsset(Release, AssetName, AssetUrl) then
-          begin
-            { asked first, with the release's notes: then into %TEMP%\lumi-update; an installer runs (asked again, the IDE
-              closes), a zip's folder opens }
-            var Asked := UpdateDialog(Tag, Release.S['body'], AssetName);
-            try
-              if Asked.ShowModal <> mrOk then
-                Exit;
-            finally
-              Asked.Free;
-            end;
-            var Folder := TPath.Combine(TPath.GetTempPath, 'lumi-update');
-            ForceDirectories(Folder);
-            var Target := TPath.Combine(Folder, ExtractFileName(AssetName));
-            var Stream := TFileStream.Create(Target, fmCreate);
-            var Status := 0;
-            try
-              Status := THttpRequest.New('GET', AssetUrl).UserAgent('lumiStudio/' + IdeVersion).SendTo(Stream).StatusCode;
-            finally
-              Stream.Free;
-            end;
-            if (Status < 200) or (Status >= 300) then
-            begin
-              SysUtils.DeleteFile(Target);
-              Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Status)]));
-              Exit;
-            end;
-            if LowerCase(ExtractFileExt(Target)) = '.exe' then
-            begin
-              if Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateRunInstaller), [AssetName]), mkConfirmation, [mbnYes, mbnNo]) = IDYES then
-              begin
-                ShellExecuteW(0, 'open', PWideChar(UnicodeString(Target)), nil, nil, SW_SHOWNORMAL);
-                Close;
-              end;
-            end
-            else
-            begin
-              Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownloaded), [AssetName]));
-              ShellExecuteW(0, 'open', 'explorer.exe', PWideChar(UnicodeString('/select,"' + Target + '"')), nil, SW_SHOWNORMAL);
-            end;
-          end
-          else if VersionNewer(Tag, IdeVersion) then
-          begin
-            { no download for this computer: the notes, OK the release's page }
-            var Shown := UpdateDialog(Tag, Release.S['body'], '');
-            try
-              if (Shown.ShowModal = mrOk) and (Release.S['html_url'] <> '') then
-                Win32.UI.Shell.ShellExecuteW(0, 'open', PWideChar(UnicodeString(Release.S['html_url'])), nil, nil, SW_SHOWNORMAL);
-            finally
-              Shown.Free;
-            end;
-          end
-          else
-            Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateLatest), [IdeVersion]));
-        finally
-          Release.Free;
-        end;
-      except
-        on E: Exception do
-          Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), [E.Message]));
-      end;
-    end);
+  { Check for Updates: the latest GitHub release's tag against IdeVersion (the user asks: every answer is shown) }
+  Router.Route('help.checkUpdates', procedure begin CheckUpdates(False); end);
 
   Router.Route('search.findError', procedure
   begin
@@ -6772,6 +6699,161 @@ begin
     if Small then 0 else ADialog.ClientHeight - 44 - 16, AKeep);
   if Small then
     ADialog.ClientHeight := Bottom + 16 + 44;
+end;
+
+procedure TIdeShell.CheckUpdates(AAutomatic: Boolean);
+begin
+  var Status := 0;
+  var Body := '';
+  TAsync.Run(
+    procedure
+    begin
+      { (GitHub's API answers no request without a User-Agent) }
+      var Response := THttpRequest.New('GET', IdeReleasesUrl).UserAgent('lumiStudio/' + IdeVersion).Send;
+      Status := Response.StatusCode;
+      Body := Response.Body;
+    end,
+    procedure
+    begin
+      OfferUpdate(Status, Body, AAutomatic);
+    end,
+    procedure(E: Exception)
+    begin
+      if not AAutomatic then
+        Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), [E.Message]));
+    end);
+end;
+
+procedure TIdeShell.CheckUpdatesAtStart;
+begin
+  if not Options.AutoCheckUpdates or Vcl.Base.Forms.Application.Unattended then
+    Exit;
+  var Last: TDateTime;
+  if (Options.LastUpdateCheck <> '') and TryStrToDateTime(Options.LastUpdateCheck, Last,
+    TFormatSettings.Invariant) and (Now - Last < 1) then
+    Exit;
+  CheckUpdates(True);
+end;
+
+procedure TIdeShell.OfferUpdate(AStatus: Integer; const ABody: string; AAutomatic: Boolean);
+begin
+  try
+    { GitHub answered (whatever it said): the next automatic check waits a day }
+    if AStatus > 0 then
+    begin
+      Options.LastUpdateCheck := FormatDateTime('yyyy-mm-dd hh:nn:ss', Now);
+      Settings.SaveOptions;
+    end;
+    if (AStatus < 200) or (AStatus >= 300) then
+    begin
+      if not AAutomatic then
+        Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(AStatus)]));
+      Exit;
+    end;
+    var Release := ParseJsonObject(ABody);
+    if Release = nil then
+    begin
+      if not AAutomatic then
+        Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['JSON']));
+      Exit;
+    end;
+    try
+      var Tag := Release.S['tag_name'];
+      var AssetName, AssetUrl: string;
+      if VersionNewer(Tag, IdeVersion) and PickUpdateAsset(Release, AssetName, AssetUrl) then
+      begin
+        { asked first, with the release's notes: then into %TEMP%\lumi-update on a thread of its own; an installer runs
+          (asked again), a zip's folder opens }
+        var Asked := UpdateDialog(Tag, Release.S['body'], AssetName);
+        try
+          if Asked.ShowModal <> mrOk then
+            Exit;
+        finally
+          Asked.Free;
+        end;
+        { the release's own hash of the file (GitHub lists "sha256:<hex>" with each asset) }
+        var Digest := '';
+        for var Index := 0 to Release.A['assets'].Count - 1 do
+          if Release.A['assets'].O[Index].S['browser_download_url'] = AssetUrl then
+            Digest := Release.A['assets'].O[Index].S['digest'];
+        var Folder := TPath.Combine(TPath.GetTempPath, 'lumi-update');
+        ForceDirectories(Folder);
+        var Target := TPath.Combine(Folder, ExtractFileName(AssetName));
+        var Address := AssetUrl;
+        var Code := 0;
+        Log(Format(SRes(@SUpdateDownloading), [AssetName]));
+        TAsync.Run(
+          procedure
+          begin
+            var Stream := TFileStream.Create(Target, fmCreate);
+            try
+              Code := THttpRequest.New('GET', Address).UserAgent('lumiStudio/' + IdeVersion).SendTo(Stream).StatusCode;
+            finally
+              Stream.Free;
+            end;
+          end,
+          procedure
+          begin
+            FinishUpdate(Target, AssetName, Digest, Code);
+          end,
+          procedure(E: Exception)
+          begin
+            SysUtils.DeleteFile(Target);
+            Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), [E.Message]));
+          end);
+      end
+      else if VersionNewer(Tag, IdeVersion) then
+      begin
+        { no download for this computer: the notes, OK the release's page }
+        var Shown := UpdateDialog(Tag, Release.S['body'], '');
+        try
+          if (Shown.ShowModal = mrOk) and (Release.S['html_url'] <> '') then
+            Win32.UI.Shell.ShellExecuteW(0, 'open', PWideChar(UnicodeString(Release.S['html_url'])), nil, nil, SW_SHOWNORMAL);
+        finally
+          Shown.Free;
+        end;
+      end
+      else if not AAutomatic then
+        Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateLatest), [IdeVersion]));
+    finally
+      Release.Free;
+    end;
+  except
+    on E: Exception do
+      if not AAutomatic then
+        Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), [E.Message]));
+  end;
+end;
+
+procedure TIdeShell.FinishUpdate(const ATarget, AAssetName, ADigest: string; AStatus: Integer);
+begin
+  if (AStatus < 200) or (AStatus >= 300) then
+  begin
+    SysUtils.DeleteFile(ATarget);
+    Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(AStatus)]));
+    Exit;
+  end;
+  { what came down is what the release lists: a file that differs is never run }
+  if ADigest.StartsWith('sha256:', True) and not SameText(Copy(ADigest, 8, MaxInt),
+    THashSHA2.GetHashStringFromFile(ATarget, THashSHA2.TSHA2Version.SHA256)) then
+  begin
+    SysUtils.DeleteFile(ATarget);
+    Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateHashMismatch), [AAssetName]));
+    Exit;
+  end;
+  if LowerCase(ExtractFileExt(ATarget)) = '.exe' then
+  begin
+    { the installer closes this IDE itself (its Restart Manager asks the window to close: unsaved files are asked
+      about) and starts it again when it is done }
+    if Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateRunInstaller), [AAssetName]), mkConfirmation, [mbnYes, mbnNo]) = IDYES then
+      ShellExecuteW(0, 'open', PWideChar(UnicodeString(ATarget)), '/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS', nil,
+        SW_SHOWNORMAL);
+  end
+  else
+  begin
+    Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownloaded), [AAssetName]));
+    ShellExecuteW(0, 'open', 'explorer.exe', PWideChar(UnicodeString('/select,"' + ATarget + '"')), nil, SW_SHOWNORMAL);
+  end;
 end;
 
 function TIdeShell.UpdateDialog(const ATag, ANotes, AAsset: string): Vcl.WinForms.TWinForm;

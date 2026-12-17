@@ -4317,8 +4317,13 @@ begin
   ProjectDir := IncludeTrailingPathDelimiter(ExpandFileName(ProjectDir));
   PlatformDir := IncludeTrailingPathDelimiter(ExpandFileName(ExtractFileDir(ParamStr(0)) + '\..'));
   ToolchainDir := GetEnvironmentVariable('LUMI_TOOLCHAIN');
-  { else the MoonCompiler checkout beside the platform's folder }
-  if ToolchainDir = '' then ToolchainDir := ExpandFileName(PlatformDir + '..\MoonCompiler\toolchain');
+  { else the toolchain folder of an installation, else the MoonCompiler checkout beside the platform's folder }
+  if ToolchainDir = '' then
+  begin
+    ToolchainDir := ExpandFileName(PlatformDir + 'toolchain');
+    if not DirectoryExists(ToolchainDir) then
+      ToolchainDir := ExpandFileName(PlatformDir + '..\MoonCompiler\toolchain');
+  end;
   LibDir := PlatformDir + 'lib\win64\';
   RedistDir := PlatformDir + 'redist\win64\';
   RuntimeDir := PlatformDir + 'bin\';

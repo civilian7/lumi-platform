@@ -69,6 +69,9 @@ type
     EditorMinimap, EditorMinimapLarge, EditorWordWrap, EditorStickyScroll, EditorParameterNames, EditorCodeLens: Boolean;
     { Tools > Options > IDE Environment (Delphi's): the Welcome Page at startup, the Reopen menu's length }
     WelcomeAtStart: Boolean;
+    { Help > Check for Updates by itself: at startup, at most once a day; when it last asked GitHub (yyyy-mm-dd hh:nn:ss) }
+    AutoCheckUpdates: Boolean;
+    LastUpdateCheck: string;
     { Delphi's autosave of the project desktop: the views' layout kept with the project, put back when it opens }
     ProjectDesktop: Boolean;
     RecentCount: Integer;
@@ -211,6 +214,7 @@ begin
   Result.EditorRightMarginColumn := 80;
   Result.EditorActiveLine := True;
   Result.WelcomeAtStart := True;
+  Result.AutoCheckUpdates := True;
   Result.ProjectDesktop := True;
   Result.RecentCount := 10;
   Result.NewLineEnding := 'crlf';
@@ -256,7 +260,7 @@ begin
     'editorPastEndOfLine', EditorPastEndOfLine, 'editorRightMargin', EditorRightMargin, 'editorRightMarginColumn',
     EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine, 'editorMinimap', EditorMinimap, 'editorMinimapLarge',
     EditorMinimapLarge, 'editorWordWrap', EditorWordWrap, 'editorStickyScroll', EditorStickyScroll, 'editorParameterNames',
-    EditorParameterNames, 'editorCodeLens', EditorCodeLens, 'welcomeAtStart', WelcomeAtStart, 'projectDesktop', ProjectDesktop, 'recentCount',
+    EditorParameterNames, 'editorCodeLens', EditorCodeLens, 'welcomeAtStart', WelcomeAtStart, 'autoCheckUpdates', AutoCheckUpdates, 'lastUpdateCheck', LastUpdateCheck, 'projectDesktop', ProjectDesktop, 'recentCount',
     RecentCount, 'newLineEnding', NewLineEnding, 'unifyLineEndings', UnifyLineEndings, 'languageTabs', LanguageTabs,
     'searchCase', SearchCase, 'searchWholeWords', SearchWholeWords, 'searchWrap', SearchWrap, 'searchHighlight',
     SearchHighlight, 'hiddenStatusParts', HiddenStatusParts, 'zenHideMenu', ZenHideMenu, 'zenHideTools', ZenHideTools,
@@ -380,6 +384,10 @@ begin
     Result.EditorCodeLens := Doc.Contains('editorCodeLens') and Doc.B['editorCodeLens'];
     if Doc.Contains('welcomeAtStart') then
       Result.WelcomeAtStart := Doc.B['welcomeAtStart'];
+    if Doc.Contains('autoCheckUpdates') then
+      Result.AutoCheckUpdates := Doc.B['autoCheckUpdates'];
+    if Doc.Contains('lastUpdateCheck') then
+      Result.LastUpdateCheck := Doc.S['lastUpdateCheck'];
     if Doc.Contains('projectDesktop') then
       Result.ProjectDesktop := Doc.B['projectDesktop'];
     if Doc.Contains('recentCount') then

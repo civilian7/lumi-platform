@@ -110,6 +110,8 @@ begin
     %LOCALAPPDATA%\Lumi\ide\<pid>.json (lumi ide call ...) }
   SplashStep(Splash, SRes(@SSplashPlugins));
   Shell.LoadPlugins;
+  { the daily check for a newer release (off in Tools > Options > IDE Environment) }
+  Shell.CheckUpdatesAtStart;
   StartupStep(SRes(@SSplashServices));
   StartCommandPipe(CommandPipeName('lumi-ide'));
   StartCommandHttp(0);

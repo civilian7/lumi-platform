@@ -178,6 +178,8 @@ resourcestring
   SUpdateFailed = '업데이트를 확인하지 못했습니다: %s';
   SUpdateDownload = '새 버전 %s 이 있습니다(지금 %s). %s 을(를) 내려받을까요?';
   SUpdateRunInstaller = '%s 을(를) 내려받았습니다. 설치 프로그램을 실행할까요? lumiStudio 가 닫힙니다.';
+  SUpdateDownloading = '%s 을(를) 내려받는 중입니다...';
+  SUpdateHashMismatch = '내려받은 %s 이(가) 릴리스에 적힌 해시와 다릅니다. 설치하지 않고 지웠습니다.';
   SUpdateDownloaded = '%s 을(를) 내려받았습니다.';
   SGitMessage = '커밋 메시지';
   SGitCommitted = '커밋함: %s';
@@ -483,6 +485,7 @@ resourcestring
   SOptionsKeyMappings = '키 매핑';
   SOptionsIdeEnvironment = 'IDE 환경';
   SOptionsWelcomeAtStart = '시작할 때 시작 페이지 열기';
+  SOptionsAutoCheckUpdates = '시작할 때 업데이트 확인';
   SOptionsRecentCount = '다시 열기 목록 개수';
   SProjectOptionsFor = '프로젝트 옵션 - %s';
   SProjectPageGeneral = '일반';
@@ -898,7 +901,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..862] of TResStringItem = (
+  IdeStringItems: array[0..865] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
     (Res: @SArrangeComponents; Name: 'SArrangeComponents'),
@@ -1059,6 +1062,8 @@ const
     (Res: @SComponentClassInvalid; Name: 'SComponentClassInvalid'),
     (Res: @SComponentAncestorUnknown; Name: 'SComponentAncestorUnknown'),
     (Res: @SUpdateLatest; Name: 'SUpdateLatest'),
+    (Res: @SUpdateHashMismatch; Name: 'SUpdateHashMismatch'),
+    (Res: @SUpdateDownloading; Name: 'SUpdateDownloading'),
     (Res: @SUpdateAvailable; Name: 'SUpdateAvailable'),
     (Res: @SUpdateFailed; Name: 'SUpdateFailed'),
     (Res: @SUpdateDownload; Name: 'SUpdateDownload'),
@@ -1368,6 +1373,7 @@ const
     (Res: @SOptionsKeyMappings; Name: 'SOptionsKeyMappings'),
     (Res: @SOptionsIdeEnvironment; Name: 'SOptionsIdeEnvironment'),
     (Res: @SOptionsWelcomeAtStart; Name: 'SOptionsWelcomeAtStart'),
+    (Res: @SOptionsAutoCheckUpdates; Name: 'SOptionsAutoCheckUpdates'),
     (Res: @SOptionsRecentCount; Name: 'SOptionsRecentCount'),
     (Res: @SProjectOptionsFor; Name: 'SProjectOptionsFor'),
     (Res: @SProjectPageGeneral; Name: 'SProjectPageGeneral'),

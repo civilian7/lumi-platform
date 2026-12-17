@@ -1,0 +1,28 @@
+# The installer: lumi-setup-<version>.exe (Inno Setup) in out\installer\
+#
+#   .\tools\installer\build-installer.ps1 [-SkipStage] [-Iscc <path to ISCC.exe>]
+#
+# The version is IdeVersion in source\ide\IdeShell.pas. The file name carries "setup": Help > Check for Updates
+# picks that asset of a GitHub release (see PickUpdateAsset in IdeShell.pas).
+param(
+  [switch]$SkipStage,
+  [string]$Iscc
+)
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path (Split-Path $PSScriptRoot)
+$Version = [regex]::Match((Get-Content (Join-Path $Root 'source\ide\IdeShell.pas') -Raw), "IdeVersion = '([^']+)'").Groups[1].Value
+if (-not $Version) { throw 'no IdeVersion in IdeShell.pas' }
+if (-not $Iscc) {
+  $Found = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+  $Iscc = if ($Found) { $Found.Source } else {
+    @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
+      Where-Object { Test-Path $_ } | Select-Object -First 1
+  }
+}
+if (-not $Iscc) { throw 'Inno Setup 6 (ISCC.exe) not found: install it, or pass -Iscc' }
+if (-not $SkipStage) { & (Join-Path $PSScriptRoot 'stage.ps1') }
+$Stage = Join-Path $Root 'out\installer\stage'
+if (-not (Test-Path $Stage)) { throw 'no stage folder: run stage.ps1' }
+& $Iscc "/DAppVersion=$Version" "/DStageDir=$Stage" "/DOutputDir=$(Join-Path $Root 'out\installer')" (Join-Path $PSScriptRoot 'lumi.iss')
+if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
+Get-ChildItem (Join-Path $Root 'out\installer') -Filter 'lumi-setup-*.exe' | ForEach-Object { '{0} ({1:N0} MB)' -f $_.FullName, ($_.Length / 1MB) }

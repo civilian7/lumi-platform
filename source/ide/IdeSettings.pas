@@ -1584,7 +1584,12 @@ begin
     WelcomeBox.Parent := Holder.Pages[13];
     WelcomeBox.Caption := SRes(@SOptionsWelcomeAtStart);
     WelcomeBox.Checked := Shell.Options.WelcomeAtStart;
-    WelcomeBox.SetBounds(16, 16, 400, 24);
+    WelcomeBox.SetBounds(16, 16, 270, 24);
+    var UpdatesBox := TCheckBox.Create(Dialog);
+    UpdatesBox.Parent := Holder.Pages[13];
+    UpdatesBox.Caption := SRes(@SOptionsAutoCheckUpdates);
+    UpdatesBox.Checked := Shell.Options.AutoCheckUpdates;
+    UpdatesBox.SetBounds(300, 16, 300, 24);
     var ProjectDesktopBox := TCheckBox.Create(Dialog);
     ProjectDesktopBox.Parent := Holder.Pages[13];
     ProjectDesktopBox.Caption := SRes(@SOptionsProjectDesktop);
@@ -1851,6 +1856,7 @@ begin
     Shell.Options.EditorParameterNames := ViewBoxes[4].Checked;
     Shell.Options.EditorCodeLens := ViewBoxes[5].Checked;
     Shell.Options.WelcomeAtStart := WelcomeBox.Checked;
+    Shell.Options.AutoCheckUpdates := UpdatesBox.Checked;
     Shell.Options.ProjectDesktop := ProjectDesktopBox.Checked;
     { the registry touched only when the box changed, never in a test run }
     if not Vcl.Base.Forms.Application.Unattended then

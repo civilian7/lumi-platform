@@ -358,6 +358,7 @@ type
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
+    function  UsesStyleFont: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
@@ -2272,6 +2273,12 @@ begin
 
     AD2D.DrawTextRect(LCell, IntToStr(LYear), taCenter, LFg, 1.0, 0);
   end;
+end;
+
+function TMonthCalendar.UsesStyleFont: Boolean;
+begin
+  { 글자마다 크기·굵기·글꼴을 따로 정하는 그림이다 — 글꼴 덮어쓰기를 받으면 모두 같아진다 }
+  Result := False;
 end;
 
 procedure TMonthCalendar.DoPaintD2D(ACanvas: TD2DCanvas);

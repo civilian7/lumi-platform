@@ -362,6 +362,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    function  UsesStyleFont: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     function  WantKeyDlgCode: Word; override;
 
@@ -2089,6 +2090,12 @@ begin
     FPressedIndex := -1;
     Invalidate;
   end;
+end;
+
+function TVirtualKeyboard.UsesStyleFont: Boolean;
+begin
+  { 글자마다 크기·굵기·글꼴을 따로 정하는 그림이다 — 글꼴 덮어쓰기를 받으면 모두 같아진다 }
+  Result := False;
 end;
 
 procedure TVirtualKeyboard.DoPaintD2D(ACanvas: TD2DCanvas);

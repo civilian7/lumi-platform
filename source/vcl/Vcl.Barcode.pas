@@ -132,6 +132,7 @@ type
     function  IsLogoSizeStored: Boolean;
     function  IsLogoPaddingStored: Boolean;
   protected
+    function  UsesStyleFont: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>인코딩 결과를 버리고 다음 그리기 때 다시 인코딩하게 한다.</summary>
     procedure InvalidateGeometry;
@@ -908,6 +909,12 @@ procedure TBarcode.InvalidateGeometry;
 begin
   FGeometryValid := False;
   Invalidate;
+end;
+
+function TBarcode.UsesStyleFont: Boolean;
+begin
+  { 글자마다 크기·굵기·글꼴을 따로 정하는 그림이다 — 글꼴 덮어쓰기를 받으면 모두 같아진다 }
+  Result := False;
 end;
 
 procedure TBarcode.DoPaintD2D(ACanvas: TD2DCanvas);

@@ -96,6 +96,7 @@ type
     ///   데이터 계열 색(Colorway)은 건드리지 않는다 — 계열 구분은 테마가 아니라 데이터 표현이다.</summary>
     procedure ThemeChanged; override;
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
+    function  UsesStyleFont: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -699,6 +700,12 @@ begin
     FDragTrace := nil;
     FDragIdx := -1;
   end;
+end;
+
+function TChart.UsesStyleFont: Boolean;
+begin
+  { 글자마다 크기·글꼴을 따로 정하는 그림이다 — 글꼴 덮어쓰기를 받으면 모두 같아진다 }
+  Result := False;
 end;
 
 procedure TChart.DoPaintD2D(ACanvas: TD2DCanvas);

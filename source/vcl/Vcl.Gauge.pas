@@ -264,6 +264,7 @@ type
     function  IsValueFormatStored: Boolean;
   protected
     procedure Resize; override;
+    function  UsesStyleFont: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>최대값 0 을 따로 싣는다 — 실수 속성의 0 은 .dfm 에 쓰이지 않아 생성자의 100 으로 돌아온다.</summary>
     procedure DefineProperties(AFiler: TFiler); override;
@@ -1400,6 +1401,12 @@ begin
   end;
 
   FFaceDirty := False;
+end;
+
+function TGauge.UsesStyleFont: Boolean;
+begin
+  { 글자마다 크기·글꼴을 따로 정하는 그림이다 — 글꼴 덮어쓰기를 받으면 모두 같아진다 }
+  Result := False;
 end;
 
 procedure TGauge.DoPaintD2D(ACanvas: TD2DCanvas);

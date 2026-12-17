@@ -359,6 +359,7 @@ type
     ///   하면 프로퍼티·이벤트가 어떤 순서로 들어오든 결과가 같다.
     /// </remarks>
     procedure Loaded; override;
+    function  UsesStyleFont: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -2451,6 +2452,12 @@ begin
   D2D.FillRoundRect(LRect, Sc(CTIP_RADIUS), Theme('tooltip.bg'));
   D2D.DrawRoundRectOutline(LRect, Sc(CTIP_RADIUS), Theme('tooltip.border'));
   D2D.DrawText(LText, LRect.Left + LPad, LRect.Top + LPad div 2, Theme('tooltip.fg'));
+end;
+
+function TMiniChart.UsesStyleFont: Boolean;
+begin
+  { 글자마다 크기·글꼴을 따로 정하는 그림이다 — 글꼴 덮어쓰기를 받으면 모두 같아진다 }
+  Result := False;
 end;
 
 procedure TMiniChart.DoPaintD2D(ACanvas: TD2DCanvas);

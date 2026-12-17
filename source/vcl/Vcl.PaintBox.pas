@@ -46,6 +46,7 @@ type
 
     procedure DrawContent(AD2D: TD2DCanvas);
   protected
+    function  UsesStyleFont: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -159,6 +160,12 @@ begin
   begin
     FOnPaint(Self, AD2D);
   end;
+end;
+
+function TPaintBox.UsesStyleFont: Boolean;
+begin
+  { OnPaint 가 글꼴을 스스로 정한다 — 글꼴 덮어쓰기를 받으면 사용자가 정한 글꼴·크기가 사라진다 }
+  Result := False;
 end;
 
 procedure TPaintBox.DoPaintD2D(ACanvas: TD2DCanvas);

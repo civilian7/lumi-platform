@@ -283,6 +283,7 @@ type
     procedure DoNodeClick(const AId: string); virtual;
     /// <summary>호버한 점이 바뀌었다 — <see cref="OnNodeHover"/> 를 낸다.</summary>
     procedure DoNodeHover(const AId: string); virtual;
+    function  UsesStyleFont: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure Loaded; override;
@@ -1144,6 +1145,12 @@ begin
   begin
     FOnNodeHover(Self, AId);
   end;
+end;
+
+function TGraphView.UsesStyleFont: Boolean;
+begin
+  { 글자마다 크기·굵기·글꼴을 따로 정하는 그림이다 — 글꼴 덮어쓰기를 받으면 모두 같아진다 }
+  Result := False;
 end;
 
 procedure TGraphView.DoPaintD2D(ACanvas: TD2DCanvas);

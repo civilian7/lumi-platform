@@ -694,6 +694,9 @@ begin
 
   { 테두리 — BorderStyle/Border 로 켰을 때만. Visible 기본값 False 라 평소엔 무동작. }
   DrawBorder;
+
+  { 스타일시트의 border — 시트가 색을 줄 때만 그린다(투명이 기본이라 평소엔 무동작). }
+  StyleDrawBorder(ClientRect, ResolvedStyle(ssNormal), SC_STYLE_TRANSPARENT, 1.0, 0);
 end;
 
 function TScrollBox.UIARole: TUIARole;

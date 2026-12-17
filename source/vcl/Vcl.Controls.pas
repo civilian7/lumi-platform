@@ -591,6 +591,13 @@ type
     ///   <c>MeasureTextWidth</c> 가 모두 이것을 부른다 — 한쪽만 고치는 일이 생기지 않게.</para>
     /// </remarks>
     procedure PrepareCanvasFont;
+    /// <summary>스타일시트(<c>font-family</c>·<c>font-size</c>·<c>font-weight</c>·<c>font-style</c>, <c>:root</c> 의 글꼴)를 이
+    ///   컨트롤의 모든 글자에 덮어쓸지 정한다. 기본은 예다.</summary>
+    /// <remarks>
+    ///   주의: 덮어쓰기는 캔버스의 <b>모든</b> <c>SetFont</c> 에 걸린다. 차트·게이지처럼 제목·눈금·라벨의 크기와 글꼴을
+    ///   글자마다 따로 정하는 컨트롤이 켜 두면 전부 같은 크기·같은 글꼴로 납작해진다 — 그런 컨트롤은 아니오를 돌려준다.
+    /// </remarks>
+    function  UsesStyleFont: Boolean; virtual;
     /// <summary>96DPI 기준 논리값을 이 컨트롤의 현재 배율로 올린다.</summary>
     /// <remarks>
     ///   주의: <b>그리기·배치·히트테스트가 모두 이것을 거쳐야 한다.</b> 한 곳만 스케일하면
@@ -3183,6 +3190,13 @@ begin
 
   { 줌은 치수에만 준다 — 글꼴은 Font.Size 가 이미 커져 있어 또 곱하면 두 배가 된다. }
   FD2DCanvas.Zoom := FZoomFactor;
+  if not UsesStyleFont then
+  begin
+    FD2DCanvas.SetStyleFont('', -1, -1, -1);
+    FD2DCanvas.SetFont(Font.Name, Font.Size);
+    Exit;
+  end;
+
   { 스타일시트의 글꼴을 캔버스에 건다 — 이후 모든 SetFont 가 그것을 앞세운다 }
   var LStyle := ResolvedStyle(FVisualState);
   var LBold := -1;
@@ -3201,6 +3215,11 @@ begin
     LSize := SCRootFontSize;
   FD2DCanvas.SetStyleFont(LFamily, LSize, LBold, LItalic);
   FD2DCanvas.SetFont(Font.Name, Font.Size);
+end;
+
+function TCustomControl.UsesStyleFont: Boolean;
+begin
+  Result := True;
 end;
 
 function TCustomControl.ScPPI: Integer;

@@ -304,6 +304,7 @@ type
     ///   <c>CalcMetrics</c> 가 그 둘을 건드리지 않도록 가드해 두었다(거기 주석 참조).
     /// </remarks>
     procedure MetricsChanged; override;
+    function  UsesStyleFont: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
     procedure ThemeChanged; override;
@@ -2758,6 +2759,12 @@ begin
       TTimer(FScrollTimer).Enabled := False;
     end;
   end;
+end;
+
+function TLogViewer.UsesStyleFont: Boolean;
+begin
+  { 글자마다 크기·굵기·글꼴을 따로 정하는 그림이다 — 글꼴 덮어쓰기를 받으면 모두 같아진다 }
+  Result := False;
 end;
 
 procedure TLogViewer.DoPaintD2D(ACanvas: TD2DCanvas);

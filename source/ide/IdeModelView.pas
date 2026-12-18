@@ -61,6 +61,8 @@ type
     procedure SetModel(const AModel: TDiagramModel);
     { the whole diagram in the window (zoom 1 at most) }
     procedure FitToWindow;
+    { the boxes moved by hand go back to the places the layout gives }
+    procedure ResetLayout;
     procedure ZoomBy(AFactor: Single);
     { the box of this type or unit selected; False when there is none }
     function SelectNode(const AName: string): Boolean;
@@ -789,6 +791,13 @@ end;
 procedure TModelView.ZoomBy(AFactor: Single);
 begin
   SetZoom(FZoom * AFactor, ClientWidth div 2, ClientHeight div 2);
+end;
+
+procedure TModelView.ResetLayout;
+begin
+  FMoved.Clear;
+  FLayoutDirty := True;
+  Invalidate;
 end;
 
 procedure TModelView.FitToWindow;

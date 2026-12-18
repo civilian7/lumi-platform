@@ -198,6 +198,9 @@
     "view.modelView.fit": {
       "description": "Fit to Window"
     },
+    "view.modelView.resetLayout": {
+      "description": "Model view: boxes moved by hand go back to their places"
+    },
     "view.modelView.scopeGroup": {
       "description": "Model view: the project group"
     },

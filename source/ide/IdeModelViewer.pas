@@ -85,6 +85,8 @@ type
     { this unit / the whole project, for the Model tab in front (or the model tab) }
     procedure SetScope(AScope: TModelScope);
     procedure FitCurrent;
+    { the boxes moved by hand in the view in front go back to their places }
+    procedure ResetLayoutCurrent;
     { the tab's classes or units; the flowchart's data lines }
     procedure ShowClasses;
     procedure ShowUnits;
@@ -215,6 +217,10 @@ begin
   if (Control = nil) or not (Control.Parent is TPageTabSheet) then
     Exit;
   Navigate(ASender, UnitFileOf(TPageTabSheet(Control.Parent)), ALine);
+  { the pane marks the box clicked at once: it does not wait for the caret's event }
+  var Drawn := SideViewOf(TPageTabSheet(Control.Parent));
+  if Assigned(Drawn) then
+    Drawn.CurrentLine := ALine;
 end;
 
 { a double click on a box of a file's own Model tab: back to its code, at the line }
@@ -568,6 +574,19 @@ begin
   end
   else if Assigned(View) then
     View.FitToWindow;
+end;
+
+procedure TIdeModelViewer.ResetLayoutCurrent;
+begin
+  var Panel := OverlayOf(Shell.Tabs.ActivePage);
+  if Assigned(Panel) and Panel.Visible then
+  begin
+    var Drawn := OverlayViewOf(Panel);
+    if Assigned(Drawn) then
+      Drawn.ResetLayout;
+  end
+  else if Assigned(View) then
+    View.ResetLayout;
 end;
 
 function TIdeModelViewer.PageShowing(APage: TPageTabSheet): Boolean;

@@ -633,6 +633,20 @@ begin
     (SideView.Chart.Nodes.Count >= 2) and (Shell.CodeToolsMode = 4) and (SideView.CurrentLine = 9);
   Check('flowchart view', Drawn, if Assigned(SideView) and Assigned(SideView.Chart) then
     Format('%d nodes, line %d, bar %d', [SideView.Chart.Nodes.Count, SideView.CurrentLine, Shell.CodeToolsMode]) else 'no chart');
+  { the caret moved by the keyboard (the path a user takes): the pane follows to the statement it is on }
+  for var Wait := 1 to 8 do
+  begin
+    Sleep(100);
+    Pump;
+  end;
+  AEditor.SetFocus;
+  SendMessage(Shell.Handle, WM_KEYDOWN, VK_DOWN, 1);
+  SendMessage(Shell.Handle, WM_KEYUP, VK_DOWN, 1);
+  SendMessage(Shell.Handle, WM_KEYDOWN, VK_DOWN, 1);
+  SendMessage(Shell.Handle, WM_KEYUP, VK_DOWN, 1);
+  Pump;
+  Check('flowchart follows keys', (AEditor.TextPosition.Line + 1 = 11) and (SideView.CurrentLine = 11),
+    Format('caret %d, marked %d', [AEditor.TextPosition.Line + 1, SideView.CurrentLine]));
   { a click on a box: the editor at the statement (the line of "Count := Count + 1"); the caret then follows the editor }
   AEditor.TextPosition := GetPosition(1, 2);
   Pump;
@@ -695,6 +709,10 @@ begin
   var DogKept := Viewer.View.BoxOrigin('TDog');
   Check('model view: a box moved', (DogSpot.X >= 0) and (DogAfter.X > DogBefore.X) and (DogAfter.Y > DogBefore.Y) and
     (DogKept = DogAfter), Format('%d,%d -> %d,%d, kept %d,%d', [DogBefore.X, DogBefore.Y, DogAfter.X, DogAfter.Y, DogKept.X, DogKept.Y]));
+  ExecuteCommand('view.modelView.resetLayout');
+  Pump;
+  var DogReset := Viewer.View.BoxOrigin('TDog');
+  Check('model view: layout reset', DogReset = DogBefore, Format('%d,%d, was %d,%d', [DogReset.X, DogReset.Y, DogBefore.X, DogBefore.Y]));
   if GetEnvironmentVariable('LUMI_SHOT') = 'zoo' then
     Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'zoo.bmp');
   { closing the Model View tab goes back to the tab it was opened from }
@@ -716,6 +734,23 @@ begin
     Pump;
     Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'classes.bmp');
   end;
+  { a group of two projects: the classes of both, and the units view with the projects and what they need }
+  var SamplesFolder := ExpandFileName(ExtractFilePath(ParamStr(0)) + '..\samples\');
+  Shell.OpenFolder(SamplesFolder + 'modelflow');
+  Shell.ProjectArea.GroupProjects := [ExcludeTrailingPathDelimiter(SamplesFolder + 'modelflow'),
+    ExcludeTrailingPathDelimiter(SamplesFolder + 'notepad')];
+  Viewer.Scope := msGroup;
+  Viewer.Units := False;
+  var GroupClasses := Viewer.BuildModel;
+  Viewer.Units := True;
+  var GroupUnits := Viewer.BuildModel;
+  Viewer.Units := False;
+  Shell.ProjectArea.GroupProjects := nil;
+  Viewer.Scope := msProject;
+  var OwnClasses := Viewer.BuildModel;
+  Check('model view: group scope', (GroupClasses.IndexOf('TShape') >= 0) and (GroupClasses.IndexOf('TNotepadWindow') >= 0) and
+    (OwnClasses.IndexOf('TNotepadWindow') < 0) and (GroupUnits.IndexOf('notepad') >= 0),
+    Format('%d classes, %d own, %d units', [Length(GroupClasses.Nodes), Length(OwnClasses.Nodes), Length(GroupUnits.Nodes)]));
 end;
 
 { the editor's checks by name (LUMI_SELFTEST_ONLY=xmlDocKeys,commentTips): a change's own checks, alone }

@@ -146,6 +146,7 @@ IdeStrings.SDiagramWholeProject=Whole Project
 IdeStrings.SDiagramProject=Project
 IdeStrings.SDiagramGroup=Group
 IdeStrings.SDiagramFit=Fit to Window
+IdeStrings.SDiagramResetLayout=Reset Layout
 IdeStrings.SPromptClassName=Class name
 IdeStrings.SPromptPalettePage=Palette page
 IdeStrings.SPromptLanguageCode=Language code (en, ja, zh-CN ...):

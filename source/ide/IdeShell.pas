@@ -3384,6 +3384,8 @@ begin
     end, 'view', '', '', '', Self);
   RegisterCommand('view.modelView.fit', function: string begin Result := SRes(@SDiagramFit); end,
     procedure(ACall: TCommandCall) begin ModelViewer.FitCurrent; end, 'view', '', '', '', Self);
+  RegisterCommand('view.modelView.resetLayout', function: string begin Result := SRes(@SDiagramResetLayout); end,
+    procedure(ACall: TCommandCall) begin ModelViewer.ResetLayoutCurrent; end, 'view', '', '', '', Self);
   RegisterCommand('ide.insight', function: string begin Result := SRes(@SInsightTitle); end,
     procedure(ACall: TCommandCall) begin ShowInsight; end, 'ide', 'Ctrl+.', '', '', Self);
   RegisterCommand('messages.list', function: string begin Result := 'Messages'; end,
@@ -3817,6 +3819,7 @@ begin
     AddCodeTool('view.modelView.expandAll', 'expand');
     AddCodeTool('view.modelView.collapseAll', 'collapse');
     AddCodeTool('view.modelView.fit', 'zoom-actual');
+    AddCodeTool('view.modelView.resetLayout', 'layout');
     Exit;
   end;
   AddCodeTool('edit.undo', 'undo');
@@ -9473,8 +9476,10 @@ end;
 function TIdeShell.EditorForFile(const AFileName: string): TCodeEditor;
 begin
   Result := nil;
+  { a tab's Hint can be a relative path (the file was opened by it): both sides are compared as full paths }
+  var FullName := ExpandFileName(AFileName);
   for var Index := 0 to Tabs.PageCount - 1 do
-    if SameText(Tabs.Pages[Index].Hint, AFileName) and (Tabs.Pages[Index].ControlCount > 0) and
+    if (Tabs.Pages[Index].Hint <> '') and SameText(ExpandFileName(Tabs.Pages[Index].Hint), FullName) and (Tabs.Pages[Index].ControlCount > 0) and
       (Tabs.Pages[Index].Controls[0] is TCodeEditor) then
       Exit(TCodeEditor(Tabs.Pages[Index].Controls[0]));
 end;
@@ -11931,9 +11936,10 @@ begin
     FormDesigner.OpenDesign(AFileName);
     Exit(nil);
   end;
-  { the file's tab when it is open already }
+  { the file's tab when it is open already (a relative and a full path of one file are the same file) }
+  var FullName := ExpandFileName(AFileName);
   for var Index := 0 to Tabs.PageCount - 1 do
-    if SameText(Tabs.Pages[Index].Hint, AFileName) then
+    if (Tabs.Pages[Index].Hint <> '') and SameText(ExpandFileName(Tabs.Pages[Index].Hint), FullName) then
     begin
       Tabs.ActivePage := Tabs.Pages[Index];
       var OnPage := FormDesigner.DesignOnPage(Tabs.Pages[Index]);

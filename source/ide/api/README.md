@@ -830,6 +830,7 @@ Arguments: `name: type`, `?` when optional.
 | `view.modelView.collapseAll` | Collapse All |  |  |
 | `view.modelView.expandAll` | Expand All |  |  |
 | `view.modelView.fit` | Fit to Window |  |  |
+| `view.modelView.resetLayout` | Model view: boxes moved by hand go back to their places |  |  |
 | `view.modelView.scopeGroup` | Model view: the project group |  |  |
 | `view.modelView.scopeProject` | Model view: the active project |  |  |
 | `view.modelView.scopeUnit` | Model view: the unit in front |  |  |

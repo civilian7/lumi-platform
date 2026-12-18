@@ -187,6 +187,15 @@ run = subprocess.run([str(ROOT / 'tests' / 'formfile' / 'out' / 'FormFileApp.exe
 lines = run.stdout.decode('utf-8', 'replace').splitlines()
 check(len(lines) == 29 and all(line.startswith('ok') for line in lines), 'form file: every value kind and diagnostic',
       '; '.join(line for line in lines if not line.startswith('ok')) or str(len(lines)))
+# 2e''''. a frameless form's size from its form file is its content's size (the caption bar is added on top)
+code, result = lumi('build', ROOT / 'tests' / 'framelesssize')
+check(code == 0 and result.get('ok'), 'frameless size: test builds', str(result.get('diagnostics', ''))[:300])
+frameless_report = ROOT / 'tests' / 'framelesssize' / 'out' / 'report.txt'
+run = subprocess.run([str(ROOT / 'tests' / 'framelesssize' / 'out' / 'FramelessSizeApp.exe'), str(frameless_report)],
+                     capture_output=True, timeout=60, creationflags=FLAGS)
+lines = frameless_report.read_text(encoding='utf-8').splitlines() if frameless_report.exists() else []
+check(len(lines) == 3 and all(line.startswith('ok') for line in lines), 'frameless size: caption bar added to the file size',
+      '; '.join(line for line in lines if not line.startswith('ok')) or str(run.returncode))
 # 2e'''''. completion in form files: the language server reads out\formschema.json (written by the form check)
 check((ROOT / 'tests' / 'formfile' / 'out' / 'formschema.json').exists(), 'form schema: written by the form check', '')
 completion_server = subprocess.Popen([str(LSP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, creationflags=FLAGS)

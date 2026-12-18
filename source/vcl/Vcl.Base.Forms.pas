@@ -93,6 +93,10 @@ type
     function WndProc(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; out AHandled: Boolean): LRESULT; override;
     procedure Paint(ACanvas: TCanvas); override;
     procedure DoCreate; virtual;
+    { called once the form's file (LoadRegisteredForm) is applied, before OnCreate: ASizeFromFile is True when the
+      file set the form's Width or Height. A form whose window holds more than the designed surface (an own caption
+      bar inside the client) widens its size here, so the designed surface is what it keeps for its content }
+    procedure FormFileApplied(ASizeFromFile: Boolean); virtual;
     { the window's styles and owner, from BorderStyle and FormStyle; override
       to change them (Delphi's CreateParams) }
     procedure CreateWindowParams(var AParams: TWindowParams); virtual;
@@ -922,8 +926,15 @@ begin
   inherited AfterConstruction;
   { The declarative part of the form: its .form file, if one is registered
     for this class. Code in the constructor runs first, the file overrides. }
+  var WidthBefore := Width;
+  var HeightBefore := Height;
   LoadRegisteredForm(Self);
+  FormFileApplied((Width <> WidthBefore) or (Height <> HeightBefore));
   DoCreate;
+end;
+
+procedure TForm.FormFileApplied(ASizeFromFile: Boolean);
+begin
 end;
 
 destructor TForm.Destroy;

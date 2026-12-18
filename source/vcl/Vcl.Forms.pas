@@ -617,6 +617,8 @@ type
     procedure BuildFramelessUI(AResizeBorder: Integer);
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure CreateWnd; override;
+    /// <summary>폼 파일이 정한 크기를 <b>콘텐츠 영역의 크기</b>로 읽는다 — 캡션바 높이를 더해 창을 키운다.</summary>
+    procedure FormFileApplied(ASizeFromFile: Boolean); override;
     procedure InitializeNewForm; override;
     procedure UpdateFrameMargins; virtual;
     procedure InvalidateCaptionBar; override;
@@ -2671,6 +2673,18 @@ begin
     begin
       Application.Minimize;
     end;
+end;
+
+procedure TFramelessForm.FormFileApplied(ASizeFromFile: Boolean);
+begin
+  inherited;
+  { 주의: 디자이너의 폼 표면에는 캡션바가 없다 — 거기서 정한 Height 는 <b>콘텐츠</b>가 쓸 높이다.
+    그런데 이 폼의 클라이언트는 창 전체라 캡션바(alTop)가 그 안에서 자리를 차지한다 — 그대로 두면 실행한 화면의
+    콘텐츠가 디자인보다 캡션바 높이만큼 작다. 폼 파일이 크기를 정했을 때만 한 번 더한다.
+    코드에서 정한 크기(생성자·OnCreate)는 건드리지 않는다 — 그쪽은 이미 ContentPanel 을 기준으로 맞춰 쓴다.
+    논리 높이(96 DPI)를 더한다: 첫 창을 만들 때 ChangeScale 이 Height 와 함께 배율을 올린다. }
+  if ASizeFromFile and (FCaptionBar <> nil) then
+    Height := Height + FCaptionBarHeight;
 end;
 
 procedure TFramelessForm.ChangeScale(M, D: Integer; isDpiChange: Boolean);

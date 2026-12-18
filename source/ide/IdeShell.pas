@@ -1627,7 +1627,7 @@ begin
   ViewTabs.Parent := EditorBar;
   { Code / Design at the right edge, the editor's state filling the rest (its line runs the bar's width) }
   ViewTabs.Align := alRight;
-  ViewTabs.Width := 210;
+  ViewTabs.Width := 176;
   EditorStatus := TStatusBar.Create(Self);
   EditorStatus.Parent := EditorBar;
   EditorStatus.Align := alClient;
@@ -3303,13 +3303,22 @@ begin
       ModelViewer.MemberLimit := 0;
       ModelViewer.RefreshAll;
     end, 'view', '', '', '', Self);
-  RegisterCommand('view.modelView.scope', function: string
-    begin
-      Result := if ModelViewer.WholeProject then SRes(@SDiagramWholeProject) else SRes(@SDiagramThisUnit);
-    end,
+  RegisterCommand('view.modelView.scopeUnit', function: string begin Result := SRes(@SDiagramThisUnit); end,
     procedure(ACall: TCommandCall)
     begin
-      ModelViewer.ToggleScope;
+      ModelViewer.SetScope(msUnit);
+      SyncCodeTools(True);
+    end, 'view', '', '', '', Self);
+  RegisterCommand('view.modelView.scopeProject', function: string begin Result := SRes(@SDiagramProject); end,
+    procedure(ACall: TCommandCall)
+    begin
+      ModelViewer.SetScope(msProject);
+      SyncCodeTools(True);
+    end, 'view', '', '', '', Self);
+  RegisterCommand('view.modelView.scopeGroup', function: string begin Result := SRes(@SDiagramGroup); end,
+    procedure(ACall: TCommandCall)
+    begin
+      ModelViewer.SetScope(msGroup);
       SyncCodeTools(True);
     end, 'view', '', '', '', Self);
   RegisterCommand('view.modelView.fit', function: string begin Result := SRes(@SDiagramFit); end,
@@ -3711,10 +3720,11 @@ end;
 
 procedure TIdeShell.FillCodeTools(AModel: Boolean);
 
-  procedure AddCodeTool(const ACommand, AIcon: string);
+  procedure AddCodeTool(const ACommand, AIcon: string; AChecked: Boolean = False);
   begin
     var Item := CodeTools.AddCommandItem(ACommand);
     Item.IconName := AIcon;
+    Item.Checked := AChecked;
     var Command := FindCommand(ACommand);
     if Assigned(Command) then
       Item.Hint := PlainCaption(Command.Caption) +
@@ -3727,7 +3737,9 @@ begin
   if AModel then
   begin
     { a file's Model tab: its scope, its members, its fit }
-    AddCodeTool('view.modelView.scope', 'folder-open');
+    AddCodeTool('view.modelView.scopeUnit', 'code', ModelViewer.Scope = msUnit);
+    AddCodeTool('view.modelView.scopeProject', 'folder', ModelViewer.Scope = msProject);
+    AddCodeTool('view.modelView.scopeGroup', 'tree', ModelViewer.Scope = msGroup);
     CodeTools.AddSeparator;
     AddCodeTool('view.modelView.expandAll', 'expand');
     AddCodeTool('view.modelView.collapseAll', 'collapse');

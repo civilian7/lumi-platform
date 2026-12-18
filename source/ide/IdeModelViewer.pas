@@ -15,9 +15,12 @@ uses
 {$ENDREGION}
 
 type
+  { what the diagram covers: the unit in front, the active project (its folder), the project group }
+  TModelScope = (msUnit, msProject, msGroup);
+
   TIdeModelViewer = class
   private
-    FScopeButton: TButton;
+    FScopeButtons: array[TModelScope] of TButton;
     FModelBar, FFlowBar: TPanel;
     FFlowCombo: TComboBox;
     FFlowDataButton: TButton;
@@ -26,6 +29,7 @@ type
     function NewButton(ABar: TWinControl; const ACaption: string; AWidth: Integer; AClick: TNotifyEvent;
       var ALeft: Integer): TButton;
     procedure ScopeClick(ASender: TObject);
+    procedure ShowScopeButtons;
     procedure ClassesClick(ASender: TObject);
     procedure UnitsClick(ASender: TObject);
     procedure ExpandClick(ASender: TObject);
@@ -50,8 +54,7 @@ type
     Flow: TFlowView;
     { the units and what each uses, else the classes }
     Units: Boolean;
-    { the whole project's classes, else the unit's }
-    WholeProject: Boolean;
+    Scope: TModelScope;
     { a class's members shown at most (-1 all, 0 none) }
     MemberLimit: Integer;
     { the unit the classes are of: the last one in front before this tab }
@@ -69,7 +72,7 @@ type
     function UnitFileOf(APage: TPageTabSheet): string;
     { what is drawn, as the diagram's model }
     function BuildModel: TDiagramModel;
-    function BuildModelFor(const AUnitFile: string; AWholeProject, AUnits: Boolean): TDiagramModel;
+    function BuildModelFor(const AUnitFile: string; AScope: TModelScope; AUnits: Boolean): TDiagramModel;
     { the Model tab of a file's own tabs: its view over the editor }
     function OverlayOf(APage: TPageTabSheet): TWinControl;
     function PageShowing(APage: TPageTabSheet): Boolean;
@@ -82,7 +85,7 @@ type
     procedure RefreshOverlays;
     procedure RefreshAll;
     { this unit / the whole project, for the Model tab in front (or the model tab) }
-    procedure ToggleScope;
+    procedure SetScope(AScope: TModelScope);
     procedure FitCurrent;
   end;
 
@@ -125,7 +128,8 @@ begin
   Tab := nil;
   View := nil;
   Flow := nil;
-  FScopeButton := nil;
+  for var Each := Low(TModelScope) to High(TModelScope) do
+    FScopeButtons[Each] := nil;
   FModelBar := nil;
   FFlowBar := nil;
   FFlowCombo := nil;
@@ -146,7 +150,9 @@ end;
 
 procedure TIdeModelViewer.ScopeClick(ASender: TObject);
 begin
-  ToggleScope;
+  for var Each := Low(TModelScope) to High(TModelScope) do
+    if FScopeButtons[Each] = ASender then
+      SetScope(Each);
 end;
 
 procedure TIdeModelViewer.ClassesClick(ASender: TObject);
@@ -245,8 +251,10 @@ begin
   var Left := 4;
   NewButton(FModelBar, SRes(@SDiagramClasses), 90, ClassesClick, Left);
   NewButton(FModelBar, SRes(@SDiagramUnits), 90, UnitsClick, Left);
-  FScopeButton := NewButton(FModelBar, if WholeProject then SRes(@SDiagramWholeProject) else SRes(@SDiagramThisUnit),
-    130, ScopeClick, Left);
+  FScopeButtons[msUnit] := NewButton(FModelBar, SRes(@SDiagramThisUnit), 100, ScopeClick, Left);
+  FScopeButtons[msProject] := NewButton(FModelBar, SRes(@SDiagramProject), 80, ScopeClick, Left);
+  FScopeButtons[msGroup] := NewButton(FModelBar, SRes(@SDiagramGroup), 80, ScopeClick, Left);
+  ShowScopeButtons;
   NewButton(FModelBar, SRes(@SDiagramExpandAll), 110, ExpandClick, Left);
   NewButton(FModelBar, SRes(@SDiagramCollapseAll), 110, CollapseClick, Left);
   NewButton(FModelBar, SRes(@SDiagramFit), 90, FitClick, Left);
@@ -347,15 +355,37 @@ end;
 
 function TIdeModelViewer.BuildModel: TDiagramModel;
 begin
-  Result := BuildModelFor(UnitFile, WholeProject, Units);
+  Result := BuildModelFor(UnitFile, Scope, Units);
 end;
 
-function TIdeModelViewer.BuildModelFor(const AUnitFile: string; AWholeProject, AUnits: Boolean): TDiagramModel;
+function TIdeModelViewer.BuildModelFor(const AUnitFile: string; AScope: TModelScope; AUnits: Boolean): TDiagramModel;
 begin
   Result := Default(TDiagramModel);
   if Shell.FFolder = '' then
     Exit;
-  var Files := Shell.SearchFiles('*.pas;*.fpr;*.dpr', Shell.FFolder);
+  { the project folders the diagram covers: the group's, else the active project }
+  var Folders: TArray<string> := [Shell.FFolder];
+  if (AScope = msGroup) and (Length(Shell.ProjectArea.GroupProjects) > 0) then
+    Folders := Shell.ProjectArea.GroupProjects;
+  { a group of projects, the units view: the projects and what each needs (a package of an app) }
+  if AUnits and (AScope = msGroup) and (Length(Folders) > 1) then
+  begin
+    var Names: TArray<string> := nil;
+    for var Folder in Folders do
+      Names := Names + [ExtractFileName(ExcludeTrailingPathDelimiter(Folder))];
+    var Needs: TArray<TArray<string>> := nil;
+    for var Folder in Folders do
+    begin
+      var Own: TArray<string> := nil;
+      for var Needed in Shell.ProjectArea.DependenciesOf(Folder) do
+        Own := Own + [ExtractFileName(ExcludeTrailingPathDelimiter(Needed))];
+      Needs := Needs + [Own];
+    end;
+    Exit(UnitGraphModel(Names, Folders, Needs));
+  end;
+  var Files: TArray<string> := nil;
+  for var Folder in Folders do
+    Files := Files + Shell.SearchFiles('*.pas;*.fpr;*.dpr', Folder);
   var Outlines: TArray<TOutline> := nil;
   for var FileName in Files do
     Outlines := Outlines + [Shell.CodeInsight.Outlines.Outline(FileName, Shell.UnitText(FileName))];
@@ -376,7 +406,7 @@ begin
     end;
     Exit(UnitGraphModel(Names, Files, UsesList));
   end;
-  if (not AWholeProject) and (AUnitFile <> '') then
+  if (AScope = msUnit) and (AUnitFile <> '') then
     Exit(UnitDiagramModel(Shell.CodeInsight.Outlines.Outline(AUnitFile, Shell.UnitText(AUnitFile)), AUnitFile, Outlines,
       Files, MemberLimit));
   Result := ClassDiagramModel(Outlines, Files, MemberLimit);
@@ -429,7 +459,7 @@ begin
   var Page := TPageTabSheet(APanel.Parent);
   if (View_ = nil) or (Page = nil) then
     Exit;
-  View_.SetModel(BuildModelFor(UnitFileOf(Page), WholeProject, False));
+  View_.SetModel(BuildModelFor(UnitFileOf(Page), Scope, False));
   View_.FitToWindow;
 end;
 
@@ -450,13 +480,20 @@ begin
   Refresh;
 end;
 
-procedure TIdeModelViewer.ToggleScope;
+procedure TIdeModelViewer.SetScope(AScope: TModelScope);
 begin
-  WholeProject := not WholeProject;
+  Scope := AScope;
   Units := False;
-  if Assigned(FScopeButton) then
-    FScopeButton.Caption := if WholeProject then SRes(@SDiagramWholeProject) else SRes(@SDiagramThisUnit);
+  ShowScopeButtons;
   RefreshAll;
+end;
+
+{ the tab's scope buttons: the one in force pressed }
+procedure TIdeModelViewer.ShowScopeButtons;
+begin
+  for var Each := Low(TModelScope) to High(TModelScope) do
+    if Assigned(FScopeButtons[Each]) then
+      FScopeButtons[Each].Enabled := Each <> Scope;
 end;
 
 { the fit of the Model tab in front of the active file, else the model tab's }

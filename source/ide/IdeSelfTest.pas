@@ -23,7 +23,7 @@ uses
   Winapi.Windows, Winapi.Imm, Winapi.ActiveX, Winapi.ShellAPI, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
   Vcl.Commands, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
   System.JsonDataObjects, Net.HttpClient, Net.ApiClient.Model, Vcl.Shell.DragFiles, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.TabControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
-  Insight.Format, Insight.Metrics, Insight.Outline, Insight.Flow, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Editors, Vcl.Inspector.Dialogs, System.Lang, Vcl.Themes, Vcl.Bar, Vcl.ToolButton, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.DiffViewer,
+  IdeModelViewer, Insight.Format, Insight.Metrics, Insight.Outline, Insight.Flow, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Editors, Vcl.Inspector.Dialogs, System.Lang, Vcl.Themes, Vcl.Bar, Vcl.ToolButton, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.DiffViewer,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands,
   Vcl.TextEditor.SQL, Vcl.TextEditor.SQL.Editor, Vcl.InputDialog, Vcl.Bar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.XmlDoc, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
@@ -2631,13 +2631,13 @@ begin
     Check('package editor', ReadOk and RequiresOk and UnitOk and InfoOk and RemovedOk,
       $'{ReadOk} {RequiresOk} {UnitOk} {InfoOk} {RemovedOk} ' + Info);
     { the model view: Expand All has every class's members, Collapse All the classes alone }
-    Shell.ModelViewer.WholeProject := True;
+    Shell.ModelViewer.Scope := msProject;
     ExecuteCommand('view.modelView.expandAll');
     var ExpandedSource := ModelSource(Shell.ModelViewer.BuildModel);
     ExecuteCommand('view.modelView.collapseAll');
     var CollapsedSource := ModelSource(Shell.ModelViewer.BuildModel);
     Shell.ModelViewer.MemberLimit := Insight.Diagram.DiagramMembers;
-    Shell.ModelViewer.WholeProject := False;
+    Shell.ModelViewer.Scope := msUnit;
     { a member line: a method's "(" or a field's " : " }
     var ExpandedMembers := Length(ExpandedSource) - Length(ExpandedSource.Replace('(', ''));
     var CollapsedMembers := Length(CollapsedSource) - Length(CollapsedSource.Replace('(', '')) +
@@ -5599,21 +5599,27 @@ begin
     { View > Model View: a tab with the viewer; the project's classes (Shapes' TShape and its heirs) and units as the
       model it draws }
     var Viewer := Shell.ModelViewer;
-    Viewer.WholeProject := True;
+    Viewer.Scope := msProject;
     Viewer.Units := False;
     var ClassModel := Viewer.BuildModel;
     var ClassText := ModelSource(ClassModel);
     Viewer.Units := True;
     var UnitModel := Viewer.BuildModel;
     Viewer.Units := False;
-    Viewer.WholeProject := False;
+    { the project group (no group file here: the active project alone) }
+    Viewer.Scope := msGroup;
+    var GroupModel := Viewer.BuildModel;
+    Viewer.Scope := msUnit;
+    var PageBeforeModel := Shell.Tabs.ActivePage;
     ExecuteCommand('view.modelView');
     var InTab := Viewer.Owns(Shell.Tabs.ActivePage) and Assigned(Viewer.View) and (Length(Viewer.View.Model.Nodes) > 0);
-    { closed as a user closes it }
+    { closed as a user closes it; the viewer is a tab of the editor area now, and closing it leaves its neighbour in
+      front: the tab that was in front back there, for the checks after this one }
     Shell.CloseActive;
+    Shell.Tabs.ActivePage := PageBeforeModel;
     var ClosedAgain := not Viewer.Owns(Shell.Tabs.ActivePage) and (Viewer.Tab = nil);
     Check('model view', ClassText.StartsWith('classDiagram') and ClassText.Contains('class TShape') and
-      (UnitModel.IndexOf('Shapes') >= 0) and InTab and ClosedAgain,
+      (UnitModel.IndexOf('Shapes') >= 0) and (GroupModel.IndexOf('TShape') >= 0) and InTab and ClosedAgain,
       Copy(ClassText, 1, 300).Replace(sLineBreak, ' '));
     { the class diagram of one unit: its classes, one step out for what they are tied to, the lines between }
     var FocusOutline := ParseOutline('unit A; interface type TItem = class end; TOwner = class(TBase, IThing) private ' +

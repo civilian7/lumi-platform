@@ -189,8 +189,14 @@
     "view.modelView.fit": {
       "description": "Fit to Window"
     },
-    "view.modelView.scope": {
-      "description": "Switch between this unit and the whole project"
+    "view.modelView.scopeGroup": {
+      "description": "Model view: the project group"
+    },
+    "view.modelView.scopeProject": {
+      "description": "Model view: the active project"
+    },
+    "view.modelView.scopeUnit": {
+      "description": "Model view: the unit in front"
     },
     "view.modelView.expandAll": {
       "description": "Expand All"

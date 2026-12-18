@@ -677,6 +677,8 @@ implementation
 uses
   System.Math,
   System.Log,
+  Vcl.Controls,
+  Vcl.Style,
   Vcl.Themes,
   Vcl.Inspector.Rtti,
   System.Lang;
@@ -2654,13 +2656,17 @@ begin
     var LTabH := TabBarHeight;
     if FShowPages then
     begin
+      SCPushPartFont(D2D, ResolvedPartStyle('tab', ssNormal), Font.Name, Font.Size);
       PaintTabBar(D2D, Rect(0, LSearchH, ClientWidth, LSearchH + LTabH));
+      SCPopPartFont(D2D, Font.Name, Font.Size);
     end;
 
     var LHeader := EffectiveHeaderHeight;
     if FShowHeader then
     begin
+      SCPushPartFont(D2D, ResolvedPartStyle('header', ssNormal), Font.Name, Font.Size);
       PaintHeader(D2D, Rect(0, LSearchH + LTabH, ClientWidth, LSearchH + LTabH + LHeader));
+      SCPopPartFont(D2D, Font.Name, Font.Size);
     end;
 
     var LContentTop := ContentTop;
@@ -2673,10 +2679,12 @@ begin
         var LFirst := System.Math.Max(0, ScrollTop div LItemH);
         var LLast := System.Math.Min(FVisible.Count - 1,
           (ScrollTop + LContentBottom - LContentTop) div LItemH);
+        SCPushPartFont(D2D, ResolvedPartStyle('item', ssNormal), Font.Name, Font.Size);
         for var I := LFirst to LLast do
         begin
           PaintRow(D2D, I, RowRect(I));
         end;
+        SCPopPartFont(D2D, Font.Name, Font.Size);
       end;
 
       // 스플리터 세로선
@@ -2702,11 +2710,18 @@ begin
     Exit;
   end;
 
-  AD2D.FillRect(ARect, ThemeColorOr('inspector.header.bg', Theme('bg.secondary')));
-  AD2D.DrawHLine(ARect.Left, ARect.Right, ARect.Bottom - 1,
-    ThemeColorOr('inspector.header.line', Theme('border')));
+  { 시트(::header)가 값을 주면 그것을, 없으면 inspector.header.* 토큰 그대로 }
+  var LHeaderStyle := ResolvedPartStyle('header', ssNormal);
+  var LHeaderBg: TColor;
+  SCResolveColor(LHeaderStyle.Bg, ThemeColorOr('inspector.header.bg', Theme('bg.secondary')), LHeaderBg);
+  var LHeaderLine: TColor;
+  SCResolveColor(LHeaderStyle.BorderColor, ThemeColorOr('inspector.header.line', Theme('border')), LHeaderLine);
+  var LColor: TColor;
+  SCResolveColor(LHeaderStyle.Fg, ThemeColorOr('inspector.header.fg', Theme('text.secondary')), LColor);
 
-  var LColor := ThemeColorOr('inspector.header.fg', Theme('text.secondary'));
+  AD2D.FillRect(ARect, LHeaderBg);
+  AD2D.DrawHLine(ARect.Left, ARect.Right, ARect.Bottom - 1, LHeaderLine);
+
   var LPad := Scaled96(TEXT_PAD_96);
   AD2D.DrawTextRect(Rect(ARect.Left + LPad, ARect.Top, FSplitterPos, ARect.Bottom),
     GetHeaderPropText, taLeftJustify, LColor, 1.0, 0);

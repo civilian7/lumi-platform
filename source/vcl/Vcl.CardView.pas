@@ -201,6 +201,8 @@ implementation
 uses
   System.SysUtils,
   System.Math,
+  Vcl.Controls,
+  Vcl.Style,
   Vcl.Themes,
   Vcl.ControlEvents;
 {$ENDREGION}
@@ -657,7 +659,8 @@ begin
   var LBg := Color;
   if (LBg = clNone) or (LBg = clDefault) then
   begin
-    LBg := Theme('bg');
+    { 시트(background-color)가 값을 주면 그것을, 없으면 기존 테마 토큰 그대로 }
+    SCResolveColor(ResolvedStyle(ssNormal).Bg, Theme('bg'), LBg);
   end;
 
   D2D.FillRect(ClientRect, LBg);

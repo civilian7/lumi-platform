@@ -1635,7 +1635,9 @@ end;
 
 procedure TPivotGrid.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
-  D2D.FillRect(ClientRect, Theme('bg'));
+  var LBg: TColor;
+  SCResolveColor(ResolvedStyle(ssNormal).Bg, Theme('bg'), LBg);
+  D2D.FillRect(ClientRect, LBg);
 
   if (csDesigning in ComponentState) and (not Assigned(FEngine.Source)) then
   begin
@@ -1643,10 +1645,15 @@ begin
   end
   else
   begin
+    { 머리글은 ::header, 본문은 ::item 의 글꼴 }
+    SCPushPartFont(D2D, ResolvedPartStyle('header', ssNormal), Font.Name, Font.Size);
     PaintCorner(GetCornerRect);
     PaintColHeader(GetColHeaderRect);
     PaintRowHeader(GetRowHeaderRect);
+    SCPopPartFont(D2D, Font.Name, Font.Size);
+    SCPushPartFont(D2D, ResolvedPartStyle('item', ssNormal), Font.Name, Font.Size);
     PaintBody(GetBodyRect);
+    SCPopPartFont(D2D, Font.Name, Font.Size);
     PaintDropIndicator;
   end;
 

@@ -5760,12 +5760,19 @@ begin
     Relayout;
   end;
 
-  D2D.FillRect(Rect(0, 0, Width, Height), Theme('bg.secondary'));
+  var LBg: TColor;
+  SCResolveColor(ResolvedStyle(ssNormal).Bg, Theme('bg.secondary'), LBg);
+  D2D.FillRect(Rect(0, 0, Width, Height), LBg);
 
   PaintQuickAccess;
   PaintContextBand;
+  { 탭 줄은 ::tab, 그룹·항목은 ::item 의 글꼴 }
+  SCPushPartFont(D2D, ResolvedPartStyle('tab', ssNormal), Font.Name, Font.Size);
   PaintTabStrip;
+  SCPopPartFont(D2D, Font.Name, Font.Size);
+  SCPushPartFont(D2D, ResolvedPartStyle('item', ssNormal), Font.Name, Font.Size);
   PaintGroupArea;
+  SCPopPartFont(D2D, Font.Name, Font.Size);
 
   { 주의: BeginD2DPaint 로 연 배치는 반드시 EndDraw 로 닫는다 — 안 닫으면 아무것도 나오지 않는다. }
 end;

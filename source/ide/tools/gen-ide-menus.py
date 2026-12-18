@@ -141,6 +141,7 @@ view|보기(&V)|&View|
     view.classExplorer|클래스 탐색기(&C)|&Class Explorer|
     view.fileExplorer|파일 탐색기(&I)|F&ile Explorer|
     view.modelView|모델 뷰|Model View|
+    view.flowchart|순서도|Flowchart|
     -
     view.unitDependencies|유닛 의존(&U)|&Unit Dependencies|
     view.codeMetrics|코드 지표(&M)|Code &Metrics|
@@ -441,7 +442,7 @@ MENU_ICONS = {
     'search.callHierarchy': 'sequence', 'search.typeHierarchy': 'tree',
     'view.projects': 'folder', 'view.objectInspector': 'view', 'view.structure': 'tree', 'view.toolPalette': 'sidebar',
     'view.componentList': 'list-bullet', 'view.messages': 'message', 'view.classExplorer': 'procedure',
-    'view.fileExplorer': 'folder-open', 'view.modelView': 'erd', 'view.unitDependencies': 'flowchart',
+    'view.fileExplorer': 'folder-open', 'view.modelView': 'erd', 'view.flowchart': 'flowchart', 'view.unitDependencies': 'flowchart',
     'view.codeMetrics': 'chart', 'view.toDoList': 'check-outline', 'view.bookmarks': 'bookmark', 'view.findResults': 'search',
     'view.dataExplorer': 'database', 'view.testExplorer': 'check', 'view.macroLibrary': 'record', 'view.gitHistory': 'history',
     'view.assistant': 'sparkles', 'view.debug.breakpoints': 'record', 'view.debug.callStack': 'sequence',

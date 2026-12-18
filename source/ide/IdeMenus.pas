@@ -117,6 +117,7 @@ resourcestring
   SCmdViewClassExplorer = '클래스 탐색기(&C)';
   SCmdViewFileExplorer = '파일 탐색기(&I)';
   SCmdViewModelView = '모델 뷰';
+  SCmdViewFlowchart = '순서도';
   SCmdViewUnitDependencies = '유닛 의존(&U)';
   SCmdViewCodeMetrics = '코드 지표(&M)';
   SCmdViewLists = '목록(&L)';
@@ -333,7 +334,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..354] of TMenuEntry = (
+  MenuEntries: array[0..355] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True; When: ''; Hidden: False),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True; When: ''; Hidden: False),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
@@ -458,6 +459,7 @@ const
     (Level: 2; Id: 'view.classExplorer'; Title: @SCmdViewClassExplorer; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
     (Level: 2; Id: 'view.fileExplorer'; Title: @SCmdViewFileExplorer; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
     (Level: 2; Id: 'view.modelView'; Title: @SCmdViewModelView; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
+    (Level: 2; Id: 'view.flowchart'; Title: @SCmdViewFlowchart; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
     (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
     (Level: 2; Id: 'view.unitDependencies'; Title: @SCmdViewUnitDependencies; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
     (Level: 2; Id: 'view.codeMetrics'; Title: @SCmdViewCodeMetrics; Shortcut: ''; IsMenu: False; When: ''; Hidden: False),
@@ -732,7 +734,7 @@ const
     (Bar: 'align'; Id: 'designer.align.spaceAcross'; Icon: 'align-distribute'),
     (Bar: 'align'; Id: 'designer.align.spaceDown'; Icon: 'align-distribute'));
 
-  MenuIcons: array[0..210] of TMenuIcon = (
+  MenuIcons: array[0..211] of TMenuIcon = (
     (Id: 'file.new.vclApp'; Icon: 'layout'),
     (Id: 'file.new.consoleApp'; Icon: 'terminal'),
     (Id: 'file.new.package'; Icon: 'plugin'),
@@ -812,6 +814,7 @@ const
     (Id: 'view.classExplorer'; Icon: 'procedure'),
     (Id: 'view.fileExplorer'; Icon: 'folder-open'),
     (Id: 'view.modelView'; Icon: 'erd'),
+    (Id: 'view.flowchart'; Icon: 'flowchart'),
     (Id: 'view.unitDependencies'; Icon: 'flowchart'),
     (Id: 'view.codeMetrics'; Icon: 'chart'),
     (Id: 'view.toDoList'; Icon: 'check-outline'),
@@ -1149,7 +1152,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..292] of TResStringItem = (
+  IdeMenuItems: array[0..293] of TResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -1253,6 +1256,7 @@ const
     (Res: @SCmdViewClassExplorer; Name: 'SCmdViewClassExplorer'),
     (Res: @SCmdViewFileExplorer; Name: 'SCmdViewFileExplorer'),
     (Res: @SCmdViewModelView; Name: 'SCmdViewModelView'),
+    (Res: @SCmdViewFlowchart; Name: 'SCmdViewFlowchart'),
     (Res: @SCmdViewUnitDependencies; Name: 'SCmdViewUnitDependencies'),
     (Res: @SCmdViewCodeMetrics; Name: 'SCmdViewCodeMetrics'),
     (Res: @SCmdViewLists; Name: 'SCmdViewLists'),

@@ -177,6 +177,9 @@
     "view.minimapLarge": {
       "description": "Large Minimap"
     },
+    "view.flowchart": {
+      "description": "Flowchart"
+    },
     "view.modelView": {
       "description": "Model View"
     },

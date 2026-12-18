@@ -816,6 +816,7 @@ Arguments: `name: type`, `?` when optional.
 | `view.desktops.startup` | Set Startup Desktop |  |  |
 | `view.fileExplorer` | File Explorer |  |  |
 | `view.findResults` | Find Results |  |  |
+| `view.flowchart` | Flowchart |  |  |
 | `view.forms` | Forms |  |  |
 | `view.gitHistory` | Git History |  |  |
 | `view.macroLibrary` | Macro Library |  |  |

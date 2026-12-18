@@ -1941,6 +1941,9 @@ begin
     Open.Backdrop.Visible := True;
     Open.Backdrop.PlaceSurface;
   end;
+  { a file's Model tab stays over its editor and design }
+  if Assigned(Shell.ModelViewer) then
+    Shell.ModelViewer.KeepOnTop(Shell.Tabs.ActivePage);
 end;
 
 { F12: from a unit to its form file (X.pas -> X.form) and back }

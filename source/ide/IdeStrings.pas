@@ -304,6 +304,12 @@ resourcestring
   SToolRemove = '삭제';
   SViewCode = '코드';
   SViewDesign = '디자인';
+  SViewModel = '모델';
+  SFlowVariable = '변수';
+  SFlowNone = '(선택 안 함)';
+  SFlowShowData = '데이터 표시';
+  SFlowNoRoutine = '순서도: 캐럿이 루틴 안에 있지 않습니다';
+  SFlowFailed = '순서도: 루틴의 본문을 읽지 못했습니다';
   SDockLeft = '왼쪽에 도킹(&L)';
   SDockRight = '오른쪽에 도킹(&R)';
   SDockBottom = '아래에 도킹(&B)';
@@ -911,7 +917,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..875] of TResStringItem = (
+  IdeStringItems: array[0..881] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
     (Res: @SArrangeComponents; Name: 'SArrangeComponents'),
@@ -1202,6 +1208,12 @@ const
     (Res: @SToolRemove; Name: 'SToolRemove'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
+    (Res: @SViewModel; Name: 'SViewModel'),
+    (Res: @SFlowVariable; Name: 'SFlowVariable'),
+    (Res: @SFlowNone; Name: 'SFlowNone'),
+    (Res: @SFlowShowData; Name: 'SFlowShowData'),
+    (Res: @SFlowNoRoutine; Name: 'SFlowNoRoutine'),
+    (Res: @SFlowFailed; Name: 'SFlowFailed'),
     (Res: @SDockLeft; Name: 'SDockLeft'),
     (Res: @SDockRight; Name: 'SDockRight'),
     (Res: @SDockBottom; Name: 'SDockBottom'),

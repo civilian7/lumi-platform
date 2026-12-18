@@ -23,7 +23,7 @@ uses
   Winapi.Windows, Winapi.Imm, Winapi.ActiveX, Winapi.ShellAPI, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
   Vcl.Commands, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
   System.JsonDataObjects, Net.HttpClient, Net.ApiClient.Model, Vcl.Shell.DragFiles, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.TabControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
-  Insight.Format, Insight.Metrics, Insight.Outline, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Editors, Vcl.Inspector.Dialogs, System.Lang, Vcl.Themes, Vcl.Bar, Vcl.ToolButton, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.DiffViewer,
+  Insight.Format, Insight.Metrics, Insight.Outline, Insight.Flow, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Editors, Vcl.Inspector.Dialogs, System.Lang, Vcl.Themes, Vcl.Bar, Vcl.ToolButton, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.DiffViewer,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands,
   Vcl.TextEditor.SQL, Vcl.TextEditor.SQL.Editor, Vcl.InputDialog, Vcl.Bar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.XmlDoc, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
@@ -473,6 +473,75 @@ begin
   end;
 end;
 
+{ a routine's flowchart and the flow of its data: the statements, the Mermaid words, the definitions reaching reads }
+procedure TestFlowchart;
+begin
+  var Lines: TArray<string> := [
+    'procedure TDemo.Run(Count: Integer);',
+    'var',
+    '  Total, I: Integer;',
+    'begin',
+    '  Total := 0;',
+    '  for I := 1 to Count do',
+    '  begin',
+    '    if I mod 2 = 0 then',
+    '      Total := Total + I',
+    '    else',
+    '      Continue;',
+    '  end;',
+    '  while Total > 100 do',
+    '    Total := Total - 10;',
+    '  try',
+    '    Save(Total);',
+    '  except',
+    '    on E: Exception do',
+    '      Log(E.Message);',
+    '  end;',
+    '  Inc(Total);',
+    'end;'];
+  var Chart := ParseFlow(Lines, 1, Length(Lines), 'TDemo.Run');
+  try
+    var Source := FlowSource(Chart, 'Total');
+    var Summed: TFlowNode := nil;
+    var Saved: TFlowNode := nil;
+    var Counted: TFlowNode := nil;
+    var Increased: TFlowNode := nil;
+    for var Node in Chart.Nodes do
+      if Node.Text = 'Total := Total + I' then
+        Summed := Node
+      else if Node.Text = 'Save(Total)' then
+        Saved := Node
+      else if Node.Text.StartsWith('for ') then
+        Counted := Node
+      else if Node.Text = 'Inc(Total)' then
+        Increased := Node;
+    var SummedDefs := -1;
+    var SavedDefs := -1;
+    var CountDefs := -1;
+    var IncWrites := False;
+    if Assigned(Summed) then
+      for var Reach in Summed.Reaching do
+        if SameText(Reach.Name, 'Total') then
+          SummedDefs := Length(Reach.Defs);
+    if Assigned(Saved) then
+      for var Reach in Saved.Reaching do
+        if SameText(Reach.Name, 'Total') then
+          SavedDefs := Length(Reach.Defs);
+    if Assigned(Counted) then
+      for var Reach in Counted.Reaching do
+        if SameText(Reach.Name, 'Count') and (Length(Reach.Defs) = 1) and (Reach.Defs[0] = FlowEntry) then
+          CountDefs := 1;
+    IncWrites := Assigned(Increased) and Increased.WritesName('Total') and Increased.ReadsName('Total');
+    Check('flowchart', (Chart.Failed = '') and Source.StartsWith('flowchart TD') and Source.Contains('-->|yes|') and
+      Source.Contains('Total := 0') and (SummedDefs = 2) and (SavedDefs >= 2) and (CountDefs = 1) and IncWrites and
+      Source.Contains('-. Total .->'),
+      Format('failed "%s", summed %d, saved %d, count %d, inc %s | %s',
+        [Chart.Failed, SummedDefs, SavedDefs, CountDefs, BoolToStr(IncWrites, True), Source.Replace(sLineBreak, ' | ')]));
+  finally
+    Chart.Free;
+  end;
+end;
+
 { the strings dialog (a property's "..."): a modal form with a window of its own takes the keys typed into its
   text from its start (the form was not Visible, so no control took the focus) }
 procedure TestStringsDialog;
@@ -516,6 +585,29 @@ begin
     Format('open before %d, together %d', [PopupsBefore, PopupsTogether]));
 end;
 
+{ the Model tab of a file's own tabs, and View > Flowchart on the routine at the caret }
+procedure TestModelTab(AEditor: TCodeEditor);
+begin
+  var Allow := True;
+  Shell.ViewTabChange(nil, Shell.ModelTabIndex, Allow);
+  var Showing := Allow and Shell.ModelViewer.PageShowing(Shell.Tabs.ActivePage);
+  var Bar := Shell.ModelViewer.OverlayOf(Shell.Tabs.ActivePage);
+  Shell.ViewTabChange(nil, Shell.CodeTabIndex, Allow);
+  var Hidden := not Shell.ModelViewer.PageShowing(Shell.Tabs.ActivePage);
+  Check('model tab', Showing and Hidden and Assigned(Bar), Format('showing %s, hidden %s',
+    [BoolToStr(Showing, True), BoolToStr(Hidden, True)]));
+  ReplaceEditorText(AEditor, 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Run(Count: Integer);' +
+    sLineBreak + 'implementation' + sLineBreak + 'procedure Run(Count: Integer);' + sLineBreak + 'var I: Integer;' + sLineBreak +
+    'begin' + sLineBreak + '  Count := Count + 1;' + sLineBreak + '  for I := 1 to Count do' + sLineBreak + '    if I > 2 then' + sLineBreak + '      Inc(Count)' + sLineBreak + '    else' + sLineBreak + '      Dec(Count);' + sLineBreak + '  while Count > 10 do' + sLineBreak + '    Dec(Count);' + sLineBreak + '  try' + sLineBreak + '    Save(Count);' + sLineBreak + '  except' + sLineBreak + '    Exit;' + sLineBreak + '  end;' + sLineBreak + 'end;' + sLineBreak + 'end.');
+  AEditor.TextPosition := GetPosition(3, 8);
+  ExecuteCommand('view.flowchart');
+  var Viewer := Shell.ModelViewer;
+  var Drawn := Assigned(Viewer.Flow) and Assigned(Viewer.Flow.Chart) and (Viewer.Flow.Chart.Nodes.Count >= 2) and
+    Viewer.Owns(Shell.Tabs.ActivePage);
+  Check('flowchart view', Drawn, if Assigned(Viewer.Flow) and Assigned(Viewer.Flow.Chart) then
+    IntToStr(Viewer.Flow.Chart.Nodes.Count) + ' nodes' else 'no chart');
+end;
+
 { the editor's checks by name (LUMI_SELFTEST_ONLY=xmlDocKeys,commentTips): a change's own checks, alone }
 function RunEditorTest(const AName: string; AEditor: TCodeEditor): Boolean;
 begin
@@ -536,6 +628,10 @@ begin
     TestOnePopup
   else if SameText(AName, 'stringsDialog') then
     TestStringsDialog
+  else if SameText(AName, 'flowchart') then
+    TestFlowchart
+  else if SameText(AName, 'modelTab') then
+    TestModelTab(AEditor)
   else
     Result := False;
 end;

@@ -658,6 +658,7 @@ type
     procedure ArrangeViewTabs;
     function DesignTabIndex: Integer;
     function CodeTabIndex: Integer;
+    function ModelTabIndex: Integer;
     procedure ShowLeaks;
     { a program's stack frames (Program.exe+offset, a package's name+offset) as file|line from their debug
       information (lumidbg where), '' where none }
@@ -1413,6 +1414,12 @@ begin
   Result := 1 - DesignTabIndex;
 end;
 
+{ the third tab of the line: a file's classes over its editor }
+function TIdeShell.ModelTabIndex: Integer;
+begin
+  Result := 2;
+end;
+
 procedure TIdeShell.ArrangeViewTabs;
 begin
   var DesignShown := Assigned(FormDesigner) and Assigned(Tabs) and (Assigned(FormDesigner.ActiveDesign) or FormDesigner.FormTextShowing);
@@ -1429,7 +1436,9 @@ begin
       ViewTabs.Items.Add(SRes(@SViewCode));
       ViewTabs.Items.Add(SRes(@SViewDesign));
     end;
-    ViewTabs.TabIndex := if DesignShown then DesignTabIndex else CodeTabIndex;
+    ViewTabs.Items.Add(SRes(@SViewModel));
+    ViewTabs.TabIndex := if Assigned(ModelViewer) and Assigned(Tabs) and ModelViewer.PageShowing(Tabs.ActivePage) then ModelTabIndex
+      else if DesignShown then DesignTabIndex else CodeTabIndex;
   finally
     SyncingViewTabs := False;
   end;
@@ -1440,6 +1449,13 @@ procedure TIdeShell.ViewTabChange(Sender: TObject; ANewIndex: Integer; var AAllo
 begin
   if SyncingViewTabs then
     Exit;
+  { Model: the file's classes over its editor; the others take it off }
+  if ANewIndex = ModelTabIndex then
+  begin
+    AAllow := ModelViewer.ShowInPage(Tabs.ActivePage);
+    Exit;
+  end;
+  ModelViewer.HideInPage(Tabs.ActivePage);
   { Code, Design: the unit and its form (F12) }
   if ANewIndex = CodeTabIndex then
   begin
@@ -3552,7 +3568,8 @@ begin
       Page.Modified := Dirty;
   end;
   { Code or Design, as the tab in front }
-  var ViewIndex := if Assigned(FormDesigner.ActiveDesign) or FormDesigner.FormTextShowing then DesignTabIndex else CodeTabIndex;
+  var ViewIndex := if Assigned(ModelViewer) and ModelViewer.PageShowing(Tabs.ActivePage) then ModelTabIndex
+    else if Assigned(FormDesigner.ActiveDesign) or FormDesigner.FormTextShowing then DesignTabIndex else CodeTabIndex;
   if ViewTabs.TabIndex <> ViewIndex then
   begin
     SyncingViewTabs := True;
@@ -3697,6 +3714,7 @@ begin
   CodeTools.AddSeparator;
   AddCodeTool('search.find', 'search');
   AddCodeTool('edit.formatSource', 'code');
+  AddCodeTool('view.flowchart', 'flowchart');
   var Hidden := ',' + LowerCase(Options.HiddenTools) + ',';
   if (Pos(',bar:view,', Hidden) = 0) and (Pos(',view.toggleformunit,', Hidden) = 0) then
     AddCodeTool('view.toggleFormUnit', 'tab-next');
@@ -4289,6 +4307,7 @@ begin
   Router.Route('run.runTests', procedure begin ShowDockPanel('tests'); SaveAll; Testing.RunTests(''); end);
   Router.Route('run.debugTests', procedure begin ShowDockPanel('tests'); Testing.DebugTest(''); end);
   Router.Route('view.modelView', procedure begin ModelViewer.Show; end);
+  Router.Route('view.flowchart', procedure begin ModelViewer.ShowFlow; end);
 
   Router.Route('file.openFromVersionControl', procedure
     begin
@@ -7304,7 +7323,7 @@ begin
   Result := Result + ['edit.quickFix', '-',
     '>' + SRes(@SMenuGoTo), 'editor.findDeclaration', 'editor.peekDefinition', '-', 'search.findReferences',
       'search.findLocalReferences', '-', 'search.callHierarchy', 'search.typeHierarchy', '-', 'editor.back', 'editor.forward', '<',
-    'editor.openFileAtCursor', 'search.browseSymbol', '-',
+    'editor.openFileAtCursor', 'search.browseSymbol', 'view.flowchart', '-',
     '>' + SRes(@SCmdRefactor), 'refactor.rename', 'refactor.renameUnit', 'refactor.move', '-',
       'refactor.declareVariable', 'refactor.declareField', 'refactor.introduceVariable', 'refactor.introduceField',
       'refactor.inlineVariable', '-',

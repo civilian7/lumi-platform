@@ -598,6 +598,9 @@ type
     ///   글자마다 따로 정하는 컨트롤이 켜 두면 전부 같은 크기·같은 글꼴로 납작해진다 — 그런 컨트롤은 아니오를 돌려준다.
     /// </remarks>
     function  UsesStyleFont: Boolean; virtual;
+    /// <summary>컨트롤 글꼴과 크기가 다른 글자(<c>Font.Size - 1</c> 의 보조 글자 등)가 스타일 글꼴 크기를 받을 때 그 차이를 지킬지 정한다. 기본은 아니오 —
+    ///   모든 글자가 스타일의 크기가 된다.</summary>
+    function  KeepsFontOffsets: Boolean; virtual;
     /// <summary>96DPI 기준 논리값을 이 컨트롤의 현재 배율로 올린다.</summary>
     /// <remarks>
     ///   주의: <b>그리기·배치·히트테스트가 모두 이것을 거쳐야 한다.</b> 한 곳만 스케일하면
@@ -3213,13 +3216,21 @@ begin
     LFamily := SCRootFontName;
   if (LSize < 0) and (SCRootFontSize > 0) and (Font.Size = FDefaultFontSize) then
     LSize := SCRootFontSize;
-  FD2DCanvas.SetStyleFont(LFamily, LSize, LBold, LItalic);
+  var LBase := Single(-1);
+  if KeepsFontOffsets then
+    LBase := Font.Size;
+  FD2DCanvas.SetStyleFont(LFamily, LSize, LBold, LItalic, LBase);
   FD2DCanvas.SetFont(Font.Name, Font.Size);
 end;
 
 function TCustomControl.UsesStyleFont: Boolean;
 begin
   Result := True;
+end;
+
+function TCustomControl.KeepsFontOffsets: Boolean;
+begin
+  Result := False;
 end;
 
 function TCustomControl.ScPPI: Integer;

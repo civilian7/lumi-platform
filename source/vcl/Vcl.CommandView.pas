@@ -114,6 +114,7 @@ type
     procedure CreateParams(var Params: TCreateParams); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
+    function  KeepsFontOffsets: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -608,6 +609,12 @@ begin
     ChangeHotPart(LIdx);   { 항목 인덱스가 곧 부분 ID — "없음"인 -1 이 SCNoPart 와 맞는다 }
     Invalidate;
   end;
+end;
+
+function TCommandView.KeepsFontOffsets: Boolean;
+begin
+  { 보조 글자(Font.Size - 1 등)가 있다 — 스타일의 크기가 와도 본문과 같아지지 않게 차이를 지킨다 }
+  Result := True;
 end;
 
 procedure TCommandView.DoPaintD2D(ACanvas: TD2DCanvas);

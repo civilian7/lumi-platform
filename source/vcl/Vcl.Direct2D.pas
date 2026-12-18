@@ -317,6 +317,7 @@ type
     { 스타일시트가 정한 글꼴(font-family/size/weight/style) — 있으면 SetFont 가 컨트롤이 준 값을 이것으로 덮는다 }
     FStyleFamily: string;
     FStyleSize: Single;
+    FStyleBaseSize: Single;
     FStyleBold: Integer;
     FStyleItalic: Integer;
     FStyleFontDepth: Integer;
@@ -1018,7 +1019,7 @@ type
     ///   컨트롤이 준 값보다 앞세운다 — 컨트롤마다 스타일 글꼴을 읽는 코드를 따로 두지 않아도 CSS 의
     ///   font-* 가 모든 컨트롤에 닿는다.
     /// </summary>
-    procedure SetStyleFont(const AFamily: string; ASize: Single; ABold, AItalic: Integer);
+    procedure SetStyleFont(const AFamily: string; ASize: Single; ABold, AItalic: Integer; ABaseSize: Single = -1);
     /// <summary>
     ///   스타일 글꼴을 한 부분(머리글·셀 등)만 바꾼다: 비어 있지 않은 값만 지금 값을 덮고, PopStyleFont 가
     ///   되돌린다(네 겹까지). 바꾼 뒤 컨트롤은 SetFont 를 다시 불러야 새 글꼴이 걸린다.
@@ -2283,6 +2284,7 @@ begin
   inherited Create;
   FGlobalAlpha := 1.0;
   FStyleSize := -1;
+  FStyleBaseSize := -1;
   FStyleBold := -1;
   FStyleItalic := -1;
   FBrushCache := TDictionary<TBrushKey, ID2D1SolidColorBrush>.Create;
@@ -5826,10 +5828,11 @@ end;
 
 { ---- 텍스트 ---- }
 
-procedure TD2DCanvas.SetStyleFont(const AFamily: string; ASize: Single; ABold, AItalic: Integer);
+procedure TD2DCanvas.SetStyleFont(const AFamily: string; ASize: Single; ABold, AItalic: Integer; ABaseSize: Single);
 begin
   FStyleFamily := AFamily;
   FStyleSize := ASize;
+  FStyleBaseSize := ABaseSize;
   FStyleBold := ABold;
   FStyleItalic := AItalic;
   FStyleFontDepth := 0;
@@ -5880,7 +5883,13 @@ begin
   if FStyleFamily <> '' then
     LFamily := FStyleFamily;
   if FStyleSize >= 0 then
-    LSize := FStyleSize;
+  begin
+    { 컨트롤 글꼴과 크기가 다른 글자(보조 글자 등)는 그 차이를 지킨다 — 모두 같은 크기가 되지 않게 }
+    if (FStyleBaseSize > 0) and (Abs(ASize - FStyleBaseSize) > 0.01) then
+      LSize := Max(1, ASize + (FStyleSize - FStyleBaseSize))
+    else
+      LSize := FStyleSize;
+  end;
   if FStyleBold >= 0 then
     LBold := FStyleBold = 1;
   if FStyleItalic >= 0 then

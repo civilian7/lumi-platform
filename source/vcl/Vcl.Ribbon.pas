@@ -734,6 +734,7 @@ type
     ///   주의: <c>ChangeScale</c> 도 이 훅을 거치므로 DPI 변경까지 함께 덮인다.
     /// </remarks>
     procedure MetricsChanged; override;
+    function  KeepsFontOffsets: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>
     ///   키보드로 리본을 훑고 실행한다 — ←/→ 이동, ↓ 진입, ↑·Esc 복귀, Enter/Space 실행.
@@ -5751,6 +5752,12 @@ begin
   begin
     PaintGroup(LTab.Groups[G]);
   end;
+end;
+
+function TRibbon.KeepsFontOffsets: Boolean;
+begin
+  { 보조 글자(Font.Size - 1 등)가 있다 — 스타일의 크기가 와도 본문과 같아지지 않게 차이를 지킨다 }
+  Result := True;
 end;
 
 procedure TRibbon.DoPaintD2D(ACanvas: TD2DCanvas);

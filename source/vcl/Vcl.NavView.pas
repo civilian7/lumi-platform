@@ -672,6 +672,7 @@ type
     /// <param name="AX">클라이언트 X 좌표.</param>
     /// <param name="AY">클라이언트 Y 좌표.</param>
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    function  KeepsFontOffsets: Boolean; override;
     procedure Paint; override;
     /// <summary>Compact(<see cref="DisplayMode"/>=nvmCompact) 모드의 일반 항목 행을 그린다.
     ///   아이콘만 중앙에 표시하고 라벨·배지 텍스트·서브 화살표는 생략한다. 배지가 있으면
@@ -3017,6 +3018,12 @@ begin
   var LGripWidth := MulDiv(NAV_RESIZE_GRIP_WIDTH, CurrentPPI, 96);
 
   Result := Rect(Width - LGripWidth, 0, Width, Height);
+end;
+
+function TNavView.KeepsFontOffsets: Boolean;
+begin
+  { 보조 글자(Font.Size - 1 등)가 있다 — 스타일의 크기가 와도 본문과 같아지지 않게 차이를 지킨다 }
+  Result := True;
 end;
 
 procedure TNavView.Paint;

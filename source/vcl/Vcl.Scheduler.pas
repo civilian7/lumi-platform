@@ -487,6 +487,7 @@ type
     function  WantKeyDlgCode: Word; override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    function  KeepsFontOffsets: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // IAccessibleControl — 일정 하나하나를 요소로 노출한다.
@@ -1910,6 +1911,12 @@ begin
       Exit(FHitEvents[I]);
     end;
   end;
+end;
+
+function TScheduler.KeepsFontOffsets: Boolean;
+begin
+  { 보조 글자(Font.Size - 1 등)가 있다 — 스타일의 크기가 와도 본문과 같아지지 않게 차이를 지킨다 }
+  Result := True;
 end;
 
 procedure TScheduler.DoPaintD2D(ACanvas: TD2DCanvas);

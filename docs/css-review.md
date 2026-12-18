@@ -47,7 +47,7 @@ selector. `:root` rules are not rules either; the font of `:root` goes by `AppRo
 - The button's `text-align` and underline are read but not drawn (the icon and text share one layout).
 - Item colors of the inspector, the kanban cards, gantt bars, org chart nodes, card view cards are still the theme tokens (`--sc-*`) only.
 - The toast, terminal, markdown viewer and tree panel were not changed (the terminal has its own palette).
-- The ribbon, navigation view, scheduler, command view keep the font override: their secondary text (`Font.Size - 1`) takes the same size as the body when `font-size` is set.
+- `KeepsFontOffsets`: the ribbon, navigation view, scheduler and command view keep the offset of their secondary text (`Font.Size - 1`) when `font-size` is set. The other controls that use `Font.Size +/- n` (list box description, ...) still make it the same size as the body.
 - The chart takes its colors from the theme tokens (`--sc-chart-*`) and its fonts from `layout.Css`; the series palette stays out of the theme on purpose (see `TChart.ThemeColors`).
 - The `TGraphicControl` takes the normal state's font only (no hover/pressed font).
 - Tests: `IdeSelfTest` checks that the properties are parsed (`css reaches SC controls: ...`); nothing compares a picture.

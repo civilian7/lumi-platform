@@ -175,6 +175,7 @@ type
   ///   <para>주의: <c>APPI</c> 는 치수를 키우는 배율이다 — 앱 줌을 쓰는 컨트롤은 <c>CurrentPPI × ZoomFactor</c> 를 넘긴다.</para></remarks>
   TZoomBar = class
   private
+    FBottomRight: Boolean;
     FHover: TZoomBarHit;
     FMaxZoom: Single;
     FMinZoom: Single;
@@ -203,6 +204,8 @@ type
     /// <summary>슬라이더의 세로 자리를 확대로(로그 눈금) — 확대를 바꾸지는 않는다. 부르는 쪽이 제 뷰포트에 넣는다.</summary>
     function  ZoomFromSlider(AY: Integer; const AClient: TRect; APPI: Integer): Single;
 
+    /// <summary>오른쪽 아래 구석에 놓는다(기본은 오른쪽 가장자리 가운데).</summary>
+    property BottomRight: Boolean read FBottomRight write FBottomRight;
     /// <summary>마우스가 올라간 자리 — 그리기가 강조에 쓴다. 바뀌면 부르는 쪽이 다시 그린다.</summary>
     property Hover: TZoomBarHit read FHover write FHover;
     /// <summary>슬라이더 맨 위 확대.</summary>
@@ -525,7 +528,11 @@ begin
   var LHeight := MulDiv(ZB_BTN, APPI, 96) * 4 + MulDiv(ZB_TRACK, APPI, 96) + MulDiv(ZB_GAP, APPI, 96) * 4;
   Result.Left := LRight - MulDiv(ZB_BTN, APPI, 96);
   Result.Right := LRight;
-  Result.Top := AClient.Top + (AClient.Height - LHeight) div 2;
+  if FBottomRight then
+    // 주의: 퍼센트 글이 마지막 단추 밑에 그려진다 — 그 자리를 남긴다.
+    Result.Top := AClient.Bottom - MulDiv(ZB_MARGIN + 20, APPI, 96) - LHeight
+  else
+    Result.Top := AClient.Top + (AClient.Height - LHeight) div 2;
   Result.Bottom := Result.Top + LHeight;
 end;
 

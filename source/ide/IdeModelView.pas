@@ -9,7 +9,7 @@ interface
 
 uses
   System.UITypes, System.SysUtils, System.Classes, System.Types, System.Math, System.Generics.Collections, Winapi.Windows, Winapi.Messages,
-  Vcl.WinControls, Vcl.Controls, Vcl.Direct2D, Vcl.ScrollControl, Vcl.Themes, Insight.Diagram;
+  Vcl.WinControls, Vcl.Controls, Vcl.Direct2D, Vcl.ScrollControl, Vcl.Themes, Insight.Diagram, IdeViewZoom;
 
 type
   { a box or one of its members was double clicked: where it is declared (ALine from 1; AFileName '' when the project
@@ -25,24 +25,39 @@ type
     FLayoutDirty, FFitPending: Boolean;
     FLogicalWidth, FLogicalHeight: Integer;
     FZoom: Single;
+    FZoomBar: TViewZoomBar;
     FSelected, FHot: Integer;
+    { the boxes the user moved, by name (their top left, logical pixels): kept while the view lives, not saved }
+    FMoved: TDictionary<string, TPoint>;
+    { a box held with the mouse: it, where the mouse and the box were, whether it has moved yet }
+    FDragNode: Integer;
+    FDragFrom, FDragOrigin: TPoint;
+    FDragging: Boolean;
     FOnNavigate: TModelNavigateEvent;
     procedure Layout(ACanvas: TD2DCanvas);
     procedure SetZoom(AValue: Single; AAnchorX, AAnchorY: Integer);
+    function CurrentZoom: Single;
+    { where the zoom bar floats: inside the scroll bars (which lie over the window's edges) }
+    function ZoomBarArea: TRect;
     function LineHeight: Integer;
     function BoxAt(AX, AY: Integer; out AMemberLine: Integer): Integer;
+    { how many times a line's path goes through a box other than its two ends }
+    function PathCrossings(const APath: TArray<TPoint>; AFrom, ATarget: Integer): Integer;
     function Scaled(AValue: Integer): Integer;
     function ToScreen(const APoint: TPoint): TPoint;
     procedure DrawArrowHead(ACanvas: TD2DCanvas; const ATip, AFrom: TPoint; AHollow: Boolean; AColor: TColor);
+    procedure DrawMemberMark(ACanvas: TD2DCanvas; AKind: TDiagramMemberKind; const AArea: TRect);
     procedure SetSelected(AValue: Integer);
   protected
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     function DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
+    procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure SetModel(const AModel: TDiagramModel);
     { the whole diagram in the window (zoom 1 at most) }
     procedure FitToWindow;
@@ -50,6 +65,9 @@ type
     { the box of this type or unit selected; False when there is none }
     function SelectNode(const AName: string): Boolean;
     function SelectedName: string;
+    { the middle of a type's box in the control (-1,-1: not drawn), and where its top left is in the diagram }
+    function BoxCenter(const AName: string): TPoint;
+    function BoxOrigin(const AName: string): TPoint;
     property Model: TDiagramModel read FModel;
     property Zoom: Single read FZoom;
     property OnNavigate: TModelNavigateEvent read FOnNavigate write FOnNavigate;
@@ -65,6 +83,11 @@ constructor TModelView.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FZoom := 1;
+  { the bars show whenever the diagram is larger than the window (not only on hover) }
+  ScrollBarAutoHide := False;
+  FZoomBar := TViewZoomBar.Create(MinZoom, MaxZoom, SetZoom, FitToWindow, CurrentZoom);
+  FMoved := TDictionary<string, TPoint>.Create;
+  FDragNode := -1;
   FSelected := -1;
   FHot := -1;
   FLayoutDirty := True;
@@ -78,6 +101,38 @@ end;
 function TModelView.ToScreen(const APoint: TPoint): TPoint;
 begin
   Result := Point(Round(APoint.X * FZoom) - ScrollLeft, Round(APoint.Y * FZoom) - ScrollTop);
+end;
+
+{ the members' groups: where one kind of member follows another (a divider is drawn there) }
+function GroupBreaks(const ANode: TDiagramNode; AUpTo: Integer): Integer;
+begin
+  Result := 0;
+  for var Index := 1 to Min(AUpTo, High(ANode.Members)) do
+    if ANode.Members[Index].Kind <> ANode.Members[Index - 1].Kind then
+      Inc(Result);
+end;
+
+function TModelView.PathCrossings(const APath: TArray<TPoint>; AFrom, ATarget: Integer): Integer;
+begin
+  Result := 0;
+  for var Step := 0 to High(APath) - 1 do
+  begin
+    var A := APath[Step];
+    var B := APath[Step + 1];
+    for var Index := 0 to High(FBoxes) do
+    begin
+      if (Index = AFrom) or (Index = ATarget) then
+        Continue;
+      var Box := FBoxes[Index];
+      if A.Y = B.Y then
+      begin
+        if (A.Y > Box.Top) and (A.Y < Box.Bottom) and (Max(A.X, B.X) > Box.Left) and (Min(A.X, B.X) < Box.Right) then
+          Inc(Result);
+      end
+      else if (A.X > Box.Left) and (A.X < Box.Right) and (Max(A.Y, B.Y) > Box.Top) and (Min(A.Y, B.Y) < Box.Bottom) then
+        Inc(Result);
+    end;
+  end;
 end;
 
 function TModelView.LineHeight: Integer;
@@ -120,6 +175,22 @@ end;
 
 { ---- layout ---- }
 
+function TModelView.BoxCenter(const AName: string): TPoint;
+begin
+  Result := Point(-1, -1);
+  for var Index := 0 to High(FModel.Nodes) do
+    if (Index <= High(FBoxes)) and SameText(FModel.Nodes[Index].Name, AName) then
+      Exit(ToScreen(Point((FBoxes[Index].Left + FBoxes[Index].Right) div 2, FBoxes[Index].Top + Scaled(8))));
+end;
+
+function TModelView.BoxOrigin(const AName: string): TPoint;
+begin
+  Result := Point(-1, -1);
+  for var Index := 0 to High(FModel.Nodes) do
+    if (Index <= High(FBoxes)) and SameText(FModel.Nodes[Index].Name, AName) then
+      Exit(FBoxes[Index].TopLeft);
+end;
+
 function CountOf(ADictionary: TDictionary<Integer, Integer>; AKey: Integer): Integer;
 begin
   if not ADictionary.TryGetValue(AKey, Result) then
@@ -156,12 +227,13 @@ begin
       Inc(RowCount);
     ACanvas.SetFont(Font.Name, Font.Size);
     for var Member in Node.Members do
-      Wide := Max(Wide, ACanvas.TextWidth(Member.Text));
+      Wide := Max(Wide, ACanvas.TextWidth(Member.Text) + Scaled(16));
     if Node.Truncated then
       Inc(RowCount);
     Inc(RowCount, Length(Node.Members));
     Widths[Index] := Max(Scaled(96), Wide + 2 * Pad);
-    Heights[Index] := RowCount * Line + Pad + (if Length(Node.Members) > 0 then Pad div 2 else 0);
+    Heights[Index] := RowCount * Line + Pad + (if Length(Node.Members) > 0 then Pad div 2 else 0) +
+      GroupBreaks(Node, High(Node.Members)) * (Pad div 2);
   end;
   { rows: an ancestor above its heirs, a unit above the ones it uses }
   SetLength(Rank, Count);
@@ -262,6 +334,10 @@ begin
     WidestLine := Max(WidestLine, Total);
   end;
   var Top := Margin;
+  var BoxLine: TArray<Integer>;
+  SetLength(BoxLine, Count);
+  var ChannelY: TArray<Integer> := nil;
+  var LineNumber := 0;
   for var Members in Lines do
   begin
     var Total := -Gap;
@@ -275,12 +351,25 @@ begin
     for var Index in Members do
     begin
       FBoxes[Index] := Rect(Left, Top, Left + Widths[Index], Top + Heights[Index]);
+      BoxLine[Index] := LineNumber;
       Inc(Left, Widths[Index] + Gap);
     end;
+    { the channel under this line, between it and the next: the lines run along it }
+    ChannelY := ChannelY + [Top + Tallest + RowGap div 2];
+    Inc(LineNumber);
     Inc(Top, Tallest + RowGap);
   end;
   FLogicalWidth := WidestLine;
   FLogicalHeight := Top - RowGap + Margin;
+  { the boxes the user moved stay where they were put; the diagram is as large as they need }
+  for var Index := 0 to Count - 1 do
+  begin
+    var Moved: TPoint;
+    if FMoved.TryGetValue(FModel.Nodes[Index].Name, Moved) then
+      FBoxes[Index] := Rect(Moved.X, Moved.Y, Moved.X + Widths[Index], Moved.Y + Heights[Index]);
+    FLogicalWidth := Max(FLogicalWidth, FBoxes[Index].Right + Margin);
+    FLogicalHeight := Max(FLogicalHeight, FBoxes[Index].Bottom + Margin);
+  end;
   { the lines: out of the side that faces the other box, along the side by turns }
   SetLength(FPaths, Length(FModel.Edges));
   var Slots: TDictionary<Integer, Integer> := nil;
@@ -344,9 +433,29 @@ begin
       var Path: TArray<TPoint>;
       if Sides[E][0] in [sTop, sBottom] then
       begin
-        { down (or up), across, down: the channel between the rows, a little different for each line }
-        var Middle := (Ends[0].Y + Ends[1].Y) div 2 + ((E mod 5) - 2) * Scaled(4);
-        Path := [Ends[0], Point(Ends[0].X, Middle), Point(Ends[1].X, Middle), Ends[1]];
+        { down (or up), across, down: along one of the channels between the rows, the one that goes through the fewest
+          boxes (then the shortest), a little different for each line }
+        var Best := -1;
+        var BestScore := MaxInt;
+        for var Channel := Min(BoxLine[Edge.From], BoxLine[Edge.Target]) to
+          Max(BoxLine[Edge.From], BoxLine[Edge.Target]) - 1 do
+        begin
+          var Y := ChannelY[Channel] + ((E mod 5) - 2) * Scaled(4);
+          { a moved box may leave a channel outside the way between the two ends }
+          if (Y <= Min(Ends[0].Y, Ends[1].Y)) or (Y >= Max(Ends[0].Y, Ends[1].Y)) then
+            Continue;
+          var Candidate: TArray<TPoint> := [Ends[0], Point(Ends[0].X, Y), Point(Ends[1].X, Y), Ends[1]];
+          var Score := PathCrossings(Candidate, Edge.From, Edge.Target) * 1000000 +
+            Abs(Ends[0].Y - Y) + Abs(Ends[1].X - Ends[0].X) + Abs(Y - Ends[1].Y);
+          if Score < BestScore then
+          begin
+            BestScore := Score;
+            Best := Y;
+          end;
+        end;
+        if Best < 0 then
+          Best := (Ends[0].Y + Ends[1].Y) div 2;
+        Path := [Ends[0], Point(Ends[0].X, Best), Point(Ends[1].X, Best), Ends[1]];
       end
       else
       begin
@@ -362,6 +471,29 @@ begin
 end;
 
 { ---- drawing ---- }
+
+{ what a member is, by a small mark before it: a field a hollow square, a method a filled circle, a property a filled
+  diamond, an event a hollow triangle }
+procedure TModelView.DrawMemberMark(ACanvas: TD2DCanvas; AKind: TDiagramMemberKind; const AArea: TRect);
+begin
+  var Size := Max(5, AArea.Width - 2);
+  var Left := AArea.Left + (AArea.Width - Size) div 2;
+  var Top := AArea.Top + (AArea.Height - Size) div 2;
+  var Box := Rect(Left, Top, Left + Size, Top + Size);
+  var CenterX := Left + Size div 2;
+  var CenterY := Top + Size div 2;
+  case AKind of
+    dmField:
+      ACanvas.DrawRect(Box, Theme('text.secondary'));
+    dmMethod:
+      ACanvas.FillEllipse(Box, Theme('accent'));
+    dmProperty:
+      ACanvas.FillPolygon([Point(CenterX, Top), Point(Box.Right, CenterY), Point(CenterX, Box.Bottom), Point(Left, CenterY)],
+        Theme('status.warning'));
+    dmEvent:
+      ACanvas.DrawPolygon([Point(CenterX, Top), Point(Box.Right, Box.Bottom), Point(Left, Box.Bottom)], Theme('accent'));
+  end;
+end;
 
 procedure TModelView.DrawArrowHead(ACanvas: TD2DCanvas; const ATip, AFrom: TPoint; AHollow: Boolean; AColor: TColor);
 begin
@@ -478,10 +610,17 @@ begin
       ACanvas.DrawLine(Area.Left, Top + Pad div 4, Area.Right, Top + Pad div 4, Border);
       Inc(Top, Pad div 2);
       ACanvas.SetFont(Font.Name, Font.Size * FZoom);
-      for var Member in Node.Members do
+      for var Slot := 0 to High(Node.Members) do
       begin
-        ACanvas.DrawTextRect(Rect(Area.Left + Pad, Top, Area.Right - Pad, Top + Line), Member.Text, taLeftJustify,
-          Theme('text'), 1, 0);
+        { fields, methods, properties, events: a divider between the groups }
+        if (Slot > 0) and (Node.Members[Slot].Kind <> Node.Members[Slot - 1].Kind) then
+        begin
+          ACanvas.DrawLine(Area.Left, Top + Pad div 4, Area.Right, Top + Pad div 4, Border);
+          Inc(Top, Pad div 2);
+        end;
+        DrawMemberMark(ACanvas, Node.Members[Slot].Kind, Rect(Area.Left + Pad, Top, Area.Left + Pad + Round(Scaled(12) * FZoom), Top + Line));
+        ACanvas.DrawTextRect(Rect(Area.Left + Pad + Round(Scaled(16) * FZoom), Top, Area.Right - Pad, Top + Line),
+          Node.Members[Slot].Text, taLeftJustify, Theme('text'), 1, 0);
         Inc(Top, Line);
       end;
       if Node.Truncated then
@@ -489,6 +628,7 @@ begin
     end;
   end;
   PaintScrollBars(ACanvas);
+  FZoomBar.Paint(ACanvas, Font.Name, FZoom, ZoomBarArea, CurrentPPI);
 end;
 
 { ---- mouse ---- }
@@ -507,15 +647,54 @@ begin
       var Node := FModel.Nodes[Index];
       { a member row: below the name (and the stereotype line) }
       var Header := LineHeight * (if Node.Kind in [dnInterface, dnRecord] then 2 else 1) + Scaled(10) div 2 + Scaled(10) div 2;
-      var Row := Trunc((Y - FBoxes[Index].Top - Header) / LineHeight);
-      if (Row >= 0) and (Row <= High(Node.Members)) then
-        AMemberLine := Node.Members[Row].Line;
+      var Offset := Y - FBoxes[Index].Top - Header;
+      for var Slot := 0 to High(Node.Members) do
+      begin
+        var RowTop := Slot * LineHeight + GroupBreaks(Node, Slot) * (Scaled(10) div 2);
+        if (Offset >= RowTop) and (Offset < RowTop + LineHeight) then
+        begin
+          AMemberLine := Node.Members[Slot].Line;
+          Break;
+        end;
+      end;
       Exit;
     end;
 end;
 
 procedure TModelView.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
+  var Redraw: Boolean;
+  var OnBar := FZoomBar.MouseMove(AX, AY, Redraw);
+  if Redraw then
+    Invalidate;
+  if OnBar then
+  begin
+    if FHot >= 0 then
+    begin
+      FHot := -1;
+      Invalidate;
+    end;
+    Cursor := crDefault;
+    Exit;
+  end;
+  { a box held: it follows the mouse (a little movement first, so a click does not move it) }
+  if FDragNode >= 0 then
+  begin
+    { the window keeps the mouse for the box from the press to the release }
+    var MovedX := AX - FDragFrom.X;
+    var MovedY := AY - FDragFrom.Y;
+    if not FDragging and ((Abs(MovedX) > Scaled(4)) or (Abs(MovedY) > Scaled(4))) then
+      FDragging := True;
+    if FDragging then
+    begin
+      FMoved.AddOrSetValue(FModel.Nodes[FDragNode].Name, Point(Max(0, FDragOrigin.X + Round(MovedX / FZoom)),
+        Max(0, FDragOrigin.Y + Round(MovedY / FZoom))));
+      FLayoutDirty := True;
+      Cursor := crSizeAll;
+      Invalidate;
+    end;
+    Exit;
+  end;
   inherited;
   var MemberLine: Integer;
   var Hot := BoxAt(AX, AY, MemberLine);
@@ -530,6 +709,8 @@ end;
 procedure TModelView.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
+  if FZoomBar.MouseLeave then
+    Invalidate;
   if FHot >= 0 then
   begin
     FHot := -1;
@@ -539,14 +720,55 @@ end;
 
 procedure TModelView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
+  if (AButton = mbLeft) and FZoomBar.MouseDown(AX, AY) then
+    Exit;
   inherited;
   if (AButton <> mbLeft) or IsScrollBarHit(AX, AY) then
     Exit;
   var MemberLine: Integer;
   var Hit := BoxAt(AX, AY, MemberLine);
   SetSelected(Hit);
+  if (Hit >= 0) and not (ssDouble in AShift) then
+  begin
+    FDragNode := Hit;
+    FDragging := False;
+    FDragFrom := Point(AX, AY);
+    FDragOrigin := FBoxes[Hit].TopLeft;
+  end;
   if (Hit >= 0) and (ssDouble in AShift) and Assigned(FOnNavigate) and (FModel.Nodes[Hit].FileName <> '') then
     FOnNavigate(Self, FModel.Nodes[Hit].FileName, if MemberLine > 0 then MemberLine else FModel.Nodes[Hit].Line);
+end;
+
+function TModelView.ZoomBarArea: TRect;
+begin
+  Result := ClientRect;
+  Dec(Result.Right, Scaled(14));
+  Dec(Result.Bottom, Scaled(14));
+end;
+
+function TModelView.CurrentZoom: Single;
+begin
+  Result := FZoom;
+end;
+
+procedure TModelView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  if FZoomBar.MouseUp then
+    Exit;
+  if FDragNode >= 0 then
+  begin
+    FDragNode := -1;
+    FDragging := False;
+    Cursor := crHandPoint;
+  end;
+  inherited;
+end;
+
+destructor TModelView.Destroy;
+begin
+  FZoomBar.Free;
+  FMoved.Free;
+  inherited Destroy;
 end;
 
 procedure TModelView.SetZoom(AValue: Single; AAnchorX, AAnchorY: Integer);

@@ -4,14 +4,15 @@ unit IdeModelViewer;
   - View > Model View: a tab of the editor area under a bar - the active unit's classes or the whole project's, the
     units and what they use, every class's members or the classes alone, the diagram fitted to the window;
   - the Model tab of a unit's or form's own Code / Design / Model tabs: that file's classes, over its editor;
-  - View > Flowchart: the routine at the caret as a flowchart with the flow of its data, in the model view's tab. }
+  - View > Flowchart: the routine at the caret as a flowchart with the flow of its data, beside the editor's text
+    (a pane on the right of the file's page, its width the user's to move), following the caret. }
 
 interface
 
 {$REGION 'uses'}
 uses
   System.SysUtils, System.Classes, System.Math, Vcl.WinForms, Vcl.WinControls, Vcl.PageControl, Vcl.Panel, Vcl.Buttons,
-  Vcl.ComboBox, Vcl.Bar, Insight.Diagram, IdeModelView, IdeFlowView;
+  Vcl.ComboBox, Vcl.Bar, Vcl.Splitter, Vcl.Timers, Insight.Diagram, IdeModelView, IdeFlowView;
 {$ENDREGION}
 
 type
@@ -21,25 +22,25 @@ type
   TIdeModelViewer = class
   private
     FFlowCombo: TComboBox;
-    FFlowVariables: TArray<string>;
-    FFlowChoice: Integer;
-    FFlowFile: string;
-    FFlowMode: Boolean;
+    { the editor whose text changed and whose pane is to be drawn again when the typing stops }
+    FFollowEditor: TObject;
+    FFollowTimer: TTimer;
     procedure FlowVariableChange(ASender: TObject);
     procedure Navigate(ASender: TObject; const AFileName: string; ALine: Integer);
-    procedure FlowNavigate(ASender: TObject; ALine: Integer);
+    procedure SideNavigate(ASender: TObject; ALine: Integer);
+    function SideOf(APage: TPageTabSheet): TWinControl;
+    procedure UpdateSide(AEditor: TObject; AParse: Boolean);
+    procedure FollowTick(ASender: TObject);
     procedure OverlayNavigate(ASender: TObject; const AFileName: string; ALine: Integer);
     function OverlayPanelOf(ASender: TObject): TWinControl;
     function OverlayViewOf(APanel: TWinControl): TModelView;
     procedure RefreshOverlay(APanel: TWinControl);
     procedure EnsureTab;
-    procedure SetFlowMode(AFlow: Boolean);
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
     ShellForm: Vcl.WinForms.TWinForm;
     Tab: TPageTabSheet;
     View: TModelView;
-    Flow: TFlowView;
     { the units and what each uses, else the classes }
     Units: Boolean;
     Scope: TModelScope;
@@ -52,8 +53,13 @@ type
     procedure Show;
     { the model made again from the files and the editors' text }
     procedure Refresh;
-    { the routine at the caret as a flowchart, in the tab }
-    procedure ShowFlow;
+    { the flowchart pane of the file in front: shown (the routine at the caret) or hidden }
+    procedure ToggleFlow;
+    function FlowShowing(APage: TPageTabSheet): Boolean;
+    function SideViewOf(APage: TPageTabSheet): TFlowView;
+    { the caret moved / the text changed in an editor: its pane follows }
+    procedure CaretMoved(AEditor: TObject);
+    procedure TextChanged(AEditor: TObject);
     { a tab that is going to the front: when it is a unit or a form it is the one the classes are of }
     procedure RememberUnit(APage: TPageTabSheet);
     { the unit a tab is (a form's: its unit); '' when it is neither }
@@ -79,10 +85,10 @@ type
     procedure ShowClasses;
     procedure ShowUnits;
     procedure ToggleFlowData;
-    { the flowchart in the tab (else the diagram) }
-    property FlowShown: Boolean read FFlowMode;
-    { the variable choice of the flowchart: a box for the tool bar, made anew each time the bar is filled (the bar
-      frees it with its items) }
+    { whether the pane in front shows the data lines }
+    function FlowData: Boolean;
+    { the variable choice of the flowchart in front: a box for the tool bar, made anew each time the bar is filled
+      (the bar frees it with its items) }
     procedure AddFlowChoice(ABar: TToolBar);
     procedure ForgetFlowChoice;
   end;
@@ -97,6 +103,10 @@ uses
 
 const
   OverlayName = 'ModelOverlay';
+  SideName = 'FlowSide';
+  SideSplitterName = 'FlowSideSplitter';
+  SideWidth = 440;
+  FollowDelay = 400;
 
 type
   { the main window as what it is (the interface cannot name TIdeShell: IdeShell uses this unit there) }
@@ -125,38 +135,48 @@ procedure TIdeModelViewer.Closed;
 begin
   Tab := nil;
   View := nil;
-  Flow := nil;
   FFlowCombo := nil;
-  FFlowMode := False;
 end;
 
 procedure TIdeModelViewer.ShowClasses;
 begin
   Units := False;
-  SetFlowMode(False);
   Refresh;
 end;
 
 procedure TIdeModelViewer.ShowUnits;
 begin
   Units := True;
-  SetFlowMode(False);
   Refresh;
 end;
 
 procedure TIdeModelViewer.ToggleFlowData;
 begin
-  if Assigned(Flow) then
-    Flow.ShowData := not Flow.ShowData;
+  var Drawn := SideViewOf(Shell.Tabs.ActivePage);
+  if Assigned(Drawn) then
+    Drawn.ShowData := not Drawn.ShowData;
+end;
+
+function TIdeModelViewer.FlowData: Boolean;
+begin
+  var Drawn := SideViewOf(Shell.Tabs.ActivePage);
+  Result := Assigned(Drawn) and Drawn.ShowData;
 end;
 
 procedure TIdeModelViewer.AddFlowChoice(ABar: TToolBar);
 begin
   FFlowCombo := TComboBox.Create(ABar);
   FFlowCombo.Items.Add(SRes(@SFlowNone));
-  for var Name in FFlowVariables do
-    FFlowCombo.Items.Add(Name);
-  FFlowCombo.ItemIndex := FFlowChoice;
+  var Drawn := SideViewOf(Shell.Tabs.ActivePage);
+  var Chosen := 0;
+  if Assigned(Drawn) and Assigned(Drawn.Chart) then
+    for var Name in Drawn.Chart.Variables do
+    begin
+      FFlowCombo.Items.Add(Name);
+      if SameText(Name, Drawn.Variable) then
+        Chosen := FFlowCombo.Items.Count - 1;
+    end;
+  FFlowCombo.ItemIndex := Chosen;
   FFlowCombo.OnChange := FlowVariableChange;
   ABar.AddControlHost(FFlowCombo, 180);
 end;
@@ -168,11 +188,9 @@ end;
 
 procedure TIdeModelViewer.FlowVariableChange(ASender: TObject);
 begin
-  if Assigned(Flow) and Assigned(FFlowCombo) then
-  begin
-    FFlowChoice := Max(FFlowCombo.ItemIndex, 0);
-    Flow.Variable := if FFlowChoice = 0 then '' else FFlowCombo.Items[FFlowChoice];
-  end;
+  var Drawn := SideViewOf(Shell.Tabs.ActivePage);
+  if Assigned(Drawn) and Assigned(FFlowCombo) then
+    Drawn.Variable := if FFlowCombo.ItemIndex <= 0 then '' else FFlowCombo.Items[FFlowCombo.ItemIndex];
 end;
 
 procedure TIdeModelViewer.Navigate(ASender: TObject; const AFileName: string; ALine: Integer);
@@ -184,9 +202,15 @@ begin
   Shell.GoToPlace(Place);
 end;
 
-procedure TIdeModelViewer.FlowNavigate(ASender: TObject; ALine: Integer);
+{ a click on a box of a flowchart pane: the page's editor at the statement }
+procedure TIdeModelViewer.SideNavigate(ASender: TObject; ALine: Integer);
 begin
-  Navigate(ASender, FFlowFile, ALine);
+  var Control := TControl(ASender);
+  while Assigned(Control) and (Control.Name <> SideName) do
+    Control := Control.Parent;
+  if (Control = nil) or not (Control.Parent is TPageTabSheet) then
+    Exit;
+  Navigate(ASender, UnitFileOf(TPageTabSheet(Control.Parent)), ALine);
 end;
 
 { a double click on a box of a file's own Model tab: back to its code, at the line }
@@ -198,16 +222,6 @@ begin
   Navigate(ASender, AFileName, ALine);
 end;
 
-procedure TIdeModelViewer.SetFlowMode(AFlow: Boolean);
-begin
-  FFlowMode := AFlow;
-  if Tab = nil then
-    Exit;
-  View.Visible := not AFlow;
-  Flow.Visible := AFlow;
-  Shell.SyncCodeTools(True);
-end;
-
 procedure TIdeModelViewer.EnsureTab;
 begin
   if Tab <> nil then
@@ -217,54 +231,159 @@ begin
   View.Parent := Tab;
   View.Align := alClient;
   View.OnNavigate := Navigate;
-  Flow := TFlowView.Create(Tab);
-  Flow.Parent := Tab;
-  Flow.Align := alClient;
-  Flow.OnNavigate := FlowNavigate;
-  Flow.Visible := False;
 end;
 
 procedure TIdeModelViewer.Show;
 begin
   RememberUnit(Shell.Tabs.ActivePage);
   EnsureTab;
-  SetFlowMode(False);
   Shell.Tabs.ActivePage := Tab;
   Shell.FormDesigner.PlaceDesigns;
   Shell.UpdateChrome;
   Refresh;
 end;
 
-procedure TIdeModelViewer.ShowFlow;
+function TIdeModelViewer.SideOf(APage: TPageTabSheet): TWinControl;
 begin
-  var Editor := Shell.ActiveEditor;
+  Result := nil;
+  if APage = nil then
+    Exit;
+  var Found := APage.FindComponent(SideName);
+  if Found is TWinControl then
+    Result := TWinControl(Found);
+end;
+
+function TIdeModelViewer.SideViewOf(APage: TPageTabSheet): TFlowView;
+begin
+  Result := nil;
+  var Panel := SideOf(APage);
+  if Panel = nil then
+    Exit;
+  var Found := Panel.FindComponent('SideFlow');
+  if Found is TFlowView then
+    Result := TFlowView(Found);
+end;
+
+function TIdeModelViewer.FlowShowing(APage: TPageTabSheet): Boolean;
+begin
+  var Panel := SideOf(APage);
+  Result := Assigned(Panel) and Panel.Visible;
+end;
+
+procedure TIdeModelViewer.ToggleFlow;
+begin
   var Page := Shell.Tabs.ActivePage;
-  if (Editor = nil) or (Page = nil) or Owns(Page) then
+  if (Page = nil) or (UnitFileOf(Page) = '') or (Shell.ActiveEditor = nil) then
   begin
     Shell.Log(SRes(@SFlowNoRoutine));
     Exit;
   end;
-  var FileName := UnitFileOf(Page);
-  var Lines := Editor.Text.Replace(#13#10, #10).Split([#10]);
-  var Chart := ParseFlowAt(Lines, Editor.TextPosition.Line + 1);
-  if Chart.Failed <> '' then
+  var Panel := SideOf(Page);
+  var Splitter := TSplitter(Page.FindComponent(SideSplitterName));
+  if Assigned(Panel) and Panel.Visible then
   begin
-    var Reason := Chart.Failed;
-    Chart.Free;
-    Shell.Log(SRes(if Reason = 'no routine' then @SFlowNoRoutine else @SFlowFailed));
+    Panel.Visible := False;
+    Splitter.Visible := False;
+    Shell.SyncCodeTools(True);
     Exit;
   end;
-  EnsureTab;
-  FFlowFile := FileName;
-  FFlowVariables := Chart.Variables;
-  FFlowChoice := 0;
-  Flow.Variable := '';
-  Flow.SetChart(Chart);
-  SetFlowMode(True);
-  Shell.Tabs.ActivePage := Tab;
-  Shell.FormDesigner.PlaceDesigns;
-  Shell.UpdateChrome;
+  if Panel = nil then
+  begin
+    Panel := TPanel.Create(Page);
+    Panel.Name := SideName;
+    Panel.Parent := Page;
+    Panel.Align := alRight;
+    Panel.Width := SideWidth;
+    var Drawn := TFlowView.Create(Panel);
+    Drawn.Name := 'SideFlow';
+    Drawn.Parent := Panel;
+    Drawn.Align := alClient;
+    Drawn.OnNavigate := SideNavigate;
+    { the width between the text and its flowchart is the user's to move }
+    Splitter := TSplitter.Create(Page);
+    Splitter.Name := SideSplitterName;
+    Splitter.Parent := Page;
+    Splitter.Align := alRight;
+    Splitter.Left := Panel.Left - 1;
+  end
+  else
+  begin
+    Panel.Visible := True;
+    Splitter.Visible := True;
+  end;
+  UpdateSide(Shell.ActiveEditor, True);
+  if SideViewOf(Page).Chart = nil then
+    Shell.Log(SRes(@SFlowNoRoutine));
   Shell.SyncCodeTools(True);
+end;
+
+{ the pane of an editor's page: the routine at the caret drawn (again, when AParse or the caret left the routine
+  drawn), its statement marked; a place with no routine (or text that does not read now) leaves the last chart }
+procedure TIdeModelViewer.UpdateSide(AEditor: TObject; AParse: Boolean);
+begin
+  if not (AEditor is TCodeEditor) or not (TCodeEditor(AEditor).Parent is TPageTabSheet) then
+    Exit;
+  var Editor := TCodeEditor(AEditor);
+  var Page := TPageTabSheet(Editor.Parent);
+  var Drawn := SideViewOf(Page);
+  if (Drawn = nil) or not FlowShowing(Page) then
+    Exit;
+  var Line := Editor.TextPosition.Line + 1;
+  var Current := Drawn.Chart;
+  if AParse or (Current = nil) or (Line < Current.Line) or (Line > Current.EndLine) then
+  begin
+    var Chart := ParseFlowAt(Editor.Text.Replace(#13#10, #10).Split([#10]), Line);
+    if Chart.Failed <> '' then
+      Chart.Free
+    else
+    begin
+      var SameRoutine := Assigned(Current) and SameText(Current.RoutineName, Chart.RoutineName);
+      var Kept := Drawn.Variable;
+      var Found := False;
+      for var Name in Chart.Variables do
+        if SameText(Name, Kept) then
+          Found := True;
+      if not Found then
+        Drawn.Variable := '';
+      Drawn.SetChart(Chart, SameRoutine);
+      { a routine of its own variables: the bar's box is filled again }
+      if not SameRoutine and (Page = Shell.Tabs.ActivePage) then
+        Shell.SyncCodeTools(True);
+    end;
+  end;
+  Drawn.CurrentLine := Line;
+end;
+
+procedure TIdeModelViewer.CaretMoved(AEditor: TObject);
+begin
+  { while a change waits to be drawn, the lines are not the chart's yet }
+  if Assigned(FFollowTimer) and FFollowTimer.Enabled then
+    Exit;
+  UpdateSide(AEditor, False);
+end;
+
+procedure TIdeModelViewer.TextChanged(AEditor: TObject);
+begin
+  if not (AEditor is TCodeEditor) or not (TCodeEditor(AEditor).Parent is TPageTabSheet) or
+    not FlowShowing(TPageTabSheet(TCodeEditor(AEditor).Parent)) then
+    Exit;
+  if FFollowTimer = nil then
+  begin
+    FFollowTimer := TTimer.Create(Shell);
+    FFollowTimer.Interval := FollowDelay;
+    FFollowTimer.OnTimer := FollowTick;
+  end;
+  FFollowEditor := AEditor;
+  FFollowTimer.Enabled := False;
+  FFollowTimer.Enabled := True;
+end;
+
+procedure TIdeModelViewer.FollowTick(ASender: TObject);
+begin
+  FFollowTimer.Enabled := False;
+  var Editor := FFollowEditor;
+  FFollowEditor := nil;
+  UpdateSide(Editor, True);
 end;
 
 function TIdeModelViewer.UnitFileOf(APage: TPageTabSheet): string;
@@ -351,7 +470,7 @@ end;
 
 procedure TIdeModelViewer.Refresh;
 begin
-  if Assigned(View) and not FFlowMode then
+  if Assigned(View) then
   begin
     View.SetModel(BuildModel);
     View.FitToWindow;
@@ -434,8 +553,6 @@ begin
     if Assigned(Drawn) then
       Drawn.FitToWindow;
   end
-  else if FFlowMode and Assigned(Flow) then
-    Flow.FitToWindow
   else if Assigned(View) then
     View.FitToWindow;
 end;

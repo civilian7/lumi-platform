@@ -17,7 +17,11 @@ const
 type
   TDiagramNodeKind = (dnClass, dnRecord, dnInterface, dnUnit);
 
+  { the groups a class's members are shown in, one under the other: fields, methods, properties, events }
+  TDiagramMemberKind = (dmField, dmMethod, dmProperty, dmEvent);
+
   TDiagramMember = record
+    Kind: TDiagramMemberKind;
     { as it is shown: the visibility mark (+ public, # protected, - private), the name, the parameters or the type }
     Text: string;
     { where it is declared (from 1) }
@@ -167,6 +171,22 @@ begin
   Result := TrimRight(Result);
 end;
 
+{ a property named On... (OnClick) or of a ...Event / ...Handler type is an event }
+function MemberKindOf(AMember: TOutlineNode): TDiagramMemberKind;
+begin
+  case AMember.Kind of
+    okMethod: Result := dmMethod;
+    okProperty:
+      if ((Length(AMember.Name) > 2) and (Copy(AMember.Name, 1, 2) = 'On') and CharInSet(AMember.Name[3], ['A'..'Z'])) or
+        AMember.Detail.EndsWith('Event', True) or AMember.Detail.EndsWith('Handler', True) then
+        Result := dmEvent
+      else
+        Result := dmProperty;
+  else
+    Result := dmField;
+  end;
+end;
+
 function KindOf(ANode: TOutlineNode): TDiagramNodeKind;
 begin
   Result := case ANode.Kind of
@@ -199,21 +219,30 @@ begin
   Result.Line := AType.Line;
   if ABrief then
     Exit;
-  for var Index := 0 to AType.Count - 1 do
-  begin
-    var Member := AType[Index];
-    if not (Member.Kind in [okField, okMethod, okProperty]) then
-      Continue;
-    if Length(Result.Members) = ALimit then
+  { by group: the members of each kind in the order they are declared }
+  for var Group := Low(TDiagramMemberKind) to High(TDiagramMemberKind) do
+    for var Index := 0 to AType.Count - 1 do
     begin
-      Result.Truncated := ALimit > 0;
-      Break;
+      var Member := AType[Index];
+      if not (Member.Kind in [okField, okMethod, okProperty]) then
+        Continue;
+      { the class's face: what is public or published (a private or protected member is its inside) }
+      if not (Member.Visibility in [vNone, vPublic, vPublished]) then
+        Continue;
+      var Kind := MemberKindOf(Member);
+      if Kind <> Group then
+        Continue;
+      if Length(Result.Members) = ALimit then
+      begin
+        Result.Truncated := ALimit > 0;
+        Exit;
+      end;
+      var Item: TDiagramMember;
+      Item.Kind := Kind;
+      Item.Text := MemberText(Member);
+      Item.Line := Member.Line;
+      Result.Members := Result.Members + [Item];
     end;
-    var Item: TDiagramMember;
-    Item.Text := MemberText(Member);
-    Item.Line := Member.Line;
-    Result.Members := Result.Members + [Item];
-  end;
 end;
 
 procedure AddEdge(var AModel: TDiagramModel; AFrom, ATarget: Integer; AKind: TDiagramEdgeKind; const ACaption: string);

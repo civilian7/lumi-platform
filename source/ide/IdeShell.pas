@@ -398,6 +398,10 @@ type
     EditorStatus: TStatusBar;
     ViewTabs: TTabSet;
     SyncingViewTabs: Boolean;
+    { the page the bar over the editor was filled for }
+    CodeToolsPage: TPageTabSheet;
+    { the bottom tabs are a Markdown file's (Source, Preview) rather than Code, Design, Model }
+    ViewTabsMarkdown: Boolean;
     { what the bar over the editor shows: 0 the editor's buttons, 1 a file's Model tab, 2 the Model View tab, 3 its
       flowchart }
     CodeToolsMode: Integer;
@@ -659,6 +663,9 @@ type
     procedure StartLeakReport(const AProgram: string);
     { the Code and Design tabs, in the order the options say (d7studio's Design first, or Delphi's Code first) }
     procedure ArrangeViewTabs;
+    { a Markdown file's preview on its page (nil: not a Markdown page); it covers the editor while its tab is in front }
+    function MarkdownPreviewOf(APage: TPageTabSheet): Vcl.Base.Controls.TControl;
+    procedure ShowMarkdownPreview(APage: TPageTabSheet; AShow: Boolean);
     function DesignTabIndex: Integer;
     function CodeTabIndex: Integer;
     function ModelTabIndex: Integer;
@@ -1426,12 +1433,47 @@ begin
   Result := 2;
 end;
 
+function TIdeShell.MarkdownPreviewOf(APage: TPageTabSheet): Vcl.Base.Controls.TControl;
+begin
+  Result := nil;
+  if Assigned(APage) then
+  begin
+    var Found := APage.FindComponent('MarkdownPreview');
+    if Found is Vcl.Base.Controls.TControl then
+      Result := Vcl.Base.Controls.TControl(Found);
+  end;
+end;
+
+procedure TIdeShell.ShowMarkdownPreview(APage: TPageTabSheet; AShow: Boolean);
+begin
+  var Preview := MarkdownPreviewOf(APage);
+  if Preview = nil then
+    Exit;
+  Preview.Visible := AShow;
+  for var I := 0 to APage.ControlCount - 1 do
+    if APage.Controls[I] is TCodeEditor then
+    begin
+      TCodeEditor(APage.Controls[I]).Visible := not AShow;
+      if not AShow and TCodeEditor(APage.Controls[I]).CanFocus then
+        TCodeEditor(APage.Controls[I]).SetFocus;
+    end;
+end;
+
 procedure TIdeShell.ArrangeViewTabs;
 begin
+  var MarkdownPreview := if Assigned(Tabs) then MarkdownPreviewOf(Tabs.ActivePage) else nil;
+  ViewTabsMarkdown := Assigned(MarkdownPreview);
   var DesignShown := Assigned(FormDesigner) and Assigned(Tabs) and (Assigned(FormDesigner.ActiveDesign) or FormDesigner.FormTextShowing);
   SyncingViewTabs := True;
   try
     ViewTabs.Items.Clear;
+    if ViewTabsMarkdown then
+    begin
+      ViewTabs.Items.Add(SRes(@SViewSource));
+      ViewTabs.Items.Add(SRes(@SViewPreview));
+      ViewTabs.TabIndex := if MarkdownPreview.Visible then 1 else 0;
+      Exit;
+    end;
     if Options.DesignTabFirst then
     begin
       ViewTabs.Items.Add(SRes(@SViewDesign));
@@ -1455,6 +1497,13 @@ procedure TIdeShell.ViewTabChange(Sender: TObject; ANewIndex: Integer; var AAllo
 begin
   if SyncingViewTabs then
     Exit;
+  { a Markdown file: its text or its preview }
+  if ViewTabsMarkdown then
+  begin
+    ShowMarkdownPreview(Tabs.ActivePage, ANewIndex = 1);
+    SyncCodeTools;
+    Exit;
+  end;
   { Model: the file's classes over its editor; the others take it off }
   if ANewIndex = ModelTabIndex then
   begin
@@ -3606,7 +3655,11 @@ begin
       Page.Modified := Dirty;
   end;
   { Code or Design, as the tab in front }
-  var ViewIndex := if Assigned(ModelViewer) and ModelViewer.PageShowing(Tabs.ActivePage) then ModelTabIndex
+  var MarkdownNow := MarkdownPreviewOf(Tabs.ActivePage);
+  if Assigned(MarkdownNow) <> ViewTabsMarkdown then
+    ArrangeViewTabs;
+  var ViewIndex := if Assigned(MarkdownNow) then (if MarkdownNow.Visible then 1 else 0)
+    else if Assigned(ModelViewer) and ModelViewer.PageShowing(Tabs.ActivePage) then ModelTabIndex
     else if Assigned(FormDesigner.ActiveDesign) or FormDesigner.FormTextShowing then DesignTabIndex else CodeTabIndex;
   if ViewTabs.TabIndex <> ViewIndex then
   begin
@@ -3748,28 +3801,18 @@ begin
   { the bar frees a box it hosts with its items }
   ModelViewer.ForgetFlowChoice;
   CodeTools.Items.Clear;
-  if AMode = 3 then
-  begin
-    { the flowchart: back to the diagram, the variable, its data lines, its fit }
-    AddCodeTool('view.modelView.classes', 'folder');
-    CodeTools.AddSeparator;
-    ModelViewer.AddFlowChoice(CodeTools);
-    AddCodeTool('view.flowchart.data', 'tree', ModelViewer.Flow.ShowData);
-    AddCodeTool('view.modelView.fit', 'zoom-actual');
-    Exit;
-  end;
   if AMode in [1, 2] then
   begin
     { a Model tab, a file's or the Model View's: what it shows, its scope, its members, its fit }
     if AMode = 2 then
     begin
-      AddCodeTool('view.modelView.classes', 'folder', not ModelViewer.Units);
+      AddCodeTool('view.modelView.classes', 'board', not ModelViewer.Units);
       AddCodeTool('view.modelView.units', 'tree', ModelViewer.Units);
       CodeTools.AddSeparator;
     end;
-    AddCodeTool('view.modelView.scopeUnit', 'code', ModelViewer.Scope = msUnit);
-    AddCodeTool('view.modelView.scopeProject', 'folder', ModelViewer.Scope = msProject);
-    AddCodeTool('view.modelView.scopeGroup', 'tree', ModelViewer.Scope = msGroup);
+    AddCodeTool('view.modelView.scopeUnit', 'project-unit', ModelViewer.Scope = msUnit);
+    AddCodeTool('view.modelView.scopeProject', 'project-app', ModelViewer.Scope = msProject);
+    AddCodeTool('view.modelView.scopeGroup', 'project-group', ModelViewer.Scope = msGroup);
     CodeTools.AddSeparator;
     AddCodeTool('view.modelView.expandAll', 'expand');
     AddCodeTool('view.modelView.collapseAll', 'collapse');
@@ -3781,7 +3824,13 @@ begin
   CodeTools.AddSeparator;
   AddCodeTool('search.find', 'search');
   AddCodeTool('edit.formatSource', 'code');
-  AddCodeTool('view.flowchart', 'flowchart');
+  AddCodeTool('view.flowchart', 'flowchart', AMode = 4);
+  if AMode = 4 then
+  begin
+    { the flowchart beside the text: the variable followed, its data lines }
+    ModelViewer.AddFlowChoice(CodeTools);
+    AddCodeTool('view.flowchart.data', 'tree', ModelViewer.FlowData);
+  end;
   var Hidden := ',' + LowerCase(Options.HiddenTools) + ',';
   if (Pos(',bar:view,', Hidden) = 0) and (Pos(',view.toggleformunit,', Hidden) = 0) then
     AddCodeTool('view.toggleFormUnit', 'tab-next');
@@ -3793,16 +3842,22 @@ begin
   if not Assigned(CodeTools) or not Assigned(ModelViewer) or not Assigned(Tabs) then
     Exit;
   var Mode := CodeToolsModeNow;
-  if AForce or (Mode <> CodeToolsMode) then
+  { a flowchart's bar is its page's (the variables are the routine's) }
+  if AForce or (Mode <> CodeToolsMode) or ((Mode = 4) and (CodeToolsPage <> Tabs.ActivePage)) then
+  begin
     FillCodeTools(Mode);
+    CodeToolsPage := Tabs.ActivePage;
+  end;
 end;
 
 function TIdeShell.CodeToolsModeNow: Integer;
 begin
   if ModelViewer.Owns(Tabs.ActivePage) then
-    Result := if ModelViewer.FlowShown then 3 else 2
+    Result := 2
   else if ModelViewer.PageShowing(Tabs.ActivePage) then
     Result := 1
+  else if ModelViewer.FlowShowing(Tabs.ActivePage) then
+    Result := 4
   else
     Result := 0;
 end;
@@ -4403,7 +4458,7 @@ begin
   Router.Route('run.runTests', procedure begin ShowDockPanel('tests'); SaveAll; Testing.RunTests(''); end);
   Router.Route('run.debugTests', procedure begin ShowDockPanel('tests'); Testing.DebugTest(''); end);
   Router.Route('view.modelView', procedure begin ModelViewer.Show; end);
-  Router.Route('view.flowchart', procedure begin ModelViewer.ShowFlow; end);
+  Router.Route('view.flowchart', procedure begin ModelViewer.ToggleFlow; end);
 
   Router.Route('file.openFromVersionControl', procedure
     begin
@@ -6734,11 +6789,9 @@ begin
   MarkdownPopup.AddSeparator;
   MarkdownPopup.AddItem(SRes(@SMarkdownShowCode), procedure(ASender: TObject)
     begin
-      { the file's editor on the preview's tab, focused }
-      if Assigned(Page) then
-        for var Index := 0 to Page.ControlCount - 1 do
-          if (Page.Controls[Index] is TCodeEditor) and TCodeEditor(Page.Controls[Index]).CanFocus then
-            TCodeEditor(Page.Controls[Index]).SetFocus;
+      { the Source tab: the file's editor, focused }
+      if Page is TPageTabSheet then
+        ShowMarkdownPreview(TPageTabSheet(Page), False);
     end);
 
   var At := Mouse.CursorPos;
@@ -6925,11 +6978,11 @@ begin
   end;
   if LowerCase(ExtractFileExt(ATarget)) = '.exe' then
   begin
-    { the installer closes this IDE itself (its Restart Manager asks the window to close: unsaved files are asked
-      about) and starts it again when it is done. It installs where this copy is installed (the folder above bin, where
-      the uninstaller is): not the default folder, not another place; a copy run from a build folder has no uninstaller
-      there and the installer takes its own choice }
-    var Arguments := '/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS';
+    { installed without a window or a question (very silent): the installer closes this IDE itself (its Restart Manager
+      asks the window to close: unsaved files are asked about) and starts it again when it is done. It installs where
+      this copy is installed (the folder above bin, where the uninstaller is): not the default folder, not another
+      place; a copy run from a build folder has no uninstaller there and the installer takes its own choice }
+    var Arguments := '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS';
     var Installed := ExcludeTrailingPathDelimiter(ExtractFilePath(ExcludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)))));
     if FileExists(IncludeTrailingPathDelimiter(Installed) + 'unins000.exe') then
       Arguments := Arguments + ' "/DIR=' + Installed + '"';
@@ -7571,6 +7624,7 @@ begin
   if ASender is TCodeEditor then
   begin
     RefreshNameSpots(TCodeEditor(ASender));
+    ModelViewer.CaretMoved(ASender);
     ModuleApi.EditorCaretMoved(TCodeEditor(ASender));
   end;
 end;
@@ -11934,23 +11988,18 @@ begin
   CodeInsight.RefreshCodeLens(Result, AFileName);
   CodeInsight.RefreshParameterHints(Result, AFileName);
   ApplyStickyScroll(Result);
-  { a Markdown file: its preview beside it, following the text }
+  { a Markdown file: its preview under the Preview tab (the Source tab is the text), following the text }
   if SameText(ExtractFileExt(AFileName), '.md') then
   begin
     var Preview := TMarkdownViewer.Create(Page);
     Preview.Parent := Page;
-    Preview.Align := alRight;
-    Preview.Width := 420;
+    Preview.Align := alClient;
+    Preview.Visible := False;
     Preview.Markdown := Result.Text;
     Preview.Name := 'MarkdownPreview';
     Preview.OnLinkClick := MarkdownLinkClick;
     Preview.OnLinkHover := MarkdownLinkHover;
     Preview.OnContextMenu := MarkdownContextMenu;
-    { the width between the text and its preview is the user's to move }
-    var PreviewSplitter := TSplitter.Create(Page);
-    PreviewSplitter.Parent := Page;
-    PreviewSplitter.Align := alRight;
-    PreviewSplitter.Left := Preview.Left - 1;
   end;
   if SameText(ExtractFileExt(AFileName), '.pas') or IsProgramFileName(AFileName) then
     Result.OnCustomTokenAttribute := EditorTokenColor;
@@ -16126,6 +16175,7 @@ procedure TIdeShell.EditorChanged(Sender: TObject);
 begin
   if Sender is TCodeEditor then
     ModuleApi.EditorChanged(TCodeEditor(Sender));
+  ModelViewer.TextChanged(Sender);
   { a Markdown file's preview follows its text }
   if (Sender is TCodeEditor) and Assigned(TCodeEditor(Sender).Parent) then
   begin

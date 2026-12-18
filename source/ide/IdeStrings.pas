@@ -307,6 +307,8 @@ resourcestring
   SViewCode = '코드';
   SViewDesign = '디자인';
   SViewModel = '모델';
+  SViewSource = '소스';
+  SViewPreview = '미리보기';
   SFlowVariable = '변수';
   SFlowNone = '(선택 안 함)';
   SFlowShowData = '데이터 표시';
@@ -919,7 +921,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..883] of TResStringItem = (
+  IdeStringItems: array[0..885] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
     (Res: @SArrangeComponents; Name: 'SArrangeComponents'),
@@ -1213,6 +1215,8 @@ const
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SViewModel; Name: 'SViewModel'),
+    (Res: @SViewSource; Name: 'SViewSource'),
+    (Res: @SViewPreview; Name: 'SViewPreview'),
     (Res: @SFlowVariable; Name: 'SFlowVariable'),
     (Res: @SFlowNone; Name: 'SFlowNone'),
     (Res: @SFlowShowData; Name: 'SFlowShowData'),

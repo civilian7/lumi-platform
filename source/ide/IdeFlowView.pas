@@ -1,4 +1,4 @@
-unit IdeFlowView;
+﻿unit IdeFlowView;
 
 { A routine's flowchart (Insight.Flow) drawn with the IDE's canvas: the statements top down - boxes for actions, a
   diamond for a decision, a loop's way back on its left, a branch's two columns, a try in frames - zoomed
@@ -10,7 +10,7 @@ interface
 uses
   System.UITypes, System.SysUtils, System.Classes, System.Types, System.Math, System.Generics.Collections,
   Winapi.Windows, Winapi.Messages, Vcl.WinControls, Vcl.Controls, Vcl.Direct2D, Vcl.ScrollControl, Vcl.Themes,
-  Insight.Flow;
+  Insight.Flow, IdeViewZoom;
 
 type
   TFlowNavigateEvent = procedure(ASender: TObject; ALine: Integer) of object;
@@ -42,19 +42,29 @@ type
     FLayoutDirty, FFitPending: Boolean;
     FLogicalWidth, FLogicalHeight: Integer;
     FZoom: Single;
+    FZoomBar: TViewZoomBar;
     FSelected: Integer;
+    { the statement the caret is at: its line, the box drawn for it, whether it is to be scrolled into view }
+    FCurrentLine, FCurrent: Integer;
+    FRevealPending: Boolean;
     FVariable: string;
     FShowData: Boolean;
     FOnNavigate: TFlowNavigateEvent;
     FCanvas: TD2DCanvas;
     procedure Layout(ACanvas: TD2DCanvas);
     procedure SetZoom(AValue: Single; AAnchorX, AAnchorY: Integer);
+    function CurrentZoom: Single;
+    { where the zoom bar floats: inside the scroll bars (which lie over the window's edges) }
+    function ZoomBarArea: TRect;
     function Scaled(AValue: Integer): Integer;
     function ToScreen(const APoint: TPoint): TPoint;
     function ItemAt(AX, AY: Integer): Integer;
     function ItemOfNode(ANodeId: Integer): Integer;
     procedure SetVariable(const AValue: string);
+    procedure SetCurrentLine(AValue: Integer);
+    procedure ResolveCurrent;
     procedure SetShowData(AValue: Boolean);
+    procedure DrawRounded(ACanvas: TD2DCanvas; const APoints: TArray<TPoint>; AColor: TColor);
     procedure DrawArrowHead(ACanvas: TD2DCanvas; const ATip, AFrom: TPoint; AColor: TColor);
     procedure DrawItem(ACanvas: TD2DCanvas; const AItem: TFlowItem; AIndex: Integer);
     procedure DrawDataLines(ACanvas: TD2DCanvas);
@@ -73,17 +83,25 @@ type
   protected
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
+    procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
     function DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
+    procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     { the chart shown (this view owns it from here; nil clears) }
-    procedure SetChart(AChart: TFlowChart);
+    { the routine's chart; AKeepView: the same routine edited, so its zoom and scroll stay }
+    procedure SetChart(AChart: TFlowChart; AKeepView: Boolean = False);
     procedure FitToWindow;
     procedure ZoomBy(AFactor: Single);
+    { the middle of the box of the statement at a source line (in the control's pixels); (-1, -1) when none }
+    function PointOfLine(ALine: Integer): TPoint;
     property Chart: TFlowChart read FChart;
     { the name whose writes and reads are marked ('' none) }
     property Variable: string read FVariable write SetVariable;
+    { the source line of the caret: the box of its statement is marked and brought into view }
+    property CurrentLine: Integer read FCurrentLine write SetCurrentLine;
     { the reads and writes under each box }
     property ShowData: Boolean read FShowData write SetShowData;
     property Zoom: Single read FZoom;
@@ -107,13 +125,19 @@ constructor TFlowView.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FZoom := 1;
+  { the bars show whenever the diagram is larger than the window (not only on hover) }
+  ScrollBarAutoHide := False;
+  FZoomBar := TViewZoomBar.Create(MinZoom, MaxZoom, SetZoom, FitToWindow, CurrentZoom);
   FSelected := -1;
+  FCurrent := -1;
+  FCurrentLine := -1;
   FLayoutDirty := True;
   FShowData := True;
 end;
 
 destructor TFlowView.Destroy;
 begin
+  FZoomBar.Free;
   FChart.Free;
   inherited;
 end;
@@ -128,7 +152,7 @@ begin
   Result := Point(Round(APoint.X * FZoom) - ScrollLeft, Round(APoint.Y * FZoom) - ScrollTop);
 end;
 
-procedure TFlowView.SetChart(AChart: TFlowChart);
+procedure TFlowView.SetChart(AChart: TFlowChart; AKeepView: Boolean);
 begin
   if AChart <> FChart then
   begin
@@ -137,8 +161,44 @@ begin
   end;
   FSelected := -1;
   FLayoutDirty := True;
-  FFitPending := True;
+  FFitPending := not AKeepView;
   Invalidate;
+end;
+
+procedure TFlowView.SetCurrentLine(AValue: Integer);
+begin
+  if AValue = FCurrentLine then
+    Exit;
+  FCurrentLine := AValue;
+  FRevealPending := True;
+  Invalidate;
+end;
+
+{ the box of the last statement at or before the caret's line }
+procedure TFlowView.ResolveCurrent;
+begin
+  FCurrent := -1;
+  var BestLine := 0;
+  for var I := 0 to High(FItems) do
+    if (FItems[I].Shape <> fsFrame) and (FItems[I].Line > 0) and (FItems[I].Line <= FCurrentLine) and
+      (FItems[I].Line >= BestLine) then
+    begin
+      BestLine := FItems[I].Line;
+      FCurrent := I;
+    end;
+  if FRevealPending and (FCurrent >= 0) then
+  begin
+    FRevealPending := False;
+    var Box := FItems[FCurrent].Rect;
+    var Top := Round(Box.Top * FZoom) - ScrollTop;
+    var Bottom := Round(Box.Bottom * FZoom) - ScrollTop;
+    if (Top < 0) or (Bottom > ClientHeight) then
+      ScrollTop := Max(0, Round((Box.Top + Box.Bottom) / 2 * FZoom) - ClientHeight div 2);
+    var Left := Round(Box.Left * FZoom) - ScrollLeft;
+    var Right := Round(Box.Right * FZoom) - ScrollLeft;
+    if (Left < 0) or (Right > ClientWidth) then
+      ScrollLeft := Max(0, Round((Box.Left + Box.Right) / 2 * FZoom) - ClientWidth div 2);
+  end;
 end;
 
 procedure TFlowView.SetVariable(const AValue: string);
@@ -232,7 +292,8 @@ begin
           Result.cx := Max(DW, Max(Then_.cx, 40) + GapX + Max(Else_.cx, 40))
         else
           Result.cx := Max(DW, Then_.cx) + 2 * 40;
-        Result.cy := 54 + GapY + Max(Branches, 12) + GapY div 2;
+        { the branches join GapY div 2 under the lower one }
+        Result.cy := 54 + GapY + Max(Branches, 12) + GapY;
       end;
     fkWhile, fkFor:
       begin
@@ -597,6 +658,48 @@ begin
       Exit(Index);
 end;
 
+{ a line of straight steps whose corners are rounded (a curve cut into the corner, so the line bends instead of turning
+  at a right angle) }
+procedure TFlowView.DrawRounded(ACanvas: TD2DCanvas; const APoints: TArray<TPoint>; AColor: TColor);
+const
+  CurveSteps = 8;
+begin
+  var Radius := Max(4.0, Scaled(9) * FZoom);
+  var Start := APoints[0];
+  for var I := 1 to High(APoints) do
+  begin
+    if I = High(APoints) then
+    begin
+      ACanvas.DrawLine(Start.X, Start.Y, APoints[I].X, APoints[I].Y, AColor);
+      Break;
+    end;
+    var Corner := APoints[I];
+    var LenIn := Hypot(Corner.X - Start.X, Corner.Y - Start.Y);
+    var LenOut := Hypot(APoints[I + 1].X - Corner.X, APoints[I + 1].Y - Corner.Y);
+    var Cut := Min(Radius, Min(LenIn, LenOut) / 2);
+    if Cut < 2 then
+    begin
+      ACanvas.DrawLine(Start.X, Start.Y, Corner.X, Corner.Y, AColor);
+      Start := Corner;
+      Continue;
+    end;
+    var Entry := Point(Round(Corner.X - (Corner.X - Start.X) / LenIn * Cut), Round(Corner.Y - (Corner.Y - Start.Y) / LenIn * Cut));
+    var Leave := Point(Round(Corner.X + (APoints[I + 1].X - Corner.X) / LenOut * Cut),
+      Round(Corner.Y + (APoints[I + 1].Y - Corner.Y) / LenOut * Cut));
+    ACanvas.DrawLine(Start.X, Start.Y, Entry.X, Entry.Y, AColor);
+    var Previous := Entry;
+    for var Step := 1 to CurveSteps do
+    begin
+      var U := Step / CurveSteps;
+      var Next := Point(Round((1 - U) * (1 - U) * Entry.X + 2 * (1 - U) * U * Corner.X + U * U * Leave.X),
+        Round((1 - U) * (1 - U) * Entry.Y + 2 * (1 - U) * U * Corner.Y + U * U * Leave.Y));
+      ACanvas.DrawLine(Previous.X, Previous.Y, Next.X, Next.Y, AColor);
+      Previous := Next;
+    end;
+    Start := Leave;
+  end;
+end;
+
 procedure TFlowView.DrawArrowHead(ACanvas: TD2DCanvas; const ATip, AFrom: TPoint; AColor: TColor);
 begin
   var DX := ATip.X - AFrom.X;
@@ -623,12 +726,13 @@ begin
   var Node := if (FChart <> nil) and (AItem.NodeId > 0) then FChart.NodeById(AItem.NodeId) else nil;
   var Writes := (FVariable <> '') and Assigned(Node) and Node.WritesName(FVariable);
   var Reads := (FVariable <> '') and Assigned(Node) and Node.ReadsName(FVariable);
-  var Border := if AIndex = FSelected then Accent else Theme('border.strong');
+  var Marked := (AIndex = FSelected) or (AIndex = FCurrent);
+  var Border := if Marked then Accent else Theme('border.strong');
   var Fill := Theme('bg.card');
   var Radius := Max(3, Round(Scaled(6) * FZoom));
-  var Width_ := if (AIndex = FSelected) or Writes or Reads then 2 else 1;
+  var Width_ := if Marked or Writes or Reads then 2 else 1;
   if Writes then
-    Border := Theme('warning')
+    Border := Theme('status.warning')
   else if Reads then
     Border := Accent;
   case AItem.Shape of
@@ -734,6 +838,7 @@ begin
     FitToWindow;
   end;
   SetContentSize(Round(FLogicalWidth * FZoom), Round(FLogicalHeight * FZoom));
+  ResolveCurrent;
   ACanvas.FillRect(ClientRect, Theme('bg'));
   if (FChart = nil) or (FChart.Failed <> '') or (Length(FItems) = 0) then
     Exit;
@@ -745,6 +850,14 @@ begin
   for var Line in FLines do
   begin
     var Points := Line.Points;
+    if not Line.Dashed and (Length(Points) >= 3) then
+    begin
+      var OnScreen: TArray<TPoint> := nil;
+      for var Corner in Points do
+        OnScreen := OnScreen + [ToScreen(Corner)];
+      DrawRounded(ACanvas, OnScreen, LineColor);
+    end
+    else
     for var Step := 0 to High(Points) - 1 do
     begin
       var A := ToScreen(Points[Step]);
@@ -778,6 +891,7 @@ begin
       DrawItem(ACanvas, FItems[Index], Index);
   DrawDataLines(ACanvas);
   PaintScrollBars(ACanvas);
+  FZoomBar.Paint(ACanvas, Font.Name, FZoom, ZoomBarArea, CurrentPPI);
 end;
 
 { ---- mouse ---- }
@@ -793,8 +907,27 @@ begin
       Exit(Index);
 end;
 
+procedure TFlowView.MouseMove(AShift: TShiftState; AX, AY: Integer);
+begin
+  var Redraw: Boolean;
+  var OnBar := FZoomBar.MouseMove(AX, AY, Redraw);
+  if Redraw then
+    Invalidate;
+  if not OnBar then
+    inherited;
+end;
+
+procedure TFlowView.CMMouseLeave(var AMessage: TMessage);
+begin
+  inherited;
+  if FZoomBar.MouseLeave then
+    Invalidate;
+end;
+
 procedure TFlowView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
+  if (AButton = mbLeft) and FZoomBar.MouseDown(AX, AY) then
+    Exit;
   inherited;
   if (AButton <> mbLeft) or IsScrollBarHit(AX, AY) then
     Exit;
@@ -804,8 +937,36 @@ begin
     FSelected := Hit;
     Invalidate;
   end;
-  if (Hit >= 0) and (ssDouble in AShift) and Assigned(FOnNavigate) and (FItems[Hit].Line > 0) then
+  { a click on a box goes to its statement in the source }
+  if (Hit >= 0) and Assigned(FOnNavigate) and (FItems[Hit].Line > 0) then
     FOnNavigate(Self, FItems[Hit].Line);
+end;
+
+function TFlowView.PointOfLine(ALine: Integer): TPoint;
+begin
+  Result := Point(-1, -1);
+  for var Item in FItems do
+    if (Item.Shape <> fsFrame) and (Item.Line = ALine) then
+      Exit(ToScreen(Point((Item.Rect.Left + Item.Rect.Right) div 2, (Item.Rect.Top + Item.Rect.Bottom) div 2)));
+end;
+
+function TFlowView.ZoomBarArea: TRect;
+begin
+  Result := ClientRect;
+  Dec(Result.Right, Scaled(14));
+  Dec(Result.Bottom, Scaled(14));
+end;
+
+function TFlowView.CurrentZoom: Single;
+begin
+  Result := FZoom;
+end;
+
+procedure TFlowView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  if FZoomBar.MouseUp then
+    Exit;
+  inherited;
 end;
 
 procedure TFlowView.SetZoom(AValue: Single; AAnchorX, AAnchorY: Integer);

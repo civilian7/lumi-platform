@@ -2307,6 +2307,12 @@ begin
 
   LPanels := GetPanels;
 
+  { 보이는 마지막 패널 }
+  var LastVisiblePanel := -1;
+  for var I := 0 to LPanels.Count - 1 do
+    if LPanels[I].Visible then
+      LastVisiblePanel := I;
+
   { Left-aligned panels + 구분선 }
   for var I := 0 to LPanels.Count - 1 do
   begin
@@ -2319,8 +2325,8 @@ begin
 
     LPanel.PaintTo(D2D);
 
-    { 구분선 — 패널 우측 경계 }
-    if LPanel.ShowSeparator and (LPanel.Bounds.Right < ClientWidth) then
+    { 구분선 — 패널 우측 경계. 마지막 패널의 오른쪽에는 그리지 않는다(뒤에 이어지는 것이 없다). }
+    if LPanel.ShowSeparator and (LPanel.Bounds.Right < ClientWidth) and (I < LastVisiblePanel) then
     begin
       D2D.DrawVLine(LPanel.Bounds.Right, MulDiv(4, CurrentPPI, 96), ClientHeight - MulDiv(4, CurrentPPI, 96), FColors.Separator, 0.5);
     end;

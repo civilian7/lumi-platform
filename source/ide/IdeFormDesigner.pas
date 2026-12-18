@@ -7,7 +7,7 @@ interface
 {$REGION 'uses'}
 uses
   System.SysUtils, System.Classes, Winapi.Windows, Vcl.Panel, Vcl.Edit, Vcl.Labels, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer,
-  Vcl.PageControl, Vcl.Bar, Vcl.Style, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
+  Vcl.PageControl, Vcl.Bar, Vcl.Style, Vcl.Themes, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeDesignArea, IdeToolPalette, IdeQuickEdit;
@@ -16,11 +16,12 @@ uses
 type
   { the form being designed: a platform form with the style sheet its controls are drawn with (Vcl.Style's scope:
     the IDE's design sheet and the project's app.css), not the IDE's own }
-  TDesignSurface = class(Vcl.Base.Forms.TForm, IStyleScope)
+  TDesignSurface = class(Vcl.Base.Forms.TForm, IStyleScope, IThemeScope)
   private
     FStyleSheet: TStyleSheet;
     FStyleText: string;
     FStyleGen: Integer;
+    FThemeScope: TThemeScope;
   protected
     { the hover over a data link (database - query - data source): what it is }
     procedure CMHintShow(var AMsg: TCMHintShow); message CM_HINTSHOW;
@@ -28,8 +29,12 @@ type
     destructor Destroy; override;
     function ScopeStyleSheet: TStyleSheet;
     function ScopeStyleGen: Integer;
+    { the application's tokens, radius and :root font over the IDE's theme, for this surface's controls }
+    function ThemeScope: TThemeScope;
     { the sheet in Vcl.Style's syntax ('' none); its controls drawn again }
     procedure SetStyleText(const AText: string);
+    { the sheets (as text) whose tokens, radius and :root font the surface's controls are drawn with; none: the IDE's }
+    procedure SetThemeSheets(const ASheets: array of string);
     property StyleText: string read FStyleText;
   end;
 
@@ -1476,6 +1481,9 @@ end;
 
 destructor TDesignSurface.Destroy;
 begin
+  if FThemeScope <> nil then
+    Dec(ThemeScopesInUse);
+  FreeAndNil(FThemeScope);
   FreeAndNil(FStyleSheet);
   inherited Destroy;
 end;
@@ -1485,9 +1493,27 @@ begin
   Result := FStyleSheet;
 end;
 
+function TDesignSurface.ThemeScope: TThemeScope;
+begin
+  Result := FThemeScope;
+end;
+
 function TDesignSurface.ScopeStyleGen: Integer;
 begin
   Result := FStyleGen;
+end;
+
+procedure TDesignSurface.SetThemeSheets(const ASheets: array of string);
+begin
+  if FThemeScope <> nil then
+    Dec(ThemeScopesInUse);
+  FreeAndNil(FThemeScope);
+  if Length(ASheets) > 0 then
+  begin
+    FThemeScope := BuildThemeScope(ASheets);
+    Inc(ThemeScopesInUse);
+  end;
+  Invalidate;
 end;
 
 procedure TDesignSurface.SetStyleText(const AText: string);
@@ -1523,6 +1549,7 @@ begin
   if FileExists(AppSheet) then
     Sheets := Sheets + [TFile.ReadAllText(AppSheet, TEncoding.UTF8)];
   ADesign.Surface.SetStyleText(if Length(Sheets) = 0 then '' else ForeignStyleTextOf(Sheets, 'SC'));
+  ADesign.Surface.SetThemeSheets(Sheets);
 end;
 
 procedure TIdeFormDesigner.FileSaved(const AFileName: string);

@@ -146,6 +146,10 @@ function ForeignStyleText(const APrefix: string): string;
 { The application's :root font (font-family, font-size as written; '' when it sets none) - not the built-in sheet's. }
 procedure AppRootFont(out AFamily, ASize: string);
 function ForeignStyleTextOf(const ASheets: array of string; const APrefix: string): string;
+{ The variables (--name) of style sheets given as text, the default sheet's under them, each as 'name=value' with its
+  var() resolved in the current scheme, and the :root font of ASheets (as written; '' none) - a form designer's
+  tokens for the application it designs. }
+procedure SheetVariablesOf(const ASheets: array of string; out AVariables: TStringArray; out AFamily, ASize: string);
 
 { AFrom blended toward ATo: AProgress 0 is AFrom, 1 is ATo (channels and opacity). }
 function MixColor(const AFrom, ATo: TStyleColor; AProgress: Single): TStyleColor;
@@ -1910,6 +1914,60 @@ begin
     EnterCriticalSection(GLock);
     try
       Result := ForeignRulesOf(Sheets, APrefix);
+    finally
+      LeaveCriticalSection(GLock);
+    end;
+  finally
+    for var Index := 0 to Sheets.Count - 1 do
+      TSheet(Sheets[Index]).Free;
+    Sheets.Free;
+  end;
+end;
+
+procedure SheetVariablesOf(const ASheets: array of string; out AVariables: TStringArray; out AFamily, ASize: string);
+begin
+  AVariables := nil;
+  AFamily := '';
+  ASize := '';
+  var Sheets := TList.Create;
+  try
+    for var Text in ASheets do
+      Sheets.Add(TSheet.Create(Text, ''));
+    EnterCriticalSection(GLock);
+    try
+      var Raw: TStringArray := nil;
+      for var SheetIndex := -1 to Sheets.Count - 1 do
+      begin
+        var Sheet := if SheetIndex < 0 then GDefault else TSheet(Sheets[SheetIndex]);
+        for var RuleIndex := 0 to Sheet.Rules.Count - 1 do
+        begin
+          var Rule := TRule(Sheet.Rules[RuleIndex]);
+          if not SchemeApplies(Rule) then
+            Continue;
+          for var Decl in Rule.Decls do
+            if Copy(Decl.Name, 1, 2) = '--' then
+              PushStr(Raw, Decl.Name + '=' + Decl.Value)
+            else if (SheetIndex >= 0) and (Length(Rule.Compounds) = 1) and Rule.Compounds[0].Root then
+              if SameText(Decl.Name, 'font-family') then
+                AFamily := Decl.Value
+              else if SameText(Decl.Name, 'font-size') then
+                ASize := Decl.Value;
+        end;
+      end;
+      { each name once, the last declaration's }
+      for var Index := High(Raw) downto 0 do
+      begin
+        var Name := Copy(Raw[Index], 1, Pos('=', Raw[Index]) - 1);
+        var Seen := False;
+        for var Done in AVariables do
+          if Copy(Done, 1, Length(Name) + 1) = Name + '=' then
+            Seen := True;
+        if Seen then
+          Continue;
+        var Written, Resolved, Missing: string;
+        if VarValue(Raw, Name, Written) and ResolveVars(Written, Raw, Resolved, Missing) then
+          PushStr(AVariables, Name + '=' + Resolved);
+      end;
     finally
       LeaveCriticalSection(GLock);
     end;

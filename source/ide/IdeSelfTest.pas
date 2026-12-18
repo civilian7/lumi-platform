@@ -6542,7 +6542,7 @@ begin
     { the design style sheet (Tools > Options): the designed form's controls drawn with it, in the platform's CSS
       (variables resolved), the IDE's own look not }
     var DesignSheetFile := ExtractFilePath(MainFile) + 'design-test.css';
-    TFile.WriteAllText(DesignSheetFile, ':root { --brand: #123456; }'#10'.brand { background-color: var(--brand); }'#10,
+    TFile.WriteAllText(DesignSheetFile, ':root { --brand: #123456; --sc-border-focus: #ABCDEF; }'#10'.brand { background-color: var(--brand); }'#10,
       TEncoding.UTF8);
     var DesignOptions := Shell.Options;
     DesignOptions.DesignStyleSheet := DesignSheetFile;
@@ -6558,6 +6558,16 @@ begin
     var InIde := TStyleManager.Instance.Resolve('TPanel', 'brand', TControlStyleState.ssNormal).Bg;
     Check('design style sheet', HasDesignScope and (InDesign = TColor($563412)) and (InIde <> InDesign),
       NewDesign.Surface.StyleText);
+    { and its tokens: the surface's controls get the sheet's focus color while they are drawn, the IDE's own never }
+    var DesignTheme := NewDesign.Surface.ThemeScope;
+    var AccentInScope := Assigned(DesignTheme) and DesignTheme.Colors.ContainsKey('border.focus');
+    var IdeAccent := Theme('border.focus');
+    PushThemeScope(DesignTheme);
+    var AccentWhilePainted := Theme('border.focus');
+    PopThemeScope;
+    Check('design theme scope', AccentInScope and (Integer(AccentWhilePainted) = $EFCDAB) and
+      (Theme('border.focus') = IdeAccent) and (IdeAccent <> AccentWhilePainted),
+      IntToHex(Integer(AccentWhilePainted), 6) + ' ' + IntToHex(Integer(IdeAccent), 6));
     Shell.Options := OldOptions;
     Shell.Settings.ApplyOptions;
     TFile.Delete(DesignSheetFile);

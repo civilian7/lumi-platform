@@ -242,6 +242,40 @@ function Theme(const AKey: string): TColor;
 /// </summary>
 function ThemeColorOr(const AKey: string; ADefault: TColor): TColor;
 
+type
+  /// <summary>
+  ///   한 폼(폼 디자이너의 표면)이 그려질 때만 겹치는 테마 — 그 폼이 디자인하는 애플리케이션의 스타일시트가 정한
+  ///   색 토큰(<c>--accent</c>·<c>--sc-*</c> …)·모서리 반경·<c>:root</c> 글꼴. IDE 자신의 테마는 그대로 두고
+  ///   표면 안의 컨트롤만 실행했을 때의 모습으로 그린다.
+  /// </summary>
+  TThemeScope = class
+  public
+    Colors: TDictionary<string, TColor>;
+    Metrics: TDictionary<string, string>;
+    SquareCorners: Boolean;
+    RootFontName: string;
+    RootFontSize: Integer;
+    constructor Create;
+    destructor Destroy; override;
+  end;
+
+  /// <summary>겹치는 테마를 가진 폼(IStyleScope 와 함께 구현).</summary>
+  IThemeScope = interface
+    ['{7D3A5C2E-41B8-4E6F-A1D9-2C8B6E0F9A37}']
+    function ThemeScope: TThemeScope;
+  end;
+
+var
+  /// <summary>겹치는 테마를 가진 폼의 수 — 0 이면 컨트롤이 그릴 때 범위를 찾아보지 않는다.</summary>
+  ThemeScopesInUse: Integer = 0;
+
+/// <summary>스타일시트(텍스트)들이 정한 토큰·반경·:root 글꼴로 겹치는 테마를 만든다. 호출자가 해제한다.</summary>
+function BuildThemeScope(const ASheets: array of string): TThemeScope;
+
+/// <summary>AScope 를 지금부터 PopThemeScope 까지 겹친다(중첩 가능, nil 이면 아무것도 안 겹친다).</summary>
+procedure PushThemeScope(AScope: TThemeScope);
+procedure PopThemeScope;
+
 /// <summary>색 토큰 이름 — 기본 토큰과 지금 테마가 정의한 키를 합쳐 정렬(디자인타임 고르기용).</summary>
 function ThemeColorTokenNames: TArray<string>;
 
@@ -1945,10 +1979,71 @@ begin
   end;
 end;
 
+{ ---- 겹치는 테마(폼 디자이너) ---- }
+
+type
+  TScopeSaved = record
+    Scope: TThemeScope;
+    SquareCorners: Boolean;
+    RootFontName: string;
+    RootFontSize: Integer;
+  end;
+
+var
+  GScope: TThemeScope;
+  GScopeSaved: TArray<TScopeSaved>;
+
+constructor TThemeScope.Create;
+begin
+  inherited Create;
+  Colors := TDictionary<string, TColor>.Create;
+  Metrics := TDictionary<string, string>.Create;
+  RootFontSize := -1;
+end;
+
+destructor TThemeScope.Destroy;
+begin
+  if GScope = Self then
+    GScope := nil;
+  Colors.Free;
+  Metrics.Free;
+  inherited Destroy;
+end;
+
+procedure PushThemeScope(AScope: TThemeScope);
+begin
+  var Saved: TScopeSaved;
+  Saved.Scope := GScope;
+  Saved.SquareCorners := GD2DSquareCorners;
+  Saved.RootFontName := SCRootFontName;
+  Saved.RootFontSize := SCRootFontSize;
+  GScopeSaved := GScopeSaved + [Saved];
+  if AScope = nil then
+    Exit;
+  GScope := AScope;
+  GD2DSquareCorners := AScope.SquareCorners;
+  SCRootFontName := AScope.RootFontName;
+  SCRootFontSize := AScope.RootFontSize;
+end;
+
+procedure PopThemeScope;
+begin
+  if Length(GScopeSaved) = 0 then
+    Exit;
+  var Saved := GScopeSaved[High(GScopeSaved)];
+  SetLength(GScopeSaved, Length(GScopeSaved) - 1);
+  GScope := Saved.Scope;
+  GD2DSquareCorners := Saved.SquareCorners;
+  SCRootFontName := Saved.RootFontName;
+  SCRootFontSize := Saved.RootFontSize;
+end;
+
 { ---- Public wrapper functions (하위 호환) ---- }
 
 function Theme(const AKey: string): TColor;
 begin
+  if (GScope <> nil) and GScope.Colors.TryGetValue(AKey, Result) then
+    Exit;
   var LManager := TThemeManager.Instance;
   if LManager = nil then
   begin
@@ -1981,6 +2076,8 @@ end;
 
 function ThemeColorOr(const AKey: string; ADefault: TColor): TColor;
 begin
+  if (GScope <> nil) and GScope.Colors.TryGetValue(AKey, Result) then
+    Exit;
   if not TThemeManager.Instance.TryGetThemeColor(AKey, Result) then
     Result := ADefault;
 end;
@@ -2004,6 +2101,8 @@ var
   LData: TThemeData;
 begin
   Result := ADefault;
+  if (GScope <> nil) and GScope.Metrics.TryGetValue(AKey, Result) then
+    Exit;
   LMgr := TThemeManager.Instance;
   if LMgr = nil then
   begin
@@ -2521,6 +2620,71 @@ begin
     Values.Free;
   end;end;
 
+
+function BuildThemeScope(const ASheets: array of string): TThemeScope;
+var
+  Vars: TStringArray;
+
+  function VariableOf(const AName: string): string;
+  begin
+    Result := '';
+    for var Index := High(Vars) downto 0 do
+      if Copy(Vars[Index], 1, Length(AName) + 1) = AName + '=' then
+        Exit(Copy(Vars[Index], Length(AName) + 2, MaxInt));
+  end;
+
+  function TryColorOf(const AText: string; out AColor: TColor): Boolean;
+  begin
+    Result := False;
+    if AText = '' then
+      Exit;
+    try
+      AColor := ToTColor(CssColor(AText));
+      Result := True;
+    except
+      on EConvertError do
+        ;
+    end;
+  end;
+
+begin
+  Result := TThemeScope.Create;
+  var Family, Size: string;
+  SheetVariablesOf(ASheets, Vars, Family, Size);
+  var Color: TColor;
+  for var Source in SharedTokens do
+    if TryColorOf(VariableOf(Source.Variable), Color) then
+      Result.Colors.AddOrSetValue(Source.Token, Color);
+  var Accent := VariableOf('--accent');
+  var Window := VariableOf('--window');
+  if (Accent <> '') and (Window <> '') then
+    for var Shade in AccentShades do
+      if TryColorOf(Format(Shade.Variable, [Accent, Window]), Color) then
+        Result.Colors.AddOrSetValue(Shade.Token, Color);
+  { the application's own: --sc-<token> }
+  for var Key in TThemeManager.Instance.ColorKeys do
+    if TryColorOf(VariableOf('--sc-' + Key.Replace('.', '-')), Color) then
+      Result.Colors.AddOrSetValue(Key, Color);
+  for var MetricKey in ['radius.sm', 'radius.md', 'radius.lg'] do
+  begin
+    var MetricText := Trim(VariableOf('--sc-' + MetricKey.Replace('.', '-')));
+    if MetricText.EndsWith('px') then
+      MetricText := Trim(Copy(MetricText, 1, Length(MetricText) - 2));
+    var MetricValue: Integer;
+    if (MetricText <> '') and TryStrToInt(MetricText, MetricValue) then
+      Result.Metrics.AddOrSetValue(MetricKey, IntToStr(MetricValue));
+  end;
+  var RadiusMd: string;
+  Result.SquareCorners := Result.Metrics.TryGetValue('radius.md', RadiusMd) and (RadiusMd = '0');
+  { the :root font, parsed as SCSetRootFont does; what was set is put back }
+  var SavedName := SCRootFontName;
+  var SavedSize := SCRootFontSize;
+  SCSetRootFont(Family, Size);
+  Result.RootFontName := SCRootFontName;
+  Result.RootFontSize := SCRootFontSize;
+  SCRootFontName := SavedName;
+  SCRootFontSize := SavedSize;
+end;
 
 initialization
   { Vcl.Themes }

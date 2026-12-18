@@ -2764,17 +2764,36 @@ begin
     주의: 이 블록은 거터보다 뒤에 둔다. 먼저 두면 거터가 강조를 덮어써 막대가 글리프
     상자 바로 오른쪽에서 시작하고, 버튼과 막대가 맞붙어 보인다. 강조는 "이 행이
     선택됐다" 는 뜻이므로 그 행의 ± 버튼도 포함하는 것이 맞다. }
+  { 시트(::item)가 색을 주면 그것을, 없으면 토큰 — 선택은 ssSelected, 핫은 ssHover 의 Bg.
+    시트 색은 불투명으로 칠한다(토큰 기본 값만 반투명 강조). }
+  var LItemStyle := ResolvedPartStyle('item', ssNormal);
+  var LRowColor: TColor;
   if LItem = FSelected then
   begin
-    AD2D.FillRect(ARect, ThemeColorOr('inspector.selected', Theme('accent')), 0.18);
+    if SCResolveColor(ResolvedPartStyle('item', ssSelected).Bg, SC_STYLE_TRANSPARENT, LRowColor) then
+    begin
+      AD2D.FillRect(ARect, LRowColor);
+    end
+    else
+    begin
+      AD2D.FillRect(ARect, ThemeColorOr('inspector.selected', Theme('accent')), 0.18);
+    end;
   end
   else
   if LItem = FHot then
   begin
-    AD2D.FillRect(ARect, ThemeColorOr('inspector.hot', Theme('border')), 0.40);
+    if SCResolveColor(ResolvedPartStyle('item', ssHover).Bg, SC_STYLE_TRANSPARENT, LRowColor) then
+    begin
+      AD2D.FillRect(ARect, LRowColor);
+    end
+    else
+    begin
+      AD2D.FillRect(ARect, ThemeColorOr('inspector.hot', Theme('border')), 0.40);
+    end;
   end;
 
-  var LNameColor := ThemeColorOr('inspector.name', Theme('text'));
+  var LNameColor: TColor;
+  SCResolveColor(LItemStyle.Fg, ThemeColorOr('inspector.name', Theme('text')), LNameColor);
 
   { 4) ± 글리프 }
   if LItem.Expandable then
@@ -2868,6 +2887,7 @@ begin
 
       var LNonDefault := IsItemValueBold(LItem);
       var LValueColor := ThemeColorOr('inspector.value', Theme('text'));
+      SCResolveColor(LItemStyle.Fg, LValueColor, LValueColor);
       if LNonDefault then
       begin
         LValueColor := ThemeColorOr('inspector.value.nondefault', Theme('text'));

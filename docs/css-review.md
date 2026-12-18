@@ -51,3 +51,4 @@ selector. `:root` rules are not rules either; the font of `:root` goes by `AppRo
 - The chart takes its colors from the theme tokens (`--sc-chart-*`) and its fonts from `layout.Css`; the series palette stays out of the theme on purpose (see `TChart.ThemeColors`).
 - The `TGraphicControl` takes the normal state's font only (no hover/pressed font).
 - Tests: `IdeSelfTest` checks that the properties are parsed (`css reaches SC controls: ...`); nothing compares a picture.
+- Design time: the form designer's surface draws its controls with the design sheet and the project's `app.css`: the rules (scope sheet) and now also the theme tokens (`--accent`, `--sc-*`), `--sc-radius-*` and the `:root` font (`TThemeScope`, pushed around each control's `PaintWindow`). Measuring (AutoSize) still uses the IDE's root font.

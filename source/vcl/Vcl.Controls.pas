@@ -3363,9 +3363,30 @@ begin
     캔버스의 <c>BeforeEndDraw</c> 에 걸어 두고, Paint 끝의 EndDraw 가 커밋 직전에 부른다. }
   FInPaintWindow := True;
   FAfterPaintDone := False;
+  { a form designer's surface draws its controls in the look of the application it designs: its theme over the IDE's }
+  var LThemeOwner: IThemeScope := nil;
+  if ThemeScopesInUse > 0 then
+  begin
+    var LStyleOwner := ScOwningStyleForm(Self);
+    if (LStyleOwner <> nil) and not Supports(LStyleOwner, IThemeScope, LThemeOwner) then
+    begin
+      LThemeOwner := nil;
+    end;
+  end;
+
+  if LThemeOwner <> nil then
+  begin
+    PushThemeScope(LThemeOwner.ThemeScope);
+  end;
+
   try
     inherited;
   finally
+    if LThemeOwner <> nil then
+    begin
+      PopThemeScope;
+    end;
+
     FInPaintWindow := False;
 
     { 걸어 둔 것이 불리지 않았으면 다음 프레임(측정용 BeginD2DPaint 따위)에 새지 않게 걷는다. }

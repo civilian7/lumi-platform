@@ -298,7 +298,6 @@ IdeStrings.SFlowVariable=Variable
 IdeStrings.SFlowNone=(none)
 IdeStrings.SFlowShowData=Show Data
 IdeStrings.SFlowNoRoutine=Flowchart: the caret is not inside a routine
-IdeStrings.SFlowFailed=Flowchart: the routine's body could not be read
 IdeStrings.SDockLeft=Dock &Left
 IdeStrings.SDockRight=Dock &Right
 IdeStrings.SDockBottom=Dock &Bottom

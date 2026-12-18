@@ -604,7 +604,7 @@ begin
     [BoolToStr(Showing, True), BoolToStr(Hidden, True)]));
   ReplaceEditorText(AEditor, 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Run(Count: Integer);' +
     sLineBreak + 'implementation' + sLineBreak + 'procedure Run(Count: Integer);' + sLineBreak + 'var I: Integer;' + sLineBreak +
-    'begin' + sLineBreak + '  Count := Count + 1;' + sLineBreak + '  for I := 1 to Count do' + sLineBreak + '    if I > 2 then' + sLineBreak + '      Inc(Count)' + sLineBreak + '    else' + sLineBreak + '      Dec(Count);' + sLineBreak + '  while Count > 10 do' + sLineBreak + '    Dec(Count);' + sLineBreak + '  try' + sLineBreak + '    Save(Count);' + sLineBreak + '  except' + sLineBreak + '    Exit;' + sLineBreak + '  end;' + sLineBreak + 'end;' + sLineBreak + 'end.');
+    'begin' + sLineBreak + '  Count := Count + 1;' + sLineBreak + '  for I := 1 to Count do' + sLineBreak + '    if I > 2 then' + sLineBreak + '      Inc(Count)' + sLineBreak + '    else' + sLineBreak + '      Dec(Count);' + sLineBreak + '  while Count > 10 do' + sLineBreak + '    Dec(Count);' + sLineBreak + '  try' + sLineBreak + '    Save(Count);' + sLineBreak + '  except' + sLineBreak + '    Exit;' + sLineBreak + '  end;' + sLineBreak + '  if Count > 5 then' + sLineBreak + '    Inc(Count);' + sLineBreak + 'end;' + sLineBreak + 'end.');
   AEditor.TextPosition := GetPosition(3, 8);
   ExecuteCommand('view.flowchart');
   var Viewer := Shell.ModelViewer;
@@ -613,6 +613,22 @@ begin
   Pump;
   if GetEnvironmentVariable('LUMI_SHOT') = 'flow' then
     Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'flow.bmp');
+  if GetEnvironmentVariable('LUMI_SHOT') = 'flow' then
+  begin
+    for var Wait := 1 to 10 do
+    begin
+      Sleep(100);
+      Pump;
+    end;
+    AEditor.TextPosition := GetPosition(3, 21);
+    Pump;
+    Viewer.CaretMoved(AEditor);
+    Check('flowchart follow by call', SideView.CurrentLine = 22, IntToStr(SideView.CurrentLine));
+    Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'flow2.bmp');
+    AEditor.TextPosition := GetPosition(3, 8);
+    Pump;
+    Viewer.CaretMoved(AEditor);
+  end;
   var Drawn := Viewer.FlowShowing(FlowPage) and Assigned(SideView) and Assigned(SideView.Chart) and
     (SideView.Chart.Nodes.Count >= 2) and (Shell.CodeToolsMode = 4) and (SideView.CurrentLine = 9);
   Check('flowchart view', Drawn, if Assigned(SideView) and Assigned(SideView.Chart) then
@@ -633,11 +649,29 @@ begin
   Check('flowchart click', (BoxPoint.X >= 0) and (Shell.Tabs.ActivePage = FlowPage) and Assigned(Shell.ActiveEditor) and
     (Shell.ActiveEditor.TextPosition.Line + 1 = 8) and (SideView.CurrentLine = 8), Format('%d,%d line %d, marked %d', [BoxPoint.X,
     BoxPoint.Y, if Assigned(Shell.ActiveEditor) then Shell.ActiveEditor.TextPosition.Line + 1 else -1, SideView.CurrentLine]));
+  { the zoom slider: the thumb held and drawn up zooms in }
+  var Thumb := SideView.ZoomThumb;
+  var ZoomBefore := SideView.Zoom;
+  var ThumbHeld := SideView.ClientToScreen(Thumb);
+  Winapi.Windows.ScreenToClient(Shell.Handle, ThumbHeld);
+  SendMessage(Shell.Handle, WM_LBUTTONDOWN, MK_LBUTTON, LPARAM(Word(ThumbHeld.X) or (Cardinal(Word(ThumbHeld.Y)) shl 16)));
+  SendMessage(Shell.Handle, WM_MOUSEMOVE, MK_LBUTTON, LPARAM(Word(ThumbHeld.X) or (Cardinal(Word(ThumbHeld.Y - 40)) shl 16)));
+  SendMessage(Shell.Handle, WM_LBUTTONUP, 0, LPARAM(Word(ThumbHeld.X) or (Cardinal(Word(ThumbHeld.Y - 40)) shl 16)));
+  Pump;
+  Check('flowchart zoom slider', SideView.Zoom > ZoomBefore * 1.05, Format('%.2f -> %.2f', [ZoomBefore, SideView.Zoom]));
+  { a narrow pane: the boxes are drawn all the same }
+  var SidePanel := FlowPage.FindComponent('FlowSide');
+  if SidePanel is TWinControl then
+    TWinControl(SidePanel).Width := 150;
+  Pump;
+  if GetEnvironmentVariable('LUMI_SHOT') = 'narrow' then
+    Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'narrow.bmp');
+  Check('flowchart narrow', Assigned(SideView.Chart) and (SideView.Width <= 170), IntToStr(SideView.Width));
   ExecuteCommand('view.flowchart');
   Check('flowchart hidden', not Viewer.FlowShowing(FlowPage) and (Shell.CodeToolsMode = 0), IntToStr(Shell.CodeToolsMode));
   { a class box held and moved with the mouse stays where it is put (also when the model is made again) }
   ReplaceEditorText(AEditor, 'unit Zoo;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak + '  TAnimal = class' + sLineBreak +
-    '  public' + sLineBreak + '    Legs: Integer;' + sLineBreak + '    procedure Speak;' + sLineBreak + '    property Name: string read FName;' + sLineBreak +
+    '  public' + sLineBreak + '    Legs: Integer;' + sLineBreak + '    procedure Speak;' + sLineBreak + '    property Name: string read FName;' + sLineBreak + '    property OnSpoke: TNotifyEvent read FOnSpoke;' + sLineBreak +
     '  end;' + sLineBreak + '  TDog = class(TAnimal)' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'end.');
   Viewer.Scope := msUnit;
   ExecuteCommand('view.modelView');
@@ -661,6 +695,12 @@ begin
   var DogKept := Viewer.View.BoxOrigin('TDog');
   Check('model view: a box moved', (DogSpot.X >= 0) and (DogAfter.X > DogBefore.X) and (DogAfter.Y > DogBefore.Y) and
     (DogKept = DogAfter), Format('%d,%d -> %d,%d, kept %d,%d', [DogBefore.X, DogBefore.Y, DogAfter.X, DogAfter.Y, DogKept.X, DogKept.Y]));
+  if GetEnvironmentVariable('LUMI_SHOT') = 'zoo' then
+    Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'zoo.bmp');
+  { closing the Model View tab goes back to the tab it was opened from }
+  ExecuteCommand('file.close');
+  Pump;
+  Check('model view: closed, back', (Shell.Tabs.ActivePage = FlowPage) and (Viewer.Tab = nil), 'tab not the origin');
   Shell.Tabs.ActivePage := FlowPage;
   { LUMI_SHOT=classes: the sample project's classes, to look at }
   if GetEnvironmentVariable('LUMI_SHOT') = 'classes' then
@@ -2539,6 +2579,18 @@ begin
       Shell.ViewTabChange(Shell.ViewTabs, 1, TabAllowed);
       var PreviewTabs := SourceTabs and TMarkdownViewer(Preview).Visible and not NotesEditor.Visible;
       Check('markdown tabs: source, preview', PreviewTabs, '');
+      if GetEnvironmentVariable('LUMI_SHOT') = 'md' then
+      begin
+        TMarkdownViewer(Preview).Markdown := '# Changed' + sLineBreak + sLineBreak + 'A **bold** word and `code`.' + sLineBreak + sLineBreak +
+          '- one' + sLineBreak + '- two';
+        for var Wait := 1 to 30 do
+        begin
+          Sleep(100);
+          Pump;
+        end;
+        Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'md.bmp');
+        TMarkdownViewer(Preview).Markdown := '# Changed';
+      end;
       PreviewOk := (Preview is TMarkdownViewer) and (TMarkdownViewer(Preview).Markdown = '# Changed');
       { its page up (the Preview tab in front): the page says ready only once lumiwebview.dll has served it from the bundle (tar+zstd) }
       if Preview is TMarkdownViewer then

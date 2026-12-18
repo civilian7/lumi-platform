@@ -12185,8 +12185,12 @@ begin
   end;
   if ApiClient.Owns(Page) then
     ApiClient.Closed;
+  var BackPage: TPageTabSheet := nil;
   if Assigned(ModelViewer) and ModelViewer.Owns(Page) then
+  begin
+    BackPage := ModelViewer.ReturnPage;
     ModelViewer.Closed;
+  end;
   var WasClosing := ClosingTab;
   ClosingTab := True;
   try
@@ -12194,6 +12198,8 @@ begin
   finally
     ClosingTab := WasClosing;
   end;
+  if BackPage <> nil then
+    Tabs.ActivePage := BackPage;
   StructureSignature := '';
   FormDesigner.PlaceDesigns;
   if Assigned(FormDesigner.ActiveDesign) then

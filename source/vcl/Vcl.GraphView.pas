@@ -184,6 +184,8 @@ type
     function  ThumbY(AZoom: Single; const AClient: TRect; APPI: Integer): Integer;
     function  TrackRect(const AClient: TRect; APPI: Integer): TRect;
   public
+    /// <summary>슬라이더 손잡이의 가운데 자리 (클라이언트 좌표) — 그 확대일 때.</summary>
+    function  ThumbPoint(AZoom: Single; const AClient: TRect; APPI: Integer): TPoint;
     /// <summary>만든다.</summary>
     /// <param name="AMinZoom">슬라이더 맨 아래 확대.</param>
     /// <param name="AMaxZoom">슬라이더 맨 위 확대.</param>
@@ -686,6 +688,12 @@ begin
   var LTrack := TrackRect(AClient, APPI);
   var LRatio := (Ln(EnsureRange(AZoom, FMinZoom, FMaxZoom)) - Ln(FMinZoom)) / (Ln(FMaxZoom) - Ln(FMinZoom));
   Result := LTrack.Bottom - Round(LRatio * (LTrack.Bottom - LTrack.Top));
+end;
+
+function TZoomBar.ThumbPoint(AZoom: Single; const AClient: TRect; APPI: Integer): TPoint;
+begin
+  var LTrack := TrackRect(AClient, APPI);
+  Result := Point((LTrack.Left + LTrack.Right) div 2, ThumbY(AZoom, AClient, APPI));
 end;
 
 function TZoomBar.TrackRect(const AClient: TRect; APPI: Integer): TRect;

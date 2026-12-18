@@ -37,6 +37,8 @@ type
     function MouseMove(AX, AY: Integer; out ARedraw: Boolean): Boolean;
     function MouseUp: Boolean;
     function MouseLeave: Boolean;
+    { where the slider's thumb is (view coordinates) at a zoom, as last drawn }
+    function ThumbPoint(AZoom: Single): TPoint;
   end;
 
 implementation
@@ -59,6 +61,11 @@ destructor TViewZoomBar.Destroy;
 begin
   FBar.Free;
   inherited Destroy;
+end;
+
+function TViewZoomBar.ThumbPoint(AZoom: Single): TPoint;
+begin
+  Result := FBar.ThumbPoint(AZoom, FClient, FPPI);
 end;
 
 procedure TViewZoomBar.Paint(ACanvas: TD2DCanvas; const AFontName: string; AZoom: Single; const AClient: TRect;

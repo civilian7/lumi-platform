@@ -97,6 +97,8 @@ type
     procedure ZoomBy(AFactor: Single);
     { the middle of the box of the statement at a source line (in the control's pixels); (-1, -1) when none }
     function PointOfLine(ALine: Integer): TPoint;
+    { the zoom slider's thumb (in the control's pixels) }
+    function ZoomThumb: TPoint;
     property Chart: TFlowChart read FChart;
     { the name whose writes and reads are marked ('' none) }
     property Variable: string read FVariable write SetVariable;
@@ -955,6 +957,11 @@ begin
   Result := ClientRect;
   Dec(Result.Right, Scaled(14));
   Dec(Result.Bottom, Scaled(14));
+end;
+
+function TFlowView.ZoomThumb: TPoint;
+begin
+  Result := FZoomBar.ThumbPoint(FZoom);
 end;
 
 function TFlowView.CurrentZoom: Single;

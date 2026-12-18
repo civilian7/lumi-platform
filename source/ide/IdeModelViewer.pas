@@ -25,6 +25,8 @@ type
     { the editor whose text changed and whose pane is to be drawn again when the typing stops }
     FFollowEditor: TObject;
     FFollowTimer: TTimer;
+    { the tab that was in front when the Model View tab was opened: closing the tab goes back to it }
+    FOriginPage: TPageTabSheet;
     procedure FlowVariableChange(ASender: TObject);
     procedure Navigate(ASender: TObject; const AFileName: string; ALine: Integer);
     procedure SideNavigate(ASender: TObject; ALine: Integer);
@@ -51,6 +53,8 @@ type
     constructor Create(AShell: Vcl.WinForms.TWinForm);
     { the tab shown (made the first time) and drawn again }
     procedure Show;
+    { the tab to go back to when the Model View tab closes (nil when it is gone) }
+    function ReturnPage: TPageTabSheet;
     { the model made again from the files and the editors' text }
     procedure Refresh;
     { the flowchart pane of the file in front: shown (the routine at the caret) or hidden }
@@ -233,8 +237,17 @@ begin
   View.OnNavigate := Navigate;
 end;
 
+function TIdeModelViewer.ReturnPage: TPageTabSheet;
+begin
+  Result := nil;
+  if (FOriginPage <> nil) and (Shell.Tabs.IndexOfTab(FOriginPage) >= 0) then
+    Result := FOriginPage;
+end;
+
 procedure TIdeModelViewer.Show;
 begin
+  if not Owns(Shell.Tabs.ActivePage) then
+    FOriginPage := Shell.Tabs.ActivePage;
   RememberUnit(Shell.Tabs.ActivePage);
   EnsureTab;
   Shell.Tabs.ActivePage := Tab;

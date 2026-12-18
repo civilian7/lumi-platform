@@ -23,7 +23,7 @@ uses
   Winapi.Windows, Winapi.Imm, Winapi.ActiveX, Winapi.ShellAPI, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
   Vcl.Commands, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
   System.JsonDataObjects, Net.HttpClient, Net.ApiClient.Model, Vcl.Shell.DragFiles, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.TabControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
-  Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Editors, Vcl.Inspector.Dialogs, System.Lang, Vcl.Themes, Vcl.Bar, Vcl.ToolButton, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.DiffViewer,
+  Insight.Format, Insight.Metrics, Insight.Outline, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Editors, Vcl.Inspector.Dialogs, System.Lang, Vcl.Themes, Vcl.Bar, Vcl.ToolButton, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.DiffViewer,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands,
   Vcl.TextEditor.SQL, Vcl.TextEditor.SQL.Editor, Vcl.InputDialog, Vcl.Bar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.XmlDoc, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
@@ -2528,12 +2528,14 @@ begin
     Check('package editor window', WindowOk, WindowLists);
     Check('package editor', ReadOk and RequiresOk and UnitOk and InfoOk and RemovedOk,
       $'{ReadOk} {RequiresOk} {UnitOk} {InfoOk} {RemovedOk} ' + Info);
-    { the model view: Expand All draws every class's members, Collapse All the classes alone }
+    { the model view: Expand All has every class's members, Collapse All the classes alone }
+    Shell.ModelViewer.WholeProject := True;
     ExecuteCommand('view.modelView.expandAll');
-    var ExpandedSource := Shell.DiagramSource;
+    var ExpandedSource := ModelSource(Shell.ModelViewer.BuildModel);
     ExecuteCommand('view.modelView.collapseAll');
-    var CollapsedSource := Shell.DiagramSource;
-    Shell.DiagramMemberLimit := Insight.Diagram.DiagramMembers;
+    var CollapsedSource := ModelSource(Shell.ModelViewer.BuildModel);
+    Shell.ModelViewer.MemberLimit := Insight.Diagram.DiagramMembers;
+    Shell.ModelViewer.WholeProject := False;
     { a member line: a method's "(" or a field's " : " }
     var ExpandedMembers := Length(ExpandedSource) - Length(ExpandedSource.Replace('(', ''));
     var CollapsedMembers := Length(CollapsedSource) - Length(CollapsedSource.Replace('(', '')) +
@@ -5492,35 +5494,37 @@ begin
     Shell.ShowDockPanel('project');
     Check('data explorer', DataNodes.Contains('DataCheck.Customers[http://127.0.0.1:1/customers]') and DataNodes.Contains('id  번호') and
       DataNodes.Contains('name  이름'), DataNodes);
-    { View > Model View: the project's classes (Shapes' TShape and its heirs) and units in Mermaid's words,
-      drawn by the engine when it is there (third_party\win64\lumimermaid.dll) }
-    var ClassText := Shell.ModelSource(False);
-    var UnitText_ := Shell.ModelSource(True);
-    var Drawn := 'no engine';
-    if TMermaid.Available then
-    begin
-      var Picture := TMermaid.Render(ClassText, TMermaidOptions.Default);
-      Drawn := if (Picture.Status = smsOk) and (Picture.Width > 0) then 'drawn' else 'not drawn: ' + Picture.Message;
-      { into the panel's picture as the view does it (a BMP of the pixels) }
-      if Picture.Status = smsOk then
-      begin
-        var PictureStream := PixelsAsBitmap(Picture.Width, Picture.Height, Picture.Pixels);
-        try
-          Shell.DiagramImage.LoadFromStream(PictureStream);
-        finally
-          PictureStream.Free;
-        end;
-        if (Shell.DiagramImage.ImageWidth <> Picture.Width) or (Shell.DiagramImage.ImageHeight <> Picture.Height) then
-          Drawn := Format('shown %dx%d, drawn %dx%d', [Shell.DiagramImage.ImageWidth, Shell.DiagramImage.ImageHeight,
-            Picture.Width, Picture.Height]);
-      end;
-      var UnitPicture := TMermaid.Render(UnitText_, TMermaidOptions.Default);
-      if UnitPicture.Status <> smsOk then
-        Drawn := Drawn + ', units not drawn: ' + UnitPicture.Message;
-    end;
+    { View > Model View: a tab with the viewer; the project's classes (Shapes' TShape and its heirs) and units as the
+      model it draws }
+    var Viewer := Shell.ModelViewer;
+    Viewer.WholeProject := True;
+    Viewer.Units := False;
+    var ClassModel := Viewer.BuildModel;
+    var ClassText := ModelSource(ClassModel);
+    Viewer.Units := True;
+    var UnitModel := Viewer.BuildModel;
+    Viewer.Units := False;
+    Viewer.WholeProject := False;
+    ExecuteCommand('view.modelView');
+    var InTab := Viewer.Owns(Shell.Tabs.ActivePage) and Assigned(Viewer.View) and (Length(Viewer.View.Model.Nodes) > 0);
+    { closed as a user closes it }
+    Shell.CloseActive;
+    var ClosedAgain := not Viewer.Owns(Shell.Tabs.ActivePage) and (Viewer.Tab = nil);
     Check('model view', ClassText.StartsWith('classDiagram') and ClassText.Contains('class TShape') and
-      UnitText_.StartsWith('flowchart') and UnitText_.Contains('Shapes') and (Drawn = 'drawn'),
-      Drawn + ' | ' + Copy(ClassText, 1, 300).Replace(sLineBreak, ' '));
+      (UnitModel.IndexOf('Shapes') >= 0) and InTab and ClosedAgain,
+      Copy(ClassText, 1, 300).Replace(sLineBreak, ' '));
+    { the class diagram of one unit: its classes, one step out for what they are tied to, the lines between }
+    var FocusOutline := ParseOutline('unit A; interface type TItem = class end; TOwner = class(TBase, IThing) private ' +
+      'FItem: TItem; FOther: TList<TOutsider>; end; implementation end.');
+    var OtherOutline := ParseOutline('unit B; interface type TOutsider = class end; TBase = class end; ' +
+      'TUnrelated = class end; implementation end.');
+    var OneUnit := UnitDiagramSource(FocusOutline, [FocusOutline, OtherOutline]);
+    FocusOutline.Free;
+    OtherOutline.Free;
+    Check('class diagram of a unit', OneUnit.Contains('TOwner --> TItem : FItem') and
+      OneUnit.Contains('TOwner --> TOutsider : FOther') and OneUnit.Contains('class TOutsider') and
+      OneUnit.Contains('TBase <|-- TOwner') and OneUnit.Contains('IThing <|.. TOwner') and
+      not OneUnit.Contains('TUnrelated'), OneUnit.Replace(sLineBreak, ' | '));
     { File > Open From Version Control: a repository (a local one made here) cloned beside it, its file there }
     var CloneRoot := TPath.Combine(TPath.GetTempPath, 'lumi-clone-' + IntToStr(GetCurrentProcessId));
     ForceDirectories(CloneRoot + '\origin');

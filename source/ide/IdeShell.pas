@@ -13,7 +13,7 @@ uses
   Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, Vcl.Splitter, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Vcl.Labels, Insight.Outline, Vcl.Tabs,
   Vcl.Inspector, Vcl.Inspector.Editors, Vcl.Inspector.Types, Vcl.Bar, Vcl.Terminal, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.SharedEditors, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.StatusBar, Vcl.ImageBox,
-  LumiPe, LumiAbi, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.XmlDoc, Insight.Diagram, Vcl.Mermaid,
+  LumiPe, LumiAbi, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.XmlDoc, Insight.Diagram, Vcl.Mermaid, IdeModelViewer,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeFormSearch, IdeStructSearch, IdeSpell, IdeDiagTools, IdeHeapSnapshots, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
@@ -451,13 +451,8 @@ type
     ExpandLast: TPoint;
     { View > AI Assistant: the claude CLI started in the terminal (it reaches the IDE through lumi mcp) }
     AssistantStarted: Boolean;
-    { View > Model View: the project's classes or units drawn (Mermaid); the text drawn last }
-    DiagramPanel: TPanel;
-    DiagramImage: TImageBox;
-    DiagramUnits: Boolean;
-    { the classes' members shown at most (Expand All: -1 all, Collapse All: 0 none, else Insight.Diagram's) }
-    DiagramMemberLimit: Integer;
-    DiagramSource: string;
+    { View > Model View: the viewer's tab (IdeModelViewer) }
+    ModelViewer: TIdeModelViewer;
     { View > Data Explorer: the project's data windows (their REST resources); a resource's rows below }
     DataPanel: TPanel;
     DataTree: TTreeView;
@@ -580,10 +575,6 @@ type
     function NewComponentUnit(AAncestor: TClass; const AClassName, APage, AFolder: string): string;
     { that unit written to AUnitFile (its name the file's) }
     procedure WriteComponentUnit(AAncestor: TClass; const AClassName, APage, AUnitFile: string);
-    { the model view's Mermaid text: the project's classes, or its units and their uses }
-    function ModelSource(AUnits: Boolean): string;
-    { it drawn (on a worker thread) into the model view; the engine missing: its words in the messages }
-    procedure RefreshModelView;
     procedure RefreshDataExplorer;
     { a resource's rows: GET on a worker thread, the JSON shown below the tree }
     procedure ShowDataRows(const AUrl: string);
@@ -1203,7 +1194,6 @@ procedure InsertText(AEditor: TCodeEditor; const APosition: TTextEditorTextPosit
 function LanguageTabsOf(const AList, ALanguage: string; out AWidth: Integer; out AUseTabs: Boolean): Boolean;
 function LineEndingName(ABreak: TTextEditorLineBreak): string;
 function LineEndingOf(AEditor: TCodeEditor; out AMixed, AAny: Boolean): TTextEditorLineBreak;
-function PixelsAsBitmap(AWidth, AHeight: Integer; const APixels: TArray<Cardinal>): TMemoryStream;
 procedure ReplaceEditorText(AEditor: TCodeEditor; const AText: string; AFollowCaret: Boolean = False);
 function SameCode(const A, B: string): Boolean;
 function SourceLanguageOf(const AFileName: string): Integer;
@@ -1483,6 +1473,7 @@ begin
     end;
   StartPage := TIdeStartPage.Create(Self);
   ApiClient := TIdeApiClient.Create(Self);
+  ModelViewer := TIdeModelViewer.Create(Self);
   { files dropped from Explorer open }
   OnDropFiles := FilesDropped;
   MacroLibrary := TIdeMacros.Create(Self);
@@ -1841,37 +1832,6 @@ begin
     end);
   HelpArea.HelpHost := TPanel.Create(Self);
   NewPanel('help', HelpArea.HelpHost, BottomDock);
-  DiagramPanel := TPanel.Create(Self);
-  DiagramMemberLimit := DiagramMembers;
-  var DiagramBar := TPanel.Create(DiagramPanel);
-  DiagramBar.Parent := DiagramPanel;
-  DiagramBar.Align := alTop;
-  DiagramBar.Height := 32;
-  var ClassesButton := TButton.Create(DiagramBar);
-  ClassesButton.Parent := DiagramBar;
-  ClassesButton.Caption := SRes(@SDiagramClasses);
-  ClassesButton.SetBounds(4, 3, 96, 26);
-  ClassesButton.OnClick := procedure(ASender: TObject) begin DiagramUnits := False; RefreshModelView; end;
-  var UnitsButton := TButton.Create(DiagramBar);
-  UnitsButton.Parent := DiagramBar;
-  UnitsButton.Caption := SRes(@SDiagramUnits);
-  UnitsButton.SetBounds(104, 3, 96, 26);
-  UnitsButton.OnClick := procedure(ASender: TObject) begin DiagramUnits := True; RefreshModelView; end;
-  { Delphi's Expand All / Collapse All: every class's members, or the classes alone }
-  var ExpandButton := TButton.Create(DiagramBar);
-  ExpandButton.Parent := DiagramBar;
-  ExpandButton.Caption := SRes(@SDiagramExpandAll);
-  ExpandButton.SetBounds(212, 3, 110, 26);
-  ExpandButton.OnClick := procedure(ASender: TObject) begin ExecuteCommand('view.modelView.expandAll'); end;
-  var CollapseButton := TButton.Create(DiagramBar);
-  CollapseButton.Parent := DiagramBar;
-  CollapseButton.Caption := SRes(@SDiagramCollapseAll);
-  CollapseButton.SetBounds(326, 3, 110, 26);
-  CollapseButton.OnClick := procedure(ASender: TObject) begin ExecuteCommand('view.modelView.collapseAll'); end;
-  DiagramImage := TImageBox.Create(DiagramPanel);
-  DiagramImage.Parent := DiagramPanel;
-  DiagramImage.Align := alClient;
-  NewPanel('modelView', DiagramPanel, BottomDock);
   DataPanel := TPanel.Create(Self);
   DataRows := TMemo.Create(DataPanel);
   DataRows.Parent := DataPanel;
@@ -2162,7 +2122,6 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'hierarchy');
   BottomDock.Docking.DockPanel('output', daCenter, 'cpu');
   BottomDock.Docking.DockPanel('output', daCenter, 'help');
-  BottomDock.Docking.DockPanel('output', daCenter, 'modelView');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -3313,14 +3272,14 @@ begin
   RegisterCommand('view.modelView.expandAll', function: string begin Result := SRes(@SDiagramExpandAll); end,
     procedure(ACall: TCommandCall)
     begin
-      DiagramMemberLimit := -1;
-      RefreshModelView;
+      ModelViewer.MemberLimit := -1;
+      ModelViewer.Refresh;
     end, 'view', '', '', '', Self);
   RegisterCommand('view.modelView.collapseAll', function: string begin Result := SRes(@SDiagramCollapseAll); end,
     procedure(ACall: TCommandCall)
     begin
-      DiagramMemberLimit := 0;
-      RefreshModelView;
+      ModelViewer.MemberLimit := 0;
+      ModelViewer.Refresh;
     end, 'view', '', '', '', Self);
   RegisterCommand('ide.insight', function: string begin Result := SRes(@SInsightTitle); end,
     procedure(ACall: TCommandCall) begin ShowInsight; end, 'ide', 'Ctrl+.', '', '', Self);
@@ -3637,7 +3596,6 @@ begin
     else if Panel.PanelId = 'changes' then Panel.Title := SRes(@SGitChanges)
     else if Panel.PanelId = 'gitHistory' then Panel.Title := PlainCaption(SRes(@SCmdViewGitHistory))
     else if Panel.PanelId = 'help' then Panel.Title := PlainCaption(SRes(@SCmdHelpContents))
-    else if Panel.PanelId = 'modelView' then Panel.Title := PlainCaption(SRes(@SCmdViewModelView))
     else if Panel.PanelId = 'dataExplorer' then Panel.Title := PlainCaption(SRes(@SCmdViewDataExplorer))
     else if Panel.PanelId = 'tests' then Panel.Title := PlainCaption(SRes(@SCmdViewTestExplorer))
     else if Panel.PanelId = 'todo' then Panel.Title := PlainCaption(SRes(@SCmdViewToDoList))
@@ -4330,7 +4288,7 @@ begin
   Router.Route('run.profile', procedure begin Runner.ProfileRun; end);
   Router.Route('run.runTests', procedure begin ShowDockPanel('tests'); SaveAll; Testing.RunTests(''); end);
   Router.Route('run.debugTests', procedure begin ShowDockPanel('tests'); Testing.DebugTest(''); end);
-  Router.Route('view.modelView', procedure begin ShowBottomPanel('modelView'); RefreshModelView; end);
+  Router.Route('view.modelView', procedure begin ModelViewer.Show; end);
 
   Router.Route('file.openFromVersionControl', procedure
     begin
@@ -6205,7 +6163,7 @@ procedure TIdeShell.UpdateChrome;
 begin
   if Assigned(EditorBar) then
     EditorBar.Visible := Assigned(Tabs.ActivePage) and (Tabs.ActivePage <> StartPage.WelcomeTab) and
-      not ApiClient.Owns(Tabs.ActivePage);
+      not ApiClient.Owns(Tabs.ActivePage) and not (Assigned(ModelViewer) and ModelViewer.Owns(Tabs.ActivePage));
   if Assigned(BottomDock) and not Desktops.ZenOn and (BottomDock.Visible <> ProjectArea.HasProject) then
   begin
     BottomDock.Visible := ProjectArea.HasProject;
@@ -6505,6 +6463,7 @@ begin
   FormDesigner.Free;
   StartPage.Free;
   ApiClient.Free;
+  FreeAndNil(ModelViewer);
   MacroLibrary.Free;
   PackageEditor.Free;
   ComponentWizards.Free;
@@ -10358,6 +10317,12 @@ begin
   end
   else
     RefreshCodeStructure;
+  { the model viewer shows the unit that was in front, looking again when it comes to the front }
+  if Assigned(ModelViewer) then
+    if ModelViewer.Owns(Tabs.ActivePage) then
+      ModelViewer.Refresh
+    else
+      ModelViewer.RememberUnit(Tabs.ActivePage);
 end;
 
 procedure TIdeShell.RefreshStructure;
@@ -12056,6 +12021,8 @@ begin
   end;
   if ApiClient.Owns(Page) then
     ApiClient.Closed;
+  if Assigned(ModelViewer) and ModelViewer.Owns(Page) then
+    ModelViewer.Closed;
   var WasClosing := ClosingTab;
   ClosingTab := True;
   try
@@ -13548,100 +13515,6 @@ begin
       Exit;
     end;
   Result := DeclarationComment(Lines, ALine);
-end;
-
-function TIdeShell.ModelSource(AUnits: Boolean): string;
-begin
-  Result := '';
-  if FFolder = '' then
-    Exit;
-  var Files := SearchFiles('*.pas;*.fpr;*.dpr', FFolder);
-  if not AUnits then
-  begin
-    var Parsed: TArray<TOutline> := nil;
-    for var FileName in Files do
-      Parsed := Parsed + [CodeInsight.Outlines.Outline(FileName, UnitText(FileName))];
-    Exit(ClassDiagramSource(Parsed, DiagramMemberLimit));
-  end;
-  var Names: TArray<string> := nil;
-  for var FileName in Files do
-    Names := Names + [ChangeFileExt(ExtractFileName(FileName), '')];
-  var UsesList: TArray<TArray<string>> := nil;
-  for var FileName in Files do
-  begin
-    var Own: TArray<string> := nil;
-    for var Used in CodeInsight.Outlines.Outline(FileName, UnitText(FileName)).UsedUnits do
-      for var Name in Names do
-        if SameText(Name, Used) then
-          Own := Own + [Name];
-    UsesList := UsesList + [Own];
-  end;
-  Result := UnitGraphSource(Names, UsesList);
-end;
-
-{ a drawing's pixels (32 bits, top row first) as a BMP file in a stream }
-function PixelsAsBitmap(AWidth, AHeight: Integer; const APixels: TArray<Cardinal>): TMemoryStream;
-var
-  FileHeader: Winapi.Windows.BITMAPFILEHEADER;
-  InfoHeader: Winapi.Windows.BITMAPINFOHEADER;
-begin
-  Result := TMemoryStream.Create;
-  FillChar(FileHeader, SizeOf(FileHeader), 0);
-  FillChar(InfoHeader, SizeOf(InfoHeader), 0);
-  InfoHeader.biSize := SizeOf(InfoHeader);
-  InfoHeader.biWidth := AWidth;
-  InfoHeader.biHeight := -AHeight;
-  InfoHeader.biPlanes := 1;
-  InfoHeader.biBitCount := 32;
-  InfoHeader.biCompression := BI_RGB;
-  FileHeader.bfType := $4D42;
-  FileHeader.bfOffBits := SizeOf(FileHeader) + SizeOf(InfoHeader);
-  FileHeader.bfSize := FileHeader.bfOffBits + Cardinal(AWidth * AHeight * 4);
-  Result.WriteBuffer(FileHeader, SizeOf(FileHeader));
-  Result.WriteBuffer(InfoHeader, SizeOf(InfoHeader));
-  if Length(APixels) > 0 then
-    Result.WriteBuffer(APixels[0], Length(APixels) * 4);
-  Result.Position := 0;
-end;
-
-procedure TIdeShell.RefreshModelView;
-begin
-  var Source := ModelSource(DiagramUnits);
-  DiagramSource := Source;
-  if Source = '' then
-    Exit;
-  if not TMermaid.Available then
-  begin
-    Log(TMermaid.LoadError);
-    Exit;
-  end;
-  var Shell := Self;
-  var Scale: Single := GetDpiForWindow(Handle) / 96;
-  TThread.CreateAnonymousThread(procedure
-    begin
-      var Options := TMermaidOptions.Default;
-      { an opaque white page: the pixels are premultiplied, a BMP keeps no alpha }
-      Options.Background := '#FFFFFF';
-      Options.Scale := Scale;
-      var Image := TMermaid.Render(Source, Options);
-      Vcl.Base.Forms.Queue(procedure
-        begin
-          { a newer drawing asked for meanwhile: this one is old }
-          if Shell.DiagramSource <> Source then
-            Exit;
-          if Image.Status <> smsOk then
-          begin
-            Shell.Log(Image.Message);
-            Exit;
-          end;
-          var Stream := PixelsAsBitmap(Image.Width, Image.Height, Image.Pixels);
-          try
-            Shell.DiagramImage.LoadFromStream(Stream);
-          finally
-            Stream.Free;
-          end;
-        end);
-    end).Start;
 end;
 
 function TIdeShell.NewPackageIn(const AParent: string): string;

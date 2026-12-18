@@ -156,6 +156,9 @@ resourcestring
   SDiagramUnits = '유닛';
   SDiagramExpandAll = '모두 펼치기';
   SDiagramCollapseAll = '모두 접기';
+  SDiagramThisUnit = '현재 유닛';
+  SDiagramWholeProject = '프로젝트 전체';
+  SDiagramFit = '창에 맞춤';
   SPromptClassName = '클래스 이름';
   SPromptPalettePage = '팔레트 페이지';
   SPromptLanguageCode = '언어 코드(en, ja, zh-CN ...):';
@@ -908,7 +911,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..872] of TResStringItem = (
+  IdeStringItems: array[0..875] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
     (Res: @SArrangeComponents; Name: 'SArrangeComponents'),
@@ -1051,6 +1054,9 @@ const
     (Res: @SDiagramUnits; Name: 'SDiagramUnits'),
     (Res: @SDiagramExpandAll; Name: 'SDiagramExpandAll'),
     (Res: @SDiagramCollapseAll; Name: 'SDiagramCollapseAll'),
+    (Res: @SDiagramThisUnit; Name: 'SDiagramThisUnit'),
+    (Res: @SDiagramWholeProject; Name: 'SDiagramWholeProject'),
+    (Res: @SDiagramFit; Name: 'SDiagramFit'),
     (Res: @SPromptClassName; Name: 'SPromptClassName'),
     (Res: @SPromptPalettePage; Name: 'SPromptPalettePage'),
     (Res: @SPromptLanguageCode; Name: 'SPromptLanguageCode'),

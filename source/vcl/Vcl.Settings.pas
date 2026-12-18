@@ -203,6 +203,17 @@ type
     procedure Delete(const AName: string);
     { the names under a group ('' for all), full dotted names }
     function Names(const AGroup: string = ''): TArray<string>;
+    { An object's settings as a group, by RTTI and the same attributes as Application.LoadSettings: its published
+      properties, [Persistent('key')] the key, [Transient] left out, nested objects are sub-groups. [Secret]
+      properties are not kept here (Application.Secrets is for them). AGroup '' is the class's: its
+      [Persistent('name')], else its name without the T.
+        Application.Config.WriteObject(Server);   Application.Config.ReadObject(Server);
+      ReadObject sets only what the file has (the object's own values stay as defaults); True when the group had any
+      value. What could not be set (a wrong type) is added to AProblems. }
+    procedure WriteObject(ASource: TObject); overload;
+    procedure WriteObject(const AGroup: string; ASource: TObject); overload;
+    function ReadObject(ATarget: TObject; AProblems: TStrings = nil): Boolean; overload;
+    function ReadObject(const AGroup: string; ATarget: TObject; AProblems: TStrings = nil): Boolean; overload;
     { read the file again (it was changed outside) }
     procedure Reload;
     procedure Save;
@@ -1179,6 +1190,64 @@ begin
   for var I := 0 to FValues.Count - 1 do
     if SameText(Copy(FValues.Path(I), 1, Length(Prefix)), Prefix) then
       Result := Result + [FValues.Path(I)];
+end;
+
+{ the group an object has when none is given: [Persistent('name')] on its class, else its name without the T }
+function DefaultGroupOf(AObject: TObject): string;
+begin
+  Result := AObject.ClassName;
+  if (Length(Result) > 1) and (Result[1] = 'T') and (Result[2] = UpCase(Result[2])) and (Result[2] <> 'T') then
+    Delete(Result, 1, 1);
+  var ClassAttribute := FindAttribute(GetAttributeTable(AObject.ClassInfo), PersistentAttribute);
+  if Assigned(ClassAttribute) then
+  begin
+    defer ClassAttribute.Free;
+    if PersistentAttribute(ClassAttribute).Name <> '' then
+      Result := PersistentAttribute(ClassAttribute).Name;
+  end;
+end;
+
+procedure TAppConfig.WriteObject(ASource: TObject);
+begin
+  WriteObject('', ASource);
+end;
+
+procedure TAppConfig.WriteObject(const AGroup: string; ASource: TObject);
+begin
+  var Group := if AGroup = '' then DefaultGroupOf(ASource) else AGroup;
+  { the group is written whole: what the object no longer has is not left behind }
+  var Saved := FAutoSave;
+  FAutoSave := False;
+  try
+    Delete(Group);
+    var Values := autofree TFlatJson.Create;
+    Vcl.Settings.ReadObject(ASource, Values);
+    for var I := 0 to Values.Count - 1 do
+      FValues.Put(Group + '.' + Values.Path(I), Values.Json(I));
+  finally
+    FAutoSave := Saved;
+  end;
+  Changed;
+end;
+
+function TAppConfig.ReadObject(ATarget: TObject; AProblems: TStrings): Boolean;
+begin
+  Result := ReadObject('', ATarget, AProblems);
+end;
+
+function TAppConfig.ReadObject(const AGroup: string; ATarget: TObject; AProblems: TStrings): Boolean;
+begin
+  var Group := if AGroup = '' then DefaultGroupOf(ATarget) else AGroup;
+  var Own := autofree TFlatJson.Create;
+  Vcl.Settings.ReadObject(ATarget, Own);
+  Result := False;
+  for var I := 0 to Own.Count - 1 do
+    if FValues.TryGet(Group + '.' + Own.Path(I), var Json) then
+    begin
+      Result := True;
+      if not WriteValue(ATarget, Own.Path(I), Json, var Error) and Assigned(AProblems) then
+        AProblems.Add($'{Group}.{Own.Path(I)}: {Error}');
+    end;
 end;
 
 { ---- window state ---- }

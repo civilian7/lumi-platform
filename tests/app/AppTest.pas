@@ -169,6 +169,39 @@ begin
   Put('fullabs', Application.FullPath('C:\a\b.txt'));
 end;
 
+{ Application.Config.WriteObject / ReadObject: an object's settings as a group of the application's values }
+procedure TestConfigObject(const ACommand: string);
+begin
+  var Settings := autofree TTestSettings.Create;
+  var Config := Application.Config;
+  if ACommand = 'config-object-write' then
+  begin
+    Settings.ServerUrl := 'https://obj.example';
+    Settings.PageSize := 99;
+    Settings.Mode := tmThorough;
+    Settings.LastError := 'transient';
+    Settings.ApiToken := 'secret';
+    Settings.Window.Width := 1024;
+    Config.WriteObject(Settings);
+    Config.WriteObject('copy', Settings);
+  end
+  else
+  begin
+    var Problems := autofree TStringList.Create;
+    Config.WriteString('settings.PageSize', 'not a number');
+    Put('found', Text(Config.ReadObject(Settings, Problems)));
+    var Other := autofree TTestSettings.Create;
+    Put('none', Text(Config.ReadObject('absent', Other)));
+    Put('problems', IntToStr(Problems.Count));
+  end;
+  Put('url', Settings.ServerUrl);
+  Put('page', IntToStr(Settings.PageSize));
+  Put('mode', if Settings.Mode = tmThorough then 'thorough' else 'fast');
+  Put('width', IntToStr(Settings.Window.Width));
+  Put('error', Settings.LastError);
+  Put('token', Settings.ApiToken);
+end;
+
 procedure PutSettings(ASettings: TTestSettings; AStore: TSettingsStore);
 begin
   Put('server_url', ASettings.ServerUrl);
@@ -345,6 +378,8 @@ begin
     end
     else if Command = 'paths' then
       TestPaths
+    else if Command.StartsWith('config-object') then
+      TestConfigObject(Command)
     else if Command.StartsWith('config-') then
       TestConfig(Command)
     else if Command.StartsWith('settings') then

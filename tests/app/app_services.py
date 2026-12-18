@@ -81,6 +81,21 @@ def run_all(check, exe: Path):
               and v.get('fullabs') == 'C:\\a\\b.txt',
               'app: ExeName, ExePath, FullPath (relative to the executable)', str(v))
 
+        # an object's settings in Config: the settings' attributes, a group in the file
+        code, v, _ = run('config-object-write')
+        saved = json.loads(config_file.read_text(encoding='utf-8'))
+        group = saved.get('settings', {})
+        check(code == 0 and group.get('server_url') == 'https://obj.example' and group.get('PageSize') == 99
+              and group.get('Mode') == 'tmThorough' and group.get('Window', {}).get('Width') == 1024
+              and 'LastError' not in group and 'ApiToken' not in group and saved.get('copy') == group
+              and saved.get('Server', {}).get('Port') == 8443,
+              'app: Config.WriteObject keeps keys from [Persistent], leaves out [Transient] and [Secret]', str(saved))
+        code, v, _ = run('config-object-read')
+        check(code == 0 and v.get('found') == 'True' and v.get('none') == 'False' and v.get('url') == 'https://obj.example'
+              and v.get('page') == '50' and v.get('problems') == '1' and v.get('mode') == 'thorough'
+              and v.get('width') == '1024' and v.get('error') == '' and v.get('token') == '',
+              'app: Config.ReadObject sets what the file has, reports a wrong type', str(v))
+
         # command line
         code, v, _ = run('parse', 'x', '--verbose', '-n', '3', '--wait-ms=250', '--mode', 'tmThorough', '-I', 'a.txt',
                          '--include=b.txt', '--', '--literal')

@@ -570,6 +570,7 @@ type
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure KeyPress(var AKey: Char); override;
     procedure DblClick; override;
+    function  KeepsFontOffsets: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
@@ -3199,6 +3200,12 @@ begin
   Invalidate;
 
   inherited;
+end;
+
+function TCustomListBox.KeepsFontOffsets: Boolean;
+begin
+  { 설명 줄은 Font.Size - 1 — 스타일의 크기가 와도 제목과 같아지지 않게 차이를 지킨다 }
+  Result := True;
 end;
 
 procedure TCustomListBox.DoPaintD2D(ACanvas: TD2DCanvas);

@@ -2712,6 +2712,7 @@ type
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    function  KeepsFontOffsets: Boolean; override;
     procedure Paint; override;
     procedure Resize; override;
     procedure WndProc(var Message: TMessage); override;
@@ -18869,6 +18870,12 @@ begin
   FAutoEditPending := False;
 
   inherited;
+end;
+
+function TCustomGrid.KeepsFontOffsets: Boolean;
+begin
+  { 열의 보조 글자는 Font.Size + SubTextFontDelta — 스타일의 크기가 와도 본문과 같아지지 않게 차이를 지킨다 }
+  Result := True;
 end;
 
 procedure TCustomGrid.Paint;

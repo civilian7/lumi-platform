@@ -209,6 +209,7 @@ type
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
     procedure Resize; override;
+    function  KeepsFontOffsets: Boolean; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>
     ///   내용 판에 얹힌 컨트롤이 둥근 모서리 바깥을 메울 때 물어보는 '실제로 칠하는 색'.
@@ -1210,6 +1211,12 @@ begin
   { 리본과 같은 이유 — Color 를 놔둔 채 테마색을 칠하므로 알려 주어야 한다.
     페이지의 Content 컨트롤은 내용 판(FContentRect) 위에 놓인다. }
   Result := Theme('bg');
+end;
+
+function TBackstage.KeepsFontOffsets: Boolean;
+begin
+  { 제목은 Font.Size + 12 — 스타일의 크기가 와도 본문과 같아지지 않게 차이를 지킨다 }
+  Result := True;
 end;
 
 procedure TBackstage.DoPaintD2D(ACanvas: TD2DCanvas);

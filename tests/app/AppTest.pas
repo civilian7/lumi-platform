@@ -141,6 +141,34 @@ begin
   Put('elevated', Text(Application.IsElevated));
 end;
 
+{ Application.Config: values by name without a class; 'write' stores, 'read' (another run) finds them }
+procedure TestConfig(const ACommand: string);
+begin
+  var Config := Application.Config;
+  if ACommand = 'config-write' then
+  begin
+    Config.WriteString('Server.Url', 'https://x.example/한글');
+    Config.WriteInteger('Server.Port', 8443);
+    Config.WriteBool('Window.Maximized', True);
+    Config.WriteFloat('Ratio', 1.5);
+    Config.WriteString('Gone', 'x');
+    Config.Delete('Gone');
+  end;
+  Put('url', Config.ReadString('Server.Url', 'none'));
+  Put('port', IntToStr(Config.ReadInteger('Server.Port', -1)));
+  Put('maximized', Text(Config.ReadBool('Window.Maximized', False)));
+  Put('ratio', Text(Config.ReadFloat('Ratio', 0) = 1.5));
+  Put('missing', Config.ReadString('No.Such', 'default'));
+  Put('wrongtype', IntToStr(Config.ReadInteger('Server.Url', 7)));
+  Put('gone', Text(Config.Has('Gone')));
+  Put('names', string.Join('|', Config.Names('Server')));
+  Put('file', Config.FileName);
+  Put('exename', Application.ExeName);
+  Put('exepath', Application.ExePath);
+  Put('full', Application.FullPath('..\x\y.db'));
+  Put('fullabs', Application.FullPath('C:\a\b.txt'));
+end;
+
 procedure PutSettings(ASettings: TTestSettings; AStore: TSettingsStore);
 begin
   Put('server_url', ASettings.ServerUrl);
@@ -317,6 +345,8 @@ begin
     end
     else if Command = 'paths' then
       TestPaths
+    else if Command.StartsWith('config-') then
+      TestConfig(Command)
     else if Command.StartsWith('settings') then
       TestSettings(Command)
     else if Command = 'secrets' then

@@ -345,6 +345,7 @@ type
     FPaths: TAppPaths;
     FSettingsStores: TObjectList<TSettingsStore>;
     FSecrets: TSecrets;
+    FConfig: TAppConfig;
     FMaxInstances: Integer;
     FInstanceMutex: HANDLE;
     FInstanceWindow: HWND;
@@ -362,6 +363,9 @@ type
     procedure SetAppId(const AValue: string);
     function GetPaths: TAppPaths;
     function GetSecrets: TSecrets;
+    function GetConfig: TAppConfig;
+    function GetExeName: string;
+    function GetExePath: string;
     procedure SetMaxInstances(AValue: Integer);
     procedure CheckIdentityFree;
     procedure EnforceInstances;
@@ -419,6 +423,14 @@ type
       default Company.Title without spaces }
     property AppUserModelID: string read GetAppId write SetAppId;
     property Paths: TAppPaths read GetPaths;
+    { the executable: its full file name, and its folder (with the trailing backslash, ExtractFilePath's form) }
+    property ExeName: string read GetExeName;
+    property ExePath: string read GetExePath;
+    { ARelative against the executable's folder (an absolute name is kept): FullPath('data\x.db'), FullPath('..\lib') }
+    function FullPath(const ARelative: string): string;
+    { the application's own values by name, no class and no .ini: Config.ReadInteger('Window.Width', 800),
+      Config.WriteString('Server.Url', ...). Saved at once in Paths.Config\config.json (see TAppConfig). }
+    property Config: TAppConfig read GetConfig;
     { Settings are any object: its published properties, read and written
       by RTTI ([Persistent('key')], [Transient], [Secret]; see Vcl.Settings).
       LoadSettings reads the layers into ATarget (its current values are the
@@ -3022,6 +3034,7 @@ end;
 destructor TApplication.Destroy;
 begin
   FSettingsStores.Free;
+  FreeAndNil(FConfig);
   FreeAndNil(FSecrets);
   FreeAndNil(FPaths);
   FreeAndNil(FTasks);
@@ -3100,6 +3113,31 @@ begin
   if not Assigned(FPaths) then
     FPaths := TAppPaths.Create(FCompany, Title);
   Result := FPaths;
+end;
+
+function TApplication.GetExeName: string;
+begin
+  Result := ExpandFileName(ParamStr(0));
+end;
+
+function TApplication.GetExePath: string;
+begin
+  Result := ExtractFilePath(GetExeName);
+end;
+
+function TApplication.FullPath(const ARelative: string): string;
+begin
+  if (ARelative = '') or not (((Length(ARelative) > 1) and (ARelative[2] = ':')) or (ARelative[1] = '\')) then
+    Result := ExpandFileName(GetExePath + ARelative)
+  else
+    Result := ExpandFileName(ARelative);
+end;
+
+function TApplication.GetConfig: TAppConfig;
+begin
+  if not Assigned(FConfig) then
+    FConfig := TAppConfig.Create(Paths.Config + '\config.json');
+  Result := FConfig;
 end;
 
 function TApplication.GetSecrets: TSecrets;

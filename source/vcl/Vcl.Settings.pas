@@ -171,6 +171,46 @@ type
     property OnChanged: TNotifyEvent read FOnChanged write FOnChanged;
   end;
 
+  { The application's own settings without a class or an .ini: values by name, ready to read and write
+      (Application.Config; Config\config.json, the same UTF-8 JSON and atomic write as the object settings).
+        Application.Config.WriteString('Server.Url', 'https://x');
+        Port := Application.Config.ReadInteger('Server.Port', 8080);
+      A dotted name is a group in the file. Reading never fails: a missing key, or a value of another type, gives the
+      default. Every Write* saves at once unless AutoSave is off (then Save). A damaged file is not raised: LoadError
+      says why, and it is replaced by the next save. }
+  TAppConfig = class
+  private
+    FFileName: string;
+    FValues: TFlatJson;
+    FAutoSave: Boolean;
+    FLoadError: string;
+    procedure Changed;
+  public
+    constructor Create(const AFileName: string);
+    destructor Destroy; override;
+    function ReadString(const AName, ADefault: string): string;
+    function ReadInteger(const AName: string; ADefault: Integer): Integer;
+    function ReadInt64(const AName: string; ADefault: Int64): Int64;
+    function ReadBool(const AName: string; ADefault: Boolean): Boolean;
+    function ReadFloat(const AName: string; ADefault: Double): Double;
+    procedure WriteString(const AName, AValue: string);
+    procedure WriteInteger(const AName: string; AValue: Integer);
+    procedure WriteInt64(const AName: string; AValue: Int64);
+    procedure WriteBool(const AName: string; AValue: Boolean);
+    procedure WriteFloat(const AName: string; AValue: Double);
+    function Has(const AName: string): Boolean;
+    { a name, or a group (every name under 'Group.') }
+    procedure Delete(const AName: string);
+    { the names under a group ('' for all), full dotted names }
+    function Names(const AGroup: string = ''): TArray<string>;
+    { read the file again (it was changed outside) }
+    procedure Reload;
+    procedure Save;
+    property FileName: string read FFileName;
+    property AutoSave: Boolean read FAutoSave write FAutoSave;
+    property LoadError: string read FLoadError;
+  end;
+
   { A window's place, for TForm.RememberState (Data\state.json). }
   TWindowState = record
     Left, Top, Width, Height, Dpi: Integer;
@@ -992,6 +1032,153 @@ end;
 procedure TSecrets.Delete(const AKey: string);
 begin
   CredDeleteW(PWideChar(UnicodeString(FPrefix + AKey)), CRED_TYPE_GENERIC, 0);
+end;
+
+{ ---- TAppConfig ---- }
+
+constructor TAppConfig.Create(const AFileName: string);
+begin
+  inherited Create;
+  FFileName := AFileName;
+  FAutoSave := True;
+  FValues := TFlatJson.Create;
+  Reload;
+end;
+
+destructor TAppConfig.Destroy;
+begin
+  FValues.Free;
+  inherited Destroy;
+end;
+
+procedure TAppConfig.Reload;
+begin
+  FLoadError := '';
+  try
+    FValues.LoadFromFile(FFileName);
+  except
+    on E: Exception do
+    begin
+      FValues.Clear;
+      FLoadError := E.Message;
+    end;
+  end;
+end;
+
+procedure TAppConfig.Save;
+begin
+  FValues.SaveToFile(FFileName);
+end;
+
+procedure TAppConfig.Changed;
+begin
+  if FAutoSave then
+    Save;
+end;
+
+function TAppConfig.ReadString(const AName, ADefault: string): string;
+begin
+  Result := ADefault;
+  if not FValues.TryGet(AName, var Json) then
+    Exit;
+  var Value := ParseJsonValue(Json);
+  case VarType(Value) of
+    varString, varUString, varOleStr: Result := VarToStr(Value);
+    varNull, varEmpty: ;
+  else
+    Result := Json;
+  end;
+end;
+
+function TAppConfig.ReadInt64(const AName: string; ADefault: Int64): Int64;
+begin
+  Result := ADefault;
+  if FValues.TryGet(AName, var Json) and not TryStrToInt64(Json, Result) then
+    Result := ADefault;
+end;
+
+function TAppConfig.ReadInteger(const AName: string; ADefault: Integer): Integer;
+begin
+  var Value := ReadInt64(AName, ADefault);
+  Result := if (Value >= Low(Integer)) and (Value <= High(Integer)) then Integer(Value) else ADefault;
+end;
+
+function TAppConfig.ReadBool(const AName: string; ADefault: Boolean): Boolean;
+begin
+  Result := ADefault;
+  if not FValues.TryGet(AName, var Json) then
+    Exit;
+  if Json = 'true' then
+    Result := True
+  else if Json = 'false' then
+    Result := False;
+end;
+
+function TAppConfig.ReadFloat(const AName: string; ADefault: Double): Double;
+begin
+  Result := ADefault;
+  if FValues.TryGet(AName, var Json) and not TryStrToFloat(Json, Result, Invariant) then
+    Result := ADefault;
+end;
+
+procedure TAppConfig.WriteString(const AName, AValue: string);
+begin
+  FValues.Put(AName, JsonQuote(AValue));
+  Changed;
+end;
+
+procedure TAppConfig.WriteInt64(const AName: string; AValue: Int64);
+begin
+  FValues.Put(AName, IntToStr(AValue));
+  Changed;
+end;
+
+procedure TAppConfig.WriteInteger(const AName: string; AValue: Integer);
+begin
+  WriteInt64(AName, AValue);
+end;
+
+procedure TAppConfig.WriteBool(const AName: string; AValue: Boolean);
+begin
+  FValues.Put(AName, JsonBool[AValue]);
+  Changed;
+end;
+
+procedure TAppConfig.WriteFloat(const AName: string; AValue: Double);
+begin
+  FValues.Put(AName, FloatToStr(AValue, Invariant));
+  Changed;
+end;
+
+function TAppConfig.Has(const AName: string): Boolean;
+begin
+  Result := FValues.IndexOf(AName) >= 0;
+end;
+
+procedure TAppConfig.Delete(const AName: string);
+begin
+  var Prefix := AName + '.';
+  var Removed := False;
+  for var I := FValues.Count - 1 downto 0 do
+  begin
+    var Path := FValues.Path(I);
+    if SameText(Path, AName) or SameText(Copy(Path, 1, Length(Prefix)), Prefix) then
+    begin
+      FValues.Remove(Path);
+      Removed := True;
+    end;
+  end;
+  if Removed then
+    Changed;
+end;
+
+function TAppConfig.Names(const AGroup: string): TArray<string>;
+begin
+  Result := nil;
+  var Prefix := if AGroup = '' then '' else AGroup + '.';
+  for var I := 0 to FValues.Count - 1 do
+    if SameText(Copy(FValues.Path(I), 1, Length(Prefix)), Prefix) then
+      Result := Result + [FValues.Path(I)];
 end;
 
 { ---- window state ---- }

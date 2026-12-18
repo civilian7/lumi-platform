@@ -60,6 +60,27 @@ def run_all(check, exe: Path):
               and lines.get('data') == os.path.join(os.environ['LOCALAPPDATA'], 'Lumi Tests', 'AppTest'),
               'app: folders from the known folders (Company\\Title)', lines.get('config', ''))
 
+        # the application's own values and the executable's names
+        code, v, _ = run('config-write')
+        config_file = root / 'config' / 'config.json'
+        check(code == 0 and v.get('url') == 'https://x.example/한글' and v.get('port') == '8443'
+              and v.get('maximized') == 'True' and v.get('ratio') == 'True' and v.get('missing') == 'default'
+              and v.get('wrongtype') == '7' and v.get('gone') == 'False'
+              and v.get('names') == 'Server.Url|Server.Port' and v.get('file') == str(config_file),
+              'app: Config writes and reads values by name, defaults for missing or mismatched', str(v))
+        saved = json.loads(config_file.read_text(encoding='utf-8')) if config_file.exists() else {}
+        check(saved.get('Server', {}).get('Port') == 8443 and 'Gone' not in saved,
+              'app: Config is saved at once, a dotted name is a group', str(saved))
+        code, v, _ = run('config-read')
+        check(code == 0 and v.get('url') == 'https://x.example/한글' and v.get('port') == '8443',
+              'app: Config values are there in the next run', str(v))
+        exe = exe.resolve()
+        exe_dir = str(exe.parent) + os.sep
+        check(v.get('exename', '').lower() == str(exe).lower() and v.get('exepath', '').lower() == exe_dir.lower()
+              and v.get('full', '').lower() == os.path.normpath(exe_dir + '..\\x\\y.db').lower()
+              and v.get('fullabs') == 'C:\\a\\b.txt',
+              'app: ExeName, ExePath, FullPath (relative to the executable)', str(v))
+
         # command line
         code, v, _ = run('parse', 'x', '--verbose', '-n', '3', '--wait-ms=250', '--mode', 'tmThorough', '-I', 'a.txt',
                          '--include=b.txt', '--', '--literal')

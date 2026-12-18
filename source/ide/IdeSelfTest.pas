@@ -473,6 +473,28 @@ begin
   end;
 end;
 
+var
+  TabOrderShotTimer: UINT_PTR;
+  TabOrderShotTries: Integer;
+  TabOrderShotSeen: string;
+
+{ LUMI_SHOT=taborder: the tab order dialog as it stands (its own window), then closed; not found in five tries: the test stops }
+procedure TabOrderShotTick(AWindow: HWND; AMessage: UINT; AId: UINT_PTR; ATime: DWORD); stdcall;
+begin
+  KillTimer(0, TabOrderShotTimer);
+  var Found := Shell.FormDesigner.TabOrderWindow;
+  if Found = nil then
+  begin
+    Inc(TabOrderShotTries);
+    if TabOrderShotTries >= 5 then
+      ExitProcess(3);
+    TabOrderShotTimer := SetTimer(0, 0, 500, @TabOrderShotTick);
+    Exit;
+  end;
+  Found.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'taborder.bmp');
+  Found.ModalResult := mrCancel;
+end;
+
 { a routine's flowchart and the flow of its data: the statements, the Mermaid words, the definitions reaching reads }
 procedure TestFlowchart;
 begin
@@ -751,6 +773,65 @@ begin
   Check('model view: group scope', (GroupClasses.IndexOf('TShape') >= 0) and (GroupClasses.IndexOf('TNotepadWindow') >= 0) and
     (OwnClasses.IndexOf('TNotepadWindow') < 0) and (GroupUnits.IndexOf('notepad') >= 0),
     Format('%d classes, %d own, %d units', [Length(GroupClasses.Nodes), Length(OwnClasses.Nodes), Length(GroupUnits.Nodes)]));
+
+  { the tab order list: a line pressed and dragged over the others moves, the ones between move over by one }
+  var DragList := TListBox.Create(Shell);
+  DragList.Parent := Shell;
+  DragList.SetBounds(0, 0, 200, 240);
+  var DragOrder := TArray<string>.Create('A', 'B', 'C', 'D');
+  var DragFill := procedure
+    begin
+      DragList.Items.Clear;
+      for var Name in DragOrder do
+        DragList.Items.Add(Name);
+    end;
+  DragFill();
+  var DragReorder := TListReorder.Create(DragList, procedure(AFrom, ATo: Integer)
+    begin
+      var Moved := DragOrder[AFrom];
+      if ATo > AFrom then
+        for var Place := AFrom to ATo - 1 do
+          DragOrder[Place] := DragOrder[Place + 1]
+      else
+        for var Place := AFrom downto ATo + 1 do
+          DragOrder[Place] := DragOrder[Place - 1];
+      DragOrder[ATo] := Moved;
+      DragFill();
+    end);
+  { a pixel inside a line: the first one the list answers with the line }
+  var LineY := function(ALine: Integer): Integer
+    begin
+      Result := -1;
+      for var Y := 0 to DragList.Height - 1 do
+        if DragList.ItemAtY(Y) = ALine then
+          Exit(Y + 2);
+    end;
+  var Held := LineY(0);
+  var Dropped := LineY(2);
+  DragReorder.MouseDown(DragList, mbLeft, [], 10, Held);
+  DragReorder.MouseMove(DragList, [], 10, Dropped);
+  DragReorder.MouseUp(DragList, mbLeft, [], 10, Dropped);
+  Check('tab order: dragged', (Held >= 0) and (string.Join('', DragOrder) = 'BCAD'), string.Join('', DragOrder) + ' from ' + IntToStr(Held) + ' to ' + IntToStr(Dropped));
+  DragList.Free;
+  { the order the places give: rows from the top, each from the left }
+  var SortHost := TPanel.Create(Shell);
+  SortHost.Parent := Shell;
+  var SortPlaces: TArray<Vcl.Base.Controls.TControl> := [];
+  var SortSpots := [Point(100, 10), Point(10, 52), Point(10, 12), Point(100, 50)];
+  for var Spot := 0 to High(SortSpots) do
+  begin
+    var Piece := TPanel.Create(SortHost);
+    Piece.Parent := SortHost;
+    Piece.Name := 'Piece' + IntToStr(Spot);
+    Piece.SetBounds(SortSpots[Spot].X, SortSpots[Spot].Y, 60, 24);
+    SortPlaces := SortPlaces + [Piece];
+  end;
+  SortByPosition(SortPlaces);
+  var SortedNames := '';
+  for var Piece in SortPlaces do
+    SortedNames := SortedNames + Piece.Name + ' ';
+  SortHost.Free;
+  Check('tab order: by position', Trim(SortedNames) = 'Piece2 Piece0 Piece1 Piece3', SortedNames);
 end;
 
 { the editor's checks by name (LUMI_SELFTEST_ONLY=xmlDocKeys,commentTips): a change's own checks, alone }
@@ -2287,6 +2368,16 @@ begin
           (FocusName = '"' + CheckEdit + '"') and Again.Contains('"kind":"accessKey"') and
           not Again.Contains('"kind":"focusControl"') and not Again.Contains('"kind":"tabOrder"'),
           Found + ' / ' + Fixes + ' / ' + FocusName + ' / ' + Again);
+        if GetEnvironmentVariable('LUMI_SHOT') = 'taborder' then
+        begin
+          TabOrderShotTimer := SetTimer(0, 0, 700, @TabOrderShotTick);
+          Vcl.Base.Forms.Application.Unattended := False;
+          try
+            Shell.FormDesigner.TabOrderDialog;
+          finally
+            Vcl.Base.Forms.Application.Unattended := True;
+          end;
+        end;
 
         { naming rules (the project's .lumi\naming.json): Edit1 found, renamed (this form has no unit: its code below, Form1) }
         var RulesFile := TPath.Combine(Shell.FFolder, '.lumi\naming.json');

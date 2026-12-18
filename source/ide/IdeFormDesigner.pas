@@ -7,11 +7,30 @@ interface
 {$REGION 'uses'}
 uses
   System.SysUtils, System.Classes, Winapi.Windows, Vcl.Panel, Vcl.Edit, Vcl.Labels, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.FormFile, Vcl.FormFile.Design, Vcl.Designer,
-  Vcl.PageControl, Vcl.Bar, Vcl.Style, Vcl.Themes, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
+  Vcl.PageControl, Vcl.ListBox, Vcl.Bar, Vcl.Style, Vcl.Themes, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeDesignArea, IdeToolPalette, IdeQuickEdit;
 {$ENDREGION}
+
+type
+  { a list whose items are moved with the mouse: pressed on one and dragged over the others, the item follows the pointer
+    (MoveItem(From, To) puts the item at From to To; the list is the caller's to fill again) }
+  TListReorder = class(TComponent)
+  private
+    FPressed: Integer;
+  public
+    List: TListBox;
+    MoveItem: TProc<Integer, Integer>;
+    constructor Create(AList: TListBox; const AMoveItem: TProc<Integer, Integer>); reintroduce;
+    procedure MouseDown(ASender: TObject; AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+    procedure MouseMove(ASender: TObject; AShift: TShiftState; AX, AY: Integer);
+    procedure MouseUp(ASender: TObject; AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+  end;
+
+  { the controls in the order their places give: rows from the top (controls whose tops are within half a height of the row's
+    first share it), each row from the left }
+  procedure SortByPosition(var AControls: TArray<Vcl.Base.Controls.TControl>);
 
 type
   { the form being designed: a platform form with the style sheet its controls are drawn with (Vcl.Style's scope:
@@ -101,6 +120,8 @@ type
     DesignPopup: TPopupMenu;
     { where it was asked for (screen pixels): a test checks the designer's point against the press }
     DesignPopupAt: TPoint;
+    { the tab order dialog while it is open (nil else): for the self-test to look at }
+    TabOrderWindow: Vcl.WinForms.TWinForm;
     { Delphi's Quick Edit window, made when first asked for }
     QuickEdit: TQuickEditWindow;
     constructor Create(AShell: Vcl.WinForms.TWinForm);
@@ -255,9 +276,76 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils, System.StrUtils, System.UITypes, System.TypInfo, System.Async, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, System.Lang,
-  Vcl.ListBox, Vcl.Commands, Vcl.ComboBox, System.RegularExpressions, System.JsonDataObjects, IdeShell, IdeStrings,
+  Vcl.Commands, Vcl.ComboBox, System.RegularExpressions, System.JsonDataObjects, IdeShell, IdeStrings,
   IdeMenus, IdeDesignApi, IdeFormSearch, Vcl.Controls, Vcl.BarBase;
 {$ENDREGION}
+
+procedure SortByPosition(var AControls: TArray<Vcl.Base.Controls.TControl>);
+begin
+  { by top first }
+  for var Outer := 1 to High(AControls) do
+    for var Inner := Outer downto 1 do
+    begin
+      if AControls[Inner - 1].Top <= AControls[Inner].Top then
+        Break;
+      var Swap := AControls[Inner - 1];
+      AControls[Inner - 1] := AControls[Inner];
+      AControls[Inner] := Swap;
+    end;
+  { then each row (the controls beside the row's first) by left }
+  var RowStart := 0;
+  while RowStart <= High(AControls) do
+  begin
+    var Anchor := AControls[RowStart];
+    var RowEnd := RowStart;
+    while (RowEnd < High(AControls)) and (AControls[RowEnd + 1].Top < Anchor.Top + Anchor.Height / 2) do
+      Inc(RowEnd);
+    for var Outer := RowStart + 1 to RowEnd do
+      for var Inner := Outer downto RowStart + 1 do
+      begin
+        if AControls[Inner - 1].Left <= AControls[Inner].Left then
+          Break;
+        var Swap := AControls[Inner - 1];
+        AControls[Inner - 1] := AControls[Inner];
+        AControls[Inner] := Swap;
+      end;
+    RowStart := RowEnd + 1;
+  end;
+end;
+
+constructor TListReorder.Create(AList: TListBox; const AMoveItem: TProc<Integer, Integer>);
+begin
+  inherited Create(AList);
+  List := AList;
+  MoveItem := AMoveItem;
+  FPressed := -1;
+  AList.OnMouseDown := MouseDown;
+  AList.OnMouseMove := MouseMove;
+  AList.OnMouseUp := MouseUp;
+end;
+
+procedure TListReorder.MouseDown(ASender: TObject; AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  FPressed := if AButton = mbLeft then List.ItemAtY(AY) else -1;
+end;
+
+procedure TListReorder.MouseMove(ASender: TObject; AShift: TShiftState; AX, AY: Integer);
+begin
+  { no check of the button here: the list holds the mouse from the press to the release }
+  if FPressed < 0 then
+    Exit;
+  var Over := List.ItemAtY(AY);
+  if (Over >= 0) and (Over <> FPressed) then
+  begin
+    MoveItem(FPressed, Over);
+    FPressed := Over;
+  end;
+end;
+
+procedure TListReorder.MouseUp(ASender: TObject; AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  FPressed := -1;
+end;
 
 type
   { SetDesigning is protected }
@@ -720,39 +808,63 @@ begin
     Container := Design.Designer.Selected;
   var Order := Shell.TabStops(Container);
   var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdEditTabOrder)), dsMedium);
+  TabOrderWindow := Dialog;
   try
     var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
-    for var Control in Order do
-      List.Items.Add(Control.Name + ': ' + Control.ClassName);
+    { each line starts with its place in the tab order (from 1) }
+    var Fill := procedure
+      begin
+        List.Items.Clear;
+        for var Place := 0 to High(Order) do
+          List.Items.Add(Format('%d. %s: %s', [Place + 1, Order[Place].Name, Order[Place].ClassName]));
+      end;
+    Fill();
+    { a control to a new place: the ones between move over by one }
+    var MoveTo := procedure(AFrom, ATo: Integer)
+      begin
+        if (AFrom < 0) or (ATo < 0) or (AFrom > High(Order)) or (ATo > High(Order)) or (AFrom = ATo) then
+          Exit;
+        var Moved := Order[AFrom];
+        if ATo > AFrom then
+          for var Place := AFrom to ATo - 1 do
+            Order[Place] := Order[Place + 1]
+        else
+          for var Place := AFrom downto ATo + 1 do
+            Order[Place] := Order[Place - 1];
+        Order[ATo] := Moved;
+        Fill();
+        List.SelectedIndex := ATo;
+      end;
     var Move := procedure(ADelta: Integer)
       begin
-        var At := List.SelectedIndex;
-        if (At < 0) or (At + ADelta < 0) or (At + ADelta > High(Order)) then
-          Exit;
-        var Swap := Order[At];
-        Order[At] := Order[At + ADelta];
-        Order[At + ADelta] := Swap;
-        List.Items.Clear;
-        for var Control in Order do
-          List.Items.Add(Control.Name + ': ' + Control.ClassName);
-        List.SelectedIndex := At + ADelta;
+        MoveTo(List.SelectedIndex, List.SelectedIndex + ADelta);
       end;
-    var Up := TButton.Create(Dialog);
-    Up.Parent := Dialog;
-    Up.Caption := #$2191;
-    Up.OnClick := TabOrderMoveHandler(Move, -1);
-    var Down := TButton.Create(Dialog);
-    Down.Parent := Dialog;
-    Down.Caption := #$2193;
-    Down.OnClick := TabOrderMoveHandler(Move, 1);
+    { the tools on top (the footer is the dialog's buttons): up, down, and the order the places give }
+    var Tools := TToolBar.Create(Dialog);
+    Tools.Parent := Dialog;
+    Tools.Align := alTop;
+    Tools.ShowHint := True;
+    Tools.AddButton('arrow-up', procedure begin Move(-1); end).Hint := SRes(@STabOrderUp);
+    Tools.AddButton('arrow-down', procedure begin Move(1); end).Hint := SRes(@STabOrderDown);
+    Tools.AddSeparator;
+    Tools.AddButton('sort', procedure
+      begin
+        SortByPosition(Order);
+        Fill();
+        if List.Items.Count > 0 then
+          List.SelectedIndex := 0;
+      end).Hint := SRes(@STabOrderByPosition);
+    List.Align := alClient;
+    { and with the mouse: a line held and dragged over the others }
+    TListReorder.Create(List, MoveTo);
     if List.Items.Count > 0 then
       List.SelectedIndex := 0;
     Shell.DialogButtons(Dialog);
-    Shell.ArrangeDialog(Dialog, []);
     if Dialog.ShowModal = mrOk then
       ApplyTabOrder(Order);
   finally
+    TabOrderWindow := nil;
     Dialog.Free;
   end;
 end;

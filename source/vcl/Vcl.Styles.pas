@@ -184,7 +184,7 @@ const
     '  --face: light-dark(#f3f3f3, #202020); --control: light-dark(#fdfdfd, #2d2d2d);' + LineEnding +
     '  --control-hover: light-dark(#f0f6fc, #383838); --control-active: light-dark(#dcebfa, #444444);' + LineEnding +
     '  background-color: var(--face); color: var(--text);' + LineEnding +
-    '  font-family: "Segoe UI"; font-size: 13px;' + LineEnding +
+    '  font-family: "Malgun Gothic", "Segoe UI"; font-size: 13px;' + LineEnding +
     '}' + LineEnding +
     'TitleBar { height: 32px; background-color: var(--face); color: var(--text); }' + LineEnding +
     'TitleBar::caption { padding: 12px; font-size: 12px; }' + LineEnding +
@@ -1600,7 +1600,8 @@ function InitialStyle: TStyle;
 begin
   Result := Default(TStyle);
   Result.Color := StyleColorOf($000000);
-  Result.FontFamily := 'Segoe UI';
+  { Korean first: the family list is taken in order, the first installed one is drawn }
+  Result.FontFamily := 'Malgun Gothic, Segoe UI';
   Result.FontSize := 13;
   Result.FontWeight := 400;
 end;

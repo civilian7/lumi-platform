@@ -2735,6 +2735,19 @@ begin
     SCSetRootFont('', '');
     Check('css reaches SC controls: :root font', RootFontOk and (SCRootFontName = '') and (SCRootFontSize = -1), '');
     Check('css reaches SC controls: label underline', UpdateLink.FontStyleSet and (fsUnderline in UpdateLink.FontStyle), '');
+    { the parts of the complex controls carry the font and the line width }
+    TStyleManager.Instance.LoadFromText('TGrid::header { font-family: "Georgia", serif; font-size: 16px; font-weight: 700; } ' +
+      'TGrid::line { border-width: 2px; } TListBox::footer { font-size: 11px; font-style: italic; } TObjectInspector::item { font-size: 12px; }');
+    var PartHeader := TStyleManager.Instance.Resolve('TGrid', '', TControlStyleState.ssNormal, nil, 0, 'header');
+    var PartLine := TStyleManager.Instance.Resolve('TGrid', '', TControlStyleState.ssNormal, nil, 0, 'line');
+    var PartFooter := TStyleManager.Instance.Resolve('TListBox', '', TControlStyleState.ssNormal, nil, 0, 'footer');
+    var PartItem := TStyleManager.Instance.Resolve('TObjectInspector', '', TControlStyleState.ssNormal, nil, 0, 'item');
+    TStyleManager.Instance.LoadFromText(Vcl.Styles.ForeignStyleText('SC'));
+    Check('css reaches SC controls: part fonts', (PartHeader.FontName = 'Georgia') and (PartHeader.FontSize = 12) and
+      PartHeader.FontStyleSet and (fsBold in PartHeader.FontStyle) and (PartLine.BorderWidth = 2) and (PartFooter.FontSize = 8) and
+      PartFooter.FontStyleSet and (fsItalic in PartFooter.FontStyle) and (PartItem.FontSize = 9),
+      PartHeader.FontName + ' ' + IntToStr(PartHeader.FontSize) + ' line ' + FloatToStr(PartLine.BorderWidth) + ' footer ' +
+      IntToStr(PartFooter.FontSize) + ' item ' + IntToStr(PartItem.FontSize));
     { the file explorer drags its files out: the tree hands the node over, the shell's data object has the file
       (CF_HDROP, as Explorer takes it) }
     var DragOutFile := TPath.Combine(RunDir, 'drag-out.txt');

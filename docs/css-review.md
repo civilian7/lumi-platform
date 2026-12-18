@@ -36,12 +36,18 @@ selector. `:root` rules are not rules either; the font of `:root` goes by `AppRo
   `.text-sm` and the other utility classes now have their true size.
 - **Grid**: `TGrid::header` and `TGrid::item` set the part font (family, size, bold, italic) for the header and filter row, and the rows, group rows, footer and filter panel; `TGrid::line` `border-width` is the width of the cell lines.
 - **Edit**: `padding` (left/right) and `text-align` (when `Alignment` is the default) are drawn.
+- **Lists and trees**: the list box reads `::header` and `::footer` fonts, the list view `::header`, the tree view the status bar (`::header`); `TTreeList` takes the grid's.
+- **Inspector, ribbon, pivot grid**: the inspector reads `::header` (font and colors), `::item` and `::tab` fonts; the ribbon `::tab` and `::item`; the pivot grid `::header` and `::item`.
+- **Background**: the kanban, gantt, card view, org chart, pivot grid and ribbon take `background-color` when `Color` is not set; the scroll box draws a sheet `border`.
+- **`UsesStyleFont`**: a control that sets size, weight or family text by text (chart, gauge, mini chart, log viewer, virtual keyboard, month calendar, barcode, graph view, paint box) opts out of the font override: it would make all of its text the same.
 
 ## Still open
 
 - The IDE sets `--sc-radius-*: 0` and `GD2DSquareCorners`: the look is flat by decision, so `border-radius` has no effect there.
 - The button's `text-align` and underline are read but not drawn (the icon and text share one layout).
-- The tree, list, tabs, scheduler and other complex controls: whether each one reads its part fonts is not checked one by one.
+- Item colors of the inspector, the kanban cards, gantt bars, org chart nodes, card view cards are still the theme tokens (`--sc-*`) only.
+- The toast, terminal, markdown viewer and tree panel were not changed (the terminal has its own palette).
+- The ribbon, navigation view, scheduler, command view keep the font override: their secondary text (`Font.Size - 1`) takes the same size as the body when `font-size` is set.
 - The chart takes its colors from the theme tokens (`--sc-chart-*`) and its fonts from `layout.Css`; the series palette stays out of the theme on purpose (see `TChart.ThemeColors`).
 - The `TGraphicControl` takes the normal state's font only (no hover/pressed font).
 - Tests: `IdeSelfTest` checks that the properties are parsed (`css reaches SC controls: ...`); nothing compares a picture.

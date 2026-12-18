@@ -10,8 +10,8 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.WinForms, Vcl.WinControls, Vcl.PageControl, Vcl.Panel, Vcl.Buttons,
-  Vcl.ComboBox, Insight.Diagram, IdeModelView, IdeFlowView;
+  System.SysUtils, System.Classes, System.Math, Vcl.WinForms, Vcl.WinControls, Vcl.PageControl, Vcl.Panel, Vcl.Buttons,
+  Vcl.ComboBox, Vcl.Bar, Insight.Diagram, IdeModelView, IdeFlowView;
 {$ENDREGION}
 
 type
@@ -20,23 +20,11 @@ type
 
   TIdeModelViewer = class
   private
-    FScopeButtons: array[TModelScope] of TButton;
-    FModelBar, FFlowBar: TPanel;
     FFlowCombo: TComboBox;
-    FFlowDataButton: TButton;
+    FFlowVariables: TArray<string>;
+    FFlowChoice: Integer;
     FFlowFile: string;
     FFlowMode: Boolean;
-    function NewButton(ABar: TWinControl; const ACaption: string; AWidth: Integer; AClick: TNotifyEvent;
-      var ALeft: Integer): TButton;
-    procedure ScopeClick(ASender: TObject);
-    procedure ShowScopeButtons;
-    procedure ClassesClick(ASender: TObject);
-    procedure UnitsClick(ASender: TObject);
-    procedure ExpandClick(ASender: TObject);
-    procedure CollapseClick(ASender: TObject);
-    procedure FitClick(ASender: TObject);
-    procedure FlowFitClick(ASender: TObject);
-    procedure FlowDataClick(ASender: TObject);
     procedure FlowVariableChange(ASender: TObject);
     procedure Navigate(ASender: TObject; const AFileName: string; ALine: Integer);
     procedure FlowNavigate(ASender: TObject; ALine: Integer);
@@ -87,6 +75,16 @@ type
     { this unit / the whole project, for the Model tab in front (or the model tab) }
     procedure SetScope(AScope: TModelScope);
     procedure FitCurrent;
+    { the tab's classes or units; the flowchart's data lines }
+    procedure ShowClasses;
+    procedure ShowUnits;
+    procedure ToggleFlowData;
+    { the flowchart in the tab (else the diagram) }
+    property FlowShown: Boolean read FFlowMode;
+    { the variable choice of the flowchart: a box for the tool bar, made anew each time the bar is filled (the bar
+      frees it with its items) }
+    procedure AddFlowChoice(ABar: TToolBar);
+    procedure ForgetFlowChoice;
   end;
 
 implementation
@@ -128,81 +126,53 @@ begin
   Tab := nil;
   View := nil;
   Flow := nil;
-  for var Each := Low(TModelScope) to High(TModelScope) do
-    FScopeButtons[Each] := nil;
-  FModelBar := nil;
-  FFlowBar := nil;
   FFlowCombo := nil;
-  FFlowDataButton := nil;
   FFlowMode := False;
 end;
 
-function TIdeModelViewer.NewButton(ABar: TWinControl; const ACaption: string; AWidth: Integer; AClick: TNotifyEvent;
-  var ALeft: Integer): TButton;
-begin
-  Result := TButton.Create(ABar);
-  Result.Parent := ABar;
-  Result.Caption := ACaption;
-  Result.SetBounds(ALeft, 4, AWidth, 26);
-  Result.OnClick := AClick;
-  Inc(ALeft, AWidth + 4);
-end;
-
-procedure TIdeModelViewer.ScopeClick(ASender: TObject);
-begin
-  for var Each := Low(TModelScope) to High(TModelScope) do
-    if FScopeButtons[Each] = ASender then
-      SetScope(Each);
-end;
-
-procedure TIdeModelViewer.ClassesClick(ASender: TObject);
+procedure TIdeModelViewer.ShowClasses;
 begin
   Units := False;
   SetFlowMode(False);
   Refresh;
 end;
 
-procedure TIdeModelViewer.UnitsClick(ASender: TObject);
+procedure TIdeModelViewer.ShowUnits;
 begin
   Units := True;
   SetFlowMode(False);
   Refresh;
 end;
 
-procedure TIdeModelViewer.ExpandClick(ASender: TObject);
-begin
-  MemberLimit := -1;
-  Refresh;
-end;
-
-procedure TIdeModelViewer.CollapseClick(ASender: TObject);
-begin
-  MemberLimit := 0;
-  Refresh;
-end;
-
-procedure TIdeModelViewer.FitClick(ASender: TObject);
-begin
-  if Assigned(View) then
-    View.FitToWindow;
-end;
-
-procedure TIdeModelViewer.FlowFitClick(ASender: TObject);
-begin
-  if Assigned(Flow) then
-    Flow.FitToWindow;
-end;
-
-procedure TIdeModelViewer.FlowDataClick(ASender: TObject);
+procedure TIdeModelViewer.ToggleFlowData;
 begin
   if Assigned(Flow) then
     Flow.ShowData := not Flow.ShowData;
 end;
 
+procedure TIdeModelViewer.AddFlowChoice(ABar: TToolBar);
+begin
+  FFlowCombo := TComboBox.Create(ABar);
+  FFlowCombo.Items.Add(SRes(@SFlowNone));
+  for var Name in FFlowVariables do
+    FFlowCombo.Items.Add(Name);
+  FFlowCombo.ItemIndex := FFlowChoice;
+  FFlowCombo.OnChange := FlowVariableChange;
+  ABar.AddControlHost(FFlowCombo, 180);
+end;
+
+procedure TIdeModelViewer.ForgetFlowChoice;
+begin
+  FFlowCombo := nil;
+end;
+
 procedure TIdeModelViewer.FlowVariableChange(ASender: TObject);
 begin
   if Assigned(Flow) and Assigned(FFlowCombo) then
-    Flow.Variable := if FFlowCombo.ItemIndex <= 0 then '' else FFlowCombo.Items[FFlowCombo.ItemIndex];
+  begin
+    FFlowChoice := Max(FFlowCombo.ItemIndex, 0);
+    Flow.Variable := if FFlowChoice = 0 then '' else FFlowCombo.Items[FFlowChoice];
+  end;
 end;
 
 procedure TIdeModelViewer.Navigate(ASender: TObject; const AFileName: string; ALine: Integer);
@@ -233,10 +203,9 @@ begin
   FFlowMode := AFlow;
   if Tab = nil then
     Exit;
-  FModelBar.Visible := not AFlow;
-  FFlowBar.Visible := AFlow;
   View.Visible := not AFlow;
   Flow.Visible := AFlow;
+  Shell.SyncCodeTools(True);
 end;
 
 procedure TIdeModelViewer.EnsureTab;
@@ -244,36 +213,6 @@ begin
   if Tab <> nil then
     Exit;
   Tab := Shell.Tabs.AddTab(SRes(@SCmdViewModelView).Replace('&', ''));
-  FModelBar := TPanel.Create(Tab);
-  FModelBar.Parent := Tab;
-  FModelBar.Align := alTop;
-  FModelBar.Height := 34;
-  var Left := 4;
-  NewButton(FModelBar, SRes(@SDiagramClasses), 90, ClassesClick, Left);
-  NewButton(FModelBar, SRes(@SDiagramUnits), 90, UnitsClick, Left);
-  FScopeButtons[msUnit] := NewButton(FModelBar, SRes(@SDiagramThisUnit), 100, ScopeClick, Left);
-  FScopeButtons[msProject] := NewButton(FModelBar, SRes(@SDiagramProject), 80, ScopeClick, Left);
-  FScopeButtons[msGroup] := NewButton(FModelBar, SRes(@SDiagramGroup), 80, ScopeClick, Left);
-  ShowScopeButtons;
-  NewButton(FModelBar, SRes(@SDiagramExpandAll), 110, ExpandClick, Left);
-  NewButton(FModelBar, SRes(@SDiagramCollapseAll), 110, CollapseClick, Left);
-  NewButton(FModelBar, SRes(@SDiagramFit), 90, FitClick, Left);
-
-  FFlowBar := TPanel.Create(Tab);
-  FFlowBar.Parent := Tab;
-  FFlowBar.Align := alTop;
-  FFlowBar.Height := 34;
-  FFlowBar.Visible := False;
-  Left := 4;
-  NewButton(FFlowBar, SRes(@SDiagramClasses), 90, ClassesClick, Left);
-  FFlowCombo := TComboBox.Create(FFlowBar);
-  FFlowCombo.Parent := FFlowBar;
-  FFlowCombo.SetBounds(Left, 4, 180, 26);
-  FFlowCombo.OnChange := FlowVariableChange;
-  Inc(Left, 184);
-  FFlowDataButton := NewButton(FFlowBar, SRes(@SFlowShowData), 110, FlowDataClick, Left);
-  NewButton(FFlowBar, SRes(@SDiagramFit), 90, FlowFitClick, Left);
-
   View := TModelView.Create(Tab);
   View.Parent := Tab;
   View.Align := alClient;
@@ -317,17 +256,15 @@ begin
   end;
   EnsureTab;
   FFlowFile := FileName;
-  FFlowCombo.Items.Clear;
-  FFlowCombo.Items.Add(SRes(@SFlowNone));
-  for var Name in Chart.Variables do
-    FFlowCombo.Items.Add(Name);
-  FFlowCombo.ItemIndex := 0;
+  FFlowVariables := Chart.Variables;
+  FFlowChoice := 0;
   Flow.Variable := '';
   Flow.SetChart(Chart);
   SetFlowMode(True);
   Shell.Tabs.ActivePage := Tab;
   Shell.FormDesigner.PlaceDesigns;
   Shell.UpdateChrome;
+  Shell.SyncCodeTools(True);
 end;
 
 function TIdeModelViewer.UnitFileOf(APage: TPageTabSheet): string;
@@ -484,16 +421,7 @@ procedure TIdeModelViewer.SetScope(AScope: TModelScope);
 begin
   Scope := AScope;
   Units := False;
-  ShowScopeButtons;
   RefreshAll;
-end;
-
-{ the tab's scope buttons: the one in force pressed }
-procedure TIdeModelViewer.ShowScopeButtons;
-begin
-  for var Each := Low(TModelScope) to High(TModelScope) do
-    if Assigned(FScopeButtons[Each]) then
-      FScopeButtons[Each].Enabled := Each <> Scope;
 end;
 
 { the fit of the Model tab in front of the active file, else the model tab's }

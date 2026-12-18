@@ -186,6 +186,15 @@
     "view.modelView.collapseAll": {
       "description": "Collapse All"
     },
+    "view.flowchart.data": {
+      "description": "Flowchart: show or hide the data lines"
+    },
+    "view.modelView.classes": {
+      "description": "Model view: the classes"
+    },
+    "view.modelView.units": {
+      "description": "Model view: the units and what they use"
+    },
     "view.modelView.fit": {
       "description": "Fit to Window"
     },

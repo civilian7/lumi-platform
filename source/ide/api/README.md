@@ -818,6 +818,7 @@ Arguments: `name: type`, `?` when optional.
 | `view.fileExplorer` | File Explorer |  |  |
 | `view.findResults` | Find Results |  |  |
 | `view.flowchart` | Flowchart |  |  |
+| `view.flowchart.data` | Flowchart: show or hide the data lines |  |  |
 | `view.forms` | Forms |  |  |
 | `view.gitHistory` | Git History |  |  |
 | `view.macroLibrary` | Macro Library |  |  |
@@ -825,12 +826,14 @@ Arguments: `name: type`, `?` when optional.
 | `view.minimap` | Minimap |  |  |
 | `view.minimapLarge` | Large Minimap |  |  |
 | `view.modelView` | Model View |  |  |
+| `view.modelView.classes` | Model view: the classes |  |  |
 | `view.modelView.collapseAll` | Collapse All |  |  |
 | `view.modelView.expandAll` | Expand All |  |  |
 | `view.modelView.fit` | Fit to Window |  |  |
 | `view.modelView.scopeGroup` | Model view: the project group |  |  |
 | `view.modelView.scopeProject` | Model view: the active project |  |  |
 | `view.modelView.scopeUnit` | Model view: the unit in front |  |  |
+| `view.modelView.units` | Model view: the units and what they use |  |  |
 | `view.newEditWindow` | New Edit Window |  |  |
 | `view.objectInspector` | Object Inspector |  |  |
 | `view.parameterNames` | Parameter Name Hints |  |  |

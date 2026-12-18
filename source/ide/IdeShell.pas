@@ -398,8 +398,9 @@ type
     EditorStatus: TStatusBar;
     ViewTabs: TTabSet;
     SyncingViewTabs: Boolean;
-    { the bar over the editor shows the model tab's buttons }
-    CodeToolsModel: Boolean;
+    { what the bar over the editor shows: 0 the editor's buttons, 1 a file's Model tab, 2 the Model View tab, 3 its
+      flowchart }
+    CodeToolsMode: Integer;
     { the object inspector's instance list on top (Delphi): the design's form and components }
     InspectorHost: TPanel;
     Instances: TComboBox;
@@ -694,7 +695,8 @@ type
     procedure LoadPlugins;
     procedure BuildMenu;
     procedure BuildToolBar;
-    procedure FillCodeTools(AModel: Boolean);
+    procedure FillCodeTools(AMode: Integer);
+    function CodeToolsModeNow: Integer;
     procedure SyncCodeTools(AForce: Boolean = False);
     procedure ChooseFolder;
     procedure ChooseFile;
@@ -3321,6 +3323,16 @@ begin
       ModelViewer.SetScope(msGroup);
       SyncCodeTools(True);
     end, 'view', '', '', '', Self);
+  RegisterCommand('view.modelView.classes', function: string begin Result := SRes(@SDiagramClasses); end,
+    procedure(ACall: TCommandCall) begin ModelViewer.ShowClasses; end, 'view', '', '', '', Self);
+  RegisterCommand('view.modelView.units', function: string begin Result := SRes(@SDiagramUnits); end,
+    procedure(ACall: TCommandCall) begin ModelViewer.ShowUnits; end, 'view', '', '', '', Self);
+  RegisterCommand('view.flowchart.data', function: string begin Result := SRes(@SFlowShowData); end,
+    procedure(ACall: TCommandCall)
+    begin
+      ModelViewer.ToggleFlowData;
+      SyncCodeTools(True);
+    end, 'view', '', '', '', Self);
   RegisterCommand('view.modelView.fit', function: string begin Result := SRes(@SDiagramFit); end,
     procedure(ACall: TCommandCall) begin ModelViewer.FitCurrent; end, 'view', '', '', '', Self);
   RegisterCommand('ide.insight', function: string begin Result := SRes(@SInsightTitle); end,
@@ -3718,7 +3730,7 @@ begin
     end;
 end;
 
-procedure TIdeShell.FillCodeTools(AModel: Boolean);
+procedure TIdeShell.FillCodeTools(AMode: Integer);
 
   procedure AddCodeTool(const ACommand, AIcon: string; AChecked: Boolean = False);
   begin
@@ -3732,11 +3744,29 @@ procedure TIdeShell.FillCodeTools(AModel: Boolean);
   end;
 
 begin
-  CodeToolsModel := AModel;
+  CodeToolsMode := AMode;
+  { the bar frees a box it hosts with its items }
+  ModelViewer.ForgetFlowChoice;
   CodeTools.Items.Clear;
-  if AModel then
+  if AMode = 3 then
   begin
-    { a file's Model tab: its scope, its members, its fit }
+    { the flowchart: back to the diagram, the variable, its data lines, its fit }
+    AddCodeTool('view.modelView.classes', 'folder');
+    CodeTools.AddSeparator;
+    ModelViewer.AddFlowChoice(CodeTools);
+    AddCodeTool('view.flowchart.data', 'tree', ModelViewer.Flow.ShowData);
+    AddCodeTool('view.modelView.fit', 'zoom-actual');
+    Exit;
+  end;
+  if AMode in [1, 2] then
+  begin
+    { a Model tab, a file's or the Model View's: what it shows, its scope, its members, its fit }
+    if AMode = 2 then
+    begin
+      AddCodeTool('view.modelView.classes', 'folder', not ModelViewer.Units);
+      AddCodeTool('view.modelView.units', 'tree', ModelViewer.Units);
+      CodeTools.AddSeparator;
+    end;
     AddCodeTool('view.modelView.scopeUnit', 'code', ModelViewer.Scope = msUnit);
     AddCodeTool('view.modelView.scopeProject', 'folder', ModelViewer.Scope = msProject);
     AddCodeTool('view.modelView.scopeGroup', 'tree', ModelViewer.Scope = msGroup);
@@ -3762,9 +3792,19 @@ procedure TIdeShell.SyncCodeTools(AForce: Boolean);
 begin
   if not Assigned(CodeTools) or not Assigned(ModelViewer) or not Assigned(Tabs) then
     Exit;
-  var Model := ModelViewer.PageShowing(Tabs.ActivePage);
-  if AForce or (Model <> CodeToolsModel) then
-    FillCodeTools(Model);
+  var Mode := CodeToolsModeNow;
+  if AForce or (Mode <> CodeToolsMode) then
+    FillCodeTools(Mode);
+end;
+
+function TIdeShell.CodeToolsModeNow: Integer;
+begin
+  if ModelViewer.Owns(Tabs.ActivePage) then
+    Result := if ModelViewer.FlowShown then 3 else 2
+  else if ModelViewer.PageShowing(Tabs.ActivePage) then
+    Result := 1
+  else
+    Result := 0;
 end;
 
 procedure TIdeShell.BuildToolBar;
@@ -3773,7 +3813,7 @@ begin
   if Assigned(UiApi) then
     UiApi.AddToolButtons;
 
-  FillCodeTools(False);
+  FillCodeTools(0);
 
   { Show Captions: the button's command title (its hint without the shortcut) beside the icon }
   if not Options.ToolCaptions then

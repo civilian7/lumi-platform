@@ -592,15 +592,15 @@ begin
   Shell.ViewTabChange(nil, Shell.ModelTabIndex, Allow);
   var Showing := Allow and Shell.ModelViewer.PageShowing(Shell.Tabs.ActivePage);
   var Bar := Shell.ModelViewer.OverlayOf(Shell.Tabs.ActivePage);
-  var ToolsShown := Shell.CodeToolsModel;
-  if GetEnvironmentVariable('LUMI_SHOT') <> '' then
+  var ToolsShown := Shell.CodeToolsMode = 1;
+  if GetEnvironmentVariable('LUMI_SHOT') = '1' then
   begin
     Pump;
     Shell.SaveScreenshot(ParamStr(1));
   end;
   Shell.ViewTabChange(nil, Shell.CodeTabIndex, Allow);
   var Hidden := not Shell.ModelViewer.PageShowing(Shell.Tabs.ActivePage);
-  Check('model tab', Showing and Hidden and Assigned(Bar) and ToolsShown and not Shell.CodeToolsModel, Format('showing %s, hidden %s',
+  Check('model tab', Showing and Hidden and Assigned(Bar) and ToolsShown and (Shell.CodeToolsMode = 0), Format('showing %s, hidden %s',
     [BoolToStr(Showing, True), BoolToStr(Hidden, True)]));
   ReplaceEditorText(AEditor, 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Run(Count: Integer);' +
     sLineBreak + 'implementation' + sLineBreak + 'procedure Run(Count: Integer);' + sLineBreak + 'var I: Integer;' + sLineBreak +
@@ -608,6 +608,11 @@ begin
   AEditor.TextPosition := GetPosition(3, 8);
   ExecuteCommand('view.flowchart');
   var Viewer := Shell.ModelViewer;
+  if GetEnvironmentVariable('LUMI_SHOT') = 'flow' then
+  begin
+    Pump;
+    Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'flow.bmp');
+  end;
   var Drawn := Assigned(Viewer.Flow) and Assigned(Viewer.Flow.Chart) and (Viewer.Flow.Chart.Nodes.Count >= 2) and
     Viewer.Owns(Shell.Tabs.ActivePage);
   Check('flowchart view', Drawn, if Assigned(Viewer.Flow) and Assigned(Viewer.Flow.Chart) then

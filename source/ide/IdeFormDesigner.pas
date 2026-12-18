@@ -1912,7 +1912,9 @@ begin
   end;
   if Assigned(Shell.PaletteFilter) then
     Shell.PaletteFilter.Enabled := Assigned(Current);
-  var ShowCode := (Current = nil) and Assigned(Shell.ActiveEditor) and not FormTextShowing;
+  { the bar over a code editor, and over the Model View tab (its buttons) }
+  var ShowCode := (Current = nil) and not FormTextShowing and
+    (Assigned(Shell.ActiveEditor) or Shell.ModelViewer.Owns(Shell.Tabs.ActivePage));
   Shell.CodeTools.Visible := ShowCode;
   var ShowTools := Assigned(Current) or ShowCode;
   var ToolPage := if ShowTools then Shell.Tabs.ActivePage else nil;

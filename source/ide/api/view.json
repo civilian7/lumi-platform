@@ -186,6 +186,12 @@
     "view.modelView.collapseAll": {
       "description": "Collapse All"
     },
+    "view.modelView.fit": {
+      "description": "Fit to Window"
+    },
+    "view.modelView.scope": {
+      "description": "Switch between this unit and the whole project"
+    },
     "view.modelView.expandAll": {
       "description": "Expand All"
     },

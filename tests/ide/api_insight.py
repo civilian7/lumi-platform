@@ -136,6 +136,16 @@ try:
     names = json.dumps(outline['nodes'])
     checks['insight.outline'] = outline['unit'] == 'Calc' and '"TCalc"' in names and 'Twice' in names
 
+    flow = result('insight.flowchart', {'path': calc, 'line': 21, 'variable': 'A'})
+    flow_nodes = flow.get('nodes', [])
+    summed = [n for n in flow_nodes if n['text'] == 'Result := A + B']
+    print('flowchart:', flow.get('routine'), len(flow_nodes), flow.get('mermaid', '').replace('\n', ' | ')[:160])
+    checks['insight.flowchart'] = flow['found'] and 'Sum' in flow['routine'] and len(summed) == 1 and \
+        sorted(summed[0]['reads']) == ['A', 'B'] and summed[0]['writes'] == ['Result'] and \
+        all(r['definitions'] == [0] for r in summed[0]['reaching']) and flow['mermaid'].startswith('flowchart TD') and \
+        '-. A .->' in flow['mermaid'] and \
+        not result('insight.flowchart', {'path': calc, 'line': 3})['found']
+
     broken = work / 'Broken.pas'
     broken.write_text('unit Broken;\n\ninterface\n\nimplementation\n\nprocedure X;\nbegin\n  X(;\n\nend.\n',
                       encoding='utf-8')

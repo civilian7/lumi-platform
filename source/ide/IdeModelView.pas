@@ -393,10 +393,12 @@ procedure TModelView.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   if FLayoutDirty then
     Layout(ACanvas);
+  { nothing to fit (an empty model) is not asked again: it would repaint for ever }
   if FFitPending then
   begin
     FFitPending := False;
-    FitToWindow;
+    if FLogicalWidth > 0 then
+      FitToWindow;
   end;
   SetContentSize(Round(FLogicalWidth * FZoom), Round(FLogicalHeight * FZoom));
   ACanvas.FillRect(ClientRect, Theme('bg'));

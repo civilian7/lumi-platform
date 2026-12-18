@@ -74,6 +74,10 @@ type
 { the chart of the routine in lines AFirst..ALast (from 1) of ALines; Failed is set when no body is found }
 function ParseFlow(const ALines: TArray<string>; AFirst, ALast: Integer; const AName: string): TFlowChart;
 
+{ the chart of the routine whose body holds line ALine (from 1; the narrowest of nested ones); Failed is 'no routine'
+  when none does }
+function ParseFlowAt(const ALines: TArray<string>; ALine: Integer): TFlowChart;
+
 { Mermaid's words for the chart (flowchart TD); AVariable <> '' adds the data's edges for that name }
 function FlowSource(AChart: TFlowChart; const AVariable: string = ''): string;
 
@@ -1169,6 +1173,38 @@ begin
     Writer.Lines.Free;
     Writer.Free;
   end;
+end;
+
+function ParseFlowAt(const ALines: TArray<string>; ALine: Integer): TFlowChart;
+begin
+  var Outline := ParseOutline(string.Join(#10, ALines));
+  var Found := False;
+  var RoutineName := '';
+  var FirstLine := 0;
+  var LastLine := 0;
+  try
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Body := Outline.Root[Index];
+      if (Body.Kind = okRoutine) and (Body.Line <= ALine) and (ALine <= Body.EndLine) and
+        (not Found or (Body.EndLine - Body.Line < LastLine - FirstLine)) then
+      begin
+        Found := True;
+        RoutineName := Body.Name;
+        FirstLine := Body.Line;
+        LastLine := Body.EndLine;
+      end;
+    end;
+  finally
+    Outline.Free;
+  end;
+  if not Found then
+  begin
+    Result := TFlowChart.Create;
+    Result.Failed := 'no routine';
+    Exit;
+  end;
+  Result := ParseFlow(ALines, FirstLine, LastLine, RoutineName);
 end;
 
 function ParseFlow(const ALines: TArray<string>; AFirst, ALast: Integer; const AName: string): TFlowChart;

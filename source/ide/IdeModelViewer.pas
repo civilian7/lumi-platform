@@ -37,14 +37,9 @@ type
     procedure Navigate(ASender: TObject; const AFileName: string; ALine: Integer);
     procedure FlowNavigate(ASender: TObject; ALine: Integer);
     procedure OverlayNavigate(ASender: TObject; const AFileName: string; ALine: Integer);
-    procedure OverlayScopeClick(ASender: TObject);
-    procedure OverlayExpandClick(ASender: TObject);
-    procedure OverlayCollapseClick(ASender: TObject);
-    procedure OverlayFitClick(ASender: TObject);
     function OverlayPanelOf(ASender: TObject): TWinControl;
     function OverlayViewOf(APanel: TWinControl): TModelView;
     procedure RefreshOverlay(APanel: TWinControl);
-    procedure RefreshOverlays;
     procedure EnsureTab;
     procedure SetFlowMode(AFlow: Boolean);
   public
@@ -83,6 +78,12 @@ type
     procedure KeepOnTop(APage: TPageTabSheet);
     function Owns(APage: TPageTabSheet): Boolean;
     procedure Closed;
+    { every file's Model tab again, and the model tab }
+    procedure RefreshOverlays;
+    procedure RefreshAll;
+    { this unit / the whole project, for the Model tab in front (or the model tab) }
+    procedure ToggleScope;
+    procedure FitCurrent;
   end;
 
 implementation
@@ -145,11 +146,7 @@ end;
 
 procedure TIdeModelViewer.ScopeClick(ASender: TObject);
 begin
-  WholeProject := not WholeProject;
-  Units := False;
-  FScopeButton.Caption := if WholeProject then SRes(@SDiagramWholeProject) else SRes(@SDiagramThisUnit);
-  Refresh;
-  RefreshOverlays;
+  ToggleScope;
 end;
 
 procedure TIdeModelViewer.ClassesClick(ASender: TObject);
@@ -302,39 +299,12 @@ begin
   end;
   var FileName := UnitFileOf(Page);
   var Lines := Editor.Text.Replace(#13#10, #10).Split([#10]);
-  var CaretLine := Editor.TextPosition.Line + 1;
-  var Outline := ParseOutline(string.Join(#10, Lines));
-  var Found := False;
-  var RoutineName := '';
-  var FirstLine := 0;
-  var LastLine := 0;
-  try
-    { the narrowest routine body round the caret }
-    for var Index := 0 to Outline.Root.Count - 1 do
-    begin
-      var Body := Outline.Root[Index];
-      if (Body.Kind = okRoutine) and (Body.Line <= CaretLine) and (CaretLine <= Body.EndLine) and
-        (not Found or (Body.EndLine - Body.Line < LastLine - FirstLine)) then
-      begin
-        Found := True;
-        RoutineName := Body.Name;
-        FirstLine := Body.Line;
-        LastLine := Body.EndLine;
-      end;
-    end;
-  finally
-    Outline.Free;
-  end;
-  if not Found then
-  begin
-    Shell.Log(SRes(@SFlowNoRoutine));
-    Exit;
-  end;
-  var Chart := ParseFlow(Lines, FirstLine, LastLine, RoutineName);
+  var Chart := ParseFlowAt(Lines, Editor.TextPosition.Line + 1);
   if Chart.Failed <> '' then
   begin
+    var Reason := Chart.Failed;
     Chart.Free;
-    Shell.Log(SRes(@SFlowFailed));
+    Shell.Log(SRes(if Reason = 'no routine' then @SFlowNoRoutine else @SFlowFailed));
     Exit;
   end;
   EnsureTab;
@@ -459,9 +429,6 @@ begin
   var Page := TPageTabSheet(APanel.Parent);
   if (View_ = nil) or (Page = nil) then
     Exit;
-  var Scope := APanel.FindComponent('OverlayScope');
-  if Scope is TButton then
-    TButton(Scope).Caption := if WholeProject then SRes(@SDiagramWholeProject) else SRes(@SDiagramThisUnit);
   View_.SetModel(BuildModelFor(UnitFileOf(Page), WholeProject, False));
   View_.FitToWindow;
 end;
@@ -477,35 +444,35 @@ begin
   end;
 end;
 
-procedure TIdeModelViewer.OverlayScopeClick(ASender: TObject);
+procedure TIdeModelViewer.RefreshAll;
+begin
+  RefreshOverlays;
+  Refresh;
+end;
+
+procedure TIdeModelViewer.ToggleScope;
 begin
   WholeProject := not WholeProject;
   Units := False;
   if Assigned(FScopeButton) then
     FScopeButton.Caption := if WholeProject then SRes(@SDiagramWholeProject) else SRes(@SDiagramThisUnit);
-  RefreshOverlays;
-  Refresh;
+  RefreshAll;
 end;
 
-procedure TIdeModelViewer.OverlayExpandClick(ASender: TObject);
+{ the fit of the Model tab in front of the active file, else the model tab's }
+procedure TIdeModelViewer.FitCurrent;
 begin
-  MemberLimit := -1;
-  RefreshOverlays;
-  Refresh;
-end;
-
-procedure TIdeModelViewer.OverlayCollapseClick(ASender: TObject);
-begin
-  MemberLimit := 0;
-  RefreshOverlays;
-  Refresh;
-end;
-
-procedure TIdeModelViewer.OverlayFitClick(ASender: TObject);
-begin
-  var View_ := OverlayViewOf(OverlayPanelOf(ASender));
-  if Assigned(View_) then
-    View_.FitToWindow;
+  var Panel := OverlayOf(Shell.Tabs.ActivePage);
+  if Assigned(Panel) and Panel.Visible then
+  begin
+    var Drawn := OverlayViewOf(Panel);
+    if Assigned(Drawn) then
+      Drawn.FitToWindow;
+  end
+  else if FFlowMode and Assigned(Flow) then
+    Flow.FitToWindow
+  else if Assigned(View) then
+    View.FitToWindow;
 end;
 
 function TIdeModelViewer.PageShowing(APage: TPageTabSheet): Boolean;
@@ -527,16 +494,6 @@ begin
     Panel.Name := OverlayName;
     Panel.Parent := APage;
     Panel.Align := alClient;
-    var Bar := TPanel.Create(Panel);
-    Bar.Parent := Panel;
-    Bar.Align := alTop;
-    Bar.Height := 34;
-    var Left := 4;
-    var Scope := NewButton(Bar, SRes(@SDiagramThisUnit), 130, OverlayScopeClick, Left);
-    Scope.Name := 'OverlayScope';
-    NewButton(Bar, SRes(@SDiagramExpandAll), 110, OverlayExpandClick, Left);
-    NewButton(Bar, SRes(@SDiagramCollapseAll), 110, OverlayCollapseClick, Left);
-    NewButton(Bar, SRes(@SDiagramFit), 90, OverlayFitClick, Left);
     var Drawn := TModelView.Create(Panel);
     Drawn.Name := 'OverlayView';
     Drawn.Parent := Panel;

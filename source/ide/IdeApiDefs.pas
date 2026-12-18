@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..625] of TApiMethod = (
+  Methods: array[0..628] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -529,6 +529,9 @@ const
     (Id: 'insight.definition'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
       'ine":{"type":"integer","description":"from 1; none: the caret''s"},"column":{"type":"integer","descri' +
       'ption":"from 1"}}}'),
+    (Id: 'insight.flowchart'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
+      'ine":{"type":"integer","description":"from 1, inside the routine; none: the caret''s"},"variable":{"t' +
+      'ype":"string","description":"a name: its definition-to-read edges are added to the Mermaid text"}}}'),
     (Id: 'insight.hover'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
       'ine":{"type":"integer","description":"from 1; none: the caret''s"},"column":{"type":"integer","descri' +
       'ption":"from 1"}}}'),
@@ -902,6 +905,8 @@ const
     (Id: 'view.modelView'; Schema: ''),
     (Id: 'view.modelView.collapseAll'; Schema: ''),
     (Id: 'view.modelView.expandAll'; Schema: ''),
+    (Id: 'view.modelView.fit'; Schema: ''),
+    (Id: 'view.modelView.scope'; Schema: ''),
     (Id: 'view.newEditWindow'; Schema: ''),
     (Id: 'view.objectInspector'; Schema: ''),
     (Id: 'view.parameterNames'; Schema: ''),

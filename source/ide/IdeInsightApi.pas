@@ -39,7 +39,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, System.TypInfo, System.Generics.Collections, System.JsonDataObjects, Vcl.TextEditor.Utils, Insight.Outline, Insight.Interfaces,
+  System.Math, System.TypInfo, System.Generics.Collections, System.JsonDataObjects, Vcl.TextEditor.Utils, Insight.Outline, Insight.Flow, Insight.Interfaces,
   Vcl.Base.Forms, Vcl.Commands, Vcl.IdeServices, IdeShell;
 {$ENDREGION}
 
@@ -358,6 +358,48 @@ begin
         for var Index := 0 to Outline.Root.Count - 1 do
           Nodes.Add(OutlineDoc(Outline.Root[Index]));
       ACall.ResultDoc := JsonObjectOf(['unit', if Assigned(Outline) then Outline.UnitName else '', 'nodes', Nodes]);
+    end, 'editor', '', '', '', Shell);
+  RegisterCommand('insight.flowchart', function: string begin Result := 'The flowchart of the routine at a place, with the flow of its data'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Editor := Shell.ModuleApi.EditorOf(ACall.ArgText('path'));
+      var Lines := Editor.Text.Replace(#13#10, #10).Split([#10]);
+      var Chart := ParseFlowAt(Lines, PlaceArg(Editor, ACall).Line + 1);
+      try
+        if Chart.Failed <> '' then
+        begin
+          ACall.ResultDoc := JsonObjectOf(['found', False, 'reason', Chart.Failed]);
+          Exit;
+        end;
+        var Nodes := TJsonArray.Create;
+        for var Node in Chart.Nodes do
+        begin
+          var Kind := GetEnumName(TypeInfo(TFlowKind), Ord(Node.Kind));
+          var Reads := TJsonArray.Create;
+          for var Name in Node.Reads do
+            Reads.Add(Name);
+          var Writes := TJsonArray.Create;
+          for var Name in Node.Writes do
+            Writes.Add(Name);
+          var Reaching := TJsonArray.Create;
+          for var Reach in Node.Reaching do
+          begin
+            var Defs := TJsonArray.Create;
+            for var Def in Reach.Defs do
+              Defs.Add(Def);
+            Reaching.Add(JsonObjectOf(['name', Reach.Name, 'definitions', Defs]));
+          end;
+          Nodes.Add(JsonObjectOf(['id', Node.Id, 'kind', LowerCase(Copy(Kind, 3, MaxInt)), 'text', Node.Text, 'line',
+            Node.Line, 'reads', Reads, 'writes', Writes, 'reaching', Reaching]));
+        end;
+        var Variables := TJsonArray.Create;
+        for var Name in Chart.Variables do
+          Variables.Add(Name);
+        ACall.ResultDoc := JsonObjectOf(['found', True, 'routine', Chart.RoutineName, 'line', Chart.Line, 'endLine',
+          Chart.EndLine, 'variables', Variables, 'nodes', Nodes, 'mermaid', FlowSource(Chart, ACall.ArgText('variable'))]);
+      finally
+        Chart.Free;
+      end;
     end, 'editor', '', '', '', Shell);
   RegisterCommand('insight.check', function: string begin Result := 'A file''s problems, checked now'; end,
     procedure(ACall: TCommandCall)

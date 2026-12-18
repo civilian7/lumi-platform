@@ -199,6 +199,104 @@
         }
       }
     },
+    "insight.flowchart": {
+      "description": "The flowchart of the routine at a place: its statements, what each reads and writes, the definitions reaching each read, and Mermaid's words",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          },
+          "line": {
+            "type": "integer",
+            "description": "from 1, inside the routine; none: the caret's"
+          },
+          "variable": {
+            "type": "string",
+            "description": "a name: its definition-to-read edges are added to the Mermaid text"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "routine": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "reads": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "writes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "reaching": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "definitions": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "mermaid": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "insight.outline": {
       "description": "A file's outline: types, routines, their members",
       "args": {
@@ -449,6 +547,10 @@
       [
         "Outline",
         "insight.outline"
+      ],
+      [
+        "Flowchart",
+        "insight.flowchart"
       ],
       [
         "Check",

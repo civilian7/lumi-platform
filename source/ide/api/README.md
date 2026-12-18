@@ -400,6 +400,7 @@ Arguments: `name: type`, `?` when optional.
 | `insight.check` | A file's problems, checked now (syntax, inspections, the providers') | path: string? | path: string?, problems: array? |
 | `insight.complete` | Completions at a place (the caret moves there) | path: string?, line: integer?, column: integer?, limit: integer? | typed: string?, items: array? |
 | `insight.definition` | The declaration of the name at a place | path: string?, line: integer?, column: integer? | found: boolean?, file: string?, line: integer?, column: integer?, name: string?, detail: string? |
+| `insight.flowchart` | The flowchart of the routine at a place: its statements, what each reads and writes, the definitions reaching each read, and Mermaid's words | path: string?, line: integer?, variable: string? | found: boolean?, reason: string?, routine: string?, line: integer?, endLine: integer?, variables: array?, nodes: array?, mermaid: string? |
 | `insight.hover` | The hint at a place: the declaration, the providers' hints | path: string?, line: integer?, column: integer? |  |
 | `insight.implementInterfaces` | Give the class at a place what its interfaces ask for: the missing methods declared with empty bodies, the headings of those with another signature made the interface's | path: string?, line: integer?, properties: string? | changes: integer? |
 | `insight.interfaceGaps` | What the classes of a file lack of their interfaces (missing methods, methods with another signature) | path: string? | gaps: array? |
@@ -826,6 +827,8 @@ Arguments: `name: type`, `?` when optional.
 | `view.modelView` | Model View |  |  |
 | `view.modelView.collapseAll` | Collapse All |  |  |
 | `view.modelView.expandAll` | Expand All |  |  |
+| `view.modelView.fit` | Fit to Window |  |  |
+| `view.modelView.scope` | Switch between this unit and the whole project |  |  |
 | `view.newEditWindow` | New Edit Window |  |  |
 | `view.objectInspector` | Object Inspector |  |  |
 | `view.parameterNames` | Parameter Name Hints |  |  |

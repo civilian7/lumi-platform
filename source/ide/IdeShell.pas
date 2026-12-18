@@ -398,6 +398,8 @@ type
     EditorStatus: TStatusBar;
     ViewTabs: TTabSet;
     SyncingViewTabs: Boolean;
+    { the bar over the editor shows the model tab's buttons }
+    CodeToolsModel: Boolean;
     { the object inspector's instance list on top (Delphi): the design's form and components }
     InspectorHost: TPanel;
     Instances: TComboBox;
@@ -692,6 +694,8 @@ type
     procedure LoadPlugins;
     procedure BuildMenu;
     procedure BuildToolBar;
+    procedure FillCodeTools(AModel: Boolean);
+    procedure SyncCodeTools(AForce: Boolean = False);
     procedure ChooseFolder;
     procedure ChooseFile;
     { files dropped on the IDE from Explorer, opened (Delphi's): a project or group file or a folder as the project,
@@ -1453,6 +1457,7 @@ begin
   if ANewIndex = ModelTabIndex then
   begin
     AAllow := ModelViewer.ShowInPage(Tabs.ActivePage);
+    SyncCodeTools;
     Exit;
   end;
   ModelViewer.HideInPage(Tabs.ActivePage);
@@ -1469,6 +1474,7 @@ begin
     if AAllow then
       FormDesigner.ToggleFormUnit;
   end;
+  SyncCodeTools;
 end;
 
 procedure TIdeShell.Build;
@@ -1621,7 +1627,7 @@ begin
   ViewTabs.Parent := EditorBar;
   { Code / Design at the right edge, the editor's state filling the rest (its line runs the bar's width) }
   ViewTabs.Align := alRight;
-  ViewTabs.Width := 120;
+  ViewTabs.Width := 210;
   EditorStatus := TStatusBar.Create(Self);
   EditorStatus.Parent := EditorBar;
   EditorStatus.Align := alClient;
@@ -3289,14 +3295,25 @@ begin
     procedure(ACall: TCommandCall)
     begin
       ModelViewer.MemberLimit := -1;
-      ModelViewer.Refresh;
+      ModelViewer.RefreshAll;
     end, 'view', '', '', '', Self);
   RegisterCommand('view.modelView.collapseAll', function: string begin Result := SRes(@SDiagramCollapseAll); end,
     procedure(ACall: TCommandCall)
     begin
       ModelViewer.MemberLimit := 0;
-      ModelViewer.Refresh;
+      ModelViewer.RefreshAll;
     end, 'view', '', '', '', Self);
+  RegisterCommand('view.modelView.scope', function: string
+    begin
+      Result := if ModelViewer.WholeProject then SRes(@SDiagramWholeProject) else SRes(@SDiagramThisUnit);
+    end,
+    procedure(ACall: TCommandCall)
+    begin
+      ModelViewer.ToggleScope;
+      SyncCodeTools(True);
+    end, 'view', '', '', '', Self);
+  RegisterCommand('view.modelView.fit', function: string begin Result := SRes(@SDiagramFit); end,
+    procedure(ACall: TCommandCall) begin ModelViewer.FitCurrent; end, 'view', '', '', '', Self);
   RegisterCommand('ide.insight', function: string begin Result := SRes(@SInsightTitle); end,
     procedure(ACall: TCommandCall) begin ShowInsight; end, 'ide', 'Ctrl+.', '', '', Self);
   RegisterCommand('messages.list', function: string begin Result := 'Messages'; end,
@@ -3579,6 +3596,7 @@ begin
       SyncingViewTabs := False;
     end;
   end;
+  SyncCodeTools;
 end;
 
 procedure TIdeShell.ApplyLanguage;
@@ -3691,7 +3709,7 @@ begin
     end;
 end;
 
-procedure TIdeShell.BuildToolBar;
+procedure TIdeShell.FillCodeTools(AModel: Boolean);
 
   procedure AddCodeTool(const ACommand, AIcon: string);
   begin
@@ -3704,11 +3722,18 @@ procedure TIdeShell.BuildToolBar;
   end;
 
 begin
-  BuildIdeToolBar(Tools, Options.HiddenTools + ',bar:align,view.toggleFormUnit');
-  if Assigned(UiApi) then
-    UiApi.AddToolButtons;
-
+  CodeToolsModel := AModel;
   CodeTools.Items.Clear;
+  if AModel then
+  begin
+    { a file's Model tab: its scope, its members, its fit }
+    AddCodeTool('view.modelView.scope', 'folder-open');
+    CodeTools.AddSeparator;
+    AddCodeTool('view.modelView.expandAll', 'expand');
+    AddCodeTool('view.modelView.collapseAll', 'collapse');
+    AddCodeTool('view.modelView.fit', 'zoom-actual');
+    Exit;
+  end;
   AddCodeTool('edit.undo', 'undo');
   AddCodeTool('edit.redo', 'redo');
   CodeTools.AddSeparator;
@@ -3718,6 +3743,25 @@ begin
   var Hidden := ',' + LowerCase(Options.HiddenTools) + ',';
   if (Pos(',bar:view,', Hidden) = 0) and (Pos(',view.toggleformunit,', Hidden) = 0) then
     AddCodeTool('view.toggleFormUnit', 'tab-next');
+end;
+
+{ the bar over the editor: the editor's buttons, or the model tab's when a file's Model tab is in front }
+procedure TIdeShell.SyncCodeTools(AForce: Boolean);
+begin
+  if not Assigned(CodeTools) or not Assigned(ModelViewer) or not Assigned(Tabs) then
+    Exit;
+  var Model := ModelViewer.PageShowing(Tabs.ActivePage);
+  if AForce or (Model <> CodeToolsModel) then
+    FillCodeTools(Model);
+end;
+
+procedure TIdeShell.BuildToolBar;
+begin
+  BuildIdeToolBar(Tools, Options.HiddenTools + ',bar:align,view.toggleFormUnit');
+  if Assigned(UiApi) then
+    UiApi.AddToolButtons;
+
+  FillCodeTools(False);
 
   { Show Captions: the button's command title (its hint without the shortcut) beside the icon }
   if not Options.ToolCaptions then

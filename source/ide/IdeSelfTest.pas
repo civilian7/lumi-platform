@@ -592,9 +592,15 @@ begin
   Shell.ViewTabChange(nil, Shell.ModelTabIndex, Allow);
   var Showing := Allow and Shell.ModelViewer.PageShowing(Shell.Tabs.ActivePage);
   var Bar := Shell.ModelViewer.OverlayOf(Shell.Tabs.ActivePage);
+  var ToolsShown := Shell.CodeToolsModel;
+  if GetEnvironmentVariable('LUMI_SHOT') <> '' then
+  begin
+    Pump;
+    Shell.SaveScreenshot(ParamStr(1));
+  end;
   Shell.ViewTabChange(nil, Shell.CodeTabIndex, Allow);
   var Hidden := not Shell.ModelViewer.PageShowing(Shell.Tabs.ActivePage);
-  Check('model tab', Showing and Hidden and Assigned(Bar), Format('showing %s, hidden %s',
+  Check('model tab', Showing and Hidden and Assigned(Bar) and ToolsShown and not Shell.CodeToolsModel, Format('showing %s, hidden %s',
     [BoolToStr(Showing, True), BoolToStr(Hidden, True)]));
   ReplaceEditorText(AEditor, 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Run(Count: Integer);' +
     sLineBreak + 'implementation' + sLineBreak + 'procedure Run(Count: Integer);' + sLineBreak + 'var I: Integer;' + sLineBreak +

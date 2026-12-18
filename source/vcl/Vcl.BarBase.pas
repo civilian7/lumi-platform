@@ -20,6 +20,7 @@ uses
   Vcl.Color,
   Vcl.Controls,
   Vcl.CommandManager,
+  Vcl.MenuManager,
   Vcl.Direct2D,
   Vcl.ImgList,   // Images/ImageIndex 연동 — 툴바·메뉴바·상태바가 함께 얻는다
   System.Log,         // 해석되지 않는 CommandName 진단
@@ -92,6 +93,7 @@ type
     FIconName: string;
     FImageIndex: Integer;
     FMarginY: Integer;
+    FMenuId: string;
     FName: string;
     FState: TBarItemStates;
     FTag: NativeInt;
@@ -174,6 +176,15 @@ type
     /// </remarks>
     function  HasExecutableTarget: Boolean; virtual;
 
+    /// <summary>
+    ///   <see cref="MenuId"/> 가 있으면 메뉴 정보 관리자(<c>TMenuManager</c>)에 눌림을 알린다.
+    ///   파생의 클릭 처리 <b>맨 끝</b>에서 부른다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 처리기가 메뉴 정의를 다시 읽으면 이 항목이 해제될 수 있다 — 부른 뒤에는 <c>Self</c> 를 만지지 않는다.
+    /// </remarks>
+    procedure NotifyMenuClick;
+
     /// <summary>소유 바가 디자이너 안에 있는지(디자인타임 전용 예외 처리용).</summary>
     function  IsDesigning: Boolean;
 
@@ -245,6 +256,12 @@ type
     ///   액션(<c>TCommandAction</c>)과 툴바가 <b>서로 다른 명령</b>으로 풀립니다.
     /// </remarks>
     property CommandName: string read FCommandName write SetCommandName;
+
+    /// <summary>
+    ///   메뉴 정보 식별자. 비어 있지 않으면 이 항목이 눌릴 때 <c>TMenuManager.Instance.Click(MenuId, 이 항목)</c> 이
+    ///   불려 <b>메뉴 정보</b>가 처리기로 넘어간다. 메뉴 JSON 의 <c>id</c> 와 같은 값이다.
+    /// </summary>
+    property MenuId: string read FMenuId write FMenuId;
 
     /// <summary>
     ///   아이템 활성화 여부. False이면 CommandName과 무관하게 비활성.
@@ -929,7 +946,16 @@ begin
   { 베이스에는 클릭 핸들러가 없다 — 명령이 해석되는지만 본다.
     (인자 없는 함수는 Assigned 에 직접 넣을 수 없다 — 함수 포인터로 해석된다) }
   var LCmd := ResolveCommand;
-  Result := Assigned(LCmd);
+  Result := Assigned(LCmd) or (FMenuId <> '');
+end;
+
+procedure TBarItem.NotifyMenuClick;
+begin
+  if FMenuId <> '' then
+  begin
+    var LId := FMenuId;
+    TMenuManager.Instance.Click(LId, Self);
+  end;
 end;
 
 function TBarItem.GetDisplayEnabled: Boolean;

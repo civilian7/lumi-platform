@@ -27,6 +27,7 @@ uses
   Vcl.ButtonRender,
   Vcl.ButtonTypes,
   Vcl.CommandManager,
+  Vcl.MenuManager,
   Vcl.Direct2D,
   Vcl.ControlEvents,
   Vcl.ListBox,
@@ -150,6 +151,7 @@ type
     FTag: Integer;
     FIconName: string;
     FIsSeparator: Boolean;
+    FMenuId: string;
 
     FOnClick: TNotifyEvent;
     FOnSelect: TProc;
@@ -225,6 +227,8 @@ type
     ///   코드로 람다를 걸 때는 <c>SCEvent</c> 를 쓰되 주인은 툴바로 준다(항목은 컴포넌트가 아니다).
     /// </remarks>
     property OnClick: TNotifyEvent read FOnClick write FOnClick;
+    /// <summary>메뉴 정보 식별자. 비어 있지 않으면 선택될 때 <c>TMenuManager.Instance.Click</c> 으로 메뉴 정보가 넘어간다.</summary>
+    property MenuId: string read FMenuId write FMenuId;
   end;
 
   /// <summary>
@@ -1025,6 +1029,7 @@ type
     FIconName: string;
     FItems: TMenuItems;
     FLangKey: string;
+    FMenuId: string;
     FName: string;
     FShortcut: string;
     FTag: NativeInt;
@@ -1329,6 +1334,11 @@ type
     ///   사라집니다. 이 이름으로 판별하십시오.
     /// </remarks>
     property Name: string read FName write FName;
+    /// <summary>
+    ///   메뉴 정보 식별자. 비어 있지 않으면 이 항목이 눌릴 때 <c>TMenuManager.Instance.Click(MenuId, 이 항목)</c> 으로
+    ///   <b>메뉴 정보</b>가 처리기로 넘어간다. 메뉴 JSON 의 <c>id</c> 와 같은 값이다.
+    /// </summary>
+    property MenuId: string read FMenuId write FMenuId;
     /// <summary>
     ///   호출측이 자유롭게 쓰는 사용자 데이터. 컴포넌트는 해석하지 않습니다.
     /// </summary>
@@ -2889,6 +2899,13 @@ begin
   begin
     FOnSelect();
   end;
+
+  { 맨 끝 — 메뉴 정의를 다시 읽는 처리기가 이 항목을 해제할 수 있다. }
+  if FMenuId <> '' then
+  begin
+    var LId := FMenuId;
+    TMenuManager.Instance.Click(LId, Self);
+  end;
 end;
 
 {$ENDREGION}
@@ -3249,6 +3266,12 @@ begin
     Exit(True);
   end;
 
+  { 메뉴 정보 관리자가 받는다 — 눌림을 알릴 곳이 있으면 죽은 항목이 아니다. }
+  if MenuId <> '' then
+  begin
+    Exit(True);
+  end;
+
   if CommandName <> '' then
   begin
     var LCmd := ResolveCommand;
@@ -3290,6 +3313,9 @@ begin
   begin
     FOnExecute();
   end;
+
+  { 맨 끝 — 메뉴 정의를 다시 읽는 처리기가 이 항목을 해제할 수 있다. }
+  NotifyMenuClick;
 end;
 
 function TToolItem.DropdownOrigin: TPoint;
@@ -3873,6 +3899,13 @@ begin
   if Assigned(LProc) then
   begin
     LProc(ASender);
+  end;
+
+  { 맨 끝 — 메뉴 정의를 다시 읽는 처리기가 이 항목을 해제할 수 있다. }
+  if FMenuId <> '' then
+  begin
+    var LId := FMenuId;
+    TMenuManager.Instance.Click(LId, Self);
   end;
 end;
 
@@ -4483,7 +4516,7 @@ begin
     회색으로 죽는다(TToolItem.HasExecutableTarget 은 처음부터 세고 있었다). }
   { OnPopup 은 펼치는 순간 자식을 만든다 — 지금 자식이 없다고 죽은 항목이 아니다. }
   Result := Assigned(LCmd) or Assigned(FAction) or Assigned(FOnClick) or Assigned(FClickProc) or
-    (FItems.Count > 0) or Assigned(FOnPopup);
+    (FItems.Count > 0) or Assigned(FOnPopup) or (FMenuId <> '');
 end;
 
 function TMenuItem.GetHint: string;

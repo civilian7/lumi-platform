@@ -196,6 +196,15 @@ run = subprocess.run([str(ROOT / 'tests' / 'framelesssize' / 'out' / 'FramelessS
 lines = frameless_report.read_text(encoding='utf-8').splitlines() if frameless_report.exists() else []
 check(len(lines) == 3 and all(line.startswith('ok') for line in lines), 'frameless size: caption bar added to the file size',
       '; '.join(line for line in lines if not line.startswith('ok')) or str(run.returncode))
+# 2e'''''-. the menu manager: JSON in, menu bar / tool bar / side menu filled, the menu info handed on when clicked
+code, result = lumi('build', ROOT / 'tests' / 'menumanager')
+check(code == 0 and result.get('ok'), 'menu manager: test builds', str(result.get('diagnostics', ''))[:300])
+menu_report = ROOT / 'tests' / 'menumanager' / 'out' / 'report.txt'
+run = subprocess.run([str(ROOT / 'tests' / 'menumanager' / 'out' / 'MenuManagerApp.exe'), str(menu_report)],
+                     capture_output=True, timeout=60, creationflags=FLAGS)
+lines = menu_report.read_text(encoding='utf-8').splitlines() if menu_report.exists() else []
+check(len(lines) == 28 and all(line.startswith('ok') for line in lines), 'menu manager: JSON, bars, click info',
+      '; '.join(line for line in lines if not line.startswith('ok')) or str(run.returncode))
 # 2e'''''. completion in form files: the language server reads out\formschema.json (written by the form check)
 check((ROOT / 'tests' / 'formfile' / 'out' / 'formschema.json').exists(), 'form schema: written by the form check', '')
 completion_server = subprocess.Popen([str(LSP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, creationflags=FLAGS)

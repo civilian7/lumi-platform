@@ -22,6 +22,7 @@ uses
   Vcl.Animate,
   Vcl.AnimEngine,   // TAnimHandle — 스크롤 전환 트랙을 붙잡아 둔다
   Vcl.Bar,
+  Vcl.MenuManager,
   Vcl.Canvas,
   Vcl.Direct2D,
   Vcl.ImgList,
@@ -134,6 +135,7 @@ type
     FImageIndex: Integer;
     FKey: string;
     FKind: TNavItemKind;
+    FMenuId: string;
     FSubItems: TNavItems;
     FTag: Integer;
     FUserData: TJsonObject;
@@ -193,6 +195,11 @@ type
     property Key: string read FKey write SetKey;
     /// <summary>항목 종류(일반 항목/섹션 헤더/구분선).</summary>
     property Kind: TNavItemKind read FKind write SetKind default nikItem;
+    /// <summary>
+    ///   메뉴 정보 식별자. 비어 있지 않으면 이 항목이 눌릴 때 <c>TMenuManager.Instance.Click(MenuId, 이 항목)</c> 으로
+    ///   <b>메뉴 정보</b>가 처리기로 넘어간다. 메뉴 JSON 의 <c>id</c> 와 같은 값이다(<see cref="Key"/> 는 선택 식별자로 따로 쓴다).
+    /// </summary>
+    property MenuId: string read FMenuId write FMenuId;
     /// <summary>서브 항목 목록(inline/flyout 1단). 컨트롤이 소유·해제한다.</summary>
     property SubItems: TNavItems read FSubItems write SetSubItems;
     /// <summary>사용자 정수 데이터(VCL 관례). 컨트롤은 이 값을 해석하지 않으며 호출측이 자유롭게 사용한다.</summary>
@@ -2848,6 +2855,7 @@ begin
       LItem.Caption := LObj.S['caption'];
       LItem.IconName := LObj.S['icon'];
       LItem.Badge := LObj.S['badge'];
+      LItem.MenuId := LObj.S['menuId'];
       LItem.Tag := LObj.I['tag'];
 
       if LObj.Contains('enabled') then
@@ -4037,6 +4045,13 @@ begin
   if Assigned(FOnItemClick) then
   begin
     FOnItemClick(Self, AItem);
+  end;
+
+  { 맨 끝 — 메뉴 정의를 다시 읽는 처리기가 이 항목을 해제할 수 있다. }
+  if AItem.MenuId <> '' then
+  begin
+    var LId := AItem.MenuId;
+    TMenuManager.Instance.Click(LId, AItem);
   end;
 end;
 

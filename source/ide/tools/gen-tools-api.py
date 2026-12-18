@@ -74,6 +74,13 @@ def pascal_text(text):
     return ' +\n      '.join("'" + piece.replace("'", "''") + "'" for piece in pieces)
 
 
+def write_if_changed(path, data):
+    # a file that comes out the same is left alone: its time would say "changed" to the build and the commit hook
+    if path.exists() and path.read_bytes() == data:
+        return
+    path.write_bytes(data)
+
+
 def write_pascal(services):
     methods = sorted((method_id, method) for service in services for method_id, method in service['methods'].items())
     events = sorted(name for service in services for name in service['events'])
@@ -112,7 +119,7 @@ def write_pascal(services):
             '  SetLength(Result, Length(Events));',
             '  for var Index := 0 to High(Events) do', '    Result[Index] := Events[Index];', 'end;', '',
             'initialization', '  CommandSchemaFor := ApiArgsSchema;', '', 'end.', '']
-    (HERE / 'IdeApiDefs.pas').write_bytes(b'\xef\xbb\xbf' + '\r\n'.join(out).encode('utf-8'))
+    write_if_changed(HERE / 'IdeApiDefs.pas', b'\xef\xbb\xbf' + '\r\n'.join(out).encode('utf-8'))
     return methods
 
 
@@ -146,7 +153,7 @@ def write_readme(services):
             for name, event in sorted(service['events'].items()):
                 out.append('| `%s` | %s |' % (name, ', '.join(event.get('data', []))))
             out.append('')
-    (API / 'README.md').write_text('\n'.join(out), encoding='utf-8')
+    write_if_changed(API / 'README.md', '\n'.join(out).encode('utf-8'))
 
 
 PASCAL_TYPES = {'string': 'WideString', 'integer': 'Integer', 'boolean': 'WordBool'}
@@ -433,7 +440,7 @@ def write_tools_api(services):
             'function JsonQuote(const AText: UnicodeString): UnicodeString;',
             'function JsonField(const AJson, AName: UnicodeString): UnicodeString;', '',
             'implementation', ''] + JSON_HELPERS + ['end.', '']
-    TOOLS_API.write_bytes(b'\xef\xbb\xbf' + '\r\n'.join(out).encode('utf-8'))
+    write_if_changed(TOOLS_API, b'\xef\xbb\xbf' + '\r\n'.join(out).encode('utf-8'))
 
 
 def write_services_impl(services):
@@ -515,7 +522,7 @@ def write_services_impl(services):
             'function NewIdeServices: IIdeServices;', 'begin', '  var Root := TIdeServicesRoot.Create;']
     out += ['  Root.F%s := T%s.Create;' % (block['property'], block['name'][1:]) for block, _ in blocks]
     out += ['  Result := Root;', 'end;', '', 'end.', '']
-    SERVICES_IMPL.write_bytes(b'\xef\xbb\xbf' + '\r\n'.join(out).encode('utf-8'))
+    write_if_changed(SERVICES_IMPL, b'\xef\xbb\xbf' + '\r\n'.join(out).encode('utf-8'))
 
 
 def check(services):

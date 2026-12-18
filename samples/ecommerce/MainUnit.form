@@ -1,4 +1,4 @@
-format 1
+﻿format 1
 
 form MainForm: TMainForm {
   Width = 1100
@@ -8,6 +8,12 @@ form MainForm: TMainForm {
     Align = alClient
     ActivePage = CustomerPage
     ActiveTabIndex = 0
+    TabOptions = {
+      BarHeight = 24
+      Style = tsFlat
+    }
+    TabBarHeight = 24
+    TabStyle = tsFlat
     CustomerPage: TPageTabSheet {
       Visible = true
       Align = alClient
@@ -129,5 +135,13 @@ form MainForm: TMainForm {
         DataSource = ShopModule.MonthlySalesSource
       }
     }
+  }
+  MenuBar1: TMenuBar {
+    Align = alTop
+    Items = [
+      {
+        Caption = "새 메뉴 항목"
+      }
+    ]
   }
 }

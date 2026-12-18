@@ -1,30 +1,39 @@
-format 1
+﻿format 1
 
 form Gallery: TGalleryForm {
+  Width = 724
+  Height = 452
   Caption = "Chart Gallery"
-  Width = 1280
-  Height = 800
   OnCreate = FormCreate
   OnDestroy = FormDestroy
-
   // the status bar first: aligned before the tree, it runs under the whole form
   Status: TStatusBar {
-    Align = alBottom
     Panels = [
-      { Name = "sample" AutoWidth = true }
-      { Name = "traces" Width = 110 }
-      { Name = "file" AutoSizeToText = true }
-      { Name = "count" Width = 110 }
+      {
+        Name = "sample"
+        AutoWidth = true
+      }
+      {
+        Name = "traces"
+        Width = 110
+      }
+      {
+        Name = "file"
+        AutoSizeToText = true
+      }
+      {
+        Name = "count"
+        Width = 110
+      }
     ]
   }
   SampleTree: TTreeView {
+    Width = 232
     Align = alLeft
-    Width = 300
     OnNodeSelected = SampleTreeNodeSelected
   }
   Splitter: TSplitter {
     Align = alLeft
-    Left = 301
   }
   Chart: TChart {
     Align = alClient

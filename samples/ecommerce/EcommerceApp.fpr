@@ -10,7 +10,9 @@ program EcommerceApp;
 uses
   Vcl.Forms,
   MainUnit,
-  ShopData;
+  ShopData,
+  Unit1,
+  Unit2;
 {$ENDREGION}
 
 begin

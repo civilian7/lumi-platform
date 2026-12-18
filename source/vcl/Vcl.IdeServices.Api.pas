@@ -129,6 +129,7 @@ type
     function References(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
     function ParameterHint(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
     function Outline(const APath: WideString): WideString; safecall;
+    function Flowchart(const APath: WideString; ALine: Integer; const AVariable: WideString): WideString; safecall;
     function Check(const APath: WideString): WideString; safecall;
   end;
 
@@ -1548,6 +1549,25 @@ begin
     if APath <> '' then
       Args.S['path'] := string(APath);
     Answer := ExecuteCommand('insight.outline', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TCodeInsightServices.Flowchart(const APath: WideString; ALine: Integer;
+  const AVariable: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AVariable <> '' then
+      Args.S['variable'] := string(AVariable);
+    Answer := ExecuteCommand('insight.flowchart', Args.ToJSON(True));
   finally
     Args.Free;
   end;

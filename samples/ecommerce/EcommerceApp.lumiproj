@@ -1,4 +1,6 @@
-{
-  "main": "EcommerceApp.fpr",
-  "paths": ["."]
+﻿{
+	"main": "EcommerceApp.fpr",
+	"paths": [
+		"."
+	]
 }

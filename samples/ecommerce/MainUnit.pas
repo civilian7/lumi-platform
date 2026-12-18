@@ -8,17 +8,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
-  Vcl.Forms,
-  Vcl.Controls,
-  Vcl.Base.ExtCtrls,
-  Vcl.PageControl,
-  Vcl.Panel,
-  Vcl.Splitter,
-  Vcl.Labels,
-  Vcl.Edit,
-  Vcl.ComboBox,
-  Vcl.DBGrids,
-  Vcl.Chart;
+  Vcl.*;
 {$ENDREGION}
 
 type
@@ -50,6 +40,7 @@ type
     SalesChart: TChart;
     SalesSplitter: TSplitter;
     SalesGrid: TDbGrid;
+    MenuBar1: TMenuBar;
     procedure CustomerSearchChange(ASender: TObject);
     procedure OrderStatusChange(ASender: TObject);
     procedure ProductSearchChange(ASender: TObject);

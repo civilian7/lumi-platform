@@ -290,6 +290,8 @@ type
     function ParameterHint(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
     { insight.outline: A file's outline: types, routines, their members }
     function Outline(const APath: WideString): WideString; safecall;
+    { insight.flowchart: The flowchart of the routine at a place: its statements, what each reads and writes, the definitions reaching each read, and Mermaid's words }
+    function Flowchart(const APath: WideString; ALine: Integer; const AVariable: WideString): WideString; safecall;
     { insight.check: A file's problems, checked now (syntax, inspections, the providers') }
     function Check(const APath: WideString): WideString; safecall;
   end;

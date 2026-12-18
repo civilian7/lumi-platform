@@ -94,21 +94,13 @@ function TShopModule.SalesFigure: string;
 begin
   var Months := '';
   var Amounts := '';
-  MonthlySales.DisableControls;
-  try
-    MonthlySales.First;
-    while not MonthlySales.Eof do
+  MonthlySales.ForEach(procedure
     begin
       var Separator := if Months = '' then '' else ',';
       Months := Months + Separator + '"' + MonthlySales.FieldByName('month').AsString + '"';
       { millions of won: the axis stays readable }
       Amounts := Amounts + Separator + IntToStr(MonthlySales.FieldByName('revenue').AsLargeInt div 1000000);
-      MonthlySales.Next;
-    end;
-    MonthlySales.First;
-  finally
-    MonthlySales.EnableControls;
-  end;
+    end);
   Result := '{"title":{"text":"월별 매출 (백만 원)"},"tooltip":{"trigger":"axis"},' +
     '"xAxis":{"type":"category","data":[' + Months + ']},"yAxis":{"type":"value"},' +
     '"series":[{"name":"매출","type":"bar","data":[' + Amounts + ']}]}';

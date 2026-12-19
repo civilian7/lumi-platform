@@ -1,6 +1,6 @@
 """Start a lumiStudio (its bin), read its UI Automation tree from outside (tools\\uia\\uia.ps1) and check that the
   controls describe themselves: few elements stay Custom, the menu bar, tool bar, status bar, trees, edits and tabs
-  have their control types. Exit code 0 when they do.
+  have their control types and the trees and tabs their items (names). Exit code 0 when they do.
   python uia_tree.py <bin folder> [out.json]"""
 import ctypes, json, os, subprocess, sys, time
 from collections import Counter
@@ -57,6 +57,9 @@ try:
     for cls, want in [('TMenuBar', 'MenuBar'), ('TToolBar', 'ToolBar'), ('TStatusBar', 'StatusBar'), ('TTreeView', 'Tree'),
                       ('TEdit', 'Edit'), ('TComboBox', 'ComboBox'), ('TPageControl', 'Tab')]:
         check(want in classes.get(cls, set()), f'{cls} is a {want} ({sorted(classes.get(cls, []))})')
+    for inner in ('TreeItem', 'TabItem'):
+        named = [e for e in elements if e.get('type') == inner and e.get('name')]
+        check(len(named) > 0, f'{inner}: {len(named)} inner elements with a name')
     code = 1 if failures else 0
 finally:
     proc.kill()

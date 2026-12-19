@@ -495,6 +495,8 @@ type
     procedure Invalidate; override;
     /// <summary>대상 컨트롤이 아직 유효한지(Invalidate 전) 반환한다. 스레드 무관(원자적 포인터 nil 검사).</summary>
     function  IsControlValid: Boolean;
+    /// <summary>요소들의 부모: 컨트롤의 UIA 요소(Vcl.Automation 의 트리)이고, 없으면 이 루트 자신.</summary>
+    function  ParentFragment: IRawElementProviderFragment;
     /// <summary>대상 컨트롤의 내부 요소(셀) 스냅샷을 메인 스레드에서 조회해 값복사로 반환한다.</summary>
     function  SnapshotElements: TUIAElements;
     /// <summary>캐시해 둔 요소 스냅숏을 버리게 한다 — 접근성 동작이 컨트롤을 바꾼 직후에 부른다.</summary>
@@ -2305,6 +2307,20 @@ begin
   Result := S_OK;
 end;
 
+function TUIAProvider.ParentFragment: IRawElementProviderFragment;
+begin
+  Result := nil;
+  if FControl <> nil then
+  begin
+    // Vcl.Automation speaks the Win32 binding's interfaces, this unit Vcl.UIAutomation's - the same COM interfaces
+    var Element: TAutomationFragment := AutomationFragment(FControl);
+    if Assigned(Element) then
+      Supports(Element, IRawElementProviderFragment, Result);
+  end;
+  if Result = nil then
+    Result := Self as IRawElementProviderFragment;
+end;
+
 function TUIAProvider.IsControlValid: Boolean;
 begin
   // 포인터 nil 검사만 수행 — Invalidate 의 단일 대입과 원자적이라 스레드 무관하게 안전.
@@ -3953,8 +3969,8 @@ begin
       begin
         if FElement.ParentId < 0 then
         begin
-          // 루트 노드(부모 없음) → FragmentRoot 가 부모.
-          pRetVal := FRoot as IRawElementProviderFragment;
+          // 루트 노드(부모 없음) → 컨트롤의 UIA 요소(없으면 FragmentRoot)가 부모.
+          pRetVal := FRoot.ParentFragment;
         end
         else
         begin
@@ -3972,7 +3988,7 @@ begin
           // 부모 요소가 스냅샷에 없으면(방어) 루트로 폴백.
           if LParent = nil then
           begin
-            LParent := FRoot as IRawElementProviderFragment;
+            LParent := FRoot.ParentFragment;
           end;
 
           pRetVal := LParent;
@@ -4543,6 +4559,11 @@ type
     function CanToggle(AControl: TControl): Boolean; override;
     function ToggleState(AControl: TControl): Integer; override;
     procedure Toggle(AControl: TControl); override;
+    function WantsHosted(AControl: TControl): Boolean; override;
+    function CreateHosted(AControl: TControl): IInterface; override;
+    procedure ReleaseHosted(const AHosted: IInterface); override;
+    function HostedPattern(const AHosted: IInterface; APatternId: Integer; out APattern: IUnknown): Boolean; override;
+    function HostedChild(const AHosted: IInterface; AFirst: Boolean): TAutomationFragment; override;
   end;
 
 function TAccessibleBridge.Accessible(AControl: TControl; out AAccessible: IAccessibleControl): Boolean;
@@ -4647,6 +4668,45 @@ var
 begin
   if Accessible(AControl, Found) then
     Found.UIAToggle;
+end;
+// What TUIAProvider serves for a control: the inner elements and the patterns of a container. A control that
+//   advertises none of these needs no provider.
+function TAccessibleBridge.WantsHosted(AControl: TControl): Boolean;
+var
+  Found: IAccessibleControl;
+begin
+  Result := Accessible(AControl, Found) and
+    (Found.UIAPatterns * [upSelection, upSelectionItem, upGrid, upExpandCollapse, upRangeValue, upScroll] <> []);
+end;
+
+function TAccessibleBridge.CreateHosted(AControl: TControl): IInterface;
+begin
+  Result := TUIAProvider.Create(AControl) as IRawElementProviderSimple;
+end;
+
+procedure TAccessibleBridge.ReleaseHosted(const AHosted: IInterface);
+begin
+  if AHosted <> nil then
+    TUIAProvider((AHosted as IRawElementProviderSimple) as TObject).Invalidate;
+end;
+
+function TAccessibleBridge.HostedPattern(const AHosted: IInterface; APatternId: Integer;
+  out APattern: IUnknown): Boolean;
+begin
+  APattern := nil;
+  Result := ((AHosted as IRawElementProviderSimple).GetPatternProvider(APatternId, APattern) = S_OK) and
+    (APattern <> nil);
+end;
+
+function TAccessibleBridge.HostedChild(const AHosted: IInterface; AFirst: Boolean): TAutomationFragment;
+begin
+  Result := nil;
+  var Direction := NavigateDirection_LastChild;
+  if AFirst then
+    Direction := NavigateDirection_FirstChild;
+  var Child: IRawElementProviderFragment := nil;
+  if ((AHosted as IRawElementProviderFragment).Navigate(Direction, Child) = S_OK) and Assigned(Child) then
+    Supports(Child, TAutomationFragment, Result);
 end;
 {$ENDREGION}
 

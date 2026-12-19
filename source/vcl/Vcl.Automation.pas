@@ -21,9 +21,13 @@ unit Vcl.Automation;
 interface
 
 uses
-  Vcl.Base.Controls;
+  Win32.UI.Accessibility, Vcl.Base.Controls;
 
 type
+  { the fragment interface of the Win32 binding, under a name the unit above (which has its own copy of the COM
+    interfaces, Vcl.UIAutomation) can use }
+  TAutomationFragment = IRawElementProviderFragment;
+
   { What a control that has no Automation* methods says about itself - the layer above (Vcl.UIAProvider: the
     IAccessibleControl of the controls) installs one; Vcl.Automation sits below the window layer and cannot know it.
     A control it does not know: Applies is False and the control's own Automation* answers. }
@@ -43,6 +47,15 @@ type
     { 0 off, 1 on, 2 indeterminate }
     function ToggleState(AControl: TControl): Integer; virtual; abstract;
     procedure Toggle(AControl: TControl); virtual; abstract;
+    { A control with inner elements (tree nodes, list items, cells) or the patterns of a container (selection,
+      expand and collapse, scroll, range, grid): the provider that serves them, made on first use. It is the
+      layer above's own object; the element hands over the patterns and the first and last child. }
+    function WantsHosted(AControl: TControl): Boolean; virtual; abstract;
+    function CreateHosted(AControl: TControl): IInterface; virtual; abstract;
+    procedure ReleaseHosted(const AHosted: IInterface); virtual; abstract;
+    function HostedPattern(const AHosted: IInterface; APatternId: Integer; out APattern: IUnknown): Boolean;
+      virtual; abstract;
+    function HostedChild(const AHosted: IInterface; AFirst: Boolean): IRawElementProviderFragment; virtual; abstract;
   end;
 
 var
@@ -54,11 +67,15 @@ var
 { Before the UI thread leaves its COM apartment: UIA drops every element. }
 procedure AutomationShutdown;
 
+{ The element of a control as a fragment (what the inner elements of a hosted control name as their parent);
+  nil for no control. Takes UILock itself. }
+function AutomationFragment(AControl: TControl): IRawElementProviderFragment;
+
 implementation
 
 uses
   SysUtils, Classes, Types, Win32.Foundation, Win32.System.Com, Win32.System.Ole, Win32.System.Variant,
-  Win32.Graphics.Gdi, Win32.UI.WindowsAndMessaging, Win32.UI.Accessibility, Vcl.Base.Forms;
+  Win32.Graphics.Gdi, Win32.UI.WindowsAndMessaging, Vcl.Base.Forms;
 
 const
   UIA_E_ELEMENTNOTENABLED = HRESULT($80040200);
@@ -78,6 +95,7 @@ type
   protected
     FControl: TControl;   // nil once the control is gone; read and cleared under UILock
     FId: Integer;
+    FHosted: IInterface;  // the bridge's provider of the inner elements and container patterns (made on first use)
     function Alive(out AControl: TControl): Boolean;
   public
     constructor Create(AControl: TControl);
@@ -190,6 +208,16 @@ begin
     Result := ElementOf(AControl) as IRawElementProviderFragment
   else
     Result := nil;
+end;
+
+function AutomationFragment(AControl: TControl): IRawElementProviderFragment;
+begin
+  UILock;
+  try
+    Result := Fragment(AControl);
+  finally
+    UIUnlock;
+  end;
 end;
 
 function ControlTypeOf(AKind: TAutomationKind): Integer;
@@ -306,7 +334,9 @@ function TElement.GetPatternProvider(patternId: UIA_PATTERN_ID; out pRetVal: IUn
 var
   C: TControl;
   V: string;
+  Hosted: IInterface;
 begin
+  Hosted := nil;
   Pointer(pRetVal) := nil;
   UILock;
   try
@@ -317,10 +347,19 @@ begin
     else if (patternId = UIA_ValuePatternId) and ElementValue(C, V) then
       pRetVal := TValuePattern.Create(Self) as IValueProvider
     else if (patternId = UIA_TogglePatternId) and Bridged(C) and AutomationBridge.CanToggle(C) then
-      pRetVal := TTogglePattern.Create(Self) as IToggleProvider;
+      pRetVal := TTogglePattern.Create(Self) as IToggleProvider
+    else if Bridged(C) and AutomationBridge.WantsHosted(C) then
+    begin
+      if FHosted = nil then
+        FHosted := AutomationBridge.CreateHosted(C);
+      Hosted := FHosted;
+    end;
   finally
     UIUnlock;
   end;
+  { the container patterns come from the hosted provider, outside the lock: it may ask the UI thread }
+  if (Hosted <> nil) and not AutomationBridge.HostedPattern(Hosted, patternId, pRetVal) then
+    Pointer(pRetVal) := nil;
   Result := S_OK;
 end;
 
@@ -395,8 +434,31 @@ function TElement.Navigate(aDirection: NavigateDirection; out pRetVal: IRawEleme
 
 var
   C, T: TControl;
+  Hosted: IInterface;
 begin
   Pointer(pRetVal) := nil;
+  Hosted := nil;
+  { a control with inner elements: they are its first and last child (outside the lock: they ask the UI thread) }
+  if aDirection in [NavigateDirection_FirstChild, NavigateDirection_LastChild] then
+  begin
+    UILock;
+    try
+      if Alive(C) and Bridged(C) and AutomationBridge.WantsHosted(C) then
+      begin
+        if FHosted = nil then
+          FHosted := AutomationBridge.CreateHosted(C);
+        Hosted := FHosted;
+      end;
+    finally
+      UIUnlock;
+    end;
+    if Hosted <> nil then
+    begin
+      pRetVal := AutomationBridge.HostedChild(Hosted, aDirection = NavigateDirection_FirstChild);
+      if Assigned(pRetVal) then
+        Exit(S_OK);
+    end;
+  end;
   UILock;
   try
     if not Alive(C) then
@@ -789,6 +851,9 @@ begin
         P := AControl.AutomationProvider as IRawElementProviderSimple;
         E := (P as IElement).Element;
         E.FControl := nil;
+        if (E.FHosted <> nil) and Assigned(AutomationBridge) then
+          AutomationBridge.ReleaseHosted(E.FHosted);
+        E.FHosted := nil;
         if GetCurrentThreadId = MainThreadID then
           UiaDisconnectProvider(P)
         else

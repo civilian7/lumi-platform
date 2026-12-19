@@ -1600,10 +1600,12 @@ begin
 
   BuildTitleBar;
   Menu := TMenuBar.Create(Self);
+  Menu.Name := 'MainMenu';
   Menu.Parent := Self;
   Menu.Align := alTop;
 
   Tools := TToolBar.Create(Self);
+  Tools.Name := 'MainTools';
   Tools.OnContextPopup := ToolBarContextPopup;
   Tools.Parent := Self;
   Tools.Align := alTop;
@@ -1634,6 +1636,7 @@ begin
   RegisterApiCommands;
 
   StatusBar := TStatusBar.Create(Self);
+  StatusBar.Name := 'MainStatus';
   StatusBar.Parent := Self;
   StatusBar.Align := alBottom;
   var MessagePanel := StatusBar.Panels.Add('message');
@@ -1669,13 +1672,16 @@ begin
   LeftDock.CollapseWhenEmpty := True;
   RightDock.CollapseWhenEmpty := True;
   EditorArea := TPanel.Create(Self);
+  EditorArea.Name := 'EditorArea';
   EditorArea.Parent := Self;
   EditorArea.Align := alClient;
   ContextTools := TPanel.Create(Self);
+  ContextTools.Name := 'ContextTools';
   ContextTools.Align := alTop;
   ContextTools.Height := 34;
   ContextTools.Visible := False;
   CodeTools := TToolBar.Create(Self);
+  CodeTools.Name := 'CodeTools';
   CodeTools.Parent := ContextTools;
   CodeTools.Align := alClient;
   BottomDock := TDockHost.Create(Self);
@@ -1687,16 +1693,19 @@ begin
   BottomDock.Height := 160;
   { the editor window's own line, over the messages }
   EditorBar := TPanel.Create(Self);
+  EditorBar.Name := 'EditorBar';
   EditorBar.Parent := EditorArea;
   EditorBar.Align := alBottom;
   EditorBar.Height := 24;
   EditorBar.Top := BottomDock.Top - 1;
   ViewTabs := TTabSet.Create(Self);
+  ViewTabs.Name := 'ViewTabs';
   ViewTabs.Parent := EditorBar;
   { Code / Design at the right edge, the editor's state filling the rest (its line runs the bar's width) }
   ViewTabs.Align := alRight;
   ViewTabs.Width := 176;
   EditorStatus := TStatusBar.Create(Self);
+  EditorStatus.Name := 'EditorStatus';
   EditorStatus.Parent := EditorBar;
   EditorStatus.Align := alClient;
   EditorStatus.SizeGrip := False;
@@ -1764,6 +1773,7 @@ begin
   end;
   SCSetDefaultPropertyCategory('Miscellaneous');
   Inspector := TObjectInspector.Create(Self);
+  Inspector.Name := 'ObjectInspector';
   Inspector.Parent := InspectorHost;
   Inspector.Align := alClient;
   Inspector.ShowPages := True;
@@ -2004,7 +2014,9 @@ begin
   Debugging.DebugTimer.OnTimer := Debugging.DebugTick;
   Debugging.DebugTimer.Enabled := True;
   Structure := TTreeView.Create(Self);
+  Structure.Name := 'StructureTree';
   Palette := TIdeToolPalette.Create(Self);
+  Palette.Name := 'ToolPalette';
   NewPanel('structure', Structure, LeftDock);
   ClassTree := TTreeView.Create(Self);
   ClassTree.OnNodeDblClick := ClassTreeDblClick;
@@ -2046,6 +2058,7 @@ begin
   FileFilter.SearchIcon := True;
   FileFilter.OnChange := FileFilterChange;
   FileTree := TTreeView.Create(FilesPanel);
+  FileTree.Name := 'FileTree';
   FileTree.Parent := FilesPanel;
   FileTree.Align := alClient;
   FileTree.OnNodeDblClick := FileTreeDblClick;

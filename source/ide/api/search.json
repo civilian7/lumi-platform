@@ -209,6 +209,14 @@
       [
         "InFiles",
         "search.inFiles"
+      ],
+      [
+        "History",
+        "search.history"
+      ],
+      [
+        "ShowResults",
+        "search.showResults"
       ]
     ]
   }

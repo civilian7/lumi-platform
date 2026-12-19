@@ -690,6 +690,30 @@
       [
         "RevertToInherited",
         "designer.revertToInherited"
+      ],
+      [
+        "Check",
+        "form.check"
+      ],
+      [
+        "Fix",
+        "form.fix"
+      ],
+      [
+        "NamingRules",
+        "form.namingRules"
+      ],
+      [
+        "RenameComponent",
+        "form.renameComponent"
+      ],
+      [
+        "ReplaceClass",
+        "form.replaceClass"
+      ],
+      [
+        "ToCode",
+        "form.toCode"
       ]
     ]
   }

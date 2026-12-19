@@ -44,5 +44,20 @@
         }
       }
     }
+  },
+  "interface": {
+    "name": "IWindowServices",
+    "property": "Window",
+    "guid": "{1A2F31D7-0E9C-461A-B485-87A49E09639B}",
+    "methods": [
+      [
+        "OpenFileSet",
+        "window.openFileSet"
+      ],
+      [
+        "SaveFileSet",
+        "window.saveFileSet"
+      ]
+    ]
   }
 }

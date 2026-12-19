@@ -229,5 +229,20 @@
         }
       }
     }
+  },
+  "interface": {
+    "name": "IFileServices",
+    "property": "Files",
+    "guid": "{0749A9A5-78AE-4C3F-8395-E9F5C743CA55}",
+    "methods": [
+      [
+        "Compare",
+        "file.compare"
+      ],
+      [
+        "CompareWith",
+        "file.compareWith"
+      ]
+    ]
   }
 }

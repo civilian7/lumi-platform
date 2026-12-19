@@ -176,5 +176,61 @@
         "module.close"
       ]
     ]
-  }
+  },
+  "objects": [
+    {
+      "name": "IModule",
+      "guid": "{1606AC5E-168E-449D-A36E-2CBDEA79B846}",
+      "bind": "path",
+      "doc": {
+        "en": "One open file: save it, close it, reach its editor. Alive turns false when it is closed.",
+        "ko": "열린 파일 하나: 저장·닫기, 그 파일의 편집기. 닫히면 Alive 가 false 가 된다."
+      },
+      "entry": {
+        "interface": "IModuleServices",
+        "name": "Module"
+      },
+      "children": [
+        {
+          "name": "EditView",
+          "object": "IEditView",
+          "doc": "the file's editor"
+        }
+      ],
+      "methods": [
+        [
+          "Save",
+          "module.save"
+        ],
+        [
+          "Close",
+          "module.close"
+        ]
+      ],
+      "props": [
+        {
+          "name": "Modified",
+          "type": "boolean",
+          "field": "modified",
+          "doc": "has unsaved changes"
+        },
+        {
+          "name": "Kind",
+          "type": "string",
+          "field": "kind",
+          "doc": "text, other"
+        },
+        {
+          "name": "Active",
+          "type": "boolean",
+          "field": "active",
+          "doc": "the file in front"
+        }
+      ],
+      "list": {
+        "count": "ModuleCount",
+        "item": "ModuleAt"
+      }
+    }
+  ]
 }

@@ -555,6 +555,22 @@
       [
         "Check",
         "insight.check"
+      ],
+      [
+        "InterfaceGaps",
+        "insight.interfaceGaps"
+      ],
+      [
+        "ImplementInterfaces",
+        "insight.implementInterfaces"
+      ],
+      [
+        "UpdateImplementers",
+        "insight.updateImplementers"
+      ],
+      [
+        "InterfaceLinks",
+        "insight.interfaceLinks"
       ]
     ]
   }

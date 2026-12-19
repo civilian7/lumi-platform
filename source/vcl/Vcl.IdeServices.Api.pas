@@ -21,6 +21,83 @@ uses
 {$ENDREGION}
 
 type
+  TEditView = class(TInterfacedObject, IEditView)
+  private
+    FPath: string;
+  public
+    constructor Create(const APath: string);
+    function Path: WideString; safecall;
+    function Alive: WordBool; safecall;
+    function GetText: WideString; safecall;
+    procedure SetText(const AText: WideString); safecall;
+    function Caret: WideString; safecall;
+    function SetCaret(ALine, AColumn: Integer): WideString; safecall;
+    function Selection: WideString; safecall;
+    procedure Select(AStartLine, AStartColumn, AEndLine, AEndColumn: Integer); safecall;
+    function RangeText(AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    function ReplaceRange(AStartLine, AStartColumn, AEndLine, AEndColumn: Integer;
+      const AText: WideString): WideString; safecall;
+    function InsertText(ALine, AColumn: Integer; const AText: WideString): WideString; safecall;
+    procedure CopyAsHtml(ALine, AStartLine, AEndLine: Integer; AClipboard: WordBool); safecall;
+    procedure SwapAssignment(ALine, AStartLine, AEndLine: Integer); safecall;
+    function XmlDoc(ALine: Integer): WideString; safecall;
+    procedure SetXmlDoc(ALine: Integer; const ASummary, AParams, AReturns, ARemarks: WideString); safecall;
+    function MatchingPair(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    function Indent(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    function Unindent(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    function CommentLine(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    function CommentBlock(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    function CaseUpper(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    function CaseLower(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    function CaseTitle(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    function CaseSentence(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    function MoveLinesUp(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    function MoveLinesDown(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    function DeleteLine(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    function BookmarkNext(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    function BookmarkPrevious(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    function FoldNext(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    function FoldPrevious(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    function NextChange(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    function PreviousChange(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    function AlignLines(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer;
+      const AToken: WideString): WideString; safecall;
+    function GoToUses(ALine, AColumn: Integer; const ASection: WideString): WideString; safecall;
+    function GoToVar(ALine, AColumn: Integer): WideString; safecall;
+    function CopyStringsText(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer;
+      AClipboard: WordBool): WideString; safecall;
+    function PasteAsStrings(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer; const AText,
+      AStyle: WideString): WideString; safecall;
+    function InsertGuid(ALine, AColumn: Integer; const AForm: WideString): WideString; safecall;
+  end;
+
+  TModule = class(TInterfacedObject, IModule)
+  private
+    FPath: string;
+  public
+    constructor Create(const APath: string);
+    function Path: WideString; safecall;
+    function Alive: WordBool; safecall;
+    function EditView: IEditView; safecall;
+    function Modified: WordBool; safecall;
+    function Kind: WideString; safecall;
+    function Active: WordBool; safecall;
+    function Save: WideString; safecall;
+    function Close(ADiscard: WordBool): WordBool; safecall;
+  end;
+
   TActionServices = class(TInterfacedObject, IActionServices)
     function State(const ACommand: WideString): WideString; safecall;
     procedure SetShortcut(const ACommand, AShortcut: WideString); safecall;
@@ -45,6 +122,11 @@ type
     function Evaluate(const AExpr: WideString; ACalls: WordBool): WideString; safecall;
     function SetValue(const AExpr, AValue: WideString): WideString; safecall;
     procedure AddWatch(const AExpr: WideString); safecall;
+    procedure ToggleBreakpoint(const APath: WideString; ALine: Integer; const ACondition: WideString); safecall;
+    procedure Visualize(const AExpression: WideString); safecall;
+    function ExceptionRules: WideString; safecall;
+    procedure IgnoreException(const AClass, AMessage: WideString); safecall;
+    function Log(ASince, ALevel: Integer; const ATag, AText: WideString): WideString; safecall;
   end;
 
   TFormEditorServices = class(TInterfacedObject, IFormEditorServices)
@@ -70,6 +152,10 @@ type
     function Paste(const APath, AText: WideString): WideString; safecall;
     procedure SetTabOrder(const APath, ANames: WideString); safecall;
     procedure SetCreationOrder(const APath, ANames: WideString); safecall;
+    procedure Find(const AText: WideString); safecall;
+    function ArrangeModule: WideString; safecall;
+    procedure PreviewData(const AComponent, AParams: WideString; ARows: Integer); safecall;
+    procedure InspectorValueRect(const AName, APage: WideString); safecall;
   end;
 
   TDesktopServices = class(TInterfacedObject, IDesktopServices)
@@ -77,6 +163,16 @@ type
     procedure Save(const AName: WideString); safecall;
     procedure Load(const AName: WideString); safecall;
     procedure Delete(const AName: WideString); safecall;
+    procedure IdeDesktop(const ALayout: WideString); safecall;
+  end;
+
+  TEditServices = class(TInterfacedObject, IEditServices)
+    procedure SurroundTemplate(const AName: WideString); safecall;
+    procedure MacroDelete(const AName: WideString); safecall;
+    procedure MacroExport(const AName, APath: WideString); safecall;
+    procedure MacroImport(const APath: WideString); safecall;
+    procedure MacroMove(const AName: WideString; ABy: Integer); safecall;
+    procedure MacroRename(const AName, ANewName: WideString); safecall;
   end;
 
   TEditorServices = class(TInterfacedObject, IEditorServices)
@@ -92,6 +188,66 @@ type
       const AText: WideString): WideString; safecall;
     function InsertText(const APath: WideString; ALine, AColumn: Integer; const AText: WideString): WideString;
       safecall;
+    procedure AddToDo(const AText: WideString); safecall;
+    procedure CopyAsHtml(const APath: WideString; ALine, AStartLine, AEndLine: Integer; AClipboard: WordBool);
+      safecall;
+    procedure SwapAssignment(const APath: WideString; ALine, AStartLine, AEndLine: Integer); safecall;
+    function XmlDoc(const APath: WideString; ALine: Integer): WideString; safecall;
+    procedure SetXmlDoc(const APath: WideString; ALine: Integer; const ASummary, AParams, AReturns,
+      ARemarks: WideString); safecall;
+    function MatchingPair(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function Indent(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function Unindent(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function CommentLine(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function CommentBlock(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function CaseUpper(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function CaseLower(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function CaseTitle(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function CaseSentence(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function MoveLinesUp(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function MoveLinesDown(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function DeleteLine(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function BookmarkNext(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function BookmarkPrevious(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function FoldNext(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function FoldPrevious(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function NextChange(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function PreviousChange(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    function AlignLines(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer; const AToken: WideString): WideString; safecall;
+    function GoToUses(const APath: WideString; ALine, AColumn: Integer; const ASection: WideString): WideString;
+      safecall;
+    function GoToVar(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
+    function CopyStringsText(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer; AClipboard: WordBool): WideString; safecall;
+    function PasteAsStrings(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer; const AText, AStyle: WideString): WideString; safecall;
+    function InsertGuid(const APath: WideString; ALine, AColumn: Integer; const AForm: WideString): WideString;
+      safecall;
+    function View(const APath: WideString): IEditView; safecall;
+  end;
+
+  TFileServices = class(TInterfacedObject, IFileServices)
+    function Compare(const ALeft, ARight: WideString; AShow: WordBool): WideString; safecall;
+    function CompareWith(const ARight: WideString; AShow: WordBool): WideString; safecall;
   end;
 
   TDesignServices = class(TInterfacedObject, IDesignServices)
@@ -100,6 +256,12 @@ type
     procedure ViewAsText; safecall;
     procedure HideNonVisual; safecall;
     procedure RevertToInherited; safecall;
+    function Check(const APath: WideString; AReport: WordBool): WideString; safecall;
+    function Fix(const APath, AKinds: WideString): WideString; safecall;
+    function NamingRules: WideString; safecall;
+    function RenameComponent(const APath, AName, ANewName: WideString): WideString; safecall;
+    function ReplaceClass(const AFile, ANames, AClass: WideString): WideString; safecall;
+    procedure ToCode(const APath, ANames: WideString); safecall;
   end;
 
   TVersionControlServices = class(TInterfacedObject, IVersionControlServices)
@@ -131,6 +293,11 @@ type
     function Outline(const APath: WideString): WideString; safecall;
     function Flowchart(const APath: WideString; ALine: Integer; const AVariable: WideString): WideString; safecall;
     function Check(const APath: WideString): WideString; safecall;
+    function InterfaceGaps(const APath: WideString): WideString; safecall;
+    function ImplementInterfaces(const APath: WideString; ALine: Integer; const AProperties: WideString): WideString;
+      safecall;
+    function UpdateImplementers(const APath: WideString; ALine: Integer): WideString; safecall;
+    function InterfaceLinks(const APath: WideString; ALine: Integer): WideString; safecall;
   end;
 
   TKeyboardServices = class(TInterfacedObject, IKeyboardServices)
@@ -163,6 +330,8 @@ type
       safecall;
     procedure Clear; safecall;
     function List: WideString; safecall;
+    function Next: WideString; safecall;
+    function Previous: WideString; safecall;
   end;
 
   TModuleServices = class(TInterfacedObject, IModuleServices)
@@ -172,6 +341,9 @@ type
     function List: WideString; safecall;
     function Save(const APath: WideString): WideString; safecall;
     function Close(const APath: WideString; ADiscard: WordBool): WordBool; safecall;
+    function Module(const APath: WideString): IModule; safecall;
+    function ModuleCount: Integer; safecall;
+    function ModuleAt(AIndex: Integer): IModule; safecall;
   end;
 
   TOptionsServices = class(TInterfacedObject, IOptionsServices)
@@ -183,6 +355,11 @@ type
     procedure RemovePage(const AId: WideString); safecall;
     function Pages: WideString; safecall;
     function List: WideString; safecall;
+    procedure IdeOptionsPage(APage: Integer); safecall;
+    procedure Export(const AFile: WideString); safecall;
+    procedure Import(const AFile: WideString); safecall;
+    function FileAssociations: WideString; safecall;
+    function SetFileAssociation(const AExtension: WideString; AOpen: WordBool): WideString; safecall;
   end;
 
   TPackageServices = class(TInterfacedObject, IPackageServices)
@@ -190,6 +367,9 @@ type
     procedure Install(const APath: WideString); safecall;
     procedure SetEnabled(const APath: WideString; AEnabled: WordBool); safecall;
     procedure Uninstall(const APath: WideString); safecall;
+    procedure Add(const APath, ASection, AName: WideString); safecall;
+    procedure Info(const APath: WideString); safecall;
+    procedure Remove(const APath, ASection, AName: WideString); safecall;
   end;
 
   TDockServices = class(TInterfacedObject, IDockServices)
@@ -215,6 +395,10 @@ type
     function Option(const AKey, AConfiguration: WideString): WideString; safecall;
     procedure SetOption(const AKey, AValue, AConfiguration: WideString); safecall;
     function SetConfiguration(const AName: WideString): WideString; safecall;
+    procedure Archive(const AFile: WideString); safecall;
+    procedure OptionsPage(APage: Integer); safecall;
+    procedure PeInfo(const AFile: WideString; ALog: WordBool); safecall;
+    procedure NodeRect(const AName: WideString); safecall;
   end;
 
   TRefactorServices = class(TInterfacedObject, IRefactorServices)
@@ -223,6 +407,10 @@ type
       APreview: WordBool): WideString; safecall;
     function Run(const AKind, APath: WideString; ALine, AColumn, AEndLine, AEndColumn: Integer; const AName, AType,
       AParameters: WideString; APreview: WordBool): WideString; safecall;
+    function ExtractInterfaceAt(const APath: WideString; ALine: Integer; const AName: WideString): WideString;
+      safecall;
+    function ExtractAllStrings(const APath: WideString; AAll: WordBool; const ASkip, ANames: WideString;
+      APreview: WordBool): WideString; safecall;
   end;
 
   TRunServices = class(TInterfacedObject, IRunServices)
@@ -237,6 +425,8 @@ type
   TSearchServices = class(TInterfacedObject, ISearchServices)
     function InFiles(const AText, AMasks, AFolder: WideString; ACaseSensitive, ARegex, ASkipComments,
       ASkipStrings: WordBool): WideString; safecall;
+    function History: WideString; safecall;
+    function ShowResults(AIndex: Integer): WideString; safecall;
   end;
 
   TStatusServices = class(TInterfacedObject, IStatusServices)
@@ -255,6 +445,11 @@ type
     function Buttons: WideString; safecall;
   end;
 
+  TWindowServices = class(TInterfacedObject, IWindowServices)
+    procedure OpenFileSet(const AName: WideString; AClose: WordBool); safecall;
+    procedure SaveFileSet(const AName: WideString); safecall;
+  end;
+
   TWizardServices = class(TInterfacedObject, IWizardServices)
     procedure Register(const ACommand, ATitle, ACategory: WideString); safecall;
     procedure Unregister(const ACommand: WideString); safecall;
@@ -268,7 +463,9 @@ type
     FDebugger: IDebuggerServices;
     FFormEditor: IFormEditorServices;
     FDesktops: IDesktopServices;
+    FEdit: IEditServices;
     FEditor: IEditorServices;
+    FFiles: IFileServices;
     FDesign: IDesignServices;
     FVersionControl: IVersionControlServices;
     FHelp: IHelpServices;
@@ -289,6 +486,7 @@ type
     FStatus: IStatusServices;
     FTests: ITestServices;
     FToolBars: IToolBarServices;
+    FWindow: IWindowServices;
     FWizards: IWizardServices;
     function Version: Integer; safecall;
     function Language: WideString; safecall;
@@ -302,7 +500,9 @@ type
     function Debugger: IDebuggerServices; safecall;
     function FormEditor: IFormEditorServices; safecall;
     function Desktops: IDesktopServices; safecall;
+    function Edit: IEditServices; safecall;
     function Editor: IEditorServices; safecall;
+    function Files: IFileServices; safecall;
     function Design: IDesignServices; safecall;
     function VersionControl: IVersionControlServices; safecall;
     function Help: IHelpServices; safecall;
@@ -323,6 +523,7 @@ type
     function Status: IStatusServices; safecall;
     function Tests: ITestServices; safecall;
     function ToolBars: IToolBarServices; safecall;
+    function Window: IWindowServices; safecall;
     function Wizards: IWizardServices; safecall;
   end;
 
@@ -339,6 +540,1060 @@ begin
   Result := ParseJsonObject(AAnswer);
   if Result = nil then
     Result := TJsonObject.Create;
+end;
+
+{ whether a file is open: the file the commands would not open again ('' : the one in front, any file) }
+function IsOpen(const APath: string): Boolean;
+begin
+  Result := False;
+  var Answer := ParseJsonObject(ExecuteCommand('module.list', '{}'));
+  if Answer = nil then
+    Exit;
+  try
+    var Modules := Answer.A['modules'];
+    if APath = '' then
+      Exit(Modules.Count > 0);
+    for var Index := 0 to Modules.Count - 1 do
+      if SameText(StringReplace(Modules.O[Index].S['path'], '/', '\', [rfReplaceAll]),
+        StringReplace(APath, '/', '\', [rfReplaceAll])) then
+        Exit(True);
+  finally
+    Answer.Free;
+  end;
+end;
+
+{ a field of the open file's entry in module.list (a boolean as true/false; '' when it is not open) }
+function ModuleField(const APath, AField: string): string;
+begin
+  Result := '';
+  var Answer := ParseJsonObject(ExecuteCommand('module.list', '{}'));
+  if Answer = nil then
+    Exit;
+  try
+    var Modules := Answer.A['modules'];
+    for var Index := 0 to Modules.Count - 1 do
+      if (APath = '') and Modules.O[Index].B['active'] or SameText(StringReplace(Modules.O[Index].S['path'], '/', '\', [rfReplaceAll]),
+        StringReplace(APath, '/', '\', [rfReplaceAll])) then
+        Exit(Modules.O[Index].S[AField]);
+  finally
+    Answer.Free;
+  end;
+end;
+
+function ListedCount: Integer;
+begin
+  Result := 0;
+  var Answer := ParseJsonObject(ExecuteCommand('module.list', '{}'));
+  if Answer = nil then
+    Exit;
+  try
+    Result := Answer.A['modules'].Count;
+  finally
+    Answer.Free;
+  end;
+end;
+
+function ListedPathAt(AIndex: Integer): string;
+begin
+  var Answer := ParseJsonObject(ExecuteCommand('module.list', '{}'));
+  if Answer = nil then
+    raise Exception.Create('no such file: ' + IntToStr(AIndex));
+  try
+    var Modules := Answer.A['modules'];
+    if (AIndex < 0) or (AIndex >= Modules.Count) then
+      raise Exception.Create('no such file: ' + IntToStr(AIndex));
+    Result := Modules.O[AIndex].S['path'];
+  finally
+    Answer.Free;
+  end;
+end;
+
+{ a file the object is on was closed: its commands would open it again, so they raise instead }
+procedure RequireOpen(const APath: string);
+begin
+  if not IsOpen(APath) then
+    raise Exception.Create('the file is closed: ' + APath);
+end;
+
+constructor TEditView.Create(const APath: string);
+begin
+  inherited Create;
+  FPath := APath;
+end;
+
+function TEditView.Path: WideString;
+begin
+  Result := WideString(FPath);
+end;
+
+function TEditView.Alive: WordBool;
+begin
+  Result := IsOpen(FPath);
+end;
+
+function TEditView.GetText: WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    Answer := ExecuteCommand('editor.text', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerObject(Answer);
+  try
+    Result := WideString(Read.S['text']);
+  finally
+    Read.Free;
+  end;
+end;
+
+procedure TEditView.SetText(const AText: WideString);
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    Args.S['text'] := string(AText);
+    Answer := ExecuteCommand('editor.setText', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TEditView.Caret: WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    Answer := ExecuteCommand('editor.caret', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.SetCaret(ALine, AColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    Answer := ExecuteCommand('editor.setCaret', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.Selection: WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    Answer := ExecuteCommand('editor.selection', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TEditView.Select(AStartLine, AStartColumn, AEndLine, AEndColumn: Integer);
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    Args.I['startLine'] := AStartLine;
+    Args.I['startColumn'] := AStartColumn;
+    Args.I['endLine'] := AEndLine;
+    Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.select', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TEditView.RangeText(AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    Args.I['startLine'] := AStartLine;
+    Args.I['startColumn'] := AStartColumn;
+    Args.I['endLine'] := AEndLine;
+    Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.rangeText', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
+  end;
+end;
+
+function TEditView.ReplaceRange(AStartLine, AStartColumn, AEndLine, AEndColumn: Integer;
+  const AText: WideString): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    Args.I['startLine'] := AStartLine;
+    Args.I['startColumn'] := AStartColumn;
+    Args.I['endLine'] := AEndLine;
+    Args.I['endColumn'] := AEndColumn;
+    Args.S['text'] := string(AText);
+    Answer := ExecuteCommand('editor.replaceRange', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.InsertText(ALine, AColumn: Integer; const AText: WideString): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    Args.S['text'] := string(AText);
+    Answer := ExecuteCommand('editor.insertText', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TEditView.CopyAsHtml(ALine, AStartLine, AEndLine: Integer; AClipboard: WordBool);
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    Args.B['clipboard'] := AClipboard;
+    Answer := ExecuteCommand('editor.copyAsHtml', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TEditView.SwapAssignment(ALine, AStartLine, AEndLine: Integer);
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    Answer := ExecuteCommand('editor.swapAssignment', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TEditView.XmlDoc(ALine: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    Answer := ExecuteCommand('editor.xmlDoc', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TEditView.SetXmlDoc(ALine: Integer; const ASummary, AParams, AReturns, ARemarks: WideString);
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if ASummary <> '' then
+      Args.S['summary'] := string(ASummary);
+    if AParams <> '' then
+      Args.S['params'] := string(AParams);
+    if AReturns <> '' then
+      Args.S['returns'] := string(AReturns);
+    if ARemarks <> '' then
+      Args.S['remarks'] := string(ARemarks);
+    Answer := ExecuteCommand('editor.setXmlDoc', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TEditView.MatchingPair(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.matchingPair', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.Indent(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.indent', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.Unindent(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.unindent', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.CommentLine(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.comment.line', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.CommentBlock(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.comment.block', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.CaseUpper(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.case.upper', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.CaseLower(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.case.lower', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.CaseTitle(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.case.title', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.CaseSentence(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.case.sentence', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.MoveLinesUp(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.moveLines.up', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.MoveLinesDown(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.moveLines.down', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.DeleteLine(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.deleteLine', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.BookmarkNext(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.bookmark.next', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.BookmarkPrevious(ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.bookmark.previous', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.FoldNext(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.fold.next', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.FoldPrevious(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.fold.previous', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.NextChange(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.nextChange', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.PreviousChange(ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.previousChange', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.AlignLines(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer;
+  const AToken: WideString): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    if AToken <> '' then
+      Args.S['token'] := string(AToken);
+    Answer := ExecuteCommand('editor.alignLines', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.GoToUses(ALine, AColumn: Integer; const ASection: WideString): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if ASection <> '' then
+      Args.S['section'] := string(ASection);
+    Answer := ExecuteCommand('editor.goToUses', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.GoToVar(ALine, AColumn: Integer): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    Answer := ExecuteCommand('editor.goToVar', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.CopyStringsText(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer;
+  AClipboard: WordBool): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Args.B['clipboard'] := AClipboard;
+    Answer := ExecuteCommand('editor.copyStringsText', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.PasteAsStrings(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer;
+  const AText, AStyle: WideString): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    if AText <> '' then
+      Args.S['text'] := string(AText);
+    if AStyle <> '' then
+      Args.S['style'] := string(AStyle);
+    Answer := ExecuteCommand('editor.pasteAsStrings', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditView.InsertGuid(ALine, AColumn: Integer; const AForm: WideString): WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AForm <> '' then
+      Args.S['form'] := string(AForm);
+    Answer := ExecuteCommand('editor.insertGuid', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+constructor TModule.Create(const APath: string);
+begin
+  inherited Create;
+  FPath := APath;
+end;
+
+function TModule.Path: WideString;
+begin
+  Result := WideString(FPath);
+end;
+
+function TModule.Alive: WordBool;
+begin
+  Result := IsOpen(FPath);
+end;
+
+function TModule.EditView: IEditView;
+begin
+  RequireOpen(FPath);
+  Result := TEditView.Create(FPath);
+end;
+
+function TModule.Modified: WordBool;
+begin
+  RequireOpen(FPath);
+  Result := ModuleField(FPath, 'modified') = 'true';
+end;
+
+function TModule.Kind: WideString;
+begin
+  RequireOpen(FPath);
+  Result := WideString(ModuleField(FPath, 'kind'));
+end;
+
+function TModule.Active: WordBool;
+begin
+  RequireOpen(FPath);
+  Result := ModuleField(FPath, 'active') = 'true';
+end;
+
+function TModule.Save: WideString;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    Answer := ExecuteCommand('module.save', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TModule.Close(ADiscard: WordBool): WordBool;
+begin
+  RequireOpen(FPath);
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if FPath <> '' then
+      Args.S['path'] := FPath;
+    Args.B['discard'] := ADiscard;
+    Answer := ExecuteCommand('module.close', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := Read.B['v'];
+  finally
+    Read.Free;
+  end;
 end;
 
 function TActionServices.State(const ACommand: WideString): WideString;
@@ -607,6 +1862,80 @@ begin
   finally
     Args.Free;
   end;
+end;
+
+procedure TDebuggerServices.ToggleBreakpoint(const APath: WideString; ALine: Integer; const ACondition: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Args.I['line'] := ALine;
+    if ACondition <> '' then
+      Args.S['condition'] := string(ACondition);
+    Answer := ExecuteCommand('debug.toggleBreakpoint', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDebuggerServices.Visualize(const AExpression: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['expression'] := string(AExpression);
+    Answer := ExecuteCommand('debug.visualize', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TDebuggerServices.ExceptionRules: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('debug.exceptionRules', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TDebuggerServices.IgnoreException(const AClass, AMessage: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AClass <> '' then
+      Args.S['class'] := string(AClass);
+    if AMessage <> '' then
+      Args.S['message'] := string(AMessage);
+    Answer := ExecuteCommand('debug.ignoreException', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TDebuggerServices.Log(ASince, ALevel: Integer; const ATag, AText: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if ASince <> 0 then
+      Args.I['since'] := ASince;
+    if ALevel <> 0 then
+      Args.I['level'] := ALevel;
+    if ATag <> '' then
+      Args.S['tag'] := string(ATag);
+    if AText <> '' then
+      Args.S['text'] := string(AText);
+    Answer := ExecuteCommand('debug.log', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
 end;
 
 function TFormEditorServices.State: WideString;
@@ -962,6 +2291,60 @@ begin
   end;
 end;
 
+procedure TFormEditorServices.Find(const AText: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['text'] := string(AText);
+    Answer := ExecuteCommand('designer.find', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TFormEditorServices.ArrangeModule: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('designer.arrangeModule', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TFormEditorServices.PreviewData(const AComponent, AParams: WideString; ARows: Integer);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['component'] := string(AComponent);
+    if AParams <> '' then
+      Args.S['params'] := string(AParams);
+    if ARows <> 0 then
+      Args.I['rows'] := ARows;
+    Answer := ExecuteCommand('designer.previewData', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TFormEditorServices.InspectorValueRect(const AName, APage: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    if APage <> '' then
+      Args.S['page'] := string(APage);
+    Answer := ExecuteCommand('inspector.valueRect', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
 function TDesktopServices.List: WideString;
 begin
   var Args := TJsonObject.Create;
@@ -1005,6 +2388,95 @@ begin
   try
     Args.S['name'] := string(AName);
     Answer := ExecuteCommand('desktop.delete', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDesktopServices.IdeDesktop(const ALayout: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if ALayout <> '' then
+      Args.S['layout'] := string(ALayout);
+    Answer := ExecuteCommand('ide.desktop', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TEditServices.SurroundTemplate(const AName: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AName <> '' then
+      Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('edit.surround.template', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TEditServices.MacroDelete(const AName: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('macros.delete', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TEditServices.MacroExport(const AName, APath: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('macros.export', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TEditServices.MacroImport(const APath: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('macros.import', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TEditServices.MacroMove(const AName: WideString; ABy: Integer);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    Args.I['by'] := ABy;
+    Answer := ExecuteCommand('macros.move', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TEditServices.MacroRename(const AName, ANewName: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    Args.S['newName'] := string(ANewName);
+    Answer := ExecuteCommand('macros.rename', Args.ToJSON(True));
   finally
     Args.Free;
   end;
@@ -1170,6 +2642,770 @@ begin
   Result := WideString(Answer);
 end;
 
+procedure TEditorServices.AddToDo(const AText: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AText <> '' then
+      Args.S['text'] := string(AText);
+    Answer := ExecuteCommand('editor.addToDo', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TEditorServices.CopyAsHtml(const APath: WideString; ALine, AStartLine, AEndLine: Integer;
+  AClipboard: WordBool);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    Args.B['clipboard'] := AClipboard;
+    Answer := ExecuteCommand('editor.copyAsHtml', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TEditorServices.SwapAssignment(const APath: WideString; ALine, AStartLine, AEndLine: Integer);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    Answer := ExecuteCommand('editor.swapAssignment', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TEditorServices.XmlDoc(const APath: WideString; ALine: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    Answer := ExecuteCommand('editor.xmlDoc', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TEditorServices.SetXmlDoc(const APath: WideString; ALine: Integer; const ASummary, AParams, AReturns,
+  ARemarks: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if ASummary <> '' then
+      Args.S['summary'] := string(ASummary);
+    if AParams <> '' then
+      Args.S['params'] := string(AParams);
+    if AReturns <> '' then
+      Args.S['returns'] := string(AReturns);
+    if ARemarks <> '' then
+      Args.S['remarks'] := string(ARemarks);
+    Answer := ExecuteCommand('editor.setXmlDoc', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TEditorServices.MatchingPair(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.matchingPair', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.Indent(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.indent', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.Unindent(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.unindent', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.CommentLine(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.comment.line', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.CommentBlock(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.comment.block', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.CaseUpper(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.case.upper', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.CaseLower(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.case.lower', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.CaseTitle(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.case.title', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.CaseSentence(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.case.sentence', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.MoveLinesUp(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.moveLines.up', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.MoveLinesDown(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.moveLines.down', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.DeleteLine(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.deleteLine', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.BookmarkNext(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.bookmark.next', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.BookmarkPrevious(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn,
+  AEndLine, AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.bookmark.previous', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.FoldNext(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.fold.next', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.FoldPrevious(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.fold.previous', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.NextChange(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.nextChange', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.PreviousChange(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Answer := ExecuteCommand('editor.previousChange', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.AlignLines(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer; const AToken: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    if AToken <> '' then
+      Args.S['token'] := string(AToken);
+    Answer := ExecuteCommand('editor.alignLines', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.GoToUses(const APath: WideString; ALine, AColumn: Integer;
+  const ASection: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if ASection <> '' then
+      Args.S['section'] := string(ASection);
+    Answer := ExecuteCommand('editor.goToUses', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.GoToVar(const APath: WideString; ALine, AColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    Answer := ExecuteCommand('editor.goToVar', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.CopyStringsText(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer; AClipboard: WordBool): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    Args.B['clipboard'] := AClipboard;
+    Answer := ExecuteCommand('editor.copyStringsText', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.PasteAsStrings(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+  AEndColumn: Integer; const AText, AStyle: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AStartLine <> 0 then
+      Args.I['startLine'] := AStartLine;
+    if AStartColumn <> 0 then
+      Args.I['startColumn'] := AStartColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    if AText <> '' then
+      Args.S['text'] := string(AText);
+    if AStyle <> '' then
+      Args.S['style'] := string(AStyle);
+    Answer := ExecuteCommand('editor.pasteAsStrings', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.InsertGuid(const APath: WideString; ALine, AColumn: Integer;
+  const AForm: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AForm <> '' then
+      Args.S['form'] := string(AForm);
+    Answer := ExecuteCommand('editor.insertGuid', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TEditorServices.View(const APath: WideString): IEditView;
+begin
+  Result := TEditView.Create(string(APath));
+end;
+
+function TFileServices.Compare(const ALeft, ARight: WideString; AShow: WordBool): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if ALeft <> '' then
+      Args.S['left'] := string(ALeft);
+    if ARight <> '' then
+      Args.S['right'] := string(ARight);
+    Args.B['show'] := AShow;
+    Answer := ExecuteCommand('file.compare', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TFileServices.CompareWith(const ARight: WideString; AShow: WordBool): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if ARight <> '' then
+      Args.S['right'] := string(ARight);
+    Args.B['show'] := AShow;
+    Answer := ExecuteCommand('file.compareWith', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
 function TDesignServices.Verbs(const APath, AComponent: WideString): WideString;
 begin
   var Args := TJsonObject.Create;
@@ -1230,6 +3466,96 @@ begin
   var Answer := '';
   try
     Answer := ExecuteCommand('designer.revertToInherited', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TDesignServices.Check(const APath: WideString; AReport: WordBool): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Args.B['report'] := AReport;
+    Answer := ExecuteCommand('form.check', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TDesignServices.Fix(const APath, AKinds: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if AKinds <> '' then
+      Args.S['kinds'] := string(AKinds);
+    Answer := ExecuteCommand('form.fix', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TDesignServices.NamingRules: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('form.namingRules', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TDesignServices.RenameComponent(const APath, AName, ANewName: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Args.S['name'] := string(AName);
+    Args.S['newName'] := string(ANewName);
+    Answer := ExecuteCommand('form.renameComponent', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TDesignServices.ReplaceClass(const AFile, ANames, AClass: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AFile <> '' then
+      Args.S['file'] := string(AFile);
+    Args.S['names'] := string(ANames);
+    Args.S['class'] := string(AClass);
+    Answer := ExecuteCommand('form.replaceClass', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TDesignServices.ToCode(const APath, ANames: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ANames <> '' then
+      Args.S['names'] := string(ANames);
+    Answer := ExecuteCommand('form.toCode', Args.ToJSON(True));
   finally
     Args.Free;
   end;
@@ -1588,6 +3914,71 @@ begin
   Result := WideString(Answer);
 end;
 
+function TCodeInsightServices.InterfaceGaps(const APath: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('insight.interfaceGaps', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TCodeInsightServices.ImplementInterfaces(const APath: WideString; ALine: Integer;
+  const AProperties: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AProperties <> '' then
+      Args.S['properties'] := string(AProperties);
+    Answer := ExecuteCommand('insight.implementInterfaces', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TCodeInsightServices.UpdateImplementers(const APath: WideString; ALine: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    Answer := ExecuteCommand('insight.updateImplementers', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TCodeInsightServices.InterfaceLinks(const APath: WideString; ALine: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    Answer := ExecuteCommand('insight.interfaceLinks', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
 function TKeyboardServices.Bindings: WideString;
 begin
   var Args := TJsonObject.Create;
@@ -1866,6 +4257,30 @@ begin
   Result := WideString(Answer);
 end;
 
+function TMessageServices.Next: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('messages.next', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TMessageServices.Previous: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('messages.previous', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
 procedure TModuleServices.OpenFolder(const APath: WideString);
 begin
   var Args := TJsonObject.Create;
@@ -1946,6 +4361,21 @@ begin
   finally
     Read.Free;
   end;
+end;
+
+function TModuleServices.Module(const APath: WideString): IModule;
+begin
+  Result := TModule.Create(string(APath));
+end;
+
+function TModuleServices.ModuleCount: Integer;
+begin
+  Result := ListedCount;
+end;
+
+function TModuleServices.ModuleAt(AIndex: Integer): IModule;
+begin
+  Result := TModule.Create(ListedPathAt(AIndex));
 end;
 
 function TOptionsServices.GetOption(const AKey: WideString): WideString;
@@ -2058,6 +4488,70 @@ begin
   Result := WideString(Answer);
 end;
 
+procedure TOptionsServices.IdeOptionsPage(APage: Integer);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.I['page'] := APage;
+    Answer := ExecuteCommand('ide.optionsPage', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TOptionsServices.Export(const AFile: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AFile <> '' then
+      Args.S['file'] := string(AFile);
+    Answer := ExecuteCommand('options.export', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TOptionsServices.Import(const AFile: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AFile <> '' then
+      Args.S['file'] := string(AFile);
+    Answer := ExecuteCommand('options.import', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TOptionsServices.FileAssociations: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('options.fileAssociations', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TOptionsServices.SetFileAssociation(const AExtension: WideString; AOpen: WordBool): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['extension'] := string(AExtension);
+    Args.B['open'] := AOpen;
+    Answer := ExecuteCommand('options.setFileAssociation', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
 function TPackageServices.List: WideString;
 begin
   var Args := TJsonObject.Create;
@@ -2102,6 +4596,51 @@ begin
   try
     Args.S['path'] := string(APath);
     Answer := ExecuteCommand('packages.uninstall', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TPackageServices.Add(const APath, ASection, AName: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ASection <> '' then
+      Args.S['section'] := string(ASection);
+    Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('package.add', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TPackageServices.Info(const APath: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('package.info', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TPackageServices.Remove(const APath, ASection, AName: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ASection <> '' then
+      Args.S['section'] := string(ASection);
+    Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('package.remove', Args.ToJSON(True));
   finally
     Args.Free;
   end;
@@ -2324,6 +4863,57 @@ begin
   end;
 end;
 
+procedure TProjectServices.Archive(const AFile: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AFile <> '' then
+      Args.S['file'] := string(AFile);
+    Answer := ExecuteCommand('project.archive', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TProjectServices.OptionsPage(APage: Integer);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.I['page'] := APage;
+    Answer := ExecuteCommand('project.optionsPage', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TProjectServices.PeInfo(const AFile: WideString; ALog: WordBool);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AFile <> '' then
+      Args.S['file'] := string(AFile);
+    Args.B['log'] := ALog;
+    Answer := ExecuteCommand('project.peInfo', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TProjectServices.NodeRect(const AName: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('project.nodeRect', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
 function TRefactorServices.Kinds: WideString;
 begin
   var Args := TJsonObject.Create;
@@ -2382,6 +4972,45 @@ begin
       Args.S['parameters'] := string(AParameters);
     Args.B['preview'] := APreview;
     Answer := ExecuteCommand('refactor.run', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TRefactorServices.ExtractInterfaceAt(const APath: WideString; ALine: Integer;
+  const AName: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('refactor.extractInterfaceAt', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TRefactorServices.ExtractAllStrings(const APath: WideString; AAll: WordBool; const ASkip,
+  ANames: WideString; APreview: WordBool): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Args.B['all'] := AAll;
+    if ASkip <> '' then
+      Args.S['skip'] := string(ASkip);
+    if ANames <> '' then
+      Args.S['names'] := string(ANames);
+    Args.B['preview'] := APreview;
+    Answer := ExecuteCommand('refactor.extractAllStrings', Args.ToJSON(True));
   finally
     Args.Free;
   end;
@@ -2492,6 +5121,31 @@ begin
   Result := WideString(Answer);
 end;
 
+function TSearchServices.History: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('search.history', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TSearchServices.ShowResults(AIndex: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.I['index'] := AIndex;
+    Answer := ExecuteCommand('search.showResults', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
 procedure TStatusServices.SetCell(const AId, AText: WideString);
 begin
   var Args := TJsonObject.Create;
@@ -2590,6 +5244,33 @@ begin
   Result := WideString(Answer);
 end;
 
+procedure TWindowServices.OpenFileSet(const AName: WideString; AClose: WordBool);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AName <> '' then
+      Args.S['name'] := string(AName);
+    Args.B['close'] := AClose;
+    Answer := ExecuteCommand('window.openFileSet', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TWindowServices.SaveFileSet(const AName: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AName <> '' then
+      Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('window.saveFileSet', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
 procedure TWizardServices.Register(const ACommand, ATitle, ACategory: WideString);
 begin
   var Args := TJsonObject.Create;
@@ -2683,9 +5364,19 @@ begin
   Result := FDesktops;
 end;
 
+function TIdeServicesRoot.Edit: IEditServices;
+begin
+  Result := FEdit;
+end;
+
 function TIdeServicesRoot.Editor: IEditorServices;
 begin
   Result := FEditor;
+end;
+
+function TIdeServicesRoot.Files: IFileServices;
+begin
+  Result := FFiles;
 end;
 
 function TIdeServicesRoot.Design: IDesignServices;
@@ -2788,6 +5479,11 @@ begin
   Result := FToolBars;
 end;
 
+function TIdeServicesRoot.Window: IWindowServices;
+begin
+  Result := FWindow;
+end;
+
 function TIdeServicesRoot.Wizards: IWizardServices;
 begin
   Result := FWizards;
@@ -2840,7 +5536,9 @@ begin
   Root.FDebugger := TDebuggerServices.Create;
   Root.FFormEditor := TFormEditorServices.Create;
   Root.FDesktops := TDesktopServices.Create;
+  Root.FEdit := TEditServices.Create;
   Root.FEditor := TEditorServices.Create;
+  Root.FFiles := TFileServices.Create;
   Root.FDesign := TDesignServices.Create;
   Root.FVersionControl := TVersionControlServices.Create;
   Root.FHelp := THelpServices.Create;
@@ -2861,6 +5559,7 @@ begin
   Root.FStatus := TStatusServices.Create;
   Root.FTests := TTestServices.Create;
   Root.FToolBars := TToolBarServices.Create;
+  Root.FWindow := TWindowServices.Create;
   Root.FWizards := TWizardServices.Create;
   Result := Root;
 end;

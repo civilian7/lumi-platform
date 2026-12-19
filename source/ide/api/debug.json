@@ -559,6 +559,26 @@
       [
         "AddWatch",
         "debug.addWatch"
+      ],
+      [
+        "ToggleBreakpoint",
+        "debug.toggleBreakpoint"
+      ],
+      [
+        "Visualize",
+        "debug.visualize"
+      ],
+      [
+        "ExceptionRules",
+        "debug.exceptionRules"
+      ],
+      [
+        "IgnoreException",
+        "debug.ignoreException"
+      ],
+      [
+        "Log",
+        "debug.log"
       ]
     ]
   }

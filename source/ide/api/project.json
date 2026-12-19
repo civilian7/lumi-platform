@@ -416,6 +416,22 @@
       [
         "SetConfiguration",
         "project.setConfiguration"
+      ],
+      [
+        "Archive",
+        "project.archive"
+      ],
+      [
+        "OptionsPage",
+        "project.optionsPage"
+      ],
+      [
+        "PeInfo",
+        "project.peInfo"
+      ],
+      [
+        "NodeRect",
+        "project.nodeRect"
       ]
     ]
   }

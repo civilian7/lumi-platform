@@ -415,6 +415,8 @@ function CommandIds: TArray<string>;
   ContextPredicate asked too),
   arguments that are not an object, or what the handler raised. }
 function ExecuteCommand(const AId: string; const AArgsJson: string = ''): string;
+{ The message of the last command that failed ('' when the last one ran) - what a plugin cannot read from its exception }
+function LastCommandError: string;
 { Told each command's id as ExecuteCommand runs it (after its checks, before its handler) - a menu, a key, a tool
   button and the open API all run commands through it. nil: no one told. }
 procedure SetCommandRunObserver(const AObserver: TProc<string>);
@@ -910,13 +912,36 @@ end;
 
 var
   GCommandRunObserver: TProc<string>;
+  GLastCommandError: string;
 
 procedure SetCommandRunObserver(const AObserver: TProc<string>);
 begin
   GCommandRunObserver := AObserver;
 end;
 
+function RunCommand(const AId, AArgsJson: string): string; forward;
+
+function LastCommandError: string;
+begin
+  Result := GLastCommandError;
+end;
+
 function ExecuteCommand(const AId, AArgsJson: string): string;
+begin
+  GLastCommandError := '';
+  try
+    Result := RunCommand(AId, AArgsJson);
+  except
+    on E: Exception do
+    begin
+      { a caller across a COM-rule boundary (a plugin) gets no message from an exception: it asks for this }
+      GLastCommandError := if E.Message = '' then E.ClassName else E.Message;
+      raise;
+    end;
+  end;
+end;
+
+function RunCommand(const AId, AArgsJson: string): string;
 begin
   var Command := FindCommand(AId);
   if Command = nil then

@@ -31,7 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 API = HERE / 'api'
-API_VERSION = 5
+API_VERSION = 6
 TOOLS_API = HERE.parent / 'ToolsAPI' / 'Ide.ToolsApi.pas'
 SERVICES_IMPL = HERE.parent / 'vcl' / 'Vcl.IdeServices.Api.pas'
 
@@ -237,6 +237,36 @@ end;
 '''.splitlines()
 
 
+def objects(services):
+    """The object interfaces (a service file's "objects"), the ones other objects hold (children) first, with their
+    methods resolved: [(object, [(name, id, method, property)])]."""
+    methods = {method_id: method for service in services for method_id, method in service['methods'].items()}
+    found = {item['name']: item for service in services for item in service.get('objects', [])}
+    ordered, seen = [], set()
+
+    def visit(item):
+        if item['name'] in seen:
+            return
+        seen.add(item['name'])
+        for child in item.get('children', []):
+            if child['object'] not in found:
+                sys.exit('api\\: %s holds %s, which no service defines' % (item['name'], child['object']))
+            visit(found[child['object']])
+        ordered.append(item)
+
+    for item in found.values():
+        visit(item)
+    result = []
+    for item in ordered:
+        entries = []
+        for entry in item['methods']:
+            if entry[1] not in methods:
+                sys.exit('api\\: %s names %s, which no service defines' % (item['name'], entry[1]))
+            entries.append((entry[0], entry[1], methods[entry[1]], entry[2] if len(entry) > 2 else None))
+        result.append((item, entries))
+    return result
+
+
 def interfaces(services):
     """Each service's interface block with its methods resolved: (block, [(name, id, method, property)])."""
     methods = {method_id: method for service in services for method_id, method in service['methods'].items()}
@@ -259,12 +289,12 @@ def param_name(name):
     return 'A' + name[0].upper() + name[1:]
 
 
-def method_params(method):
-    """[(json name, Pascal name, Pascal type, required)] in the schema's order."""
+def method_params(method, skip=None):
+    """[(json name, Pascal name, Pascal type, required)] in the schema's order (without the argument skip)."""
     args = method.get('args') or {}
     required = set(args.get('required', []))
     return [(name, param_name(name), PASCAL_TYPES.get(prop.get('type'), 'WideString'), name in required)
-            for name, prop in args.get('properties', {}).items()]
+            for name, prop in args.get('properties', {}).items() if name != skip]
 
 
 def result_type(method, prop):
@@ -280,8 +310,8 @@ def result_type(method, prop):
     return 'WideString', 'json'
 
 
-def signature(class_name, name, method, prop):
-    params = method_params(method)
+def signature(class_name, name, method, prop, skip=None):
+    params = method_params(method, skip)
     groups = []
     for _, pascal, kind, _ in params:
         prefix = 'const ' if kind == 'WideString' else ''
@@ -345,6 +375,8 @@ type
     function Execute(const AId, AArgsJson: WideString): WideString; safecall;
     { every command (id, title, category, shortcut, enabled, schema) as JSON }
     function CommandsJson: WideString; safecall;
+    { why the last command that failed failed: a plugin's exception has no message }
+    function LastError: WideString; safecall;
   end;
 
   { an event (api\\README.md: module.saved, build.finished, ...) with its data as a JSON object }
@@ -405,15 +437,47 @@ type
 """
 
 
+def doc_text(method):
+    """A method's description as the rest of a Pascal comment line (a brace in it would end the comment)."""
+    description = method.get('description', '')
+    return ': ' + description.replace('{', '(').replace('}', ')') if description else ''
+
+
 def write_tools_api(services):
     out = [TOOLS_API_HEAD]
     blocks = interfaces(services)
+    objs = objects(services)
+    # the objects a service hands out (a module, an edit view): each is one file's handle - the methods of the commands
+    # that take a path, with the path bound; declared before the services that return them
+    for item, entries in objs:
+        out += ['  %s = interface' % item['name'], "    ['%s']" % item['guid'],
+                "    { the file it is on ('' : the one in front) }", '    function Path: WideString; safecall;',
+                '    { false once the file is closed: every other method then raises an error (it would open the file again) }',
+                '    function Alive: WordBool; safecall;']
+        for child in item.get('children', []):
+            out += ['    { %s }' % child.get('doc', child['name']),
+                    '    function %s: %s; safecall;' % (child['name'], child['object'])]
+        for prop in item.get('props', []):
+            out += ['    { %s: %s }' % (prop['field'], prop.get('doc', prop['name'])),
+                    '    function %s: %s; safecall;' % (prop['name'], PASCAL_TYPES[prop['type']])]
+        for name, method_id, method, prop in entries:
+            out.append('    { %s%s }' % (method_id, doc_text(method)))
+            out += wrap('    ' + signature('', name, method, prop, item['bind'])[:-1] + '; safecall;')
+        out += ['  end;', '']
     for block, entries in blocks:
         out += ['  %s = interface' % block['name'], "    ['%s']" % block['guid']]
         for name, method_id, method, prop in entries:
-            description = method.get('description', '')
-            out.append('    { %s%s }' % (method_id, ': ' + description if description else ''))
+            out.append('    { %s%s }' % (method_id, doc_text(method)))
             out += wrap('    ' + signature('', name, method, prop)[:-1] + '; safecall;')
+        for item, _ in objs:
+            if item['entry']['interface'] == block['name']:
+                out += ["    { %s: the object of a file ('' : the one in front) }" % item['entry']['name'],
+                        '    function %s(const APath: WideString): %s; safecall;' % (item['entry']['name'], item['name'])]
+                if item.get('list'):
+                    out += ['    { %s: how many files are open; %s: the object of one of them (0-based) }'
+                            % (item['list']['count'], item['list']['item']),
+                            '    function %s: Integer; safecall;' % item['list']['count'],
+                            '    function %s(AIndex: Integer): %s; safecall;' % (item['list']['item'], item['name'])]
         out += ['  end;', '']
     out += ['  IIdeServices = interface', "    ['{E4B0C7D2-91A8-4F63-B5E2-3D7A6C1F8B94}']",
             '    { IdeApiVersion }', '    function Version: Integer; safecall;',
@@ -443,8 +507,72 @@ def write_tools_api(services):
     write_if_changed(TOOLS_API, b'\xef\xbb\xbf' + '\r\n'.join(out).encode('utf-8'))
 
 
+READERS = {'WideString': 'S', 'Integer': 'I', 'WordBool': 'B'}
+
+
+def body_lines(method_id, method, prop, bind=None):
+    """The method's body: its arguments as a JSON object, the command called, its answer read. bind: the argument
+    an object supplies (FPath) - the method does not take it, and checks the file is still open first."""
+    out = ['begin']
+    if bind:
+        out.append('  RequireOpen(FPath);')
+    out += ['  var Args := TJsonObject.Create;', '  var Answer := \'\';', '  try']
+    if bind:
+        out += ['    if FPath <> \'\' then', "      Args.S['%s'] := FPath;" % bind]
+    for json_name, pascal, kind, required in method_params(method, bind):
+        setter = {'WideString': "Args.S['%s'] := string(%s);", 'Integer': "Args.I['%s'] := %s;",
+                  'WordBool': "Args.B['%s'] := %s;"}[kind] % (json_name, pascal)
+        if required or kind == 'WordBool':
+            out.append('    ' + setter)
+        else:
+            out += ['    if %s <> %s then' % (pascal, "''" if kind == 'WideString' else '0'), '      ' + setter]
+    out += ["    Answer := ExecuteCommand('%s', Args.ToJSON(True));" % method_id, '  finally', '    Args.Free;', '  end;']
+    returns, how = result_type(method, prop)
+    if how == 'json':
+        out.append('  Result := WideString(Answer);')
+    elif how in ('value', 'property'):
+        reader = READERS[returns]
+        out += ['  var Read := %s(Answer);' % ('AnswerValue' if how == 'value' else 'AnswerObject'), '  try']
+        value = "Read.%s['%s']" % (reader, 'v' if how == 'value' else prop)
+        out.append('    Result := %s;' % ('WideString(%s)' % value if returns == 'WideString' else value))
+        out += ['  finally', '    Read.Free;', '  end;']
+    out += ['end;', '']
+    return out
+
+
+OBJECT_HELPERS = [
+    '{ whether a file is open: the file the commands would not open again (\'\' : the one in front, any file) }',
+    'function IsOpen(const APath: string): Boolean;', 'begin', '  Result := False;',
+    "  var Answer := ParseJsonObject(ExecuteCommand('module.list', '{}'));", '  if Answer = nil then', '    Exit;',
+    '  try', "    var Modules := Answer.A['modules'];", '    if APath = \'\' then',
+    '      Exit(Modules.Count > 0);', '    for var Index := 0 to Modules.Count - 1 do',
+    "      if SameText(StringReplace(Modules.O[Index].S['path'], '/', '\\', [rfReplaceAll]),",
+    "        StringReplace(APath, '/', '\\', [rfReplaceAll])) then", '        Exit(True);',
+    '  finally', '    Answer.Free;', '  end;', 'end;', '',
+    '{ a field of the open file\'s entry in module.list (a boolean as true/false; \'\' when it is not open) }',
+    'function ModuleField(const APath, AField: string): string;', 'begin', "  Result := '';",
+    "  var Answer := ParseJsonObject(ExecuteCommand('module.list', '{}'));", '  if Answer = nil then', '    Exit;',
+    '  try', "    var Modules := Answer.A['modules'];", '    for var Index := 0 to Modules.Count - 1 do',
+    "      if (APath = '') and Modules.O[Index].B['active'] or SameText(StringReplace(Modules.O[Index].S['path'], '/', '\\', [rfReplaceAll]),",
+    "        StringReplace(APath, '/', '\\', [rfReplaceAll])) then", '        Exit(Modules.O[Index].S[AField]);',
+    '  finally', '    Answer.Free;', '  end;', 'end;', '',
+    'function ListedCount: Integer;', 'begin', '  Result := 0;',
+    "  var Answer := ParseJsonObject(ExecuteCommand('module.list', '{}'));", '  if Answer = nil then', '    Exit;',
+    "  try", "    Result := Answer.A['modules'].Count;", '  finally', '    Answer.Free;', '  end;', 'end;', '',
+    'function ListedPathAt(AIndex: Integer): string;', 'begin',
+    "  var Answer := ParseJsonObject(ExecuteCommand('module.list', '{}'));", '  if Answer = nil then',
+    "    raise Exception.Create('no such file: ' + IntToStr(AIndex));", '  try',
+    "    var Modules := Answer.A['modules'];", '    if (AIndex < 0) or (AIndex >= Modules.Count) then',
+    "      raise Exception.Create('no such file: ' + IntToStr(AIndex));", "    Result := Modules.O[AIndex].S['path'];",
+    '  finally', '    Answer.Free;', '  end;', 'end;', '',
+    '{ a file the object is on was closed: its commands would open it again, so they raise instead }',
+    'procedure RequireOpen(const APath: string);', 'begin', '  if not IsOpen(APath) then',
+    "    raise Exception.Create('the file is closed: ' + APath);", 'end;', '']
+
+
 def write_services_impl(services):
     blocks = interfaces(services)
+    objs = objects(services)
     out = ['unit Vcl.IdeServices.Api;', '',
            '{ Ide.ToolsApi\'s services on the IDE\'s commands: each method calls its command (Vcl.Commands). Generated by',
            '  source\\ide\\tools\\gen-tools-api.py from source\\ide\\api\\*.json - do not edit. }', '',
@@ -453,11 +581,28 @@ def write_services_impl(services):
            'function NewIdeServices: IIdeServices;', '', 'implementation', '',
            "{$REGION 'uses'}", 'uses', '  System.SysUtils, System.JsonDataObjects, Vcl.Commands, Vcl.IdeServices;', '{$ENDREGION}', '',
            'type']
+    for item, entries in objs:
+        out += ['  T%s = class(TInterfacedObject, %s)' % (item['name'][1:], item['name']), '  private',
+                '    FPath: string;', '  public', '    constructor Create(const APath: string);',
+                '    function Path: WideString; safecall;', '    function Alive: WordBool; safecall;']
+        for child in item.get('children', []):
+            out.append('    function %s: %s; safecall;' % (child['name'], child['object']))
+        for prop in item.get('props', []):
+            out.append('    function %s: %s; safecall;' % (prop['name'], PASCAL_TYPES[prop['type']]))
+        for name, _, method, prop in entries:
+            out += wrap('    ' + signature('', name, method, prop, item['bind'])[:-1] + '; safecall;')
+        out += ['  end;', '']
     for block, entries in blocks:
         class_name = 'T' + block['name'][1:]
         out.append('  %s = class(TInterfacedObject, %s)' % (class_name, block['name']))
         for name, _, method, prop in entries:
             out += wrap('    ' + signature('', name, method, prop)[:-1] + '; safecall;')
+        for item, _ in objs:
+            if item['entry']['interface'] == block['name']:
+                out.append('    function %s(const APath: WideString): %s; safecall;' % (item['entry']['name'], item['name']))
+                if item.get('list'):
+                    out += ['    function %s: Integer; safecall;' % item['list']['count'],
+                            '    function %s(AIndex: Integer): %s; safecall;' % (item['list']['item'], item['name'])]
         out += ['  end;', '']
     out += ['  TIdeServicesRoot = class(TInterfacedObject, IIdeServices)']
     out += ['    F%s: %s;' % (block['property'], block['name']) for block, _ in blocks]
@@ -476,32 +621,39 @@ def write_services_impl(services):
             '  if Result = nil then', '    Result := TJsonObject.Create;', 'end;', '',
             'function AnswerObject(const AAnswer: string): TJsonObject;', 'begin',
             '  Result := ParseJsonObject(AAnswer);', '  if Result = nil then', '    Result := TJsonObject.Create;',
-            'end;', '']
-    readers = {'WideString': 'S', 'Integer': 'I', 'WordBool': 'B'}
+            'end;', ''] + OBJECT_HELPERS
+    for item, entries in objs:
+        class_name = 'T' + item['name'][1:]
+        out += ['constructor %s.Create(const APath: string);' % class_name, 'begin', '  inherited Create;',
+                '  FPath := APath;', 'end;', '',
+                'function %s.Path: WideString;' % class_name, 'begin', '  Result := WideString(FPath);', 'end;', '',
+                'function %s.Alive: WordBool;' % class_name, 'begin', '  Result := IsOpen(FPath);', 'end;', '']
+        for child in item.get('children', []):
+            out += ['function %s.%s: %s;' % (class_name, child['name'], child['object']), 'begin',
+                    '  RequireOpen(FPath);', '  Result := T%s.Create(FPath);' % child['object'][1:], 'end;', '']
+        for prop in item.get('props', []):
+            kind = PASCAL_TYPES[prop['type']]
+            read = {'WordBool': "ModuleField(FPath, '%s') = 'true'", 'Integer': "StrToIntDef(ModuleField(FPath, '%s'), 0)",
+                    'WideString': "WideString(ModuleField(FPath, '%s'))"}[kind] % prop['field']
+            out += ['function %s.%s: %s;' % (class_name, prop['name'], kind), 'begin', '  RequireOpen(FPath);',
+                    '  Result := %s;' % read, 'end;', '']
+        for name, method_id, method, prop in entries:
+            out += wrap(signature(class_name, name, method, prop, item['bind']), '')
+            out += body_lines(method_id, method, prop, item['bind'])
     for block, entries in blocks:
         class_name = 'T' + block['name'][1:]
         for name, method_id, method, prop in entries:
             out += wrap(signature(class_name, name, method, prop), '')
-            out += ['begin', '  var Args := TJsonObject.Create;', '  var Answer := \'\';', '  try']
-            for json_name, pascal, kind, required in method_params(method):
-                setter = {'WideString': "Args.S['%s'] := string(%s);", 'Integer': "Args.I['%s'] := %s;",
-                          'WordBool': "Args.B['%s'] := %s;"}[kind] % (json_name, pascal)
-                if required or kind == 'WordBool':
-                    out.append('    ' + setter)
-                else:
-                    out += ['    if %s <> %s then' % (pascal, "''" if kind == 'WideString' else '0'), '      ' + setter]
-            out += ["    Answer := ExecuteCommand('%s', Args.ToJSON(True));" % method_id, '  finally', '    Args.Free;',
-                    '  end;']
-            returns, how = result_type(method, prop)
-            if how == 'json':
-                out.append('  Result := WideString(Answer);')
-            elif how in ('value', 'property'):
-                reader = readers[returns]
-                out += ['  var Read := %s(Answer);' % ('AnswerValue' if how == 'value' else 'AnswerObject'), '  try']
-                value = "Read.%s['%s']" % (reader, 'v' if how == 'value' else prop)
-                out.append('    Result := %s;' % ('WideString(%s)' % value if returns == 'WideString' else value))
-                out += ['  finally', '    Read.Free;', '  end;']
-            out += ['end;', '']
+            out += body_lines(method_id, method, prop)
+        for item, _ in objs:
+            if item['entry']['interface'] == block['name']:
+                out += ['function %s.%s(const APath: WideString): %s;' % (class_name, item['entry']['name'], item['name']),
+                        'begin', '  Result := T%s.Create(string(APath));' % item['name'][1:], 'end;', '']
+                if item.get('list'):
+                    out += ['function %s.%s: Integer;' % (class_name, item['list']['count']), 'begin',
+                            '  Result := ListedCount;', 'end;', '',
+                            'function %s.%s(AIndex: Integer): %s;' % (class_name, item['list']['item'], item['name']),
+                            'begin', '  Result := T%s.Create(ListedPathAt(AIndex));' % item['name'][1:], 'end;', '']
     for block, _ in blocks:
         out += ['function TIdeServicesRoot.%s: %s;' % (block['property'], block['name']), 'begin',
                 '  Result := F%s;' % block['property'], 'end;', '']
@@ -532,6 +684,14 @@ def check(services):
     missing = [command for command in commands if command not in defined and command not in excluded]
     for command in missing:
         print('api\\: warning LUMI3001: the menu command %s has no method in api\\*.json' % command)
+    # A command with arguments or a result has no typed method for a plugin unless an interface lists it (the others -
+    # a menu command with neither - a plugin runs with ICommandServices.Execute).
+    in_interface = {entry[1] for service in services if service.get('interface') for entry in service['interface']['methods']}
+    untyped = [method_id for service in services for method_id, method in service['methods'].items()
+               if method_id not in in_interface and method_id not in service['excluded']
+               and ((method.get('args') or {}).get('properties') or method.get('result'))]
+    for method_id in untyped:
+        print('api\\: warning LUMI3002: %s has arguments or a result but no method in any interface' % method_id)
     covered = len(commands) - len(missing)
     described = sum(1 for service in services for method in service['methods'].values() if method.get('result'))
     print('api coverage: %d of %d menu commands (%.0f%%), %d methods, %d with a result described, %d events'

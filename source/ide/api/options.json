@@ -283,6 +283,26 @@
       [
         "List",
         "options.list"
+      ],
+      [
+        "IdeOptionsPage",
+        "ide.optionsPage"
+      ],
+      [
+        "Export",
+        "options.export"
+      ],
+      [
+        "Import",
+        "options.import"
+      ],
+      [
+        "FileAssociations",
+        "options.fileAssociations"
+      ],
+      [
+        "SetFileAssociation",
+        "options.setFileAssociation"
       ]
     ]
   }

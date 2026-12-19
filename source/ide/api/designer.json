@@ -336,6 +336,22 @@
       [
         "SetCreationOrder",
         "form.creationOrder"
+      ],
+      [
+        "Find",
+        "designer.find"
+      ],
+      [
+        "ArrangeModule",
+        "designer.arrangeModule"
+      ],
+      [
+        "PreviewData",
+        "designer.previewData"
+      ],
+      [
+        "InspectorValueRect",
+        "inspector.valueRect"
       ]
     ]
   }

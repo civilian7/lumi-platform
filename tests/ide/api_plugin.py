@@ -5,6 +5,7 @@ lumiStudio through the command server, then:
   context menu: hello.upper, menu.contexts aside);
 - its code insight provider in the editor: a .hello file's completions (insight.complete), hint
   (insight.hover), problems (insight.check: the line with "bad");
+- the object model: a module and its edit view held as objects, the file closed under them (Alive false, calls raise);
 - plugin.unload: its commands, menu item and provider go.
 
   python api_plugin.py <bin folder>"""
@@ -31,6 +32,11 @@ if build.returncode != 0 or not plugin.exists():
     print(build.stdout.decode('utf-8', 'replace')[-1500:])
     print('PLUGIN API FAILED (the plugin did not build)')
     sys.exit(1)
+target = work / 'objects.txt'
+target.write_text('first line\n', encoding='utf-8')
+for name in ('Unit1.pas', 'Unit1.form'):
+    shutil.copy(root / 'samples' / 'Project1' / name, work / name)
+form = work / 'Unit1.pas'
 hello = work / 'greeting.hello'
 hello.write_text('hello there\nthis is bad\n', encoding='utf-8')
 
@@ -92,6 +98,15 @@ try:
     print('completions:', completions[:4], '| hover:', hover, '| problems:', problems)
     checks['its provider: completions, hint, problems'] = completions[:2] == ['hello', 'help'] and \
         'hello: hello' in hover and any(p['code'] == 'HELLO1' and p['line'] == 2 for p in problems)
+
+    result('ide.openFolder', {'path': str(work)})
+    time.sleep(2)
+    answer = result('hello.objects', {'path': str(target), 'form': str(form)})
+    answer = json.loads(answer) if isinstance(answer, str) else answer
+    print('objects:', answer)
+    checks['objects: module and edit view of a file, closed under them'] = answer.get('before') is True and \
+        answer.get('samePath') is True and answer.get('length', 0) > 0 and answer.get('changed') is True and \
+        answer.get('after') is False and answer.get('raised') is True and answer.get('listed') is True
 
     result('plugin.unload', {'path': str(plugin)})
     gone = 'error' in call('hello.greet') and 'hello.greet' not in \

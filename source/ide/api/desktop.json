@@ -75,6 +75,10 @@
       [
         "Delete",
         "desktop.delete"
+      ],
+      [
+        "IdeDesktop",
+        "ide.desktop"
       ]
     ]
   }

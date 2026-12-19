@@ -264,5 +264,36 @@
     "edit.xmlDoc": {
       "description": "XML Documentation Comment: the /// comment over the declaration at the caret made (or given the parameters it lacks), its view shown"
     }
+  },
+  "interface": {
+    "name": "IEditServices",
+    "property": "Edit",
+    "guid": "{7A3D0801-45B9-4B8A-A9B8-A7E3EBDAA76B}",
+    "methods": [
+      [
+        "SurroundTemplate",
+        "edit.surround.template"
+      ],
+      [
+        "MacroDelete",
+        "macros.delete"
+      ],
+      [
+        "MacroExport",
+        "macros.export"
+      ],
+      [
+        "MacroImport",
+        "macros.import"
+      ],
+      [
+        "MacroMove",
+        "macros.move"
+      ],
+      [
+        "MacroRename",
+        "macros.rename"
+      ]
+    ]
   }
 }

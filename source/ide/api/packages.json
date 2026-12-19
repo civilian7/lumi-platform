@@ -97,6 +97,18 @@
       [
         "Uninstall",
         "packages.uninstall"
+      ],
+      [
+        "Add",
+        "package.add"
+      ],
+      [
+        "Info",
+        "package.info"
+      ],
+      [
+        "Remove",
+        "package.remove"
       ]
     ]
   }

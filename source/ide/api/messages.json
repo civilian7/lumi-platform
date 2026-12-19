@@ -159,6 +159,14 @@
       [
         "List",
         "messages.list"
+      ],
+      [
+        "Next",
+        "messages.next"
+      ],
+      [
+        "Previous",
+        "messages.previous"
       ]
     ]
   }

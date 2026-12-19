@@ -37,6 +37,8 @@ type
     function Execute(const AId, AArgsJson: WideString): WideString; safecall;
     { every command (id, title, category, shortcut, enabled, schema) as JSON }
     function CommandsJson: WideString; safecall;
+    { why the last command that failed failed: a plugin's exception has no message }
+    function LastError: WideString; safecall;
   end;
 
   { an event (api\README.md: module.saved, build.finished, ...) with its data as a JSON object }
@@ -95,6 +97,124 @@ type
     procedure UnregisterVerbProvider(AId: Integer); safecall;
   end;
 
+  IEditView = interface
+    ['{02D836C2-95EE-44D9-A77C-E5FBFAB28F9B}']
+    { the file it is on ('' : the one in front) }
+    function Path: WideString; safecall;
+    { false once the file is closed: every other method then raises an error (it would open the file again) }
+    function Alive: WordBool; safecall;
+    { editor.text: Editor text }
+    function GetText: WideString; safecall;
+    { editor.setText: Set editor text }
+    procedure SetText(const AText: WideString); safecall;
+    { editor.caret: Caret position }
+    function Caret: WideString; safecall;
+    { editor.setCaret: Move the caret }
+    function SetCaret(ALine, AColumn: Integer): WideString; safecall;
+    { editor.selection: Selection }
+    function Selection: WideString; safecall;
+    { editor.select: Select a range }
+    procedure Select(AStartLine, AStartColumn, AEndLine, AEndColumn: Integer); safecall;
+    { editor.rangeText: Text of a range }
+    function RangeText(AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    { editor.replaceRange: Replace a range (one undo step) }
+    function ReplaceRange(AStartLine, AStartColumn, AEndLine, AEndColumn: Integer;
+      const AText: WideString): WideString; safecall;
+    { editor.insertText: Insert text (one undo step) }
+    function InsertText(ALine, AColumn: Integer; const AText: WideString): WideString; safecall;
+    { editor.copyAsHtml: Copy as HTML: the selection (none: the whole text) highlighted as the editor shows it, on the clipboard as HTML with the plain text; result (html, length) }
+    procedure CopyAsHtml(ALine, AStartLine, AEndLine: Integer; AClipboard: WordBool); safecall;
+    { editor.swapAssignment: Swap Assignment (GExperts' Reverse Statement): the selected lines' (the caret's) A := B as B := A, indent and comments kept, one undo step; result (swapped, firstLine, lastLine) }
+    procedure SwapAssignment(ALine, AStartLine, AEndLine: Integer); safecall;
+    { editor.xmlDoc: The XML doc comment of a declaration: its parts }
+    function XmlDoc(ALine: Integer): WideString; safecall;
+    { editor.setXmlDoc: Write a declaration's XML doc comment (undoable); the parts not given stay }
+    procedure SetXmlDoc(ALine: Integer; const ASummary, AParams, AReturns, ARemarks: WideString); safecall;
+    { editor.matchingPair: Go to Matching Bracket }
+    function MatchingPair(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    { editor.indent: Block Indent }
+    function Indent(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    { editor.unindent: Block Unindent }
+    function Unindent(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    { editor.comment.line: Toggle Line Comment }
+    function CommentLine(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    { editor.comment.block: Toggle Block Comment }
+    function CommentBlock(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    { editor.case.upper: Upper Case (the selection, or the word at the caret) }
+    function CaseUpper(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    { editor.case.lower: Lower Case (the selection, or the word at the caret) }
+    function CaseLower(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    { editor.case.title: Title Case (the selection, or the word at the caret) }
+    function CaseTitle(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    { editor.case.sentence: Sentence Case (the selection, or the word at the caret) }
+    function CaseSentence(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    { editor.moveLines.up: Move Lines Up }
+    function MoveLinesUp(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    { editor.moveLines.down: Move Lines Down }
+    function MoveLinesDown(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    { editor.deleteLine: Delete Line }
+    function DeleteLine(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    { editor.bookmark.next: Next Bookmark }
+    function BookmarkNext(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    { editor.bookmark.previous: Previous Bookmark }
+    function BookmarkPrevious(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    { editor.fold.next: Next Fold }
+    function FoldNext(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString; safecall;
+    { editor.fold.previous: Previous Fold }
+    function FoldPrevious(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    { editor.nextChange: Next Change (the next block of changed lines) }
+    function NextChange(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    { editor.previousChange: Previous Change (the previous block of changed lines) }
+    function PreviousChange(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer): WideString;
+      safecall;
+    { editor.alignLines: Align Lines: the selected lines' token in one column (no selection: the caret's line and its neighbours that have it), one undo step }
+    function AlignLines(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer;
+      const AToken: WideString): WideString; safecall;
+    { editor.goToUses: The caret to the end of the uses clause (before its ';') of the caret's section; Alt+Left comes back }
+    function GoToUses(ALine, AColumn: Integer; const ASection: WideString): WideString; safecall;
+    { editor.goToVar: The caret to the end of the var section of the routine the caret is in (its last declaration's line); Alt+Left comes back }
+    function GoToVar(ALine, AColumn: Integer): WideString; safecall;
+    { editor.copyStringsText: Copy Raw Strings: the text of the selection's string literals ('a''b' + sLineBreak + #9'c' -> a'b, a line break, a tab, c; triple-quoted strings too) }
+    function CopyStringsText(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer;
+      AClipboard: WordBool): WideString; safecall;
+    { editor.pasteAsStrings: Paste Strings As: the text as a Pascal string expression in place of the selection (or at the caret), one undo step }
+    function PasteAsStrings(ALine, AColumn, AStartLine, AStartColumn, AEndLine, AEndColumn: Integer; const AText,
+      AStyle: WideString): WideString; safecall;
+    { editor.insertGuid: Delphi's Ctrl+Shift+G: a new GUID in place of the selection or at the caret, as ['(...)'] }
+    function InsertGuid(ALine, AColumn: Integer; const AForm: WideString): WideString; safecall;
+  end;
+
+  IModule = interface
+    ['{1606AC5E-168E-449D-A36E-2CBDEA79B846}']
+    { the file it is on ('' : the one in front) }
+    function Path: WideString; safecall;
+    { false once the file is closed: every other method then raises an error (it would open the file again) }
+    function Alive: WordBool; safecall;
+    { the file's editor }
+    function EditView: IEditView; safecall;
+    { modified: has unsaved changes }
+    function Modified: WordBool; safecall;
+    { kind: text, other }
+    function Kind: WideString; safecall;
+    { active: the file in front }
+    function Active: WordBool; safecall;
+    { module.save: Save a file }
+    function Save: WideString; safecall;
+    { module.close: Close a file }
+    function Close(ADiscard: WordBool): WordBool; safecall;
+  end;
+
   IActionServices = interface
     ['{024EA484-3A3A-4801-BCEA-9901E197054A}']
     { action.state: A command's title, key, icon and whether it can run }
@@ -140,6 +260,16 @@ type
     function SetValue(const AExpr, AValue: WideString): WideString; safecall;
     { debug.addWatch: Add a watch }
     procedure AddWatch(const AExpr: WideString); safecall;
+    { debug.toggleBreakpoint: Toggle a breakpoint }
+    procedure ToggleBreakpoint(const APath: WideString; ALine: Integer; const ACondition: WideString); safecall;
+    { debug.visualize: TStrings Visualizer }
+    procedure Visualize(const AExpression: WideString); safecall;
+    { debug.exceptionRules: The project's rules for exceptions not to stop at (.lumi/debug.json ignoreExceptions) }
+    function ExceptionRules: WideString; safecall;
+    { debug.ignoreException: A rule added: the debugger goes on at an exception of this class and/or with a message this pattern finds }
+    procedure IgnoreException(const AClass, AMessage: WideString); safecall;
+    { debug.log: The program's log: the System.Log entries a program run from the IDE sends (TLogRelay.Install; SC_LOG_RELAY is set for it) }
+    function Log(ASince, ALevel: Integer; const ATag, AText: WideString): WideString; safecall;
   end;
 
   IFormEditorServices = interface
@@ -187,6 +317,14 @@ type
     procedure SetTabOrder(const APath, ANames: WideString); safecall;
     { form.creationOrder: Set the creation order of components (in this order) }
     procedure SetCreationOrder(const APath, ANames: WideString); safecall;
+    { designer.find: Find components by name or description }
+    procedure Find(const AText: WideString); safecall;
+    { designer.arrangeModule: Arrange the data module's components: each dataset with its data source beside it }
+    function ArrangeModule: WideString; safecall;
+    { designer.previewData: Preview a query's data }
+    procedure PreviewData(const AComponent, AParams: WideString; ARows: Integer); safecall;
+    { inspector.valueRect: Inspector value cell }
+    procedure InspectorValueRect(const AName, APage: WideString); safecall;
   end;
 
   IDesktopServices = interface
@@ -199,6 +337,24 @@ type
     procedure Load(const AName: WideString); safecall;
     { desktop.delete: Delete a saved desktop }
     procedure Delete(const AName: WideString); safecall;
+    { ide.desktop: The docks' layout (SC layout JSON), or set it }
+    procedure IdeDesktop(const ALayout: WideString); safecall;
+  end;
+
+  IEditServices = interface
+    ['{7A3D0801-45B9-4B8A-A9B8-A7E3EBDAA76B}']
+    { edit.surround.template: Surround with a code template that takes the selection ($SELECTION$): the one named, else one chosen }
+    procedure SurroundTemplate(const AName: WideString); safecall;
+    { macros.delete: Delete a macro }
+    procedure MacroDelete(const AName: WideString); safecall;
+    { macros.export: Export a macro file }
+    procedure MacroExport(const AName, APath: WideString); safecall;
+    { macros.import: Import a macro file }
+    procedure MacroImport(const APath: WideString); safecall;
+    { macros.move: Move a macro up or down }
+    procedure MacroMove(const AName: WideString; ABy: Integer); safecall;
+    { macros.rename: Rename a macro }
+    procedure MacroRename(const AName, ANewName: WideString); safecall;
   end;
 
   IEditorServices = interface
@@ -224,6 +380,99 @@ type
     { editor.insertText: Insert text (one undo step) }
     function InsertText(const APath: WideString; ALine, AColumn: Integer; const AText: WideString): WideString;
       safecall;
+    { editor.addToDo: Add To-Do Item }
+    procedure AddToDo(const AText: WideString); safecall;
+    { editor.copyAsHtml: Copy as HTML: the selection (none: the whole text) highlighted as the editor shows it, on the clipboard as HTML with the plain text; result (html, length) }
+    procedure CopyAsHtml(const APath: WideString; ALine, AStartLine, AEndLine: Integer; AClipboard: WordBool);
+      safecall;
+    { editor.swapAssignment: Swap Assignment (GExperts' Reverse Statement): the selected lines' (the caret's) A := B as B := A, indent and comments kept, one undo step; result (swapped, firstLine, lastLine) }
+    procedure SwapAssignment(const APath: WideString; ALine, AStartLine, AEndLine: Integer); safecall;
+    { editor.xmlDoc: The XML doc comment of a declaration: its parts }
+    function XmlDoc(const APath: WideString; ALine: Integer): WideString; safecall;
+    { editor.setXmlDoc: Write a declaration's XML doc comment (undoable); the parts not given stay }
+    procedure SetXmlDoc(const APath: WideString; ALine: Integer; const ASummary, AParams, AReturns,
+      ARemarks: WideString); safecall;
+    { editor.matchingPair: Go to Matching Bracket }
+    function MatchingPair(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.indent: Block Indent }
+    function Indent(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.unindent: Block Unindent }
+    function Unindent(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.comment.line: Toggle Line Comment }
+    function CommentLine(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.comment.block: Toggle Block Comment }
+    function CommentBlock(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.case.upper: Upper Case (the selection, or the word at the caret) }
+    function CaseUpper(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.case.lower: Lower Case (the selection, or the word at the caret) }
+    function CaseLower(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.case.title: Title Case (the selection, or the word at the caret) }
+    function CaseTitle(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.case.sentence: Sentence Case (the selection, or the word at the caret) }
+    function CaseSentence(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.moveLines.up: Move Lines Up }
+    function MoveLinesUp(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.moveLines.down: Move Lines Down }
+    function MoveLinesDown(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.deleteLine: Delete Line }
+    function DeleteLine(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.bookmark.next: Next Bookmark }
+    function BookmarkNext(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.bookmark.previous: Previous Bookmark }
+    function BookmarkPrevious(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.fold.next: Next Fold }
+    function FoldNext(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.fold.previous: Previous Fold }
+    function FoldPrevious(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.nextChange: Next Change (the next block of changed lines) }
+    function NextChange(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.previousChange: Previous Change (the previous block of changed lines) }
+    function PreviousChange(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer): WideString; safecall;
+    { editor.alignLines: Align Lines: the selected lines' token in one column (no selection: the caret's line and its neighbours that have it), one undo step }
+    function AlignLines(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer; const AToken: WideString): WideString; safecall;
+    { editor.goToUses: The caret to the end of the uses clause (before its ';') of the caret's section; Alt+Left comes back }
+    function GoToUses(const APath: WideString; ALine, AColumn: Integer; const ASection: WideString): WideString;
+      safecall;
+    { editor.goToVar: The caret to the end of the var section of the routine the caret is in (its last declaration's line); Alt+Left comes back }
+    function GoToVar(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
+    { editor.copyStringsText: Copy Raw Strings: the text of the selection's string literals ('a''b' + sLineBreak + #9'c' -> a'b, a line break, a tab, c; triple-quoted strings too) }
+    function CopyStringsText(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer; AClipboard: WordBool): WideString; safecall;
+    { editor.pasteAsStrings: Paste Strings As: the text as a Pascal string expression in place of the selection (or at the caret), one undo step }
+    function PasteAsStrings(const APath: WideString; ALine, AColumn, AStartLine, AStartColumn, AEndLine,
+      AEndColumn: Integer; const AText, AStyle: WideString): WideString; safecall;
+    { editor.insertGuid: Delphi's Ctrl+Shift+G: a new GUID in place of the selection or at the caret, as ['(...)'] }
+    function InsertGuid(const APath: WideString; ALine, AColumn: Integer; const AForm: WideString): WideString;
+      safecall;
+    { View: the object of a file ('' : the one in front) }
+    function View(const APath: WideString): IEditView; safecall;
+  end;
+
+  IFileServices = interface
+    ['{0749A9A5-78AE-4C3F-8395-E9F5C743CA55}']
+    { file.compare: Compare: two files (left old, right new; an open file's text is its editor's), or with right none the file on disk against its editor (none: the one in front) }
+    function Compare(const ALeft, ARight: WideString; AShow: WordBool): WideString; safecall;
+    { file.compareWith: Compare With: a file (chosen in a dialog, or right) as the old side against the one in front }
+    function CompareWith(const ARight: WideString; AShow: WordBool): WideString; safecall;
   end;
 
   IDesignServices = interface
@@ -238,6 +487,18 @@ type
     procedure HideNonVisual; safecall;
     { designer.revertToInherited: Revert to Inherited }
     procedure RevertToInherited; safecall;
+    { form.check: Check a form: names against the project's naming rules (when it has .lumi/naming.json), access keys used twice in one scope, labels with an access key and no FocusControl, a tab order out of the places' order }
+    function Check(const APath: WideString; AReport: WordBool): WideString; safecall;
+    { form.fix: Fix a form's findings: focusControl (each label to its nearest control), tabOrder (each parent's controls by place); access keys are left to the user }
+    function Fix(const APath, AKinds: WideString): WideString; safecall;
+    { form.namingRules: The project's component naming rules: on when it has .lumi/naming.json (("prefixes": ("TButton": "btn")) put over the default table) }
+    function NamingRules: WideString; safecall;
+    { form.renameComponent: Rename a component: the form, its handlers' keys, a caption that was its name, the unit's field and every use in the unit (handlers keep their names) }
+    function RenameComponent(const APath, AName, ANewName: WideString): WideString; safecall;
+    { form.replaceClass: Components of another class (GExperts' Replace Components): names, children, events and the properties the class has kept, the others left out; the unit's fields retyped, the class's unit in uses. One undo step }
+    function ReplaceClass(const AFile, ANames, AClass: WideString): WideString; safecall;
+    { form.toCode: Components to Code: the components (none named: the selection) and their children as Pascal that makes them at run time - Create(Self), Parent, properties, events; a collection or file() left as a comment. Result (code, declarations) }
+    procedure ToCode(const APath, ANames: WideString); safecall;
   end;
 
   IVersionControlServices = interface
@@ -294,6 +555,15 @@ type
     function Flowchart(const APath: WideString; ALine: Integer; const AVariable: WideString): WideString; safecall;
     { insight.check: A file's problems, checked now (syntax, inspections, the providers') }
     function Check(const APath: WideString): WideString; safecall;
+    { insight.interfaceGaps: What the classes of a file lack of their interfaces (missing methods, methods with another signature) }
+    function InterfaceGaps(const APath: WideString): WideString; safecall;
+    { insight.implementInterfaces: Give the class at a place what its interfaces ask for: the missing methods declared with empty bodies, the headings of those with another signature made the interface's }
+    function ImplementInterfaces(const APath: WideString; ALine: Integer; const AProperties: WideString): WideString;
+      safecall;
+    { insight.updateImplementers: Bring every class of the project implementing the interface at a place in line with it }
+    function UpdateImplementers(const APath: WideString; ALine: Integer): WideString; safecall;
+    { insight.interfaceLinks: For the method declared or implemented at a line: the interface methods it implements, or the classes' methods implementing it }
+    function InterfaceLinks(const APath: WideString; ALine: Integer): WideString; safecall;
   end;
 
   IKeyboardServices = interface
@@ -349,6 +619,10 @@ type
     procedure Clear; safecall;
     { messages.list: Messages }
     function List: WideString; safecall;
+    { messages.next: Next Message (Alt+F8): the error list's next row, its place in the editor }
+    function Next: WideString; safecall;
+    { messages.previous: Previous Message (Alt+F7): the error list's previous row, its place in the editor }
+    function Previous: WideString; safecall;
   end;
 
   IModuleServices = interface
@@ -365,6 +639,11 @@ type
     function Save(const APath: WideString): WideString; safecall;
     { module.close: Close a file }
     function Close(const APath: WideString; ADiscard: WordBool): WordBool; safecall;
+    { Module: the object of a file ('' : the one in front) }
+    function Module(const APath: WideString): IModule; safecall;
+    { ModuleCount: how many files are open; ModuleAt: the object of one of them (0-based) }
+    function ModuleCount: Integer; safecall;
+    function ModuleAt(AIndex: Integer): IModule; safecall;
   end;
 
   IOptionsServices = interface
@@ -385,6 +664,16 @@ type
     function Pages: WideString; safecall;
     { options.list: The IDE's options (Tools > Options), by key }
     function List: WideString; safecall;
+    { ide.optionsPage: Options }
+    procedure IdeOptionsPage(APage: Integer); safecall;
+    { options.export: Export Settings: the options (without this machine's window place and packages), the user's code templates and tools in one file. Result (file, parts) }
+    procedure Export(const AFile: WideString); safecall;
+    { options.import: Import Settings: a file written by options.export - its options over these (this machine's kept) and put on at once, the templates and tools written. Result (file, parts) }
+    procedure Import(const AFile: WideString); safecall;
+    { options.fileAssociations: Explorer's file types lumiStudio can open (Tools > Options > IDE Environment): each extension, its type name and whether Explorer opens it in this lumiStudio }
+    function FileAssociations: WideString; safecall;
+    { options.setFileAssociation: Explorer opens a file type in this lumiStudio (open true) or no longer (false): the current user's registry. Result (extension, registered) }
+    function SetFileAssociation(const AExtension: WideString; AOpen: WordBool): WideString; safecall;
   end;
 
   IPackageServices = interface
@@ -397,6 +686,12 @@ type
     procedure SetEnabled(const APath: WideString; AEnabled: WordBool); safecall;
     { packages.uninstall: Uninstall a design package }
     procedure Uninstall(const APath: WideString); safecall;
+    { package.add: Add a unit or a required package }
+    procedure Add(const APath, ASection, AName: WideString); safecall;
+    { package.info: A package's contains and requires }
+    procedure Info(const APath: WideString); safecall;
+    { package.remove: Remove a unit or a required package }
+    procedure Remove(const APath, ASection, AName: WideString); safecall;
   end;
 
   IDockServices = interface
@@ -441,6 +736,14 @@ type
     procedure SetOption(const AKey, AValue, AConfiguration: WideString); safecall;
     { project.setConfiguration: Set the build configuration }
     function SetConfiguration(const AName: WideString): WideString; safecall;
+    { project.archive: Archive Project: the files git tracks in the project's folder, as they are now, in a zip (default out/archive/<project>-<time>.zip). Result (file, count) }
+    procedure Archive(const AFile: WideString); safecall;
+    { project.optionsPage: Options }
+    procedure OptionsPage(APage: Integer); safecall;
+    { project.peInfo: PE Information: the DLLs a program or package imports (each found where Windows looks, or not) and the names it exports; written to the messages unless log is false. Result (file, imports:[(module, found, path, names)], missing, exports) }
+    procedure PeInfo(const AFile: WideString; ALog: WordBool); safecall;
+    { project.nodeRect: Project tree row }
+    procedure NodeRect(const AName: WideString); safecall;
   end;
 
   IRefactorServices = interface
@@ -453,6 +756,12 @@ type
     { refactor.run: Run a refactoring at a place or on a range (or only see what it changes) }
     function Run(const AKind, APath: WideString; ALine, AColumn, AEndLine, AEndColumn: Integer; const AName, AType,
       AParameters: WideString; APreview: WordBool): WideString; safecall;
+    { refactor.extractInterfaceAt: Extract an interface from the class at a place: its public methods and the properties read and written through methods }
+    function ExtractInterfaceAt(const APath: WideString; ALine: Integer; const AName: WideString): WideString;
+      safecall;
+    { refactor.extractAllStrings: CnPack's Extract Strings: the string literals of the unit's routine bodies as resourcestrings (one name a text; a text declared already keeps its name). One undo step }
+    function ExtractAllStrings(const APath: WideString; AAll: WordBool; const ASkip, ANames: WideString;
+      APreview: WordBool): WideString; safecall;
   end;
 
   IRunServices = interface
@@ -476,6 +785,10 @@ type
     { search.inFiles: Find in files }
     function InFiles(const AText, AMasks, AFolder: WideString; ACaseSensitive, ARegex, ASkipComments,
       ASkipStrings: WordBool): WideString; safecall;
+    { search.history: The earlier Find in Files, the newest first (at most 10) }
+    function History: WideString; safecall;
+    { search.showResults: An earlier Find in Files' results in Search Results again }
+    function ShowResults(AIndex: Integer): WideString; safecall;
   end;
 
   IStatusServices = interface
@@ -502,6 +815,14 @@ type
     procedure AddButton(const ACommand, AIcon: WideString); safecall;
     { toolbar.buttons: The tool bar's buttons (their hints: title and key) }
     function Buttons: WideString; safecall;
+  end;
+
+  IWindowServices = interface
+    ['{1A2F31D7-0E9C-461A-B485-87A49E09639B}']
+    { window.openFileSet: Open a named set of files (those gone left out). Result (name, count) }
+    procedure OpenFileSet(const AName: WideString; AClose: WordBool); safecall;
+    { window.saveFileSet: Save the files open now as a named set (the project's). Result (name, count) }
+    procedure SaveFileSet(const AName: WideString); safecall;
   end;
 
   IWizardServices = interface
@@ -535,7 +856,9 @@ type
     function Debugger: IDebuggerServices; safecall;
     function FormEditor: IFormEditorServices; safecall;
     function Desktops: IDesktopServices; safecall;
+    function Edit: IEditServices; safecall;
     function Editor: IEditorServices; safecall;
+    function Files: IFileServices; safecall;
     function Design: IDesignServices; safecall;
     function VersionControl: IVersionControlServices; safecall;
     function Help: IHelpServices; safecall;
@@ -556,6 +879,7 @@ type
     function Status: IStatusServices; safecall;
     function Tests: ITestServices; safecall;
     function ToolBars: IToolBarServices; safecall;
+    function Window: IWindowServices; safecall;
     function Wizards: IWizardServices; safecall;
   end;
 
@@ -564,7 +888,7 @@ type
   TIdePluginUnregister = procedure; stdcall;
 
 const
-  IdeApiVersion = 5;
+  IdeApiVersion = 6;
   IdePluginApiVersionName = 'IdePluginApiVersion';
   IdePluginRegisterName = 'IdePluginRegister';
   IdePluginUnregisterName = 'IdePluginUnregister';

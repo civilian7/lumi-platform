@@ -87,6 +87,7 @@ type
     procedure UnregisterCommand(const AId: WideString); safecall;
     function Execute(const AId, AArgsJson: WideString): WideString; safecall;
     function CommandsJson: WideString; safecall;
+    function LastError: WideString; safecall;
   end;
 
   TVisualizerServices = class(TInterfacedObject, IVisualizerServices)
@@ -197,6 +198,11 @@ end;
 function TCommandServices.Execute(const AId, AArgsJson: WideString): WideString;
 begin
   Result := WideString(ExecuteCommand(string(AId), string(AArgsJson)));
+end;
+
+function TCommandServices.LastError: WideString;
+begin
+  Result := WideString(LastCommandError);
 end;
 
 function TCommandServices.CommandsJson: WideString;

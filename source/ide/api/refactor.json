@@ -329,6 +329,14 @@
       [
         "Run",
         "refactor.run"
+      ],
+      [
+        "ExtractInterfaceAt",
+        "refactor.extractInterfaceAt"
+      ],
+      [
+        "ExtractAllStrings",
+        "refactor.extractAllStrings"
       ]
     ]
   }

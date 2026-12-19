@@ -35,7 +35,7 @@
 {$R lumi.res}
 
 uses
-  Windows, Winsock2, SysUtils, Classes, Win32.UI.Shell, Win32.Foundation, System.JsonDataObjects, LumiUses, LumiPe, LumiDproj, LumiRun, LumiAbi, LumiProjectFile;
+  Windows, Winsock2, SysUtils, Classes, Win32.UI.Shell, Win32.Foundation, System.JsonDataObjects, LumiUses, LumiPe, LumiDproj, LumiRun, LumiAbi, LumiProjectFile, System.SqlMapper;
 
 type
   TDiag = record
@@ -4380,6 +4380,38 @@ begin
     Report(Command, True);
     Halt(0);
   end;
+  if Command = 'sqlmapper' then
+  begin
+    { lumi sqlmapper <folder> [out.xml]: the 2-way .sql files of a folder (one statement a file, the folder the
+      namespace) as the mapper XML the engine runs (System.SqlMapper) }
+    if ParamCount < 2 then
+    begin
+      WriteLn('usage: lumi sqlmapper <folder> [out.xml]');
+      Halt(2);
+    end;
+    try
+      var SqlFolder := ExcludeTrailingPathDelimiter(ExpandFileName(ParamStr(2)));
+      var OutFile := ChangeFileExt(ExcludeTrailingPathDelimiter(SqlFolder), '') + '.mapper.xml';
+      if ParamCount >= 3 then
+        OutFile := ExpandFileName(ParamStr(3));
+      var Lines := TStringList.Create;
+      try
+        Lines.Text := SqlFolderToMapperXml(SqlFolder);
+        Lines.WriteBOM := False;
+        Lines.SaveToFile(OutFile, TEncoding.UTF8);
+      finally
+        Lines.Free;
+      end;
+      WriteLn('sqlmapper: ' + OutFile);
+      Halt(0);
+    except
+      on E: Exception do
+      begin
+        WriteLn('sqlmapper: ' + E.Message);
+        Halt(1);
+      end;
+    end;
+  end;
   if Command = 'lib' then
   begin
     Ok := BuildLib;
@@ -4391,7 +4423,7 @@ begin
   begin
     WriteLn('usage: lumi lib | lumi build|rebuild|check|run|test [project dir] [--json] [--fix] [--format=msbuild|github|delphi] | ' +
       'lumi tests [test project dir] [--coverage] [--junit=file] [--cobertura=file] | lumi ide commands|call ... | ' +
-      'lumi form schema|check|fmt ...');
+      'lumi form schema|check|fmt ... | lumi sqlmapper <folder> [out.xml]');
     Halt(2);
   end;
   try

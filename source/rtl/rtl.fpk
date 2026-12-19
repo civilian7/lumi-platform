@@ -63,6 +63,7 @@ contains
   System.Base64,
   System.DllLoader,
   System.PropertyChecks,
+  System.SqlMapper,
   System.Xml.Dom,
   System.Xml.Api,
   System.Xml,

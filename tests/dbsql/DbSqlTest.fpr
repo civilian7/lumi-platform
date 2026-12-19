@@ -10,6 +10,7 @@ uses
   System.Classes,
   System.IOUtils,
   Data.Sql.MapperGen,
+  System.SqlMapper,
   TypedMapper,
   Data.DB,
   Data.Sql.Components,
@@ -299,6 +300,46 @@ begin
     Query.Free;
     Database.Free;
   end;
+end;
+
+{ 2-way SQL: the .sql files of tests\dbsql\sql\shop as the mapper XML, which the engine then runs }
+procedure CheckSqlMapper;
+begin
+  var Folder := TPath.Combine(TPath.GetDirectoryName(ParamStr(0)), '..\sql\shop');
+  var Xml := SqlFolderToMapperXml(Folder);
+  var Mapper := TMyBatis.Create;
+  var Params := TMyBatisParams.Create;
+  try
+    Mapper.DatabaseId := 'sqlite';
+    Mapper.LoadMapperString(Xml);
+    var Bound: TArray<TParamValue>;
+    Check(Mapper.HasStatement('shop.find') and Mapper.HasStatement('shop.byIds') and Mapper.HasStatement('shop.add'),
+      'sql mapper: one statement a file, the folder the namespace');
+    Params.SetStr('column', 'Id');
+    Check(Flat(Mapper.BuildSQL('shop.find', Params, Bound)) = 'SELECT Id, Name, City FROM Customer WHERE 1 = 1 ORDER BY Id',
+      'sql mapper: the directives of an unset parameter drop out');
+    Params.SetStr('city', 'Seoul');
+    Params.SetInt('minId', 2);
+    var Sql := Flat(Mapper.BuildSQL('shop.find', Params, Bound));
+    Check((Pos('AND City = :city', Sql) > 0) and (Pos('AND Id > :minId', Sql) > 0) and (Length(Bound) = 2),
+      'sql mapper: the sample values give way to the parameters: ' + Sql);
+    Params.SetList('ids', TArray<Int64>.Create(4, 5));
+    Sql := Flat(Mapper.BuildSQL('shop.byIds', Params, Bound));
+    Check((Pos('IN (', Sql) > 0) and (Pos(',', Sql) > 0) and (Length(Bound) = 2) and (Pos(';', Sql) = 0),
+      'sql mapper: a for directive is a foreach, the semicolon is gone: ' + Sql);
+    Check(Pos('#{id,javaType=Long}', Xml) > 0, 'sql mapper: :Type is the javaType');
+  finally
+    Params.Free;
+    Mapper.Free;
+  end;
+  var Fault := '';
+  try
+    SqlToMapperStatement('x', 'SELECT 1 /*%if a */ AND 2');
+  except
+    on E: Exception do
+      Fault := E.Message;
+  end;
+  Check(Pos('not closed', Fault) > 0, 'sql mapper: an unclosed directive is an error');
 end;
 
 { databaseId: a statement for one database wins over the plain one of its id, whatever the order }
@@ -734,6 +775,7 @@ begin
       TFile.Delete(LEditorFile);
     Application.Initialize;
     CheckMapperDatabaseId;
+    CheckSqlMapper;
     CheckMapperEditor(LEditorFile);
     var LGenFile := TPath.Combine(TPath.GetDirectoryName(ParamStr(0)), 'dbsqlgen.db');
     if TFile.Exists(LGenFile) then

@@ -166,6 +166,14 @@ run = subprocess.run([str(ROOT / 'tests' / 'dbsql' / 'out' / 'DbSqlTest.exe')], 
 db_lines = run.stdout.decode('utf-8', 'replace').splitlines()
 check(run.returncode == 0 and len(db_lines) >= 22 and all(line.startswith('ok ') for line in db_lines),
       'dbsql: database, query and table on SQLite', '\n'.join(line for line in db_lines if not line.startswith('ok ')))
+# 2e'''-b. lumi sqlmapper: the 2-way .sql files of a folder as the mapper XML (namespace = folder, id = file)
+sql_xml = TEST_OUT / 'shop.mapper.xml'
+run = subprocess.run([str(ROOT / 'bin' / 'lumi.exe'), 'sqlmapper', str(ROOT / 'tests' / 'dbsql' / 'sql' / 'shop'), str(sql_xml)],
+                     capture_output=True, timeout=60, creationflags=FLAGS)
+code = run.returncode
+sql_text = sql_xml.read_text(encoding='utf-8') if sql_xml.exists() else ''
+check(code == 0 and '<mapper namespace="shop">' in sql_text and '<foreach collection="ids"' in sql_text and '#{city,javaType=String}' in sql_text,
+      'lumi sqlmapper: .sql files to mapper XML', sql_text[:200])
 # 2e''''. the native ports from SC: hash (NIST/RFC vectors, CPU paths), crypt (Ed25519, SecretBox, Argon2,
 #       PBKDF2), compress (every codec and archive format over lumicompress.dll), the XLSX engine and the XLSX
 #       report engine. Each prints 'ok <name>' / 'FAIL <name>' per check

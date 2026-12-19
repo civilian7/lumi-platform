@@ -55,6 +55,7 @@ contains
   Vcl.LogViewer,
   Vcl.MainForm,
   Vcl.Manual,
+  Vcl.MenuActions,
   Vcl.MenuBinder,
   Vcl.ModuleManager,
   Vcl.ModuleResidents,

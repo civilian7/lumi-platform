@@ -81,6 +81,7 @@ contains
   Vcl.MarkdownTypes,
   Vcl.Mask,
   Vcl.Memo,
+  Vcl.MenuForms,
   Vcl.MenuManager,
   Vcl.MessageDialog,
   Vcl.MiniChart,

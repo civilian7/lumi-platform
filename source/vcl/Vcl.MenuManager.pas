@@ -25,7 +25,7 @@
 ///     "main": [
 ///       { "id": "file", "caption": "파일(&amp;F)", "items": [
 ///           { "id": "file.open", "caption": "열기", "icon": "folder-open", "shortcut": "Ctrl+O",
-///             "hint": "파일을 연다", "data": { "screen": "OpenDialog" } },
+///             "hint": "파일을 연다", "screen": "OpenDialog", "roles": ["admin", "user"] },
 ///           { "type": "separator" },
 ///           { "id": "file.exit", "caption": "끝내기" } ] } ],
 ///     "toolbar": [ { "ref": "file.open" }, { "type": "separator" }, { "id": "help", "icon": "help" } ],
@@ -35,9 +35,15 @@
 ///   </code>
 ///   <para>항목 키: <c>id</c> · <c>type</c>(<c>item</c> 기본 / <c>separator</c> / <c>group</c>) · <c>caption</c> ·
 ///   <c>icon</c> · <c>shortcut</c> · <c>hint</c> · <c>command</c>(명령 이름) · <c>badge</c> · <c>enabled</c> ·
-///   <c>visible</c> · <c>checked</c> · <c>tag</c> · <c>data</c>(임의 JSON 객체 — 눌렀을 때 그대로 넘어간다) · <c>items</c>(하위).
+///   <c>visible</c> · <c>checked</c> · <c>tag</c> · <c>items</c>(하위). <b>그 밖의 키는 모두 자유 키-값</b>으로 항목에 보관되어
+///   <see cref="TMenuInfo.Data"/> 로 읽는다 — 값은 문자열·숫자·참거짓·배열·객체 무엇이든 되고, 눌렀을 때 그대로 넘어간다
+///   (예: <c>"screen": "OpenDialog"</c>, <c>"roles": ["admin"]</c>).
 ///   <c>{ "ref": "id" }</c> 는 이미 정의된 항목을 가리킨다(정의를 되풀이하지 않고 같은 정보를 다른 곳에 놓는다) —
 ///   <c>side</c> 와 <c>toolbar</c> 에서만 쓸 수 있고, 가리키는 쪽은 <c>main</c>(<c>toolbar</c> 는 <c>side</c> 도) 에 있어야 한다.</para>
+///   <para><b>동작(action)</b>: 자유 키 <c>"action"</c> 이 있으면 눌렀을 때 그 이름으로 등록된 동작이 실행된다
+///   (<see cref="TMenuManager.RegisterAction"/>). 기본 제공 — <c>package</c>(패키지의 폼, <c>Vcl.MenuActions</c>),
+///   <c>form</c>(exe 에 내장된 폼, 같은 유닛), <c>url</c>(내장 브라우저, <c>Vcl.MenuWebAction</c>), <c>custom</c>(사용자 정의 —
+///   <c>"handler": "이름"</c> 으로 등록한 처리기). 동작에 필요한 값은 같은 항목의 자유 키로 적는다.</para>
 ///   <para>주의: 메인 스레드 전용이다.</para>
 /// </remarks>
 unit Vcl.MenuManager;
@@ -59,6 +65,8 @@ resourcestring
   SMenuDuplicateIdFormat = '메뉴 JSON: id "%s" 가 두 번 나옵니다.';
   SMenuRefNotAllowedFormat = '메뉴 JSON: "%s" 에서는 ref 를 쓸 수 없습니다.';
   SMenuRefUnknownFormat = '메뉴 JSON: ref "%s" 가 가리키는 항목이 없습니다.';
+  SMenuActionUnknownFormat = '메뉴 "%s": 등록되지 않은 동작 "%s" 입니다.';
+  SMenuActionNoHandlerFormat = '메뉴 "%s": action "custom" 에는 등록된 이름의 handler 키가 필요합니다("%s").';
   SMenuUnknownTypeFormat = '메뉴 JSON: 알 수 없는 type "%s" (item, separator, group).';
 
 type
@@ -99,6 +107,21 @@ type
   public
     constructor Create;
     destructor Destroy; override;
+    /// <summary>자유 키-값에 그 키가 있는지.</summary>
+    /// <param name="AKey">키.</param>
+    function  Has(const AKey: string): Boolean;
+    /// <summary>자유 키-값을 글로 읽는다. 없으면 기본값.</summary>
+    /// <param name="AKey">키.</param>
+    /// <param name="ADefault">없을 때 돌려줄 값.</param>
+    function  Str(const AKey: string; const ADefault: string = ''): string;
+    /// <summary>자유 키-값을 정수로 읽는다. 없으면 기본값.</summary>
+    /// <param name="AKey">키.</param>
+    /// <param name="ADefault">없을 때 돌려줄 값.</param>
+    function  Int(const AKey: string; ADefault: Integer = 0): Integer;
+    /// <summary>자유 키-값을 참거짓으로 읽는다. 없으면 기본값.</summary>
+    /// <param name="AKey">키.</param>
+    /// <param name="ADefault">없을 때 돌려줄 값.</param>
+    function  Bool(const AKey: string; ADefault: Boolean = False): Boolean;
     /// <summary>뱃지 글(알림 개수 등). 사이드 메뉴가 줄 오른쪽에 보인다.</summary>
     property Badge: string read FBadge;
     /// <summary>표시 글.</summary>
@@ -108,7 +131,7 @@ type
     /// <summary>연결할 명령 이름(<c>TCommandManager</c>). 비면 없다.</summary>
     property CommandName: string read FCommandName;
     /// <summary>
-    ///   정의의 <c>data</c> 객체. 없으면 <c>nil</c>. 항목이 소유하니 <b>해제하지 않는다</b> —
+    ///   표준 키(<c>id</c>·<c>caption</c> …) 밖의 <b>자유 키-값</b>. 항상 있다(없으면 빈 객체). 항목이 소유하니 <b>해제하지 않는다</b> —
     ///   다시 읽거나 <c>Clear</c> 하면 사라지므로 오래 쥘 값은 복사한다.
     /// </summary>
     property Data: TJsonObject read FData;
@@ -175,6 +198,7 @@ type
     class destructor Destroy;
   private
     FClickDepth: Integer;
+    FActions: TDictionary<string, TMenuClickHandler>;
     FHandlers: TDictionary<string, TMenuClickHandler>;
     FOnClick: TMenuClickHandler;
     FSet: TMenuSet;
@@ -186,6 +210,7 @@ type
     function  GetToolbarItems: TList<TMenuInfo>;
     procedure ChangeState(const AId: string; ASetter: TProc<TMenuInfo>);
     procedure DispatchClick(const AId: string; AInfo: TMenuInfo; ASource: TObject);
+    procedure RunAction(const AInfo: TMenuInfo; ASource: TObject);
     procedure NotifyChanged(AInfo: TMenuInfo);
     procedure NotifyReloaded;
     procedure ParseItems(AArray: TJsonArray; AParent: TMenuInfo; ATarget: TList<TMenuInfo>; ASet: TMenuSet;
@@ -235,6 +260,17 @@ type
     /// <param name="AId">항목 id.</param>
     /// <param name="AHandler">처리기.</param>
     procedure Handle(const AId: string; const AHandler: TMenuClickHandler);
+    /// <summary>
+    ///   <b>동작</b>을 등록한다 — 항목의 <c>"action"</c> 키가 <paramref name="AKind"/> 이면 눌렀을 때 실행된다.
+    ///   같은 이름을 다시 등록하면 바꿔 쥔다. 이름은 대소문자를 가리지 않는다.
+    /// </summary>
+    /// <param name="AKind">동작 이름(<c>package</c>·<c>form</c>·<c>url</c>·<c>custom</c> 말고도 앱이 정한 이름).</param>
+    /// <param name="AHandler">실행할 처리기. 항목의 모든 자유 키는 <c>AInfo.Data</c> 로 읽는다.</param>
+    procedure RegisterAction(const AKind: string; const AHandler: TMenuClickHandler);
+    /// <summary>등록한 동작을 뺀다(없으면 아무 일 없다).</summary>
+    procedure UnregisterAction(const AKind: string);
+    /// <summary>그 이름의 동작이 등록돼 있는지.</summary>
+    function  HasAction(const AKind: string): Boolean;
 
     /// <summary>항목의 사용 여부를 바꾸고 연결된 화면에 알린다.</summary>
     /// <param name="AId">항목 id. 없으면 <c>EMenuError</c>.</param>
@@ -282,6 +318,11 @@ implementation
 uses
   System.Lang;
 
+const
+  { 항목 정의에서 뜻이 정해진 키 — 이 밖의 키는 자유 키-값(TMenuInfo.Data)이다. }
+  StandardKeys: array[0..13] of string = ('id', 'type', 'caption', 'icon', 'shortcut', 'hint', 'command', 'badge',
+    'enabled', 'visible', 'checked', 'tag', 'items', 'ref');
+
 {$REGION 'TMenuInfo'}
 
 constructor TMenuInfo.Create;
@@ -291,6 +332,7 @@ begin
   FEnabled := True;
   FVisible := True;
   FItems := TList<TMenuInfo>.Create;
+  FData := TJsonObject.Create;
 end;
 
 destructor TMenuInfo.Destroy;
@@ -299,6 +341,47 @@ begin
   FData.Free;
 
   inherited Destroy;
+end;
+
+function TMenuInfo.Has(const AKey: string): Boolean;
+begin
+  Result := FData.Contains(AKey);
+end;
+
+function TMenuInfo.Str(const AKey: string; const ADefault: string): string;
+begin
+  if FData.Contains(AKey) then
+  begin
+    Result := FData.S[AKey];
+  end
+  else
+  begin
+    Result := ADefault;
+  end;
+end;
+
+function TMenuInfo.Int(const AKey: string; ADefault: Integer): Integer;
+begin
+  if FData.Contains(AKey) then
+  begin
+    Result := FData.I[AKey];
+  end
+  else
+  begin
+    Result := ADefault;
+  end;
+end;
+
+function TMenuInfo.Bool(const AKey: string; ADefault: Boolean): Boolean;
+begin
+  if FData.Contains(AKey) then
+  begin
+    Result := FData.B[AKey];
+  end
+  else
+  begin
+    Result := ADefault;
+  end;
 end;
 
 function TMenuInfo.GetPath: string;
@@ -369,12 +452,14 @@ begin
 
   FSet := TMenuSet.Create;
   FHandlers := TDictionary<string, TMenuClickHandler>.Create;
+  FActions := TDictionary<string, TMenuClickHandler>.Create;
   FViews := TList<IMenuView>.Create;
 end;
 
 destructor TMenuManager.Destroy;
 begin
   FViews.Free;
+  FActions.Free;
   FHandlers.Free;
   FSet.Free;
 
@@ -474,9 +559,12 @@ begin
 
   Result.FChecked := AObject.B['checked'];
 
-  if AObject.Contains('data') and (AObject.Types['data'] = jdtObject) then
+  { 표준 키가 아닌 것은 모두 자유 키-값 — 값의 종류를 그대로 지닌 채 복사하고 표준 키만 걷어 낸다. }
+  Result.FData.Free;
+  Result.FData := AObject.Clone;
+  for var I := 0 to High(StandardKeys) do
   begin
-    Result.FData := AObject.O['data'].Clone;
+    Result.FData.Remove(StandardKeys[I]);
   end;
 
   if AObject.Contains('items') then
@@ -637,6 +725,12 @@ begin
     LHandler(LInfo, ASource);
   end;
 
+  { 항목에 "action" 이 있으면 등록된 동작을 실행한다. 처리기(Handle)가 먼저 보고 OnClick 이 마지막으로 본다. }
+  if LInfo.Str('action') <> '' then
+  begin
+    RunAction(LInfo, ASource);
+  end;
+
   if Assigned(LOnClick) then
   begin
     { 이 처리기 앞에서 정의가 바뀌었을 수 있다 — 다시 찾는다. 없어졌으면 부르지 않는다. }
@@ -645,6 +739,46 @@ begin
       LOnClick(LInfo, ASource);
     end;
   end;
+end;
+
+procedure TMenuManager.RunAction(const AInfo: TMenuInfo; ASource: TObject);
+var
+  LHandler: TMenuClickHandler;
+begin
+  var LKind := LowerCase(AInfo.Str('action'));
+  var LKey := LKind;
+
+  { 사용자 정의: 처리기 이름은 항목의 handler 키로 정한다. 같은 처리기를 여러 항목이 나눠 쓸 수 있다. }
+  if LKind = 'custom' then
+  begin
+    LKey := LowerCase(AInfo.Str('handler'));
+    if (LKey = '') or not FActions.ContainsKey(LKey) then
+    begin
+      raise EMenuError.Create(SRes(@SMenuActionNoHandlerFormat, [AInfo.Id, AInfo.Str('handler')]));
+    end;
+  end;
+
+  if not FActions.TryGetValue(LKey, LHandler) or not Assigned(LHandler) then
+  begin
+    raise EMenuError.Create(SRes(@SMenuActionUnknownFormat, [AInfo.Id, AInfo.Str('action')]));
+  end;
+
+  LHandler(AInfo, ASource);
+end;
+
+procedure TMenuManager.RegisterAction(const AKind: string; const AHandler: TMenuClickHandler);
+begin
+  FActions.AddOrSetValue(LowerCase(AKind), AHandler);
+end;
+
+procedure TMenuManager.UnregisterAction(const AKind: string);
+begin
+  FActions.Remove(LowerCase(AKind));
+end;
+
+function TMenuManager.HasAction(const AKind: string): Boolean;
+begin
+  Result := FActions.ContainsKey(LowerCase(AKind));
 end;
 
 procedure TMenuManager.Handle(const AId: string; const AHandler: TMenuClickHandler);

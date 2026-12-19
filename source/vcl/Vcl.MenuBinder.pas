@@ -29,6 +29,7 @@ uses
   Vcl.Bar,
   Vcl.BarBase,
   Vcl.MenuManager,
+  Vcl.MenuActions,
   Vcl.NavView;
 {$ENDREGION}
 
@@ -382,7 +383,7 @@ begin
     LItem.Tag := LInfo.Tag;
     LItem.Enabled := LInfo.Enabled;
     LItem.Visible := LInfo.Visible;
-    if LInfo.Data <> nil then
+    if LInfo.Data.Count > 0 then
     begin
       LItem.UserData := LInfo.Data;
     end;

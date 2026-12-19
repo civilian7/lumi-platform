@@ -15,7 +15,8 @@ const
     '{' +
     ' "main": [' +
     '  { "id": "file", "caption": "File", "items": [' +
-    '    { "id": "file.open", "caption": "Open", "icon": "folder", "shortcut": "Ctrl+O", "data": { "screen": "open" } },' +
+    '    { "id": "file.open", "caption": "Open", "icon": "folder", "shortcut": "Ctrl+O", "screen": "open", "level": 3, "audit": true, ' +
+    '"roles": [ "admin", "user" ], "meta": { "owner": "sales" } },' +
     '    { "type": "separator" },' +
     '    { "id": "file.exit", "caption": "Exit", "enabled": false } ] },' +
     '  { "id": "help", "caption": "Help" } ],' +
@@ -76,7 +77,17 @@ begin
   var Open := Manager.Find('FILE.OPEN');
   Check('find: case-blind, values', (Open <> nil) and (Open.Caption = 'Open') and (Open.Shortcut = 'Ctrl+O') and
     (Open.Icon = 'folder') and (Open.Path = 'file/file.open'));
-  Check('data: kept', (Open <> nil) and (Open.Data <> nil) and (Open.Data.S['screen'] = 'open'));
+  { every key that is not a standard one is a free key-value, of any kind }
+  Check('free keys: string, number, bool', (Open <> nil) and Open.Has('screen') and (Open.Str('screen') = 'open') and
+    (Open.Int('level') = 3) and Open.Bool('audit'));
+  Check('free keys: array and object', (Open <> nil) and (Open.Data.A['roles'].Count = 2) and
+    (Open.Data.A['roles'].S[0] = 'admin') and (Open.Data.O['meta'].S['owner'] = 'sales'));
+  Check('free keys: standard keys stay out', (Open <> nil) and (not Open.Has('caption')) and (not Open.Has('id')) and
+    (not Open.Has('items')) and (Open.Data.Count = 5), IntToStr(Open.Data.Count));
+  Check('free keys: defaults when missing', (Open <> nil) and (Open.Str('x', 'd') = 'd') and (Open.Int('x', 7) = 7) and
+    Open.Bool('x', True) and (Manager.Find('help').Data.Count = 0));
+  Open.Data.S['added'] := 'later';
+  Check('free keys: set from code', Open.Str('added') = 'later');
   Check('ref: the same info', Manager.ToolbarItems[0] = Open);
   Check('ref: side points to main', Manager.SideItems[0].Items[1] = Manager.Find('file.exit'));
   Check('state: enabled false from the file', not Manager.Find('file.exit').Enabled);

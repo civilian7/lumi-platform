@@ -211,6 +211,18 @@ run = subprocess.run([str(ROOT / 'tests' / 'modulemanager' / 'out' / 'ModuleMana
 lines = manager_report.read_text(encoding='utf-8').splitlines() if manager_report.exists() else []
 check(len(lines) == 16 and all(line.startswith('ok') for line in lines), 'form manager: .fpl, unload at zero forms, before-load hook',
       '; '.join(line for line in lines if not line.startswith('ok')) or str(run.returncode))
+# 2e'''''-. menu actions: what a click does - a package's form, a built-in form, the built-in browser (with a login
+#            handler), a custom handler. Needs the form manager's test package, built above.
+code, result = lumi('build', ROOT / 'tests' / 'menuactions')
+check(code == 0 and result.get('ok'), 'menu actions: the host builds (runtime packages)', str(result.get('diagnostics', ''))[:300])
+actions_report = ROOT / 'tests' / 'menuactions' / 'out' / 'report.txt'
+actions_report.unlink(missing_ok=True)
+run = subprocess.run([str(ROOT / 'tests' / 'menuactions' / 'out' / 'MenuActionsApp.exe'),
+                      str(ROOT / 'tests' / 'modulemanager' / 'pkg' / 'out'), str(actions_report)],
+                     capture_output=True, timeout=120, creationflags=FLAGS, env=manager_env)
+lines = actions_report.read_text(encoding='utf-8').splitlines() if actions_report.exists() else []
+check(len(lines) == 31 and all(line.startswith('ok') for line in lines), 'menu actions: package, built-in form, url + login, custom',
+      '; '.join(line for line in lines if not line.startswith('ok')) or str(run.returncode))
 # 2e'''''-. the menu manager: JSON in, menu bar / tool bar / side menu filled, the menu info handed on when clicked
 code, result = lumi('build', ROOT / 'tests' / 'menumanager')
 check(code == 0 and result.get('ok'), 'menu manager: test builds', str(result.get('diagnostics', ''))[:300])

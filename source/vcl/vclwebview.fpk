@@ -12,6 +12,7 @@ requires
   vclctrls;
 
 contains
-  Vcl.Edge;
+  Vcl.Edge,
+  Vcl.MenuWebAction;
 
 end.

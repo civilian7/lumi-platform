@@ -134,7 +134,7 @@ begin
       end;
       for var Id in StatementList do
       begin
-        if Id = '' then
+        if (Id = '') or not Mapper.HasStatement(Id) or (Consts.IndexOf(Format('  %sId = ''%s'';', [PascalName(Id), Id])) >= 0) then
           Continue;
         var Base := PascalName(Id);
         var Names := Mapper.StatementParamNames(Id);

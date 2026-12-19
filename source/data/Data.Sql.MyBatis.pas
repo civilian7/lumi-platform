@@ -151,13 +151,20 @@ type
     FKinds: TDictionary<string, TMyBatisStmtKind>;   // 'namespace.id' → statement kind
     FResultMaps: TDictionary<string, TArray<TResultMapping>>;   // 'namespace.resultMapId' → 매핑 배열
     FStmtResultMap: TDictionary<string, string>;                  // statement fqId → resultMap fqId
+    FDatabaseId: string;
+    FSpecific: TDictionary<string, Boolean>;   // fqId → a databaseId statement took the place
     procedure RegisterNode(const ANamespace, AId, AKind: string; ANode: TObject; AAllowEmptyId: Boolean = False;
-      const AResultMapRef: string = '');
+      const AResultMapRef: string = ''; const ADatabaseId: string = '');
     function ResolveId(const ANamespace, ARef: string): string;
     procedure ParseMapper(const AXml: string);
   public
     constructor Create;
     destructor Destroy; override;
+    /// <summary>
+    ///   이 매퍼가 돌 DB 종류(sqlite, postgresql, mysql, oracle, sqlserver, odbc). Xml 을 읽기 전에 정한다:
+    ///   <c>databaseId=".."</c> 가 붙은 문장은 일치할 때만 등록되고 같은 id 의 일반 문장보다 우선한다.
+    /// </summary>
+    property DatabaseId: string read FDatabaseId write FDatabaseId;
 
     /// <summary>
     ///   매퍼 XML 파일 로드. UTF-8 가정. 루트가 <c>&lt;mapper&gt;</c> 이면 그 자식 statement 들을,
@@ -1764,10 +1771,12 @@ begin
   FKinds := TDictionary<string, TMyBatisStmtKind>.Create;
   FResultMaps := TDictionary<string, TArray<TResultMapping>>.Create;
   FStmtResultMap := TDictionary<string, string>.Create;
+  FSpecific := TDictionary<string, Boolean>.Create;
 end;
 
 destructor TMyBatis.Destroy;
 begin
+  FSpecific.Free;
   FStmtResultMap.Free;
   FResultMaps.Free;
   FKinds.Free;
@@ -1778,7 +1787,7 @@ begin
 end;
 
 procedure TMyBatis.RegisterNode(const ANamespace, AId, AKind: string; ANode: TObject; AAllowEmptyId: Boolean = False;
-  const AResultMapRef: string = '');
+  const AResultMapRef: string = ''; const ADatabaseId: string = '');
 var
   LFqId: string;
 begin
@@ -1789,6 +1798,22 @@ begin
     LFqId := ANamespace + '.' + AId
   else
     LFqId := AId;
+
+  // databaseId: 맞는 DB 의 문장만 받고, 같은 id 의 일반 문장보다 앞선다(읽는 순서와 무관)
+  if ADatabaseId <> '' then
+  begin
+    if not SameText(ADatabaseId, FDatabaseId) then
+    begin
+      ANode.Free;
+      Exit;
+    end;
+    FSpecific.AddOrSetValue(LFqId, True);
+  end
+  else if FSpecific.ContainsKey(LFqId) then
+  begin
+    ANode.Free;
+    Exit;
+  end;
 
   if SameText(AKind, 'sql') then
   begin
@@ -1923,7 +1948,7 @@ begin
             LNode := TNode.Create(nkRoot);
             try
               CompileXmlChildren(LChild, LNode);
-              RegisterNode(LNamespace, LId, LName, LNode, False, XmlAttr(LChild, 'resultMap'));
+              RegisterNode(LNamespace, LId, LName, LNode, False, XmlAttr(LChild, 'resultMap'), XmlAttr(LChild, 'databaseId'));
             except
               LNode.Free;
               raise;

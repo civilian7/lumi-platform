@@ -297,6 +297,50 @@ begin
   end;
 end;
 
+{ databaseId: a statement for one database wins over the plain one of its id, whatever the order }
+procedure CheckMapperDatabaseId;
+const
+  Xml =
+    '<mapper namespace="d">' +
+    '<select id="page" databaseId="postgresql">SELECT 1 LIMIT 5</select>' +
+    '<select id="page">SELECT 2 FETCH FIRST 5</select>' +
+    '<select id="only" databaseId="mysql">SELECT 3</select>' +
+    '<select id="plain">SELECT 4</select>' +
+    '<select id="plain" databaseId="sqlite">SELECT 5</select>' +
+    '</mapper>';
+begin
+  var Bound: TArray<TParamValue>;
+  var Params := TMyBatisParams.Create;
+  try
+    var Cases: TArray<string> := ['postgresql|d.page|SELECT 1 LIMIT 5', 'sqlite|d.page|SELECT 2 FETCH FIRST 5',
+      '|d.page|SELECT 2 FETCH FIRST 5', 'sqlite|d.plain|SELECT 5', 'mysql|d.plain|SELECT 4', 'mysql|d.only|SELECT 3'];
+    for var Line in Cases do
+    begin
+      var Case_ := Line.Split(['|']);
+      var Mapper := TMyBatis.Create;
+      try
+        Mapper.DatabaseId := Case_[0];
+        Mapper.LoadMapperString(Xml);
+        Check(Flat(Mapper.BuildSQL(Case_[1], Params, Bound)) = Case_[2], 'mapper databaseId: ' + Case_[0] + ' ' + Case_[1]);
+      finally
+        Mapper.Free;
+      end;
+    end;
+    var Other := TMyBatis.Create;
+    try
+      Other.DatabaseId := 'sqlite';
+      Other.LoadMapperString(Xml);
+      Check(not Other.HasStatement('d.only'), 'mapper databaseId: a statement of another database is not there');
+    finally
+      Other.Free;
+    end;
+  finally
+    Params.Free;
+  end;
+  Check(TMapper.CheckXml(Xml) = '', 'mapper databaseId: the build check takes each id once per database');
+  Check(DriverDatabaseId(dbSQLServer) = 'sqlserver', 'mapper databaseId: the id of a driver');
+end;
+
 { the engine alone: the SQL each dynamic element makes and the values it binds }
 procedure CheckMapperEngine;
 begin
@@ -685,6 +729,7 @@ begin
     if TFile.Exists(LEditorFile) then
       TFile.Delete(LEditorFile);
     Application.Initialize;
+    CheckMapperDatabaseId;
     CheckMapperEditor(LEditorFile);
     var LGenFile := TPath.Combine(TPath.GetDirectoryName(ParamStr(0)), 'dbsqlgen.db');
     if TFile.Exists(LGenFile) then

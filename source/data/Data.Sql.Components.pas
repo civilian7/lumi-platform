@@ -229,6 +229,11 @@ type
     dbODBC
   );
 
+/// <summary>The databaseId of a driver in a mapper's <c>databaseId=".."</c> (sqlite, postgresql, mysql, oracle, sqlserver, odbc).</summary>
+function DriverDatabaseId(ADriver: TDatabaseDriver): string;
+
+type
+
   /// <summary>
   ///   풀 lease 를 보유하는 connection 컴포넌트.
   ///     Pool 프로퍼티 지정 시 그 풀(TDbPool 컴포넌트)에서 lease 획득.
@@ -1226,6 +1231,19 @@ uses
   Data.Sql.SQLServer.Provider,
   Data.Sql.Odbc.Provider;
 {$ENDREGION}
+
+function DriverDatabaseId(ADriver: TDatabaseDriver): string;
+begin
+  case ADriver of
+    dbSQLite: Result := 'sqlite';
+    dbPostgreSQL: Result := 'postgresql';
+    dbMySQL: Result := 'mysql';
+    dbOracle: Result := 'oracle';
+    dbSQLServer: Result := 'sqlserver';
+  else
+    Result := 'odbc';
+  end;
+end;
 
 type
   /// <summary>
@@ -2430,6 +2448,8 @@ begin
       FConnection.RemoveFreeNotification(Self);
 
     FConnection := AValue;
+    // the mapper is read for the driver of the database (databaseId statements)
+    FreeAndNil(FMapperLocal);
     if FConnection <> nil then
       FConnection.FreeNotification(Self);
   end;
@@ -2588,6 +2608,8 @@ begin
   if FMapperLocal = nil then
   begin
     FMapperLocal := TMyBatis.Create;
+    if Assigned(FConnection) then
+      FMapperLocal.DatabaseId := DriverDatabaseId(FConnection.Driver);
     FMapperLocal.LoadMapperString(FMapper.Xml.Text);
   end;
 end;
@@ -4691,20 +4713,54 @@ begin
       on E: Exception do
         Exit(E.Message);
     end;
-    var Ids := ExtractMapperStatementIds(AXml);
-    for var I := 0 to High(Ids) do
-      for var J := I + 1 to High(Ids) do
-        if Ids[I] = Ids[J] then
-          Exit(Format(SRes(@SMapperDuplicateStatement), [Ids[I]]));
-    for var Id in Ids do
-    begin
-      var Bound: TArray<TParamValue>;
-      try
-        Mapper.BuildSQL(Id, Params, Bound);
-      except
-        on E: Exception do
-          Exit(Format(SRes(@SMapperStatementFault), [Id, E.Message]));
+    // a statement id twice is a mistake unless each has its own databaseId
+    var Seen := TDictionary<string, Boolean>.Create;
+    var Databases := TList<string>.Create;
+    try
+      Databases.Add('');
+      for var Tag in TRegEx.Matches(AXml, '<(?:select|insert|update|delete)\b[^>]*>', [roIgnoreCase]) do
+      begin
+        var Id := TRegEx.&Match(Tag.Value, '\bid\s*=\s*"([^"]*)"');
+        var Database := TRegEx.&Match(Tag.Value, '\bdatabaseId\s*=\s*"([^"]*)"');
+        var Key := '';
+        if Id.Success then
+          Key := Id.Groups[1].Value;
+        if Database.Success then
+        begin
+          Key := Key + '@' + LowerCase(Database.Groups[1].Value);
+          if not Databases.Contains(LowerCase(Database.Groups[1].Value)) then
+            Databases.Add(LowerCase(Database.Groups[1].Value));
+        end;
+        if Seen.ContainsKey(Key) then
+          Exit(Format(SRes(@SMapperDuplicateStatement), [Key]));
+        Seen.Add(Key, True);
       end;
+      // every statement built once per database it can run on (the plain ones, and each databaseId's)
+      for var DatabaseId in Databases do
+      begin
+        var ForDatabase := TMyBatis.Create;
+        try
+          ForDatabase.DatabaseId := DatabaseId;
+          ForDatabase.LoadMapperString(AXml);
+          for var Id in ExtractMapperStatementIds(AXml) do
+          begin
+            if not ForDatabase.HasStatement(Id) then
+              Continue;
+            var Bound: TArray<TParamValue>;
+            try
+              ForDatabase.BuildSQL(Id, Params, Bound);
+            except
+              on E: Exception do
+                Exit(Format(SRes(@SMapperStatementFault), [Id, E.Message]));
+            end;
+          end;
+        finally
+          ForDatabase.Free;
+        end;
+      end;
+    finally
+      Databases.Free;
+      Seen.Free;
     end;
   finally
     Params.Free;

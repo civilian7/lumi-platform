@@ -20,7 +20,33 @@ unit Vcl.Automation;
 
 interface
 
+uses
+  Vcl.Base.Controls;
+
+type
+  { What a control that has no Automation* methods says about itself - the layer above (Vcl.UIAProvider: the
+    IAccessibleControl of the controls) installs one; Vcl.Automation sits below the window layer and cannot know it.
+    A control it does not know: Applies is False and the control's own Automation* answers. }
+  TAutomationBridge = class
+  public
+    function Applies(AControl: TControl): Boolean; virtual; abstract;
+    { UIA_*ControlTypeId }
+    function ControlType(AControl: TControl): Integer; virtual; abstract;
+    function Name(AControl: TControl): string; virtual; abstract;
+    function Enabled(AControl: TControl): Boolean; virtual; abstract;
+    function CanInvoke(AControl: TControl): Boolean; virtual; abstract;
+    procedure Invoke(AControl: TControl); virtual; abstract;
+    function HasValue(AControl: TControl; out AValue: string): Boolean; virtual; abstract;
+    function ReadOnly(AControl: TControl): Boolean; virtual; abstract;
+    procedure SetValue(AControl: TControl; const AValue: string); virtual; abstract;
+    function CanToggle(AControl: TControl): Boolean; virtual; abstract;
+    { 0 off, 1 on, 2 indeterminate }
+    function ToggleState(AControl: TControl): Integer; virtual; abstract;
+    procedure Toggle(AControl: TControl); virtual; abstract;
+  end;
+
 var
+  AutomationBridge: TAutomationBridge;
   { diagnostics: WM_GETOBJECT seen, root elements handed out, the last lParam }
   AutomationRequests, AutomationRootsServed, AutomationFocusCalls: Integer;
   AutomationLastObjectId: NativeInt;
@@ -32,7 +58,7 @@ implementation
 
 uses
   SysUtils, Classes, Types, Win32.Foundation, Win32.System.Com, Win32.System.Ole, Win32.System.Variant,
-  Win32.Graphics.Gdi, Win32.UI.WindowsAndMessaging, Win32.UI.Accessibility, Vcl.Base.Controls, Vcl.Base.Forms;
+  Win32.Graphics.Gdi, Win32.UI.WindowsAndMessaging, Win32.UI.Accessibility, Vcl.Base.Forms;
 
 const
   UIA_E_ELEMENTNOTENABLED = HRESULT($80040200);
@@ -86,6 +112,14 @@ type
     FKeep: IInterface;
     constructor Create(AElement: TElement);
     function Invoke: HRESULT; stdcall;
+  end;
+
+  TTogglePattern = class(TInterfacedObject, IToggleProvider)
+    FElement: TElement;
+    FKeep: IInterface;
+    constructor Create(AElement: TElement);
+    function Toggle: HRESULT; stdcall;
+    function get_ToggleState(out pRetVal: ToggleState): HRESULT; stdcall;
   end;
 
   TValuePattern = class(TInterfacedObject, IValueProvider)
@@ -173,6 +207,76 @@ begin
   end;
 end;
 
+{ ---- what a control says about itself: its Automation* methods, or the IAccessibleControl the SC controls
+  implement (role, name, value, patterns) - the control types an older control has no Automation* for ---- }
+
+function Bridged(AControl: TControl): Boolean;
+begin
+  Result := Assigned(AutomationBridge) and AutomationBridge.Applies(AControl);
+end;
+
+function ElementControlType(AControl: TControl): Integer;
+begin
+  if (AControl.AutomationKind = akCustom) and Bridged(AControl) then
+    Result := AutomationBridge.ControlType(AControl)
+  else
+    Result := ControlTypeOf(AControl.AutomationKind);
+end;
+
+function ElementName(AControl: TControl): string;
+begin
+  Result := AControl.AutomationName;
+  if (Result = '') and Bridged(AControl) then
+    Result := AutomationBridge.Name(AControl);
+end;
+
+function ElementEnabled(AControl: TControl): Boolean;
+begin
+  Result := not Bridged(AControl) or AutomationBridge.Enabled(AControl);
+end;
+
+function ElementCanInvoke(AControl: TControl): Boolean;
+begin
+  Result := AControl.AutomationCanInvoke or (Bridged(AControl) and AutomationBridge.CanInvoke(AControl));
+end;
+
+procedure ElementInvoke(AControl: TControl);
+begin
+  if AControl.AutomationCanInvoke then
+    AControl.AutomationInvoke
+  else if Bridged(AControl) then
+    AutomationBridge.Invoke(AControl);
+end;
+
+function ElementValue(AControl: TControl; out AValue: string): Boolean;
+begin
+  Result := AControl.AutomationValue(AValue);
+  if not Result and Bridged(AControl) then
+    Result := AutomationBridge.HasValue(AControl, AValue);
+end;
+
+function ElementReadOnly(AControl: TControl): Boolean;
+var
+  Dummy: string;
+begin
+  if AControl.AutomationValue(Dummy) then
+    Result := AControl.AutomationReadOnly
+  else if Bridged(AControl) then
+    Result := AutomationBridge.ReadOnly(AControl)
+  else
+    Result := True;
+end;
+
+procedure ElementSetValue(AControl: TControl; const AValue: string);
+var
+  Dummy: string;
+begin
+  if AControl.AutomationValue(Dummy) then
+    AControl.SetAutomationValue(AValue)
+  else if Bridged(AControl) then
+    AutomationBridge.SetValue(AControl, AValue);
+end;
+
 constructor TElement.Create(AControl: TControl);
 begin
   inherited Create;
@@ -208,10 +312,12 @@ begin
   try
     if not Alive(C) then
       Exit(ElementGone);
-    if (patternId = UIA_InvokePatternId) and C.AutomationCanInvoke then
+    if (patternId = UIA_InvokePatternId) and ElementCanInvoke(C) then
       pRetVal := TInvokePattern.Create(Self) as IInvokeProvider
-    else if (patternId = UIA_ValuePatternId) and C.AutomationValue(V) then
-      pRetVal := TValuePattern.Create(Self) as IValueProvider;
+    else if (patternId = UIA_ValuePatternId) and ElementValue(C, V) then
+      pRetVal := TValuePattern.Create(Self) as IValueProvider
+    else if (patternId = UIA_TogglePatternId) and Bridged(C) and AutomationBridge.CanToggle(C) then
+      pRetVal := TTogglePattern.Create(Self) as IToggleProvider;
   finally
     UIUnlock;
   end;
@@ -228,13 +334,13 @@ begin
     if not Alive(C) then
       Exit(ElementGone);
     case propertyId of
-      UIA_ControlTypePropertyId: VarInt(pRetVal, ControlTypeOf(C.AutomationKind));
-      UIA_NamePropertyId: if C.AutomationName <> '' then VarStr(pRetVal, C.AutomationName);
+      UIA_ControlTypePropertyId: VarInt(pRetVal, ElementControlType(C));
+      UIA_NamePropertyId: if ElementName(C) <> '' then VarStr(pRetVal, ElementName(C));
       UIA_AutomationIdPropertyId: if C.Name <> '' then VarStr(pRetVal, C.Name);
       UIA_ClassNamePropertyId: VarStr(pRetVal, string(C.ClassName));
       UIA_FrameworkIdPropertyId: VarStr(pRetVal, FrameworkName);
       UIA_HelpTextPropertyId: if C.Hint <> '' then VarStr(pRetVal, C.Hint);
-      UIA_IsEnabledPropertyId: VarBool(pRetVal, C.Enabled);
+      UIA_IsEnabledPropertyId: VarBool(pRetVal, C.Enabled and ElementEnabled(C));
       UIA_IsKeyboardFocusablePropertyId: VarBool(pRetVal, C.CanFocus);
       UIA_HasKeyboardFocusPropertyId: VarBool(pRetVal, C.Focused);
       UIA_IsOffscreenPropertyId: VarBool(pRetVal, not C.Visible);
@@ -511,7 +617,7 @@ begin
       begin
         if UiaClientsAreListening then
           UiaRaiseAutomationEvent(Keep as IRawElementProviderSimple, UIA_Invoke_InvokedEventId);
-        E.FControl.AutomationInvoke;
+        ElementInvoke(E.FControl);
       end;
       Keep := nil;
     end);
@@ -523,6 +629,56 @@ begin
   inherited Create;
   FElement := AElement;
   FKeep := AElement as IRawElementProviderSimple;
+end;
+
+constructor TTogglePattern.Create(AElement: TElement);
+begin
+  inherited Create;
+  FElement := AElement;
+  FKeep := AElement as IRawElementProviderSimple;
+end;
+
+function TTogglePattern.Toggle: HRESULT; stdcall;
+var
+  C: TControl;
+  E: TElement;
+  Keep: IInterface;
+begin
+  UILock;
+  try
+    if not FElement.Alive(C) then
+      Exit(ElementGone);
+    if not C.Enabled then
+      Exit(UIA_E_ELEMENTNOTENABLED);
+  finally
+    UIUnlock;
+  end;
+  E := FElement;
+  Keep := FKeep;
+  Queue(procedure
+    begin
+      if Assigned(E.FControl) and E.FControl.Enabled and Bridged(E.FControl) then
+        AutomationBridge.Toggle(E.FControl);
+      Keep := nil;
+    end);
+  Result := S_OK;
+end;
+
+function TTogglePattern.get_ToggleState(out pRetVal: ToggleState): HRESULT; stdcall;
+var
+  C: TControl;
+begin
+  pRetVal := ToggleState_Off;
+  UILock;
+  try
+    if not FElement.Alive(C) then
+      Exit(ElementGone);
+    if Bridged(C) then
+      pRetVal := ToggleState(AutomationBridge.ToggleState(C));
+  finally
+    UIUnlock;
+  end;
+  Result := S_OK;
 end;
 
 function TValuePattern.SetValue(aVal: PWSTR): HRESULT; stdcall;
@@ -538,7 +694,7 @@ begin
       Exit(ElementGone);
     if not C.Enabled then
       Exit(UIA_E_ELEMENTNOTENABLED);
-    if C.AutomationReadOnly then
+    if ElementReadOnly(C) then
       Exit(E_ACCESSDENIED);
   finally
     UIUnlock;
@@ -549,7 +705,7 @@ begin
   Queue(procedure
     begin
       if Assigned(E.FControl) then
-        E.FControl.SetAutomationValue(S);
+        ElementSetValue(E.FControl, S);
       Keep := nil;
     end);
   Result := S_OK;
@@ -565,7 +721,7 @@ begin
   try
     if not FElement.Alive(C) then
       Exit(ElementGone);
-    C.AutomationValue(V);
+    ElementValue(C, V);
   finally
     UIUnlock;
   end;
@@ -581,7 +737,7 @@ begin
   try
     if not FElement.Alive(C) then
       Exit(ElementGone);
-    pRetVal := C.AutomationReadOnly;
+    pRetVal := ElementReadOnly(C);
   finally
     UIUnlock;
   end;
@@ -657,7 +813,7 @@ begin
       if UiaClientsAreListening and Assigned(AControl.AutomationProvider) then
       begin
         P := AControl.AutomationProvider as IRawElementProviderSimple;
-        AControl.AutomationValue(V);
+        ElementValue(AControl, V);
         VarClear(Old);
         VarStr(New, V);
         UiaRaiseAutomationPropertyChangedEvent(P, UIA_ValueValuePropertyId, Old, New);

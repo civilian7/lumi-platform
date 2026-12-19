@@ -1059,7 +1059,9 @@ uses
   System.Generics.Collections,
   System.Log,
   System.Lang,
-  System.Utils;
+  System.Utils,
+  Vcl.Base.Controls,
+  Vcl.Automation;
 {$ENDREGION}
 
 function SCUIACaptionName(const ACaption: string): string;
@@ -4520,5 +4522,138 @@ begin
   UiaRaiseAutomationPropertyChangedEvent(FProvider, APropertyId, AOld, ANew);
 end;
 {$ENDREGION}
+
+{$REGION 'the bridge of Vcl.Automation'}
+// The controls of the SC layer describe themselves by IAccessibleControl; Vcl.Automation, which serves the UIA tree
+//   of the windowless controls, asks them through this bridge (it sits below this unit).
+type
+  TAccessibleBridge = class(TAutomationBridge)
+  private
+    function Accessible(AControl: TControl; out AAccessible: IAccessibleControl): Boolean;
+  public
+    function Applies(AControl: TControl): Boolean; override;
+    function ControlType(AControl: TControl): Integer; override;
+    function Name(AControl: TControl): string; override;
+    function Enabled(AControl: TControl): Boolean; override;
+    function CanInvoke(AControl: TControl): Boolean; override;
+    procedure Invoke(AControl: TControl); override;
+    function HasValue(AControl: TControl; out AValue: string): Boolean; override;
+    function ReadOnly(AControl: TControl): Boolean; override;
+    procedure SetValue(AControl: TControl; const AValue: string); override;
+    function CanToggle(AControl: TControl): Boolean; override;
+    function ToggleState(AControl: TControl): Integer; override;
+    procedure Toggle(AControl: TControl); override;
+  end;
+
+function TAccessibleBridge.Accessible(AControl: TControl; out AAccessible: IAccessibleControl): Boolean;
+begin
+  Result := Supports(AControl, IAccessibleControl, AAccessible);
+end;
+
+function TAccessibleBridge.Applies(AControl: TControl): Boolean;
+var
+  Found: IAccessibleControl;
+begin
+  Result := Accessible(AControl, Found);
+end;
+
+function TAccessibleBridge.ControlType(AControl: TControl): Integer;
+var
+  Found: IAccessibleControl;
+begin
+  Result := UIA_CustomControlTypeId;
+  if Accessible(AControl, Found) then
+    Result := SCUIARoleToControlTypeId(Found.UIARole);
+end;
+
+function TAccessibleBridge.Name(AControl: TControl): string;
+var
+  Found: IAccessibleControl;
+begin
+  Result := '';
+  if Accessible(AControl, Found) then
+    Result := Found.UIAName;
+end;
+
+function TAccessibleBridge.Enabled(AControl: TControl): Boolean;
+var
+  Found: IAccessibleControl;
+begin
+  Result := not Accessible(AControl, Found) or Found.UIAEnabled;
+end;
+
+function TAccessibleBridge.CanInvoke(AControl: TControl): Boolean;
+var
+  Found: IAccessibleControl;
+begin
+  Result := Accessible(AControl, Found) and (upInvoke in Found.UIAPatterns);
+end;
+
+procedure TAccessibleBridge.Invoke(AControl: TControl);
+var
+  Found: IAccessibleControl;
+begin
+  if Accessible(AControl, Found) then
+    Found.UIAInvoke;
+end;
+
+function TAccessibleBridge.HasValue(AControl: TControl; out AValue: string): Boolean;
+var
+  Found: IAccessibleControl;
+begin
+  AValue := '';
+  Result := Accessible(AControl, Found) and (upValue in Found.UIAPatterns);
+  if Result then
+    AValue := Found.UIAValue;
+end;
+
+function TAccessibleBridge.ReadOnly(AControl: TControl): Boolean;
+var
+  Found: IAccessibleControl;
+begin
+  Result := not Accessible(AControl, Found) or Found.UIAReadOnly;
+end;
+
+procedure TAccessibleBridge.SetValue(AControl: TControl; const AValue: string);
+var
+  Found: IAccessibleControl;
+begin
+  if Accessible(AControl, Found) then
+    Found.UIASetValue(AValue);
+end;
+
+function TAccessibleBridge.CanToggle(AControl: TControl): Boolean;
+var
+  Found: IAccessibleControl;
+begin
+  Result := Accessible(AControl, Found) and (upToggle in Found.UIAPatterns);
+end;
+
+function TAccessibleBridge.ToggleState(AControl: TControl): Integer;
+var
+  Found: IAccessibleControl;
+begin
+  Result := 0;
+  if Accessible(AControl, Found) then
+    case Found.UIAToggleState of
+      utOn: Result := 1;
+      utIndeterminate: Result := 2;
+    end;
+end;
+
+procedure TAccessibleBridge.Toggle(AControl: TControl);
+var
+  Found: IAccessibleControl;
+begin
+  if Accessible(AControl, Found) then
+    Found.UIAToggle;
+end;
+{$ENDREGION}
+
+initialization
+  AutomationBridge := TAccessibleBridge.Create;
+
+finalization
+  FreeAndNil(AutomationBridge);
 
 end.

@@ -79,7 +79,7 @@ implementation
 uses
   System.SysUtils, System.IOUtils, System.Lang, System.Math, System.RegularExpressions, System.StrUtils,
   System.UITypes,
-  Data.DB, Data.Sql.MyBatis, Data.Sql.Provider, Data.Sql.Manager, Data.Sql.QueryResult, Data.Sql.ModifySql,
+  Data.DB, Data.Sql.MyBatis, Data.Sql.MapperGen, Data.Sql.Provider, Data.Sql.Manager, Data.Sql.QueryResult, Data.Sql.ModifySql,
   Data.Sql.SQLite.Api, Data.Sql.SQLite.Database, Data.Sql.SQLite.Connection, Data.Sql.SQLite.Provider,
   Vcl.Db.Design, Vcl.Controls, Vcl.Forms, Vcl.Bar, Vcl.Buttons, Vcl.Edit, Vcl.Grid, Vcl.Labels, Vcl.PageControl,
   Vcl.Panel, Vcl.Memo, Vcl.TextEditor.CodeEditor, Vcl.Splitter, Vcl.ComboBox, Vcl.CheckControls, Vcl.ValEdit, Vcl.Base.Dialogs,
@@ -120,6 +120,8 @@ resourcestring
   SMapperResult = '결과';
   SMapperStatements = '문장 %d개';
   SMapperNoStatement = '문장이 없습니다';
+  SMapperMakeUnit = 'Pascal 유닛 만들기';
+  SMapperUnitMade = '%s 를 만들었습니다';
   SSqlRefreshSchema = '스키마 새로고침';
   SSqlSchemaLoaded = '자동완성용 테이블 및 뷰 %d개를 읽었습니다';
   SSqlSchemaNoProvider = '스키마 조회를 지원하는 데이터베이스 드라이버가 없습니다';
@@ -1264,6 +1266,7 @@ type
     procedure IdChanged(ASender: TObject);
     procedure ValueChanged(ASender: TObject; AIndex: Integer; const AKey, AValue: string);
     procedure SwitchClick;
+    procedure MakeUnitClick;
     function RunClick: Boolean;
     { what the XML says now: its ids and the statement's parameters; a fault is the status }
     procedure Reload;
@@ -1366,6 +1369,9 @@ begin
   var SwitchTool := Toolbar.AddButton('code', procedure begin SwitchClick; end);
   SwitchTool.Caption := SRes(@SMapperToClassic);
   SwitchTool.DisplayStyle := dsIconAndText;
+  var UnitTool := Toolbar.AddButton('file-save', procedure begin MakeUnitClick; end);
+  UnitTool.Caption := SRes(@SMapperMakeUnit);
+  UnitTool.DisplayStyle := dsIconAndText;
   Toolbar.AddSpacer;
   FStatus := Toolbar.AddText('');
 
@@ -1442,6 +1448,23 @@ begin
   { what was typed is kept: the switch only changes which editor shows the query }
   FSwitch := True;
   ModalResult := mrOk;
+end;
+
+procedure TQueryMapperDialog.MakeUnitClick;
+begin
+  { the typed face of this mapper: a unit next to the project's sources, made again whenever the XML changes }
+  try
+    var UnitName := SuggestMapperUnitName(FXml.Text);
+    var Folder := FBaseFolder;
+    if Folder = '' then
+      Folder := GetCurrentDir;
+    var UnitFile := TPath.Combine(Folder, UnitName + '.pas');
+    TFile.WriteAllText(UnitFile, GenerateMapperUnit(FXml.Text, UnitName), TEncoding.UTF8);
+    FStatus.Caption := Format(SRes(@SMapperUnitMade), [UnitFile]);
+  except
+    on E: Exception do
+      FStatus.Caption := E.Message;
+  end;
 end;
 
 procedure TQueryMapperDialog.XmlChanged(ASender: TObject);
@@ -1866,7 +1889,7 @@ end;
 {$ENDREGION}
 
 var
-  Strings_: array[0..48] of TResStringItem;
+  Strings_: array[0..50] of TResStringItem;
 
 initialization
   Strings_[0].Res := @SVerbDataPreview; Strings_[0].Name := 'SVerbDataPreview';
@@ -1917,6 +1940,8 @@ initialization
   Strings_[45].Res := @SMapperResult; Strings_[45].Name := 'SMapperResult';
   Strings_[46].Res := @SMapperStatements; Strings_[46].Name := 'SMapperStatements';
   Strings_[47].Res := @SMapperNoStatement; Strings_[47].Name := 'SMapperNoStatement';
+  Strings_[48].Res := @SMapperMakeUnit; Strings_[48].Name := 'SMapperMakeUnit';
+  Strings_[49].Res := @SMapperUnitMade; Strings_[49].Name := 'SMapperUnitMade';
   SCRegisterResStrings('Vcl.Sql.Design', Strings_);
   DataPreviewProvider := PreviewQueryData;
   DataPreviewClass := TQuery;

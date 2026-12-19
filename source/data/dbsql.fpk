@@ -62,6 +62,7 @@ contains
   Data.Sql.Odbc.Provider,
   Data.Sql.SQLServer.Dialect,
   Data.Sql.SQLServer.Provider,
-  Data.Sql.Components;
+  Data.Sql.Components,
+  Data.Sql.MapperGen;
 
 end.

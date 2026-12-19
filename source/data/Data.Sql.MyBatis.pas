@@ -1239,6 +1239,11 @@ begin
       if I <= Length(ARawText) then
         Inc(I);   // '}'
 
+      // 이름 뒤 옵션(#{city,javaType=String} 의 ,javaType=..)은 값 바인딩에 쓰지 않는다
+      if Pos(',', LName) > 0 then
+        LName := Copy(LName, 1, Pos(',', LName) - 1);
+      LName := Trim(LName);
+
       // foreach 변수 우선
       if FForeachVars.TryGetValue(LName, LV) then
       begin

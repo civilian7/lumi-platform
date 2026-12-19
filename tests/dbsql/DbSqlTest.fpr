@@ -9,6 +9,8 @@ uses
   System.SysUtils,
   System.Classes,
   System.IOUtils,
+  Data.Sql.MapperGen,
+  TypedMapper,
   Data.DB,
   Data.Sql.Components,
   Data.Sql.MyBatis,
@@ -234,6 +236,65 @@ const
     '<select id="trimmed">SELECT Id FROM Customer <trim prefix="WHERE" prefixOverrides="AND |OR ">' +
     '<if test="city != null">AND City = #{city}</if></trim></select>' +
     '</mapper>';
+
+const
+  TypedXml =
+    '<mapper namespace="typed">' +
+    '<select id="find">SELECT Id, Name FROM Customer WHERE City = #{city,javaType=String} AND Id &gt; #{minId,javaType=Long}</select>' +
+    '<select id="byIds">SELECT Id FROM Customer WHERE Id IN ' +
+    '<foreach collection="ids" item="one" open="(" separator="," close=")">#{one,javaType=Long}</foreach> ORDER BY Id</select>' +
+    '<select id="loose">SELECT Id FROM Customer WHERE Name = #{name}</select>' +
+    '</mapper>';
+
+{ the typed unit: made from the XML, the committed TypedMapper.pas is exactly it (a change of the generator or
+  the XML shows here), and it drives a query }
+procedure CheckMapperGen(const AFile: string);
+begin
+  var Generated := GenerateMapperUnit(TypedXml, 'TypedMapper');
+  var Committed := TPath.Combine(TPath.GetDirectoryName(ParamStr(0)), '..\TypedMapper.pas');
+  if GetEnvironmentVariable('MAPPERGEN_WRITE') <> '' then
+    TFile.WriteAllText(Committed, Generated, TEncoding.UTF8);
+  var OnDisk := '';
+  if TFile.Exists(Committed) then
+    OnDisk := TFile.ReadAllText(Committed).Replace(#13#10, #10);
+  Check(OnDisk = Generated.Replace(#13#10, #10), 'mapper gen: TypedMapper.pas is what the generator makes');
+  Check(SuggestMapperUnitName(TypedXml) = 'TypedMapper', 'mapper gen: the unit name from the namespace');
+
+  var Database := TDatabase.Create(nil);
+  var Query := TQuery.Create(nil);
+  try
+    Database.Driver := dbSQLite;
+    Database.DatabaseName := AFile;
+    Database.Connected := True;
+    Query.Database := Database;
+    Query.SQL.Text := 'CREATE TABLE Customer (Id INTEGER PRIMARY KEY, Name TEXT, City TEXT)';
+    Query.ExecSQL;
+    Query.SQL.Text := 'INSERT INTO Customer VALUES (1, ''A'', ''Seoul''), (2, ''B'', ''Busan''), (3, ''C'', ''Seoul'')';
+    Query.ExecSQL;
+    Query.SQL.Clear;
+    Query.Mapper.Xml.Text := TypedXml;
+
+    var Find := TypedFind(Query);
+    Find.SetCity('Seoul');
+    Find.SetMinId(1);
+    Query.Open;
+    Check((Query.RecordCount = 1) and (Query.Fields[0].AsInteger = 3), 'mapper gen: typed setters drive the statement');
+    Query.Close;
+
+    TypedByIds(Query).SetIds([1, 2]);
+    Query.Open;
+    Check(Query.RecordCount = 2, 'mapper gen: a list setter');
+    Query.Close;
+
+    TypedLoose(Query).SetName('B');
+    Query.Open;
+    Check((Query.RecordCount = 1) and (Query.Fields[0].AsInteger = 2), 'mapper gen: an untyped parameter is a Variant');
+    Query.Close;
+  finally
+    Query.Free;
+    Database.Free;
+  end;
+end;
 
 { the engine alone: the SQL each dynamic element makes and the values it binds }
 procedure CheckMapperEngine;
@@ -602,6 +663,10 @@ begin
       TFile.Delete(LEditorFile);
     Application.Initialize;
     CheckMapperEditor(LEditorFile);
+    var LGenFile := TPath.Combine(TPath.GetDirectoryName(ParamStr(0)), 'dbsqlgen.db');
+    if TFile.Exists(LGenFile) then
+      TFile.Delete(LGenFile);
+    CheckMapperGen(LGenFile);
   except
     on E: Exception do
     begin

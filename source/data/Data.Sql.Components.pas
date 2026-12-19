@@ -503,6 +503,7 @@ type
   TMapper = class(TPersistent)
   strict private
     FActive: Boolean;
+    FOwner: TPersistent;
     FStatementId: string;
     FXml: TStrings;
 
@@ -512,8 +513,11 @@ type
     procedure SetStatementId(const AValue: string);
     procedure SetXml(AValue: TStrings);
     procedure XmlChanged(ASender: TObject);
+  protected
+    /// <summary>이 매퍼를 가진 쿼리: 디자인타임 편집기가 컴포넌트를 찾는 길.</summary>
+    function GetOwner: TPersistent; override;
   public
-    constructor Create;
+    constructor Create(AOwner: TPersistent = nil);
     destructor Destroy; override;
     procedure Assign(ASource: TPersistent); override;
     /// <summary>
@@ -528,6 +532,8 @@ type
     ///   <see cref="TQuery"/> 가 Unprepare + 로컬 매퍼 무효화를 위해 구독한다.
     /// </summary>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
+    /// <summary>이 매퍼를 가진 쿼리(없으면 nil): 디자인타임 편집기가 컴포넌트를 찾는다.</summary>
+    property Owner: TPersistent read FOwner;
   published
     /// <summary>
     ///   True 면 매퍼 모드(Xml/StatementId)로 실행, False(기본)면 고전 SQL 로 실행.
@@ -2337,7 +2343,7 @@ begin
   FMacros := TMacros.Create(Self);
 
   // MyBatis 매퍼 서브프로퍼티 — OnChange 를 실제로 배선한다(조사 §5.2 미완성 갭 반복 금지).
-  FMapper := TMapper.Create;
+  FMapper := TMapper.Create(Self);
   FMapper.OnChange := MapperChanged;
 
   // 즉시(write-through) 모드가 기본 — 엔진 기본 LogChanges=True 를 TQuery 만 꺼서
@@ -4590,10 +4596,16 @@ end;
 
 {$REGION 'TMapper'}
 
-constructor TMapper.Create;
+function TMapper.GetOwner: TPersistent;
+begin
+  Result := FOwner;
+end;
+
+constructor TMapper.Create(AOwner: TPersistent);
 begin
   inherited Create;
 
+  FOwner := AOwner;
   FActive := False;
   FXml := TStringList.Create;
   TStringList(FXml).OnChange := XmlChanged;

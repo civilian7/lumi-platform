@@ -44,6 +44,27 @@ type
     procedure GetValues(AList: TStrings); override;
   end;
 
+{ Mapper.Xml: the mapper's editor (the XML with its colors, the statements, sample values, the SQL they make) }
+type
+  TMapperXmlEditor = class(TInspectorEditor)
+  public
+    function GetAttributes: TInspectorEditorAttributes; override;
+    function Edit: Boolean; override;
+  end;
+
+{ What the mapper's editor shows for an XML, a statement and sample values: made without showing it (for tests) }
+type
+  TMapperEditorView = record
+    Ids: TArray<string>;
+    ParamKeys: TArray<string>;
+    Sql: string;
+    Status: string;
+    { the rows of the run (-1: it was not asked for or it failed) }
+    Rows: Integer;
+  end;
+
+function ViewMapperEditor(AQuery: TQuery; const AXml, AId: string; AValues: TStrings; ARun: Boolean): TMapperEditorView;
+
 { '' the statement may be previewed; else why not }
 function SqlPreviewRefusal(const ASql: string): string;
 
@@ -56,11 +77,12 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.IOUtils, System.Lang, System.Math, System.StrUtils, System.UITypes,
-  Data.DB, Data.Sql.Provider, Data.Sql.Manager, Data.Sql.QueryResult, Data.Sql.ModifySql,
+  System.SysUtils, System.IOUtils, System.Lang, System.Math, System.RegularExpressions, System.StrUtils,
+  System.UITypes,
+  Data.DB, Data.Sql.MyBatis, Data.Sql.Provider, Data.Sql.Manager, Data.Sql.QueryResult, Data.Sql.ModifySql,
   Data.Sql.SQLite.Api, Data.Sql.SQLite.Database, Data.Sql.SQLite.Connection, Data.Sql.SQLite.Provider,
   Vcl.Db.Design, Vcl.Controls, Vcl.Forms, Vcl.Bar, Vcl.Buttons, Vcl.Edit, Vcl.Grid, Vcl.Labels, Vcl.PageControl,
-  Vcl.Panel, Vcl.Splitter, Vcl.ComboBox, Vcl.CheckControls, Vcl.ValEdit, Vcl.Base.Dialogs,
+  Vcl.Panel, Vcl.Memo, Vcl.TextEditor.CodeEditor, Vcl.Splitter, Vcl.ComboBox, Vcl.CheckControls, Vcl.ValEdit, Vcl.Base.Dialogs,
   Vcl.TextEditor.SQL, Vcl.TextEditor.SQL.Editor, Vcl.TextEditor.SQL.SQLite, Vcl.TextEditor.SQL.PostgreSQL,
   Vcl.TextEditor.SQL.MySQL, Vcl.TextEditor.SQL.Oracle, Vcl.TextEditor.SQL.SQLServer;
 {$ENDREGION}
@@ -89,6 +111,15 @@ resourcestring
   SSqlOk = '확인';
   SSqlCancel = '취소';
   SSqlGenerated = '%d개 만듦';
+  SSqlToMapper = 'MyBatis 로 전환';
+  SMapperTitle = 'MyBatis 편집 - %s';
+  SMapperToClassic = '고전 SQL 로 전환';
+  SMapperStatement = '문장';
+  SMapperParams = '파라미터';
+  SMapperSql = '만들어진 SQL';
+  SMapperResult = '결과';
+  SMapperStatements = '문장 %d개';
+  SMapperNoStatement = '문장이 없습니다';
   SSqlRefreshSchema = '스키마 새로고침';
   SSqlSchemaLoaded = '자동완성용 테이블 및 뷰 %d개를 읽었습니다';
   SSqlSchemaNoProvider = '스키마 조회를 지원하는 데이터베이스 드라이버가 없습니다';
@@ -227,20 +258,22 @@ end;
 function StatementOf(AQuery: TQuery; AValues: TStrings; out AParams: TArray<TParamValue>;
   const ASql: string = ''): string;
 begin
-  { a mapper's statement is made from the query as it is }
-  if AQuery.Mapper.Active then
-    Exit(TQueryStatement(AQuery).Statement(AParams));
-
   var Probe := TQueryStatement.Create(nil);
   try
-    if ASql <> '' then
-      Probe.SQL.Text := ASql
+    if AQuery.Mapper.Active then
+      { a mapper's statement: the same, from a copy, so the values given here are not left in the design }
+      Probe.Mapper.Assign(AQuery.Mapper)
     else
-      Probe.SQL.Assign(AQuery.SQL);
-    for var I := 0 to Probe.Macros.Count - 1 do
-      for var J := 0 to AQuery.Macros.Count - 1 do
-        if SameText(AQuery.Macros[J].Name, Probe.Macros[I].Name) then
-          Probe.Macros[I].Assign(AQuery.Macros[J]);
+    begin
+      if ASql <> '' then
+        Probe.SQL.Text := ASql
+      else
+        Probe.SQL.Assign(AQuery.SQL);
+      for var I := 0 to Probe.Macros.Count - 1 do
+        for var J := 0 to AQuery.Macros.Count - 1 do
+          if SameText(AQuery.Macros[J].Name, Probe.Macros[I].Name) then
+            Probe.Macros[I].Assign(AQuery.Macros[J]);
+    end;
     for var I := 0 to Probe.Params.Count - 1 do
     begin
       var Param := Probe.Params[I];
@@ -250,6 +283,36 @@ begin
       if Assigned(AValues) and (AValues.IndexOfName(Param.Name) >= 0) then
         SetParamText(Param, AValues.Values[Param.Name]);
     end;
+    { a value that is no parameter is a list of a foreach: its items by commas }
+    if AQuery.Mapper.Active and Assigned(AValues) then
+      for var I := 0 to AValues.Count - 1 do
+      begin
+        var At := Pos('=', AValues[I]);
+        var ListName := if At > 0 then Copy(AValues[I], 1, At - 1) else '';
+        if (ListName = '') or Assigned(Probe.FindParam(ListName)) or (Trim(Copy(AValues[I], At + 1, MaxInt)) = '') then
+          Continue;
+        var Items := Copy(AValues[I], At + 1, MaxInt).Split([',']);
+        var Numbers: TArray<Int64> := nil;
+        for var Item in Items do
+        begin
+          var Number: Int64 := 0;
+          if not TryStrToInt64(Trim(Item), Number) then
+          begin
+            Numbers := nil;
+            Break;
+          end;
+          Numbers := Numbers + [Number];
+        end;
+        if Length(Numbers) = Length(Items) then
+          Probe.SetParamList(ListName, Numbers)
+        else
+        begin
+          var Texts: TArray<string> := nil;
+          for var Item in Items do
+            Texts := Texts + [Trim(Item)];
+          Probe.SetParamList(ListName, Texts);
+        end;
+      end;
     Result := Probe.Statement(AParams);
   finally
     Probe.Free;
@@ -389,6 +452,7 @@ type
     FResultsRatio: Double;
     FStatus: TToolItem;
     FColumns: TArray<string>;
+    FSwitch: Boolean;
     procedure Build;
     procedure GenerateClick(ASender: TObject);
     procedure RunClick(ASender: TObject);
@@ -402,8 +466,8 @@ type
     function KeysOfQuery: TArray<string>;
   public
     destructor Destroy; override;
-    { True: the statements were taken over by the query }
-    class function Execute(AQuery: TQuery; const ABaseFolder: string): Boolean;
+    { True: the statements were taken over by the query; ASwitch: on to the mapper's editor }
+    class function Execute(AQuery: TQuery; const ABaseFolder: string; out ASwitch: Boolean): Boolean;
   end;
 
 const
@@ -438,9 +502,10 @@ begin
   inherited;
 end;
 
-class function TQuerySqlDialog.Execute(AQuery: TQuery; const ABaseFolder: string): Boolean;
+class function TQuerySqlDialog.Execute(AQuery: TQuery; const ABaseFolder: string; out ASwitch: Boolean): Boolean;
 begin
   Result := False;
+  ASwitch := False;
   var Dialog := TQuerySqlDialog.CreateNew(nil);
   try
     Dialog.ScaleForCurrentDPI;
@@ -449,6 +514,7 @@ begin
     Dialog.Build;
     if Dialog.ShowModal <> mrOk then
       Exit;
+    ASwitch := Dialog.FSwitch;
 
     var Texts: array[0..3] of string;
     for var I := 0 to 3 do
@@ -509,6 +575,14 @@ begin
   var GenerateTool := Toolbar.AddButton('code', procedure begin GenerateClick(Self); end);
   GenerateTool.Caption := SRes(@SSqlGenerate);
   GenerateTool.DisplayStyle := dsIconAndText;
+  Toolbar.AddSeparator;
+  var MapperTool := Toolbar.AddButton('code', procedure
+    begin
+      FSwitch := True;
+      ModalResult := mrOk;
+    end);
+  MapperTool.Caption := SRes(@SSqlToMapper);
+  MapperTool.DisplayStyle := dsIconAndText;
   Toolbar.AddSeparator;
   var RefreshTool := Toolbar.AddButton('refresh', procedure begin RefreshSchemaClick(Self); end);
   RefreshTool.Caption := SRes(@SSqlRefreshSchema);
@@ -1166,6 +1240,445 @@ begin
 end;
 {$ENDREGION}
 
+{$REGION 'TQueryMapperDialog'}
+type
+  { the editor of a query that works with a MyBatis mapper: the XML with its colors, the statement chosen from its
+    ids, sample values for the parameters, the SQL it makes with them and what it returns }
+  TQueryMapperDialog = class(TForm)
+  private
+    FQuery: TQuery;
+    FWork: TQuery;
+    FBaseFolder: string;
+    FXml: TCodeEditor;
+    FIds: TComboBox;
+    FPages: TPageControl;
+    FParams: TValueListEditor;
+    FSqlView: TMemo;
+    FGrid: TGrid;
+    FStatus: TToolItem;
+    FSwitch: Boolean;
+    FRemembered: TStringList;
+    FLoading: Boolean;
+    procedure Build;
+    procedure XmlChanged(ASender: TObject);
+    procedure IdChanged(ASender: TObject);
+    procedure ValueChanged(ASender: TObject; AIndex: Integer; const AKey, AValue: string);
+    procedure SwitchClick;
+    function RunClick: Boolean;
+    { what the XML says now: its ids and the statement's parameters; a fault is the status }
+    procedure Reload;
+    procedure LoadParams(const ANames, ALists: TArray<string>);
+    { name=text of the sample values (a list's name without its brackets) }
+    function SampleValues: TStringList;
+    { the statement with the sample values: its SQL and what is bound }
+    procedure ShowSql;
+    function CurrentId: string;
+  public
+    destructor Destroy; override;
+    { True: the mapper was changed; ASwitch: back to the classic SQL }
+    class function Execute(AQuery: TQuery; const ABaseFolder: string; out ASwitch: Boolean): Boolean;
+  end;
+
+{ the collection names of the statement ('ids' of <foreach collection="ids">): the lists it wants }
+function CollectionsOf(const AXml, AId: string): TArray<string>;
+begin
+  Result := nil;
+  var Local := AId;
+  if Pos('.', Local) > 0 then
+    Local := Copy(Local, LastDelimiter('.', Local) + 1, MaxInt);
+  var Body := AXml;
+  if Local <> '' then
+  begin
+    var Found := TRegEx.&Match(AXml, '<(select|insert|update|delete)\b[^>]*\bid\s*=\s*"' + TRegEx.Escape(Local) +
+      '"[^>]*>(.*?)</\1>', [roIgnoreCase, roSingleLine]);
+    if not Found.Success then
+      Exit;
+    Body := Found.Groups[2].Value;
+  end;
+  for var Hit in TRegEx.Matches(Body, '\bcollection\s*=\s*"([^"]+)"', [roIgnoreCase]) do
+    if IndexStr(Hit.Groups[1].Value, Result) < 0 then
+      Result := Result + [Hit.Groups[1].Value];
+end;
+
+destructor TQueryMapperDialog.Destroy;
+begin
+  FXml.Free;
+  FWork.Free;
+  FRemembered.Free;
+  inherited;
+end;
+
+class function TQueryMapperDialog.Execute(AQuery: TQuery; const ABaseFolder: string; out ASwitch: Boolean): Boolean;
+begin
+  Result := False;
+  ASwitch := False;
+  var Dialog := TQueryMapperDialog.CreateNew(nil);
+  try
+    Dialog.ScaleForCurrentDPI;
+    Dialog.FQuery := AQuery;
+    Dialog.FBaseFolder := ABaseFolder;
+    Dialog.Build;
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    ASwitch := Dialog.FSwitch;
+    var Text := Dialog.FXml.Lines.Text.TrimRight;
+    var Id := Dialog.CurrentId;
+    Result := (Text <> AQuery.Mapper.Xml.Text.TrimRight) or (Id <> AQuery.Mapper.StatementId);
+    if not Result then
+      Exit;
+    AQuery.Mapper.Xml.Text := Text;
+    AQuery.Mapper.StatementId := Id;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+function TQueryMapperDialog.CurrentId: string;
+begin
+  Result := Trim(FIds.Text);
+end;
+
+procedure TQueryMapperDialog.Build;
+begin
+  FRemembered := TStringList.Create;
+  Caption := SRes(@SMapperTitle, [FQuery.Name]);
+  Width := ScaleValue(900);
+  Height := ScaleValue(760);
+  Position := poScreenCenter;
+  BorderStyle := bsSizeable;
+
+  { a private query of the same database: what is typed here changes nothing until it is accepted }
+  FWork := TQuery.Create(nil);
+  FWork.Database := FQuery.Database;
+  FWork.Mapper.Xml.Text := FQuery.Mapper.Xml.Text;
+  FWork.Mapper.StatementId := FQuery.Mapper.StatementId;
+  FWork.Mapper.Active := True;
+
+  var Toolbar := TToolBar.Create(Self);
+  Toolbar.Parent := Self;
+  Toolbar.SetBounds(ScaleValue(12), ScaleValue(4), ClientWidth - ScaleValue(24), ScaleValue(30));
+  Toolbar.Anchors := [akLeft, akTop, akRight];
+  var RunTool := Toolbar.AddButton('play', procedure begin RunClick; end);
+  RunTool.Caption := SRes(@SSqlRun);
+  RunTool.Hint := RunTool.Caption + ' (F5)';
+  RunTool.DisplayStyle := dsIconAndText;
+  Toolbar.AddSeparator;
+  var SwitchTool := Toolbar.AddButton('code', procedure begin SwitchClick; end);
+  SwitchTool.Caption := SRes(@SMapperToClassic);
+  SwitchTool.DisplayStyle := dsIconAndText;
+  Toolbar.AddSpacer;
+  FStatus := Toolbar.AddText('');
+
+  var StatementLabel := TLabel.Create(Self);
+  StatementLabel.Parent := Self;
+  StatementLabel.Caption := SRes(@SMapperStatement);
+  StatementLabel.SetBounds(ScaleValue(12), ScaleValue(44), ScaleValue(60), ScaleValue(22));
+  FIds := TComboBox.Create(Self);
+  FIds.Parent := Self;
+  FIds.Style := cbsDropDown;
+  FIds.SetBounds(ScaleValue(76), ScaleValue(40), ClientWidth - ScaleValue(88), ScaleValue(28));
+  FIds.Anchors := [akLeft, akTop, akRight];
+
+  FXml := TCodeEditor.Create(Self);
+  FXml.Parent := Self;
+  FXml.SetBounds(ScaleValue(12), ScaleValue(74), ClientWidth - ScaleValue(24), ScaleValue(330));
+  FXml.Anchors := [akLeft, akTop, akRight];
+  FXml.Fonts.Text.Name := 'D2Coding';
+  FXml.SetLanguage('XML');
+  FXml.Lines.Text := FQuery.Mapper.Xml.Text;
+
+  FPages := TPageControl.Create(Self);
+  FPages.Parent := Self;
+  FPages.TabStyle := tsLine;
+  FPages.TabPadding := 10;
+  FPages.SetBounds(ScaleValue(12), ScaleValue(410), ClientWidth - ScaleValue(24), ClientHeight - ScaleValue(462));
+  FPages.Anchors := [akLeft, akTop, akRight, akBottom];
+
+  var ParamsSheet := FPages.AddTab(SRes(@SMapperParams));
+  FParams := TValueListEditor.Create(Self);
+  FParams.Parent := ParamsSheet;
+  FParams.Align := alClient;
+  FParams.KeyWidth := 220;
+  FParams.ShowClearButton := True;
+  FParams.OnValueChanged := ValueChanged;
+
+  var SqlSheet := FPages.AddTab(SRes(@SMapperSql));
+  FSqlView := TMemo.Create(Self);
+  FSqlView.Parent := SqlSheet;
+  FSqlView.Align := alClient;
+  FSqlView.ReadOnly := True;
+  FSqlView.Font.Name := 'D2Coding';
+
+  var ResultSheet := FPages.AddTab(SRes(@SMapperResult));
+  FGrid := TGrid.Create(Self);
+  FGrid.Parent := ResultSheet;
+  FGrid.Align := alClient;
+  FGrid.Options := FGrid.Options + [goReadOnly] - [goIndicator];
+
+  var CancelButton := TButton.Create(Self);
+  CancelButton.Parent := Self;
+  CancelButton.Caption := SRes(@SSqlCancel);
+  CancelButton.Cancel := True;
+  CancelButton.ModalResult := mrCancel;
+  CancelButton.SetBounds(ClientWidth - ScaleValue(108), ClientHeight - ScaleValue(42), ScaleValue(96), ScaleValue(30));
+  CancelButton.Anchors := [akRight, akBottom];
+
+  var OkButton := TButton.Create(Self);
+  OkButton.Parent := Self;
+  OkButton.Caption := SRes(@SSqlOk);
+  OkButton.ModalResult := mrOk;
+  OkButton.SetBounds(ClientWidth - ScaleValue(212), ClientHeight - ScaleValue(42), ScaleValue(96), ScaleValue(30));
+  OkButton.Anchors := [akRight, akBottom];
+
+  FPages.ActivePage := FPages.Pages[0];
+  FIds.Text := FQuery.Mapper.StatementId;
+  Reload;
+  FXml.OnChange := XmlChanged;
+  FIds.OnChange := IdChanged;
+end;
+
+procedure TQueryMapperDialog.SwitchClick;
+begin
+  { what was typed is kept: the switch only changes which editor shows the query }
+  FSwitch := True;
+  ModalResult := mrOk;
+end;
+
+procedure TQueryMapperDialog.XmlChanged(ASender: TObject);
+begin
+  Reload;
+end;
+
+procedure TQueryMapperDialog.IdChanged(ASender: TObject);
+begin
+  if not FLoading then
+    Reload;
+end;
+
+procedure TQueryMapperDialog.ValueChanged(ASender: TObject; AIndex: Integer; const AKey, AValue: string);
+begin
+  if not FLoading then
+    ShowSql;
+end;
+
+procedure TQueryMapperDialog.Reload;
+begin
+  FLoading := True;
+  try
+    var Text := FXml.Lines.Text;
+    FWork.Mapper.Xml.Text := Text;
+    FWork.Mapper.StatementId := CurrentId;
+    { the fault the XML has, in words: the property editor's own list says nothing of it }
+    var Mapper := TMyBatis.Create;
+    var Names: TArray<string> := nil;
+    try
+      var Fault := '';
+      try
+        Mapper.LoadMapperString(Text);
+      except
+        on E: Exception do
+          Fault := E.Message;
+      end;
+      var Ids := FWork.Mapper.StatementIds;
+      var Typed := CurrentId;
+      FIds.Items.Clear;
+      for var Id in Ids do
+        FIds.Items.Add(Id);
+      FIds.Text := Typed;
+      if Fault <> '' then
+        FStatus.Caption := Fault
+      else if Length(Ids) = 0 then
+        FStatus.Caption := SRes(@SMapperNoStatement)
+      else
+        FStatus.Caption := SRes(@SMapperStatements, [Length(Ids)]);
+      if (Fault = '') and Mapper.HasStatement(Typed) then
+        Names := Mapper.StatementParamNames(Typed);
+    finally
+      Mapper.Free;
+    end;
+    LoadParams(Names, CollectionsOf(Text, CurrentId));
+  finally
+    FLoading := False;
+  end;
+  ShowSql;
+end;
+
+procedure TQueryMapperDialog.LoadParams(const ANames, ALists: TArray<string>);
+begin
+  { the values typed so far stay with their names }
+  for var I := 0 to FParams.Items.Count - 1 do
+    FRemembered.Values[FParams.Items[I].Key] := FParams.Items[I].Value;
+  FParams.Clear;
+  for var Name in ANames do
+    if IndexStr(Name, ALists) < 0 then
+      FParams.AddItem(Name, FRemembered.Values[Name]);
+  for var List in ALists do
+    FParams.AddItem(List + '[]', FRemembered.Values[List + '[]']);
+end;
+
+function TQueryMapperDialog.SampleValues: TStringList;
+begin
+  Result := TStringList.Create;
+  for var I := 0 to FParams.Items.Count - 1 do
+  begin
+    var Key := FParams.Items[I].Key;
+    if Key.EndsWith('[]') then
+      Key := Copy(Key, 1, Length(Key) - 2);
+    Result.Add(Key + '=' + FParams.Items[I].Value);
+  end;
+end;
+
+procedure TQueryMapperDialog.ShowSql;
+begin
+  FSqlView.Lines.Clear;
+  var Values := SampleValues;
+  try
+    var Bound: TArray<TParamValue>;
+    FSqlView.Lines.Add(StatementOf(FWork, Values, Bound).Trim);
+    FSqlView.Lines.Add('');
+    for var Value in Bound do
+      FSqlView.Lines.Add(':' + Value.Name + ' = ' + Value.Value);
+  except
+    on E: Exception do
+      FSqlView.Lines.Add(E.Message);
+  end;
+  Values.Free;
+end;
+
+function TQueryMapperDialog.RunClick: Boolean;
+begin
+  Result := False;
+  var Values := SampleValues;
+  try
+    try
+      var Preview := PreviewQueryText(FWork, FBaseFolder, Values, PreviewRows, '');
+      FGrid.Columns.Clear;
+      for var Column in Preview.Columns do
+        FGrid.Columns.AddColumn(Column, ScaleValue(120));
+      FGrid.FixedRows := 0;
+      FGrid.RowCount := Length(Preview.Rows);
+      for var I := 0 to High(Preview.Rows) do
+        for var J := 0 to High(Preview.Rows[I]) do
+          FGrid.Cells[J, I] := Preview.Rows[I][J];
+      FPages.ActivePage := FPages.Pages[2];
+      FStatus.Caption := if Preview.More then SRes(@SPreviewMoreRows, [Length(Preview.Rows)])
+        else SRes(@SPreviewRowCount, [Length(Preview.Rows)]);
+      Result := True;
+    except
+      on E: Exception do
+        FStatus.Caption := E.Message;
+    end;
+  finally
+    Values.Free;
+  end;
+end;
+
+// a classic query's text as a mapper's: each :name becomes a hash-brace name, the other statements follow when they are there
+procedure SeedMapperFrom(AQuery: TQuery);
+begin
+  var Statement := function(const AKind, AId, ASql: string): string
+    begin
+      var Text := TRegEx.Replace(ASql.Trim.Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;'),
+        '(?<![:\w]):([A-Za-z_]\w*)', '#{$1}');
+      Result := '  <' + AKind + ' id="' + AId + '">' + sLineBreak + '    ' + Text + sLineBreak + '  </' + AKind + '>' + sLineBreak;
+    end;
+  var Xml := '<mapper>' + sLineBreak;
+  if Trim(AQuery.SQL.Text) <> '' then
+    Xml := Xml + Statement('select', 'select', AQuery.SQL.Text);
+  if Trim(AQuery.SQLInsert.Text) <> '' then
+    Xml := Xml + Statement('insert', 'insert', AQuery.SQLInsert.Text);
+  if Trim(AQuery.SQLUpdate.Text) <> '' then
+    Xml := Xml + Statement('update', 'update', AQuery.SQLUpdate.Text);
+  if Trim(AQuery.SQLDelete.Text) <> '' then
+    Xml := Xml + Statement('delete', 'delete', AQuery.SQLDelete.Text);
+  AQuery.Mapper.Xml.Text := Xml + '</mapper>';
+  if Trim(AQuery.SQL.Text) <> '' then
+    AQuery.Mapper.StatementId := 'select';
+end;
+
+function ViewMapperEditor(AQuery: TQuery; const AXml, AId: string; AValues: TStrings; ARun: Boolean): TMapperEditorView;
+begin
+  Result := Default(TMapperEditorView);
+  Result.Rows := -1;
+  var Dialog := TQueryMapperDialog.CreateNew(nil);
+  try
+    Dialog.FQuery := AQuery;
+    Dialog.Build;
+    Dialog.FXml.Lines.Text := AXml;
+    Dialog.FIds.Text := AId;
+    Dialog.Reload;
+    for var I := 0 to Dialog.FParams.Items.Count - 1 do
+    begin
+      var Key := Dialog.FParams.Items[I].Key;
+      if Assigned(AValues) and (AValues.IndexOfName(Key) >= 0) then
+        Dialog.FParams.Items[I].Value := AValues.Values[Key];
+      Result.ParamKeys := Result.ParamKeys + [Key];
+    end;
+    Dialog.ShowSql;
+    for var Id in Dialog.FIds.Items do
+      Result.Ids := Result.Ids + [Id];
+    Result.Sql := Dialog.FSqlView.Lines.Text;
+    Result.Status := Dialog.FStatus.Caption;
+    if ARun then
+    begin
+      if Dialog.RunClick then
+        Result.Rows := Dialog.FGrid.RowCount;
+      Result.Status := Dialog.FStatus.Caption;
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+{ the SQL editor of the query, the one its way of working has: the classic one, or the mapper's; the switch goes
+  between them and the query's Mapper.Active follows }
+function EditQuerySql(AQuery: TQuery; const ABaseFolder: string): Boolean;
+begin
+  Result := False;
+  while True do
+  begin
+    var Switch := False;
+    if AQuery.Mapper.Active then
+    begin
+      Result := TQueryMapperDialog.Execute(AQuery, ABaseFolder, Switch) or Result;
+      if not Switch then
+        Break;
+      AQuery.Mapper.Active := False;
+    end
+    else
+    begin
+      Result := TQuerySqlDialog.Execute(AQuery, ABaseFolder, Switch) or Result;
+      if not Switch then
+        Break;
+      if Trim(AQuery.Mapper.Xml.Text) = '' then
+        SeedMapperFrom(AQuery);
+      AQuery.Mapper.Active := True;
+    end;
+    Result := True;
+  end;
+end;
+
+{ Mapper.Xml of the property list: the mapper's editor (its query is the owner of the mapper) }
+function TMapperXmlEditor.GetAttributes: TInspectorEditorAttributes;
+begin
+  Result := [ieaDialog];
+end;
+
+function TMapperXmlEditor.Edit: Boolean;
+begin
+  Result := False;
+  var Owner := (Item.Instance as TMapper).Owner;
+  if not (Owner is TQuery) then
+    Exit;
+  var Query := TQuery(Owner);
+  var Was := Query.Mapper.Active;
+  Query.Mapper.Active := True;
+  Result := EditQuerySql(Query, DesignBaseFolderOf(Query));
+  if not Result then
+    Query.Mapper.Active := Was;
+end;
+{$ENDREGION}
+
 {$REGION 'TQuerySqlEditor'}
 function TStatementIdEditor.GetEditKind: TInspectorEditKind;
 begin
@@ -1192,14 +1705,14 @@ begin
   var Query := Item.Instance as TQuery;
   if Query = nil then
     Exit;
-  Result := TQuerySqlDialog.Execute(Query, DesignBaseFolderOf(Query));
+  Result := EditQuerySql(Query, DesignBaseFolderOf(Query));
 end;
 {$ENDREGION}
 
 { the verb's SQL editor (and a double click) opens the same window }
 function EditQuerySqlProperty(AComponent: TComponent): Boolean;
 begin
-  Result := TQuerySqlDialog.Execute(AComponent as TQuery, DesignBaseFolderOf(AComponent));
+  Result := EditQuerySql(AComponent as TQuery, DesignBaseFolderOf(AComponent));
 end;
 
 {$REGION 'TQueryPreviewDialog'}
@@ -1353,7 +1866,7 @@ end;
 {$ENDREGION}
 
 var
-  Strings_: array[0..38] of TResStringItem;
+  Strings_: array[0..48] of TResStringItem;
 
 initialization
   Strings_[0].Res := @SVerbDataPreview; Strings_[0].Name := 'SVerbDataPreview';
@@ -1395,6 +1908,15 @@ initialization
   Strings_[36].Res := @SDbPoolHint; Strings_[36].Name := 'SDbPoolHint';
   Strings_[37].Res := @SDbInvalidNumber; Strings_[37].Name := 'SDbInvalidNumber';
   Strings_[38].Res := @SDbInvalidPoolSize; Strings_[38].Name := 'SDbInvalidPoolSize';
+  Strings_[39].Res := @SSqlToMapper; Strings_[39].Name := 'SSqlToMapper';
+  Strings_[40].Res := @SMapperTitle; Strings_[40].Name := 'SMapperTitle';
+  Strings_[41].Res := @SMapperToClassic; Strings_[41].Name := 'SMapperToClassic';
+  Strings_[42].Res := @SMapperStatement; Strings_[42].Name := 'SMapperStatement';
+  Strings_[43].Res := @SMapperParams; Strings_[43].Name := 'SMapperParams';
+  Strings_[44].Res := @SMapperSql; Strings_[44].Name := 'SMapperSql';
+  Strings_[45].Res := @SMapperResult; Strings_[45].Name := 'SMapperResult';
+  Strings_[46].Res := @SMapperStatements; Strings_[46].Name := 'SMapperStatements';
+  Strings_[47].Res := @SMapperNoStatement; Strings_[47].Name := 'SMapperNoStatement';
   SCRegisterResStrings('Vcl.Sql.Design', Strings_);
   DataPreviewProvider := PreviewQueryData;
   DataPreviewClass := TQuery;

@@ -10,7 +10,11 @@ uses
   System.Classes,
   System.IOUtils,
   Data.DB,
-  Data.Sql.Components;
+  Data.Sql.Components,
+  Data.Sql.MyBatis,
+  Data.Sql.Provider,
+  Vcl.Base.Forms,
+  Vcl.Sql.Design;
 {$ENDREGION}
 
 var
@@ -206,6 +210,253 @@ end;
 
 { the data flow of a data module: Database -> Query -> DataSource -> detail Query -> its DataSource; moving the
   master's row makes the detail again with that row's field in its parameter }
+{ the SQL a statement makes, its white space as one space: what the dynamic parts leave is compared as text }
+function Flat(const ASql: string): string;
+begin
+  Result := Trim(ASql).Replace(#13, ' ').Replace(#10, ' ').Replace(#9, ' ');
+  while Pos('  ', Result) > 0 do
+    Result := Result.Replace('  ', ' ');
+end;
+
+const
+  MapperXml =
+    '<mapper namespace="shop">' +
+    '<sql id="cols">Id, Name, City</sql>' +
+    '<select id="find">SELECT <include refid="cols"/> FROM Customer ' +
+    '<where><if test="city != null">AND City = #{city}</if><if test="name != null">AND Name = #{name}</if></where> ORDER BY Id</select>' +
+    '<select id="byIds">SELECT Id FROM Customer WHERE Id IN ' +
+    '<foreach collection="ids" item="one" open="(" separator="," close=")">#{one}</foreach> ORDER BY Id</select>' +
+    '<select id="sorted">SELECT Id FROM Customer ORDER BY ${column}</select>' +
+    '<select id="kind">SELECT <choose><when test="big == 1">1</when><otherwise>0</otherwise></choose></select>' +
+    '<update id="rename">UPDATE Customer <set><if test="name != null">Name = #{name},</if><if test="city != null">City = #{city},</if></set> WHERE Id = #{id}</update>' +
+    '<insert id="add">INSERT INTO Customer (Id, Name, City) VALUES (#{id}, #{name}, #{city})</insert>' +
+    '<delete id="remove">DELETE FROM Customer WHERE Id = #{id}</delete>' +
+    '<select id="trimmed">SELECT Id FROM Customer <trim prefix="WHERE" prefixOverrides="AND |OR ">' +
+    '<if test="city != null">AND City = #{city}</if></trim></select>' +
+    '</mapper>';
+
+{ the engine alone: the SQL each dynamic element makes and the values it binds }
+procedure CheckMapperEngine;
+begin
+  for var Breaks in [#10, #13#10] do
+  begin
+    var Spread := '<mapper namespace="n">' + Breaks + '  <select id="a">SELECT 1' + Breaks + '    <if test="x != null">AND 2</if>' + Breaks +
+      '  </select>' + Breaks + '</mapper>';
+    var Loaded := False;
+    var Probe := TMyBatis.Create;
+    try
+      try
+        Probe.LoadMapperString(Spread);
+        Loaded := Probe.HasStatement('n.a');
+      except
+        on E: Exception do
+          WriteLn('# ', E.Message);
+      end;
+    finally
+      Probe.Free;
+    end;
+    Check(Loaded, 'mapper: an XML with ' + IntToStr(Length(Breaks)) + '-character line breaks loads');
+  end;
+  var Mapper := TMyBatis.Create;
+  var Params := TMyBatisParams.Create;
+  var Bound: TArray<TParamValue>;
+  try
+    Mapper.LoadMapperString(MapperXml);
+    Check(Mapper.HasStatement('shop.find') and not Mapper.HasStatement('shop.nothing'),
+      'mapper: statements are found by their namespace and id');
+    Check(Mapper.StatementKind('shop.find') = skSelect, 'mapper: the kind of a select');
+    Check(Mapper.StatementKind('shop.rename') = skUpdate, 'mapper: the kind of an update');
+    Check(Mapper.StatementKind('shop.add') = skInsert, 'mapper: the kind of an insert');
+    Check(Mapper.StatementKind('shop.remove') = skDelete, 'mapper: the kind of a delete');
+
+    var Sql := Flat(Mapper.BuildSQL('shop.find', Params, Bound));
+    Check(Sql = 'SELECT Id, Name, City FROM Customer ORDER BY Id', 'mapper: where and include, nothing given: ' + Sql);
+
+    Params.SetStr('city', 'Seoul');
+    Sql := Flat(Mapper.BuildSQL('shop.find', Params, Bound));
+    Check((Length(Bound) = 1) and (Pos('FROM Customer WHERE City = ', Sql) > 0) and (Pos('WHERE AND', Sql) = 0),
+      'mapper: where drops the leading AND: ' + Sql);
+
+    Params.SetStr('name', 'Kim');
+    Sql := Flat(Mapper.BuildSQL('shop.find', Params, Bound));
+    Check((Length(Bound) = 2) and (Pos('WHERE City', Sql) > 0) and (Pos(' AND Name', Sql) > 0) and (Pos('1AND', Sql) = 0),
+      'mapper: a bound name does not run into the text after it: ' + Sql);
+
+    Params.SetInt('big', 1);
+    Check(Flat(Mapper.BuildSQL('shop.kind', Params, Bound)) = 'SELECT 1', 'mapper: choose takes the first when');
+    Params.SetInt('big', 0);
+    Check(Flat(Mapper.BuildSQL('shop.kind', Params, Bound)) = 'SELECT 0', 'mapper: choose falls to otherwise');
+
+    Params.SetStr('column', 'Name DESC');
+    Check(Flat(Mapper.BuildSQL('shop.sorted', Params, Bound)) = 'SELECT Id FROM Customer ORDER BY Name DESC',
+      'mapper: $-substitution is put in as text');
+
+    Params.SetStr('name', 'Lee');
+    Params.SetInt('id', 2);
+    Sql := Flat(Mapper.BuildSQL('shop.rename', Params, Bound));
+    Check((Pos('SET Name = ', Sql) > 0) and (Pos('City = ', Sql) > 0) and (Pos(', WHERE', Sql) = 0),
+      'mapper: set drops the trailing comma: ' + Sql);
+
+    Params.SetList('ids', [Int64(1), Int64(3)]);
+    Sql := Flat(Mapper.BuildSQL('shop.byIds', Params, Bound));
+    Check((Length(Bound) = 2) and (Pos('IN (', Sql) > 0) and (Pos(',:', Sql) > 0), 'mapper: foreach: ' + Sql);
+
+    Check(Length(Mapper.StatementParamNames('shop.find')) = 2, 'mapper: the names a statement binds');
+
+    var Refused := False;
+    try
+      Mapper.BuildSQL('shop.nothing', Params, Bound);
+    except
+      on E: EMyBatisError do
+        Refused := True;
+    end;
+    Check(Refused, 'mapper: an unknown statement is refused');
+
+    { a trim with its prefix, and with nothing inside }
+    Params.Free;
+    Params := TMyBatisParams.Create;
+    Check(Flat(Mapper.BuildSQL('shop.trimmed', Params, Bound)) = 'SELECT Id FROM Customer',
+      'mapper: trim with nothing inside makes nothing');
+    Params.SetStr('city', 'Busan');
+    Sql := Flat(Mapper.BuildSQL('shop.trimmed', Params, Bound));
+    Check((Pos('FROM Customer WHERE City = ', Sql) > 0) and (Pos('WHERE AND', Sql) = 0),
+      'mapper: trim puts its prefix and drops the override: ' + Sql);
+  finally
+    Params.Free;
+    Mapper.Free;
+  end;
+
+  var Faulty: TArray<string> := [
+    '<mapper><select>SELECT 1</select></mapper>',
+    '<mapper namespace="x"><sql id="a"><include refid="a"/></sql><select id="s"><include refid="a"/></select></mapper>'];
+  var Names: TArray<string> := ['a statement without an id', 'an include that includes itself'];
+  for var I := 0 to 1 do
+  begin
+    var Refused := False;
+    var Other := TMyBatis.Create;
+    var OtherParams := TMyBatisParams.Create;
+    try
+      try
+        Other.LoadMapperString(Faulty[I]);
+        var Unused: TArray<TParamValue>;
+        Other.BuildSQL('x.s', OtherParams, Unused);
+      except
+        on E: Exception do
+          Refused := True;
+      end;
+    finally
+      OtherParams.Free;
+      Other.Free;
+    end;
+    Check(Refused, 'mapper: ' + Names[I] + ' is refused');
+  end;
+end;
+
+{ the query on a mapper: inline statements, a wrapper with an id, the registry's id; open and exec }
+procedure CheckMapperQuery(const AFile: string);
+begin
+  var Database := TDatabase.Create(nil);
+  var Query := TQuery.Create(nil);
+  try
+    Database.Driver := dbSQLite;
+    Database.DatabaseName := AFile;
+    Database.Connected := True;
+    Query.Database := Database;
+    Query.SQL.Text := 'CREATE TABLE Customer (Id INTEGER PRIMARY KEY, Name TEXT, City TEXT)';
+    Query.ExecSQL;
+    Query.SQL.Clear;
+
+    Query.Mapper.Xml.Text := MapperXml;
+    Query.Mapper.StatementId := 'shop.add';
+    Query.Mapper.Active := True;
+    Check(Length(Query.Mapper.StatementIds) = 8, 'mapper query: the ids of the XML (namespace and id)');
+    for var I := 1 to 3 do
+    begin
+      Query.ParamByName('id').AsInteger := I;
+      Query.ParamByName('name').AsString := 'N' + IntToStr(I);
+      Query.ParamByName('city').AsString := if I = 3 then 'Busan' else 'Seoul';
+      Query.ExecSQL;
+    end;
+    Check(CountRows(Database, 'SELECT COUNT(*) FROM Customer') = 3, 'mapper query: an insert statement runs by ExecSQL');
+
+    var Refused := False;
+    try
+      Query.Open;
+    except
+      on E: EDatabaseError do
+        Refused := True;
+    end;
+    Check(Refused, 'mapper query: Open on an insert is refused');
+
+    Query.Mapper.StatementId := 'shop.find';
+    Query.ParamByName('city').AsString := 'Seoul';
+    { the values an earlier statement left are still there: a null one is a condition not given }
+    Query.ParamByName('name').Clear;
+    Query.Open;
+    Check(Query.RecordCount = 2, 'mapper query: a select by one condition (' + IntToStr(Query.RecordCount) + ')');
+    Query.Close;
+    Query.ParamByName('name').AsString := 'N2';
+    Query.Open;
+    Check((Query.RecordCount = 1) and (Query.FieldByName('Id').AsInteger = 2), 'mapper query: both conditions');
+    Query.Close;
+
+    Query.Mapper.StatementId := 'shop.byIds';
+    Query.SetParamList('ids', [Int64(1), Int64(3)]);
+    Query.Open;
+    Check(Query.RecordCount = 2, 'mapper query: foreach binds a list (' + IntToStr(Query.RecordCount) + ')');
+    Query.Close;
+
+    Query.Mapper.StatementId := 'shop.rename';
+    Query.ParamByName('id').AsInteger := 1;
+    Query.ParamByName('name').AsString := 'Renamed';
+    Query.ParamByName('city').Clear;
+    Query.ExecSQL;
+    Check(CountRows(Database, 'SELECT COUNT(*) FROM Customer WHERE Name = ''Renamed'' AND City = ''Seoul''') = 1,
+      'mapper query: an update sets only what is given');
+
+    Query.Mapper.StatementId := 'shop.remove';
+    Query.ParamByName('id').AsInteger := 2;
+    Query.ExecSQL;
+    Check(CountRows(Database, 'SELECT COUNT(*) FROM Customer') = 2, 'mapper query: a delete');
+
+    { the registry's statement by its id alone }
+    TMyBatisRegistry.Instance.LoadString(
+      '<mapper namespace="global"><select id="count">SELECT COUNT(*) AS Total FROM Customer</select></mapper>');
+    var Global := TQuery.Create(nil);
+    try
+      Global.Database := Database;
+      Global.Mapper.StatementId := 'global.count';
+      Global.Mapper.Active := True;
+      Global.Open;
+      Check(Global.FieldByName('Total').AsInteger = 2, 'mapper query: a statement of the registry by its id');
+      Global.Close;
+      Global.Mapper.StatementId := 'global.missing';
+      var Missing := False;
+      try
+        Global.Open;
+      except
+        on E: Exception do
+          Missing := True;
+      end;
+      Check(Missing, 'mapper query: an id the registry does not have is refused');
+    finally
+      Global.Free;
+      TMyBatisRegistry.Instance.Clear;
+    end;
+
+    Query.Mapper.Active := False;
+    Query.Mapper.StatementId := '';
+    Query.SQL.Text := 'SELECT COUNT(*) FROM Customer';
+    Query.Open;
+    Check(Query.Fields[0].AsInteger = 2, 'mapper query: Active off is a plain query again');
+    Query.Close;
+    Database.Connected := False;
+  finally
+    Query.Free;
+    Database.Free;
+  end;
+end;
+
 procedure CheckFlow(const AFile: string);
 begin
   var LDatabase := TDatabase.Create(nil);
@@ -265,6 +516,66 @@ begin
   end;
 end;
 
+{ the mapper's editor: the ids of the XML, the parameters of the statement, the SQL with sample values, a run }
+procedure CheckMapperEditor(const AFile: string);
+begin
+  var Database := TDatabase.Create(nil);
+  var Query := TQuery.Create(nil);
+  var Values := TStringList.Create;
+  try
+    Database.Driver := dbSQLite;
+    Database.DatabaseName := AFile;
+    Database.Connected := True;
+    Query.Database := Database;
+    Query.SQL.Text := 'CREATE TABLE Customer (Id INTEGER PRIMARY KEY, Name TEXT, City TEXT)';
+    Query.ExecSQL;
+    Query.SQL.Text := 'INSERT INTO Customer VALUES (1, ''A'', ''Seoul''), (2, ''B'', ''Busan''), (3, ''C'', ''Seoul'')';
+    Query.ExecSQL;
+    Query.SQL.Clear;
+    Query.Mapper.Active := True;
+
+    Values.Add('city=Seoul');
+    var View := ViewMapperEditor(Query, MapperXml, 'shop.find', Values, True);
+    Check(Length(View.Ids) = 8, 'editor: the ids of the XML');
+    Check((Length(View.ParamKeys) = 2) and (View.ParamKeys[0] = 'city') and (View.ParamKeys[1] = 'name'),
+      'editor: the parameters of the statement');
+    Check((Pos('WHERE City = ', View.Sql) > 0) and (Pos('AND Name', View.Sql) = 0), 'editor: the SQL with the sample value: ' + Flat(View.Sql));
+    Check(View.Rows = 2, 'editor: a run gives the rows (' + IntToStr(View.Rows) + ')');
+
+    Values.Clear;
+    Values.Add('ids[]=1, 3');
+    View := ViewMapperEditor(Query, MapperXml, 'shop.byIds', Values, True);
+    Check((Length(View.ParamKeys) = 1) and (View.ParamKeys[0] = 'ids[]'), 'editor: a foreach is a list parameter');
+    Check(View.Rows = 2, 'editor: a list binds its items (' + IntToStr(View.Rows) + ')');
+
+    View := ViewMapperEditor(Query, '<mapper><select id="x">SELECT <if</mapper>', 'x', nil, False);
+    Check(View.Status <> '', 'editor: a fault in the XML is the status: ' + View.Status);
+
+    var FormXml := '<mapper namespace="shop">' + #10 + '  <select id="find">SELECT Id, Name, City FROM Customer' + #10 + '    <where>' + #10 + '      <if test="city != null">AND City = #{city}</if>' + #10 + '      <if test="name != null">AND Name = #{name}</if>' + #10 + '    </where>' + #10 + '    ORDER BY Id</select>' + #10 + '  <select id="byIds">SELECT Id FROM Customer WHERE Id IN' + #10 + '    <foreach collection="ids" item="one" open="(" separator="," close=")">#{one}</foreach></select>' + #10 + '</mapper>';
+    View := ViewMapperEditor(Query, FormXml.Replace(#10, #13#10), 'shop.find', nil, False);
+    Check(Pos('Parse', View.Status) = 0, 'editor: an XML with line breaks: ' + View.Status);
+    { an XML as an editor gives it: lines, indented, with line breaks }
+    var Typed := '<mapper namespace="shop">' + #13#10 + '  <select id="find">SELECT Id FROM Customer' + #13#10 +
+      '    <where>' + #13#10 + '      <if test="city != null">AND City = #{city}</if>' + #13#10 + '    </where>' + #13#10 +
+      '    ORDER BY Id</select>' + #13#10 + '</mapper>';
+    View := ViewMapperEditor(Query, Typed, 'shop.find', nil, False);
+    Check((Length(View.Ids) = 1) and (Pos('Parse', View.Status) = 0), 'editor: an XML with line breaks: ' + View.Status);
+
+    View := ViewMapperEditor(Query, MapperXml, 'shop.remove', nil, True);
+    Check(View.Rows = -1, 'editor: a run of a statement that changes data is refused: ' + View.Status);
+
+    Query.Mapper.Xml.Text := MapperXml;
+    Query.Mapper.Active := True;
+    Query.Mapper.StatementId := 'shop.find';
+    Check(Assigned(Query.Mapper.Owner) and (Query.Mapper.Owner = Query), 'editor: the mapper knows its query');
+    Database.Connected := False;
+  finally
+    Values.Free;
+    Query.Free;
+    Database.Free;
+  end;
+end;
+
 begin
   try
     CheckUri;
@@ -280,6 +591,17 @@ begin
     if TFile.Exists(LFlowFile) then
       TFile.Delete(LFlowFile);
     CheckFlow(LFlowFile);
+
+    CheckMapperEngine;
+    var LMapperFile := TPath.Combine(TPath.GetDirectoryName(ParamStr(0)), 'dbsqlmapper.db');
+    if TFile.Exists(LMapperFile) then
+      TFile.Delete(LMapperFile);
+    CheckMapperQuery(LMapperFile);
+    var LEditorFile := TPath.Combine(TPath.GetDirectoryName(ParamStr(0)), 'dbsqleditor.db');
+    if TFile.Exists(LEditorFile) then
+      TFile.Delete(LEditorFile);
+    Application.Initialize;
+    CheckMapperEditor(LEditorFile);
   except
     on E: Exception do
     begin

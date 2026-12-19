@@ -24,6 +24,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
+  System.RegularExpressions,
   Data.DB,
   Data.Sql.Provider,
   Data.Sql.QueryResult;
@@ -1202,6 +1203,10 @@ end;
 function TRenderCtx.GetSQL: string;
 begin
   Result := FOut.ToString;
+  // a bound name ends where its text ends: two if elements side by side (the second starting with AND) must not
+  //   read as the name city__1AND (a JDBC question mark has no such reach, the named :name has)
+  if Pos(':', Result) > 0 then
+    Result := TRegEx.Replace(Result, '(:[A-Za-z_]\w*?__\d+)(?=[A-Za-z_])', '$1 ');
 end;
 
 function TRenderCtx.GetOrderedParams: TArray<TParamValue>;

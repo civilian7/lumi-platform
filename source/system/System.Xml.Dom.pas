@@ -311,6 +311,7 @@ var
   GScanText: TScanSet;
   GScanAttr: array[Boolean] of TScanSet;
 
+
 procedure FillScanSet(var ASet: TScanSet; const AChars: array of Char);
 var
   I: Integer;
@@ -2349,6 +2350,12 @@ var
   LStatus: TXmlParseStatus;
   LOffset: NativeInt;
 begin
+  // 글자 표는 초기화 구역에서 채우지만, IDE 가 디자인 패키지(dbsql)로 부르면 비어 있었다(표가 0이면 모든 태그가
+  //   "태그 종류를 알 수 없음"으로 실패). 처음 쓸 때 채워도 같은 표라 다시 채울 값이 아니다.
+  if GCharClass[Ord('m')] = 0 then
+  begin
+    InitCharClass;
+  end;
   Clear;
   // 이름·값이 원문을 가리키므로 문서가 원문을 붙잡는다(복사하지 않는다).
   FArena.FSource := AXml;

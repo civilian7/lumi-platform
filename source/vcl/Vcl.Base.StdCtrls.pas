@@ -28,6 +28,9 @@ type
   published
     property Picture: TPicture read FPicture write SetPicture;
     property Proportional: Boolean read FProportional write SetProportional default True;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -91,6 +94,11 @@ begin
   end;
   ACanvas.DrawPicture(FPicture, Style.Padding + (BoxWidth - DrawWidth) / 2, Style.Padding + (BoxHeight - DrawHeight) / 2,
     DrawWidth, DrawHeight);
+end;
+
+function TImage.AutomationKind: TAutomationKind;
+begin
+  Result := akImage;
 end;
 
 initialization

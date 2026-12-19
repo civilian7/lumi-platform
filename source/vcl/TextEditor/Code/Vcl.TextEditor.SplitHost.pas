@@ -143,6 +143,9 @@ type
     property OnDestroySplitEditor: TSplitEditorEvent read FOnDestroySplitEditor write FOnDestroySplitEditor;
     /// <summary>나뉘거나 합쳐진 뒤 한 번.</summary>
     property OnSplitChanged: TNotifyEvent read FOnSplitChanged write FOnSplitChanged;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 resourcestring
@@ -717,5 +720,10 @@ begin
 end;
 
 {$ENDREGION}
+
+function TSplitEditorHost.AutomationKind: TAutomationKind;
+begin
+  Result := akPane;
+end;
 
 end.

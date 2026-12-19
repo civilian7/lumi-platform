@@ -51,6 +51,9 @@ type
     property Items: TArray<TIdeWelcomeItem> read FItems;
     property Title: string read FTitle write SetTitle;
     property OnItem: TIdeWelcomeItemEvent read FOnItem write FOnItem;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -206,6 +209,11 @@ begin
     Inc(Top, Height);
   end;
   PaintScrollBars(ACanvas);
+end;
+
+function TIdeWelcomePage.AutomationKind: TAutomationKind;
+begin
+  Result := akDocument;
 end;
 
 end.

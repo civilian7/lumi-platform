@@ -426,6 +426,8 @@ type
     /// </summary>
     property PageControl: TPageControl read FPageControl;
 
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
   /// <summary>
@@ -8004,6 +8006,11 @@ begin
   inherited;
 end;
 {$ENDREGION}
+
+function TPageTabSheet.AutomationKind: TAutomationKind;
+begin
+  Result := akPane;
+end;
 
 initialization
   { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - Vcl.Labels 의 주석 참고. }

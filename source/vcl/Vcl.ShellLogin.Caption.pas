@@ -212,6 +212,9 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     procedure Setup(const AText, AKey: string);
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 {$REGION 'TLoginAvatar'}
@@ -610,5 +613,10 @@ begin
 end;
 
 {$ENDREGION}
+
+function TLoginAvatar.AutomationKind: TAutomationKind;
+begin
+  Result := akImage;
+end;
 
 end.

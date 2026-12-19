@@ -108,6 +108,9 @@ type
     property ShowData: Boolean read FShowData write SetShowData;
     property Zoom: Single read FZoom;
     property OnNavigate: TFlowNavigateEvent read FOnNavigate write FOnNavigate;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -1021,6 +1024,11 @@ begin
     Exit(True);
   end;
   Result := inherited DoMouseWheel(AShift, AWheelDelta, AMousePos);
+end;
+
+function TFlowView.AutomationKind: TAutomationKind;
+begin
+  Result := akImage;
 end;
 
 end.

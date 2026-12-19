@@ -117,6 +117,9 @@ type
     /// <summary>창 없는 바닥에서 선 양옆으로 더 잡히는 폭 — 커서·누름·끌기가 모두 이 범위에서(1px 선을 정확히
     ///   겨누지 않아도 된다).</summary>
     function HitMargin: Single; override;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 const
@@ -413,5 +416,10 @@ begin
 end;
 
 {$ENDREGION}
+
+function TDockSplitter.AutomationKind: TAutomationKind;
+begin
+  Result := akSeparator;
+end;
 
 end.

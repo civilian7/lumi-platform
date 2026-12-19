@@ -731,7 +731,7 @@ end;
 
 function TDualListBox.UIARole: TUIARole;
 begin
-  Result := urPane;
+  Result := urGroup;
 end;
 
 function TDualListBox.UIAName: string;

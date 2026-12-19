@@ -70,6 +70,9 @@ type
     property EditorLeft: TTextEditor read FEditorLeft write SetEditorLeft;
     property EditorRight: TTextEditor read FEditorRight write FEditorRight;
     property ScrollBarVisible: Boolean read FScrollBarVisible write FScrollBarVisible default False;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -631,6 +634,11 @@ begin
   begin
     Result := inherited CanFocus;
   end;
+end;
+
+function TTextEditorCompareScrollBar.AutomationKind: TAutomationKind;
+begin
+  Result := akScrollBar;
 end;
 
 end.

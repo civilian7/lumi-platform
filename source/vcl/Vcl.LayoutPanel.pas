@@ -49,6 +49,9 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
   /// <summary>런타임 배치 편집이 가능한 격자 컨테이너.</summary>
@@ -543,5 +546,10 @@ begin
 end;
 
 {$ENDREGION}
+
+function TLayoutOverlay.AutomationKind: TAutomationKind;
+begin
+  Result := akDecoration;
+end;
 
 end.

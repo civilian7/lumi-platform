@@ -765,7 +765,7 @@ end;
 
 function TTableSizePicker.UIARole: TUIARole;
 begin
-  Result := urPane;
+  Result := urGroup;
 end;
 
 function TTableSizePicker.UIASelected: Boolean;

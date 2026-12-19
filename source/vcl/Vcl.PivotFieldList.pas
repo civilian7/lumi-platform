@@ -1443,7 +1443,7 @@ end;
 
 function TPivotFieldList.UIARole: TUIARole;
 begin
-  Result := urPane;
+  Result := urList;
 end;
 
 function TPivotFieldList.UIAName: string;

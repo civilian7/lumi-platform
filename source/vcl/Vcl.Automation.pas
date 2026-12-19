@@ -230,6 +230,12 @@ begin
     akDataGrid: Result := UIA_DataGridControlTypeId;
     akWindow: Result := UIA_WindowControlTypeId;
     akTitleBar: Result := UIA_TitleBarControlTypeId;
+    akImage: Result := UIA_ImageControlTypeId;
+    akGroup: Result := UIA_GroupControlTypeId;
+    akList: Result := UIA_ListControlTypeId;
+    akDocument: Result := UIA_DocumentControlTypeId;
+    akScrollBar: Result := UIA_ScrollBarControlTypeId;
+    akSeparator, akDecoration: Result := UIA_SeparatorControlTypeId;
   else
     Result := UIA_CustomControlTypeId;
   end;
@@ -256,6 +262,9 @@ begin
   Result := AControl.AutomationName;
   if (Result = '') and Bridged(AControl) then
     Result := AutomationBridge.Name(AControl);
+  // a picture has no caption: its hint says what it shows
+  if (Result = '') and (AControl.AutomationKind = akImage) then
+    Result := AControl.Hint;
 end;
 
 function ElementEnabled(AControl: TControl): Boolean;
@@ -382,6 +391,8 @@ begin
       UIA_IsEnabledPropertyId: VarBool(pRetVal, C.Enabled and ElementEnabled(C));
       UIA_IsKeyboardFocusablePropertyId: VarBool(pRetVal, C.CanFocus);
       UIA_HasKeyboardFocusPropertyId: VarBool(pRetVal, C.Focused);
+      UIA_IsControlElementPropertyId: VarBool(pRetVal, C.AutomationKind <> akDecoration);
+      UIA_IsContentElementPropertyId: VarBool(pRetVal, C.AutomationKind <> akDecoration);
       UIA_IsOffscreenPropertyId: VarBool(pRetVal, not C.Visible);
     end;
   finally

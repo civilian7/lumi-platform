@@ -422,6 +422,9 @@ type
     /// </summary>
     /// <param name="AIndex">이동 대상 인덱스.</param>
     procedure NavigateTo(AIndex: Integer);
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 
@@ -2438,5 +2441,10 @@ begin
   end;
 end;
 {$ENDREGION}
+
+function TImageOverlay.AutomationKind: TAutomationKind;
+begin
+  Result := akDecoration;
+end;
 
 end.

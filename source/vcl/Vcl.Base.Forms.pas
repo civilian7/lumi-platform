@@ -1385,6 +1385,8 @@ type
   TModalScrim = class(TControl)
   protected
     procedure Paint(ACanvas: TCanvas); override;
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
   { the dialog's frame inside the window: its caption (dragged to move it, x to cancel) and border; the form is
@@ -3674,6 +3676,11 @@ begin
   ExitProc := GPriorExitProc;
   if Assigned(Application) then
     Application.DestroyComponents;
+end;
+
+function TModalScrim.AutomationKind: TAutomationKind;
+begin
+  Result := akDecoration;
 end;
 
 initialization

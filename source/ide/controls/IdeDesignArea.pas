@@ -42,6 +42,9 @@ type
     procedure MouseEnter; override;
     procedure MouseLeave; override;
     procedure MouseWheel(ADelta: Integer); override;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
   TDesignNavigator = class(Vcl.Base.Controls.TControl)
@@ -56,6 +59,8 @@ type
     procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
     procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
     procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
   { Delphi's design area behind the form: the workspace, and the form's frame and title bar drawn
@@ -111,6 +116,9 @@ type
     procedure MouseWheel(ADelta: Integer); override;
   public
     function CursorAt(X, Y: Single): TCursor; override;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -637,6 +645,21 @@ begin
     ACanvas.FillRect(MiddleX - 3, Bottom - 3, FormGripSize, FormGripSize, GripColor);
     ACanvas.FillRect(Right - 3, Bottom - 3, FormGripSize, FormGripSize, GripColor);
   end;
+end;
+
+function TDesignNavigator.AutomationKind: TAutomationKind;
+begin
+  Result := akPane;
+end;
+
+function TDesignScrollBar.AutomationKind: TAutomationKind;
+begin
+  Result := akScrollBar;
+end;
+
+function TDesignBackdrop.AutomationKind: TAutomationKind;
+begin
+  Result := akDecoration;
 end;
 
 end.

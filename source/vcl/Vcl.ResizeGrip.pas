@@ -97,6 +97,9 @@ type
     /// <param name="AVertical">세로 선(좌우로 끄는 것)인지.</param>
     /// <param name="AOffset">끄는 축으로 옮길 거리(부모 좌표 px) — 놓을 자리를 미리 보일 때 씁니다.</param>
     procedure ShowOver(AControl: TControl; AVertical: Boolean; AOffset: Integer = 0);
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
   /// <summary>
@@ -157,6 +160,9 @@ type
     ///   리사이즈 완료 이벤트
     /// </summary>
     property OnResized: TProc<TObject> read FOnResized write FOnResized;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -874,5 +880,15 @@ begin
 end;
 
 {$ENDREGION}
+
+function TResizeGrip.AutomationKind: TAutomationKind;
+begin
+  Result := akDecoration;
+end;
+
+function TEdgeLine.AutomationKind: TAutomationKind;
+begin
+  Result := akDecoration;
+end;
 
 end.

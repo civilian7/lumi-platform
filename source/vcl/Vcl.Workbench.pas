@@ -178,6 +178,9 @@ type
     property Width stored False;
     /// <summary>판이 실제로 화면에 보이기 시작하거나 가려질 때(탭 전환·영역 감춤·닫기 포함).</summary>
     property OnShownChanged: TWorkbenchShownEvent read FOnShownChanged write FOnShownChanged;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
   /// <summary>
@@ -474,6 +477,9 @@ type
     property OnLayoutChanged: TNotifyEvent read FOnLayoutChanged write FOnLayoutChanged;
     /// <summary>저장본이 없을 때 <see cref="LoadLayout"/> 이 한 번 부른다 — 옛 설정을 옮겨 올 자리.</summary>
     property OnLegacyLayout: TWorkbenchLegacyEvent read FOnLegacyLayout write FOnLegacyLayout;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -2184,6 +2190,16 @@ begin
 end;
 
 {$ENDREGION}
+
+function TWorkbench.AutomationKind: TAutomationKind;
+begin
+  Result := akPane;
+end;
+
+function TWorkbenchPanel.AutomationKind: TAutomationKind;
+begin
+  Result := akPane;
+end;
 
 initialization
   // 폼 필드가 없는 판(코드로 읽는 .dfm 조각)도 읽을 때 클래스를 찾게 둔다.

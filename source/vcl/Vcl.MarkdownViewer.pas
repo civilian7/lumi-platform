@@ -540,6 +540,9 @@ type
     property OnPrintDone: TMdPrintDoneEvent read FOnPrintDone write FOnPrintDone;
     /// <summary>페이지가 준비됐다고 알려 와 뷰어 설정과 본문 렌더 요청을 보냈다.</summary>
     property OnReady: TNotifyEvent read FOnReady write FOnReady;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 /// <summary>페이지 번들(아카이브)의 바이트. 실리지 않았으면 빈 배열.</summary>
@@ -2016,6 +2019,11 @@ begin
 end;
 
 {$ENDREGION}
+
+function TMarkdownViewer.AutomationKind: TAutomationKind;
+begin
+  Result := akDocument;
+end;
 
 initialization
   RegisterResStrings;

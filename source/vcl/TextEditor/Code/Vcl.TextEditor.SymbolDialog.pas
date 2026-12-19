@@ -104,6 +104,9 @@ type
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     /// <summary>확정할 때(더블클릭·Enter).</summary>
     property OnChoose: TNotifyEvent read FOnChoose write FOnChoose;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
   /// <summary>이모지·기호를 골라 넣는 대화상자.</summary>
@@ -933,6 +936,11 @@ end;
 function SCPickSymbol(out AText: string): Boolean;
 begin
   Result := TSymbolDialog.Execute(AText);
+end;
+
+function TSymbolGrid.AutomationKind: TAutomationKind;
+begin
+  Result := akDataGrid;
 end;
 
 end.

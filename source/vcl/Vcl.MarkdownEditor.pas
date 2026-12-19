@@ -1318,6 +1318,9 @@ type
     property OnOutlineClosed: TNotifyEvent read FOnOutlineClosed write FOnOutlineClosed;
     /// <summary>편집기가 준비돼 Markdown 을 대입할 수 있게 됐을 때.</summary>
     property OnReady: TNotifyEvent read FOnReady write FOnReady;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -3494,5 +3497,10 @@ begin
   end;
 end;
 {$ENDREGION}
+
+function TMarkdownEditor.AutomationKind: TAutomationKind;
+begin
+  Result := akDocument;
+end;
 
 end.

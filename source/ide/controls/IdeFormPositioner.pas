@@ -34,6 +34,9 @@ type
     property Form: Vcl.Base.Forms.TForm read FForm write SetForm;
     { the form's place changed (the IDE marks the design modified) }
     property OnChanged: TNotifyEvent read FOnChanged write FOnChanged;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -150,6 +153,11 @@ end;
 procedure TFormPositioner.MouseUp(X, Y: Single; AShift: TShiftState);
 begin
   FDragging := False;
+end;
+
+function TFormPositioner.AutomationKind: TAutomationKind;
+begin
+  Result := akPane;
 end;
 
 end.

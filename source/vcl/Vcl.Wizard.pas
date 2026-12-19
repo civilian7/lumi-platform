@@ -91,6 +91,9 @@ type
     property PageVisible: Boolean read FPageVisible write SetPageVisible default True;
     /// <summary>머리말에 굵게 표시할 제목.</summary>
     property Title: string read FTitle write SetTitle;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
   /// <summary>마법사가 표시할 버튼.</summary>
@@ -1052,7 +1055,7 @@ end;
 
 function TWizard.UIARole: TUIARole;
 begin
-  Result := urPane;
+  Result := urGroup;
 end;
 
 function TWizard.UIAName: string;
@@ -1186,5 +1189,10 @@ begin
   end;
 end;
 {$ENDREGION}
+
+function TWizardPage.AutomationKind: TAutomationKind;
+begin
+  Result := akPane;
+end;
 
 end.

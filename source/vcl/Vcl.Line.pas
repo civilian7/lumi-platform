@@ -128,6 +128,9 @@ type
     property Width;
     /// <summary>선 컨트롤은 바탕을 칠하지 않는 것이 기본이다.</summary>
     property Transparent default True;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -459,6 +462,11 @@ begin
         end;
       end;
   end;
+end;
+
+function TLine.AutomationKind: TAutomationKind;
+begin
+  Result := akDecoration;
 end;
 
 end.

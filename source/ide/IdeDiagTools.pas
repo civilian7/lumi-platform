@@ -69,6 +69,9 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     property Sampler: TDiagSampler read FSampler write FSampler;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
   { the panel: its buttons (pause, clear, copy, export), the graphs, the events; a sample twice a second }
@@ -473,6 +476,11 @@ begin
   finally
     SaveDialog.Free;
   end;
+end;
+
+function TDiagGraph.AutomationKind: TAutomationKind;
+begin
+  Result := akImage;
 end;
 
 end.

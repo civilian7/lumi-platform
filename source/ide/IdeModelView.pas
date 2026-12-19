@@ -73,6 +73,9 @@ type
     property Model: TDiagramModel read FModel;
     property Zoom: Single read FZoom;
     property OnNavigate: TModelNavigateEvent read FOnNavigate write FOnNavigate;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -825,6 +828,11 @@ begin
     Exit(True);
   end;
   Result := inherited DoMouseWheel(AShift, AWheelDelta, AMousePos);
+end;
+
+function TModelView.AutomationKind: TAutomationKind;
+begin
+  Result := akImage;
 end;
 
 end.

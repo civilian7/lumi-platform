@@ -141,6 +141,9 @@ type
     property Source: string read FSource write SetSource;
     /// <summary>재생 배속(기본 1.0).</summary>
     property Speed: Double read FSpeed write SetSpeed stored IsSpeedStored;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
   /// <summary>Lottie 애니메이션 뷰어. 로드 후 자동/수동 재생, 루프 지원.</summary>
@@ -1474,5 +1477,10 @@ begin
   inherited KeyDown(AKey, AShift);
 end;
 {$ENDREGION}
+
+function TLottieControl.AutomationKind: TAutomationKind;
+begin
+  Result := akImage;
+end;
 
 end.

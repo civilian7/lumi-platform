@@ -51,7 +51,11 @@ type
 
   { What a control is to UI Automation (screen readers, test and RPA tools):
     Vcl.Automation maps it to a UIA control type. }
-  TAutomationKind = (akCustom, akPane, akText, akButton, akEdit, akDataGrid, akWindow, akTitleBar);
+  TAutomationKind = (akCustom, akPane, akText, akButton, akEdit, akDataGrid, akWindow, akTitleBar,
+    akImage, akGroup, akList, akDocument, akScrollBar, akSeparator,
+    { pure decoration (a line, a backdrop, a scrim): no control element, no content element - left out of a
+      screen reader's walk }
+    akDecoration);
 
   TControl = class;
   TWinControl = class;

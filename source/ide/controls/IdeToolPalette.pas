@@ -186,6 +186,9 @@ type
     property FavoritesText: string read GetFavoritesText write SetFavoritesText;
     { the hidden ones, kept with the IDE's settings }
     property HiddenText: string read GetHiddenText write SetHiddenText;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -1040,6 +1043,11 @@ begin
     ACanvas.DrawTextRect(Rect(Pad + Tile + Pad, 0, ClientWidth, FilterHeight),
       Format('%s   (%d)', [FFilter, Length(FRows)]), taLeftJustify, TextColor);
   PaintScrollBars(ACanvas);
+end;
+
+function TIdeToolPalette.AutomationKind: TAutomationKind;
+begin
+  Result := akList;
 end;
 
 end.

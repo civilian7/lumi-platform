@@ -213,6 +213,9 @@ type
     property Visible;
     property TabOrder;
     property TabStop;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 { a class id from a braced GUID or a ProgID; the empty id for text that is neither }
@@ -1226,5 +1229,10 @@ begin
 end;
 
 {$ENDREGION}
+
+function TOleControl.AutomationKind: TAutomationKind;
+begin
+  Result := akPane;
+end;
 
 end.

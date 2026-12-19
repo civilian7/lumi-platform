@@ -59,6 +59,9 @@ type
     property ImageHeight: Integer read FImageHeight;
     /// <summary>원본 이미지 폭(px). 읽지 못했으면 0.</summary>
     property ImageWidth: Integer read FImageWidth;
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 implementation
@@ -207,5 +210,10 @@ begin
   Invalidate;
 end;
 {$ENDREGION}
+
+function TWicImageView.AutomationKind: TAutomationKind;
+begin
+  Result := akImage;
+end;
 
 end.

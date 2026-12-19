@@ -118,6 +118,9 @@ type
     OnResized: TNotifyEvent;
     destructor Destroy; override;
     procedure Capture(AHost: TWinControl; AOpacity: Byte);
+
+  public
+    function AutomationKind: TAutomationKind; override;
   end;
 
 {$REGION 'TInlineBackdrop'}
@@ -475,5 +478,10 @@ begin
   end;
 end;
 {$ENDREGION}
+
+function TInlineBackdrop.AutomationKind: TAutomationKind;
+begin
+  Result := akDecoration;
+end;
 
 end.

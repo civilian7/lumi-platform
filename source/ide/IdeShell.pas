@@ -32,6 +32,17 @@ type
 
   TOutputKind = (okInfo, okWarning, okError);
 
+  { what a row of the output knows besides its text: where it came from (a file, a line, a column, a code) and what
+    a double click does (a command), so a message is information and not only a line }
+  TOutputEntry = class
+  public
+    FileName: string;
+    Line, Column: Integer;
+    Code: string;
+    { the command a double click runs when the row has no file ('' none) }
+    Command: string;
+  end;
+
   TOutputList = class(TListView)
   protected
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -1097,6 +1108,10 @@ type
     procedure ShowBottomPanel(const AId: string);
     procedure GoToDiagnostic(AIndex: Integer);
     procedure Log(const AText: string; AKind: TOutputKind = okInfo);
+    { a message with its place (a file and its line and column, a code) or the command a double click runs }
+    procedure LogEntry(const AText: string; AKind: TOutputKind; AEntry: TOutputEntry);
+    { a double click on an output row: its place in the editor, else its command }
+    procedure OutputRowDblClick(ASender: TObject; AIndex: Integer);
     { the screen text in the current language (and again on each change) }
     procedure ApplyLanguage;
     procedure SetLanguage(const ACode: string);
@@ -1759,7 +1774,9 @@ begin
   Output.TabStop := True;
   Output.Columns.Add(SRes(@SOutputTime), 88);
   Output.Columns.Add(SRes(@SOutputType), 92);
-  Output.Columns.Add(SRes(@SOutputMessage), 800);
+  Output.Columns.Add(SRes(@SOutputMessage), 640);
+  Output.Columns.Add(SRes(@SOutputPlace), 260);
+  Output.OnItemDblClick := OutputRowDblClick;
   MessageArea.Errors := TListBox.Create(Self);
   MessageArea.Errors.OnDblClickItem := MessageArea.ErrorDblClick;
   MessageArea.Errors.OnSelect := MessageArea.ErrorSelected;
@@ -6223,7 +6240,7 @@ begin
     begin
       var Item := Items[Index];
       if AAll or Item.Selected then
-        Lines.Add(Item.Caption + #9 + Item.SubItems[0] + #9 + Item.SubItems[1]);
+        Lines.Add(Item.Caption + #9 + Item.SubItems[0] + #9 + Item.SubItems[1] + #9 + Item.SubItems[2]);
     end;
     if Lines.Count > 0 then
       Vcl.Clipbrd.Clipboard.AsText := Lines.Text;
@@ -6234,6 +6251,27 @@ end;
 
 procedure TIdeShell.Log(const AText: string; AKind: TOutputKind);
 begin
+  LogEntry(AText, AKind, nil);
+end;
+
+procedure TIdeShell.OutputRowDblClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex >= Output.Items.Count) or not (Output.Items[AIndex].Data is TOutputEntry) then
+    Exit;
+  var Entry := TOutputEntry(Output.Items[AIndex].Data);
+  if (Entry.FileName <> '') and FileExists(Entry.FileName) then
+  begin
+    RecordPlace;
+    var Opened := OpenFile(Entry.FileName);
+    Opened.TextPosition := GetPosition(Max(Entry.Column, 1), Max(Entry.Line, 1) - 1);
+    Opened.SetFocus;
+  end
+  else if Entry.Command <> '' then
+    ExecuteCommand(Entry.Command);
+end;
+
+procedure TIdeShell.LogEntry(const AText: string; AKind: TOutputKind; AEntry: TOutputEntry);
+begin
   if Assigned(StatusBar) then
   begin
     StatusBar.Panels[0].Text := AText;
@@ -6241,7 +6279,10 @@ begin
     MessageClearAt := if (AText = '') or (AKind = okError) then 0 else GetTickCount64 + 8000;
   end;
   if (Output = nil) or (AText = '') then
+  begin
+    AEntry.Free;
     Exit;
+  end;
   var Kind: string;
   case AKind of
     okInfo: Kind := SRes(@SOutputInfo);
@@ -6257,9 +6298,30 @@ begin
       Item.Caption := Stamp;
       Item.SubItems.Add(Kind);
       Item.SubItems.Add(Line);
+      if AEntry = nil then
+        Item.SubItems.Add('')
+      else
+      begin
+        { a copy for each line of a message: a row owns what it knows }
+        var Own := TOutputEntry.Create;
+        Own.FileName := AEntry.FileName;
+        Own.Line := AEntry.Line;
+        Own.Column := AEntry.Column;
+        Own.Code := AEntry.Code;
+        Own.Command := AEntry.Command;
+        Item.Data := Own;
+        Item.OwnsData := True;
+        var Place := '';
+        if AEntry.FileName <> '' then
+          Place := ExtractFileName(AEntry.FileName) + '(' + IntToStr(AEntry.Line) + ')';
+        if AEntry.Code <> '' then
+          Place := Trim(Place + ' ' + AEntry.Code);
+        Item.SubItems.Add(Place);
+      end;
     end;
   finally
     Output.EndUpdate;
+    AEntry.Free;
   end;
   if Output.SelectedIndex < 0 then
     Output.EnsureVisible(Output.Items.Count - 1);
@@ -16410,7 +16472,9 @@ begin
     LeakTree.Invalidate;
     if Assigned(Done) and (Done.I['count'] > 0) then
     begin
-      Log(SRes(@SLeaksFound, [Done.I['count'], Done.L['bytes']]));
+      var Found := TOutputEntry.Create;
+      Found.Command := 'view.debug.memoryLeaks';
+      LogEntry(SRes(@SLeaksFound, [Done.I['count'], Done.L['bytes']]), okWarning, Found);
       ShowBottomPanel('leaks');
     end;
   finally

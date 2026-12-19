@@ -454,6 +454,7 @@ IdeStrings.SPanelInspector=Properties
 IdeStrings.SOutputTime=Time
 IdeStrings.SOutputType=Type
 IdeStrings.SOutputMessage=Message
+IdeStrings.SOutputPlace=Place
 IdeStrings.SOutputInfo=Info
 IdeStrings.SOutputWarning=Warning
 IdeStrings.SOutputError=Error

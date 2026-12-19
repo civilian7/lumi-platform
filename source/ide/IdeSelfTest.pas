@@ -1140,13 +1140,32 @@ begin
     Shell.Log('output warning' + sLineBreak + 'output continuation', okWarning);
     Shell.Log('output error', okError);
     Check('structured output',
-      (Shell.Output.Columns.Count = 3) and (Shell.Output.Columns[0].Caption = 'Time') and
+      (Shell.Output.Columns.Count = 4) and (Shell.Output.Columns[0].Caption = 'Time') and
       (Shell.Output.Items.Count = FirstOutputRow + 3) and
       (Length(Shell.Output.Items[FirstOutputRow].Caption) = 8) and
       (Shell.Output.Items[FirstOutputRow].SubItems[0] = 'Warning') and
       (Shell.Output.Items[FirstOutputRow + 1].SubItems[1] = 'output continuation') and
       (Shell.Output.Items[FirstOutputRow + 2].SubItems[0] = 'Error'),
       Shell.Output.Items[FirstOutputRow].Caption);
+    { a message with its place: the row knows the file, the line and the code, and shows them }
+    var PlacedRow := Shell.Output.Items.Count;
+    var PlacedEntry := TOutputEntry.Create;
+    PlacedEntry.FileName := ParamStr(0);
+    PlacedEntry.Line := 7;
+    PlacedEntry.Code := 'LUMI9999';
+    Shell.LogEntry('placed message', okWarning, PlacedEntry);
+    var Commanded := TOutputEntry.Create;
+    Commanded.Command := 'view.debug.memoryLeaks';
+    Shell.LogEntry('commanded message', okInfo, Commanded);
+    Check('output entries',
+      (Shell.Output.Items.Count = PlacedRow + 2) and
+      (Shell.Output.Items[PlacedRow].SubItems[2] = ExtractFileName(ParamStr(0)) + '(7) LUMI9999') and
+      (Shell.Output.Items[PlacedRow].Data is TOutputEntry) and
+      (TOutputEntry(Shell.Output.Items[PlacedRow].Data).Line = 7) and
+      (Shell.Output.Items[PlacedRow + 1].SubItems[2] = '') and
+      (TOutputEntry(Shell.Output.Items[PlacedRow + 1].Data).Command = 'view.debug.memoryLeaks') and
+      (Shell.Output.Items[FirstOutputRow].Data = nil),
+      Shell.Output.Items[PlacedRow].SubItems[2]);
     Shell.ShowBottomPanel('output');
     Pump;
     Shell.Output.SelectedIndex := Shell.Output.Items.Count - 1;

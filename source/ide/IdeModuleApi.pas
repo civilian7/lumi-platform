@@ -354,6 +354,14 @@ begin
         Diagnostic.Code := ACall.ArgText('code');
         Shell.FDiagnostics := Shell.FDiagnostics + [Diagnostic];
         Shell.MessageArea.RefillErrors;
+        { the log has it too, with its place: a double click goes there }
+        var Entry := TOutputEntry.Create;
+        Entry.FileName := Diagnostic.FileName;
+        Entry.Line := Diagnostic.Line;
+        Entry.Column := Diagnostic.Column;
+        Entry.Code := Diagnostic.Code;
+        Shell.LogEntry(Text, if SameText(Diagnostic.Severity, 'error') then okError
+          else if SameText(Diagnostic.Severity, 'warning') then okWarning else okInfo, Entry);
       end;
       EmitEvent('messages.added', ['text', Text, 'file', FileName]);
     end, 'view', '', '', '', Shell);

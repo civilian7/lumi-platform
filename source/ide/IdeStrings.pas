@@ -469,6 +469,7 @@ resourcestring
   SOutputTime = '시간';
   SOutputType = '유형';
   SOutputMessage = '메시지';
+  SOutputPlace = '위치';
   SOutputInfo = '정보';
   SOutputWarning = '경고';
   SOutputError = '오류';
@@ -924,7 +925,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..888] of TResStringItem = (
+  IdeStringItems: array[0..889] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SModuleFindNone; Name: 'SModuleFindNone'),
     (Res: @SArrangeComponents; Name: 'SArrangeComponents'),
@@ -1380,6 +1381,7 @@ const
     (Res: @SOutputTime; Name: 'SOutputTime'),
     (Res: @SOutputType; Name: 'SOutputType'),
     (Res: @SOutputMessage; Name: 'SOutputMessage'),
+    (Res: @SOutputPlace; Name: 'SOutputPlace'),
     (Res: @SOutputInfo; Name: 'SOutputInfo'),
     (Res: @SOutputWarning; Name: 'SOutputWarning'),
     (Res: @SOutputError; Name: 'SOutputError'),

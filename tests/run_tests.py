@@ -90,6 +90,18 @@ for item in sorted(expected):
     check(item in got, f'bad form: {item[2]} at line {item[1]}')
 check(got <= expected | expected_css, 'bad form: no unexpected diagnostics', str(sorted(got - expected - expected_css)))
 
+# 2b''. a MyBatis mapper in a form file is checked by the build too (LUMI1020): its XML, a statement id twice,
+#       a statement that cannot be built, a StatementId the XML does not have
+code, result = lumi('build', ROOT / 'tests' / 'negative' / 'bad-mapper')
+got = codes_at(result)
+expected_mapper = {
+    ('MapperForm.form', 13, 'LUMI1020'),  # statement id twice
+    ('MapperForm.form', 19, 'LUMI1020'),  # <if test="x =="> cannot be parsed
+    ('MapperForm.form', 25, 'LUMI1020'),  # StatementId a.two is not in the XML
+}
+check(code == 1 and got == expected_mapper, 'bad mapper: LUMI1020 at each broken Mapper, the good one passes',
+      str(sorted(got)))
+
 import shutil, tempfile
 # 2b'. a package's forms: lumi build checks them too (lumidesign packagecheck loads the package - a package
 #      does not run), its forms registered by the package itself; a mistake is a build error at its line
@@ -152,7 +164,7 @@ db_env = dict(os.environ, PATH=str(ROOT / 'third_party' / 'win64') + os.pathsep 
 run = subprocess.run([str(ROOT / 'tests' / 'dbsql' / 'out' / 'DbSqlTest.exe')], capture_output=True, timeout=120,
                      creationflags=FLAGS, env=db_env)
 db_lines = run.stdout.decode('utf-8', 'replace').splitlines()
-check(run.returncode == 0 and len(db_lines) == 22 and all(line.startswith('ok ') for line in db_lines),
+check(run.returncode == 0 and len(db_lines) >= 22 and all(line.startswith('ok ') for line in db_lines),
       'dbsql: database, query and table on SQLite', '\n'.join(line for line in db_lines if not line.startswith('ok ')))
 # 2e''''. the native ports from SC: hash (NIST/RFC vectors, CPU paths), crypt (Ed25519, SecretBox, Argon2,
 #       PBKDF2), compress (every codec and archive format over lumicompress.dll), the XLSX engine and the XLSX

@@ -169,7 +169,7 @@ function InModule(APointer: Pointer; AModule: HMODULE): Boolean;
 implementation
 
 uses
-  Vcl.Base.Graphics, Win32.System.Memory, Win32.System.LibraryLoader, System.Lang;
+  Vcl.Base.Graphics, Win32.System.Memory, Win32.System.LibraryLoader, System.Lang, System.PropertyChecks;
 
 { an event's owner in the design's table: a component's name (Button1.OnClick), a collection item's path
   (Popup1.Items[0].OnClick - SC's menu items); '' none }
@@ -1446,7 +1446,25 @@ begin
             begin
               var SubInstance: TObject := nil;
               if Apply and Assigned(AInstance) then
-                SubInstance := GetObjectProp(AInstance, Info);
+                SubInstance := GetObjectProp(AInstance, Info)
+              else if not Apply then
+              begin
+                { the build's check: what the class itself knows about its values (a mapper's XML) }
+                var ObjectCheck := FindObjectPropertyCheck(PropClass);
+                if Assigned(ObjectCheck) then
+                begin
+                  var Pairs: TArray<string> := nil;
+                  for var Index := 0 to AProp.Props.Count - 1 do
+                  begin
+                    var Literal := TPropNode(AProp.Props[Index]);
+                    if Literal.Kind in [vkString, vkIdent, vkNumber] then
+                      Pairs := Pairs + [Literal.Name, Literal.Value];
+                  end;
+                  var Problem := ObjectCheck(Pairs);
+                  if Problem <> '' then
+                    Error(AProp.Line, AProp.Col, 'LUMI1020', Format('%s.%s: %s', [Owner, AName, Problem]));
+                end;
+              end;
               WalkProps(PropClass, SubInstance, AProp.Props);
             end;
           vkString:

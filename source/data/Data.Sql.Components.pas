@@ -26,6 +26,7 @@ uses
   System.Classes,
   System.Variants,
   System.Generics.Collections,
+  System.PropertyChecks,
   Data.DB,
   Data.Sql.Provider,
   Data.Sql.Manager,
@@ -41,6 +42,9 @@ resourcestring
   SNoActiveTransaction = '활성 트랜잭션이 없습니다';
   SMacroNotFound = '매크로 "%s" 없음';
   SMapperActiveXmlAndStatementIdBothEmpty = 'Mapper.Active=True 인데 Xml/StatementId 둘 다 비어 있습니다';
+  SMapperDuplicateStatement = 'statement id "%s" 가 두 번 있습니다';
+  SMapperStatementFault = 'statement "%s": %s';
+  SMapperStatementIdNotInXml = 'StatementId "%s" 는 Xml 에 없습니다';
   SMacroValueNotSet = '매크로 "%s" 값 미설정';
   SParamNotFound = '파라미터 "%s" 없음';
   SParamValueNotSet = '파라미터 "%s" 값 미설정';
@@ -527,6 +531,11 @@ type
     /// </summary>
     /// <returns>인라인 매퍼에 등록된 statement id 배열(단일 statement 는 빈 문자열 1개).</returns>
     function StatementIds: TArray<string>;
+    /// <summary>
+    ///   매퍼 XML 을 빌드 때 검사한다: 파싱, 같은 id 두 번, 각 statement 를 빈 값으로 지어 보아 드러나는 오류
+    ///   (없는 include, 틀린 test 식 따위). 문제가 없으면 빈 문자열.
+    /// </summary>
+    class function CheckXml(const AXml: string): string; static;
     /// <summary>
     ///   매퍼 프로퍼티(Active/Xml/StatementId) 중 하나라도 바뀌면 발화한다. 소유
     ///   <see cref="TQuery"/> 가 Unprepare + 로컬 매퍼 무효화를 위해 구독한다.
@@ -4670,6 +4679,66 @@ begin
   Changed;
 end;
 
+class function TMapper.CheckXml(const AXml: string): string;
+begin
+  Result := '';
+  var Mapper := TMyBatis.Create;
+  var Params := TMyBatisParams.Create;
+  try
+    try
+      Mapper.LoadMapperString(AXml);
+    except
+      on E: Exception do
+        Exit(E.Message);
+    end;
+    var Ids := ExtractMapperStatementIds(AXml);
+    for var I := 0 to High(Ids) do
+      for var J := I + 1 to High(Ids) do
+        if Ids[I] = Ids[J] then
+          Exit(Format(SRes(@SMapperDuplicateStatement), [Ids[I]]));
+    for var Id in Ids do
+    begin
+      var Bound: TArray<TParamValue>;
+      try
+        Mapper.BuildSQL(Id, Params, Bound);
+      except
+        on E: Exception do
+          Exit(Format(SRes(@SMapperStatementFault), [Id, E.Message]));
+      end;
+    end;
+  finally
+    Params.Free;
+    Mapper.Free;
+  end;
+end;
+
+// the form check's view of a Mapper block of a form file: its XML, and its statement id in it
+function CheckMapperValues(const ANamesAndValues: TArray<string>): string;
+begin
+  var Xml := '';
+  var StatementId := '';
+  var I := 0;
+  while I < High(ANamesAndValues) do
+  begin
+    if SameText(ANamesAndValues[I], 'Xml') then
+      Xml := ANamesAndValues[I + 1]
+    else if SameText(ANamesAndValues[I], 'StatementId') then
+      StatementId := ANamesAndValues[I + 1];
+    Inc(I, 2);
+  end;
+  if Trim(Xml) = '' then
+    Exit('');
+  Result := TMapper.CheckXml(Xml);
+  if (Result = '') and (StatementId <> '') then
+  begin
+    var Known := False;
+    for var Id in ExtractMapperStatementIds(Xml) do
+      Known := Known or (Id = StatementId);
+    if not Known then
+      Result := Format(SRes(@SMapperStatementIdNotInXml), [StatementId]);
+  end;
+end;
+
 function TMapper.StatementIds: TArray<string>;
 begin
   Result := [];
@@ -4697,5 +4766,8 @@ begin
 end;
 
 {$ENDREGION}
+
+initialization
+  RegisterObjectPropertyCheck(TMapper, CheckMapperValues);
 
 end.

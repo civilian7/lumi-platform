@@ -62,6 +62,7 @@ contains
   System.Log,
   System.Base64,
   System.DllLoader,
+  System.PropertyChecks,
   System.Xml.Dom,
   System.Xml.Api,
   System.Xml,

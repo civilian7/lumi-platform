@@ -1,0 +1,31 @@
+format 1
+
+form MapperForm: TMapperForm {
+  Caption = "매퍼"
+  Good: TQuery {
+    Mapper = {
+      Active = true
+      Xml = """<mapper namespace="a"><select id="one">SELECT 1</select></mapper>"""
+      StatementId = "a.one"
+    }
+  }
+  Twice: TQuery {
+    Mapper = {
+      Active = true
+      Xml = """<mapper namespace="a"><select id="one">SELECT 1</select><select id="one">SELECT 2</select></mapper>"""
+    }
+  }
+  Broken: TQuery {
+    Mapper = {
+      Active = true
+      Xml = """<mapper namespace="a"><select id="one">SELECT <if test="x ==">1</if></select></mapper>"""
+    }
+  }
+  NoId: TQuery {
+    Mapper = {
+      Active = true
+      Xml = """<mapper namespace="a"><select id="one">SELECT 1</select></mapper>"""
+      StatementId = "a.two"
+    }
+  }
+}

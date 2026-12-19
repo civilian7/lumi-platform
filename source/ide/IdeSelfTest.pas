@@ -9022,6 +9022,21 @@ begin
     end;
     Check('memory leaks', LeakBuilt and LeakShown.Contains('Leaky.fpr(10) Kept := TList.Create;') and
       LeakShown.Contains('Leaky.fpr(11)') and not FileExists(ExtractFilePath(LeakExe) + 'leaks.json'), LeakShown);
+    { the same report in the log: a group, its frames indented, each frame of the program with its place }
+    var LeakLogGroups := 0;
+    var LeakLogFrames := 0;
+    for var LeakRow := 0 to Shell.Output.Items.Count - 1 do
+      if Shell.Output.Items[LeakRow].Data is TOutputEntry then
+      begin
+        var LeakEntry := TOutputEntry(Shell.Output.Items[LeakRow].Data);
+        if (LeakEntry.Level = 0) and Shell.Output.Items[LeakRow].SubItems[1].Contains(': 1') then
+          Inc(LeakLogGroups);
+        if (LeakEntry.Level = 1) and SameText(ExtractFileName(LeakEntry.FileName), 'Leaky.fpr') and (LeakEntry.Line = 10) and
+          Shell.Output.Items[LeakRow].SubItems[1].StartsWith('    ') then
+          Inc(LeakLogFrames);
+      end;
+    Check('memory leaks in the log', (LeakLogGroups >= 2) and (LeakLogFrames >= 1),
+      IntToStr(LeakLogGroups) + ' groups, ' + IntToStr(LeakLogFrames) + ' frames');
     { Run with Profiler: a program that spends its time in Slow - first in the profile, its loop line under it }
     var BusyFolder := TPath.Combine(TestProject, 'Busy');
     ForceDirectories(BusyFolder);

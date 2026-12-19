@@ -41,6 +41,8 @@ type
     Code: string;
     { the command a double click runs when the row has no file ('' none) }
     Command: string;
+    { 0: a message of its own; 1 and more: what belongs to the message above it (a leak's stack), shown indented }
+    Level: Integer;
   end;
 
   TOutputList = class(TListView)
@@ -6297,7 +6299,7 @@ begin
       var Item := Output.Items.Add;
       Item.Caption := Stamp;
       Item.SubItems.Add(Kind);
-      Item.SubItems.Add(Line);
+      Item.SubItems.Add(if (AEntry <> nil) and (AEntry.Level > 0) then StringOfChar(' ', AEntry.Level * 4) + Line else Line);
       if AEntry = nil then
         Item.SubItems.Add('')
       else
@@ -6309,6 +6311,7 @@ begin
         Own.Column := AEntry.Column;
         Own.Code := AEntry.Code;
         Own.Command := AEntry.Command;
+        Own.Level := AEntry.Level;
         Item.Data := Own;
         Item.OwnsData := True;
         var Place := '';
@@ -16443,6 +16446,8 @@ begin
         Name := SRes(@SLeakBlock);
       var Group := TTreeNode(LeakTree.RootNodes.Add);
       Group.Text := SRes(@SLeakGroup, [Name, Item.I['count'], Item.L['bytes']]);
+      { the log has the group and its stack too: the frames of the program with their places }
+      LogEntry(Group.Text, okWarning, TOutputEntry.Create);
       if Item.Contains('sample') then
         Group.SubText := '''' + Item.S['sample'] + '''';
       { its stack: the program's frames as file(line) and the line's text, the packages' as they are }
@@ -16451,7 +16456,11 @@ begin
         var Frame := Item.A['stack'].S[Index];
         var Place := Where.Values[UpperCase(Frame)];
         var FrameNode := Group.AddChild(Frame);
-        if Place <> '' then
+        var FrameEntry := TOutputEntry.Create;
+        FrameEntry.Level := 1;
+        if Place = '' then
+          LogEntry(Frame, okInfo, FrameEntry)
+        else
         begin
           var Parts := Place.Split(['|']);
           var LineNumber := StrToIntDef(Parts[1], 0);
@@ -16463,6 +16472,9 @@ begin
             if (LineNumber >= 1) and (LineNumber <= Length(Source)) then
               FrameNode.SubText := Trim(Source[LineNumber - 1]);
           end;
+          FrameEntry.FileName := Parts[0];
+          FrameEntry.Line := LineNumber;
+          LogEntry(FrameNode.Text + (if FrameNode.SubText <> '' then '  ' + FrameNode.SubText else ''), okInfo, FrameEntry);
           { the first of the program's frames: where it was made }
           if not Group.Expanded then
             Group.Expanded := True;

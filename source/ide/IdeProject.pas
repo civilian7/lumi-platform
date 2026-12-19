@@ -1820,6 +1820,14 @@ begin
       Diagnostic.Message := Item.S['message'];
       Diagnostic.Code := Item.S['code'];
       Shell.FDiagnostics := Shell.FDiagnostics + [Diagnostic];
+      { the log has each with its place: a double click goes there }
+      var Entry := TOutputEntry.Create;
+      Entry.FileName := Diagnostic.FileName;
+      Entry.Line := Diagnostic.Line;
+      Entry.Column := Diagnostic.Column;
+      Entry.Code := Diagnostic.Code;
+      Shell.LogEntry(Diagnostic.Message, if SameText(Diagnostic.Severity, 'error') then okError
+        else if SameText(Diagnostic.Severity, 'warning') then okWarning else okInfo, Entry);
     end;
   finally
     Root.Free;

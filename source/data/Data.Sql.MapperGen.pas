@@ -5,6 +5,8 @@ unit Data.Sql.MapperGen;
   names). A parameter's type is what the XML says, the MyBatis way: #{city,javaType=String} (Integer, Long, String,
   Double, Boolean, Date); a parameter without it is a Variant. A foreach collection is a TArray of its item's type
   (the item's own #{one,javaType=Long}); a Long or Integer list is TArray<Int64>, any other TArray<string>.
+  A statement with a resultMap also gets a record T<Name>Row of the resultMap's columns (their javaType) and a
+  function <Name>Row(AQuery) that reads the current record into it.
   The unit is made from the same text the program runs, the generator stands in the dbsql package so the design
   time (the mapper dialog) and a build can both make it. *)
 
@@ -49,6 +51,8 @@ end;
 const
   PascalTypes: array[TParamKind] of string = ('Variant', 'Integer', 'Int64', 'string', 'Double', 'Boolean',
     'TDateTime');
+  FieldReaders: array[TParamKind] of string = ('AsVariant', 'AsInteger', 'AsLargeInt', 'AsString', 'AsFloat',
+    'AsBoolean', 'AsDateTime');
   ParamAssignments: array[TParamKind] of string = ('Value', 'AsInteger', 'AsLargeInt', 'AsString', 'AsFloat',
     'AsBoolean', 'AsDateTime');
 
@@ -81,6 +85,17 @@ begin
   end;
 end;
 
+const
+  ReservedWords: array[0..9] of string = ('type', 'end', 'begin', 'class', 'record', 'index', 'read', 'write',
+    'string', 'file');
+
+type
+  TRowColumn = record
+    FieldName: string;
+    Column: string;
+    Kind: TParamKind;
+  end;
+
 // A name in a Pascal identifier: parts split on dots and punctuation, each capitalised ('shop.find_all' -> ShopFindAll).
 function PascalName(const AText: string): string;
 begin
@@ -101,6 +116,58 @@ begin
   end;
   if (Result <> '') and CharInSet(Result[1], ['0'..'9']) then
     Result := '_' + Result;
+end;
+
+// The columns a resultMap names (<id>/<result column property javaType>), in the order written; nil when there is none.
+function ResultMapColumns(const AXml, AMapId: string): TArray<TRowColumn>;
+begin
+  Result := nil;
+  var Maps := TRegEx.Matches(AXml, '<resultMap\b[^>]*>(.*?)</resultMap>', [roIgnoreCase, roSingleLine]);
+  for var Map in Maps do
+  begin
+    var Head := TRegEx.&Match(Map.Value, '<resultMap\b[^>]*>', [roIgnoreCase]).Value;
+    var MapId := TRegEx.&Match(Head, '\bid\s*=\s*"([^"]*)"');
+    if not MapId.Success or (MapId.Groups[1].Value <> AMapId) then
+      Continue;
+    for var Item in TRegEx.Matches(Map.Value, '<(?:id|result)\b[^>]*>', [roIgnoreCase]) do
+    begin
+      var Column := TRegEx.&Match(Item.Value, '\bcolumn\s*=\s*"([^"]*)"');
+      var Prop := TRegEx.&Match(Item.Value, '\bproperty\s*=\s*"([^"]*)"');
+      var JavaType := TRegEx.&Match(Item.Value, '\bjavaType\s*=\s*"([^"]*)"');
+      if not Column.Success then
+        Continue;
+      var Entry: TRowColumn;
+      Entry.Column := Column.Groups[1].Value;
+      var FieldName := Entry.Column;
+      if Prop.Success then
+        FieldName := Prop.Groups[1].Value;
+      Entry.FieldName := PascalName(FieldName);
+      for var Word in ReservedWords do
+        if SameText(Entry.FieldName, Word) then
+          Entry.FieldName := Entry.FieldName + '_';
+      if JavaType.Success then
+        Entry.Kind := KindOfJavaType(JavaType.Groups[1].Value)
+      else
+        Entry.Kind := pkVariant;
+      Result := Result + [Entry];
+    end;
+  end;
+end;
+
+// The resultMap id a statement names ('' when it names none).
+function StatementResultMap(const AXml, AStatementId: string): string;
+begin
+  Result := '';
+  var LocalId := AStatementId;
+  if Pos('.', LocalId) > 0 then
+    LocalId := Copy(LocalId, LastDelimiter('.', LocalId) + 1, MaxInt);
+  for var Tag in TRegEx.Matches(AXml, '<(?:select|insert|update|delete)\b[^>]*>', [roIgnoreCase]) do
+  begin
+    var Id := TRegEx.&Match(Tag.Value, '\bid\s*=\s*"([^"]*)"');
+    var Map := TRegEx.&Match(Tag.Value, '\bresultMap\s*=\s*"([^"]*)"');
+    if Id.Success and (Id.Groups[1].Value = LocalId) and Map.Success then
+      Exit(Map.Groups[1].Value);
+  end;
 end;
 
 function SuggestMapperUnitName(const AXml: string): string;
@@ -180,6 +247,25 @@ begin
         end;
         Types.Add('  end;');
         Types.Add('');
+        // a statement with a resultMap also gets its row: a record of the columns and a reader of the current record
+        var Columns := ResultMapColumns(AXml, StatementResultMap(AXml, Id));
+        if Length(Columns) > 0 then
+        begin
+          Types.Add(Format('  T%sRow = record', [Base]));
+          Functions.Add(Format('function %sRow(AQuery: TQuery): T%sRow;', [Base, Base]));
+          Bodies.Add(Format('function %sRow(AQuery: TQuery): T%sRow;', [Base, Base]));
+          Bodies.Add('begin');
+          for var Column in Columns do
+          begin
+            Types.Add(Format('    %s: %s;', [Column.FieldName, PascalTypes[Column.Kind]]));
+            Bodies.Add(Format('  Result.%s := AQuery.FieldByName(''%s'').%s;', [Column.FieldName, Column.Column,
+              FieldReaders[Column.Kind]]));
+          end;
+          Types.Add('  end;');
+          Types.Add('');
+          Bodies.Add('end;');
+          Bodies.Add('');
+        end;
       end;
 
       var Text := TStringList.Create;

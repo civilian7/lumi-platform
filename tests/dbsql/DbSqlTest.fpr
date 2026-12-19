@@ -241,7 +241,9 @@ const
 const
   TypedXml =
     '<mapper namespace="typed">' +
-    '<select id="find">SELECT Id, Name FROM Customer WHERE City = #{city,javaType=String} AND Id &gt; #{minId,javaType=Long}</select>' +
+    '<resultMap id="row" type="Customer"><id column="Id" property="Id" javaType="Long"/>' +
+    '<result column="Name" property="Name" javaType="String"/></resultMap>' +
+    '<select id="find" resultMap="row">SELECT Id, Name FROM Customer WHERE City = #{city,javaType=String} AND Id &gt; #{minId,javaType=Long}</select>' +
     '<select id="byIds">SELECT Id FROM Customer WHERE Id IN ' +
     '<foreach collection="ids" item="one" open="(" separator="," close=")">#{one,javaType=Long}</foreach> ORDER BY Id</select>' +
     '<select id="loose">SELECT Id FROM Customer WHERE Name = #{name}</select>' +
@@ -280,6 +282,8 @@ begin
     Find.SetMinId(1);
     Query.Open;
     Check((Query.RecordCount = 1) and (Query.Fields[0].AsInteger = 3), 'mapper gen: typed setters drive the statement');
+    var Row := TypedFindRow(Query);
+    Check((Row.Id = 3) and (Row.Name = 'C'), 'mapper gen: a typed row of the resultMap');
     Query.Close;
 
     TypedByIds(Query).SetIds([1, 2]);

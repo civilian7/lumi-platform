@@ -20,6 +20,11 @@ type
     procedure SetMinId(const AValue: Int64);
   end;
 
+  TTypedFindRow = record
+    Id: Int64;
+    Name: string;
+  end;
+
   TTypedByIdsParams = record
   private
     FQuery: TQuery;
@@ -35,6 +40,7 @@ type
   end;
 
 function TypedFind(AQuery: TQuery): TTypedFindParams;
+function TypedFindRow(AQuery: TQuery): TTypedFindRow;
 function TypedByIds(AQuery: TQuery): TTypedByIdsParams;
 function TypedLoose(AQuery: TQuery): TTypedLooseParams;
 
@@ -55,6 +61,12 @@ end;
 procedure TTypedFindParams.SetMinId(const AValue: Int64);
 begin
   FQuery.ParamByName('minId').AsLargeInt := AValue;
+end;
+
+function TypedFindRow(AQuery: TQuery): TTypedFindRow;
+begin
+  Result.Id := AQuery.FieldByName('Id').AsLargeInt;
+  Result.Name := AQuery.FieldByName('Name').AsString;
 end;
 
 function TypedByIds(AQuery: TQuery): TTypedByIdsParams;

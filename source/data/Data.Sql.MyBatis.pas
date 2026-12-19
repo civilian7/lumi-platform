@@ -35,6 +35,7 @@ resourcestring
   SUnknownSqlFragment = '알 수 없는 <sql> fragment: %s';
   SCircularIncludeDetected = '순환 <include> 감지됨: %s';
   SElementMissingIdAttribute = '<%s> 에 id 속성이 없습니다';
+  SSubstitutionNotAllowed = '${%s} 의 값 "%s" 은 허용되지 않습니다(허용 목록 또는 식별자 [ASC|DESC] 만 가능)';
   SStatementNotFound = 'statement "%s" 없음';
   SXmlDocumentCreateFailed = 'XML 문서 생성 실패';
   SXmlParseError = 'XML 파싱 오류 (%d): %s';
@@ -1224,6 +1225,7 @@ var
   LV: TParamValue;
   LFound: Boolean;
   LUnique: string;
+  LAllow: string;
 begin
   I := 1;
   while I <= Length(ARawText) do
@@ -1277,6 +1279,17 @@ begin
       if I <= Length(ARawText) then
         Inc(I);
 
+      // ${column,allow=Id|Name}: 허용 목록. 목록이 없으면 식별자(점 허용)에 ASC/DESC 만 받는다(SQL 주입 방지)
+      LAllow := '';
+      if Pos(',', LName) > 0 then
+      begin
+        var LOption := Trim(Copy(LName, Pos(',', LName) + 1, MaxInt));
+        LName := Copy(LName, 1, Pos(',', LName) - 1);
+        if SameText(Copy(LOption, 1, 6), 'allow=') then
+          LAllow := Copy(LOption, 7, MaxInt);
+      end;
+      LName := Trim(LName);
+
       // 직접 치환
       if FForeachVars.TryGetValue(LName, LV) then
       begin
@@ -1291,6 +1304,17 @@ begin
       end
       else
         LResolved := FParams.AsString(LName);
+
+      if LAllow <> '' then
+      begin
+        var LAllowed := False;
+        for var LItem in LAllow.Split(['|']) do
+          LAllowed := LAllowed or SameText(Trim(LItem), Trim(LResolved));
+        if not LAllowed then
+          raise EMyBatisError.Create(SRes(@SSubstitutionNotAllowed, [LName, LResolved]));
+      end
+      else if not TRegEx.IsMatch(LResolved, '^[A-Za-z_][A-Za-z0-9_$.]*(\s+(ASC|DESC))?$', [roIgnoreCase]) then
+        raise EMyBatisError.Create(SRes(@SSubstitutionNotAllowed, [LName, LResolved]));
 
       FOut.Append(LResolved);
     end

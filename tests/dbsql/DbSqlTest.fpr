@@ -229,6 +229,7 @@ const
     '<select id="byIds">SELECT Id FROM Customer WHERE Id IN ' +
     '<foreach collection="ids" item="one" open="(" separator="," close=")">#{one}</foreach> ORDER BY Id</select>' +
     '<select id="sorted">SELECT Id FROM Customer ORDER BY ${column}</select>' +
+    '<select id="limited">SELECT Id FROM Customer ORDER BY ${column,allow=Id|Name}</select>' +
     '<select id="kind">SELECT <choose><when test="big == 1">1</when><otherwise>0</otherwise></choose></select>' +
     '<update id="rename">UPDATE Customer <set><if test="name != null">Name = #{name},</if><if test="city != null">City = #{city},</if></set> WHERE Id = #{id}</update>' +
     '<insert id="add">INSERT INTO Customer (Id, Name, City) VALUES (#{id}, #{name}, #{city})</insert>' +
@@ -351,6 +352,28 @@ begin
     Params.SetStr('column', 'Name DESC');
     Check(Flat(Mapper.BuildSQL('shop.sorted', Params, Bound)) = 'SELECT Id FROM Customer ORDER BY Name DESC',
       'mapper: $-substitution is put in as text');
+    Params.SetStr('column', 'Name; DROP TABLE Customer');
+    var Fault := '';
+    try
+      Mapper.BuildSQL('shop.sorted', Params, Bound);
+    except
+      on E: EMyBatisError do
+        Fault := E.Message;
+    end;
+    Check(Fault <> '', 'mapper: $-substitution refuses what is not an identifier');
+    Params.SetStr('column', 'Name');
+    Params.SetStr('column', 'City');
+    Fault := '';
+    try
+      Mapper.BuildSQL('shop.limited', Params, Bound);
+    except
+      on E: EMyBatisError do
+        Fault := E.Message;
+    end;
+    Check(Fault <> '', 'mapper: $-substitution refuses a value outside its allow list');
+    Params.SetStr('column', 'name');
+    Check(Flat(Mapper.BuildSQL('shop.limited', Params, Bound)) = 'SELECT Id FROM Customer ORDER BY name',
+      'mapper: $-substitution takes a value of its allow list');
 
     Params.SetStr('name', 'Lee');
     Params.SetInt('id', 2);
@@ -430,7 +453,7 @@ begin
     Query.Mapper.Xml.Text := MapperXml;
     Query.Mapper.StatementId := 'shop.add';
     Query.Mapper.Active := True;
-    Check(Length(Query.Mapper.StatementIds) = 8, 'mapper query: the ids of the XML (namespace and id)');
+    Check(Length(Query.Mapper.StatementIds) = 9, 'mapper query: the ids of the XML (namespace and id)');
     for var I := 1 to 3 do
     begin
       Query.ParamByName('id').AsInteger := I;
@@ -597,7 +620,7 @@ begin
 
     Values.Add('city=Seoul');
     var View := ViewMapperEditor(Query, MapperXml, 'shop.find', Values, True);
-    Check(Length(View.Ids) = 8, 'editor: the ids of the XML');
+    Check(Length(View.Ids) = 9, 'editor: the ids of the XML');
     Check((Length(View.ParamKeys) = 2) and (View.ParamKeys[0] = 'city') and (View.ParamKeys[1] = 'name'),
       'editor: the parameters of the statement');
     Check((Pos('WHERE City = ', View.Sql) > 0) and (Pos('AND Name', View.Sql) = 0), 'editor: the SQL with the sample value: ' + Flat(View.Sql));

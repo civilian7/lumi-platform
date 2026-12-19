@@ -1,0 +1,8 @@
+format 1
+
+form OrderScreen: TOrderScreen {
+  Caption = "Order"
+  Save: TButton {
+    Caption = "Save"
+  }
+}

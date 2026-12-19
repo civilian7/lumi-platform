@@ -196,6 +196,21 @@ run = subprocess.run([str(ROOT / 'tests' / 'framelesssize' / 'out' / 'FramelessS
 lines = frameless_report.read_text(encoding='utf-8').splitlines() if frameless_report.exists() else []
 check(len(lines) == 3 and all(line.startswith('ok') for line in lines), 'frameless size: caption bar added to the file size',
       '; '.join(line for line in lines if not line.startswith('ok')) or str(run.returncode))
+# 2e''''-. the form manager: a business package (.fpl) opened by name, unloaded when its last form is gone, with a
+#            hook before it is loaded (version control point)
+code, result = lumi('build', ROOT / 'tests' / 'modulemanager' / 'pkg')
+check(code == 0 and result.get('ok'), 'form manager: the business package builds', str(result.get('diagnostics', ''))[:300])
+code, result = lumi('build', ROOT / 'tests' / 'modulemanager')
+check(code == 0 and result.get('ok'), 'form manager: the host builds (runtime packages)', str(result.get('diagnostics', ''))[:300])
+manager_report = ROOT / 'tests' / 'modulemanager' / 'out' / 'report.txt'
+manager_report.unlink(missing_ok=True)
+manager_env = dict(os.environ, PATH=str(ROOT / 'bin') + os.pathsep + os.environ.get('PATH', ''))
+run = subprocess.run([str(ROOT / 'tests' / 'modulemanager' / 'out' / 'ModuleManagerApp.exe'),
+                      str(ROOT / 'tests' / 'modulemanager' / 'pkg' / 'out'), str(manager_report)],
+                     capture_output=True, timeout=90, creationflags=FLAGS, env=manager_env)
+lines = manager_report.read_text(encoding='utf-8').splitlines() if manager_report.exists() else []
+check(len(lines) == 16 and all(line.startswith('ok') for line in lines), 'form manager: .fpl, unload at zero forms, before-load hook',
+      '; '.join(line for line in lines if not line.startswith('ok')) or str(run.returncode))
 # 2e'''''-. the menu manager: JSON in, menu bar / tool bar / side menu filled, the menu info handed on when clicked
 code, result = lumi('build', ROOT / 'tests' / 'menumanager')
 check(code == 0 and result.get('ok'), 'menu manager: test builds', str(result.get('diagnostics', ''))[:300])
@@ -203,7 +218,7 @@ menu_report = ROOT / 'tests' / 'menumanager' / 'out' / 'report.txt'
 run = subprocess.run([str(ROOT / 'tests' / 'menumanager' / 'out' / 'MenuManagerApp.exe'), str(menu_report)],
                      capture_output=True, timeout=60, creationflags=FLAGS)
 lines = menu_report.read_text(encoding='utf-8').splitlines() if menu_report.exists() else []
-check(len(lines) == 28 and all(line.startswith('ok') for line in lines), 'menu manager: JSON, bars, click info',
+check(len(lines) == 32 and all(line.startswith('ok') for line in lines), 'menu manager: JSON, bars, click info',
       '; '.join(line for line in lines if not line.startswith('ok')) or str(run.returncode))
 # 2e'''''. completion in form files: the language server reads out\formschema.json (written by the form check)
 check((ROOT / 'tests' / 'formfile' / 'out' / 'formschema.json').exists(), 'form schema: written by the form check', '')

@@ -1,0 +1,14 @@
+package ScreenPkg;
+
+{ a business package: one screen the form manager opens by name }
+
+requires
+  rtl,
+  vcl,
+  vclctrls,
+  vclx;
+
+contains
+  ScreenForm;
+
+end.

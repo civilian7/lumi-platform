@@ -1,9 +1,9 @@
 ﻿/// <summary>
-///   런타임 BPL 모듈 로더. .bpl 패키지를 로드하고 이름으로 폼을 생성/표시합니다.
+///   런타임 패키지 모듈 로더. .fpl 패키지를 로드하고 이름으로 폼을 생성/표시합니다.
 ///   생성된 폼이 모두 닫히면 해당 패키지를 안전하게(지연) 언로드합니다.
 /// </summary>
 /// <remarks>
-///   로드 대상 .bpl 의 폼 클래스는 자기 유닛에서 반드시 양쪽 모두 계약을 지켜야 합니다:
+///   로드 대상 .fpl 의 폼 클래스는 자기 유닛에서 반드시 양쪽 모두 계약을 지켜야 합니다:
 ///   ① initialization 에서 RegisterClass(TfrmXxx) — 그래야 GetClass 로 찾을 수 있습니다.
 ///   ② finalization 에서 UnregisterClass(TfrmXxx) — 그래야 패키지 언로드(UnloadPackage) 후
 ///   해제된 코드 영역을 가리키는 댕글링 클래스 참조가 전역 클래스 레지스트리에 남지 않습니다.
@@ -12,6 +12,17 @@
 ///
 ///   폼은 TCustomForm([[Vcl.Forms]]) 계열이면 ShowModal 시 Request/Response 파라미터([[System.Value]])를
 ///   주고받을 수 있습니다.
+///
+///   <b>호스트와 패키지는 같은 런타임을 써야 합니다</b>: 호스트 프로그램은 <c>runtimePackages</c> 로 짓는다(<c>.lumiproj</c>
+///   의 설정). 정적으로 지은 호스트는 패키지가 <c>vcl.fpl</c> 을 또 하나 불러와 런타임이 둘이 되고, 로드가 접근 위반으로
+///   죽는다.
+///
+///   <b>폼의 수명 = 패키지의 수명</b>: 마지막 폼이 해제되고 점유(<c>Hold</c>)도 없으면 패키지는 메시지 루프에서 내려간다.
+///   <c>Open</c> 으로 만든 폼은 닫으면 해제된다(폼이 <c>OnClose</c> 를 스스로 정했다면 그 결정을 따른다). 같은 화면을 여러 개
+///   띄울 수 있고(소유자 없음), 패키지를 내리기 전에 그 폼·클래스를 가리키는 <b>인터페이스 참조도 놓아야</b> 한다 —
+///   해제는 패키지 코드(<c>_Release</c>)이므로 내려간 뒤에 놓으면 접근 위반이다.
+///
+///   <b>버전 관리 지점</b>: <c>OnBeforeLoad</c> 가 패키지를 로드하기 직전에 불려, 경로를 바꾸거나(버전 폴더·새 판) 막을 수 있다.
 ///
 ///   본 매니저는 VCL 메인 스레드 전용입니다(워커 스레드에서 호출 금지). 패키지 언로드는
 ///   항상 메시지 루프로 지연됩니다 — 방금 닫힌 폼(그 패키지의 코드)이 콜스택에 남아있는 상태로
@@ -35,6 +46,7 @@ uses
 
 resourcestring
   SModulePackageNotFound = '모듈 패키지를 찾을 수 없습니다: %s';
+  SModuleLoadCancelledFormat = '패키지 로드가 취소되었습니다: %s (%s)';
   SFormClassNotFound = '폼 클래스를 찾을 수 없습니다: T%s (패키지 %s)';
   SScreenIdNotRegistered = '등록되지 않은 화면 ID: %s';
 
@@ -68,7 +80,7 @@ type
   end;
 
   /// <summary>
-  ///   로드된 단일 BPL 패키지. 자신이 생성한 폼 목록을 추적합니다.
+  ///   로드된 단일 패키지(.fpl). 자신이 생성한 폼 목록을 추적합니다.
   /// </summary>
   TModulePackage = class(TComponent)
   strict private
@@ -92,15 +104,16 @@ type
 
     /// <summary>
     ///   'T' + AFormName 클래스를 찾아 폼을 생성합니다(없으면 nil).
-    ///   생성된 폼은 Application 소유이며 패키지가 수명을 추적합니다.
+    ///   생성된 폼은 <b>소유자가 없고</b> 패키지가 수명을 쥡니다 — 같은 화면을 여러 개 띄워도 폼 파일의 <c>Name</c> 이
+    ///   겹치지 않고(<c>Application</c> 소유면 두 번째가 중복 이름 오류), 패키지를 내릴 때 남은 폼은 패키지가 해제합니다.
     ///   내부적으로 찾은 폼 클래스를 기록해두었다가, 패키지 언로드 시 방어적으로
     ///   UnregisterClass 합니다(I-1).
     /// </summary>
-    function CreateForm(const AFormName: string): TWinForm;
+    function CreateForm(const AFormName: string; AFreeOnClose: Boolean = True): TWinForm;
 
     /// <summary>현재 살아있는 폼 수.</summary>
     property Count: Integer read GetCount;
-    /// <summary>폼이 아닌 점유(<c>TFormManager.Hold</c>) 수 — 업무 BPL 이 만든 서비스 객체·콜백 등.</summary>
+    /// <summary>폼이 아닌 점유(<c>TFormManager.Hold</c>) 수 — 업무 패키지 이 만든 서비스 객체·콜백 등.</summary>
     property HoldCount: Integer read FHolds;
     /// <summary>폼이나 점유가 하나라도 있다(언로드 대상이 아니다).</summary>
     function InUse: Boolean;
@@ -109,9 +122,9 @@ type
     /// <summary>점유를 하나 풀고 마지막 사용 시각을 갱신합니다. 폼과 점유가 모두 없으면 OnEmpty 를 호출합니다.</summary>
     /// <remarks>주의: 점유 수가 이미 0 이어도 사용 시각이 갱신되어 유휴 언로드가 늦어질 수 있습니다.</remarks>
     procedure ReleaseHold;
-    /// <summary>패키지를 로드할 때 LoadPackage 에 전달한 .bpl 파일 경로.</summary>
+    /// <summary>패키지를 로드할 때 LoadPackage 에 전달한 .fpl 파일 경로.</summary>
     property FileName: string read FFileName;
-    /// <summary>로드된 BPL 의 Windows 모듈 핸들.</summary>
+    /// <summary>로드된 패키지의 Windows 모듈 핸들.</summary>
     property Handle: HMODULE read FHandle;
     /// <summary>마지막으로 사용(CreateForm 호출)된 시각(GetTickCount64). LRU keep-alive 판단에 쓰입니다.</summary>
     property LastUsed: UInt64 read FLastUsed write FLastUsed;
@@ -132,6 +145,37 @@ type
     property OnResidents: TProc<TModulePackage, TArray<string>> read FOnResidents write FOnResidents;
   end;
 
+  /// <summary>
+  ///   패키지를 <b>로드하기 직전</b>의 요청 — 버전 관리 지점. 처리기는 파일 경로를 바꾸거나(버전 폴더 고르기·새 판 받기)
+  ///   <see cref="Cancel"/> 로 로드를 막을 수 있다.
+  /// </summary>
+  TModuleLoadRequest = class
+  private
+    FCancelled: Boolean;
+    FFileName: string;
+    FPackageName: string;
+    FReason: string;
+  public
+    constructor Create(const APackageName, AFileName: string);
+    /// <summary>로드를 막는다. <c>TFormManager</c> 가 <see cref="EModuleLoadCancelled"/> 를 낸다.</summary>
+    /// <param name="AReason">이유(오류 글에 들어간다).</param>
+    procedure Cancel(const AReason: string = '');
+    /// <summary>막았는지.</summary>
+    property Cancelled: Boolean read FCancelled;
+    /// <summary>로드할 패키지 파일의 전체 경로. 처리기가 바꾸면 그 파일을 로드한다(파일이 없으면 <c>EFileNotFoundException</c>).</summary>
+    property FileName: string read FFileName write FFileName;
+    /// <summary>패키지 이름(확장자 없이).</summary>
+    property PackageName: string read FPackageName;
+    /// <summary>막은 이유.</summary>
+    property Reason: string read FReason;
+  end;
+
+  /// <summary>패키지를 로드하기 직전에 부르는 처리기(<see cref="TFormManager.OnBeforeLoad"/>).</summary>
+  TModuleBeforeLoadEvent = reference to procedure(const ARequest: TModuleLoadRequest);
+
+  /// <summary>처리기가 패키지 로드를 막았다.</summary>
+  EModuleLoadCancelled = class(Exception);
+
   /// <summary>패키지 로드/언로드 알림.</summary>
   TModuleEvent = reference to procedure(const APackage: TModulePackage);
 
@@ -145,7 +189,7 @@ type
   TFormManager = class
   strict private
     const
-      PACKAGE_EXT = '.bpl';
+      DEFAULT_PACKAGE_EXT = '.fpl';
     class var
       FInstance: TFormManager;
 
@@ -163,13 +207,17 @@ type
     FIdleUnloadMs: Cardinal;
     FIdleTimer: TObject;   // Vcl.ExtCtrls.TTimer — 유휴 시간이 다 된 패키지를 다시 보러 온다
     FModulePath: string;
+    FPackageExtension: string;
     FScreens: TDictionary<string, TScreenInfo>;
 
+    FOnBeforeLoad: TModuleBeforeLoadEvent;
     FOnLoad: TModuleEvent;
     FOnUnload: TModuleEvent;
     FOnResidents: TModuleResidentsEvent;
     FOnResolvePath: TFunc<string, string>;
     function  Load(const APackageName: string): TModulePackage;
+    procedure SetPackageExtension(const AValue: string);
+    function  MakeForm(const APackageName, AFormName: string; AFreeOnClose: Boolean): TWinForm;
     procedure QueueUnloadIdle;
     procedure IdleTimerTick(Sender: TObject);
     function  ResolveScreen(const AScreenId: string): TScreenInfo;
@@ -249,6 +297,13 @@ type
     /// </summary>
     function Open(const APackageName, AFormName: string): TWinForm;
     /// <summary>
+    ///   패키지의 폼을 만들어 <b>모달</b>로 띄우고, 닫히면 해제한다. 보이기 전에 <paramref name="ABeforeShow"/> 로 폼을
+    ///   손볼 수 있다(값 채우기 등). 반환값은 모달 결과.
+    /// </summary>
+    function ShowModalForm(const APackageName, AFormName: string; const ABeforeShow: TProc<TWinForm>): Integer;
+    /// <summary>등록된 화면 ID 가 가리키는 패키지·폼(없으면 예외).</summary>
+    function GetScreenInfo(const AScreenId: string): TScreenInfo;
+    /// <summary>
     ///   RegisterScreen 으로 등록된 논리 화면ID 를 해석해 Open 을 호출합니다. 생성된 폼이
     ///   IScreen 을 지원하면 반환하기 전에 ScreenActivated 를 호출합니다.
     /// </summary>
@@ -310,11 +365,11 @@ type
     property KeepAlive: Integer read FKeepAlive write FKeepAlive;
     /// <summary>
     /// 유휴 시간 정책 — 마지막 폼이 닫히거나 점유가 풀린 뒤 이 시간(ms)이 지나야 언로드한다. 0(기본)이면 바로.
-    ///   같은 업무 BPL 을 닫았다 곧 다시 여는 흐름(목록 → 상세 → 목록)에서 로드·언로드 반복을 막는다. 시간이 다 되면 타이머가 다시 본다.
+    ///   같은 업무 패키지 을 닫았다 곧 다시 여는 흐름(목록 → 상세 → 목록)에서 로드·언로드 반복을 막는다. 시간이 다 되면 타이머가 다시 본다.
     /// </summary>
     property IdleUnloadMs: Cardinal read FIdleUnloadMs write FIdleUnloadMs;
     /// <summary>
-    /// 폼이 아닌 점유 — 업무 BPL 의 코드(서비스 객체·콜백·스레드)를 쓰는 동안 그 패키지를 내리지 않게 한다.
+    /// 폼이 아닌 점유 — 업무 패키지 의 코드(서비스 객체·콜백·스레드)를 쓰는 동안 그 패키지를 내리지 않게 한다.
     ///   돌려받은 토큰을 놓으면(nil·범위 밖) 풀린다. 토큰은 패키지 이름만 기억하므로 앱 종료 뒤 놓아도 안전하다.
     /// </summary>
     function  Hold(const APackageName: string): IInterface;
@@ -339,19 +394,28 @@ type
     procedure ReleaseHold(const AKey: string);
     /// <summary>싱글톤이 있으면 그것, 없으면 nil(만들지 않는다 — 종료 중 점유 토큰이 쓴다).</summary>
     class function InstanceIfAny: TFormManager; static;
-    /// <summary>.bpl 을 찾을 디렉터리. 기본은 System.Global Path['module'] → 없으면 실행 경로.</summary>
+    /// <summary>패키지 파일을 찾을 디렉터리. 기본은 System.Global Path['module'] → 없으면 실행 경로.</summary>
     property ModulePath: string read FModulePath write FModulePath;
+    /// <summary>패키지 파일의 확장자. 기본 <c>.fpl</c>. 점이 없으면 붙인다. <see cref="ModulePath"/> 규칙으로 파일을 찾을 때만 쓴다.</summary>
+    property PackageExtension: string read FPackageExtension write SetPackageExtension;
     /// <summary>패키지를 새로 로드해 매니저에 등록한 직후 호출됩니다.</summary>
     property OnLoad: TModuleEvent read FOnLoad write FOnLoad;
+    /// <summary>
+    ///   패키지를 <b>로드하기 직전</b>에 부릅니다(<c>Open</c>·<c>LoadFrom</c> 어느 길이든, 이미 로드된 패키지는 부르지 않는다).
+    ///   <b>버전 관리 지점</b> — 처리기가 <see cref="TModuleLoadRequest.FileName"/> 을 바꿔 다른 판을 로드하게 하거나,
+    ///   받아 둘 새 판이 있으면 여기서 받고, 맞지 않으면 <see cref="TModuleLoadRequest.Cancel"/> 로 막는다.
+    ///   <see cref="OnResolvePath"/> 가 경로를 정한 <b>다음</b>, 파일을 확인하기 <b>전</b>에 불린다.
+    /// </summary>
+    property OnBeforeLoad: TModuleBeforeLoadEvent read FOnBeforeLoad write FOnBeforeLoad;
     /// <summary>UnloadIdle 이 유휴 패키지를 매니저에서 제거하고 언로드하기 직전에 호출됩니다.</summary>
     property OnUnload: TModuleEvent read FOnUnload write FOnUnload;
     /// <summary>
     ///   패키지를 내리기 직전, 그 패키지 클래스의 객체가 남아 있어 강제로 해제했을 때 호출됩니다.
-    ///   업무 BPL 이 화면·데이터모듈을 닫지 않았다는 뜻이므로 개발 모드에서는 경고로 띄웁니다.
+    ///   업무 패키지 이 화면·데이터모듈을 닫지 않았다는 뜻이므로 개발 모드에서는 경고로 띄웁니다.
     /// </summary>
     property OnResidents: TModuleResidentsEvent read FOnResidents write FOnResidents;
     /// <summary>
-    ///   패키지 이름 → .bpl 전체 경로. 빈 문자열을 돌려주면 <c>ModulePath</c> 규칙을 쓴다. 업데이트 엔진의 버전 폴더에서
+    ///   패키지 이름 → 패키지 파일 전체 경로. 빈 문자열을 돌려주면 <c>ModulePath</c> 규칙을 쓴다. 업데이트 엔진의 버전 폴더에서
     ///   찾고 열기 직전에 새 버전을 받는 해석기(<c>TPackageResolver</c>)를 꽂는 자리다.
     /// </summary>
     property OnResolvePath: TFunc<string, string> read FOnResolvePath write FOnResolvePath;
@@ -367,6 +431,36 @@ uses
   System.Global,
   System.Lang,
   Vcl.ModuleResidents;
+{$ENDREGION}
+
+type
+  { 닫으면 해제 — 매니저가 모달리스로 만든 폼의 OnClose. 핸들러 하나를 모든 폼이 나눠 쓴다(상태가 없다). }
+  TFreeOnClose = class
+  public
+    procedure Closing(ASender: TObject; var AAction: TCloseAction);
+  end;
+
+var
+  GFreeOnClose: TFreeOnClose;
+
+procedure TFreeOnClose.Closing(ASender: TObject; var AAction: TCloseAction);
+begin
+  AAction := caFree;
+end;
+
+{$REGION 'TModuleLoadRequest'}
+constructor TModuleLoadRequest.Create(const APackageName, AFileName: string);
+begin
+  inherited Create;
+  FPackageName := APackageName;
+  FFileName := AFileName;
+end;
+
+procedure TModuleLoadRequest.Cancel(const AReason: string);
+begin
+  FCancelled := True;
+  FReason := AReason;
+end;
 {$ENDREGION}
 
 {$REGION 'TModulePackage'}
@@ -421,7 +515,7 @@ begin
   inherited;
 end;
 
-function TModulePackage.CreateForm(const AFormName: string): TWinForm;
+function TModulePackage.CreateForm(const AFormName: string; AFreeOnClose: Boolean): TWinForm;
 begin
   Result := nil;
 
@@ -436,7 +530,17 @@ begin
     FClasses.Add(TPersistentClass(LClass));
   end;
 
-  Result := TWinFormClass(LClass).Create(Application);
+  { 주의: 소유자를 <c>Application</c> 으로 두지 않는다 — 폼 파일이 이름(Name)을 정하므로 같은 화면을 두 번 만들면
+    "같은 이름의 컴포넌트가 이미 있다"로 실패한다. 수명은 이 패키지가 쥔다(FForms, Destroy 에서 해제). }
+  Result := TWinFormClass(LClass).Create(nil);
+
+  { 닫으면 해제 — 닫기만 하고 살아 있는 폼도 「쓰는 곳」으로 세면 패키지가 영영 내려가지 않는다. 폼 파일이나 폼 클래스가
+    <c>OnClose</c> 를 이미 정했으면 그 폼의 결정을 따른다(숨기기로 했다면 그 폼은 아직 쓰이는 것이다). 모달은 매니저가
+    직접 해제하므로(ShowModal) 여기서 빠진다. }
+  if AFreeOnClose and not Assigned(Result.OnClose) then
+  begin
+    Result.OnClose := GFreeOnClose.Closing;
+  end;
   FForms.Add(Result);
   Result.FreeNotification(Self);
   FLastUsed := GetTickCount64;   // 사용 시점 갱신(LRU keep-alive 판단용)
@@ -512,6 +616,7 @@ end;
 constructor TFormManager.Create;
 begin
   inherited Create;
+  FPackageExtension := DEFAULT_PACKAGE_EXT;
   FHistory := TList<string>.Create;
   FHistoryIndex := -1;
   FGuards := TList<TRouteGuard>.Create;
@@ -529,7 +634,7 @@ destructor TFormManager.Destroy;
 begin
   FreeAndNil(FIdleTimer);
   FScreens.Free;
-  { 주의: 가드를 패키지보다 먼저 놓는다 — 업무 BPL 이 단 가드(익명 함수)를 놓을 때 그 BPL 의 코드(_Release)를 부르므로,
+  { 주의: 가드를 패키지보다 먼저 놓는다 — 업무 패키지 이 단 가드(익명 함수)를 놓을 때 그 패키지의 코드(_Release)를 부르므로,
     패키지를 내린 뒤에 놓으면 종료 때 AV 가 났다. }
   FGuards.Free;
   FItems.Free;
@@ -652,6 +757,14 @@ begin
   end;
 end;
 
+procedure TFormManager.SetPackageExtension(const AValue: string);
+begin
+  if (AValue <> '') and (AValue[1] <> '.') then
+    FPackageExtension := '.' + AValue
+  else
+    FPackageExtension := AValue;
+end;
+
 function TFormManager.IsLoaded(const APackageName: string): Boolean;
 begin
   Result := FItems.ContainsKey(APackageName.ToLower);
@@ -670,7 +783,7 @@ begin
   if Assigned(FOnResolvePath) then
     LFileName := FOnResolvePath(APackageName);
   if LFileName = '' then
-    LFileName := TPath.Combine(FModulePath, APackageName + PACKAGE_EXT);
+    LFileName := TPath.Combine(FModulePath, APackageName + FPackageExtension);
   Result := LoadFrom(APackageName, LFileName);
 end;
 
@@ -709,6 +822,24 @@ begin
     Exit;
   end;
   var LFileName := AFileName;
+
+  { 버전 관리 지점 — 처리기가 경로를 바꾸거나 막는다. 파일 확인보다 먼저라, 처리기가 새 판을 받아 놓을 수도 있다. }
+  if Assigned(FOnBeforeLoad) then
+  begin
+    var LRequest := TModuleLoadRequest.Create(APackageName, LFileName);
+    try
+      FOnBeforeLoad(LRequest);
+      if LRequest.Cancelled then
+      begin
+        raise EModuleLoadCancelled.Create(SRes(@SModuleLoadCancelledFormat, [APackageName, LRequest.Reason]));
+      end;
+
+      LFileName := LRequest.FileName;
+    finally
+      LRequest.Free;
+    end;
+  end;
+
   if not TFile.Exists(LFileName) then
     raise EFileNotFoundException.Create(SRes(@SModulePackageNotFound, [LFileName]));
   Result := TModulePackage.Create(APackageName, LFileName);
@@ -766,7 +897,12 @@ end;
 
 function TFormManager.Open(const APackageName, AFormName: string): TWinForm;
 begin
-  Result := Load(APackageName).CreateForm(AFormName);
+  Result := MakeForm(APackageName, AFormName, True);
+end;
+
+function TFormManager.MakeForm(const APackageName, AFormName: string; AFreeOnClose: Boolean): TWinForm;
+begin
+  Result := Load(APackageName).CreateForm(AFormName, AFreeOnClose);
   if Result = nil then
     raise EClassNotFound.Create(SRes(@SFormClassNotFound, [AFormName, APackageName]));
 end;
@@ -786,6 +922,28 @@ end;
 procedure TFormManager.Pin(const APackageName: string);
 begin
   Load(APackageName).Pinned := True;
+end;
+
+function TFormManager.GetScreenInfo(const AScreenId: string): TScreenInfo;
+begin
+  Result := ResolveScreen(AScreenId);
+end;
+
+function TFormManager.ShowModalForm(const APackageName, AFormName: string;
+  const ABeforeShow: TProc<TWinForm>): Integer;
+begin
+  var LForm := MakeForm(APackageName, AFormName, False);   // 모달은 아래에서 직접 해제한다
+  try
+    if Assigned(ABeforeShow) then
+    begin
+      ABeforeShow(LForm);
+    end;
+
+    Result := LForm.ShowModal;
+  finally
+    LForm.Free;
+    QueueUnloadIdle;
+  end;
 end;
 
 procedure TFormManager.QueueUnloadIdle;
@@ -891,7 +1049,7 @@ end;
 function TFormManager.ShowModal(const APackageName, AFormName: string;
   const AParams: IValue): Integer;
 begin
-  var LForm := Open(APackageName, AFormName);
+  var LForm := MakeForm(APackageName, AFormName, False);   // 모달은 아래에서 직접 해제한다
   try
     if LForm is TCustomForm then
       Result := TCustomForm(LForm).ShowModalWithParams(AParams)
@@ -908,7 +1066,7 @@ function TFormManager.ShowModal(const APackageName, AFormName: string; const APa
 begin
   AResponse := nil;
 
-  var LForm := Open(APackageName, AFormName);
+  var LForm := MakeForm(APackageName, AFormName, False);   // 모달은 아래에서 직접 해제한다
   try
     if LForm is TCustomForm then
     begin
@@ -1074,5 +1232,11 @@ begin
   end;
 end;
 {$ENDREGION}
+
+initialization
+  GFreeOnClose := TFreeOnClose.Create;
+
+finalization
+  FreeAndNil(GFreeOnClose);
 
 end.

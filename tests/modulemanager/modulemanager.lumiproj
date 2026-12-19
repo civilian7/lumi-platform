@@ -1,0 +1,8 @@
+{
+	"paths": ["."],
+	"configurations": {
+		"Debug": { "defines": ["DEBUG"], "optimization": 0, "optimize": false, "debugInfo": true, "assertions": true, "runtimePackages": true }
+	},
+	"configuration": "Debug",
+	"main": "ModuleManagerApp.pas"
+}

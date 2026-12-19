@@ -225,6 +225,11 @@ a copy of it, and a process loading both would have two.
   server offers them as quick fixes.
 - `.lumiproj` `"unitScopes": ["UI", "Data"]` lets uses clauses name units
   short: `uses Forms, StdCtrls, Window`.
+- `.lumiproj` `"sqlMappers": ["sql\\shop"]` makes the 2-way `.sql` files of a folder
+  (one statement a file, the folder the namespace, `/* name:Type */'sample'`,
+  `/*%if .. */ /*%end*/`, `/*%for item : list */`, `/*$ name */`) into the MyBatis
+  mapper XML `sql\\shop.mapper.xml` at each build (`lumi sqlmapper <folder>` by hand);
+  `TMyBatisRegistry.Instance.LoadFolder('sql')` loads it.
 
 - **One name for the platform.** `uses Lumi;` brings forms, controls,
   styles, settings, the command line and data windows: unit `Lumi` passes

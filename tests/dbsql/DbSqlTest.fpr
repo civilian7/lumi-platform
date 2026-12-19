@@ -328,6 +328,10 @@ begin
     Check((Pos('IN (', Sql) > 0) and (Pos(',', Sql) > 0) and (Length(Bound) = 2) and (Pos(';', Sql) = 0),
       'sql mapper: a for directive is a foreach, the semicolon is gone: ' + Sql);
     Check(Pos('#{id,javaType=Long}', Xml) > 0, 'sql mapper: :Type is the javaType');
+    // the build made shop.mapper.xml beside the folder (.lumiproj sqlMappers), the registry loads it
+    TMyBatisRegistry.Instance.LoadFolder(TPath.Combine(TPath.GetDirectoryName(ParamStr(0)), '..\sql'));
+    Check(TMyBatisRegistry.Instance.HasStatement('shop.add'), 'sql mapper: the mapper XML made by the build loads in the registry');
+    TMyBatisRegistry.Instance.Clear;
   finally
     Params.Free;
     Mapper.Free;
@@ -594,7 +598,10 @@ begin
 
     { the registry's statement by its id alone }
     TMyBatisRegistry.Instance.LoadString(
-      '<mapper namespace="global"><select id="count">SELECT COUNT(*) AS Total FROM Customer</select></mapper>');
+      '<mapper namespace="global"><select id="count">SELECT COUNT(*) AS Total FROM Customer</select>' +
+      '<select id="who">SELECT ''plain'' AS Kind</select>' +
+      '<select id="who" databaseId="sqlite">SELECT ''lite'' AS Kind</select>' +
+      '<select id="who" databaseId="postgresql">SELECT ''pg'' AS Kind</select></mapper>');
     var Global := TQuery.Create(nil);
     try
       Global.Database := Database;
@@ -602,6 +609,10 @@ begin
       Global.Mapper.Active := True;
       Global.Open;
       Check(Global.FieldByName('Total').AsInteger = 2, 'mapper query: a statement of the registry by its id');
+      Global.Close;
+      Global.Mapper.StatementId := 'global.who';
+      Global.Open;
+      Check(Global.FieldByName('Kind').AsString = 'lite', 'mapper query: the registry takes the statement of the database''s databaseId');
       Global.Close;
       Global.Mapper.StatementId := 'global.missing';
       var Missing := False;

@@ -4056,6 +4056,43 @@ begin
   end;
 end;
 
+{ .lumiproj "sqlMappers": ["sql\\shop", ..]: the 2-way .sql folders of the project made into the mapper XML beside
+  them (sql\\shop.mapper.xml) at each build, written only when it changes (System.SqlMapper) }
+procedure ConvertSqlMappers;
+begin
+  if Project.Types['sqlMappers'] <> jdtArray then
+    Exit;
+  for var I := 0 to Project.A['sqlMappers'].Count - 1 do
+  begin
+    var Folder := ExcludeTrailingPathDelimiter(ProjectDir + Project.A['sqlMappers'].S[I]);
+    try
+      var Xml := SqlFolderToMapperXml(Folder);
+      var Target := Folder + '.mapper.xml';
+      var Lines := TStringList.Create;
+      try
+        var Existing := '';
+        if FileExists(Target) then
+        begin
+          Lines.LoadFromFile(Target, TEncoding.UTF8);
+          Existing := Lines.Text;
+        end;
+        Lines.Text := Xml;
+        if Existing <> Lines.Text then
+        begin
+          Lines.WriteBOM := False;
+          Lines.SaveToFile(Target, TEncoding.UTF8);
+          Say('  sql mapper ' + ExtractFileName(Target));
+        end;
+      finally
+        Lines.Free;
+      end;
+    except
+      on E: Exception do
+        AddDiag(Folder, 0, 0, 'error', 'LUMI0030', 'sqlMappers: ' + E.Message);
+    end;
+  end;
+end;
+
 { lumi form schema [Class ...] | check File.form ... [--json] | fmt File.form ... [--write | --check]:
   the form files without a program built or run - the design host (bin\lumidesign) loads the design packages
   and answers (docs/form-syntax.md) }
@@ -4428,6 +4465,7 @@ begin
   end;
   try
     LoadProject;
+    ConvertSqlMappers;
     if DebugBuild then
       ProjectDebugInfo := True;
     { units with line information apart: a debug build (coverage, the debugger) never takes a release build's

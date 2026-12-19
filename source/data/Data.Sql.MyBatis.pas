@@ -259,6 +259,8 @@ type
     class destructor Destroy;
   private
     FMb: TMyBatis;
+    FSources: TList<string>;                          // 읽은 매퍼 XML 들(읽은 순서)
+    FForDatabase: TObjectDictionary<string, TMyBatis>;  // DB 종류별로 읽은 매퍼(databaseId 적용)
   public
     constructor Create;
     destructor Destroy; override;
@@ -294,6 +296,11 @@ type
     ///   Clear 이전에 얻어둔 이 참조는 무효(dangling)가 된다 — 매번 Mapper 를 다시 얻어 사용하라.
     /// </remarks>
     function Mapper: TMyBatis;
+    /// <summary>
+    ///   DB 종류(<c>sqlite</c>, <c>postgresql</c> ..)에 맞춰 읽은 매퍼: <c>databaseId</c> 가 붙은 문장은 이 DB 일 때만
+    ///   들어가고 같은 id 의 일반 문장보다 앞선다. 로드가 끝난 뒤 처음 부를 때 만들어 두고 쓴다.
+    /// </summary>
+    function MapperFor(const ADatabaseId: string): TMyBatis;
     /// <summary>statement id 가 전역 매퍼에 등록돼 있는지 조회한다.</summary>
     /// <param name="AStmtId">'namespace.id' (단일 statement 모드는 빈 문자열)</param>
     function HasStatement(const AStmtId: string): Boolean;
@@ -2099,10 +2106,14 @@ begin
   inherited;
 
   FMb := TMyBatis.Create;
+  FSources := TList<string>.Create;
+  FForDatabase := TObjectDictionary<string, TMyBatis>.Create([doOwnsValues]);
 end;
 
 destructor TMyBatisRegistry.Destroy;
 begin
+  FForDatabase.Free;
+  FSources.Free;
   FMb.Free;
 
   inherited;
@@ -2118,6 +2129,8 @@ begin
   FreeAndNil(FMb);
 
   FMb := TMyBatis.Create;
+  FSources.Clear;
+  FForDatabase.Clear;
 end;
 
 function TMyBatisRegistry.HasStatement(const AStmtId: string): Boolean;
@@ -2133,18 +2146,39 @@ begin
   TArray.Sort<string>(LFiles);
   for var LFile in LFiles do
   begin
-    FMb.LoadMapperFile(LFile);
+    LoadString(TFile.ReadAllText(LFile, TEncoding.UTF8));
   end;
 end;
 
 procedure TMyBatisRegistry.LoadString(const AXml: string);
 begin
   FMb.LoadMapperString(AXml);
+  FSources.Add(AXml);
+  FForDatabase.Clear;
 end;
 
 function TMyBatisRegistry.Mapper: TMyBatis;
 begin
   Result := FMb;
+end;
+
+function TMyBatisRegistry.MapperFor(const ADatabaseId: string): TMyBatis;
+begin
+  if ADatabaseId = '' then
+    Exit(FMb);
+  if not FForDatabase.TryGetValue(LowerCase(ADatabaseId), Result) then
+  begin
+    Result := TMyBatis.Create;
+    try
+      Result.DatabaseId := ADatabaseId;
+      for var Source in FSources do
+        Result.LoadMapperString(Source);
+    except
+      Result.Free;
+      raise;
+    end;
+    FForDatabase.Add(LowerCase(ADatabaseId), Result);
+  end;
 end;
 {$ENDREGION}
 

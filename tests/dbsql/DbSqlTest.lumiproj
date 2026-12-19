@@ -1,1 +1,2 @@
-{ "main": "DbSqlTest.fpr" }
+{ "main": "DbSqlTest.fpr",
+	"sqlMappers": ["sql\\shop"] }

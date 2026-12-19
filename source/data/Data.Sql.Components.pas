@@ -2638,7 +2638,10 @@ begin
   else
   begin
     // Xml 없이 StatementId 만 지정 — 전역 레지스트리 등록 statement.
-    AMb := TMyBatisRegistry.Instance.Mapper;
+    if Assigned(FConnection) then
+      AMb := TMyBatisRegistry.Instance.MapperFor(DriverDatabaseId(FConnection.Driver))
+    else
+      AMb := TMyBatisRegistry.Instance.Mapper;
     AStmtId := FMapper.StatementId;
   end;
 end;
